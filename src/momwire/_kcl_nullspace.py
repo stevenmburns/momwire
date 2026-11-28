@@ -69,10 +69,6 @@ __all__ = [
 #: solves; ``"schur: <reason>"`` the solves that fell back, by reason.
 COUNTS: Counter = Counter()
 
-# Columns (or rows) moved per vectorised step of the column and row
-# operations: bounds the temporary at _CHUNK x N complex.
-_CHUNK = 256
-
 
 @dataclass(frozen=True)
 class Plan:
@@ -206,10 +202,15 @@ def _reduce_fortran(Z, p):
     the (n_free, n_free) F-contiguous view of the buffer that holds it."""
     n = p.n
     k, e, a = p.k, p.e, p.a
-    # Z Q: column k gains a * column e, a chunk of columns at a time.
-    for s in range(0, k.size, _CHUNK):
-        kk, ee, aa = k[s : s + _CHUNK], e[s : s + _CHUNK], a[s : s + _CHUNK]
-        Z[:, kk] += Z[:, ee] * aa[None, :]
+    # Z Q: column k gains a * column e, one contiguous column at a time
+    # (momwire#2187). The k are distinct and none is an e, so the order moves
+    # nothing, and each entry gets the product and add the chunked fancy
+    # index `Z[:, kk] += Z[:, ee] * aa[None, :]` gave it, to the bit: that
+    # form gathered and scattered columns through numpy's mapping iterator,
+    # 1.1 s at n = 8000 where this takes 0.08 s.
+    cols = Z.T  # row c: column c of Z, contiguous
+    for kk, ee, aa in zip(k.tolist(), e.tolist(), a, strict=True):
+        cols[kk] += cols[ee] * aa
     # Qᵀ (Z Q), squeezed: column j of the result is column keep[j] of Z Q,
     # its row k gaining a * its row e, restricted to the kept rows. Done one
     # contiguous column at a time, so the row operation never walks a row.
