@@ -481,6 +481,12 @@ The NEC-4.2 and NEC-5 printouts name it on line 2 (`+pair_reuse`) whenever
 the switch reaches the engine. It says reuse was tried, not that the deck had
 repeats to reuse: a deck reuse cannot serve runs the ordinary fill under the
 same line.
+`MOMWIRE_ADVISORIES=deck` names the reason it ran the ordinary fill, as a
+`PairReuseDeclined` line on stderr: under the segment floor (N below 200 on
+`bs2`, 400 on `sinusoidal` and `razor2p`), the NEC-4.2 junction of three or
+more wires above ground, a census with no repeats worth the plan or one past
+the memory allowance, and so on. A deck reuse serves prints none. Line 2 is
+unchanged either way.
 The NEC-2 printout keeps nec2c's layout and does not name it.
 
 ### Rotational symmetry for radial screens
@@ -514,7 +520,9 @@ drop-ins name it on printout line 2 (`+rotational_symmetry`, followed by
 `uncertified on this platform` on macOS) whenever the switch reaches an engine
 that takes it. As with `+pair_reuse`, it says the route was tried, not that
 the deck qualified; a deck that does not is solved densely under the same
-line, and `MOMWIRE_ADVISORIES=deck` names the reason. The standalone
+line, and `MOMWIRE_ADVISORIES=deck` names the reason (a
+`RotationalSymmetryDeclined` line, like the `PairReuseDeclined` one: the
+category and the message, with no file path or source line). The standalone
 executables refuse it.
 
 ### Turning a feature on in the deck

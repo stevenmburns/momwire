@@ -2213,6 +2213,7 @@ class RazorSolver(
         # reach it is off, and `pair_reuse_declined` says so.
         mode = pair_reuse if pair_reuse is not None else razor_pair_reuse
         verify = isinstance(mode, str) and mode == "verify"
+        self._pair_reuse_from_registry = mode is None  # momwire#2186
         self._pair_reuse = 0 if not bound["pair_reuse"] else (2 if verify else 1)
         self._reuse_now = None
         # Why the last fill with reuse on did not take it (the Python route's

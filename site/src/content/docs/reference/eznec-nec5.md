@@ -551,7 +551,16 @@ momwire: advisories for C:\EZNEC\Models\dipole.ez.nec
 momwire: advisories for structure 2 of the stream
 ```
 
-A deck that writes no advisory gets no such line.
+A deck that writes no advisory gets no such line. Each advisory is one line,
+the category and the message, with no file path and no source line:
+
+```
+PairReuseDeclined: MOMWIRE_X_PAIR_REUSE: filled the ordinary way; too few segments to repay the plan (N < 200)
+```
+
+A switch you turned on that did not serve the deck (`PairReuseDeclined`,
+`RotationalSymmetryDeclined`) says why here; printout line 2 still names the
+switch as tried.
 
 One engine process writes at most 3072 bytes of advisories, then one line
 saying the rest were not shown, then nothing more. So a host that never
