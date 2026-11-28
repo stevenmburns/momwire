@@ -627,9 +627,7 @@ def test_the_seams_frame_is_held_to_one_processs_cap():
         for _ in range(5):
             warnings.warn(item, UserWarning, stacklevel=1)
     head = _shell.advisories(caught, "all")
-    one = warnings.formatwarning(
-        caught[0].message, caught[0].category, caught[0].filename, caught[0].lineno
-    )
+    one = _shell.advisory_text(caught[0].message, caught[0].category)
     fits = mech.ADVISORIES_CAP // mech.advisory_cost(one)
     assert 1 < fits < 5
     assert head == one * fits + mech.ADVISORIES_CAPPED
