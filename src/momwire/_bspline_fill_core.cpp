@@ -1507,6 +1507,31 @@ void count_kcl_route(const std::string &route) {
 // numpy's complex add (`+=`, `np.add.at`): each part on its own
 inline cdouble c_add(cdouble x, cdouble y) { return cdouble(x.real() + y.real(), x.imag() + y.imag()); }
 
+// The n x n buffer transposed in place, a tile pair at a time on the fill's
+// OpenMP threads (momwire#2187). Every off-diagonal pair is swapped exactly
+// once, by the tile row of its smaller index, so no two threads touch one
+// entry; values move without arithmetic, so the bits are the serial swap's.
+// The serial element-pair swap walks one operand at a stride of n entries:
+// at n = 11947 (the bs2 whip) it took 0.8 to 1.2 s, the tiles 0.3 to 0.7 s
+// on four threads (a laptop i7).
+void transpose_in_place(cdouble *z, size_t n) {
+    constexpr size_t T = 32;  // two 32 x 32 complex tiles: 32 KiB
+    const std::ptrdiff_t nt = static_cast<std::ptrdiff_t>((n + T - 1) / T);
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic, 1)
+#endif
+    for (std::ptrdiff_t bi = 0; bi < nt; bi++) {
+        const size_t i0 = static_cast<size_t>(bi) * T, i1 = std::min(i0 + T, n);
+        for (size_t i = i0; i < i1; i++)
+            for (size_t j = i + 1; j < i1; j++) std::swap(z[i * n + j], z[j * n + i]);
+        for (size_t j0 = i1; j0 < n; j0 += T) {
+            const size_t j1 = std::min(j0 + T, n);
+            for (size_t i = i0; i < i1; i++)
+                for (size_t j = j0; j < j1; j++) std::swap(z[i * n + j], z[j * n + i]);
+        }
+    }
+}
+
 // `BSplineSolver._solve_reduced(Z, V, plan, overwrite)` on the F-order Z
 // (ld n_b) this call owns, then `Y = B.T @ X` as `compute_port_solution`.
 // Every product is numpy's (a float operand promoted to (a, 0) and the full
@@ -1599,8 +1624,7 @@ PortSolve solve_ports(std::vector<cdouble> Z, int64_t n_b, const std::vector<dou
     // same values transposed IN PLACE in the buffer this call owns, then
     // moved into the context, so the solve holds one n_basis^2 matrix where
     // it used to hold three (the caller's Z, this copy and the context's).
-    for (size_t i = 0; i < nb; i++)
-        for (size_t j = i + 1; j < nb; j++) std::swap(Z[i * nb + j], Z[j * nb + i]);
+    transpose_in_place(Z.data(), nb);
     // momwire#1898: `_kcl_plan`, the null-space reduction when the feature
     // is requested and the rows are of its shape, else the Schur route below
     if (n_c > 0 && ni_eval::requested_features().kcl_nullspace) {
