@@ -1947,6 +1947,9 @@ class BSplineSolver(
         )
         self._rotational_bound = bound["rotational_symmetry"]
         self._reuse_on = bool(bound["pair_reuse"])
+        # Whether the registry (env var, deck pragma) asked, not the keyword:
+        # only that request is advised when it is declined (momwire#2186).
+        self._pair_reuse_from_registry = pair_reuse is None
         # (geom, plan or None) of the last `_reuse_plan`, and that plan's
         # evaluation groups, both per geometry object.
         self._reuse_plan_cache = None

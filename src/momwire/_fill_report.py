@@ -77,6 +77,7 @@ from __future__ import annotations
 
 import copy
 import time
+import warnings
 import weakref
 
 from . import _lapack
@@ -88,6 +89,46 @@ NO_PLAN_READ = "this fill's route reads no reuse plan"
 
 #: The wire map's answer once a plan has left the process's caches.
 PLAN_GONE = "the reuse plan is no longer held; solve again to read the map"
+
+
+class PairReuseDeclined(UserWarning):
+    """MOMWIRE_X_PAIR_REUSE (or a `CM momwire: pair_reuse` card) asked for
+    the reuse and the fill ran the ordinary one; an explicit `pair_reuse=True`
+    is never advised. The message is the reason, which is also the
+    fill report's `reuse.declined` and the solver's `pair_reuse_declined`
+    (momwire#2186). Line 2 of a printout still means "tried"."""
+
+
+# razor2p's refusal tokens (`RazorSolver._pair_reuse_refusal`), in plain words.
+_RAZOR_REASONS = {
+    "no-kernel": "the C++ reuse kernel is not built here",
+    "restricted": "this fill is of chosen rows, which reads no reuse plan",
+    "path-rule": "the deck's integration path rule is not the one reuse serves",
+    "chop": "the fill's moments are chopped, which reuse does not serve",
+    "complex-k": "a complex wavenumber (a fill inside a lossy medium)",
+    "numpy-route": "this fill takes the numpy route, not the fused kernel",
+    "image-token": "the ground image's moments do not match the direct block's",
+}
+
+
+def _warn_declined(solver, ledger):
+    """Say once per solver and reason that a fill asked for reuse and served
+    none; `all` mode repeats nothing here, the deck's reason does not change."""
+    if not getattr(solver, "_pair_reuse_from_registry", False):
+        return
+    entry = ledger.reuse
+    if not entry or entry.get("state") != "declined":
+        return
+    reason = _RAZOR_REASONS.get(entry["declined"], entry["declined"])
+    seen = solver.__dict__.setdefault("_pair_reuse_warned", set())
+    if reason in seen:
+        return
+    seen.add(reason)
+    warnings.warn(
+        f"MOMWIRE_X_PAIR_REUSE: filled the ordinary way; {reason}",
+        PairReuseDeclined,
+        stacklevel=4,
+    )
 
 
 class FillLedger:
@@ -187,6 +228,7 @@ class fill_clock:
                 ledger.fills += 1
                 ledger.frequencies += self.frequencies
                 self.solver._fill_report_end(ledger)
+                _warn_declined(self.solver, ledger)
             # The running fill's notes can hold a plan strongly: past the fill
             # only the process's caches may keep one alive.
             ledger.pending = None
