@@ -1033,6 +1033,22 @@ def _active_mode() -> str:
 _ONCE_ACTIONS = frozenset({"default", "module", "once"})
 
 
+def advisory_text(message: object, category: type[Warning]) -> str:
+    """One advisory as the launchers print it (momwire#2186): the category and
+    the message, one line, with no path and no source line."""
+    return f"{category.__name__}: {message}\n"
+
+
+def _advisory_format(
+    message: object,
+    category: type[Warning],
+    filename: str,
+    lineno: int,
+    line: str | None = None,
+) -> str:
+    return advisory_text(message, category)
+
+
 @contextlib.contextmanager
 def _deck_advisories(mode: str | None = None, *, record: bool = False):
     """A context for one deck's answer in which each of ITS advisories
@@ -1054,15 +1070,22 @@ def _deck_advisories(mode: str | None = None, *, record: bool = False):
     """
     if mode is None:
         mode = _active_mode()
-    with warnings.catch_warnings(record=record) as caught:
-        if mode == "all":
-            warnings.filters[:] = [
-                ("always", *entry[1:]) if entry[0] in _ONCE_ACTIONS else entry
-                for entry in warnings.filters
-            ]
-            # Appended, and through the API: the registries' version moves.
-            warnings.simplefilter("always", append=True)
-        yield caught
+    # The display's format is the module's, which `catch_warnings` leaves
+    # alone: restored by hand. A recorder never formats.
+    format_before = warnings.formatwarning
+    warnings.formatwarning = _advisory_format
+    try:
+        with warnings.catch_warnings(record=record) as caught:
+            if mode == "all":
+                warnings.filters[:] = [
+                    ("always", *entry[1:]) if entry[0] in _ONCE_ACTIONS else entry
+                    for entry in warnings.filters
+                ]
+                # Appended, and through the API: the registries' version moves.
+                warnings.simplefilter("always", append=True)
+            yield caught
+    finally:
+        warnings.formatwarning = format_before
 
 
 def _advisories_routed(entry: Callable[..., int]) -> Callable[..., int]:
@@ -1315,9 +1338,7 @@ def advisories(caught: list[warnings.WarningMessage], mode: str = "deck") -> str
     codec). NUL, which would end the frame, is never in it."""
     shown: list[str] = []
     for w in caught:
-        text = warnings.formatwarning(
-            w.message, w.category, w.filename, w.lineno, w.line
-        ).replace("\x00", "?")
+        text = advisory_text(w.message, w.category).replace("\x00", "?")
         if mode == "all" or text not in shown:
             shown.append(text)
     return _mech.capped_advisories(shown).encode("utf-8").decode("latin-1")
