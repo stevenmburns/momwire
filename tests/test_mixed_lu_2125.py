@@ -495,8 +495,11 @@ def test_each_engine_impedance_runs_it(no_features, name):
 
 def test_the_kcl_lambda_solve_stays_outside_the_scope(no_features, monkeypatch):
     # bs2's Schur step solves a small (n_c x n_c) system with `_lapack.solve`
-    # after the big factor; only the big factor is in the scope.
+    # after the big factor; only the big factor is in the scope. The Schur
+    # step is the route with kcl_nullspace off (on by default since
+    # 2026-11-28, when the rows are eliminated instead).
     no_features.setenv(ENV, "1")
+    no_features.setenv("MOMWIRE_X_KCL_NULLSPACE", "0")
     seen = []
     real = _lapack.solve
 

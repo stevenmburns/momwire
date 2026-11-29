@@ -370,9 +370,8 @@ def test_kcl_nullspace_on_razor_2p_leaves_line_2_bare(no_features):
     no_features.setenv("MOMWIRE_X_KCL_NULLSPACE", "1")
     with F.context_scope("dropin"):
         assert _printout.engine_stamp("razor2p") == _bare_stamp("razor2p")
-        assert _printout.engine_stamp("bs2") == (
-            _bare_stamp("bs2") + " +kcl_nullspace uncertified on this platform"
-        )
+        # bs2's default since 2026-11-28 (reach 9): on, it is not named
+        assert _printout.engine_stamp("bs2") == _bare_stamp("bs2")
     deck = (
         ROOT
         / "tests"
@@ -453,9 +452,13 @@ def test_exact_kernel_series_is_named_on_razor_2p_only_when_on(no_features, valu
 
 
 def test_an_unknown_basis_names_every_feature_on(no_features):
+    # every feature on whose default is off: a default-on one is never named
+    no_features.setenv("MOMWIRE_X_TRANSMITTED_ANCHORS", "1")
     no_features.setenv("MOMWIRE_X_KCL_NULLSPACE", "1")
     with F.context_scope("dropin"):
-        assert "+kcl_nullspace" in _printout.engine_stamp("some-basis")
+        stamp = _printout.engine_stamp("some-basis")
+    assert "+transmitted_anchors" in stamp
+    assert "+kcl_nullspace" not in stamp
 
 
 # --- the executables -------------------------------------------------------------

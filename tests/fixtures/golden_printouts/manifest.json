@@ -580,7 +580,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_ld5_virtual_1096__synthetic_ld5_virtual.out",
    "deck_sha256": "359f0a72b577a46501b643edb794faeec675bd6666ae1d0e9ac789f16dd2eb9f",
-   "printout_sha256": "bdbee47dbc69631d3a07f3f7b9e2759135fa71fdef61aa8a34c8679cdfd196d6"
+   "printout_sha256": "8229aa602d41956d3980847d2218fda8f3f0271e4b4bc6592c3d7e72da79ec64"
   },
   {
    "deck": "eznec_ld5_virtual_1096/synthetic_ld5_virtual.nec",

@@ -3,9 +3,13 @@
 nec5-bs2 and nec42-bs2 executables run, eliminates the junction
 rows before the factor exactly as `BSplineSolver._solve_reduced` does.
 
-The feature keeps reach 1: no executable requests it (`EXE_FEATURES`
-leaves it out, so its variable still makes one exit 2), and the port is
-reached here only through the in-process test hooks' `features=` argument.
+The feature reaches level 9 and is on by default (2026-11-28): the C++
+route requests it from the start (`ni_eval`'s `default_requested`), as
+Python's BSplineSolver has it on unasked, and the nec5-bs2 and nec42-bs2
+executables carry it (`EXE_FEATURES`), withdrawing it under
+MOMWIRE_X_KCL_NULLSPACE=0. The in-process test hooks' `features=` argument
+asks for it by name or, spelled "-kcl_nullspace" (`OFF`), withdraws it for
+the call, as that variable at "0" does.
 
 What is held, on synthetic junction decks (a T junction, a three-wire node,
 a small cage) and on crafted matrices:
@@ -17,12 +21,13 @@ a small cage) and on crafted matrices:
   refuses (a non-unit entry, a shared column, an empty row): both take the
   Schur route, say why in the same words, and agree to the bit (or are both
   singular);
-- `bspline_nec4_printout(..., features=["kcl_nullspace"])` byte for byte
-  against `_nec4.render(text, basis="bs2")` under
-  MOMWIRE_X_KCL_NULLSPACE=1, the time lines masked, every solve's arrays to
-  the bit, and the C++ route counter moved by one "reduced" per solve;
-- with the flag off, the C++ never enters the reduction and both copies
-  print what they printed before.
+- `bspline_nec4_printout` at its default (and asked by name) byte for byte
+  against `_nec4.render(text, basis="bs2")` at its default (and under
+  MOMWIRE_X_KCL_NULLSPACE=1), the time lines masked, every solve's arrays to
+  the bit, the C++ route counter moved by one "reduced" per solve, and line
+  2 naming nothing (a default-on feature is never stamped);
+- with the flag off (`OFF`, and the variable at "0"), the C++ never enters
+  the reduction and both copies print what they printed before.
 """
 
 from __future__ import annotations
@@ -43,10 +48,12 @@ from momwire.bspline import BSplineSolver
 ROOT = Path(__file__).resolve().parents[1]
 ENV = "MOMWIRE_X_KCL_NULLSPACE"
 FEATURES = ["kcl_nullspace"]
+# The hooks' spelling of the feature withdrawn for one call (`FeatureRequest`).
+OFF = ["-kcl_nullspace"]
 
 acc = _accel.acc
 pytestmark = [
-    pytest.mark.reach(1),
+    pytest.mark.reach(9),
     pytest.mark.skipif(
         acc is None or not hasattr(acc, "bspline_solve_ports"),
         reason="needs the extension's momwire#1898 hooks",
@@ -233,7 +240,7 @@ def test_the_cxx_reduced_solve_is_pythons_to_the_bit(name):
 def test_flag_off_the_cxx_takes_the_schur_route_as_before(name):
     text = DECKS[name]
     before = _counts()
-    off = _front(text, [])
+    off = _front(text, OFF)
     assert _counts() == before  # off never enters the plan
     assert off["kcl_route"] == ""
     _Z, _kcon, X, Y, route = _python_solve(off, False)
@@ -334,10 +341,17 @@ def test_an_unknown_feature_is_refused_and_nothing_stays_requested():
     Z, B = _random_system(rng, N, 1)
     A, _want = CRAFTED["reducible"]
     _syrk, four = _numpy_blas()
-    with pytest.raises(ValueError, match="not a C\\+\\+ feature"):
-        acc.bspline_solve_ports(Z, B, A, four, ["kcl_nullspace", "no_such_feature"])
+    for bad in (["-kcl_nullspace", "no_such_feature"], ["-no_such_feature"]):
+        with pytest.raises(ValueError, match="not a C\\+\\+ feature"):
+            acc.bspline_solve_ports(Z, B, A, four, bad)
+    # nothing left withdrawn: the default is back, and the off spelling
+    # still never enters the plan
     before = _counts()
     *_r, route = acc.bspline_solve_ports(Z, B, A, four, [])
+    assert route == "reduced"
+    assert _delta(before, _counts()) == {"reduced": 1}
+    before = _counts()
+    *_r, route = acc.bspline_solve_ports(Z, B, A, four, OFF)
     assert route == ""
     assert _counts() == before
 
@@ -418,8 +432,9 @@ def _printouts_equal(py, cxx):
     assert na == nb, (na, nb)
 
 
+@pytest.mark.parametrize("asked", [False, True], ids=["default", "asked"])
 @pytest.mark.parametrize("name", list(DECKS))
-def test_the_nec42_printout_on_is_pythons_byte_for_byte(name, monkeypatch):
+def test_the_nec42_printout_on_is_pythons_byte_for_byte(name, asked, monkeypatch):
     from momwire import _features
 
     try:
@@ -427,34 +442,37 @@ def test_the_nec42_printout_on_is_pythons_byte_for_byte(name, monkeypatch):
     except (IndexError, AttributeError, OSError):
         pytest.skip("no bundled OpenBLAS beside numpy / SciPy (not a wheel install)")
     text = DECKS[name]
-    monkeypatch.setenv(ENV, "1")
+    if asked:
+        monkeypatch.setenv(ENV, "1")
+    # on by default: never named on line 2, asked for or not
     stamp = _features.stamp()
-    assert stamp.startswith("+kcl_nullspace"), stamp
+    assert "kcl_nullspace" not in stamp, stamp
     py_before = _kcl_nullspace.COUNTS["reduced"]
     py, py_solves = rc.py_arrays(text)
     assert _kcl_nullspace.COUNTS["reduced"] - py_before == len(py_solves) >= 1
     before = _counts()
-    ok, cxx, cxx_solves = _cxx_printout(text, FEATURES, stamp)
+    ok, cxx, cxx_solves = _cxx_printout(text, FEATURES if asked else [], stamp)
     assert ok, cxx
     assert _delta(before, _counts()) == {"reduced": len(cxx_solves)}
-    assert stamp in cxx.split("\n")[1]
+    assert "kcl_nullspace" not in cxx.split("\n")[1]
     _printouts_equal(py, cxx)
     diff = rc.arrays_difference(py_solves, cxx_solves)
     assert diff is None, diff
 
 
 @pytest.mark.parametrize("name", list(DECKS))
-def test_the_nec42_printout_off_is_unchanged(name):
+def test_the_nec42_printout_off_is_unchanged(name, monkeypatch):
     try:
         rc.blas_addresses("bs2")
     except (IndexError, AttributeError, OSError):
         pytest.skip("no bundled OpenBLAS beside numpy / SciPy (not a wheel install)")
     text = DECKS[name]
+    monkeypatch.setenv(ENV, "0")
     py_before = dict(_kcl_nullspace.COUNTS)
     py, py_solves = rc.py_arrays(text)
     assert dict(_kcl_nullspace.COUNTS) == py_before
     before = _counts()
-    ok, cxx, cxx_solves = _cxx_printout(text, [], "")
+    ok, cxx, cxx_solves = _cxx_printout(text, OFF, "")
     assert ok, cxx
     assert _counts() == before
     _printouts_equal(py, cxx)
@@ -484,7 +502,7 @@ def test_feature_scopes_on_two_threads_neither_leak_nor_cross():
         pytest.skip("no bundled OpenBLAS beside numpy / SciPy (not a wheel install)")
     text = DECKS["t_junction"]
     want = {}
-    for key, features in (("on", FEATURES), ("off", [])):
+    for key, features in (("on", FEATURES), ("off", OFF)):
         ok, _out, solves = _cxx_printout(text, features, "")
         assert ok, _out
         want[key] = solves
@@ -508,7 +526,7 @@ def test_feature_scopes_on_two_threads_neither_leak_nor_cross():
 
     threads = [
         threading.Thread(target=run, args=(key, features))
-        for key, features in (("on", FEATURES), ("off", []))
+        for key, features in (("on", FEATURES), ("off", OFF))
     ]
     for t in threads:
         t.start()
@@ -521,12 +539,15 @@ def test_feature_scopes_on_two_threads_neither_leak_nor_cross():
         for i, solves in enumerate(got[key]):
             diff = rc.arrays_difference(want[key], solves)
             assert diff is None, (key, i, diff)
-    # nothing left requested: a flag-off solve outside any printout
+    # nothing left requested or withdrawn: a flag-off solve outside any
+    # printout takes no reduced route, and a default one does
     rng = np.random.default_rng(5)
     Z, B = _random_system(rng, N, 1)
     A, _want = CRAFTED["reducible"]
     _syrk, four = _numpy_blas()
     before = _counts()
-    *_r, route = acc.bspline_solve_ports(Z, B, A, four, [])
+    *_r, route = acc.bspline_solve_ports(Z, B, A, four, OFF)
     assert route == ""
     assert _counts() == before
+    *_r, route = acc.bspline_solve_ports(Z, B, A, four, [])
+    assert route == "reduced"

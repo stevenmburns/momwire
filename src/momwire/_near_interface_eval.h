@@ -187,7 +187,7 @@ void cone_table(double k_p, cd k_m, double d, double zf, double beta, double a,
 // this route evaluates (a buried near field, say) sees every one off. All
 // false is the route before momwire#1860 bit for bit. Requested from the
 // start: the default-on ones (`Feature.default`: factored_columns,
-// height_sheet_recal), as in Python.
+// height_sheet_recal, kcl_nullspace), as in Python.
 //
 // Written by the thread that runs the fill, before any parallel region of
 // it starts; the fill's worker threads only read it.
@@ -209,8 +209,9 @@ struct Features {
     // momwire#1898: bspline's junction rows eliminated before the factor.
     // Not a fill lever: `bspline::solve_ports` reads it from the REQUESTED
     // set at solve time, as `BSplineSolver` reads its flag at construction.
-    // No executable requests it (outside EXE_FEATURES); in-process test
-    // hooks do.
+    // On by default (since 2026-11-28, `default_requested`); the nec5-bs2
+    // and nec42-bs2 executables withdraw it under
+    // MOMWIRE_X_KCL_NULLSPACE=0 (EXE_FEATURES).
     bool kcl_nullspace = false;
     // momwire#1454: the exact kernel's point moments as a k-series. Not a
     // near-interface lever either: the razor seam reads it into
@@ -278,9 +279,11 @@ class FeatureFill {
 // unstamped, and what was requested before put back when it ends -- a test
 // hook's `features=` argument: an in-process run of what an executable's
 // environment would ask for, for the features no executable carries
-// (momwire#1849's point_cplx_staged, momwire#1898's kcl_nullspace). A name
-// this route does not carry throws std::invalid_argument, and nothing is
-// then left requested.
+// (momwire#1849's point_cplx_staged). A name spelled "-name" is withdrawn
+// for the run instead, as an executable's environment set off withdraws a
+// default-on feature (momwire#1898's kcl_nullspace, on by default since
+// 2026-11-28). A name this route does not carry throws
+// std::invalid_argument, and nothing is then left requested.
 //
 // Threads. The requested set is process-global (it is what an executable's
 // environment sets once), and a hook runs its route with the GIL released,

@@ -310,6 +310,7 @@ static const char *const FEATURE_ALIASES[][2] = {
 static const char *const FEATURE_DEFAULT_ON[] = {
     "factored_columns",
     "height_sheet_recal",
+    "kcl_nullspace",
 };
 static const char *const FEATURE_PARTS[] = {
     "offset_reuse",

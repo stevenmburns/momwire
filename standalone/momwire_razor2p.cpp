@@ -446,7 +446,11 @@ struct ExeFeature {
 // that reads it is within its family's reach (the registry's `families`:
 // bs2 9, razor2p 8, sinusoidal 11). Then momwire#1860's levers, ported to
 // the buried fills' C++ (`ni_eval::Features`), and momwire#1956's retuned
-// sheet weights (reach 8: the nec5 executables).
+// sheet weights (reach 8: the nec5 executables). Last, bs2's junction rows
+// eliminated before the factor (`kcl_nullspace`, momwire#1898; reach 9, on
+// by default since 2026-11-28): `bspline::solve_ports` reads it from
+// `ni_eval::requested_features`, so the bs2 executables run it unless
+// MOMWIRE_X_KCL_NULLSPACE is set off.
 const ExeFeature EXE_FEATURES[] = {
     {"pair_reuse", 11, false},
     {"factored_columns", 9, true},
@@ -455,6 +459,7 @@ const ExeFeature EXE_FEATURES[] = {
     {"crossing_above_rule", 9, false},
     {"crossing_sheet_retune", 8, false},
     {"crossing_anchors", 8, false},
+    {"kcl_nullspace", 9, true},
 };
 
 // A carried feature that only one formulation's route runs: {name, basis}.
@@ -502,14 +507,16 @@ std::string reuse_alias_read() {
 }
 
 // A carried feature a BASIS accepts and whose formulation ignores it:
-// {basis, name}. razor2p's route takes crossing_above_rule and, as Python's
-// razor2p, never reads it, so it runs as before (it changes nothing) and is
-// never named on line 2, as `_features.stamp` names only what the running
-// solver honours (momwire#1980). A feature `EXE_FEATURE_BASES` refuses on a
+// {basis, name}. razor2p's route takes crossing_above_rule and kcl_nullspace
+// (bs2's port solve) and, as Python's razor2p, never reads them, so it runs
+// as before (they change nothing) and neither is named on line 2, as
+// `_features.stamp` names only what the running solver honours
+// (momwire#1980). A feature `EXE_FEATURE_BASES` refuses on a
 // basis needs no row here: a refusal never reaches line 2.
 // tests/test_feature_solvers_1980.py holds this to the registry.
 const char *const EXE_IGNORED[][2] = {
     {"razor2p", "crossing_above_rule"},
+    {"razor2p", "kcl_nullspace"},
 };
 
 bool feature_honoured_here(const std::string &name) {
