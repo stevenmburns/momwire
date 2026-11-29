@@ -1,0 +1,12 @@
+soil=A a_s=0.006 n_stub=1 depth=0.15 h/a=25.00 Z_node=59.0253+8.1058j Z_far=59.0198+8.0683j S=0.0379
+soil=A a_s=0.006 n_stub=6 depth=0.15 h/a=4.17 Z_node=59.0286+8.1001j Z_far=59.0231+8.0626j S=0.0379
+soil=A a_s=0.01 n_stub=4 depth=0.1 h/a=2.50 Z_node=55.4758+5.3813j Z_far=55.4663+5.3180j S=0.0640
+soil=A a_s=0.01 n_stub=8 depth=0.1 h/a=1.25 Z_node=55.4763+5.3807j Z_far=55.4668+5.3175j S=0.0640
+soil=A a_s=0.02 n_stub=4 depth=0.1 h/a=1.25 Z_node=53.0480+8.4063j Z_far=53.0268+8.2765j S=0.1316
+soil=A a_s=0.02 n_stub=2 depth=0.1 h/a=2.50 Z_node=53.0487+8.4064j Z_far=53.0275+8.2766j S=0.1316
+soil=poor a_s=0.006 n_stub=1 depth=0.15 h/a=25.00 Z_node=37.8260+8.2911j Z_far=37.8213+8.2687j S=0.0229
+soil=poor a_s=0.006 n_stub=6 depth=0.15 h/a=4.17 Z_node=37.8275+8.2834j Z_far=37.8227+8.2609j S=0.0230
+soil=poor a_s=0.01 n_stub=4 depth=0.1 h/a=2.50 Z_node=36.6352+2.1690j Z_far=36.6270+2.1308j S=0.0390
+soil=poor a_s=0.01 n_stub=8 depth=0.1 h/a=1.25 Z_node=36.6353+2.1683j Z_far=36.6272+2.1301j S=0.0390
+soil=poor a_s=0.02 n_stub=4 depth=0.1 h/a=1.25 Z_node=36.3111+3.0977j Z_far=36.2940+3.0185j S=0.0810
+soil=poor a_s=0.02 n_stub=2 depth=0.1 h/a=2.50 Z_node=36.3111+3.0998j Z_far=36.2940+3.0206j S=0.0811

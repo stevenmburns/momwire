@@ -1,0 +1,8 @@
+soil=A a_s=0.02 seg_v=100 f=14.0 h_v/a=2.50 stub h/a=5.00 Z=51.727+7.118j S_point=0.1269 S_scalar=0.1529
+soil=A a_s=0.02 seg_v=200 f=14.0 h_v/a=1.25 stub h/a=1.25 Z=51.786+6.961j S_point=0.1267 S_scalar=0.1475
+soil=A a_s=0.01 seg_v=200 f=7.1 h_v/a=5.25 stub h/a=5.00 Z=56.820+32.913j S_point=0.0337 S_scalar=0.0406
+soil=A a_s=0.01 seg_v=420 f=7.1 h_v/a=2.50 stub h/a=2.50 Z=56.938+32.873j S_point=0.0336 S_scalar=0.0400
+soil=poor a_s=0.02 seg_v=100 f=14.0 h_v/a=2.50 stub h/a=5.00 Z=35.191+2.560j S_point=0.0782 S_scalar=0.1678
+soil=poor a_s=0.02 seg_v=200 f=14.0 h_v/a=1.25 stub h/a=1.25 Z=35.200+2.540j S_point=0.0781 S_scalar=0.1424
+soil=poor a_s=0.01 seg_v=200 f=7.1 h_v/a=5.25 stub h/a=5.00 Z=56.135+8.609j S_point=0.0209 S_scalar=0.0470
+soil=poor a_s=0.01 seg_v=420 f=7.1 h_v/a=2.50 stub h/a=2.50 Z=56.154+8.555j S_point=0.0208 S_scalar=0.0469

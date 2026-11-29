@@ -1,0 +1,10 @@
+soil=A a_s=0.02 seg_v=40 h_v/a=6.25 Z_node=53.0487+8.4064j Z_far=53.0275+8.2766j S=0.1316
+soil=A a_s=0.02 seg_v=100 h_v/a=2.50 Z_node=53.1564+8.4938j Z_far=53.1343+8.3640j S=0.1317
+soil=A a_s=0.02 seg_v=200 h_v/a=1.25 Z_node=53.2199+8.4924j Z_far=53.1972+8.3626j S=0.1318
+soil=A a_s=0.03 seg_v=200 h_v/a=0.83 Z_node=51.9432+10.0455j Z_far=51.9050+9.8457j S=0.2034
+soil=A a_s=0.04 seg_v=200 h_v/a=0.62 Z_node=51.1206+11.0262j Z_far=51.0640+10.7533j S=0.2787
+soil=poor a_s=0.02 seg_v=40 h_v/a=6.25 Z_node=36.3111+3.0998j Z_far=36.2940+3.0206j S=0.0811
+soil=poor a_s=0.02 seg_v=100 h_v/a=2.50 Z_node=36.3690+3.2629j Z_far=36.3515+3.1838j S=0.0811
+soil=poor a_s=0.02 seg_v=200 h_v/a=1.25 Z_node=36.3998+3.3178j Z_far=36.3820+3.2386j S=0.0811
+soil=poor a_s=0.03 seg_v=200 h_v/a=0.83 Z_node=36.3623+3.8722j Z_far=36.3339+3.7493j S=0.1262
+soil=poor a_s=0.04 seg_v=200 h_v/a=0.62 Z_node=36.4135+4.2495j Z_far=36.3730+4.0801j S=0.1742
