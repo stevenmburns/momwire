@@ -58,6 +58,18 @@ from momwire._bspline_kernels import (
 from momwire.bspline import BSplineSolver
 
 _ORACLE = Path(__file__).with_name("data") / "same_edge_oracle_968.npz"
+
+
+@pytest.fixture(autouse=True)
+def _whole_edge_fixup(monkeypatch):
+    """These gates pin the WHOLE-EDGE fixup's windowing, the route a non-uniform
+    edge and an edge its near band spans still take. A uniform long wire takes
+    the banded fixup by default (momwire#2187), so without this every arm here
+    would run the band and the comparisons would hold trivially; the band's
+    own gates are `test_same_edge_band_2187.py`."""
+    monkeypatch.setattr(_bs, "_SAME_EDGE_NEAR_LENGTHS", float("inf"))
+
+
 C0 = 299792458.0
 LONG_WIRE = [np.array([(0.0, 0.0, 0.0), (0.0, 4000.0, 0.0)])]
 LONG_LAM = C0 / 15e6
@@ -443,6 +455,7 @@ _ARM = textwrap.dedent(
     import sys, tracemalloc
     import numpy as np
     import momwire.bspline as bs
+    bs._SAME_EDGE_NEAR_LENGTHS = float("inf")  # the whole-edge fixup (#2187)
     bs._SAME_EDGE_WINDOW_BLOCKS = sys.argv[1] == "1"
     tracemalloc.start()
     bs.BSplineSolver(
