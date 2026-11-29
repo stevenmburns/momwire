@@ -602,6 +602,29 @@ NEC-5 drop-ins name it on printout line 2 (`+mixed_lu uncertified on this
 platform`), and the NEC-2 launcher's printout keeps nec2c's layout and does
 not name it. The standalone executables refuse it.
 
+### Junction constraints on `bs2`
+
+Where wires meet, `bs2` (and `bs1`) give each wire end its own basis
+function and tie them together with one current-conservation row per
+junction. Since 2026-11-28 the engine eliminates one wire end per junction
+before it factors the matrix, so it factors a smaller system and solves no
+extra right-hand sides for the constraints. This is **on by default**
+everywhere `bs2` runs: the Python engines and drop-ins, and the nec5-bs2
+and nec42-bs2 executables. It changes nothing on a deck without junctions.
+
+It pays on junction-dense designs: on the W8IO ELT whip (4,395 segments,
+2,029 junction rows) the `bs2` factor went from 82.9 s to 32.2 s over three
+frequencies (an 8-core Intel i7-11700K at 4 threads, Linux, the NEC-5
+drop-in). On the same machine's other test decks (251 to 1,940 segments: a
+10-element Yagi, a long wire, a 32-radial vertical, a fan dipole, a buried
+radial hub) the factor time is unchanged. The input impedance moves by at
+most about 1e-12 relative, far below the printed digits.
+
+`MOMWIRE_X_KCL_NULLSPACE=0` turns it off and solves the constraints the way
+the engine did before, bit for bit. A deck whose constraints are not of the
+shape the elimination takes is solved that way too. Printout line 2 does not
+name the feature either way.
+
 ## How many engines to run
 
 A momwire process is not a 2 MB C binary: each carries NumPy, SciPy and

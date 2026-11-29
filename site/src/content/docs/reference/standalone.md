@@ -209,6 +209,14 @@ These programs take no other pragma: a `CM momwire: rotational_symmetry`
 card is ignored and noted on line 2. See
 [Turning a feature on in the deck](/reference/portal-usage/#turning-a-feature-on-in-the-deck).
 
+## Junction constraints
+
+nec5-bs2 and nec42-bs2 eliminate one wire end per junction before they
+factor the matrix, as the `bs2` drop-ins do: on by default since 2026-11-28,
+and much faster on junction-dense decks. `MOMWIRE_X_KCL_NULLSPACE=0` turns
+it off; nec5-razor2p accepts the variable and has nothing to eliminate. See
+[Junction constraints on `bs2`](/reference/portal-usage/#junction-constraints-on-bs2).
+
 ## Where the time goes
 
 For measured run times against the licensed NEC-5 console engine, see
