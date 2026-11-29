@@ -888,10 +888,11 @@ radius). Loading on a crossing deck is served since U3 (below).
 A crossing whose buried wires share one radius and whose node member above
 has another — a ground rod under a mast, bspline's two-radius node since
 antennaknobs plan U5 — is served, and so is momwire#1140's spread among the
-OTHER above wires. Razor passes `two_radius=True` to the shared scope, so it
-refuses exactly what bspline refuses, with bspline's sentences: a spread
-among the buried wires, and a two-radius deck with more than one crossing
-node.
+OTHER above wires, and (since 2026-11-29, momwire#2192) a spread among the
+OTHER buried wires when one buried wire stands at the node. Razor passes
+`two_radius=True` to the shared scope, so it refuses exactly what bspline
+refuses, with bspline's sentences: a spread among several buried members at
+the node, and a two-radius deck with more than one crossing node.
 
 The fill needs no side table: every term takes its SOURCE wire's radius, the
 convention razor's reduced kernel takes everywhere. The forward cross block
@@ -980,7 +981,15 @@ is worth a fraction of an ohm (crossing_deck's 50 mm node 0.08 Ω, hub_deck(4)'s
 first-order far-mesh error, and razor has no n_qp_pair lever.
 
 What stays refused, with bspline's sentences: a spread of radii among the
-buried wires, and a two-radius deck with more than one crossing node.
+buried members AT the crossing node (a fan, momwire#1147), and a two-radius
+deck with more than one crossing node.
+
+*2026-11-29 (momwire#2192):* a spread among the OTHER buried wires is served
+— a stub through the surface into thinner radials bonded to its far end, the
+mirror of momwire#1140. Razor needed only the scope: its cross blocks were
+already partitioned by source radius on either side. The bspline and SG rule
+is in `_below_interface.crossing_side_radii`: the node's point tests at the
+one buried member's radius, the far buried wires' line tests at their own.
 
 ### Loading on crossing decks (momwire#1149 U3)
 
