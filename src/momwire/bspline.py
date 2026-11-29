@@ -760,6 +760,14 @@ _NEAR_IMAGE_DELTA_OVER_2H = 0.5
 _REMAINDER_QP_CAP = 192
 _REMAINDER_QP_C = 1.0
 
+# momwire#2187: the dense fill drops from `n_qp_sommerfeld` = 3 to
+# `_REMAINDER_LOWER_Q` when every segment is shorter than
+# `1 / _REMAINDER_LOWER_RATIO` of both the wavelength and twice the lowest
+# height (`_quadrature.remainder_fill_order` has the derivation and the
+# measured drift). Read at call time; a ratio of 0 turns the rule off.
+_REMAINDER_LOWER_Q = 2
+_REMAINDER_LOWER_RATIO = 800.0
+
 # momwire#1189: the dense remainder fill keys the order PER SEGMENT PAIR
 # (`_quadrature.remainder_qp_pairs`) rather than deck-wide. Read at call time,
 # so the gate that pins the pre-#1189 fill can switch it off and get today's
@@ -3638,6 +3646,25 @@ class BSplineSolver(
             _REMAINDER_QP_C,
         )
 
+    def _remainder_fill_order(self, seg_l, seg_r, gz, q):
+        """`_quadrature.remainder_fill_order` on the base-order observers
+        `_remainder_qp` reads (momwire#2187): `_REMAINDER_LOWER_Q` for a
+        deck short against both the wavelength and its image distance,
+        else `q` unchanged."""
+        xg, _ = leggauss(int(self.n_qp_sommerfeld))
+        tq = 0.5 * (xg + 1.0)
+        nodes = seg_l[:, None, :] + tq[None, :, None] * (seg_r - seg_l)[:, None, :]
+        return _quadrature.remainder_fill_order(
+            nodes.reshape(-1, 3),
+            seg_l,
+            seg_r,
+            gz,
+            self.k,
+            q,
+            lower=_REMAINDER_LOWER_Q,
+            ratio=_REMAINDER_LOWER_RATIO,
+        )
+
     def _remainder_qp_pairs(self, seg_l, seg_r, gz, cap=None, c=None):
         """The segment pairs whose remainder order is above the base.
 
@@ -4540,6 +4567,12 @@ class BSplineSolver(
         else:
             pairs = None
             q = self._remainder_qp(seg_l, seg_r, gz)
+        # momwire#2187: the lowering needs nothing raised. The correction
+        # takes back base-order moments, so a lowered fill with a raised pair
+        # would subtract moments it never added; the rule's own bound already
+        # implies an empty list, and this keeps that structural.
+        if pairs is None or pairs[0].size == 0:
+            q = self._remainder_fill_order(seg_l, seg_r, gz, q)
         self._last_remainder_orders = self._remainder_order_census(n_seg, q, pairs)
         self._last_remainder_graded = 0
         xg, wg = leggauss(q)

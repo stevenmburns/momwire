@@ -185,6 +185,83 @@ def remainder_qp(obs_pts, src_l, src_r, ground_z, base, cap, c):
     return int(min(max(int(base), need), int(cap)))
 
 
+def remainder_fill_order(obs_pts, src_l, src_r, ground_z, k, base, *, lower, ratio):
+    """The order the Sommerfeld remainder's dense fill runs at: `lower` when
+    every segment is short against the remainder's shortest length scale,
+    else `base` (momwire#2187).
+
+    The mirror of `remainder_qp`'s short-circuit. That bound reads the same
+    two numbers, the longest segment `L` and the lowest point `h_min` above
+    the plane (endpoints and observer nodes alike), and an observer is at
+    least `2·h_min` from any source's mirror, so `R'_min >= 2·h_min`. The
+    raise asks whether some pair might need MORE than `base`; this asks
+    whether every pair is certain to need less. The order drops only when
+
+        ratio · L <= min(lambda, 2·h_min),    lambda = 2·pi / |k|
+
+    which by itself puts the raise's bound, `4 · L / (2·h_min)`, under 1, so
+    a deck that is lowered never lists a raised pair.
+
+    Why those two lengths. The remainder F varies on the image distance R'
+    (its near-image structure) and on the wavelength (its phase). The
+    q-point Gauss error over a segment is
+    `L^(2q+1) (q!)^4 / ((2q+1) ((2q)!)^3)` times the 2q-th derivative of the
+    integrand `f·F`, f the basis piece; at q = 2 that is
+    `L^5 / 4320 · (f F)''''`. bs2's pieces have second derivatives
+    `(1, -2, 1) / L^2` across a basis's three segments, so the leading
+    `6 f'' F''` terms cancel to a second difference of F'' and the basis
+    error goes as `(L / l)^4` in the wire interior (as `(L / l)^2` at a free
+    end, where the cancellation is one-sided), l the shorter of R' and the
+    wavelength. So drift falls steeply with `L / l`, and that one ratio is
+    what the threshold is stated in.
+
+    `ratio` is measured, not derived, because Z_in sums the error over every
+    pair at a weight the ground sets. q = 2 against q = 3, same build,
+    |dZ_in| / |Z_in| (momwire#2187; soil eps_r / sigma, 13 / 0.005 unless
+    named):
+
+        deck (14 MHz unless named)           L/(2h_min)  L/lambda  drift
+        dipole lambda/8 up, 801 segs, 5/1e-4  1/400       1/1600    9.0e-11
+        same, 1601 segments                   1/800       1/3200    2.5e-11
+        dipole lambda/4 up, 801 segs, 3/1e-3  1/800       1/1600    2.1e-11
+        dipole 5 lambda up, 21 segments       1/4200      1/20      2.0e-10
+        dipole 5 lambda up, 41 segs, 5/1e-4   1/8400      1/40      1.6e-11
+        the fan (catalog, 24.5-29.4 MHz)      1/1700      1/1500    2.8e-12
+        vertical32 (radials 0.3 m up)         1/2.3       1/160     1.3e-7
+
+    At 1/400 the worst lands within 1.1x of the 1e-10 bar; 800 holds every
+    deck measured to 2.5e-11 or less. A pair-by-pair version (lower the far
+    pairs, keep the near ones at `base` through the raise's correction) was
+    measured and does not pay: on vertical32, keeping every pair within 32
+    segment lengths of an image at q = 3 still drifts 2e-8, and each kept
+    pair costs the correction ~11x what lowering one saves.
+
+    `lower` is returned only from the order the table was measured at,
+    `base == lower + 1`. Any other base is a caller's explicit order and is
+    served as asked.
+    """
+    base = int(base)
+    k = abs(complex(k))
+    if base != int(lower) + 1 or not (k > 0.0) or not (ratio > 0.0):
+        return base
+    src_l = np.asarray(src_l, dtype=float)
+    src_r = np.asarray(src_r, dtype=float)
+    obs = np.asarray(obs_pts, dtype=float)
+    if src_l.size == 0 or obs.size == 0:
+        return base
+    # `remainder_qp`'s h_min and max(lengths), computed the same way
+    h_min = min(
+        float(np.min(src_l[:, 2] - ground_z)), float(np.min(src_r[:, 2] - ground_z))
+    )
+    h_min = min(h_min, float(np.min(obs[:, 2] - ground_z)))
+    if not (h_min > 0.0):
+        return base
+    l_max = float(np.max(norm3(src_r - src_l)))
+    if float(ratio) * l_max <= min(2.0 * np.pi / k, 2.0 * h_min):
+        return int(lower)
+    return base
+
+
 def remainder_qp_per_source(obs_pts, src_l, src_r, ground_z, base, cap, c):
     """`remainder_qp` per SOURCE segment: an int array, one order each.
 
