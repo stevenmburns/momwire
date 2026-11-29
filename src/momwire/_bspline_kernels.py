@@ -1524,16 +1524,36 @@ def _ek_cut(ek, rows=None, cols=None):
     )
 
 
+# Source-radius runs that were consecutive columns and travelled as a slice
+# (`_ek_src_runs`): a gate's evidence that the slice route ran.
+EK_SRC_RUN_SLICES = 0
+
+
 def _ek_src_runs(ek, a):
     """The source-tube radius runs of an off-edge EK block (momwire#1368):
     None when the block's sources all share one tube radius (then `ek` with
     that radius as a scalar `b_j`, or as it was), else a list of
-    `(cols, b)` for the C++ kernels, which take one b per call."""
+    `(cols, b)` for the C++ kernels, which take one b per call.
+
+    `cols` is a slice when the run is consecutive columns (every wire's
+    segments are, so a deck whose radii change only between wires has
+    nothing else), else the index array. The caller writes each run's block
+    into the whole one through `cols`: a fancy index there is numpy's
+    element-at-a-time scatter on one core, 0.28 s a frequency on a
+    1,321-segment radial vertical (momwire#2187); a slice is a strided copy
+    of whole rows. The same doubles land in the same places either way."""
     if ek is None or ek.b_j is None or np.ndim(ek.b_j) == 0:
         return None
+    global EK_SRC_RUN_SLICES
     bj = np.asarray(ek.b_j, dtype=np.float64)
-    vals = np.unique(bj)
-    return [(np.flatnonzero(bj == v), float(v)) for v in vals]
+    runs = []
+    for v in np.unique(bj):
+        cols = np.flatnonzero(bj == v)  # ascending, so consecutive iff dense
+        if int(cols[-1]) - int(cols[0]) + 1 == cols.size:
+            cols = slice(int(cols[0]), int(cols[-1]) + 1)
+            EK_SRC_RUN_SLICES += 1
+        runs.append((cols, float(v)))
+    return runs
 
 
 def _ek_src_radius(ek):
