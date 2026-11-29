@@ -21,6 +21,7 @@ import pytest
 
 from momwire import BSplineSolver
 from momwire import _bspline_kernels as bk
+from momwire import bspline as _bs
 
 pytestmark = pytest.mark.skipif(
     not bk._HAVE_SAME_EDGE_GLUE_ACCEL, reason="accelerator without the #1441 kernels"
@@ -121,6 +122,11 @@ def _dipole_z(n_seg, swept_mem_mb):
 def test_g1441_0a_4_a_dipoles_z_is_bit_identical_and_the_kernels_ran(
     swept_mem_mb, monkeypatch
 ):
+    # The glue kernels live on the whole-edge fixup's windows; a uniform
+    # edge takes the banded fixup by default (momwire#2187), whose windows
+    # gather the static table and build R themselves, so this gate turns it
+    # off to reach the route it counts.
+    monkeypatch.setattr(_bs, "_SAME_EDGE_NEAR_LENGTHS", float("inf"))
     counting = _Counting(bk._acc)
     monkeypatch.setattr(bk, "_acc", counting)
     got, ref = _both(monkeypatch, lambda: _dipole_z(401, swept_mem_mb))

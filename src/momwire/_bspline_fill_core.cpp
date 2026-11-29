@@ -431,6 +431,21 @@ std::vector<cdouble> reg_window_dense(const std::vector<double> &s_q, const std:
     return std::vector<cdouble>(A_reg.data(), A_reg.data() + A_reg.size());
 }
 
+// `_same_edge_band` (momwire#2187): the largest |j - i| of a near same-edge
+// pair of a uniform edge, |j - i| h < reuse::NEAR_LENGTHS max(h, a), the
+// pair_reuse plan's same-edge near rule; -1 when the band spans the edge and
+// the whole-edge fixup runs. Past it the fixup's correction is below the
+// same-edge routine's own error (`bspline.py`, `_SAME_EDGE_NEAR_LENGTHS`).
+int64_t same_edge_band_offsets(const std::vector<double> &arc, double a) {
+    const int64_t n = static_cast<int64_t>(arc.size()) - 1;
+    if (n < 2) return -1;
+    const double h = arc[1] - arc[0];
+    const double reach = reuse::NEAR_LENGTHS * std::max(h, a);
+    int64_t b = 0;
+    while (b + 1 < n && !(static_cast<double>(b + 1) * h >= reach)) b++;
+    return b >= n - 1 ? -1 : b;
+}
+
 // The Toeplitz form (`_seg_seg_reg_geometry_toeplitz`, `_toeplitz_reg_gather`):
 // rows [r0, r1) of a uniform edge's (nd, nd, n, n) reg block, every entry
 // read from one observer row, the centre of a 2n - 1 segment edge of
@@ -1345,6 +1360,56 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
             const std::vector<int64_t> e_idx = touching(s0, s1);
             const std::vector<size_t> cols = range(s0, s1);
             const int64_t corr_chunk = mb_rows(static_cast<int64_t>(nd * nd) * static_cast<int64_t>(n) * 16);
+            const int64_t band_b = same_edge_band_offsets(arc, a_w);
+            if (band_b >= 0) {
+                // `_fix_edge_banded` (momwire#2187): rows in SAME_EDGE_VALUE_ROWS
+                // windows, each against the columns within the band, the
+                // correction of every pair farther apart zero
+                const int64_t rows_per = std::min<int64_t>(corr_chunk, SAME_EDGE_VALUE_ROWS);
+                const size_t T = 2 * n - 1;
+                for (int64_t r0 = s0; r0 < s1; r0 += rows_per) {
+                    const int64_t r1 = std::min(r0 + rows_per, s1);
+                    const int64_t c0 = std::max(s0, r0 - band_b), c1 = std::min(s1, r1 + band_b);
+                    const size_t lo = static_cast<size_t>(r0 - s0), hi = static_cast<size_t>(r1 - s0);
+                    const size_t l0 = static_cast<size_t>(c0 - s0), l1 = static_cast<size_t>(c1 - s0);
+                    const size_t m = hi - lo, nb = l1 - l0;
+                    // `_seg_seg_static_moments_window`: the table's entry j - i
+                    std::vector<double> st(static_cast<size_t>(nd * nd) * m * nb);
+                    const double *sp = tab.data();
+                    for (size_t pq = 0; pq < static_cast<size_t>(nd * nd); pq++)
+                        for (size_t i = 0; i < m; i++)
+                            for (size_t j = 0; j < nb; j++)
+                                st[(pq * m + i) * nb + j] = sp[pq * T + (l0 + j + n - 1 - (lo + i))];
+                    std::vector<cdouble> rg;
+                    if (toep) {
+                        // the Toeplitz form's rows, the band's columns
+                        const std::vector<cdouble> full = reg_rows_toeplitz(h, n, fp.n_qp_same_edge, nd, a_w, fp.k,
+                                                                            fp.extended_kernel, lo, hi);
+                        rg.resize(static_cast<size_t>(nd * nd) * m * nb);
+                        for (size_t pq = 0; pq < static_cast<size_t>(nd * nd); pq++)
+                            for (size_t i = 0; i < m; i++)
+                                std::copy(full.begin() + static_cast<std::ptrdiff_t>((pq * m + i) * n + l0),
+                                          full.begin() + static_cast<std::ptrdiff_t>((pq * m + i) * n + l1),
+                                          rg.begin() + static_cast<std::ptrdiff_t>((pq * m + i) * nb));
+                    } else {
+                        rg = reg_window_dense(s_q, wu, q, n, nd, a_w, fp.k, fp.extended_kernel, lo, hi, l0, l1);
+                    }
+                    const Block J_win = moments(r0, r1, c0, c1);
+                    using CC = nd::array_t<std::complex<double>, nd::array::c_style | nd::array::forcecast>;
+                    const CF stw = borrow(st, {nd, nd, static_cast<nd::ssize_t>(m), static_cast<nd::ssize_t>(nb)});
+                    const CC regw = borrow(rg, {nd, nd, static_cast<nd::ssize_t>(m), static_cast<nd::ssize_t>(nb)});
+                    const CC Jw = borrow(J_win, {nd, nd, static_cast<nd::ssize_t>(m), static_cast<nd::ssize_t>(nb)});
+                    Block corr = Block::adopt(same_edge_corr_combine(stw, regw, Jw));
+                    for (size_t pq = 0; pq < static_cast<size_t>(nd * nd); pq++)
+                        for (size_t i = 0; i < m; i++)
+                            for (size_t j = 0; j < nb; j++) {
+                                const int64_t off = (c0 + static_cast<int64_t>(j)) - (r0 + static_cast<int64_t>(i));
+                                if (off > band_b || -off > band_b) corr[(pq * m + i) * nb + j] = cdouble(0.0, 0.0);
+                            }
+                    accumulate(corr, r0, r1, c0, c1, touching(r0, r1), touching(c0, c1));
+                }
+                continue;
+            }
             for (int64_t r0 = s0; r0 < s1; r0 += corr_chunk) {
                 const int64_t r1 = std::min(r0 + corr_chunk, s1);
                 const std::vector<size_t> rows = range(r0, r1);
