@@ -1,0 +1,11 @@
+CM momwire#2187: a short dipole lambda/2 over Sommerfeld ground, 81 segments,
+CM so every segment is under lambda/800 and 2h/800: the remainder fill runs
+CM at Gauss order 2 (exe and Python alike)
+CE
+GW 1 81 -1.070687e+00 0.000000e+00 1.070687e+01 1.070687e+00 0.000000e+00 1.070687e+01 1.000000e-03
+GE -1
+GN 2 0 0 0 13.0 0.005 0 0 NOFILE
+FR 0 2 0 0 14.000000 0.1
+EX 0 1 41 2 1.000000e+00
+XQ
+EN
