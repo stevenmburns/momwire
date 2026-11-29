@@ -20,6 +20,7 @@
 #include "_near_interface_eval.h"  // the features this run asked for (momwire#1860)
 #include "_bspline_pair_reuse_core.h"  // the reuse plans' counters (momwire#2063)
 #include "_bspline_core.h"  // the fused windows' counters (momwire#2166)
+#include "_bspline_fill_core.h"  // the port solve's kcl routes (momwire#1898)
 #if MW_ROUTE_NEC4
 #include "_bspline_nec4_run_core.h"
 #endif
@@ -156,6 +157,14 @@ void stamp_notes(const std::string &pragma, const std::string &rename) { line2_n
 void reset_features() {
     ni_eval::reset_requested();
     line2_notes() = {};
+}
+
+// The port solve's routes under `kcl_nullspace` (momwire#1898), both
+// dialects' (`bspline::solve_ports`).
+void kcl_routes(long long &reduced, long long &schur) {
+    reduced = schur = 0;
+    for (const auto &kv : bspline::kcl_nullspace_counts())
+        (kv.first == "reduced" ? reduced : schur) += static_cast<long long>(kv.second);
 }
 
 // This route's reuse is bs2's census (`pair_reuse`, momwire#2063): its

@@ -119,6 +119,7 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
     MW_PICK(mws, mwas, reuse_plans(built, declined, found));
 }
 inline std::string reuse_outcome() { return MW_PICK(mws, mwas, reuse_outcome()); }
+inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mws, mwas, kcl_routes(reduced, schur)); }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -155,6 +156,7 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
     MW_PICK(mw, mwa, reuse_plans(built, declined, found));
 }
 inline std::string reuse_outcome() { return MW_PICK(mw, mwa, reuse_outcome()); }
+inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mw, mwa, kcl_routes(reduced, schur)); }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -184,6 +186,13 @@ static void reuse_line() {
     // the sinusoidal route's last fill: "served" or why it declined (momwire#1911)
     const std::string last = rt_threads::reuse_outcome() + rt_serial::reuse_outcome();
     if (!last.empty()) std::fprintf(stderr, "cxx: reuse last fill %s\n", last.c_str());
+    // bs2's port solves under `kcl_nullspace` (momwire#1898): reduced, and
+    // fallen back to the Schur route, process totals of both copies
+    long long reduced_s = 0, schur_s = 0, reduced_t = 0, schur_t = 0;
+    rt_serial::kcl_routes(reduced_s, schur_s);
+    rt_threads::kcl_routes(reduced_t, schur_t);
+    std::fprintf(stderr, "cxx: kcl routes reduced %lld, schur %lld\n", reduced_s + reduced_t,
+                 schur_s + schur_t);
 }
 
 #if !MW_EXE_NO_PYTHON

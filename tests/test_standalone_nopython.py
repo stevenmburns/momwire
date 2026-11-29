@@ -1829,3 +1829,100 @@ def test_transmitted_anchors_is_refused_by_name(tmp_path, monkeypatch):
     assert r.returncode == 2, (r.stdout, r.stderr)
     assert r.stderr == _features.EXE_REFUSAL.format(name="transmitted_anchors") + "\n"
     assert not (tmp_path / "anchors.out").exists()
+
+
+# --- momwire#1898: kcl_nullspace (reach 9, on by default since 2026-11-28) -------
+#
+# bs2's port solve (`bspline::solve_ports`) eliminates the junction rows before
+# the factor unless MOMWIRE_X_KCL_NULLSPACE is set off; razor2p's route has no
+# junction rows to eliminate and takes the variable unread (`EXE_IGNORED`), as
+# Python's razor2p does. MW_EXE_TIMES's kcl line counts the routes the port
+# solves took, so these tests can tell the reduction ran rather than infer it.
+
+_KCL = "MOMWIRE_X_KCL_NULLSPACE"
+_KCL_ROUTES = re.compile(rb"^cxx: kcl routes reduced (\d+), schur (\d+)\r?$", re.M)
+
+
+def _kcl_deck() -> str:
+    """A fed dipole with a three-wire node at its top and a two-wire bend at
+    its foot: junction rows of three and two entries, both signs."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_kcl_nullspace_cxx_1898 import THREE_WIRE_NODE
+
+    return THREE_WIRE_NODE
+
+
+def _kcl_routes(stderr: bytes) -> tuple[int, int]:
+    m = _KCL_ROUTES.search(stderr)
+    assert m, stderr
+    return int(m[1]), int(m[2])
+
+
+@pytest.mark.reach(9)
+@pytest.mark.parametrize("state", [None, "0", "1"], ids=["default", "off", "on"])
+def test_kcl_nullspace_answers_as_the_launcher(state, tmp_path, monkeypatch):
+    """At its default, set off and set on: the executable's printout is the
+    launcher's under the fixture gates' platform rule, line 2 never names it
+    (default-on), and on bs2 the reduction runs exactly when it is not set
+    off, one reduced solve and no Schur fallback; on razor2p never."""
+    monkeypatch.delenv(_KCL, raising=False)
+    deck = _kcl_deck()
+
+    def prepare(d):
+        (d / "kcl.nec").write_text(deck, newline="")
+
+    env = {"MW_EXE_TIMES": "1", **({} if state is None else {_KCL: state})}
+    exe, ref, de, dl = _both(["kcl.nec", "kcl.out"], tmp_path, prepare=prepare, env=env)
+    assert exe.returncode == 0, exe.stderr
+    _same_by_platform(exe, ref, de, dl)
+    line2 = (de / "kcl.out").read_bytes().split(b"\n")[1]
+    assert b"kcl_nullspace" not in line2, line2
+    runs = BASIS == "bs2" and state != "0"
+    assert _kcl_routes(exe.stderr) == ((1, 0) if runs else (0, 0)), exe.stderr
+
+
+@pytest.mark.reach(9)
+def test_kcl_nullspace_moves_the_executables_solve_within_its_drift(
+    tmp_path, monkeypatch
+):
+    """The executable's own solve at full precision (MW_EXE_ARRAYS), default
+    against MOMWIRE_X_KCL_NULLSPACE=0: on bs2 the bits move (the reduction is
+    other arithmetic, so a default that did not run it would read equal) and
+    by no more than the registry's drift; on razor2p not a bit."""
+    from momwire import _features
+
+    monkeypatch.delenv(_KCL, raising=False)
+    deck = _kcl_deck()
+    got = {}
+    for state in (None, "0"):
+        d = tmp_path / ("default" if state is None else "off")
+        arrays = d / "arrays"
+        arrays.mkdir(parents=True)
+        (d / "kcl.nec").write_text(deck, newline="")
+        env = dict(os.environ, MW_EXE_ARRAYS=str(arrays))
+        if state is not None:
+            env[_KCL] = state
+        r = subprocess.run(
+            [EXE, "kcl.nec", "kcl.out"],
+            cwd=d,
+            env=env,
+            capture_output=True,
+            check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        got[state] = {
+            p.name: np.fromfile(p, dtype=np.complex128)
+            for p in sorted(arrays.glob("*.bin"))
+            if p.name.endswith(("_y.bin", "_coeffs.bin"))
+        }
+    on, off = got[None], got["0"]
+    assert sorted(on) == sorted(off) and on, (sorted(on), sorted(off))
+    if BASIS != "bs2":
+        for name in on:
+            assert on[name].tobytes() == off[name].tobytes(), name
+        return
+    assert any(on[n].tobytes() != off[n].tobytes() for n in on)
+    drift = _features.FEATURES["kcl_nullspace"].drift
+    for name in on:
+        rel = np.max(np.abs(on[name] - off[name])) / np.max(np.abs(off[name]))
+        assert rel <= drift, (name, rel, drift)
