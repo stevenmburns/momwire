@@ -370,8 +370,10 @@ def test_the_driving_point_converges_onto_bspline(name, mk):
 
 
 def test_a_spread_among_the_buried_wires_is_refused_as_bspline_refuses_it():
-    from test_crossing_serve_524 import hub_deck
+    """A fan of buried members at different radii AT the node; the hub
+    spelling (one member there) is served since momwire#2192."""
+    from test_crossing_serve_524 import fan_rise_deck
 
-    radii = [0.001, 0.001, 0.001, 0.0005, 0.001, 0.002]
+    radii = [0.001, 0.0005, 0.002]
     with pytest.raises(NotImplementedError, match="differ within the below wires"):
-        razor(hub_deck(wire_radius=radii))
+        razor(fan_rise_deck(n_radials=2, wire_radius=radii))
