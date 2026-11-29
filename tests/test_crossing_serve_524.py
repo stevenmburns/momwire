@@ -757,8 +757,10 @@ def test_g524_2_two_radius_node_is_served():
 
 
 def test_g524_2_radius_spread_within_a_side_refused_by_name():
-    radii = [0.001, 0.001, 0.001, 0.0005, 0.001, 0.002]
-    s = BSplineSolver(**hub_deck(wire_radius=radii))
+    """A FAN of buried members at different radii meeting the node. The hub
+    spelling of a spread (one member at the node, the radials at depth) is
+    served since momwire#2192 (`tests/test_crossing_below_member_2192.py`)."""
+    s = BSplineSolver(**fan_rise_deck(n_radials=2, wire_radius=[0.001, 0.0005, 0.002]))
     with pytest.raises(NotImplementedError, match="differ within the below wires"):
         s._crossing_junctions()
 
@@ -899,11 +901,14 @@ def test_g1140_the_far_wires_radius_does_not_move_a_above():
 def test_g1140_a_below_spread_is_a_different_question_and_still_refuses():
     """The half that was NOT measured. `a_below` is the radius the node's
     POINT tests actually take, and a fan of buried members at different radii
-    all meeting the node is not the mirror of the above case."""
-    radii = [0.001, 0.001, 0.001, 0.0005, 0.001, 0.002]
-    s = BSplineSolver(**hub_deck(wire_radius=radii))
+    all meeting the node is not the mirror of the above case (momwire#1147).
+    The mirror itself — ONE buried member at the node, the other buried wires
+    at depth — is served since momwire#2192."""
+    s = BSplineSolver(**fan_rise_deck(n_radials=2, wire_radius=[0.001, 0.0005, 0.002]))
     with pytest.raises(NotImplementedError, match="differ within the below wires"):
         s._crossing_junctions()
+    hub = hub_deck(wire_radius=[0.001, 0.001, 0.001, 0.0005, 0.001, 0.002])
+    assert BSplineSolver(**hub)._two_radius_crossing() == (0.002, 0.001)
 
 
 def test_g1140_several_crossing_nodes_keep_the_whole_side_rule():
