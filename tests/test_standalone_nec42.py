@@ -570,3 +570,72 @@ def test_a_rotational_symmetry_pragma_is_ignored_not_refused(tmp_path):
     note = b" (pragma ignored: rotational_symmetry)"
     assert card[1].rstrip(b"\r") == prose[1].rstrip(b"\r") + note
     assert [x.replace(b"momwire:", b"momwire-") for x in card[2:]] == prose[2:]
+
+
+# --- momwire#1898: kcl_nullspace (reach 9, on by default since 2026-11-28) -------
+#
+# nec42-bs2's port solve eliminates the junction rows before the factor unless
+# MOMWIRE_X_KCL_NULLSPACE is set off; nec42-sinusoidal (level 10) is past its
+# reach and has no bs2 solve, so there the variable on is refused and off is
+# accepted. MW_EXE_TIMES's kcl line counts the routes the port solves took.
+_KCL = "MOMWIRE_X_KCL_NULLSPACE"
+
+
+def _kcl_routes(stderr: bytes) -> tuple[int, int]:
+    m = re.search(rb"cxx: kcl routes reduced (\d+), schur (\d+)", stderr)
+    assert m, stderr
+    return int(m[1]), int(m[2])
+
+
+@pytest.mark.reach(9)
+@pytest.mark.parametrize("state", [None, "0", "1"], ids=["default", "off", "on"])
+def test_kcl_nullspace_answers_as_the_launcher(state, tmp_path):
+    """At its default, set off and set on, a deck with junction rows of three
+    and two entries: on nec42-bs2 the launcher's bytes under the time mask,
+    line 2 never naming it (default-on), the reduction run exactly when it is
+    not set off (one reduced solve, no Schur fallback), and the printout the
+    same bytes with it off; on nec42-sinusoidal "1" is refused by name."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_kcl_nullspace_cxx_1898 import THREE_WIRE_NODE
+
+    from momwire import _features
+
+    path = tmp_path / "kcl.nec"
+    path.write_text(THREE_WIRE_NODE, encoding="latin-1")
+    env = _no_feature_env()
+    if state is not None:
+        env[_KCL] = state
+    exe_out = tmp_path / "exe.out"
+    r = subprocess.run(
+        [EXE, str(path), str(exe_out)],
+        env=dict(env, MW_EXE_TIMES="1"),
+        capture_output=True,
+    )
+    if BASIS != "bs2" and state == "1":
+        assert r.returncode == 2, r
+        assert (
+            r.stderr
+            == (_features.EXE_REFUSAL.format(name="kcl_nullspace") + "\n").encode()
+        )
+        return
+    assert r.returncode == 0 and r.stdout == b"", r
+    exe = exe_out.read_bytes()
+    ref_out = tmp_path / "launcher.out"
+    r2 = subprocess.run(
+        [_launcher(), str(path), str(ref_out)], env=env, capture_output=True
+    )
+    assert r2.returncode == 0 and r2.stdout == b"", r2
+    assert _mask(exe) == _mask(ref_out.read_bytes())
+    assert b"kcl_nullspace" not in exe.split(b"\n")[1]
+    runs = BASIS == "bs2" and state != "0"
+    assert _kcl_routes(r.stderr) == ((1, 0) if runs else (0, 0)), r.stderr
+    if state is None:
+        # against the Schur route in the executable itself: every byte
+        off_out = tmp_path / "off.out"
+        r3 = subprocess.run(
+            [EXE, str(path), str(off_out)],
+            env=dict(env, **{_KCL: "0"}),
+            capture_output=True,
+        )
+        assert r3.returncode == 0, r3
+        assert _mask(exe)[0] == _mask(off_out.read_bytes())[0]
