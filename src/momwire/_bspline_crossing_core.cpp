@@ -478,7 +478,7 @@ void fold_pair(std::vector<cdouble> &Z, int64_t n, const cx::Held &t_ab, const c
 void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, double a_wire, const BuriedMedium &bm,
                     double ground_z, double omega, double mu, double eps, const std::vector<int64_t> &a_idx,
                     const std::vector<int64_t> &b_idx, const nec5::NumpyLinalg &np, CrossingStages *stages,
-                    double a_above, double a_below) {
+                    double a_above, double a_below, const std::vector<double> *wire_radius) {
     const int64_t n = b.n_basis;
     const double gz = ground_z;
     const cx::Axis A = axis_of(g, b, a_idx, gz, a_wire), B = axis_of(g, b, b_idx, gz, a_wire);
@@ -495,7 +495,53 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
         // column), the above rows' main sandwich and source ends at
         // `a_above`, their point tests at the node and the corner at
         // `a_below`; `Z -= t_above; Z -= t_below.T`.
-        cx::Held t_below = [&] {
+        // `below_line_groups`: the below segments by their wire's radius, when
+        // some below wire is not at `a_below` (momwire#2192); ascending radius,
+        // as numpy's `unique`
+        std::vector<std::pair<double, std::vector<int64_t>>> groups;
+        std::vector<double> r_node;  // `below_node_radii`, over B's nodes
+        if (wire_radius != nullptr) {
+            auto r_of = [&](int64_t s) {
+                const auto it = std::upper_bound(g.seg_offsets.begin(), g.seg_offsets.end(), s);
+                return (*wire_radius)[static_cast<size_t>(it - g.seg_offsets.begin() - 1)];
+            };
+            bool spread = false;
+            for (int64_t s : b_idx) spread = spread || r_of(s) != a_below;
+            if (spread) {
+                std::map<double, std::vector<int64_t>> by_r;
+                for (int64_t s : b_idx) by_r[r_of(s)].push_back(s);
+                for (auto &kv : by_r) groups.emplace_back(kv.first, std::move(kv.second));
+                r_node.reserve(B.segof.size());
+                for (int64_t s : B.segof) r_node.push_back(r_of(s));
+            }
+        }
+        cx::Held t_below = !groups.empty() ? [&] {
+            // `_below_block_per_radius`: the below rows' own ends (point
+            // tests at the node and the hub) and the corner at `a_below` on
+            // the whole axis, then per radius group the main sandwich and the
+            // above ends seen from that group's line, at the group's radius
+            cx::BlockEval be;
+            be.ev.k_p = bm.k_p;
+            be.ev.k_m = bm.k_m;
+            be.ev.n_threads = physical_threads();
+            cx::Held t(rows, cols, A.n_basis, B.n_basis);
+            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1};
+            cx::add_end_terms<Raise>(xc, be, a_below, A, B, true, t, corner, false, true);
+            for (const auto &gr : groups) {
+                const double r = gr.first;
+                cx::BlockEval be_r;
+                be_r.ev.k_p = bm.k_p;
+                be_r.ev.k_m = bm.k_m;
+                be_r.ev.n_threads = physical_threads();
+                const cx::Axis B_r = axis_of(g, b, gr.second, gz, a_wire);
+                const cx::Axis Ac = axis_of(g, b, a_idx, gz, r), Bc = axis_of(g, b, gr.second, gz, r);
+                cx::Held part = main_split(g, A, B_r, Ac, Bc, a_idx, gr.second, be_r, gz, bm.k_p, c1, r, np, rows,
+                                           cols);
+                cx::add_end_terms<Raise>(xc, be_r, r, A, B_r, true, part, cx::NoCorner(), true, false);
+                for (size_t i = 0; i < t.v.size(); i++) t.v[i] = c_add(t.v[i], part.v[i]);
+            }
+            return t;
+        }() : [&] {
             // `cross_complete_block_split(ctx_below)`: its own memo, its
             // coarse axes at `a_below`
             cx::BlockEval be;
@@ -529,12 +575,13 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
         if (stages) stages->t_ab = t_above.dense();
         // `Z -= t_above; Z -= t_below.T`
         fold_pair(Z, n, t_above, t_below);
+        const std::vector<double> *rb = r_node.empty() ? nullptr : &r_node;
         if (stages) {
             std::vector<cd> only(static_cast<size_t>(n * n), cd(0.0, 0.0));
-            self_completions(only, n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below);
+            self_completions(only, n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb);
             stages->completions = only;
         }
-        self_completions(Z, n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below);
+        self_completions(Z, n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb);
         return;
     }
     cx::BlockEval be;

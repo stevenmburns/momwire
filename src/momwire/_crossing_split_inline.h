@@ -528,14 +528,17 @@ inline cd g_of_r(cd mjk, double R) { return nec5::replay::np_cdiv(std::exp(nec5:
 // `_ends_to_nodes(k, a2, obs, src, Fsp)`: (E, n) row-major
 template <class W>
 std::vector<cd> ends_to_nodes(cd mjk, double a2, const std::vector<double> &obs, const std::vector<double> &src,
-                              const CSRT<W> &Fsp) {
+                              const CSRT<W> &Fsp, const std::vector<double> *a2_node = nullptr) {
     const int64_t E = static_cast<int64_t>(obs.size() / 3), P = static_cast<int64_t>(src.size() / 3), n = Fsp.n_rows;
     const int64_t per_node = std::max<int64_t>(E * ENDS_TO_NODES_BYTES_PER_PAIR, 1);
     const int64_t block = std::max<int64_t>(
         1, std::min<int64_t>(P, static_cast<int64_t>(std::floor(ENDS_TO_NODES_MB * (1 << 20) / static_cast<double>(per_node)))));
     auto Ge = [&](int64_t e, int64_t p) {
         const double d0 = src[3 * p] - obs[3 * e], d1 = src[3 * p + 1] - obs[3 * e + 1], d2 = src[3 * p + 2] - obs[3 * e + 2];
-        return g_of_r(mjk, std::sqrt(a2 + ((d0 * d0 + d2 * d2) + d1 * d1)));
+        // `a2` per source node when `a2_node` is given (momwire#2192): the
+        // line observers' radii, the node being the observation point
+        const double a2p = a2_node != nullptr ? (*a2_node)[static_cast<size_t>(p)] : a2;
+        return g_of_r(mjk, std::sqrt(a2p + ((d0 * d0 + d2 * d2) + d1 * d1)));
     };
     std::vector<cd> Gt(static_cast<size_t>(E * n), cd(0.0, 0.0));
     if (block >= P) {
@@ -589,11 +592,13 @@ std::vector<cd> ends_to_nodes(cd mjk, double a2, const std::vector<double> &obs,
 // `a_col`: the radius of the column term (the family's line observers), `a_wire`
 // the row term's and the corner's (point tests at the node): one radius but at
 // a two-radius node (`self_completions_two_radius`, whose second
-// `_bnd_and_corner` call is the column term's alone).
+// `_bnd_and_corner` call is the column term's alone). `a_col_node`, when
+// given, is that radius per NODE (`below_node_radii`, momwire#2192).
 template <class W>
 void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mirror, cd beta,
                     const nec5::NumpyLinalg &np, const std::vector<int64_t> &posL, const std::vector<int64_t> &Lu,
-                    std::vector<cd> &E_r, std::vector<cd> &E_c, double a_col = -1.0) {
+                    std::vector<cd> &E_r, std::vector<cd> &E_c, double a_col = -1.0,
+                    const std::vector<double> *a_col_node = nullptr) {
     const int64_t n = ax.n_basis;
     const int64_t E = static_cast<int64_t>(ax.ends.size());
     if (E == 0) return;
@@ -632,8 +637,13 @@ void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mir
             Gee[static_cast<size_t>(i * E + j)] = g_of_r(mjk, std::sqrt(a2 + ((d0 * d0 + d2 * d2) + d1 * d1)));
         }
     const std::vector<cd> Gt = ends_to_nodes(mjk, a2, ptE, src, Fsp);  // (E, n)
-    const std::vector<cd> Gs =
-        ends_to_nodes(mjk, a_col < 0.0 ? a2 : a_col * a_col, pe, pts, Fsp);  // (E, n)
+    std::vector<double> a2_col;
+    if (a_col_node != nullptr) {
+        a2_col.reserve(a_col_node->size());
+        for (double r : *a_col_node) a2_col.push_back(r * r);
+    }
+    const std::vector<cd> Gs = ends_to_nodes(mjk, a_col < 0.0 ? a2 : a_col * a_col, pe, pts, Fsp,
+                                             a_col_node != nullptr ? &a2_col : nullptr);  // (E, n)
     using nec5::Op;
     // row_term = -(sf.T @ Gt) (L, n); col_term = -(Gs.T @ sf) (n, L);
     // corner = (sf.T @ Gee) @ sf (L, L)
@@ -683,7 +693,8 @@ void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mir
 template <class W, class Med>
 void self_completions(std::vector<cd> &dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, const AxisT<W> &A,
                       const Med &bm, double a_wire, double gz, double omega, double eps0,
-                      const nec5::NumpyLinalg &np, double a_above = 0.0, double a_below = 0.0) {
+                      const nec5::NumpyLinalg &np, double a_above = 0.0, double a_below = 0.0,
+                      const std::vector<double> *r_below_node = nullptr) {
     const int64_t n = B.n_basis;
     std::set<int64_t> lu;
     for (const AxisT<W> *ax : {&B, &A})
@@ -712,9 +723,12 @@ void self_completions(std::vector<cd> &dest, int64_t ds0, int64_t ds1, const Axi
         if (a_below > 0.0) {
             const double a_line = fam == 0 ? a_below : a_above;
             const double a_col = a_line != a_below ? a_line : -1.0;
-            bnd_and_corner(ax, kk, a_below, gz, false, beta_dir, np, posL, Lu, E_r, E_c, a_col);
+            // the below family's line observers at their own wires' radii
+            // when those are not all `a_below` (momwire#2192)
+            const std::vector<double> *node_r = fam == 0 ? r_below_node : nullptr;
+            bnd_and_corner(ax, kk, a_below, gz, false, beta_dir, np, posL, Lu, E_r, E_c, a_col, node_r);
             bnd_and_corner(ax, kk, a_below, gz, true, cd(-beta_img.real(), -beta_img.imag()), np, posL, Lu, E_r,
-                           E_c, a_col);
+                           E_c, a_col, node_r);
         } else {
             bnd_and_corner(ax, kk, a_wire, gz, false, beta_dir, np, posL, Lu, E_r, E_c);
             bnd_and_corner(ax, kk, a_wire, gz, true, cd(-beta_img.real(), -beta_img.imag()), np, posL, Lu, E_r, E_c);

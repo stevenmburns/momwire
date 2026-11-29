@@ -5347,8 +5347,10 @@ def _prepare(
     except NotImplementedError as exc:
         # The same crossing-serve scope as the constructor's, met where a
         # basis builds its junctions in the solve (bs2: a spread of radii
-        # within the below wires, census 11-17), refused by name in the same
-        # sentence the executables print, not an INTERNAL ERROR frame.
+        # among the buried members AT a crossing node, census 11-17; one
+        # member there with other buried wires at depth is served since
+        # momwire#2192), refused by name in the same sentence the
+        # executables print, not an INTERNAL ERROR frame.
         raise ServeRefusal(str(exc)) from None
     except ValueError as exc:
         _refuse_if_grazing(exc)

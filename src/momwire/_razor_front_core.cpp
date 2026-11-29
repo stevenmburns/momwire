@@ -714,16 +714,23 @@ void Front::refuse_buried_geometry(const std::vector<std::pair<int64_t, End>> &t
             rmin = std::min(rmin, r);
         }
         if (rmax - rmin > 0.0) {
-            // `crossing_side_radii(media, radii, crossing_above_member(...))`
-            int64_t above_member = -1;
-            if (crossing.size() == 1)
-                for (const auto &m : groups[crossing[0]].ends)
+            // `crossing_side_radii(media, radii, crossing_above_member(...),
+            // crossing_below_member(...))`: the below side's member only when
+            // the node has ONE below member (momwire#2192)
+            int64_t above_member = -1, below_member = -1;
+            if (crossing.size() == 1) {
+                int64_t n_below = 0;
+                for (const auto &m : groups[crossing[0]].ends) {
                     if (!media_below[static_cast<size_t>(m.first)]) {
-                        above_member = m.first;
-                        break;
+                        if (above_member < 0) above_member = m.first;
+                    } else if (n_below++ == 0) {
+                        below_member = m.first;
                     }
+                }
+                if (n_below != 1) below_member = -1;
+            }
             for (int side = 0; side < 2; side++) {
-                if (side == 0 && above_member >= 0) continue;
+                if ((side == 0 ? above_member : below_member) >= 0) continue;
                 bool have = false;
                 double lo = 0.0, hi = 0.0;
                 for (int64_t w = 0; w < n_wires; w++) {

@@ -298,11 +298,12 @@ class CrossingContext(NamedTuple):
     radius — the scope guard in the module docstring — and `ground_z` the
     interface height.
 
-    `a_above` / `a_below` are set only on a TWO-RADIUS node (every above wire
-    at `a_above`, every below wire at `a_below`, the two different;
-    antennaknobs plan U5), and `a_wire` is then their minimum, the node
-    grading's radius. `None` on every one-radius deck, which keeps the shipped
-    spelling.
+    `a_above` / `a_below` are set only on a TWO-RADIUS node (antennaknobs plan
+    U5): the radii of the node's above member (momwire#1140) and its buried
+    member, or of the whole buried side when the node is a fan at one radius
+    (momwire#2192, `_below_interface.crossing_side_radii`), and `a_wire` is
+    then their minimum, the node grading's radius. `None` on every one-radius
+    deck, which keeps the shipped spelling.
     """
 
     basis: BasisSampler
@@ -329,6 +330,14 @@ class CrossingContext(NamedTuple):
     # end-to-end capacitance (~j5 µS) and the drive never reached the
     # antenna. Empty everywhere else, which keeps every other axis's bytes.
     port_ends: frozenset = frozenset()
+    # The per-wire radius (a tuple, indexed as `geom.seg_offsets`' wires) on a
+    # TWO-RADIUS node, None everywhere else (momwire#2192). Read only where a
+    # BELOW wire's radius differs from `a_below` — buried radials joined to
+    # the node member's far end — so that their line tests keep their own
+    # radius while the node's point tests take `a_below`
+    # (`below_line_groups`). A deck whose below wires all sit at `a_below`
+    # never reads it and keeps its bytes.
+    wire_radius: tuple | None = None
 
 
 # WHAT IS GATED, and why it is not the node-adjacent segment.
@@ -8009,6 +8018,149 @@ def cross_complete_block_split(
     return main
 
 
+def below_line_groups(ctx, b_idx):
+    """`[(radius, segments)]` — the below axis's segments grouped by their
+    wire's radius — when some below wire's radius differs from `ctx.a_below`,
+    else None (momwire#2192).
+
+    The two-radius rule is "every evaluation takes the radius of its
+    observation point". A LINE test's observation point is on its own wire,
+    so a buried radial joined to the node member at depth observes at the
+    radial's radius — the observer-radius regularisation every bs2 and SG
+    pair takes (`_bspline_kernels`), and which the scalar `a_below` would
+    otherwise have handed to the far wires silently. The node's POINT tests
+    stay at `a_below`. So do the point tests at the buried hub, though there
+    any one radius is right: the hub's end terms carry Σσ f = 0 through its
+    KCL row, so a term with ONE value of Φ at the hub is a multiple of that
+    row and drops out of the solution, while point tests at the members' own
+    radii would leave a residue the row does not absorb.
+
+    None keeps every deck whose below wires share `a_below` — the shipped
+    two-radius class — on its unchanged spelling."""
+    if ctx.wire_radius is None or ctx.a_below is None:
+        return None
+    b_idx = np.asarray(b_idx, dtype=np.int64)
+    seg_off = np.asarray(ctx.geom.seg_offsets)
+    wire_of = np.searchsorted(seg_off, b_idx, side="right") - 1
+    r_seg = np.asarray(ctx.wire_radius, dtype=float)[wire_of]
+    a_below = float(ctx.a_below)
+    if bool(np.all(r_seg == a_below)):
+        return None
+    return [(float(r), b_idx[r_seg == r]) for r in np.unique(r_seg)]
+
+
+def below_node_radii(ctx, ax):
+    """The radius at each of a below axis's quadrature nodes (its segment's
+    wire), when `below_line_groups` says the below side is not one radius,
+    else None (momwire#2192): the line observers' radius in
+    `self_completions_two_radius`' column terms."""
+    if ctx.wire_radius is None or ctx.a_below is None:
+        return None
+    seg_off = np.asarray(ctx.geom.seg_offsets)
+    wire_of = np.searchsorted(seg_off, np.asarray(ax["segof"]), side="right") - 1
+    r_node = np.asarray(ctx.wire_radius, dtype=float)[wire_of]
+    return None if bool(np.all(r_node == float(ctx.a_below))) else r_node
+
+
+def _below_block_per_radius(ctx, a_idx, A, B, groups, *, rows=None, support=None):
+    """The below rows' cross block (in the forward A-row orientation, as
+    `cross_complete_block_split(ctx_below, ...)` answers it) when the below
+    wires carry more than one radius (momwire#2192).
+
+    Read through the transpose the caller takes, each term belongs to a BELOW
+    test:
+
+    * the main sandwich and the ABOVE axis's ends (the above node's by-parts
+      charges seen from the below line) are line tests, so each below wire's
+      segments take their own radius: one sandwich per radius group, on a
+      sub-axis of those segments alone. The sub-axes partition `B`'s nodes
+      (`axis_data` samples a segment by itself), so the sum is the whole-axis
+      product regrouped, and equal to it at one radius;
+    * the BELOW axis's own ends — point tests at the node and at the buried
+      hub — and the corner are at `ctx.a_below`, on the whole axis.
+
+    `rows` answers the `(t[rows, :], t[:, rows])` pair; `support` the block on
+    that sub-block, as `cross_complete_block_split` does."""
+    ctx_below = ctx._replace(a_wire=float(ctx.a_below))
+    eps_t, k_p, gz, c1, memo = _block_preamble(ctx_below)
+    t = _ends_and_corner(
+        ctx_below,
+        A,
+        B,
+        eps_t,
+        k_p,
+        c1,
+        gz,
+        memo=memo,
+        test_ends=False,
+        rows=rows,
+        out=None if support is None else support.zeros(),
+        support=support,
+    )
+    for r, b_sub in groups:
+        ctx_r = ctx._replace(a_wire=r)
+        B_r = axis_data(ctx, b_sub)
+        _e, _k, _g, _c, memo_r = _block_preamble(ctx_r)
+        if _WHOLE_AXIS_NO_ACA:
+            part = _main_sandwich(
+                ctx_r, A, B_r, eps_t, k_p, c1, gz, memo=memo_r, support=support
+            )
+            if rows is not None:
+                part = (part[rows], part[:, rows])
+        else:
+            _refuse_path_tested(A, B_r)
+            part = _main_split(
+                ctx_r,
+                a_idx,
+                b_sub,
+                A,
+                B_r,
+                eps_t,
+                k_p,
+                c1,
+                gz,
+                memo_r,
+                rows=rows,
+                later=lambda ctx_r=ctx_r, B_r=B_r: _end_loop_keys(
+                    ctx_r, A, B_r, gz, col_ends=False
+                ),
+                support=support,
+            )
+        if rows is None:
+            _ends_and_corner(
+                ctx_r,
+                A,
+                B_r,
+                eps_t,
+                k_p,
+                c1,
+                gz,
+                memo=memo_r,
+                corner=False,
+                source_ends=False,
+                out=part,
+                support=support,
+            )
+            t += part
+            continue
+        ends = _ends_and_corner(
+            ctx_r,
+            A,
+            B_r,
+            eps_t,
+            k_p,
+            c1,
+            gz,
+            memo=memo_r,
+            corner=False,
+            source_ends=False,
+            rows=rows,
+        )
+        t[0][:] += part[0] + ends[0]
+        t[1][:] += part[1] + ends[1]
+    return t
+
+
 @_cancelable
 def cross_complete_blocks_two_radius(
     ctx, a_idx, b_idx, A, B, *, rows=None, below_half="cols", into=None
@@ -8033,7 +8185,11 @@ def cross_complete_blocks_two_radius(
       radius, measured 10–97 Ω from NEC-5 on a two-radius rod ladder.
 
     The below rows therefore take every term at `a_below` — the one-radius
-    block at that radius, transposed by the caller. Continuity through the
+    block at that radius, transposed by the caller — when every below wire is
+    at `a_below`. When buried wires joined to the node member at depth carry
+    other radii (momwire#2192), their line tests keep those radii and only the
+    point tests stay at `a_below` (`below_line_groups`,
+    `_below_block_per_radius`). Continuity through the
     node is closed by the crossing junction's KCL row
     (`BSplineSolver._kcl_row_junctions`): at two radii the split fill's own
     continuity does not converge under refinement.
@@ -8065,9 +8221,15 @@ def cross_complete_blocks_two_radius(
     sup = None if into is None else _live_support(A, B)
     ctx_above = ctx._replace(a_wire=float(ctx.a_above))
     ctx_below = ctx._replace(a_wire=float(ctx.a_below))
-    t_below = cross_complete_block_split(
-        ctx_below, a_idx, b_idx, A, B, rows=rows, support=sup
-    )
+    groups = below_line_groups(ctx, b_idx)
+    if groups is None:
+        t_below = cross_complete_block_split(
+            ctx_below, a_idx, b_idx, A, B, rows=rows, support=sup
+        )
+    else:
+        t_below = _below_block_per_radius(
+            ctx, a_idx, A, B, groups, rows=rows, support=sup
+        )
     if rows is not None:
         t_below = t_below[1 if below_half == "cols" else 0]
 
@@ -8669,7 +8831,8 @@ def _ends_to_nodes(k, a2, obs, src, Fsp, *, budget_mb=48.0):
     for p0 in range(0, P, block):
         p1 = min(p0 + block, P)
         d = src[None, p0:p1, :] - obs[:, None, :]
-        Ge = _g_of_r(k, np.sqrt(a2 + np.einsum("eij,eij->ei", d, d)))
+        a2_b = a2[p0:p1] if np.ndim(a2) else a2
+        Ge = _g_of_r(k, np.sqrt(a2_b + np.einsum("eij,eij->ei", d, d)))
         Gt += (Fc[:, p0:p1] @ Ge.T).T
     return Gt
 
@@ -8694,7 +8857,8 @@ def _ends_to_nodes_contracted(k, a2, obs, src, Fsp, right, *, budget_mb=48.0):
     for p0 in range(0, P, block):
         p1 = min(p0 + block, P)
         d = src[None, p0:p1, :] - obs[:, None, :]
-        Ge = _g_of_r(k, np.sqrt(a2 + np.einsum("eij,eij->ei", d, d)))  # (E, b)
+        a2_b = a2[p0:p1] if np.ndim(a2) else a2
+        Ge = _g_of_r(k, np.sqrt(a2_b + np.einsum("eij,eij->ei", d, d)))  # (E, b)
         out += Fc[:, p0:p1] @ (Ge.T @ right)
     return out
 
@@ -8713,6 +8877,11 @@ def _bnd_and_corner(ax, k, a_wire, gz, mirror, rows=None):
     `live × all`, the column term to `all × live`, the corner to
     `live × live`. Measured 317 live of 1278 on the N = 113 BLE below-axis.
     The caller scatters them; nothing here is ever materialised at (n, n).
+
+    `a_wire` may be a per-NODE array (momwire#2192, `below_node_radii`): the
+    line observers' radius, read by the column term alone — the row term and
+    the corner are point tests at the ends and come back meaningless, so the
+    caller takes only `col_term` from such a call.
 
     `rows` (the sector route, momwire#1029) asks only for what that caller
     reads: the row term and the corner on the live rows that are also in
@@ -8760,6 +8929,14 @@ def _bnd_and_corner(ax, k, a_wire, gz, mirror, rows=None):
     src = _mir(pts)  # (P, 3) source nodes (mirrored for the image family)
     pe = _mir(ptE)  # (E, 3) source ends (mirrored)
     a2 = a_wire * a_wire
+    if np.ndim(a2):
+        # Per-node line-observer radii: only the column term is asked for.
+        Fsp = _fdw_sparse(ax)
+        if rows is None:
+            col_term = -(_ends_to_nodes(k, a2, pe, pts, Fsp).T @ sf)
+        else:
+            col_term = -_ends_to_nodes_contracted(k, a2, pe, pts, Fsp[rows], sf)
+        return live, None, col_term, None
     Fsp = _fdw_sparse(ax)  # (n, P) CSR of Fd*w
     d = ptE[:, None, :] - pe[None, :, :]
     Gee = _g_of_r(k, np.sqrt(a2 + np.einsum("eij,eij->ei", d, d)))  # (E, E)
@@ -8892,7 +9069,9 @@ def self_completions_two_radius(ctx, ax_b, ax_a, *, rows=None, out=None):
     corner are point tests AT the node, so they take the node's one radius,
     `ctx.a_below` (`cross_complete_blocks_two_radius`). For the below family
     that is its own radius, so it is `self_completions`' spelling at
-    `a_below`; only the above family splits.
+    `a_below`; only the above family splits — and the below family too when
+    its far wires carry other radii (momwire#2192), whose line observers then
+    take their own radius node by node (`below_node_radii`).
     """
     _eps_t, eps_m, k_p, k_m, c2, a_m = ctx.medium
     gz = float(ctx.ground_z)
@@ -8909,8 +9088,9 @@ def self_completions_two_radius(ctx, ax_b, ax_a, *, rows=None, out=None):
         rows,
         np.union1d(_end_live_rows(ax_b), _end_live_rows(ax_a)),
     )
+    r_below = below_node_radii(ctx, ax_b)
     for ax, k, wgt, eps, a_line in (
-        (ax_b, k_m, a_m, eps_m, a_below),
+        (ax_b, k_m, a_m, eps_m, a_below if r_below is None else r_below),
         (ax_a, k_p, c2, eps0, a_above),
     ):
         beta_dir = 1.0 / (1j * omega * eps * 4 * np.pi)
@@ -8921,7 +9101,7 @@ def self_completions_two_radius(ctx, ax_b, ax_a, *, rows=None, out=None):
             )
             if live.size == 0:
                 continue
-            if a_line != a_below:
+            if np.ndim(a_line) or a_line != a_below:
                 _live, _row, col_term, _corner = _bnd_and_corner(
                     ax, k, a_line, gz, mirror=mirror, rows=rows
                 )

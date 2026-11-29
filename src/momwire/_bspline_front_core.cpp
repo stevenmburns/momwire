@@ -466,17 +466,24 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
         rmax = std::max(rmax, r);
     }
     if (rmax - rmin > 0.0) {
-        // `crossing_side_radii(media, radii, crossing_above_member(...))`:
-        // the above side is the node's above member; the below side's spread
-        int64_t above_member = -1;
-        if (crossing.size() == 1)
-            for (const auto &m : junctions[static_cast<size_t>(crossing[0])])
+        // `crossing_side_radii(media, radii, crossing_above_member(...),
+        // crossing_below_member(...))`: each side is the node's member on it
+        // when there is one (the below side's only when the node has ONE
+        // below member, momwire#2192); otherwise the side's spread refuses
+        int64_t above_member = -1, below_member = -1;
+        if (crossing.size() == 1) {
+            int64_t n_below = 0;
+            for (const auto &m : junctions[static_cast<size_t>(crossing[0])]) {
                 if (!below[static_cast<size_t>(m.first)]) {
-                    above_member = m.first;
-                    break;
+                    if (above_member < 0) above_member = m.first;
+                } else if (n_below++ == 0) {
+                    below_member = m.first;
                 }
+            }
+            if (n_below != 1) below_member = -1;
+        }
         for (int side = 0; side < 2; side++) {
-            if (side == 0 && above_member >= 0) continue;
+            if ((side == 0 ? above_member : below_member) >= 0) continue;
             double lo = std::numeric_limits<double>::infinity(), hi = -lo;
             for (size_t w = 0; w < below.size(); w++)
                 if ((below[w] != 0) == (side == 1)) {
