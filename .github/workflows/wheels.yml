@@ -79,6 +79,20 @@ on:
           v1.7.4-accel.5 and older vendor libomp and abort (#229).
         required: false
         default: "https://github.com/stevenmburns/python-necpp/releases/expanded_assets/v1.7.6"
+      # Linux aarch64 wheels on GitHub's native arm64 runner (Steve,
+      # 2026-11-29: a one-off build, not a release platform). Dispatch-only on
+      # purpose: a tag or a main push never builds them, so nothing about a
+      # release changes until making the cell permanent is decided. `also`
+      # builds them beside the usual matrix, `only` instead of it (a re-run
+      # that does not rebuild Windows). `full_matrix` picks the Pythons here
+      # too. They come back as the run's `linux-arm64-wheels` artifact, a name
+      # outside the release jobs' `wheels-*` pattern, so they cannot reach PyPI
+      # even if a later edit lets this job run on a tag.
+      linux_arm64:
+        description: "Linux aarch64 wheels (ubuntu-24.04-arm): none, also, or only"
+        type: choice
+        options: ["none", "also", "only"]
+        default: "none"
   push:
     branches: ["main"]
     tags: ["v*"]
@@ -135,7 +149,9 @@ jobs:
   build_wheels:
     name: wheels ${{ matrix.os }}
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # `inputs.linux_arm64` is empty on a push, so only a dispatch asking for
+    # the aarch64 wheels alone skips this matrix.
+    if: needs.changes.outputs.code == 'true' && inputs.linux_arm64 != 'only'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -234,6 +250,108 @@ jobs:
           path: durations/
           retention-days: 90
           if-no-files-found: ignore
+
+  build_wheels_linux_arm64:
+    # The Linux aarch64 wheels: dispatch-only (the `linux_arm64` input above).
+    # Native on GitHub's arm64 runner, so cibuildwheel runs the manylinux_2_28
+    # aarch64 image without QEMU and its test-command (pyproject.toml: the
+    # accelerator-import assertion and the core solver modules) runs on the
+    # real CPU. setup.py's Linux branch drops -mavx2/-mfma/-lmvec on a non-x86
+    # machine and builds one unsuffixed extension set, as on macOS arm64.
+    # The standalone executables are not built here; the wheel needs none.
+    name: wheels ubuntu-24.04-arm
+    if: github.event_name == 'workflow_dispatch' && (inputs.linux_arm64 == 'also' || inputs.linux_arm64 == 'only')
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build wheels (every Python)
+        if: inputs.full_matrix
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_ARCHS_LINUX: aarch64
+      - name: Build wheels (cp312 only)
+        if: "!inputs.full_matrix"
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_ARCHS_LINUX: aarch64
+          CIBW_BUILD: "cp312-*"
+      - name: Assert aarch64 manylinux wheels, no libgomp vendored, no libmvec
+        # The same libgomp guard as the x86 Linux wheels (auditwheel
+        # --exclude libgomp.so.1). libmvec: the aarch64 build must not need
+        # it (manylinux_2_28 has no AArch64 libmvec; see setup.py), and a
+        # NEEDED entry for it would load nowhere below glibc 2.38.
+        run: |
+          shopt -s nullglob
+          whls=(wheelhouse/*.whl)
+          [ ${#whls[@]} -gt 0 ] || { echo "ERROR: no wheels built"; exit 1; }
+          for whl in "${whls[@]}"; do
+            case "$whl" in
+              *manylinux*aarch64.whl) ;;
+              *) echo "ERROR: $whl is not a manylinux aarch64 wheel"; exit 1 ;;
+            esac
+            if unzip -l "$whl" | grep -qi 'libgomp'; then
+              echo "ERROR: $whl bundles libgomp"; exit 1
+            fi
+            d=$(mktemp -d); unzip -q "$whl" -d "$d"
+            for so in "$d"/momwire/*.so; do
+              if readelf -d "$so" | grep -q 'libmvec'; then
+                echo "ERROR: $so needs libmvec"; exit 1
+              fi
+            done
+            rm -rf "$d"
+          done
+          ls -l wheelhouse/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64-wheels
+          path: ./wheelhouse/*.whl
+
+  smoke_linux_arm64:
+    # Each aarch64 wheel in its own interpreter on the arm64 runner:
+    # smoke_wheel.py (the import came from site-packages, `accelerated` is
+    # True, a solve) as the Windows/macOS cells run it, then
+    # smoke_linux_arm64.py, which asserts all three extensions loaded as the
+    # one unsuffixed variant and holds a bs2 and a sinusoidal dipole to the
+    # x86 impedance. MOMWIRE_REQUIRE_ACCEL=1 makes a built extension that
+    # fails to import an error rather than the silent pure-Python fallback.
+    name: smoke ${{ matrix.python }} wheel on ubuntu-24.04-arm
+    needs: [build_wheels_linux_arm64, smoke_pythons]
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(needs.smoke_pythons.outputs.versions) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      MOMWIRE_REQUIRE_ACCEL: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      # The wheel links the system libgomp (it is not vendored).
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-wheels
+          path: wheelhouse
+      - name: Install the built wheel for this interpreter
+        run: |
+          tag="cp$(echo '${{ matrix.python }}' | tr -d .)"
+          shopt -s nullglob
+          matches=(wheelhouse/momwire-*-${tag}-*aarch64.whl)
+          if [ ${#matches[@]} -ne 1 ]; then
+            echo "expected exactly one ${tag} aarch64 wheel, found ${#matches[@]}:"
+            ls -1 wheelhouse/ || true
+            exit 1
+          fi
+          python -m pip install --upgrade pip
+          python -m pip install "${matches[0]}"
+      - name: Import, assert accelerated, and solve
+        run: python scripts/smoke_wheel.py
+      - name: Assert the aarch64 accelerator and compare Z with x86
+        run: python scripts/smoke_linux_arm64.py
 
   smoke_pythons:
     # Which interpreters the smoke matrix covers. Computed rather than written
