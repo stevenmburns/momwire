@@ -21,6 +21,11 @@ What it checks, and why each one is here rather than assumed:
     Homebrew's libomp without a private copy.
   * **it solves.** Importing proves the linker was satisfied; it does not prove
     the kernels run. One tiny fill exercises the accelerated path end to end.
+  * **bs2's default port solve.** `kcl_nullspace` (momwire#1898) is on by
+    default wherever bs2 runs (2026-11-28), and these runners are the Windows
+    and macOS Python levels' only solve through the built wheel: a junction
+    deck takes the reduction and agrees with the Schur route within the
+    registry's drift.
 
 Deliberately has NO test dependencies (no pytest, no scikit-rf) and reads no
 repository fixtures: it must run in the same bare environment a user has.
@@ -121,6 +126,50 @@ def main() -> int:
     # a coarse mesh at degree 1 is legitimately off.
     if not (20.0 < z.real < 200.0):
         raise SystemExit(f"FAIL: Re(Z) = {z.real} is not a plausible dipole")
+
+    # bs2's junction rows eliminated before the factor (`kcl_nullspace`,
+    # momwire#1898): on by default since 2026-11-28, reach 9, so this wheel's
+    # platform (Windows, macOS) runs it unasked. Held here because no other
+    # gate of those levels solves a junction deck through the built wheel:
+    # the route really ran (its own record, not an inference from the
+    # number), and it agrees with the Schur route within the registry's drift.
+    from momwire import _features
+
+    lam = 10.0
+    h = 0.24 * lam
+    tee = dict(
+        wires=[
+            np.array([(0.0, 0.0, -h), (0.0, 0.0, h)]),
+            np.array([(0.0, 0.0, h), (0.4, 0.0, h)]),
+            np.array([(0.0, 0.0, h), (-0.3, 0.2, h)]),
+            np.array([(0.5, 0.0, -h), (0.0, 0.0, -h)]),
+        ],
+        n_per_edge_per_wire=[[21], [4], [3], [5]],
+        wavelength=lam,
+        wire_radius=1e-3,
+        junctions=[
+            [(0, "end"), (1, "start"), (2, "start")],
+            [(3, "end"), (0, "start")],
+        ],
+        feeds=[(0, None, 1.0 + 0j)],
+    )
+    on = BSplineSolver(**tee)
+    z_on = on.compute_impedance()[0]
+    off = BSplineSolver(**tee, kcl_nullspace=False)
+    z_off = off.compute_impedance()[0]
+    rel = abs(z_on - z_off) / abs(z_off)
+    drift = _features.FEATURES["kcl_nullspace"].drift
+    print(
+        f"kcl         route {on.kcl_nullspace_route!r}, off {off.kcl_nullspace_route!r},"
+        f" |dZ|/|Z| = {rel:.1e} (drift {drift:.0e})"
+    )
+    if on.kcl_nullspace_route != "reduced" or off.kcl_nullspace_route is not None:
+        raise SystemExit(
+            "FAIL: kcl_nullspace is bs2's default here, but the tee's port solve "
+            f"took {on.kcl_nullspace_route!r} (off: {off.kcl_nullspace_route!r})"
+        )
+    if not rel <= drift:
+        raise SystemExit(f"FAIL: kcl_nullspace moved Zin {rel:.2e}, over {drift:.0e}")
 
     print("OK")
     return 0

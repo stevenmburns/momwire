@@ -7,7 +7,7 @@ Usage::
 The argument is a LAUNCHER — the native client EZNEC points at — and every
 gate below runs the bundle end to end: launcher, spawned engine, printout.
 
-Fourteen gates, derived from the seam's own contract (momwire#497 U1):
+Fifteen gates, derived from the seam's own contract (momwire#497 U1):
 
 1. **Byte identity** — on decks that serve, the bundle's printout must
    equal ``python -m momwire.dropin.nec5``'s byte for byte (the printout carries no
@@ -140,6 +140,12 @@ Fourteen gates, derived from the seam's own contract (momwire#497 U1):
    The NEC-2D names (``NEC2D_LAUNCHERS``, momwire#2138) are held to the same
    two answers, their stream under NEC-2D's banner (its wall-clock FILL and
    RUN TIME fields masked).
+15. **bs2's default port solve** (momwire#1898) -- ``kcl_nullspace`` is on
+   by default since 2026-11-28 (reach 9), so a junction deck's rows are
+   eliminated before the factor unasked.  Each bs2 NEC-5 launcher answers a
+   deck with junction rows of three and two entries as the module does, byte
+   for byte, at the default and with ``MOMWIRE_X_KCL_NULLSPACE=0`` (the Schur
+   route, a warm server keyed apart: gate 13 holds that key).
 
 Gate 4 exists because momwire#628 was exactly that bug on the other route:
 a copy named for one engine served another, and the printout was internally
@@ -1019,6 +1025,7 @@ _IDENTITY_CASES: tuple[dict[str, str], ...] = (
     {"momwire_razor_cxx": "yes"},
     {"MOMWIRE_X_FACTORED_COLUMNS": "0"},
     {"MOMWIRE_X_FACTORED_COLUMNS": "1"},
+    {"MOMWIRE_X_KCL_NULLSPACE": "0"},
     {"omp_num_threads": " 2 "},
     {"MOMWIRE_JUNCTION_RULE": "kcl"},
     {
@@ -1339,6 +1346,75 @@ def _gate_nec2(exe: Path, work: Path, env: dict[str, str]) -> int:
     return failures
 
 
+# Gate 15's deck: a fed dipole with a three-wire node at its top and a
+# two-wire bend at its foot, so bs2's port solve has junction rows of three and
+# two entries to eliminate (tests/test_kcl_nullspace_cxx_1898.py's
+# THREE_WIRE_NODE).
+KCL_DECK = (
+    "CM synthetic junction deck\nCE\n"
+    "GW 1 11 0 0 -.25 0 0 .25 .001\n"
+    "GW 2 5 0 0 .25 .15 0 .25 .001\n"
+    "GW 3 5 0 0 .25 -.1 .1 .25 .001\n"
+    "GW 4 5 .12 0 -.25 0 0 -.25 .001\n"
+    "GE 0\nFR 0 1 0 0 299.7925\nEX 0 1 6 0 1\nXQ\nEN\n"
+)
+KCL_ENV = "MOMWIRE_X_KCL_NULLSPACE"
+
+
+def _gate_kcl(exe: Path, work: Path, env: dict[str, str]) -> int:
+    """Gate 15 -- bs2's default port solve (momwire#1898): ``kcl_nullspace``
+    is on by default since 2026-11-28 (reach 9, the drop-in among it), so a
+    junction deck takes the reduction unasked. Through the bundle's bs2
+    launchers, at the default and with the variable at "0" (which keys a warm
+    server of its own, gate 13), the printout must be the module's under the
+    same environment, byte for byte, and a solve."""
+    failures = 0
+    deck = work / "kcl_three_wire_node.nec"
+    deck.write_text(KCL_DECK, encoding="latin-1", newline="")
+    stems = [s for s in _nec5_launchers() if s.partition("nec5-")[2] in ("", "bs2")]
+    for stem in stems:
+        launcher = exe.with_name(f"{stem}{exe.suffix}")
+        if not launcher.is_file():
+            continue  # gate 9 names a missing launcher
+        basis = stem.partition("nec5-")[2] or None
+        for state in (None, "0"):
+            run_env = {k: v for k, v in env.items() if k.upper() != KCL_ENV}
+            if state is not None:
+                run_env[KCL_ENV] = state
+            tag = "default" if state is None else f"{KCL_ENV}={state}"
+            v_out = work / f"kcl.{stem}.{state or 'default'}.frozen.out"
+            m_out = work / f"kcl.{stem}.{state or 'default'}.module.out"
+            run([str(launcher), str(deck), str(v_out)], v_out, env=run_env)
+            run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys;from momwire.dropin.nec5._shell import main;"
+                    f"sys.exit(main(sys.argv[1:], basis={basis!r}) if {basis!r} "
+                    "else main(sys.argv[1:]))",
+                    str(deck),
+                    str(m_out),
+                ],
+                m_out,
+                env=run_env,
+            )
+            frozen = v_out.read_bytes()
+            if frozen != m_out.read_bytes():
+                print(
+                    f"FAIL {launcher.name} ({tag}): the junction deck is not the module's"
+                )
+                failures += 1
+            elif SOLVED not in frozen.decode("latin-1"):
+                print(f"FAIL {launcher.name} ({tag}): did not serve the junction deck")
+                failures += 1
+            else:
+                print(
+                    f"ok   {launcher.name} ({tag}): junction deck = the module's, "
+                    f"Z = {_nec5_feed_impedance(v_out)}"
+                )
+    return failures
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
@@ -1387,6 +1463,7 @@ def main() -> int:
         failures += _gate_stream(exe, work, env)
         failures += _gate_identity(exe, env)
         failures += _gate_nec2(exe, work, env)
+        failures += _gate_kcl(exe, work, env)
     finally:
         stop(room)
 
