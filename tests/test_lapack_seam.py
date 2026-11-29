@@ -509,16 +509,28 @@ def test_fake_host_sector_route_and_array_blocks_are_byte_identical(monkeypatch)
         z_array, c_array = array().compute_impedance()
         return [np.asarray(z_sector), c_sector, np.asarray(z_array), c_array]
 
-    monkeypatch.delattr(sys, "_mw_host_lapack", raising=False)
-    default = answers()
-    before = _calls()
-    monkeypatch.setattr(sys, "_mw_host_lapack", _table(), raising=False)
-    host = answers()
-    assert _ran(before)
-    for got, ref in zip(host, default):
-        assert _same(got, ref)
-    assert "momwire._rotational_symmetry" in callers
-    assert "momwire.array_block" in callers
+    # Both of the sector route's solves: the junction rows eliminated
+    # (kcl_nullspace, on by default since 2026-11-28) and the Schur step
+    # with it off.
+    for kcl in (None, "0"):
+        if kcl is None:
+            monkeypatch.delenv("MOMWIRE_X_KCL_NULLSPACE", raising=False)
+        else:
+            monkeypatch.setenv("MOMWIRE_X_KCL_NULLSPACE", kcl)
+        callers.clear()
+        monkeypatch.delattr(sys, "_mw_host_lapack", raising=False)
+        default = answers()
+        before = _calls()
+        monkeypatch.setattr(sys, "_mw_host_lapack", _table(), raising=False)
+        host = answers()
+        assert _ran(before)
+        for got, ref in zip(host, default):
+            assert _same(got, ref)
+        sector = (
+            "momwire._kcl_nullspace" if kcl is None else "momwire._rotational_symmetry"
+        )
+        assert sector in callers, (kcl, callers)
+        assert "momwire.array_block" in callers
 
 
 # ---------------------------------------------------------------------------

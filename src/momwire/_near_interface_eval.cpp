@@ -1027,6 +1027,11 @@ Features default_requested() {
     Features f;
     f.factored_columns = true;
     f.height_sheet_recal = true;
+    // momwire#1898, on by default since 2026-11-28: read by
+    // `bspline::solve_ports` alone, so the razor2p and sinusoidal routes
+    // never see it; the executables past its reach (nec42-sinusoidal,
+    // nec2c-sinusoidal) withdraw it with the levers
+    f.kcl_nullspace = true;
     return f;
 }
 
@@ -1110,11 +1115,16 @@ std::mutex g_request_scope_mu;  // FeatureRequest's: one scope at a time
 
 FeatureRequest::FeatureRequest(const std::vector<std::string> &names)
     : lock_(g_request_scope_mu), saved_(g_requested) {
-    for (const std::string &n : names)
-        if (!request_feature(n, false)) {
+    for (const std::string &n : names) {
+        // "-name" withdraws a default-on feature for the scope, as an
+        // executable's environment set off would (`withdraw_feature`)
+        const bool off = !n.empty() && n[0] == '-';
+        const std::string name = off ? n.substr(1) : n;
+        if (!(off ? withdraw_feature(name) : request_feature(name, false))) {
             g_requested = saved_;
-            throw std::invalid_argument("not a C++ feature: " + n);
+            throw std::invalid_argument("not a C++ feature: " + name);
         }
+    }
 }
 
 FeatureRequest::~FeatureRequest() { g_requested = saved_; }

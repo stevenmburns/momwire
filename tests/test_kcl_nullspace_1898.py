@@ -1,5 +1,6 @@
 """BSplineSolver's junction constraints eliminated before the factor
-(momwire#1898, the opt-in feature `kcl_nullspace`).
+(momwire#1898, the feature `kcl_nullspace`; on by default since 2026-11-28,
+reach 9).
 
 Off, every constrained solve is the Schur route (`_solve_with_kcl` and its
 three siblings). On, a constraint matrix of the exact shape (+-1 entries, no
@@ -13,7 +14,8 @@ What is held:
   order, in place or not, and the reduced solve is the constrained solution;
 - the refusals: a non-unit entry, a shared column, an empty row, each named
   on `kcl_nullspace_route`, and the Schur answer returned bit for bit;
-- off by default, and off never enters the reduction;
+- on by default, the keyword False or the variable at "0" turns it off,
+  and off never enters the reduction;
 - on, against off, within `RTOL` on every entry: impedance, Y matrix, port
   solution columns, the swept impedance and the swept port solutions, for
   gap feeds, junction ports, node gaps, singular enrichment, a PEC image and
@@ -35,8 +37,8 @@ from momwire.bspline import BSplineSolver
 from test_port_solution import enrichment, junction_ports, pec_ground
 from test_rotational_symmetry_1029 import solver as screen_solver
 
-# An experimental feature (`momwire._features`, reach 1).
-pytestmark = pytest.mark.reach(1)
+# A promoted feature (`momwire._features`: reach 9, on by default).
+pytestmark = pytest.mark.reach(9)
 
 ENV = "MOMWIRE_X_KCL_NULLSPACE"
 
@@ -228,33 +230,52 @@ def test_an_inexact_shape_falls_back_to_schur_and_says_why(edit, reason):
 # ---- the switch --------------------------------------------------------------
 
 
-def test_off_by_default_and_off_never_reduces(monkeypatch):
-    assert BSplineSolver(**tee())._kcl_nullspace is False
+def test_on_by_default_and_off_never_reduces(monkeypatch):
+    """On unasked (2026-11-28); the variable at "0" or the keyword False
+    turns it off, the keyword winning over the variable either way."""
+    s = BSplineSolver(**tee())
+    assert s._kcl_nullspace is True
+    s.compute_impedance()
+    assert s.kcl_nullspace_route == "reduced"
     monkeypatch.setenv(ENV, "1")
     assert BSplineSolver(**tee())._kcl_nullspace is True
     assert BSplineSolver(**tee(), kcl_nullspace=False)._kcl_nullspace is False
-    monkeypatch.delenv(ENV)
+    monkeypatch.setenv(ENV, "0")
+    assert BSplineSolver(**tee())._kcl_nullspace is False
+    assert BSplineSolver(**tee(), kcl_nullspace=True)._kcl_nullspace is True
 
     def boom(*_a, **_k):
         raise AssertionError("the reduction ran with the flag off")
 
     monkeypatch.setattr(_kcl_nullspace, "plan", boom)
-    s = BSplineSolver(**tee())
-    s.compute_impedance()
-    s.compute_port_solution()
-    assert s.kcl_nullspace_route is None
+    for s in (BSplineSolver(**tee()), BSplineSolver(**tee(), kcl_nullspace=False)):
+        s.compute_impedance()
+        s.compute_port_solution()
+        assert s.kcl_nullspace_route is None
+
+
+def test_off_is_the_schur_route_to_the_bit(monkeypatch):
+    """The variable at "0" and the keyword False solve as the route before
+    the promotion: the same bits from either spelling."""
+    monkeypatch.setenv(ENV, "0")
+    z_env, c_env = BSplineSolver(**tee()).compute_impedance()
+    monkeypatch.delenv(ENV)
+    z_kw, c_kw = BSplineSolver(**tee(), kcl_nullspace=False).compute_impedance()
+    assert np.asarray(z_env).tobytes() == np.asarray(z_kw).tobytes()
+    assert np.asarray(c_env).tobytes() == np.asarray(c_kw).tobytes()
 
 
 def test_the_registry_entry():
     f = _features.FEATURES["kcl_nullspace"]
-    assert (f.reach, f.kind, f.issue, f.env, f.kwarg) == (
-        1,
+    assert (f.reach, f.kind, f.issue, f.env, f.kwarg, f.default) == (
+        _features._level("exe-nec42-bs2"),
         "python",
         1898,
         ENV,
         "kcl_nullspace",
+        True,
     )
-    assert f.drift >= RTOL
+    assert RTOL <= f.drift <= _features.DEFAULT_DRIFT_MAX
 
 
 # ---- on against off, every entry ---------------------------------------------

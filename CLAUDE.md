@@ -63,7 +63,8 @@ byte-identical.**
   explicit on.
 - Promoting moves goldens wherever the feature changes digits: regenerate
   with `--corpus stable` and give each moved one's lever and measured |dZ|/|Z|.
-- Today: #1860's `factored_columns` and `height_sheet_recal` (2026-11-15).
+- Today: #1860's `factored_columns` and `height_sheet_recal` (2026-11-15),
+  and bs2's `kcl_nullspace` (#1898, 2026-11-28, momwire#2187; reach 9).
   `crossing_table` (drift 5e-3 since #1957) stays opt-in.
   `crossing_above_rule` was approved but held back: the pre-tag sweep
   measured 1.28e-6 on the WA7ARK ground-rod EFHW, over its declared 1e-7.

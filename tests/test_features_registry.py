@@ -65,9 +65,11 @@ def test_every_default_is_off_but_the_promoted_ones(no_features):
         assert F.default_on(name) is (f.default and F.certified(name)), name
     # 2026-11-15 (Steve): momwire#1860's L1 and L2. L5 stays opt-in, and B1
     # is held back (its measured drift is over its declared bound).
+    # 2026-11-28 (Steve, momwire#2187): bs2's kcl_nullspace.
     assert {n for n, f in F.FEATURES.items() if f.default} == {
         "factored_columns",
         "height_sheet_recal",
+        "kcl_nullspace",
     }
 
 
@@ -82,7 +84,9 @@ def test_a_promoted_feature_meets_the_default_bar():
             assert f.offer and f.kwarg, f
 
 
-@pytest.mark.parametrize("name", ["factored_columns", "height_sheet_recal"])
+@pytest.mark.parametrize(
+    "name", ["factored_columns", "height_sheet_recal", "kcl_nullspace"]
+)
 def test_a_promoted_feature_is_turned_off_by_the_keyword_or_the_variable(
     no_features, name
 ):

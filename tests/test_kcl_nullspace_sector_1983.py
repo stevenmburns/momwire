@@ -18,7 +18,9 @@ What is held:
   dense Schur solve is reached, and impedance, Y and port columns match the
   route with the flag off within `RTOL` and the dense solve within the
   route's own bars;
-- off: the route is bit for bit what it was, and names nothing.
+- off (the keyword False, or the variable at "0": the feature is on by
+  default since 2026-11-28): the route is bit for bit what it was, and
+  names nothing; at the default it takes the reduction.
 """
 
 from __future__ import annotations
@@ -36,8 +38,8 @@ from momwire.bspline import BSplineSolver
 from test_rotational_off_axis_1897 import C_TOL, FEED, LIFT, SOMM, WL, cage
 from test_rotational_symmetry_1029 import solver as screen_solver
 
-# An experimental feature (`momwire._features`, reach 1).
-pytestmark = pytest.mark.reach(1)
+# A promoted feature (`momwire._features`: reach 9, on by default).
+pytestmark = pytest.mark.reach(9)
 
 ENV = "MOMWIRE_X_KCL_NULLSPACE"
 
@@ -191,7 +193,7 @@ def test_impedance_on_the_route_takes_the_reduction(ground, monkeypatch):
     """The cage: the ring and spoke junctions are off the axis, so harmonic
     0's rows are orbit sums carrying sqrt(N) weights."""
     dense = build(rot=False, ground=ground).compute_impedance()
-    off = build(ground=ground)
+    off = build(ground=ground, kcl_nullspace=False)
     z_off, c_off = off.compute_impedance()
     before = _kcl_nullspace.COUNTS["reduced"]
     _no_dense_schur(monkeypatch)
@@ -222,7 +224,7 @@ def test_ports_on_the_route_take_the_reduction_in_every_harmonic(ground, monkeyp
     are tested with their conjugates."""
     feeds = [FEED, *posts()]
     dense = build(rot=False, ground=ground, feeds=feeds).compute_port_solution()
-    off = build(ground=ground, feeds=feeds).compute_port_solution()
+    off = build(ground=ground, feeds=feeds, kcl_nullspace=False).compute_port_solution()
     seen = []
     real = _kcl_nullspace.factor_reduced
 
@@ -245,7 +247,7 @@ def test_ports_on_the_route_take_the_reduction_in_every_harmonic(ground, monkeyp
 def test_an_unreducible_harmonic_takes_schur_and_says_why(monkeypatch):
     """All or none, named: the answer is the flag-off route's, bit for bit."""
     feeds = [FEED, *posts()]
-    off = build(feeds=feeds).compute_port_solution()
+    off = build(feeds=feeds, kcl_nullspace=False).compute_port_solution()
     monkeypatch.setattr(
         _kcl_nullspace, "plan_weighted", lambda rows, **k: "a test's refusal"
     )
@@ -257,12 +259,23 @@ def test_an_unreducible_harmonic_takes_schur_and_says_why(monkeypatch):
     assert np.array_equal(on.coeffs, off.coeffs)
 
 
-def test_off_never_plans(monkeypatch):
+def test_the_default_plans_on_the_route():
+    s = build(feeds=[FEED, *posts()])
+    s.compute_port_solution()
+    assert s.kcl_nullspace_route == "reduced"
+
+
+@pytest.mark.parametrize("spelling", ["keyword", "variable"])
+def test_off_never_plans(spelling, monkeypatch):
     def boom(*a, **k):
         raise AssertionError("planned with the flag off")
 
     monkeypatch.setattr(_kcl_nullspace, "plan_weighted", boom)
-    s = build(feeds=[FEED, *posts()])
+    if spelling == "keyword":
+        s = build(feeds=[FEED, *posts()], kcl_nullspace=False)
+    else:
+        monkeypatch.setenv(ENV, "0")
+        s = build(feeds=[FEED, *posts()])
     s.compute_port_solution()
     s.compute_impedance()
     assert s.kcl_nullspace_route is None

@@ -732,10 +732,33 @@ FEATURES: dict[str, Feature] = {
         # (momwire#1898): Z reduced to the constraint null space in place,
         # where the Schur route back-substitutes n_c extra right-hand sides.
         # The shipped fill and LAPACK, on a smaller system; the same
-        # Galerkin solution up to rounding.
+        # Galerkin solution up to rounding. A constraint matrix not of the
+        # exact shape (+-1 entries, no column in two rows, no empty row)
+        # takes the Schur route and says why ("schur: <reason>"), so no deck
+        # is refused for it. The sector route reduces each harmonic's rows
+        # (momwire#1983).
+        #
+        # Reach 9 (2026-11-28): every level bs2 runs on, the Python routes
+        # and drop-ins (levels 1 to 5) and the nec5-bs2 and nec42-bs2
+        # executables (6 to 9), whose `bspline::solve_ports` runs the same
+        # reduction bit for bit (tests/test_kcl_nullspace_cxx_1898.py). Not
+        # 10 or 11: those executables have no bs2 route.
+        #
+        # On by default since 2026-11-28 (Steve, on momwire#2187: "Lets make
+        # this the default then"). The evidence, #2187's step 0 census
+        # (Rocketlake, 4 threads, the NEC-5 drop-in, medians of 3): the
+        # factor 2.6x faster on the junction-heavy decks (the W8IO whip
+        # 82.9 -> 32.2 s, sym4 72.0 -> 27.9 s, hex6 75.1 -> 37.9 s; the
+        # whip's 11,947 unknowns -> 9,918), and on the small and medium decks
+        # (251 to 1,940 segments: a 10-element Yagi, a long wire, a 32-radial
+        # vertical, the uniform-cores fan dipole, a buried hub) no measurable
+        # cost and the same printed numbers. The drift bound below is 1e-12,
+        # measured 6.7e-13, six decades under DEFAULT_DRIFT_MAX.
+        # MOMWIRE_X_KCL_NULLSPACE=0, or the keyword False, is the Schur
+        # route, bit for bit as before the promotion.
         Feature(
             name="kcl_nullspace",
-            reach=1,
+            reach=9,
             env="MOMWIRE_X_KCL_NULLSPACE",
             solvers=("bspline",),
             kind="python",
@@ -760,6 +783,7 @@ FEATURES: dict[str, Feature] = {
             # and 2, free space and Sommerfeld: at most 6.7e-13.
             drift=1e-12,
             offer=True,
+            default=True,
         ),
         # The exact-kernel point moments as a k-series (Python and its C++
         # port): a new numerical path that flips last printed digits. The
