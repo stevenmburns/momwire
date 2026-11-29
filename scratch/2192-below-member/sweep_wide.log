@@ -1,0 +1,21 @@
+== one-scalar differential: a_below = node member vs far radials ==
+== |E| swept over the one scalar a_below ==
+soil=A    a_s=0.02  f=14   a_r=a_s/4  argmin a_below = 0.7071 a_s (|E|=0.0280)
+soil=A    a_s=0.02  f=14   a_r=a_s/8  argmin a_below = 0.5946 a_s (|E|=0.0771)
+soil=A    a_s=0.02  f=14   a_r=a_s/16 argmin a_below = 0.5946 a_s (|E|=0.1337)
+soil=poor a_s=0.02  f=14   a_r=a_s/4  argmin a_below = 1.4142 a_s (|E|=0.0331)
+soil=poor a_s=0.02  f=14   a_r=a_s/8  argmin a_below = 1.6818 a_s (|E|=0.0383)
+soil=poor a_s=0.02  f=14   a_r=a_s/16 argmin a_below = 1.6818 a_s (|E|=0.0423)
+soil=A    a_s=0.04  f=14   a_r=a_s/4  argmin a_below = 1.0000 a_s (|E|=0.0944)
+soil=A    a_s=0.04  f=14   a_r=a_s/8  argmin a_below = 1.0000 a_s (|E|=0.0503)
+soil=A    a_s=0.04  f=14   a_r=a_s/16 argmin a_below = 1.1892 a_s (|E|=0.0216)
+soil=poor a_s=0.04  f=14   a_r=a_s/4  argmin a_below = 2.0000 a_s (|E|=0.0490)
+soil=poor a_s=0.04  f=14   a_r=a_s/8  argmin a_below = 2.0000 a_s (|E|=0.0638)
+soil=poor a_s=0.04  f=14   a_r=a_s/16 argmin a_below = 2.3784 a_s (|E|=0.0677)
+soil=A    a_s=0.04  f=7    a_r=a_s/4  argmin a_below = 2.3784 a_s (|E|=0.0700)
+soil=A    a_s=0.04  f=7    a_r=a_s/8  argmin a_below = 2.3784 a_s (|E|=0.1101)
+soil=A    a_s=0.04  f=7    a_r=a_s/16 argmin a_below = 2.3784 a_s (|E|=0.1466)
+soil=poor a_s=0.04  f=7    a_r=a_s/4  argmin a_below = 1.1892 a_s (|E|=0.0159)
+soil=poor a_s=0.04  f=7    a_r=a_s/8  argmin a_below = 1.0000 a_s (|E|=0.0345)
+soil=poor a_s=0.04  f=7    a_r=a_s/16 argmin a_below = 1.0000 a_s (|E|=0.0572)
+wrote sweep_wide.json
