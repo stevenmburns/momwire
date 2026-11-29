@@ -116,11 +116,11 @@ def main():
     ap.add_argument("--sweep", action="store_true")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    # ~/bin/nec5-licensed is a wrapper script; the engine is the binary it runs
+    exe = Path.home() / "antennas/NEC5-downloads/nec5-linux/nec5cl"
     meta = dict(
-        nec5_sha256=hashlib.sha256(
-            Path(engines.NEC5).resolve().read_bytes()
-        ).hexdigest()
-        if False
+        nec5_sha256=hashlib.sha256(exe.read_bytes()).hexdigest()
+        if exe.exists()
         else None
     )
     rows = []
