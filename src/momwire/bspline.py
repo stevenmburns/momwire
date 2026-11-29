@@ -3244,6 +3244,10 @@ class BSplineSolver(
             eps=self.eps,
             a_above=None if two is None else two[0],
             a_below=None if two is None else two[1],
+            # momwire#2192: the far buried wires' line tests at their own radius
+            wire_radius=None
+            if two is None
+            else tuple(float(r) for r in self._radius_per_wire),
             cancel=self._cancel,
             # momwire#1487: a junction port's member ends take no by-parts
             # end term — the port's voltage IS that boundary term.

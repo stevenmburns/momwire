@@ -27,13 +27,17 @@ struct CrossingStages {
 // self completions accumulated into Z; at a TWO-RADIUS node (`a_below` > 0,
 // antennaknobs plan U5) the two blocks at their radii, `Z -= t_above; Z -=
 // t_below.T`, and the two-radius completions, `a_wire` then the smaller
-// radius (the axes'). `a_idx` / `b_idx` the above / below segments. Throws FrontNotPorted for what is not ported (a far block the
-// split factors by ACA).
+// radius (the axes'). `a_idx` / `b_idx` the above / below segments.
+// `wire_radius` (the per-wire radii, two-radius nodes only) is
+// `CrossingContext.wire_radius`: a below wire whose radius is not `a_below`
+// keeps it for its line tests (momwire#2192, `below_line_groups`). Throws
+// FrontNotPorted for what is not ported (a far block the split factors by ACA).
 void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, double a_wire,
                     const BuriedMedium &bm, double ground_z, double omega, double mu, double eps,
                     const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                     const nec5::NumpyLinalg &np, CrossingStages *stages = nullptr,
-                    double a_above = 0.0, double a_below = 0.0);
+                    double a_above = 0.0, double a_below = 0.0,
+                    const std::vector<double> *wire_radius = nullptr);
 
 }  // namespace bspline
 }  // namespace mw

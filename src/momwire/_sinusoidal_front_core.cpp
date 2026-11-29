@@ -833,17 +833,23 @@ std::vector<ll> crossing_junctions(const std::vector<bool> &below, const std::ve
         rmax = std::max(rmax, r);
     }
     if (rmax - rmin > 0.0) {
-        // `crossing_side_radii(media, radii, crossing_above_member(...))`:
-        // the above side is the node's above member; the below side's spread
-        ll above_member = -1;
-        if (crossing.size() == 1)
-            for (const auto &m : groups[static_cast<std::size_t>(crossing[0])])
+        // `crossing_side_radii(media, radii, crossing_above_member(...),
+        // crossing_below_member(...))`: the below side's member only when
+        // the node has ONE below member (momwire#2192)
+        ll above_member = -1, below_member = -1;
+        if (crossing.size() == 1) {
+            ll n_below = 0;
+            for (const auto &m : groups[static_cast<std::size_t>(crossing[0])]) {
                 if (!below[static_cast<std::size_t>(m.first)]) {
-                    above_member = m.first;
-                    break;
+                    if (above_member < 0) above_member = m.first;
+                } else if (n_below++ == 0) {
+                    below_member = m.first;
                 }
+            }
+            if (n_below != 1) below_member = -1;
+        }
         for (int side = 0; side < 2; side++) {
-            if (side == 0 && above_member >= 0) continue;
+            if ((side == 0 ? above_member : below_member) >= 0) continue;
             double lo = std::numeric_limits<double>::infinity(), hi = -lo;
             for (std::size_t w = 0; w < below.size(); w++)
                 if (below[w] == (side == 1)) {
@@ -1872,17 +1878,25 @@ Front front(const nec4::SolverArgs &in, bool galerkin) {
             }
             if (rmax - rmin > 0.0) {
                 f.two_radius = true;
-                ll above_member = -1;
+                ll above_member = -1, below_member = -1, n_below = 0;
                 if (f.crossing_junctions.size() == 1)
-                    for (const auto &m : f.junctions[static_cast<std::size_t>(f.crossing_junctions[0])])
+                    for (const auto &m : f.junctions[static_cast<std::size_t>(f.crossing_junctions[0])]) {
                         if (!f.below_wire[static_cast<std::size_t>(m.first)]) {
-                            above_member = m.first;
-                            break;
+                            if (above_member < 0) above_member = m.first;
+                        } else if (n_below++ == 0) {
+                            below_member = m.first;
                         }
+                    }
                 if (above_member < 0) decline("a two-radius crossing deck without one above member at its node");
                 f.a_above = f.radius_per_wire[static_cast<std::size_t>(above_member)];
-                for (std::size_t w = 0; w < n_w; w++)
-                    if (f.below_wire[w]) f.a_below = f.radius_per_wire[w];
+                // the node's one below member's radius (momwire#2192); with a
+                // fan the side is one radius (a spread was refused above)
+                if (n_below == 1) {
+                    f.a_below = f.radius_per_wire[static_cast<std::size_t>(below_member)];
+                } else {
+                    for (std::size_t w = 0; w < n_w; w++)
+                        if (f.below_wire[w]) f.a_below = f.radius_per_wire[w];
+                }
             }
         }
     }

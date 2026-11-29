@@ -309,7 +309,10 @@ def crossing_junctions(
       the corner's regularization and a per-pair radius has no pinned
       convention — unless the caller passes `two_radius=True` (BSpline, U5):
       then every above wire at one radius and every below wire at another is
-      served (`crossing_side_radii`), and a spread WITHIN a side is refused;
+      served (`crossing_side_radii`), and so is a spread within a side whose
+      node member is ONE wire — among the other above wires since
+      momwire#1140, among the other buried wires since momwire#2192 — while
+      a spread among several members AT the node is refused;
     * OTHER junctions off the plane, with every member on ONE side. Wholly
       below is the buried hub (one rise + N radials joined at depth, the
       screen's other spelling): its by-parts end terms cancel through the
@@ -418,7 +421,10 @@ def crossing_junctions(
                 "pinned (momwire#524 phase 2)"
             )
         crossing_side_radii(
-            media, radii, crossing_above_member(crossing, groups, media)
+            media,
+            radii,
+            crossing_above_member(crossing, groups, media),
+            crossing_below_member(crossing, groups, media),
         )
         if len(crossing) > 1:
             raise NotImplementedError(
@@ -463,11 +469,33 @@ def two_radius_crossing(media, radii, crossing, groups):
     if float(radii.max()) - float(radii.min()) <= 0.0 or not crossing:
         return None
     return crossing_side_radii(
-        media, radii, crossing_above_member(crossing, groups, media)
+        media,
+        radii,
+        crossing_above_member(crossing, groups, media),
+        crossing_below_member(crossing, groups, media),
     )
 
 
-def crossing_side_radii(media, radii, above_member=None):
+def crossing_below_member(crossing, groups, media):
+    """The single BELOW wire standing at the deck's crossing node — the owner
+    of `a_below` (momwire#2192) — or None when the deck does not have exactly
+    one crossing node, or when that node is a FAN (several below members).
+
+    The mirror of `crossing_above_member`, with one difference the scope
+    forces: the above side is ONE member per node by rule, the below side is
+    N ≥ 1. A fan of buried members at different radii all meeting the node
+    is a different question (momwire#1147) — the node's point tests would
+    have no one radius to take — and None keeps it on the whole-side rule,
+    which refuses it by name. A fan at ONE radius is not this rule's either:
+    the measurement behind it was made on one member.
+    """
+    if len(crossing) != 1:
+        return None
+    below = [w for w, _e in groups[crossing[0]] if media[w] == _medium_spec.BELOW]
+    return below[0] if len(below) == 1 else None
+
+
+def crossing_side_radii(media, radii, above_member=None, below_member=None):
     """`(a_above, a_below)` for a TWO-RADIUS crossing deck (antennaknobs plan
     U5): line tests at their observer's radius, the node's point tests at the
     buried radius (`_crossing_fill.cross_complete_blocks_two_radius`).
@@ -492,16 +520,28 @@ def crossing_side_radii(media, radii, above_member=None):
     scalar and several nodes could disagree about it. A two-radius deck with
     several nodes is refused below in any case.
 
-    The BELOW side keeps the whole-side rule and its refusal. `a_below` is the
-    radius the node's POINT tests actually take, and a fan of buried members at
-    different radii all meeting the node was not measured — it is a different
-    question from this one, not the mirror of it.
+    `a_below` is the radius of the BELOW wire standing at the node, which
+    `below_member` names (momwire#2192): one crossing node, ONE below member
+    there, and the deck's other buried wires — radials joined to that member's
+    far end at an ordinary below-below junction — at any radii. Measured the
+    way #1140 measured the above side, by a differential against a control
+    deck sharing every card at and above the node with the far radials'
+    radius swept (`scratch/2192-below-member/`). The far wires' line tests
+    keep their own radius in the fill (`CrossingContext.wire_radius`); only
+    the point tests take `a_below`.
+
+    `below_member` is None for a FAN at the node (several below members) and
+    for a deck with several crossing nodes, and the BELOW side then keeps the
+    whole-side rule and its refusal. A fan of buried members at different
+    radii all meeting the node is still unmeasured (momwire#1147): the node's
+    point tests would have no one radius to take.
     """
     radii = np.asarray(radii, dtype=float)
     out = []
     for side in (_medium_spec.ABOVE, _medium_spec.BELOW):
-        if side == _medium_spec.ABOVE and above_member is not None:
-            out.append(float(radii[above_member]))
+        member = above_member if side == _medium_spec.ABOVE else below_member
+        if member is not None:
+            out.append(float(radii[member]))
             continue
         r = radii[[w for w, m in enumerate(media) if m == side]]
         if float(r.max()) - float(r.min()) > 0.0:
