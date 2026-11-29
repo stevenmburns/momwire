@@ -168,9 +168,15 @@ class OptionalBuildExt(build_ext):
 # has no libmvec, so it relies on /arch:AVX2 autovectorization plus OpenMP
 # parallelism; macOS Apple Silicon (arm64) has neither libmvec nor AVX2, so it
 # relies on Homebrew libomp for OpenMP parallelism and lets clang autovectorize
-# the inner loops for NEON. The .cpp guards the libmvec-specific declarations to
-# non-MSVC, non-Apple compilers. If the extension fails to build/import,
-# the solvers fall back to pure Python.
+# the inner loops for NEON. Linux on aarch64 takes the macOS arm64 port's
+# flags under GCC (the note after the Linux branch). The .cpp guards the
+# libmvec-specific declarations to x86 GCC, non-Apple. If the extension fails
+# to build/import, the solvers fall back to pure Python.
+#
+# `platform.machine()` spellings for the x86 family, lowercased: what gets
+# AVX2 flags and libmvec on Linux, and the double build below.
+_X86_MACHINES = {"x86_64", "amd64", "x86", "i386", "i486", "i586", "i686"}
+
 if sys.platform == "win32":
     # OpenMP on MSVC is a minefield for this code: /openmp:experimental rejects
     # unsigned loop indices (the kernels use size_t) and silently drops the
@@ -290,6 +296,25 @@ else:
         "-std=gnu++17",
     ]
     extra_link_args = ["-fopenmp", "-lpthread", "-lmvec"]
+    # Linux on a non-x86 CPU (aarch64): the darwin branch's "simple pragmas"
+    # set, under GCC. `-mavx2 -mfma` name x86 instructions, which aarch64 GCC
+    # rejects outright. `-lmvec` has nothing to bind and nothing to find: the
+    # `omp declare simd` blocks are x86-only (`_mw_core.h` says why), and
+    # glibc's AArch64 libmvec arrived only in 2.38, so the manylinux_2_28 image
+    # (glibc 2.28) the aarch64 wheels build in ships no libmvec.so and the link
+    # would fail on the missing library. What is left is OpenMP,
+    # -fno-math-errno and -ffp-contract=off, with GCC's own NEON
+    # autovectorization through scalar libm. -ffp-contract=off matters MORE
+    # here than on x86: FMA is in the aarch64 base ISA, so GCC's default
+    # contraction would fuse a*b+c wherever it liked.
+    #
+    # A filter of the x86 lists rather than lists of its own, so the x86 flags
+    # above stay the one source and an x86 build is byte-identical.
+    if platform.machine().lower() not in _X86_MACHINES:
+        extra_compile_args = [
+            a for a in extra_compile_args if a not in ("-mavx2", "-mfma")
+        ]
+        extra_link_args = [a for a in extra_link_args if a != "-lmvec"]
 
 # The near-interface twin (momwire#680 U2) compiles against the vendored
 # scipy/xsf headers (extern/xsf, header-only), which are C++17. It used to be
@@ -835,7 +860,7 @@ ParallelCompile(default=_load_build_jobs()).install()
 # has AVX2 to ask for. Those keep the single, unsuffixed extension they have
 # always had — the loader falls back to that name, so an existing install and
 # a cross-built wheel both keep working.
-_X86_MACHINES = {"x86_64", "amd64", "x86", "i386", "i486", "i586", "i686"}
+# `_X86_MACHINES` is defined above the platform branch, which reads it too.
 _DOUBLE_BUILD = platform.machine().lower() in _X86_MACHINES and sys.platform != "darwin"
 
 # What makes a build AVX2. Removing these leaves each compiler at its own

@@ -386,6 +386,10 @@ test-command = 'python -c "import momwire._accelerators; import momwire._near_in
 # (It is also cibuildwheel 3.x+'s default, but pin it explicitly so a future
 # default change can't silently drop libmvec.)
 manylinux-x86_64-image = "manylinux_2_28"
+# The one-off aarch64 wheels (wheels.yml, dispatch input `linux_arm64`) build
+# on the same floor, pinned for the same reason. That image has no AArch64
+# libmvec (glibc grew one only in 2.38); setup.py does not link it there.
+manylinux-aarch64-image = "manylinux_2_28"
 # Do NOT vendor libgomp (`--exclude libgomp.so.1`): auditwheel would otherwise
 # bundle a private copy (momwire.libs/libgomp-<hash>.so) that uses initial-exec
 # TLS. When another OpenMP extension (e.g. pynec-accel) loads the system libgomp

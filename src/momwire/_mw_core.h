@@ -152,7 +152,17 @@ using cd = std::complex<double>;
 // macOS (and arm64 has no AVX2 simdlen(4) form either), so the sincos calls
 // stay scalar/NEON-autovectorized there too. MinGW-w64 gcc (_WIN32, the
 // static Windows executables) likewise: Windows has no libmvec.
+//
+// And x86 only. `simdlen(4)` on a double names the AVX2 vector ABI
+// (`_ZGVdN4v_*`); GCC on Linux aarch64 would mangle these declarations to the
+// AArch64 vector ABI instead, and glibc grew an AArch64 libmvec only in 2.38.
+// The aarch64 wheels build in manylinux_2_28 (glibc 2.28), which has none, so
+// a loop vectorized onto a clone would not link -- and an aarch64 build passes
+// no -lmvec (setup.py). There the loops stay scalar or GCC's own NEON
+// autovectorization through scalar libm, as on macOS arm64. The same condition
+// gates every libmvec block in the tree (six files); keep them identical.
 #if defined(__GNUC__) && !defined(_MSC_VER) && !defined(__APPLE__) && \
+    (defined(__x86_64__) || defined(__i386__)) && \
     (!defined(_WIN32) || (defined(MW_MINGW_VMATH_SHIM) && defined(__AVX2__)))
 #pragma omp declare simd notinbranch simdlen(4)
 extern "C" double cos(double);
