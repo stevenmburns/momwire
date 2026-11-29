@@ -206,6 +206,11 @@ void accumulate_image(std::vector<cdouble> &Z, const Geometry &g, const Basis &b
 // true when it proves no segment pair is raised above the base order.
 bool remainder_pairs_cleared(const Geometry &g, double ground_z, int64_t n_qp_sommerfeld);
 
+// `_remainder_fill_order` (momwire#2187): the order the dense remainder fill
+// runs at, `n_qp_sommerfeld` or the lowered order for a deck whose segments
+// are short against both the wavelength and twice its lowest height.
+int64_t remainder_fill_order(const Geometry &g, double ground_z, double k, int64_t n_qp_sommerfeld);
+
 // `Z -= _Z_sommerfeld_remainder(geom, supp_seg, polys, eps_t)`: the
 // remainder's source nodes and moment weights at `n_qp_sommerfeld`, the
 // eager grid (`_below_interface.somm_grid`, sized by `max_image_distance`),

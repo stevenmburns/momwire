@@ -3227,13 +3227,18 @@ constexpr int64_t REMAINDER_GRADED_MIN_Q = 16;  // `_REMAINDER_GRADED_MIN_Q` (mo
 
 }  // namespace
 
-bool remainder_pairs_cleared(const Geometry &g, double ground_z, int64_t n_qp_sommerfeld) {
+namespace {
+
+// `remainder_qp`'s two deck-wide numbers: the longest segment and the lowest
+// point above the plane over the endpoints and the base-order nodes.
+void remainder_lmax_hmin(const Geometry &g, double ground_z, int64_t n_qp_sommerfeld, double &lmax,
+                         double &h_min) {
     const size_t N = static_cast<size_t>(g.n_segs_total);
-    if (N == 0) return true;
     std::vector<double> tq, wg;
     remainder_rule(n_qp_sommerfeld, tq, wg);
     const std::vector<double> nodes = remainder_nodes(g, tq);
-    double lmax = -1.0, h_l = INFINITY, h_r = INFINITY, h_o = INFINITY;
+    double h_l = INFINITY, h_r = INFINITY, h_o = INFINITY;
+    lmax = -1.0;
     for (size_t s = 0; s < N; s++) {
         double d[3];
         for (int c = 0; c < 3; c++) d[c] = g.seg_r[3 * s + c] - g.seg_l[3 * s + c];
@@ -3242,10 +3247,36 @@ bool remainder_pairs_cleared(const Geometry &g, double ground_z, int64_t n_qp_so
         h_r = std::min(h_r, g.seg_r[3 * s + 2] - ground_z);
     }
     for (size_t t = 0; t < nodes.size() / 3; t++) h_o = std::min(h_o, nodes[3 * t + 2] - ground_z);
-    const double h_min = std::min(std::min(h_l, h_r), h_o);
+    h_min = std::min(std::min(h_l, h_r), h_o);
+}
+
+// `_REMAINDER_LOWER_Q`, `_REMAINDER_LOWER_RATIO` (momwire#2187)
+constexpr int64_t REMAINDER_LOWER_Q = 2;
+constexpr double REMAINDER_LOWER_RATIO = 800.0;
+
+}  // namespace
+
+bool remainder_pairs_cleared(const Geometry &g, double ground_z, int64_t n_qp_sommerfeld) {
+    if (g.n_segs_total == 0) return true;
+    double lmax, h_min;
+    remainder_lmax_hmin(g, ground_z, n_qp_sommerfeld, lmax, h_min);
     if (!(h_min > 0.0)) return false;
     const double bound = lmax / (2.0 * h_min);
     return static_cast<int64_t>(std::ceil(REMAINDER_GRADED_C * bound)) <= n_qp_sommerfeld;
+}
+
+int64_t remainder_fill_order(const Geometry &g, double ground_z, double k, int64_t n_qp_sommerfeld) {
+    // `_quadrature.remainder_fill_order` (the derivation and the measured
+    // drift are there): the lower order only from the base it was measured
+    // at, and only when every segment is short against both the wavelength
+    // and twice the lowest height.
+    const double ka = std::abs(k);
+    if (n_qp_sommerfeld != REMAINDER_LOWER_Q + 1 || !(ka > 0.0) || g.n_segs_total == 0) return n_qp_sommerfeld;
+    double lmax, h_min;
+    remainder_lmax_hmin(g, ground_z, n_qp_sommerfeld, lmax, h_min);
+    if (!(h_min > 0.0)) return n_qp_sommerfeld;
+    return REMAINDER_LOWER_RATIO * lmax <= std::min(2.0 * M_PI / ka, 2.0 * h_min) ? REMAINDER_LOWER_Q
+                                                                                   : n_qp_sommerfeld;
 }
 
 // ---------------------------------------------------------------------------
@@ -4287,8 +4318,14 @@ void subtract_sommerfeld_remainder(std::vector<cdouble> &Z, const Geometry &g, c
                                    const std::vector<double> *radius_per_wire) {
     const int nd = b.degree + 1;
     const int64_t N = g.n_segs_total, n_basis = b.n_basis;
+    // `_remainder_qp_pairs`: the pairs raised above the base order
+    std::vector<int64_t> pI, pJ, pQ;
+    remainder_raised_pairs(g, ground_z, n_qp_sommerfeld, np, pI, pJ, pQ);
+    // `_remainder_prep`'s fill order (momwire#2187): lowered only with
+    // nothing raised, since the correction takes back base-order moments.
+    const int64_t q_fill = pI.empty() ? remainder_fill_order(g, ground_z, k, n_qp_sommerfeld) : n_qp_sommerfeld;
     std::vector<double> tq, wg;
-    remainder_rule(n_qp_sommerfeld, tq, wg);
+    remainder_rule(q_fill, tq, wg);
     const int64_t q = static_cast<int64_t>(tq.size());
     const std::vector<double> nodes = remainder_nodes(g, tq);
     // W[p, s, j] = (0.5 * h[s] * wg[j]) * np.float_power(h[s] * tq[j], p)
@@ -4327,9 +4364,6 @@ void subtract_sommerfeld_remainder(std::vector<cdouble> &Z, const Geometry &g, c
                                                           r0, dr, th0, dth, n_reg, vals, shape0, nr, nth);
     const std::vector<cdouble> far = somm_core::far_pack(G0);
     somm_proj::set_far(view, far.data(), static_cast<std::ptrdiff_t>(far.size()));
-    // `_remainder_qp_pairs`: the pairs raised above the base order
-    std::vector<int64_t> pI, pJ, pQ;
-    remainder_raised_pairs(g, ground_z, n_qp_sommerfeld, np, pI, pJ, pQ);
     {
         // Collect, then fill: the block reads every node against every node
         // (`remainder_bspline_Q`), the raised pairs their own rules.
