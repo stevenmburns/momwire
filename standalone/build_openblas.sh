@@ -77,6 +77,20 @@ case "${MSYSTEM:-}" in
     UCRT64 | MINGW64) EXTRA_CFLAGS=" -Wa,-muse-unaligned-vector-move" ;;
 esac
 
+# The make flags that name the CPU. x86-64: the wheels' baseline target and
+# dynamic list, SKYLAKEX left out (the DEPARTURE above). Linux aarch64 (the
+# one-off arm64 executables, standalone.yml `linux-arm64`): what the wheels'
+# tools/build_steps.sh passes for Linux-aarch64 at both tags, TARGET=ARMV8
+# and DYNAMIC_ARCH over OpenBLAS's own default list, with no departure, so
+# the executable picks the kernels numpy's and SciPy's aarch64 wheels pick on
+# the same CPU.
+case "$(uname -m)" in
+    aarch64 | arm64)
+        CPU_FLAGS=(TARGET=ARMV8) ;;
+    *)
+        CPU_FLAGS=(DYNAMIC_LIST="PRESCOTT NEHALEM SANDYBRIDGE HASWELL" TARGET=PRESCOTT) ;;
+esac
+
 # numpy's: the products (MWN)
 NUMPY_OPENBLAS_VERSION=0.3.34.237.2
 NUMPY_OPENBLAS_REPORTS=0.3.34.237.2
@@ -98,8 +112,8 @@ build() {
     sed -e "s/^VERSION = .*/VERSION = ${reports}/" -i Makefile.rule
     CFLAGS="-fvisibility=protected -Wno-uninitialized${EXTRA_CFLAGS}" make -j"$(nproc)" \
         BUFFERSIZE=20 DYNAMIC_ARCH=1 QUIET_MAKE=1 USE_OPENMP=0 NUM_THREADS=64 \
-        DYNAMIC_LIST="PRESCOTT NEHALEM SANDYBRIDGE HASWELL" BINARY=64 \
-        TARGET=PRESCOTT NOFORTRAN=1 NO_SHARED=1 > "$W/build-$prefix.log" 2>&1
+        "${CPU_FLAGS[@]}" BINARY=64 \
+        NOFORTRAN=1 NO_SHARED=1 > "$W/build-$prefix.log" 2>&1
     local archive
     archive=$(ls libopenblas*.a | head -1)
     nm -g --defined-only "$archive" 2>/dev/null |

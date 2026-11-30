@@ -105,17 +105,28 @@ endif()
 # build for now; the in-process choice comes with the Windows work (#1512).
 # macOS (momwire#1559) has one: `legacy`, the unsuffixed extension setup.py's
 # darwin branch builds (no AVX flag on either arch), and the label
-# `momwire.accelerator_variant` stamps on its printouts.
-if(APPLE)
+# `momwire.accelerator_variant` stamps on its printouts. Linux on a non-x86
+# CPU (aarch64, the one-off arm64 executables) has the same one: setup.py's
+# Linux branch drops -mavx2 -mfma there and builds the unsuffixed extension,
+# which `momwire._accel` loads as `legacy`.
+set(MW_X86 ON)
+if(CMAKE_SYSTEM_PROCESSOR AND NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x86|i[3-6]86)$")
+  set(MW_X86 OFF)
+endif()
+if(APPLE OR NOT MW_X86)
   set(_mw_variant_default "legacy")
 else()
   set(_mw_variant_default "avx2")
 endif()
-set(MW_EXE_VARIANT "${_mw_variant_default}" CACHE STRING "C++ core variant: avx2, sse2 or (macOS) legacy")
+set(MW_EXE_VARIANT "${_mw_variant_default}" CACHE STRING "C++ core variant: avx2, sse2 or (macOS, non-x86 Linux) legacy")
 set_property(CACHE MW_EXE_VARIANT PROPERTY STRINGS avx2 sse2 legacy)
 if(APPLE)
   if(NOT MW_EXE_VARIANT STREQUAL "legacy")
     message(FATAL_ERROR "MW_EXE_VARIANT on macOS is legacy (setup.py's darwin branch)")
+  endif()
+elseif(NOT MW_X86)
+  if(NOT MW_EXE_VARIANT STREQUAL "legacy" OR WIN32)
+    message(FATAL_ERROR "MW_EXE_VARIANT on a non-x86 CPU is legacy, on Linux (setup.py's non-x86 Linux branch)")
   endif()
 elseif(MW_EXE_VARIANT STREQUAL "fat")
   # Both x86-64 variants in one executable, picked at run time by CPU
@@ -694,7 +705,14 @@ if(UNIX AND NOT APPLE)
   # libstdc++ / libgcc static (the spike's cold-start measurement); libc,
   # libm, libmvec and (unless MW_EXE_STATIC_GOMP) libgomp stay shared, as
   # the extension has them.
-  target_link_libraries(${MW_EXE} PRIVATE -static-libstdc++ -static-libgcc ${CMAKE_DL_LIBS} pthread m mvec)
+  # Not libmvec on a non-x86 CPU: the `omp declare simd` blocks that bind to
+  # it are x86-only (`_mw_core.h`), and glibc's AArch64 libmvec arrived only
+  # in 2.38, so the manylinux_2_28 image has none (setup.py drops -lmvec too).
+  if(MW_X86)
+    target_link_libraries(${MW_EXE} PRIVATE -static-libstdc++ -static-libgcc ${CMAKE_DL_LIBS} pthread m mvec)
+  else()
+    target_link_libraries(${MW_EXE} PRIVATE -static-libstdc++ -static-libgcc ${CMAKE_DL_LIBS} pthread m)
+  endif()
 endif()
 if(MINGW)
   # One file (windows-static.yml): every runtime from its archive -- libgomp
