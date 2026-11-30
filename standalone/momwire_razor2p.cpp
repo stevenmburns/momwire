@@ -486,34 +486,7 @@ bool feature_basis_here(const std::string &name) {
     return true;
 }
 
-// The deprecated spellings of `pair_reuse` (`_features.FamilyReach.alias`,
-// momwire#2063 step 4), each its formulation's: {variable, basis}. On its
-// own basis the variable reads as MOMWIRE_X_PAIR_REUSE, with a note on
-// stderr (`reuse_alias_note`), unless that one is set, which wins; on any
-// other basis it is a name this executable does not carry, refused as it
-// always was there. tests/test_features_registry.py holds this to the
-// registry's rows.
-const char *const REUSE_ALIASES[][2] = {
-    {"MOMWIRE_X_OFFSET_REUSE", "bs2"},
-    {"MOMWIRE_X_RAZOR_PAIR_REUSE", "razor2p"},
-};
-
 bool env_set(const std::string &var) { return env(var.c_str()).find_first_not_of(" \t\r\n") != std::string::npos; }
-
-// This basis's deprecated `pair_reuse` variable, or "" when it has none.
-std::string reuse_alias_here() {
-    for (const auto &a : REUSE_ALIASES)
-        if (std::string(BASIS) == a[1]) return a[0];
-    return std::string();
-}
-
-// The deprecated variable this run reads for `pair_reuse`, or "": set, on
-// this basis, and MOMWIRE_X_PAIR_REUSE unset.
-std::string reuse_alias_read() {
-    const std::string alias = reuse_alias_here();
-    if (alias.empty() || env_set("MOMWIRE_X_PAIR_REUSE") || !env_set(alias)) return std::string();
-    return alias;
-}
 
 // A carried feature a BASIS accepts and whose formulation ignores it:
 // {basis, name}. razor2p's route takes crossing_above_rule and kcl_nullspace
@@ -573,16 +546,12 @@ std::vector<std::string> features_requested() {
         const std::size_t eq = kv.find('=');
         if (eq == std::string::npos || kv.compare(0, prefix.size(), prefix) != 0) continue;
         if (!feature_value_on(kv.substr(eq + 1))) continue;
-        // this basis's deprecated `pair_reuse` variable: read below
-        if (kv.substr(0, eq) == reuse_alias_here()) continue;
         std::string name = kv.substr(prefix.size(), eq - prefix.size());
         for (char &c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         names.push_back(name);
     }
     for (const auto &alias : FEATURE_ALIASES)
         if (feature_value_on(env(alias[0]))) names.push_back(alias[1]);
-    const std::string reuse_alias = reuse_alias_read();
-    if (!reuse_alias.empty() && feature_value_on(env(reuse_alias.c_str()))) names.emplace_back("pair_reuse");
     return names;
 }
 
@@ -627,7 +596,6 @@ bool feature_env_set(const std::string &name) {
     std::vector<std::string> vars{var};
     for (const auto &alias : FEATURE_ALIASES)
         if (name == alias[1]) vars.emplace_back(alias[0]);
-    if (name == "pair_reuse" && !reuse_alias_here().empty()) vars.push_back(reuse_alias_here());
     for (const std::string &v : vars)
         if (env_set(v)) return true;
     return false;
@@ -664,10 +632,6 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
 // run is on; 0 (go on) otherwise, with the ones it runs asked of both copies
 // of the C++ route (`configure_asked`).
 int feature_refusal() {
-    // `_features`' DeprecationWarning for the variable, on stderr
-    const std::string reuse_alias = reuse_alias_read();
-    if (!reuse_alias.empty())
-        std::fprintf(stderr, "%s is deprecated; use MOMWIRE_X_PAIR_REUSE (momwire#2063)\n", reuse_alias.c_str());
     const std::vector<std::string> asked = features_requested();
     for (const std::string &name : asked) {
         if (feature_runs_here(name)) continue;

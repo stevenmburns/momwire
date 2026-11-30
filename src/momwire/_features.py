@@ -32,8 +32,7 @@ A feature that each solver family runs in its own way carries one
 and drift, as data on the one row. They are not separately switchable: the
 feature's keyword and variable turn every family's on and off. Today that
 is ``pair_reuse`` (momwire#2063 step 4), whose bspline and razor2p rows
-carry the deprecated spellings those families took before it was one
-switch (``offset_reuse``, ``razor_pair_reuse``: :attr:`FamilyReach.alias`).
+are one switch with one keyword and one variable.
 On a family, a NATIVE row outside its reach is withheld (off, and
 :func:`withheld` says so) rather than refused: the switch asks for "what
 this solver supports here".
@@ -59,7 +58,6 @@ import contextvars
 import functools
 import os
 import sys
-import warnings
 from dataclasses import dataclass
 
 from ._basis_names import canonical_engine
@@ -187,13 +185,6 @@ SOLVERS = ("bspline", "razor", "sinusoidal", "sinusoidal_galerkin")
 DEFAULT_DRIFT_MAX = 1e-6
 
 
-# The deprecated per-family spellings of a feature (`FamilyReach.alias`) are
-# read and warned in the release that made them aliases and removed in the
-# next minor (Steve, 2026-11-27: one minor, not the engine aliases' two).
-ALIAS_DEPRECATED_IN = "0.99.0"
-ALIAS_REMOVED_IN = "0.100.0"
-
-
 @dataclass(frozen=True)
 class FamilyReach:
     """What one solver family runs of a feature: its reach (``<=`` the
@@ -201,21 +192,12 @@ class FamilyReach:
     on that family (``<=`` the feature's ``drift``). Data only, never a
     switch of its own.
 
-    `alias` is the keyword this family took for the feature before it was
-    one switch, and ``MOMWIRE_X_<ALIAS>`` its variable: each still turns
-    the feature on or off on this family alone, with a
-    ``DeprecationWarning``, and the feature's own keyword or variable,
-    when given, wins over it (:func:`enabled`)."""
+    """
 
     solver: str
     reach: int
     kind: str
     drift: float
-    alias: str | None = None
-
-    @property
-    def alias_env(self) -> str | None:
-        return None if self.alias is None else ENV_PREFIX + self.alias.upper()
 
 
 @dataclass(frozen=True)
@@ -253,7 +235,7 @@ class Feature:
     # still turns it off. Outside its reach the default is off.
     default: bool = False
     # One row per solver family that runs it in its own way (`FamilyReach`):
-    # per-family reach, kind, drift and deprecated spelling, as data. A
+    # per-family reach, kind and drift, as data. A
     # family with no row runs the feature at the feature's own reach, kind
     # and drift.
     families: tuple[FamilyReach, ...] = ()
@@ -418,13 +400,7 @@ FEATURES: dict[str, Feature] = {
                 # 0.3 m square loop at 137 kHz (440 segments, the tensor
                 # route) moves 5.2e-7, of which the sum order alone is
                 # 5.7e-7, where its off fill moves 5.8e-7 translated 3.7 m.
-                FamilyReach(
-                    "bspline",
-                    reach=9,
-                    kind="python",
-                    drift=2e-9,
-                    alias="offset_reuse",
-                ),
+                FamilyReach("bspline", reach=9, kind="python", drift=2e-9),
                 # razor: reach 8, every Python route and the nec5 executables
                 # (levels 6 to 8; nec5-razor2p's route). Not 9 or 10: the
                 # nec42 executables have no razor2p route. Native: outside its
@@ -455,13 +431,7 @@ FEATURES: dict[str, Feature] = {
                 # translated 3.3 m (up to 9.4e-10 at 2.1 mm), the pairs differ
                 # from their representatives only by coordinate rounding
                 # (KEY_BITS), and `verify` passes. 2e-9 is about 5x the worst.
-                FamilyReach(
-                    "razor",
-                    reach=8,
-                    kind="native",
-                    drift=2e-9,
-                    alias="razor_pair_reuse",
-                ),
+                FamilyReach("razor", reach=8, kind="native", drift=2e-9),
                 # sinusoidal: every level. The class map moves Z itself by
                 # ~1e-12 relative to its largest entry, and the solve
                 # amplifies that at the feed. Measured over every frequency of
@@ -1370,36 +1340,16 @@ def _set(var: str) -> str | None:
     return value.strip() if value is not None and value.strip() else None
 
 
-def _warn_alias(old: str, new: str, stacklevel: int) -> None:
-    warnings.warn(
-        f"{old} is deprecated; use {new} (momwire#2063)",
-        DeprecationWarning,
-        stacklevel=stacklevel + 1,
-    )
-
-
-def _env_value(
-    feature: Feature, solver: str | None = None, *, warn: bool = False
-) -> bool | None:
+def _env_value(feature: Feature) -> bool | None:
     """What the environment says of `feature`: True (on), False (set to
     anything else, "0" say) or None (unset or empty: the default).
 
     The feature's own variable first, then its older spellings
-    (``aliases``), then a family's deprecated variable
-    (:attr:`FamilyReach.alias_env`: `solver`'s alone, or any family's when
-    `solver` is None), each warned when `warn`. Unset, a pragma of the deck
+    (``aliases``). Unset, a pragma of the deck
     being answered (:func:`pragma_scope`) reads as on."""
     for var in (feature.env, *feature.aliases):
         value = _set(var)
         if value is not None:
-            return value.lower() in _ON
-    for fam in feature.families:
-        if fam.alias_env is None or solver not in (None, fam.solver):
-            continue
-        value = _set(fam.alias_env)
-        if value is not None:
-            if warn:
-                _warn_alias(f"variable {fam.alias_env}", feature.env, stacklevel=5)
             return value.lower() in _ON
     if feature.name in pragmas_on():
         return True
@@ -1416,8 +1366,8 @@ def requested(name: str, kwarg_value: object = None) -> bool | None:
     return _env_value(FEATURES[name])
 
 
-def _env_on(feature: Feature, solver: str | None = None) -> bool:
-    return _env_value(feature, solver) is True
+def _env_on(feature: Feature) -> bool:
+    return _env_value(feature) is True
 
 
 def default_on(name: str, context: str | None = None) -> bool:
@@ -1442,23 +1392,17 @@ def family(name: str, solver: str | None) -> FamilyReach | None:
 def _decide(
     name: str,
     kwarg_value: object,
-    alias_value: object,
     solver: str | None,
     context: str | None,
-    warn: bool,
 ) -> tuple[bool, bool]:
     """(asked on, withheld): what :func:`enabled` decides before refusing.
 
-    The order: the keyword, then the family's deprecated keyword
-    (`alias_value`), then the variable, then the family's deprecated
-    variable, then a pragma, then the default. On, a native family row
-    outside its reach is withheld."""
+    The order: the keyword, then the variable, then a pragma, then the
+    default. On, a native family row outside its reach is withheld."""
     if kwarg_value is not None:
         on = bool(kwarg_value)
-    elif alias_value is not None:
-        on = bool(alias_value)
     else:
-        env = _env_value(FEATURES[name], solver, warn=warn)
+        env = _env_value(FEATURES[name])
         on = default_on(name, context) if env is None else env
     return on, on and _withheld_here(name, solver, context)
 
@@ -1469,7 +1413,6 @@ def enabled(
     *,
     context: str | None = None,
     solver: str | None = None,
-    alias_value: object = None,
 ) -> bool:
     """Whether `name` is on: the keyword's value when one was passed (not
     None), else its environment variable when set, else its default
@@ -1477,12 +1420,9 @@ def enabled(
     here). A native feature that is on outside its reach raises
     :class:`FeatureNotCertified`.
 
-    On solver family `solver`, its row (:func:`family`) adds the family's
-    deprecated keyword (`alias_value`, the value the caller was given for
-    it) after the keyword, and its deprecated variable after the variable:
-    the feature's own spelling, when given, wins. A native row outside its
-    reach is off rather than refused (:func:`withheld`)."""
-    on, held = _decide(name, kwarg_value, alias_value, solver, context, warn=False)
+    On solver family `solver`, a native row outside its reach is off rather
+    than refused (:func:`withheld`)."""
+    on, held = _decide(name, kwarg_value, solver, context)
     if held:
         return False
     if on:
@@ -1504,12 +1444,11 @@ def withheld(
     *,
     context: str | None = None,
     solver: str | None = None,
-    alias_value: object = None,
 ) -> bool:
     """Whether `name` was asked for on family `solver` and stayed off because
     that family's row is native and outside its reach here (:func:`enabled`'s
     soft refusal), so a solver can say why it did not reuse."""
-    return _decide(name, kwarg_value, alias_value, solver, context, warn=False)[1]
+    return _decide(name, kwarg_value, solver, context)[1]
 
 
 def honours(name: str, solver: str) -> bool:
@@ -1535,11 +1474,7 @@ def bind(
     set: SinusoidalGalerkinSolver runs SinusoidalSolver's constructor) is
     off, and its variable is not read.
 
-    A keyword may also be a deprecated spelling of a feature on `kind`
-    (:attr:`FamilyReach.alias`): it is not a feature, has no answer of its
-    own, and reaches the feature in the order :func:`enabled` documents,
-    with a ``DeprecationWarning`` when it is not None; so does the family's
-    deprecated variable. A feature withheld on `kind` (a native row outside
+    A feature withheld on `kind` (a native row outside
     its reach) is off, and its name is kept on ``solver.features_withheld``
     (:func:`withheld`).
 
@@ -1556,21 +1491,6 @@ def bind(
     and is kept on ``solver.features_deferred``."""
     if kind not in SOLVERS:
         raise ValueError(f"no solver family {kind!r} in the feature registry")
-    spellings = {
-        fam.alias: name
-        for name, f in FEATURES.items()
-        for fam in f.families
-        if fam.alias is not None and fam.solver == kind
-    }
-    alias_values: dict[str, object] = {}
-    for alias, name in spellings.items():
-        if alias in kwargs:
-            value = kwargs.pop(alias)
-            if value is not None:
-                _warn_alias(
-                    f"keyword {alias!r}", f"{FEATURES[name].kwarg!r}", stacklevel=3
-                )
-                alias_values[name] = value
     unknown = sorted((set(kwargs) | set(deferred)) - set(FEATURES))
     if unknown:
         raise TypeError(f"bind: no feature named {', '.join(unknown)}")
@@ -1601,25 +1521,21 @@ def bind(
         if not honours(name, kind):
             bound[name] = False
             continue
-        alias = alias_values.get(name)
-        # once with the deprecation warning, then as `enabled` decides
-        if _decide(name, value, alias, kind, None, warn=True)[1]:
+        if _decide(name, value, kind, None)[1]:
             held.append(name)
             bound[name] = False
         else:
-            bound[name] = enabled(name, value, solver=kind, alias_value=alias)
+            bound[name] = enabled(name, value, solver=kind)
     solver.features_bound = bound
     solver.features_withheld = tuple(held)
     solver.features_deferred = tuple(deferred)
     return bound
 
 
-def active(solver: str | None = None) -> list[str]:
+def active() -> list[str]:
     """The features the environment turns on, in registry order (a
-    default-on one only when its variable says on, not by its default), for
-    solver family `solver` (a family's deprecated variable counts only for
-    its own family; None, any family's)."""
-    return [name for name, f in FEATURES.items() if _env_on(f, solver)]
+    default-on one only when its variable says on, not by its default)."""
+    return [name for name, f in FEATURES.items() if _env_on(f)]
 
 
 # The executable a basis name selects, by its level family. Keys are the
@@ -1806,8 +1722,7 @@ def stamp(context: str | None = None, solver: str | None = None) -> str:
     reach here as it runs (:func:`_certified_as_run`: its family row's reach
     on a family that has one), `context` defaulting to the running one. A
     default-on feature is never named: on, it is the stable path; turned
-    off, the printout is the one before it was promoted. A feature turned
-    on by a family's deprecated variable is named by its own name.
+    off, the printout is the one before it was promoted.
 
     `solver` is the running solver's family (:data:`SOLVERS`, or ``""`` for
     one that honours none; :func:`basis_solver`): only the features that run
@@ -1817,7 +1732,7 @@ def stamp(context: str | None = None, solver: str | None = None) -> str:
     context = _CONTEXT.get() if context is None else context
     names = [
         n
-        for n in active(solver or None)
+        for n in active()
         if not default_on(n, context)
         and (solver is None or _runs_on(n, solver, context))
     ]
@@ -1841,7 +1756,7 @@ def _certified_as_run(name: str, solver: str | None, context: str) -> bool:
     for fam in feature.families:
         if solver is not None and fam.solver != solver:
             continue
-        if solver is None and not _env_on(feature, fam.solver):
+        if solver is None and not _env_on(feature):
             continue
         if _withheld_here(name, fam.solver, context):
             continue

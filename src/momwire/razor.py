@@ -2069,7 +2069,6 @@ class RazorSolver(
         crossing_table=None,
         crossing_sheet_retune=None,
         exact_kernel_series=None,
-        razor_pair_reuse=None,
         pair_reuse=None,
         crossing_anchors=None,
         mixed_lu=None,
@@ -2149,17 +2148,10 @@ class RazorSolver(
             raise TypeError(f"RazorSolver got unexpected keyword argument(s): {bad}")
 
         self._cancel = cancel
-        # A bad value is refused before any feature is read.
-        if razor_pair_reuse not in (None, False, True, "verify"):
-            raise ValueError(
-                "razor_pair_reuse must be None, False, True or 'verify', got "
-                f"{razor_pair_reuse!r}"
-            )
         # Every feature this family honours is resolved here, once
         # (`_features.bind`, momwire#1980), and read off `bound` below.
         # `pair_reuse` (momwire#1982, one switch since momwire#2063 step 4):
-        # any truthy value is on; `razor_pair_reuse` is its deprecated
-        # spelling here, warned, and loses to it. `exact_kernel_series` is
+        # any truthy value is on. `exact_kernel_series` is
         # resolved where the correction runs (`_exact_kernel_series_on`), so a
         # solve the exact kernel never engages never refuses it.
         bound = _features.bind(
@@ -2172,9 +2164,6 @@ class RazorSolver(
             crossing_sheet_retune=crossing_sheet_retune,
             crossing_anchors=crossing_anchors,
             pair_reuse=None if pair_reuse is None else bool(pair_reuse),
-            razor_pair_reuse=(
-                None if razor_pair_reuse is None else bool(razor_pair_reuse)
-            ),
             mixed_lu=mixed_lu,
         )
         # momwire#1860 L1: the near-interface columns' factored route. None
@@ -2211,7 +2200,7 @@ class RazorSolver(
         # on, 2 verify. Any truthy `pair_reuse` is on, a front end's bspline
         # hint included, as on the sinusoidal solver. Outside the row's
         # reach it is off, and `pair_reuse_declined` says so.
-        mode = pair_reuse if pair_reuse is not None else razor_pair_reuse
+        mode = pair_reuse
         verify = isinstance(mode, str) and mode == "verify"
         self._pair_reuse_from_registry = mode is None  # momwire#2186
         self._pair_reuse = 0 if not bound["pair_reuse"] else (2 if verify else 1)
