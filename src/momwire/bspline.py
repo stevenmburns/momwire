@@ -1921,7 +1921,6 @@ class BSplineSolver(
         swept_mem_mb=256,
         rotational_symmetry=None,
         pair_reuse=None,
-        offset_reuse=None,
         transmitted_anchors=None,
         mixed_lu=None,
         factored_columns=None,
@@ -1978,8 +1977,6 @@ class BSplineSolver(
         # and the same-edge Toeplitz form together, False turns both off.
         # Since momwire#2063 the census finds the classes itself
         # (`_reuse_plan`), so a hint is read as True and not kept.
-        # `offset_reuse` is its deprecated spelling here, warned, and
-        # `pair_reuse` wins when both are given (`_features.enabled`).
         reuse = None if pair_reuse is None else pair_reuse is not False
         # Every feature this family honours is resolved here, once
         # (`_features.bind`, momwire#1980), and read off `bound` below.
@@ -1987,7 +1984,6 @@ class BSplineSolver(
             self,
             self.FEATURE_SOLVER,
             pair_reuse=reuse,
-            offset_reuse=offset_reuse,
             transmitted_anchors=transmitted_anchors,
             factored_columns=factored_columns,
             height_sheet_recal=height_sheet_recal,
