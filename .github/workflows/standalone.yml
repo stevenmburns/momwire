@@ -754,9 +754,10 @@ jobs:
   # aarch64 flags), but ONE build per engine, the `legacy` variant setup.py's
   # non-x86 Linux branch builds: no AVX2 to pick on, so no picking script.
   # Run once on AlmaLinux 8 aarch64 (glibc 2.28). Then gated as `linux`
-  # gates x86-64, byte for byte (the Linux rule): the contract tests and
+  # gates x86-64 and macos-nopython gates arm64: the contract tests and
   # every fixture deck and NX chain against this runner's launcher (an
-  # editable momwire, the same legacy extension), and SimNEC's streaming call.
+  # editable momwire, the same legacy extension) within
+  # PRINTOUT_RTOL_LINUX_AARCH64, and SimNEC's streaming call.
   linux-arm64-artifact:
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.linux_arm64 == 'also' || inputs.linux_arm64 == 'only') }}
     runs-on: ubuntu-24.04-arm
@@ -852,15 +853,18 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       # Every fixture deck and the NX chains as the launcher answers them,
-      # byte for byte (no --rtol: the Linux rule); a deck a build does not
-      # serve refused by name.
+      # within PRINTOUT_RTOL_LINUX_AARCH64 (exe_compare.py --rtol
+      # linux-aarch64, derived there: one gyrator deck's structural zero is
+      # ~1e-18 of noise here, as on macOS); a deck a build does not serve
+      # refused by name. The contract tests above hold their decks byte for
+      # byte (the Linux rule, unchanged).
       - name: every fixture deck and the NX chains (razor2p and bs2)
         run: |
           fail=0
-          python scripts/core_split/exe_compare.py exe-arm64-razor2p.jsonl --standalone \
+          python scripts/core_split/exe_compare.py exe-arm64-razor2p.jsonl --standalone --rtol linux-aarch64 \
             --exe $R/momwire-nec5-razor2p-linux --launcher "$(command -v momwire-nec5-razor2p)" \
             --workers 4 tests/fixtures scripts/core_split/nx_decks || fail=1
-          python scripts/core_split/exe_compare.py exe-arm64-bs2.jsonl --standalone --basis bs2 \
+          python scripts/core_split/exe_compare.py exe-arm64-bs2.jsonl --standalone --rtol linux-aarch64 --basis bs2 \
             --exe $R/momwire-nec5-bs2-linux --launcher "$(command -v momwire-nec5-bs2)" \
             --workers 4 tests/fixtures scripts/core_split/nx_decks \
             scripts/core_split/bs2_stream_decks || fail=1

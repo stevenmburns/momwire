@@ -43,7 +43,8 @@ what this build does not serve yet.
 reference's bytes may still pass, within R by `printout_tolerance.ratio` --
 the same text, and every number within R of its neighbourhood's magnitude
 or one printed digit off. ``--rtol win32`` is PRINTOUT_RTOL_WIN32 below,
-``--rtol macos`` PRINTOUT_RTOL_MACOS (momwire#1559).
+``--rtol macos`` PRINTOUT_RTOL_MACOS (momwire#1559), ``--rtol linux-aarch64``
+PRINTOUT_RTOL_LINUX_AARCH64 (the one-off arm64 executables).
 Each such deck records its ratio, and the summary prints the worst. The
 python-against-launcher check stays byte for byte: those are one Python.
 """
@@ -120,6 +121,19 @@ PRINTOUT_RTOL_WIN32 = 1e-13
 # the one measured runner; a runner whose Accelerate rounds differently will
 # say so here first, and the bar is re-measured rather than widened by hand.
 PRINTOUT_RTOL_MACOS = 1e-17
+
+# The same on Linux aarch64 (the one-off arm64 executables, standalone.yml
+# `linux-arm64`): the no-Python executables from the manylinux_2_28 aarch64
+# image, against an editable momwire on the same ubuntu-24.04-arm runner,
+# both on OpenBLAS built from the same commits. DERIVED over every fixture
+# deck and NX chain at one thread (standalone.yml run 46335126208, byte for
+# byte): bs2 926 of 926 byte-identical; razor2p 921 of 922, the other a
+# gyrator network (eznec_gyrator_1134/Cardioidmodnec2.nec) whose structurally
+# zero imaginary current printed -3.3864E-17 beside 0.0000E+00, a ratio of
+# 9.43e-19 -- the shape and the size of the macOS one. x86-64 Linux stays
+# byte for byte. The macOS bar, 10.6x headroom on the one measured runner;
+# re-measured rather than widened by hand.
+PRINTOUT_RTOL_LINUX_AARCH64 = 1e-17
 
 # Decks whose printouts carry a number that is ill-posed BY CONSTRUCTION, so
 # no tolerance on it means anything: under --rtol they must match in
@@ -234,7 +248,11 @@ def main(argv=None):
         args.remove("--standalone")
     rtol = _arg(args, "--rtol")
     if rtol is not None:
-        named = {"win32": PRINTOUT_RTOL_WIN32, "macos": PRINTOUT_RTOL_MACOS}
+        named = {
+            "win32": PRINTOUT_RTOL_WIN32,
+            "macos": PRINTOUT_RTOL_MACOS,
+            "linux-aarch64": PRINTOUT_RTOL_LINUX_AARCH64,
+        }
         rtol = named[rtol] if rtol in named else float(rtol)
     worst_ratio, within, ill_posed = 0.0, 0, 0
     if exe is None:
