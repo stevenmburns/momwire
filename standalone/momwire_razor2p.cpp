@@ -441,6 +441,16 @@ const char *const FEATURE_ALIASES[][2] = {
     {"MOMWIRE_RAZOR_CXX", "razor_cxx"},
 };
 
+// The per-family spellings of `pair_reuse`, removed in 0.100.0 (momwire#2063
+// step 4): {variable, the one that replaces it}. Never read as a feature;
+// one set non-blank is named on stderr before the deck is read
+// (`removed_env_note`). `_features.REMOVED_ENV` is the original;
+// tests/test_features_registry.py holds the two equal.
+const char *const REMOVED_ENV[][2] = {
+    {"MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_PAIR_REUSE"},
+    {"MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_PAIR_REUSE"},
+};
+
 struct ExeFeature {
     const char *name;
     int reach;
@@ -531,6 +541,20 @@ bool feature_value_on(std::string v) {
     return v == "1" || v == "true" || v == "yes" || v == "on";
 }
 
+bool is_removed_env(const std::string &var) {
+    for (const auto &r : REMOVED_ENV)
+        if (var == r[0]) return true;
+    return false;
+}
+
+// One stderr line for each removed variable that is set, the sentence of
+// `_features.REMOVED_ENV_NOTE`.
+void removed_env_note() {
+    for (const auto &r : REMOVED_ENV)
+        if (env_set(r[0]))
+            std::fprintf(stderr, "%s was removed in 0.100.0 and is ignored; use %s\n", r[0], r[1]);
+}
+
 // The features the environment turns on, by registry name, in the
 // environment's order, then the aliases'.
 std::vector<std::string> features_requested() {
@@ -546,6 +570,7 @@ std::vector<std::string> features_requested() {
         const std::size_t eq = kv.find('=');
         if (eq == std::string::npos || kv.compare(0, prefix.size(), prefix) != 0) continue;
         if (!feature_value_on(kv.substr(eq + 1))) continue;
+        if (is_removed_env(kv.substr(0, eq))) continue;
         std::string name = kv.substr(prefix.size(), eq - prefix.size());
         for (char &c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         names.push_back(name);
@@ -632,6 +657,7 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
 // run is on; 0 (go on) otherwise, with the ones it runs asked of both copies
 // of the C++ route (`configure_asked`).
 int feature_refusal() {
+    removed_env_note();
     const std::vector<std::string> asked = features_requested();
     for (const std::string &name : asked) {
         if (feature_runs_here(name)) continue;

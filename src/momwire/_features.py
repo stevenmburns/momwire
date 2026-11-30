@@ -58,6 +58,7 @@ import contextvars
 import functools
 import os
 import sys
+import warnings
 from dataclasses import dataclass
 
 from ._basis_names import canonical_engine
@@ -163,6 +164,18 @@ ENV_PREFIX = "MOMWIRE_X_"
 # Values that turn a variable on, case-insensitively; anything else (unset,
 # empty, "0", ...) is off. The executables' scan uses the same set.
 _ON = frozenset({"1", "true", "yes", "on"})
+
+# The per-family spellings of `pair_reuse`, removed in 0.100.0 (momwire#2063
+# step 4): variable -> the one that replaces it. They are never read as a
+# feature: set non-blank they decide nothing, and are named once per process
+# (`_warn_removed_env`). standalone/momwire_razor2p.cpp copies this table
+# (REMOVED_ENV) and its sentence; tests/test_features_registry.py holds both.
+REMOVED_ENV = {
+    "MOMWIRE_X_OFFSET_REUSE": "MOMWIRE_X_PAIR_REUSE",
+    "MOMWIRE_X_RAZOR_PAIR_REUSE": "MOMWIRE_X_PAIR_REUSE",
+}
+REMOVED_ENV_NOTE = "{var} was removed in 0.100.0 and is ignored; use {new}"
+_removed_env_warned = False
 
 # The executables' refusal, word for word (`feature_refusal` in
 # standalone/momwire_razor2p.cpp; the test holds the two equal).
@@ -1340,6 +1353,20 @@ def _set(var: str) -> str | None:
     return value.strip() if value is not None and value.strip() else None
 
 
+def _warn_removed_env() -> None:
+    """Once per process, say of each removed variable that is set that it is
+    ignored (:data:`REMOVED_ENV`)."""
+    global _removed_env_warned
+    if _removed_env_warned:
+        return
+    _removed_env_warned = True
+    for var, new in REMOVED_ENV.items():
+        if _set(var) is not None:
+            warnings.warn(
+                REMOVED_ENV_NOTE.format(var=var, new=new), FutureWarning, stacklevel=4
+            )
+
+
 def _env_value(feature: Feature) -> bool | None:
     """What the environment says of `feature`: True (on), False (set to
     anything else, "0" say) or None (unset or empty: the default).
@@ -1347,6 +1374,7 @@ def _env_value(feature: Feature) -> bool | None:
     The feature's own variable first, then its older spellings
     (``aliases``). Unset, a pragma of the deck
     being answered (:func:`pragma_scope`) reads as on."""
+    _warn_removed_env()
     for var in (feature.env, *feature.aliases):
         value = _set(var)
         if value is not None:
