@@ -160,16 +160,26 @@ def test_a_removed_keyword_is_refused_like_any_unknown_one(no_features):
         _razor(offset_reuse=True)
 
 
-def test_a_removed_variable_decides_and_warns_of_nothing(no_features):
+def test_a_removed_variable_is_ignored_with_a_note(no_features):
+    no_features.setattr(F, "_removed_env_warned", False)
     for var in (OFFSET, RAZOR):
         no_features.setenv(var, "1")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+    with pytest.warns(FutureWarning) as seen:
         assert _bs_on(_bspline()) is False
+    texts = sorted(str(w.message) for w in seen if w.category is FutureWarning)
+    assert texts == sorted(
+        f"{var} was removed in 0.100.0 and is ignored; use MOMWIRE_X_PAIR_REUSE"
+        for var in (OFFSET, RAZOR)
+    )
+    # once per process, not per solver
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
         assert _razor()._pair_reuse == 0
         assert _sin().features_bound["pair_reuse"] is False
         assert F.active() == [] and F.stamp() == ""
-    # at "0" it does not override the switch or a pragma either
+    # at "0" it does not override the switch, and under a deck's card it does
+    # not override the card (the variable the card is read against is
+    # MOMWIRE_X_PAIR_REUSE alone)
     for var in (OFFSET, RAZOR):
         no_features.setenv(var, "0")
     no_features.setenv(WHOLE, "1")
@@ -179,3 +189,12 @@ def test_a_removed_variable_decides_and_warns_of_nothing(no_features):
     with F.pragma_scope("CM momwire: pair_reuse\nCE\n"):
         assert F.enabled("pair_reuse", solver="bspline") is True
         assert F.enabled("pair_reuse", solver="razor") is True
+
+
+def test_a_removed_variable_is_named_at_any_non_blank_value(no_features):
+    no_features.setattr(F, "_removed_env_warned", False)
+    no_features.setenv(OFFSET, "0")
+    no_features.setenv(RAZOR, " ")  # blank: not named
+    with pytest.warns(FutureWarning, match=f"{OFFSET} was removed") as seen:
+        _bspline()
+    assert len(seen) == 1

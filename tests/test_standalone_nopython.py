@@ -1326,38 +1326,48 @@ def test_razor_pair_reuse_unset_or_off_moves_no_byte(deck, tmp_path, monkeypatch
         assert b"+" not in line2, line2
 
 
-@pytest.mark.parametrize("name", ["razor_pair_reuse", "offset_reuse"])
-def test_a_removed_reuse_variable_is_refused(name, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "var", ["MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_OFFSET_REUSE"]
+)
+def test_a_removed_reuse_variable_is_ignored_with_a_note(var, tmp_path, monkeypatch):
     """MOMWIRE_X_RAZOR_PAIR_REUSE and MOMWIRE_X_OFFSET_REUSE (removed in
-    0.100.0, on every basis) are names no executable carries: set on, one is
-    refused in the registry's sentence before the deck is read, with no
-    deprecation note and nothing written; set to "0" it is accepted."""
+    0.100.0, on every basis) are never read as a feature: set to 1 the
+    executable answers the deck with no +pair_reuse on line 2 and says so on
+    stderr in one line, before the deck is read, and so does any other
+    non-blank value, "0" included; and a deck's card still turns the reuse on, the old variable deciding
+    nothing."""
     from momwire import _features
 
-    var = f"MOMWIRE_X_{name.upper()}"
     monkeypatch.delenv("MOMWIRE_X_PAIR_REUSE", raising=False)
+    note = _features.REMOVED_ENV_NOTE.format(var=var, new="MOMWIRE_X_PAIR_REUSE") + "\n"
     shutil.copy(DIPOLE, tmp_path / DIPOLE.name)
-    r = subprocess.run(
-        [EXE, DIPOLE.name, "reuse.out"],
-        cwd=tmp_path,
-        env=dict(os.environ, **{var: "1"}),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert r.returncode == 2, (r.stdout, r.stderr)
-    assert r.stderr == _features.EXE_REFUSAL.format(name=name) + "\n"
-    assert not (tmp_path / "reuse.out").exists()
-    r = subprocess.run(
-        [EXE, DIPOLE.name, "reuse.out"],
-        cwd=tmp_path,
-        env=dict(os.environ, **{var: "0"}),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    (tmp_path / "card.nec").write_text(_PRAGMA + _REUSE_DECKS_1971["free"], newline="")
+
+    def run(deck, value):
+        out = tmp_path / "reuse.out"
+        out.unlink(missing_ok=True)
+        r = subprocess.run(
+            [EXE, deck, out.name],
+            cwd=tmp_path,
+            env=dict(os.environ, **{var: value}),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return r, out.read_bytes().split(b"\n")[1] if out.exists() else b""
+
+    r, line2 = run(DIPOLE.name, "1")
     assert r.returncode == 0, r.stderr
-    assert "deprecated" not in r.stderr
+    assert r.stderr == note
+    assert b"pair_reuse" not in line2, line2
+    r, line2 = run(DIPOLE.name, "0")
+    assert r.returncode == 0 and r.stderr == note, r.stderr
+    assert b"pair_reuse" not in line2, line2
+    for value in ("1", "0"):
+        r, line2 = run("card.nec", value)
+        assert r.returncode == 0, r.stderr
+        assert r.stderr == note
+        assert line2.rstrip().endswith(b" +pair_reuse"), line2
 
 
 # --- per-deck pragmas: `CM momwire: <name>` (`_features.deck_pragmas`) --------

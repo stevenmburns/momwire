@@ -325,22 +325,19 @@ def test_an_alias_is_honoured_and_the_canonical_name_wins(no_features):
 
 def test_the_removed_reuse_variables_are_inert(no_features):
     """MOMWIRE_X_OFFSET_REUSE and MOMWIRE_X_RAZOR_PAIR_REUSE (removed in
-    0.100.0) decide nothing and warn of nothing: the registry, a bs2 and a
-    razor2p solver all read only MOMWIRE_X_PAIR_REUSE."""
-    import warnings
-
+    0.100.0) decide nothing: the registry, a bs2 solver and line 2 read only
+    MOMWIRE_X_PAIR_REUSE."""
     from momwire.bspline import BSplineSolver
 
     wire = [[[0.0, -2.5, 10.0], [0.0, 2.5, 10.0]]]
     kw = dict(wires=wire, n_per_edge_per_wire=[[21]], wire_radius=1e-3)
-    for var in ("MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_RAZOR_PAIR_REUSE"):
+    no_features.setattr(F, "_removed_env_warned", True)  # the note: its own test
+    for var in F.REMOVED_ENV:
         no_features.setenv(var, "1")
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", DeprecationWarning)
-            assert F.active() == []
-            assert not F.enabled("pair_reuse", solver="bspline")
-            assert not F.enabled("pair_reuse", solver="razor")
-            assert BSplineSolver(**kw)._offset_reuse is False
+        assert F.active() == []
+        assert not F.enabled("pair_reuse", solver="bspline")
+        assert not F.enabled("pair_reuse", solver="razor")
+        assert BSplineSolver(**kw)._offset_reuse is False
         no_features.delenv(var)
 
 
@@ -635,6 +632,20 @@ def test_the_exe_refusal_sentence_and_aliases_match_the_registry():
     assert pairs == {
         (alias, f.name) for f in F.FEATURES.values() for alias in f.aliases
     }
+    # The removed variables: the exe's copy of `REMOVED_ENV`, and the one
+    # sentence both name them in.
+    removed = re.search(r"REMOVED_ENV\[\]\[2\] = \{(.*?)\n\};", src, re.S)
+    assert removed is not None
+    assert (
+        dict(
+            re.findall(
+                r'\{"(MOMWIRE_[A-Z0-9_]+)", "(MOMWIRE_[A-Z0-9_]+)"\}', removed[1]
+            )
+        )
+        == F.REMOVED_ENV
+    )
+    assert len(re.findall(r"\{\"MOMWIRE", removed[1])) == len(F.REMOVED_ENV)
+    assert F.REMOVED_ENV_NOTE.format(var="%s", new="%s") + "\\n" in src
     # Both entry points refuse before anything else runs.
     assert src.count("if (const int refused = feature_refusal()) return refused;") == 2
 
@@ -649,7 +660,6 @@ DECK = ROOT / "tests" / "fixtures" / "eznec" / "decks" / "0036_dipole-in-free-sp
 @pytest.mark.parametrize(
     ("var", "name"),
     [
-        ("MOMWIRE_X_OFFSET_REUSE", "offset_reuse"),
         ("MOMWIRE_X_NEC2_END_CAP", "nec2_end_cap"),
         ("MOMWIRE_X_NOT_YET_REGISTERED", "not_yet_registered"),
         ("MOMWIRE_RAZOR_CXX", "razor_cxx"),
