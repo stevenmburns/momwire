@@ -130,8 +130,8 @@ retirement writes the `RETIRED` registry shape, both described below.
   deck; set to "0" it is accepted. A deck's `CM momwire:` card for a feature
   it does not run is not refused: line 2 names it as ignored (momwire#2155).
 - `pair_reuse` is one switch, and each executable runs its own route's
-  reuse under it. The deprecated per-family spellings map onto it through
-  `REUSE_ALIASES` in the same file, removed in 0.100.0. Line 2 names the
+  reuse under it. It has no per-family spellings (`MOMWIRE_X_OFFSET_REUSE`
+  and `MOMWIRE_X_RAZOR_PAIR_REUSE` went in 0.100.0). Line 2 names the
   whole only.
 - A CERTIFICATION build (CMake `MW_EXE_CERTIFY=<name>`, `EXE_CERTIFYING` in
   the same file, momwire#1911) also runs a carried feature past its reach, so
