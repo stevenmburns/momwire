@@ -150,8 +150,6 @@ def test_family_rows_are_data_within_their_feature():
     # feature's name, keyword or variable.
     import math
 
-    names = set(F.FEATURES)
-    kwargs = {f.kwarg for f in F.FEATURES.values()}
     for f in F.FEATURES.values():
         solvers = [r.solver for r in f.families]
         assert len(set(solvers)) == len(solvers), f.name
@@ -160,9 +158,6 @@ def test_family_rows_are_data_within_their_feature():
             assert 1 <= r.reach <= f.reach, (f.name, r)
             assert r.kind in F.KINDS, (f.name, r)
             assert math.isfinite(r.drift) and 0.0 <= r.drift <= f.drift, (f.name, r)
-            if r.alias is not None:
-                assert r.alias not in names and r.alias not in kwargs, r
-                assert r.alias_env == F.ENV_PREFIX + r.alias.upper()
         if f.families and set(solvers) == set(f.solvers):
             assert f.reach == max(r.reach for r in f.families), f.name
             assert f.drift == max(r.drift for r in f.families), f.name
@@ -283,36 +278,13 @@ def test_a_basis_only_executable_feature_is_carried_and_names_a_basis():
         assert basis in bases, (basis, bases)
 
 
-# The executables' basis for each solver family a feature's row names.
-_EXE_BASIS_OF = {"bspline": "bs2", "razor": "razor2p", "sinusoidal": "sinusoidal"}
-
-
-def test_the_executables_read_each_familys_deprecated_reuse_variable():
-    # `REUSE_ALIASES`: each family row's deprecated variable
-    # (`FamilyReach.alias_env`), read on that family's executable basis as
-    # MOMWIRE_X_PAIR_REUSE. No whole-to-part map is left (momwire#2063 step
-    # 4): every route reads the one switch's slot.
+def test_the_executables_carry_no_per_family_reuse_variable():
+    # The one switch is read from one slot by every route (momwire#2063 step
+    # 4); the per-family spellings were removed in 0.100.0.
     src = EXE_SOURCE.read_text(encoding="utf-8")
     assert "EXE_PARTS" not in src
-    table = re.search(
-        r"const char \*const REUSE_ALIASES\[\]\[2\] = \{(.*?)\n\};", src, re.S
-    )
-    assert table is not None
-    rows = re.findall(r'\{"(MOMWIRE_X_[A-Z0-9_]+)", "([a-z0-9-]+)"\}', table[1])
-    assert len(rows) == table[1].count("{"), table[1]
-    assert dict(rows) == {
-        fam.alias_env: _EXE_BASIS_OF[fam.solver]
-        for fam in F.FEATURES["pair_reuse"].families
-        if fam.alias is not None
-    }
-    assert dict(rows) == {
-        "MOMWIRE_X_OFFSET_REUSE": "bs2",
-        "MOMWIRE_X_RAZOR_PAIR_REUSE": "razor2p",
-    }
-    # Only `pair_reuse` has family rows with a spelling of their own.
-    assert {n for n, f in F.FEATURES.items() if any(r.alias for r in f.families)} == {
-        "pair_reuse"
-    }
+    assert "REUSE_ALIASES" not in src and "reuse_alias" not in src
+    assert not any(hasattr(r, "alias") for f in F.FEATURES.values() for r in f.families)
     # Every route that reads the switch reads its one slot.
     ni = (ROOT / "src" / "momwire" / "_near_interface_eval.h").read_text(
         encoding="utf-8"
@@ -351,16 +323,25 @@ def test_an_alias_is_honoured_and_the_canonical_name_wins(no_features):
     assert "exact_kernel_series" not in F.active()
 
 
-def test_the_deprecated_reuse_variable_reads_through_the_registry(no_features):
+def test_the_removed_reuse_variables_are_inert(no_features):
+    """MOMWIRE_X_OFFSET_REUSE and MOMWIRE_X_RAZOR_PAIR_REUSE (removed in
+    0.100.0) decide nothing and warn of nothing: the registry, a bs2 and a
+    razor2p solver all read only MOMWIRE_X_PAIR_REUSE."""
+    import warnings
+
     from momwire.bspline import BSplineSolver
 
     wire = [[[0.0, -2.5, 10.0], [0.0, 2.5, 10.0]]]
     kw = dict(wires=wire, n_per_edge_per_wire=[[21]], wire_radius=1e-3)
-    assert BSplineSolver(**kw)._offset_reuse is False
-    no_features.setenv("MOMWIRE_X_OFFSET_REUSE", "1")
-    with pytest.warns(DeprecationWarning, match="MOMWIRE_X_OFFSET_REUSE"):
-        assert BSplineSolver(**kw)._offset_reuse is True
-    assert BSplineSolver(**kw, pair_reuse=False)._offset_reuse is False
+    for var in ("MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_RAZOR_PAIR_REUSE"):
+        no_features.setenv(var, "1")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            assert F.active() == []
+            assert not F.enabled("pair_reuse", solver="bspline")
+            assert not F.enabled("pair_reuse", solver="razor")
+            assert BSplineSolver(**kw)._offset_reuse is False
+        no_features.delenv(var)
 
 
 # --- the hierarchy ------------------------------------------------------------
@@ -772,29 +753,19 @@ def test_the_warm_server_keys_carry_the_features_on(no_features):
     }
 
 
-def test_the_warm_server_keys_carry_a_deprecated_reuse_variable_turned_off(
-    no_features,
-):
-    # A family's deprecated variable at "0" alone turns that family's reuse
-    # off, a deck's pragma card included, so it asks for a different engine
-    # than nothing set and must key a server of its own (momwire#2153, when
-    # these were the parts of a whole).
+def test_the_warm_server_keys_carry_no_removed_reuse_variable(no_features):
+    # The per-family spellings were part of the key while they were read;
+    # now they are names no server reads, and at "0" key nothing.
     import momwire_eznec_client as ez
     import momwire_serve_client as mech
 
-    assert mech.FEATURE_PARTS == {
-        fam.alias for f in F.FEATURES.values() for fam in f.families if fam.alias
-    }
+    assert not hasattr(mech, "FEATURE_PARTS")
     unset = ez.config_key(None, 900.0)
-    for alias in sorted(mech.FEATURE_PARTS):
-        var = f"MOMWIRE_X_{alias.upper()}"
+    for var in ("MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_RAZOR_PAIR_REUSE"):
         no_features.setenv(var, "0")
-        assert ez.config_key(None, 900.0) != unset, alias
-        assert f"feature={alias}=off" in mech.feature_identity()
-        no_features.setenv(var, "1")
-        assert f"feature={alias}" in mech.feature_identity()
+        assert ez.config_key(None, 900.0) == unset, var
+        assert mech.feature_identity() == []
         no_features.delenv(var)
-        assert ez.config_key(None, 900.0) == unset
 
 
 def test_the_warm_server_keys_carry_a_default_on_feature_turned_off(no_features):

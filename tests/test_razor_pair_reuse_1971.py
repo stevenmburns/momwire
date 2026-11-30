@@ -73,7 +73,6 @@ CLEAN = 1e-11
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    monkeypatch.delenv("MOMWIRE_X_RAZOR_PAIR_REUSE", raising=False)
     monkeypatch.setattr(razor, "_RAZOR_CXX", False)
     acc.razor_reuse_probe(0)
     acc.razor_reuse_class_limit(0)
@@ -127,7 +126,7 @@ def _solve(wires, mode, *, nsegs=31, radius=0.001, ground=None, **kw):
         wavelength=20.0,
         nec5_quadrature=True,
         extended_kernel=kw.pop("extended_kernel", True),
-        razor_pair_reuse=mode,
+        pair_reuse=mode,
         **(ground or {}),
         **kw,
     )
@@ -166,17 +165,12 @@ def test_off_never_enters_the_reuse_branch():
 
 @_needs_cert
 def test_the_environment_alone_turns_it_on(monkeypatch):
-    monkeypatch.setenv("MOMWIRE_X_RAZOR_PAIR_REUSE", "1")
+    monkeypatch.setenv("MOMWIRE_X_PAIR_REUSE", "1")
     _solve(_dipoles(), None)
     assert _ran() == 1
-    monkeypatch.setenv("MOMWIRE_X_RAZOR_PAIR_REUSE", "1")
+    monkeypatch.setenv("MOMWIRE_X_PAIR_REUSE", "1")
     _solve(_dipoles(), False)  # the keyword wins
     assert _ran() == 1
-
-
-def test_a_bad_value_is_refused():
-    with pytest.raises(ValueError, match="razor_pair_reuse"):
-        _solve(_dipoles(), "yes")
 
 
 @_needs_cert
@@ -279,7 +273,7 @@ def _hairpin_zin(mode, wires):
         nec5_quadrature=True,
         extended_kernel=False,
         exact_kernel=False,
-        razor_pair_reuse=mode,
+        pair_reuse=mode,
     )
     return complex(1.0 / s.compute_port_solution().y[0, 0])
 
@@ -398,7 +392,7 @@ def _solver(wires, mode, ground=None):
         wavelength=20.0,
         nec5_quadrature=True,
         extended_kernel=True,
-        razor_pair_reuse=mode,
+        pair_reuse=mode,
         **(ground or {}),
     )
 
@@ -655,7 +649,7 @@ def _line_zin(mode, spacing, ground, exact):
         nec5_quadrature=True,
         extended_kernel=True,
         exact_kernel=exact,
-        razor_pair_reuse=mode,
+        pair_reuse=mode,
         **GROUNDS[ground],
     )
     return complex(1.0 / sol.compute_port_solution().y[0, 0])
@@ -746,7 +740,7 @@ def _small_loop_zin(mode, d, side=0.3):
         nec5_quadrature=True,
         extended_kernel=True,
         exact_kernel=False,
-        razor_pair_reuse=mode,
+        pair_reuse=mode,
     )
     return complex(1.0 / sol.compute_port_solution().y[0, 0])
 

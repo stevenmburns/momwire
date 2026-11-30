@@ -42,7 +42,6 @@ pytestmark = [
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    monkeypatch.delenv("MOMWIRE_X_RAZOR_PAIR_REUSE", raising=False)
     monkeypatch.setattr(razor, "_RAZOR_CXX", False)
     acc.razor_reuse_probe(0)
     acc.razor_reuse_plan_allowance(0)
@@ -102,7 +101,7 @@ def _solve(wires, mode, ground, nsegs=37):
         wavelength=20.0,
         nec5_quadrature=True,
         extended_kernel=True,
-        razor_pair_reuse=mode,
+        pair_reuse=mode,
         **GROUNDS[ground],
     )
     return s.compute_port_solution().y
@@ -137,7 +136,7 @@ def test_a_grounded_row_is_on_the_rows_route():
         wavelength=20.0,
         nec5_quadrature=True,
         extended_kernel=True,
-        razor_pair_reuse=True,
+        pair_reuse=True,
         **GROUNDS["pec"],
     )
     geom = s._build_geometry()

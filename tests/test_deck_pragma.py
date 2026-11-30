@@ -209,15 +209,6 @@ def test_the_variable_on_is_as_today(no_features):
         assert F.enabled("pair_reuse") and F.pragma_note() == ""
 
 
-def test_a_deprecated_variable_off_still_decides_under_the_pragma(no_features):
-    no_features.setenv("MOMWIRE_X_RAZOR_PAIR_REUSE", "0")
-    with F.pragma_scope(DECK):
-        assert F.enabled("pair_reuse", solver="bspline")
-        assert not F.enabled("pair_reuse", solver="razor")
-        assert F.stamp(solver="razor") == ""
-        assert F.stamp(solver="bspline") == "+pair_reuse"
-
-
 def test_the_keyword_still_wins(no_features):
     with F.pragma_scope(DECK):
         assert not F.enabled("pair_reuse", False)
