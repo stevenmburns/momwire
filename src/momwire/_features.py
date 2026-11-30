@@ -752,8 +752,11 @@ FEATURES: dict[str, Feature] = {
         # whip's 11,947 unknowns -> 9,918), and on the small and medium decks
         # (251 to 1,940 segments: a 10-element Yagi, a long wire, a 32-radial
         # vertical, the uniform-cores fan dipole, a buried hub) no measurable
-        # cost and the same printed numbers. The drift bound below is 1e-12,
-        # measured 6.7e-13, six decades under DEFAULT_DRIFT_MAX.
+        # cost and the same printed numbers. The drift bound below is 1e-11:
+        # the whip measured 6.7e-13, but the Skylake nightly's sweep found
+        # 5.28e-12 on a 48-radial screen (2026-11-30, below), so the first
+        # bound, 1e-12, was too tight. Still five decades under
+        # DEFAULT_DRIFT_MAX.
         # MOMWIRE_X_KCL_NULLSPACE=0, or the keyword False, is the Schur
         # route, bit for bit as before the promotion.
         Feature(
@@ -780,8 +783,13 @@ FEATURES: dict[str, Feature] = {
                 "cages, grids)."
             ),
             # Measured on the ELT whip (2,029 rows), nec5-bs2 degrees 1
-            # and 2, free space and Sommerfeld: at most 6.7e-13.
-            drift=1e-12,
+            # and 2, free space and Sommerfeld: at most 6.7e-13. The Skylake
+            # nightly's sweep (momwire#1837, night 2026-11-29): 152 cases
+            # moved, every one back to its 11-28 Z bit for bit with
+            # MOMWIRE_X_KCL_NULLSPACE=0; largest screen1131 radials=48 over
+            # the fast ground 5.28e-12, the fan dipole over Sommerfeld
+            # 1.84e-12, screen1131 radials=48 in free space 1.13e-12.
+            drift=1e-11,
             offer=True,
             default=True,
         ),
