@@ -106,7 +106,10 @@ def test_reading_the_imports_releases_the_file(monkeypatch, tmp_path):
 
 def test_the_job_never_runs_on_a_pull_request():
     job = _jobs()["windows-single"]
-    assert job["if"] == "${{ github.event_name != 'pull_request' }}"
+    # and a dispatch asking for the Linux aarch64 executables alone skips it
+    assert job["if"] == (
+        "${{ github.event_name != 'pull_request' && inputs.linux_arm64 != 'only' }}"
+    )
 
 
 def test_the_shim_is_one_switch():
