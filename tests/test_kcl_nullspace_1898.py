@@ -44,7 +44,8 @@ ENV = "MOMWIRE_X_KCL_NULLSPACE"
 
 # |on - off| / |off|, per entry (Z, coefficients, Y, columns). Measured on
 # Haswell, worst 2.6e-14 on these decks (degree 1); a different elimination
-# order moves bits, never more. The registry's `drift` is the ELT whip's.
+# order moves bits, never more. The registry's `drift` covers the whip and the
+# nightly sweep's 48-radial screen (5.28e-12, 2026-11-30).
 RTOL = 1e-12
 
 WL = 10.0
