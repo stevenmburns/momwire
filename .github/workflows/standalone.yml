@@ -82,6 +82,11 @@
 # pushed tag (`release-windows-single`) as a PREVIEW beside the MSVC zip,
 # which stays the default. MW_EXE_VMATH_SHIM, one line in the job, switches
 # the vector-math shim.
+#
+# `linux-arm64-artifact` / `linux-arm64`: razor2p and bs2 for Linux aarch64,
+# a one-off on dispatch only (the `linux_arm64` input), uploaded as the
+# momwire-nec5-linux-aarch64 artifact and attached to nothing. The comment
+# above the jobs says how they are built and gated.
 name: standalone
 
 on:
@@ -93,6 +98,15 @@ on:
         description: "Sign the Windows executables with the REAL Azure certificate (no tag, no release)"
         type: boolean
         default: false
+      # The one-off Linux aarch64 executables (`linux-arm64-artifact`,
+      # `linux-arm64`), as wheels.yml's input of the same name: `also` beside
+      # every other job, `only` instead of them. Empty on a push or a pull
+      # request, so those never run the aarch64 jobs and skip nothing else.
+      linux_arm64:
+        description: "Linux aarch64 executables (ubuntu-24.04-arm), an artifact only: none, also, or only"
+        type: choice
+        options: ["none", "also", "only"]
+        default: "none"
   pull_request:
     branches: [main]
     paths:
@@ -148,6 +162,7 @@ concurrency:
 
 jobs:
   linux-artifact:
+    if: ${{ inputs.linux_arm64 != 'only' }}
     runs-on: ubuntu-24.04
     # ~40 min with the OpenBLAS cache warm; a cache miss builds both archives
     # (build_openblas.sh: numpy's and SciPy's, momwire#1751) first
@@ -725,7 +740,155 @@ jobs:
           OMP_NUM_THREADS: "1"
 
 
+  # `linux-arm64-artifact` / `linux-arm64` (Steve, 2026-11-29: a one-off,
+  # "artifact is fine for now"): razor2p's and bs2's no-Python executables for
+  # Linux aarch64, on GitHub's native arm64 runner. DISPATCH ONLY (the
+  # `linux_arm64` input): a push, a pull request or a tag never runs them, no
+  # release job needs them, and the tarball, momwire-nec5-linux-aarch64.tar.gz,
+  # is a workflow artifact only. Linux aarch64 is no support level
+  # (hierarchy.toml [unassigned]), as the aarch64 wheels are not.
+  #
+  # Built as `linux-artifact` builds x86-64 (standalone/build_release_linux_aarch64.sh
+  # in quay.io/pypa/manylinux_2_28_aarch64, the image the aarch64 wheels are
+  # built in, against the two static OpenBLAS archives, here at the wheels'
+  # aarch64 flags), but ONE build per engine, the `legacy` variant setup.py's
+  # non-x86 Linux branch builds: no AVX2 to pick on, so no picking script.
+  # Run once on AlmaLinux 8 aarch64 (glibc 2.28). Then gated as `linux`
+  # gates x86-64, byte for byte (the Linux rule): the contract tests and
+  # every fixture deck and NX chain against this runner's launcher (an
+  # editable momwire, the same legacy extension), and SimNEC's streaming call.
+  linux-arm64-artifact:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.linux_arm64 == 'also' || inputs.linux_arm64 == 'only') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      # keyed apart from the x86-64 archives (the same script hash, another arch)
+      - name: static OpenBLAS, manylinux_2_28 aarch64 (cached)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/mwx-openblas-manylinux/libmwxp.a
+            ~/mwx-openblas-manylinux/libmwnp.a
+          key: mwx-openblas-manylinux_2_28_aarch64-${{ hashFiles('standalone/build_openblas.sh') }}
+      - name: build (manylinux_2_28 aarch64)
+        run: |
+          mkdir -p ~/mwx-openblas-manylinux dist
+          docker run --rm -e MW_GLIBC_FLOOR=2.28 \
+            -v "$PWD:/io" -v "$HOME/mwx-openblas-manylinux:/ob" -w /io \
+            quay.io/pypa/manylinux_2_28_aarch64 \
+            standalone/build_release_linux_aarch64.sh /ob /io/dist
+      # The floor, run rather than read: both builds answer a deck and a
+      # stream on glibc 2.28.
+      - name: run on glibc 2.28 (AlmaLinux 8 aarch64)
+        run: |
+          docker run --rm --platform linux/arm64 -v "$PWD:/io:ro" -w /tmp almalinux:8 sh -ec '
+            uname -m
+            tar -xzf /io/dist/momwire-nec5-linux-aarch64.tar.gz
+            cd momwire-nec5-linux-aarch64
+            ldd --version | head -1
+            for e in razor2p bs2; do
+              x=./momwire-nec5-$e-linux
+              ldd $x
+              $x -version
+              $x -version | grep -q "momwire-nec5-$e-standalone-legacy "
+              $x /io/tests/fixtures/razor_printout_3a/node_gap_two_sources.nec /tmp/$e.out
+              sed -n 2p /tmp/$e.out
+              if grep -q "NEC ERROR" /tmp/$e.out; then exit 1; fi
+              $x - - < /io/scripts/core_split/nx_decks/simnec_stream_2281566.nec > /tmp/$e-stream.out
+              if grep -q "NEC ERROR" /tmp/$e-stream.out; then exit 1; fi
+              n=$(grep -c "INPUT LINE .* NX " /tmp/$e-stream.out)
+              echo "$e stream: $n structures"
+              test "$n" -gt 0
+            done'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: momwire-nec5-linux-aarch64
+          path: dist/momwire-nec5-linux-aarch64.tar.gz
+          if-no-files-found: error
+
+  linux-arm64:
+    needs: linux-arm64-artifact
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      # The launcher the gates hold the executables to: the extension
+      # setup.py builds on aarch64 (one unsuffixed set, `legacy`), required
+      # to load, against numpy's and SciPy's aarch64 OpenBLAS.
+      - name: momwire environment
+        run: |
+          pip install --upgrade pip
+          pip install "setuptools>=61.0" wheel pybind11
+          pip install -e .[test] --no-build-isolation
+          python -c "import numpy, momwire; numpy.show_config(); print('variant', momwire.accelerator_variant, 'accelerated', momwire.accelerated)"
+          test "$(python -c 'import momwire; print(momwire.accelerator_variant)')" = legacy
+        env:
+          MOMWIRE_REQUIRE_ACCEL: "1"
+      - uses: actions/download-artifact@v8
+        with:
+          name: momwire-nec5-linux-aarch64
+      - name: the artifact's builds
+        run: |
+          tar -xzf momwire-nec5-linux-aarch64.tar.gz
+          R=$PWD/momwire-nec5-linux-aarch64
+          echo "R=$R" >> "$GITHUB_ENV"
+          for e in razor2p bs2; do ldd $R/momwire-nec5-$e-linux; done
+      - name: contract tests (razor2p)
+        run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
+        env:
+          MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ env.R }}/momwire-nec5-razor2p-linux
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+      - name: contract tests (bs2)
+        run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
+        env:
+          MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ env.R }}/momwire-nec5-bs2-linux
+          MOMWIRE_STANDALONE_BASIS: bs2
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+      # Every fixture deck and the NX chains as the launcher answers them,
+      # byte for byte (no --rtol: the Linux rule); a deck a build does not
+      # serve refused by name.
+      - name: every fixture deck and the NX chains (razor2p and bs2)
+        run: |
+          fail=0
+          python scripts/core_split/exe_compare.py exe-arm64-razor2p.jsonl --standalone \
+            --exe $R/momwire-nec5-razor2p-linux --launcher "$(command -v momwire-nec5-razor2p)" \
+            --workers 4 tests/fixtures scripts/core_split/nx_decks || fail=1
+          python scripts/core_split/exe_compare.py exe-arm64-bs2.jsonl --standalone --basis bs2 \
+            --exe $R/momwire-nec5-bs2-linux --launcher "$(command -v momwire-nec5-bs2)" \
+            --workers 4 tests/fixtures scripts/core_split/nx_decks \
+            scripts/core_split/bs2_stream_decks || fail=1
+          exit $fail
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+      - name: streaming call, as the launcher (razor2p and bs2)
+        run: |
+          python scripts/core_split/stream_compare.py exe-arm64-stream-razor2p.jsonl \
+            --exe $R/momwire-nec5-razor2p-linux --launcher "$(command -v momwire-nec5-razor2p)" \
+            --workers 4 scripts/core_split/nx_decks/simnec_stream_*.nec
+          python scripts/core_split/stream_compare.py exe-arm64-stream-bs2.jsonl \
+            --exe $R/momwire-nec5-bs2-linux --launcher "$(command -v momwire-nec5-bs2)" \
+            --workers 4 scripts/core_split/bs2_stream_decks
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+      - name: upload the comparison
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: standalone-linux-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: exe-arm64-*.jsonl
+          if-no-files-found: ignore
+
   windows:
+    if: ${{ inputs.linux_arm64 != 'only' }}
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -784,6 +947,7 @@ jobs:
   # and bs2, avx2 and sse2, against numpy's OpenBLAS DLL, signed, with a
   # Windows 7 folder: the preview release asset (see the header).
   windows-nopython:
+    if: ${{ inputs.linux_arm64 != 'only' }}
     runs-on: windows-latest
     timeout-minutes: 240
     steps:
@@ -1285,7 +1449,7 @@ jobs:
   # The single-file Windows preview (WINDOWS-SINGLE-FILE.md; see the header):
   # never on a pull request, so a PR that breaks MinGW is caught on main.
   windows-single:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && inputs.linux_arm64 != 'only' }}
     runs-on: windows-latest
     # ~2.5 h with a cold OpenBLAS cache (55 min of it), ~1.5 h warm
     timeout-minutes: 300
@@ -1723,6 +1887,7 @@ jobs:
           fail_on_unmatched_files: true
 
   macos-nopython:
+    if: ${{ inputs.linux_arm64 != 'only' }}
     runs-on: macos-15
     timeout-minutes: 120
     steps:
