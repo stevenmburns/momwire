@@ -14,7 +14,7 @@ momwire:
 The -version line is the Python command's with "-standalone" and the build
 that answered added to the name:
 
-    NEC5 momwire-nec5-razor2p-standalone-legacy [sb] 0.99.0
+    NEC5 momwire-nec5-razor2p-standalone-legacy [sb] 0.100.0
 
 `legacy` is the one build there is on ARM (no AVX2 to choose between), the
 same name the Python package's own ARM build reports. To use one from
