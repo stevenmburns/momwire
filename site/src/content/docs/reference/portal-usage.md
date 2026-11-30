@@ -554,11 +554,18 @@ digit: `pair_reuse` and `rotational_symmetry`. The rules:
   variable's would (`+pair_reuse`): the feature was tried, whether or not the
   deck is one it serves.
 
-In EZNEC, type the line into the model's description: EZNEC copies the
-description into the deck as `CM` cards, one card per line of text. Put the
-pragma on a line of its own, at the start of the line. NEC itself reads the
-card as a comment, so the same model runs unchanged in any other engine. In
-4nec2 or SimNEC, add the card to the deck's comments.
+In 4nec2 or SimNEC, or in a deck written by hand, add the card to the deck's
+comments. NEC itself reads the card as a comment, so the same deck runs
+unchanged in any other engine.
+
+**In EZNEC, use the variable instead** (`setx MOMWIRE_X_PAIR_REUSE 1`, then
+restart EZNEC). The only EZNEC field that reaches the deck as a `CM` card is
+the model's title, the top line of the main window; the Antenna Notes do
+not. A title of `momwire: pair_reuse` does work, but it replaces the model's
+name and must stay under EZNEC's 30-character limit, and a title change on
+its own does not make EZNEC recalculate, so the run after it still shows the
+old printout until something else changes. (Checked with EZNEC Pro/2+ 7.0.4,
+2026-11-30.)
 
 The standalone executables read the card too, for `pair_reuse` only:
 rotational symmetry is the drop-ins' alone, so there a

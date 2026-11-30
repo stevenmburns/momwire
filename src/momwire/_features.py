@@ -1234,8 +1234,9 @@ class FeatureNotCertified(RuntimeError):
 # blanks or tabs, starts with "momwire:" (any case), and the name is the run
 # of ASCII letters, digits and underscores after it (blanks or tabs between),
 # lowered; the rest of the line is ignored. Lines end at CR or LF. EZNEC
-# copies a model's description into the deck's CM lines, one line of it a
-# card, so a user types the pragma there. The deck readers never see this:
+# writes only the model's title as a CM card (under 30 characters, and the
+# model's name), so its users set the variable instead (portal-usage.md;
+# Steve, 2026-11-30). The deck readers never see this:
 # a pragma card is an ordinary comment, echoed as before.
 #
 # A pragma acts as the feature's VARIABLE would for that deck, never as its
