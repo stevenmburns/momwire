@@ -1127,8 +1127,7 @@ def test_the_c_identity_tables_are_the_python_ones():
     default_on = _c_list("FEATURE_DEFAULT_ON")
     assert set(default_on) == mech.FEATURE_DEFAULT_ON
     assert len(default_on) == len(mech.FEATURE_DEFAULT_ON)
-    parts = _c_list("FEATURE_PARTS")
-    assert set(parts) == mech.FEATURE_PARTS and len(parts) == len(mech.FEATURE_PARTS)
+    assert "FEATURE_PARTS" not in SOURCE.read_text()
     pragma = _c_list("FEATURE_PRAGMA")
     assert set(pragma) == mech.FEATURE_PRAGMA and len(pragma) == len(
         mech.FEATURE_PRAGMA
@@ -1191,12 +1190,6 @@ def _identity_cases() -> list:
         var = f"MOMWIRE_X_{name.upper()}"
         for value in ("0", "off", "false", "1", " ON ", "", " "):
             cases.append((f"default-on-{name}-{value!r}", {var: value}))
-    for name in sorted(mech.FEATURE_PARTS):
-        var = f"MOMWIRE_X_{name.upper()}"
-        for value in ("0", "off", "1", "", " "):
-            cases.append(
-                (f"part-{name}-{value!r}", {"MOMWIRE_X_PAIR_REUSE": "1", var: value})
-            )
     for name in sorted(mech.FEATURE_PRAGMA):
         var = f"MOMWIRE_X_{name.upper()}"
         for value in ("0", "off", "1", "", " "):

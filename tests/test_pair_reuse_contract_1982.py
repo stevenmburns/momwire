@@ -36,7 +36,7 @@ from momwire.bspline import BSplineSolver
 from momwire.razor import RazorSolver
 from momwire.sinusoidal import SinusoidalSolver
 
-ALIASES = {"offset_reuse": "bspline", "razor_pair_reuse": "razor"}
+REMOVED = {"offset_reuse": BSplineSolver, "razor_pair_reuse": RazorSolver}
 
 
 @pytest.fixture
@@ -44,9 +44,6 @@ def no_features(monkeypatch):
     for f in F.FEATURES.values():
         for var in (f.env, *f.aliases):
             monkeypatch.delenv(var, raising=False)
-        for fam in f.families:
-            if fam.alias_env is not None:
-                monkeypatch.delenv(fam.alias_env, raising=False)
     return monkeypatch
 
 
@@ -70,9 +67,8 @@ def test_pair_reuse_is_the_one_switch():
     assert whole.kwarg == "pair_reuse" and whole.env == "MOMWIRE_X_PAIR_REUSE"
     assert not whole.default and not whole.offer
     assert {r.solver for r in whole.families} == set(whole.solvers)
-    assert {r.alias: r.solver for r in whole.families if r.alias} == ALIASES
     # No row of the registry is one of its old parts.
-    assert not set(ALIASES) & set(F.FEATURES)
+    assert not set(REMOVED) & set(F.FEATURES)
     assert not any(hasattr(f, "part_of") for f in F.FEATURES.values())
 
 
@@ -80,9 +76,9 @@ def test_every_reusing_solver_takes_the_one_keyword():
     # antennaknobs probes this keyword on the constructor (`_takes_pair_reuse`).
     for cls in (BSplineSolver, SinusoidalSolver, RazorSolver):
         assert "pair_reuse" in inspect.signature(cls.__init__).parameters, cls
-    # The deprecated spellings are still taken until 0.100.0.
-    assert "offset_reuse" in inspect.signature(BSplineSolver.__init__).parameters
-    assert "razor_pair_reuse" in inspect.signature(RazorSolver.__init__).parameters
+    # The per-family spellings went in 0.100.0.
+    for old, cls in REMOVED.items():
+        assert old not in inspect.signature(cls.__init__).parameters, old
 
 
 # --- the order it is read in ------------------------------------------------------
@@ -100,10 +96,10 @@ def test_the_switch_on_each_family(no_features):
     assert F.active() == ["pair_reuse"]
 
 
-def test_a_feature_without_family_rows_ignores_the_spellings(no_features):
+def test_a_feature_without_family_rows_ignores_a_removed_spelling(no_features):
     no_features.setenv("MOMWIRE_X_OFFSET_REUSE", "1")
     assert F.enabled("transmitted_anchors", solver="bspline") is False
-    assert F.active(solver="bspline") == ["pair_reuse"]
+    assert F.active() == []
 
 
 def test_a_native_family_row_is_off_outside_its_reach(no_features):
@@ -113,7 +109,7 @@ def test_a_native_family_row_is_off_outside_its_reach(no_features):
     # the row to an earlier reach, 4, which the macOS drop-in lies past.
     no_features.setattr(F, "_os", lambda platform=None: "macos")
     _hold_row(no_features, "razor", 4)
-    for kw in ({"kwarg_value": True}, {"alias_value": True}, {}):
+    for kw in ({"kwarg_value": True}, {}):
         if not kw:
             no_features.setenv("MOMWIRE_X_PAIR_REUSE", "1")
         assert F.enabled("pair_reuse", context="dropin", solver="razor", **kw) is False
@@ -278,13 +274,10 @@ def test_razor_outside_its_reach_is_off_and_says_so(no_features):
     _hold_row(no_features, "razor", 4)
     no_features.setattr(F, "_os", lambda platform=None: "macos")
     with F.context_scope("dropin"):
-        for kw in ({"pair_reuse": True}, {"razor_pair_reuse": True}):
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", DeprecationWarning)
-                s = _razor(**kw)
-            assert s._pair_reuse == 0, kw
-            assert s.pair_reuse_declined == "not certified on this platform", kw
-            assert s.features_withheld == ("pair_reuse",), kw
+        s = _razor(pair_reuse=True)
+        assert s._pair_reuse == 0
+        assert s.pair_reuse_declined == "not certified on this platform"
+        assert s.features_withheld == ("pair_reuse",)
 
 
 # --- one readout type ----------------------------------------------------------

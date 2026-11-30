@@ -1014,12 +1014,10 @@ def _reuse_ran(built: int, declined: int) -> bool:
     return built - declined >= 1
 
 
-# The two spellings nec5-razor2p takes: the one fill-reuse switch, and its
-# deprecated razor2p spelling (`REUSE_ALIASES`, momwire#2063 step 4), which
-# reads as the switch with a note on stderr. Line 2 names the switch either
-# way, as Python's stamp does.
-_REUSE_VARS_1971 = ("MOMWIRE_X_PAIR_REUSE", "MOMWIRE_X_RAZOR_PAIR_REUSE")
-_DEPRECATED_NOTE = "{} is deprecated; use MOMWIRE_X_PAIR_REUSE (momwire#2063)"
+# The one fill-reuse switch every executable takes (momwire#2063 step 4);
+# line 2 names it, as Python's stamp does. The per-family variables went in
+# 0.100.0 (`test_a_removed_reuse_variable_is_refused`).
+_REUSE_VARS_1971 = ("MOMWIRE_X_PAIR_REUSE",)
 
 
 def _no_reuse_vars(monkeypatch):
@@ -1032,7 +1030,7 @@ def _no_reuse_vars(monkeypatch):
 @pytest.mark.parametrize("ground", sorted(_REUSE_DECKS_1971))
 def test_razor_pair_reuse_runs_as_the_launcher(ground, var, tmp_path, monkeypatch):
     """Reach 8 covers the nec5 executables (levels 6 to 8). On ("1") and
-    off ("0"), by either spelling, the executable's printout is the
+    off ("0"), the executable's printout is the
     launcher's byte for byte, line 2 naming `pair_reuse` on both sides only
     when it is on. The executable and the launcher share the
     C++ core, so that alone cannot catch a fault in the core: the reuse is
@@ -1059,8 +1057,7 @@ def test_razor_pair_reuse_runs_as_the_launcher(ground, var, tmp_path, monkeypatc
         )
         assert exe.returncode == 0, exe.stderr
         _same(exe, ref, de, dl)
-        note = _DEPRECATED_NOTE.format(var).encode()
-        assert (note in exe.stderr) == (var != "MOMWIRE_X_PAIR_REUSE"), exe.stderr
+        assert b"is deprecated" not in exe.stderr, exe.stderr
         built, declined, found = _reuse_counts(exe.stderr)
         if state == "1":
             assert _reuse_ran(built, declined), (built, declined, found)
@@ -1073,50 +1070,10 @@ def test_razor_pair_reuse_runs_as_the_launcher(ground, var, tmp_path, monkeypatc
     assert on[:1] + on[2:] == off[:1] + off[2:]
 
 
-# MOMWIRE_X_PAIR_REUSE set beside a deprecated spelling: the switch wins, set
-# either way, and the deprecated variable is not read (no note).
-_PRECEDENCE = [
-    ({"MOMWIRE_X_PAIR_REUSE": "1"}, "0", True),
-    ({"MOMWIRE_X_PAIR_REUSE": "1"}, "1", True),
-    ({"MOMWIRE_X_PAIR_REUSE": "0"}, "1", False),
-]
-
-
-@pytest.mark.skipif(BASIS != "razor2p", reason="razor2p's feature")
-@pytest.mark.parametrize(("whole", "old", "runs"), _PRECEDENCE)
-def test_the_switch_wins_over_the_deprecated_variable(
-    whole, old, runs, tmp_path, monkeypatch
-):
-    """MOMWIRE_X_PAIR_REUSE set with MOMWIRE_X_RAZOR_PAIR_REUSE: the switch's
-    value decides (`_features.enabled`'s order), line 2 names `pair_reuse`
-    only where it is on, and the launcher's bytes either way."""
-    _no_reuse_vars(monkeypatch)
-    name = "reuse_free.nec"
-
-    def prepare(d):
-        (d / name).write_text(_REUSE_DECKS_1971["free"], newline="")
-
-    exe, ref, de, dl = _both(
-        [name, "reuse.out"],
-        tmp_path,
-        prepare=prepare,
-        env={**whole, "MOMWIRE_X_RAZOR_PAIR_REUSE": old, "MW_EXE_TIMES": "1"},
-    )
-    assert exe.returncode == 0, exe.stderr
-    _same(exe, ref, de, dl)
-    assert b"is deprecated" not in exe.stderr, exe.stderr
-    built, declined, _found = _reuse_counts(exe.stderr)
-    assert _reuse_ran(built, declined) == runs, (built, declined)
-    line2 = (de / "reuse.out").read_bytes().split(b"\n")[1].rstrip()
-    assert line2.endswith(b" +pair_reuse") if runs else b"+" not in line2, line2
-
-
-# nec5-bs2's two spellings: the one fill-reuse switch, which turns on the
-# census (`_bspline_pair_reuse_core.h`) and the same-edge Toeplitz form, and
-# its deprecated bs2 spelling (`REUSE_ALIASES`, momwire#2063 step 4).
+# nec5-bs2's one fill-reuse switch, which turns on the census
+# (`_bspline_pair_reuse_core.h`) and the same-edge Toeplitz form.
 _BS2_REUSE_ENVS = {
     "whole": ({"MOMWIRE_X_PAIR_REUSE": "1"}, b" +pair_reuse"),
-    "deprecated": ({"MOMWIRE_X_OFFSET_REUSE": "1"}, b" +pair_reuse"),
 }
 
 
@@ -1151,8 +1108,7 @@ _BS2_WINDOWS = re.compile(
 
 
 def _no_bs2_reuse_vars(monkeypatch):
-    for var in ("MOMWIRE_X_PAIR_REUSE", "MOMWIRE_X_OFFSET_REUSE"):
-        monkeypatch.delenv(var, raising=False)
+    monkeypatch.delenv("MOMWIRE_X_PAIR_REUSE", raising=False)
 
 
 def _coeffs(arrays: Path) -> bytes:
@@ -1301,75 +1257,6 @@ def test_bs2_image_reuse_is_the_launchers_at_full_precision(
     assert abs(z["on"] - z_py) / abs(z_py) <= 1e-11, (z["on"], z_py)
 
 
-@pytest.mark.skipif(BASIS != "bs2", reason="nec5-bs2's reuse")
-def test_bs2_deprecated_variable_is_the_switch_to_the_bit(tmp_path, monkeypatch):
-    """The solved coefficients (MW_EXE_ARRAYS), bit for bit: the deprecated
-    MOMWIRE_X_OFFSET_REUSE alone, and the switch with it set off beside it,
-    each solve as MOMWIRE_X_PAIR_REUSE alone, which is not the off solve.
-    The census ran in each; off builds no plan."""
-    _no_bs2_reuse_vars(monkeypatch)
-    deck = tmp_path / "reuse_free.nec"
-    deck.write_text(_REUSE_DECKS_1971["free"], newline="")
-    runs = {
-        "off": {},
-        "whole": {"MOMWIRE_X_PAIR_REUSE": "1"},
-        "deprecated": {"MOMWIRE_X_OFFSET_REUSE": "1"},
-        "whole_old_off": {"MOMWIRE_X_PAIR_REUSE": "1", "MOMWIRE_X_OFFSET_REUSE": "0"},
-    }
-    coeffs, counts = {}, {}
-    for label, extra in runs.items():
-        arrays = tmp_path / label
-        arrays.mkdir()
-        env = dict(os.environ, MW_EXE_TIMES="1", MW_EXE_ARRAYS=str(arrays), **extra)
-        r = subprocess.run(
-            [EXE, deck.name, f"{label}.out"],
-            cwd=tmp_path,
-            env=env,
-            capture_output=True,
-            check=False,
-        )
-        assert r.returncode == 0, r.stderr
-        note = _DEPRECATED_NOTE.format("MOMWIRE_X_OFFSET_REUSE").encode()
-        assert (note in r.stderr) == (label == "deprecated"), (label, r.stderr)
-        coeffs[label] = _coeffs(arrays)
-        assert coeffs[label], label
-        counts[label] = _reuse_counts(r.stderr)
-    assert coeffs["deprecated"] == coeffs["whole"] == coeffs["whole_old_off"]
-    assert coeffs["off"] != coeffs["whole"]
-    for label in ("whole", "deprecated", "whole_old_off"):
-        assert _reuse_ran(*counts[label][:2]), (label, counts[label])
-    assert counts["off"][0] == 0, counts["off"]
-
-
-@pytest.mark.skipif(BASIS != "bs2", reason="nec5-bs2's reuse")
-@pytest.mark.parametrize(("whole", "old", "runs"), _PRECEDENCE)
-def test_bs2_the_switch_wins_over_the_deprecated_variable(
-    whole, old, runs, tmp_path, monkeypatch
-):
-    """MOMWIRE_X_PAIR_REUSE set with MOMWIRE_X_OFFSET_REUSE: the switch's
-    value decides, census and Toeplitz form together, and line 2 names
-    `pair_reuse` only where it is on. The launcher's bytes either way."""
-    _no_bs2_reuse_vars(monkeypatch)
-    name = "reuse_free.nec"
-
-    def prepare(d):
-        (d / name).write_text(_REUSE_DECKS_1971["free"], newline="")
-
-    exe, ref, de, dl = _both(
-        [name, "reuse.out"],
-        tmp_path,
-        prepare=prepare,
-        env={**whole, "MOMWIRE_X_OFFSET_REUSE": old, "MW_EXE_TIMES": "1"},
-    )
-    assert exe.returncode == 0, exe.stderr
-    _same(exe, ref, de, dl)
-    assert b"is deprecated" not in exe.stderr, exe.stderr
-    built, declined, _found = _reuse_counts(exe.stderr)
-    assert _reuse_ran(built, declined) == runs, (built, declined)
-    line2 = (de / "reuse.out").read_bytes().split(b"\n")[1].rstrip()
-    assert line2.endswith(b" +pair_reuse") if runs else b"+" not in line2, line2
-
-
 # Eight wires of random place and direction over Sommerfeld ground (the
 # Python gates' `_random_wires`, 15 segments each): past the finite ground's
 # small-deck threshold (100 segments), so the executable BUILDS a plan, but
@@ -1408,7 +1295,7 @@ def test_razor_pair_reuse_gate_does_not_count_a_declined_plan(tmp_path, monkeypa
         [name, "reuse.out"],
         tmp_path,
         prepare=prepare,
-        env={"MOMWIRE_X_RAZOR_PAIR_REUSE": "1", "MW_EXE_TIMES": "1"},
+        env={"MOMWIRE_X_PAIR_REUSE": "1", "MW_EXE_TIMES": "1"},
     )
     assert exe.returncode == 0, exe.stderr
     _same(exe, ref, de, dl)
@@ -1439,27 +1326,38 @@ def test_razor_pair_reuse_unset_or_off_moves_no_byte(deck, tmp_path, monkeypatch
         assert b"+" not in line2, line2
 
 
-@pytest.mark.skipif(BASIS != "bs2", reason="nec5-bs2's refusal")
-def test_nec5_bspline_refuses_razor_pair_reuse_by_basis(tmp_path, monkeypatch):
-    """MOMWIRE_X_RAZOR_PAIR_REUSE is razor2p's deprecated spelling of the
-    switch (`REUSE_ALIASES`), so on nec5-bs2 it is a name this executable
-    does not carry: refused, in the registry's sentence, before reading the
-    deck, as before momwire#2063 step 4, and nothing is written."""
+@pytest.mark.parametrize("name", ["razor_pair_reuse", "offset_reuse"])
+def test_a_removed_reuse_variable_is_refused(name, tmp_path, monkeypatch):
+    """MOMWIRE_X_RAZOR_PAIR_REUSE and MOMWIRE_X_OFFSET_REUSE (removed in
+    0.100.0, on every basis) are names no executable carries: set on, one is
+    refused in the registry's sentence before the deck is read, with no
+    deprecation note and nothing written; set to "0" it is accepted."""
     from momwire import _features
 
-    monkeypatch.delenv("MOMWIRE_X_RAZOR_PAIR_REUSE", raising=False)
+    var = f"MOMWIRE_X_{name.upper()}"
+    monkeypatch.delenv("MOMWIRE_X_PAIR_REUSE", raising=False)
     shutil.copy(DIPOLE, tmp_path / DIPOLE.name)
     r = subprocess.run(
         [EXE, DIPOLE.name, "reuse.out"],
         cwd=tmp_path,
-        env=dict(os.environ, MOMWIRE_X_RAZOR_PAIR_REUSE="1"),
+        env=dict(os.environ, **{var: "1"}),
         capture_output=True,
         text=True,
         check=False,
     )
     assert r.returncode == 2, (r.stdout, r.stderr)
-    assert r.stderr == _features.EXE_REFUSAL.format(name="razor_pair_reuse") + "\n"
+    assert r.stderr == _features.EXE_REFUSAL.format(name=name) + "\n"
     assert not (tmp_path / "reuse.out").exists()
+    r = subprocess.run(
+        [EXE, DIPOLE.name, "reuse.out"],
+        cwd=tmp_path,
+        env=dict(os.environ, **{var: "0"}),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr
+    assert "deprecated" not in r.stderr
 
 
 # --- per-deck pragmas: `CM momwire: <name>` (`_features.deck_pragmas`) --------

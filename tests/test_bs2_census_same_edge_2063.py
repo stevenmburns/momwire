@@ -56,8 +56,7 @@ LAM = 14.0
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    for k in ("MOMWIRE_X_PAIR_REUSE", "MOMWIRE_X_OFFSET_REUSE"):
-        monkeypatch.delenv(k, raising=False)
+    monkeypatch.delenv("MOMWIRE_X_PAIR_REUSE", raising=False)
     acc.bspline_reuse_set_routine_probe(0)
     acc.bspline_reuse_set_same_edge_near_lengths(-1)
     acc.bspline_reuse_set_small_deck_segs(-1)

@@ -289,26 +289,21 @@ def test_a_deferred_feature_refuses_only_where_it_acts(no_features, monkeypatch)
         engaged.compute_port_solution()
 
 
-def test_bind_reads_a_familys_deprecated_keyword_under_the_switch(no_features):
+def test_bind_refuses_a_removed_per_family_keyword(no_features):
+    """`razor_pair_reuse` and `offset_reuse` (removed in 0.100.0) are no
+    feature and no longer a spelling of one: bind refuses them as it does
+    any name the registry lacks."""
+
     class _S:
         pass
 
     kw = dict.fromkeys(_bound_features("razor"))
     later = tuple(DEFERRED["razor"])
-    with pytest.warns(DeprecationWarning, match="razor_pair_reuse"):
-        bound = F.bind(_S(), "razor", deferred=later, **kw, razor_pair_reuse=True)
-    assert bound["pair_reuse"] and "razor_pair_reuse" not in bound
-    # The switch's own keyword wins over the deprecated one.
-    own_off = {**kw, "pair_reuse": False}
-    with pytest.warns(DeprecationWarning):
-        bound = F.bind(_S(), "razor", deferred=later, **own_off, razor_pair_reuse=True)
-    assert not bound["pair_reuse"]
-    # bspline's takes the same road; razor2p's is no keyword of bspline's.
-    kw = dict.fromkeys(_constructor_features("bspline"))
-    with pytest.warns(DeprecationWarning, match="offset_reuse"):
-        assert F.bind(_S(), "bspline", **kw, offset_reuse=True)["pair_reuse"]
     with pytest.raises(TypeError, match="razor_pair_reuse"):
-        F.bind(_S(), "bspline", **kw, razor_pair_reuse=True)
+        F.bind(_S(), "razor", deferred=later, **kw, razor_pair_reuse=True)
+    kw = dict.fromkeys(_constructor_features("bspline"))
+    with pytest.raises(TypeError, match="offset_reuse"):
+        F.bind(_S(), "bspline", **kw, offset_reuse=True)
 
 
 def test_a_family_withheld_outside_its_reach_is_kept_and_not_stamped(
@@ -398,21 +393,12 @@ def test_the_whole_pair_reuse_switch_stays_named_where_it_runs(no_features, basi
 
 
 @pytest.mark.parametrize(
-    ("basis", "old", "other"),
-    [("razor2p", "RAZOR_PAIR_REUSE", "bs2"), ("bs2", "OFFSET_REUSE", "razor2p")],
+    ("basis", "old"), [("razor2p", "RAZOR_PAIR_REUSE"), ("bs2", "OFFSET_REUSE")]
 )
-def test_a_deprecated_variable_names_the_switch_on_its_family_alone(
-    no_features, basis, old, other
-):
+def test_a_removed_variable_names_nothing_on_line_2(no_features, basis, old):
     no_features.setenv(f"MOMWIRE_X_{old}", "1")
     with F.context_scope("dropin"):
-        assert _printout.engine_stamp(basis) == _bare_stamp(basis) + " +pair_reuse"
-        assert _printout.engine_stamp(other) == _bare_stamp(other)
-    # under the switch's own variable it decides nothing
-    no_features.setenv("MOMWIRE_X_PAIR_REUSE", "1")
-    no_features.setenv(f"MOMWIRE_X_{old}", "0")
-    with F.context_scope("dropin"):
-        assert _printout.engine_stamp(basis) == _bare_stamp(basis) + " +pair_reuse"
+        assert _printout.engine_stamp(basis) == _bare_stamp(basis)
 
 
 @pytest.mark.parametrize(
