@@ -463,16 +463,10 @@ standalone executable, and each turns on its own engine's reuse. It is
   wire's own regularised moments once per segment offset. It moves Z by at
   most about 2e-9 relative.
 
-`MOMWIRE_X_PAIR_REUSE=0` turns all of it off. Two older names are
-deprecated. They still work in 0.99.0, each for its own engine only, and are
-removed in 0.100.0:
-
-- `MOMWIRE_X_RAZOR_PAIR_REUSE` for `razor2p`;
-- `MOMWIRE_X_OFFSET_REUSE` for `bs2`.
-
-Each one now means `MOMWIRE_X_PAIR_REUSE` on that engine, and the
-executables say so on stderr. When `MOMWIRE_X_PAIR_REUSE` is set too, it
-wins.
+`MOMWIRE_X_PAIR_REUSE=0` turns all of it off. It is the only spelling: the
+per-engine variables `MOMWIRE_X_RAZOR_PAIR_REUSE` and `MOMWIRE_X_OFFSET_REUSE`
+were removed in 0.100.0, and an executable started with either set on refuses
+it like any other name it does not carry.
 
 Every one of these is far below the printed digits. It pays where one
 geometry is solved many times; if it is slower on your deck, turn it off.
