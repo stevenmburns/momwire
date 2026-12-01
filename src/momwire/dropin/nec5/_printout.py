@@ -271,7 +271,13 @@ def served_notes(basis: str) -> list[str]:
     since the last header (`momwire._served`), for the blank lines under
     line 2. None when line 2 names no such feature, so a printout that tries
     none is byte-identical to one from before the notes."""
-    return _served.notes(_features.stamped(solver=_features.basis_solver(basis)))
+    names = _features.stamped(solver=_features.basis_solver(basis))
+    if not names:
+        _served.take()  # what these solves recorded is no header's to say
+        return []
+    from ._shell import transliterate  # _shell imports this module
+
+    return _served.notes(names, transliterate)
 
 
 def compose_stamp(

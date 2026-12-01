@@ -245,7 +245,7 @@ def test_the_wording_of_every_case():
 
 def test_a_long_reason_is_cut_to_the_width_and_spelt_in_latin_1():
     long = _served.Outcome(False, "λ " + "x" * 300)
-    text = _served.note("pair_reuse", [long])
+    text = _served.note("pair_reuse", [long], _shell.transliterate)
     assert len(text) == _served.WIDTH and text.endswith("...")
     text.encode("latin-1")
     assert "lambda" in text

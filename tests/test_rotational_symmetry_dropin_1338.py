@@ -388,7 +388,12 @@ def test_a_deck_that_is_not_symmetric_runs_densely(no_features, route, basis):
     if route == "nec2c":
         assert lines_on == lines_off
     else:
-        assert lines_on[:1] + lines_on[2:] == lines_off[:1] + lines_off[2:]
+        # line 2 names the switch tried, and line 3, blank without it, says
+        # it was not used (momwire#2186)
+        note = on_text.splitlines()[2]
+        assert note.startswith(" momwire: rotational_symmetry not used - "), note
+        lines_on = [s for s in lines_on if s != note]
+        assert lines_on[:1] + lines_on[2:] == lines_off[:1] + lines_off[3:]
 
 
 def test_the_nec42_sinusoidal_slot_declines_by_its_junction_rule(no_features):
