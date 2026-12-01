@@ -173,8 +173,10 @@ def take() -> dict[str, list[Outcome]]:
     return out
 
 
-def note(name: str, solves: list[Outcome]) -> str | None:
-    """Feature `name`'s note from its solves, or None for none."""
+def note(name: str, solves: list[Outcome], spell=None) -> str | None:
+    """Feature `name`'s note from its solves, or None for none. `spell`
+    (the printout writer's transliteration) spells a non-latin-1 character
+    before the cut, so the cut is the written width."""
     if not solves:
         return None
     n = len(solves)
@@ -196,23 +198,21 @@ def note(name: str, solves: list[Outcome]) -> str | None:
             f"{name} used at {k} of {n} solves{tail}; not used at the rest - {reason}"
         )
     line = PREFIX + text
-    if not line.isascii():
-        from .dropin.nec5._shell import transliterate
-
-        line = transliterate(line)
+    if spell is not None and not line.isascii():
+        line = spell(line)
     if len(line) > WIDTH:
         line = line[: WIDTH - 3] + "..."
     return line
 
 
-def notes(names: list[str]) -> list[str]:
+def notes(names: list[str], spell=None) -> list[str]:
     """The notes for line 2's feature `names` from the solves recorded since
     the last take (:func:`take`), in line 2's order."""
     solves = take()
     out = []
     for name in names:
         if name in NOTED:
-            text = note(name, solves.get(name, []))
+            text = note(name, solves.get(name, []), spell)
             if text is not None:
                 out.append(text)
     return out
