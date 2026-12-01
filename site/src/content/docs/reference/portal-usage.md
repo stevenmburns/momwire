@@ -481,6 +481,23 @@ same line.
 more wires above ground, a census with no repeats worth the plan or one past
 the memory allowance, and so on. A deck reuse serves prints none. Line 2 is
 unchanged either way.
+
+The printout says whether it was used, on the line under line 2, which is
+blank otherwise:
+
+```
+ momwire 0.100.1 bs2 avx2 +pair_reuse
+ momwire: pair_reuse not used - too few segments to repay the plan (N < 200)
+```
+
+or ` momwire: pair_reuse used`. That is measured from the solve, not read off
+the switch, and the reason is the advisory's, so EZNEC users, who never see
+stderr, can read it too. A deck solved more than once (a frequency sweep,
+several runs) says `used at all 3 solves`, `not used at any of 3 solves -
+<reason>`, or `used at 2 of 3 solves; not used at the rest - <reason>`. The
+note takes a line that was blank, so the printout has as many lines as
+before and everything from the banner on is unchanged. The standalone
+executables print the same note.
 The NEC-2 printout keeps nec2c's layout and does not name it.
 
 ### Rotational symmetry for radial screens
@@ -531,8 +548,12 @@ that takes it. As with `+pair_reuse`, it says the route was tried, not that
 the deck qualified; a deck that does not is solved densely under the same
 line, and `MOMWIRE_ADVISORIES=deck` names the reason (a
 `RotationalSymmetryDeclined` line, like the `PairReuseDeclined` one: the
-category and the message, with no file path or source line). The standalone
-executables refuse it.
+category and the message, with no file path or source line). The printout
+says which, under line 2, as it does for pair reuse:
+` momwire: rotational_symmetry used (4 sectors)`, or
+` momwire: rotational_symmetry not used - <reason>`, the reason cut to fit
+one line. With both switches on, the two notes take the first two of the
+blank lines. The standalone executables refuse it.
 
 ### Turning a feature on in the deck
 
@@ -561,7 +582,7 @@ digit: `pair_reuse` and `rotational_symmetry`. The rules:
   and NEC-2D printouts says so: `(pragma ignored: <name>)` (the NEC-2
   printout has no line 2). A name it takes appears on line 2 as the
   variable's would (`+pair_reuse`): the feature was tried, whether or not the
-  deck is one it serves.
+  deck is one it serves. The line under it says whether it was used.
 
 In 4nec2 or SimNEC, or in a deck written by hand, add the card to the deck's
 comments. NEC itself reads the card as a comment, so the same deck runs
