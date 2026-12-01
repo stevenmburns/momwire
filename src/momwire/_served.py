@@ -149,7 +149,15 @@ def record_fill(solver, ledger) -> None:
     sector = None if sector_of is None else sector_of(ledger)
     if sector is not None:
         if sector["declined"] is None:
-            outcome = Outcome(True, detail=f"{sector['n_sectors']} sectors")
+            detail = f"{sector['n_sectors']} sectors"
+            # A deck read at the looser bar is solved as its symmetric
+            # idealisation (`_rotational_symmetry._idealised`); the note says
+            # by how much the deck was moved, since EZNEC shows no advisory.
+            smap = getattr(solver, "_rotational_map", None)
+            mismatch = getattr(smap, "mismatch", None)
+            if getattr(smap, "symmetric", None) is not None and mismatch:
+                detail += f", deck snapped by up to {mismatch[0]:.2g} m"
+            outcome = Outcome(True, detail=detail)
         else:
             reason = _reason(sector["declined"])
             if reason.startswith(_ROTATIONAL_PREFIX):

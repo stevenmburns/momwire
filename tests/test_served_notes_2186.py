@@ -79,6 +79,31 @@ def test_a_radial_screen_is_served_by_rotational_symmetry(tmp_path):
     assert lines[3:5] == ["", ""]
 
 
+def typed_vertical(radials: int = 7, cx: float = 0.3, cy: float = 0.2) -> str:
+    """`vertical`'s screen about an off-origin axis, every coordinate written
+    to seven significant digits as a hand-typed deck is: its rotated copies
+    miss by ~1e-7 of its extent, inside the route's 1e-6 bar and outside the
+    1e-9 one, so it is solved as its symmetric idealisation."""
+    lines = ["CM invented: a hand-typed vertical over a radial screen", "CE"]
+    lines.append(f"GW 1,11,{cx:.7g},{cy:.7g},1.,{cx:.7g},{cy:.7g},6.,0.001")
+    for i in range(radials):
+        phi = 2 * math.pi * i / radials
+        x, y = cx + 5.0 * math.cos(phi), cy + 5.0 * math.sin(phi)
+        lines.append(f"GW {i + 2},7,{cx:.7g},{cy:.7g},1.,{x:.7g},{y:.7g},1.,0.001")
+    lines += ["GE 0,-1", "FR 0,1,0,0,14.", "EX 0,1,1,0,1,0", "XQ", "EN"]
+    return "\n".join(lines) + "\n"
+
+
+def test_a_snapped_screen_says_how_far_it_was_moved(tmp_path):
+    _, text = launch(tmp_path, typed_vertical(), basis="bs2", **{ROT: "1"})
+    note = text.splitlines()[2]
+    assert note.startswith(
+        " momwire: rotational_symmetry used (7 sectors, deck snapped by up to "
+    ), note
+    moved = float(note.split("up to ")[1].split(" m)")[0])
+    assert 1e-9 < moved < 1e-5, note
+
+
 def test_a_dipole_is_declined_by_both_and_each_says_why(tmp_path):
     _, text = launch(tmp_path, dipole(21), basis="bs2", **{REUSE: "1", ROT: "1"})
     lines = text.splitlines()
