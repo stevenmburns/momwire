@@ -3326,6 +3326,9 @@ def _solver_for(
         basis=basis_name,
         # construct_solver -> _solver_for -> serve -> serve's caller
         warn_depth=2,
+        # momwire#2111: messages name the deck's GW tags; a piece cut from a
+        # card keeps that card's tag.
+        wire_labels=[(piece.tag,) for piece in mesh.pieces],
     )[0]
 
 
