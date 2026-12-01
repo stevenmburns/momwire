@@ -66,10 +66,23 @@ from ._vec3 import norm3
 from . import _fill_report, _kcl_nullspace, _lapack
 from ._near_interface import _table_threads
 
-# 1e-9 of the deck's largest extent. The registered tolerance (§3.1): the
-# structure probe measures rotated radials landing 3.9e-16 m (4 radials) to
-# 6.4e-15 m (48) apart on 6.33 m arms, four to seven orders inside it.
-TOL_REL = 1e-9
+# The bar a deck is READ at (§3.1): 1e-6 of its largest extent (Steve,
+# 2026-12-01, momwire 0.100.1). A deck typed by hand at seven significant
+# digits -- 32 radials at 11.25 deg, a metre across -- misses its own rotated
+# copies by 2e-8 to 8e-7 m, which 1e-9 declined; a generated deck misses by
+# 3.9e-16 m (4 radials) to 6.4e-15 m (48) on 6.33 m arms (the structure probe).
+TOL_REL = 1e-6
+
+# The bar the route was registered at, kept as the line between two answers.
+# A deck that reads as N sectors at EXACT_REL is solved AS GIVEN, through the
+# deck's own coordinates, exactly as before 0.100.1 (the same map, the same
+# bits). One that needs the looser TOL_REL is solved as its symmetric
+# idealisation (`_idealised`): sector 0 is the average of the N back-rotated
+# copies, the other sectors are its exact rotations and the axial wires sit
+# on the axis. That model is what the harmonic algebra assumes; feeding it
+# the deck's own copies instead would solve neither the deck nor any
+# symmetric structure once the copies miss by more than roundoff.
+EXACT_REL = 1e-9
 
 _WAY_OUT = "Drop rotational_symmetry=True to solve this deck densely."
 
@@ -89,6 +102,14 @@ class RotationalSymmetryRefused(NotImplementedError):
     """Raised by `rotational_symmetry=True` when a deck is not N copies of one
     sector about a vertical axis. The message names the first failing
     condition of `PLAN-phase1.md` §3 and the way out."""
+
+
+class RotationalSymmetryIdealised(UserWarning):
+    """The sector route served a deck whose rotated copies miss each other by
+    more than `EXACT_REL` of its extent (inside `TOL_REL`), so it solved the
+    deck's exactly symmetric idealisation. The message names the largest
+    distance a deck vertex moved, and the wire; the same text is kept on the
+    solver as `rotational_symmetry_idealised`."""
 
 
 class RotationalSymmetryDeclined(UserWarning):
@@ -118,10 +139,11 @@ def resolve(solver, kwarg_value, bound, check, extra_refusal=None):
     :class:`RotationalSymmetryDeclined`. The variable asks for what this
     solver can do here, as `pair_reuse`'s does; only the keyword insists."""
     solver.rotational_symmetry_declined = None
+    solver.rotational_symmetry_idealised = None
     if kwarg_value is not None:
         if not kwarg_value:
             return False, None
-        return True, check()
+        return True, _adopt(solver, check())
     if not bound:
         return False, None
     strategies = solver.capabilities.axes.get("solve_strategy", ())
@@ -134,9 +156,11 @@ def resolve(solver, kwarg_value, bound, check, extra_refusal=None):
         reason = extra_refusal
     else:
         try:
-            return True, check()
+            smap = check()
         except RotationalSymmetryRefused as exc:
             reason = str(exc)
+        else:
+            return True, _adopt(solver, smap)
     if reason.endswith(_DECLINED_TAIL):
         reason = reason[: -len(_DECLINED_TAIL)]
     solver.rotational_symmetry_declined = reason
@@ -146,6 +170,52 @@ def resolve(solver, kwarg_value, bound, check, extra_refusal=None):
         stacklevel=3,
     )
     return False, None
+
+
+def _adopt(solver, smap):
+    """`smap`, with the solver's polylines swapped for the map's symmetric
+    idealisation when it carries one, and the swap advised.
+
+    The swap is the whole of how the route solves the idealised model: every
+    fill, port site and readout reads `wires_polylines` lazily, after
+    construction, and nothing the constructor built from the deck's own
+    coordinates moves under it (`_idealised` refuses a model that would
+    change a junction or a ground contact)."""
+    if smap.symmetric is None:
+        return smap
+    if getattr(solver, "_cached_geometry", None) is not None:
+        raise AssertionError(
+            "the sector route's symmetric model arrived after the solver "
+            "built its geometry from the deck's own coordinates"
+        )
+    solver.wires_polylines = list(smap.symmetric)
+    dist, w = smap.mismatch
+    text = (
+        f"rotational symmetry: solved the deck as exactly {smap.n_sectors}-fold "
+        f"symmetric; the largest rotated-copy mismatch was {dist:.2g} m "
+        f"({_wire_name(smap.wire_labels, w)}), inside the route's bar of "
+        f"{TOL_REL:.0e} x {smap.extent:.3g} m."
+    )
+    solver.rotational_symmetry_idealised = text
+    warnings.warn(text, RotationalSymmetryIdealised, stacklevel=4)
+    return smap
+
+
+def _wire_name(labels, w):
+    """How a message names solver wire `w` (momwire#2111): the deck's own
+    tag(s) when `labels` (`_SectorInputs.wire_labels`) carries them -- one
+    tag, or every tag of a chain the importer merged into one solver wire --
+    else the zero-based index a Python caller built, called that."""
+    if labels is not None and labels[w] is not None and len(labels[w]) > 0:
+        tags = [int(t) for t in labels[w]]
+        if len(tags) == 1:
+            return f"wire {tags[0]}"
+        return (
+            "wires "
+            + " and ".join([", ".join(str(t) for t in tags[:-1]), str(tags[-1])])
+            + " (chained into one)"
+        )
+    return f"wire index {int(w)}"
 
 
 class SectorMap(NamedTuple):
@@ -166,6 +236,15 @@ class SectorMap(NamedTuple):
     # 0's (momwire#1897). () when none does, which is every deck the route
     # served before the reversed reading existed.
     reversed: tuple[tuple[bool, ...], ...] = ()
+    # The deck's exactly symmetric idealisation (`_idealised`), one read-only
+    # polyline per wire, or None when the deck read as N sectors at
+    # `EXACT_REL` and is solved as given. With it, `mismatch` is (the
+    # largest distance a deck vertex moved, m; that solver wire).
+    symmetric: tuple | None = None
+    mismatch: tuple[float, int] | None = None
+    # Per solver wire, the deck's tags (momwire#2111), or None: how the
+    # advisory names `mismatch`'s wire.
+    wire_labels: tuple | None = None
 
 
 def _refuse(sentence):
@@ -295,13 +374,14 @@ def _grown(polylines, junctions, seeds):
     return tuple(sorted(axial))
 
 
-def _condition_1(polylines, axial, axis, tol):
+def _condition_1(polylines, axial, axis, tol, labels=None):
     """Every wire of the axial group runs along the axis (§3.1)."""
     for w in axial:
         pl = polylines[w]
         if float(np.max(_rho(pl, axis))) > tol:
             raise _refuse(
-                f"the axial group's wires are not parallel to z (wire {w} runs "
+                f"the axial group's wires are not parallel to z "
+                f"({_wire_name(labels, w)} runs "
                 f"{_worst_z_angle(pl):.3f} deg off). The symmetry axis must be "
                 f"normal to the interface."
             )
@@ -405,7 +485,7 @@ def _far_azimuth(pl, axis):
     return math.atan2(v[1] - axis[1], v[0] - axis[0]) % (2 * math.pi)
 
 
-def _diagnose_sectors(polylines, off, axis, tol, extent):
+def _diagnose_sectors(polylines, off, axis, tol, extent, labels=None, tol_rel=TOL_REL):
     """No rotation maps the off-axis wires onto themselves. Say which one
     breaks it, reading the deck as the registered class: one wire per sector,
     ordered by the azimuth of its farthest vertex."""
@@ -419,19 +499,28 @@ def _diagnose_sectors(polylines, off, axis, tol, extent):
     for s in range(1, n):
         w = order[s]
         pl = polylines[w]
+        which = f"{_wire_name(labels, w)} against {_wire_name(labels, w0)}"
         if pl.shape != pl0.shape:
             raise _refuse(
                 f"sector {s}'s wire has {pl.shape[0]} vertices against sector "
-                f"0's {pl0.shape[0]}. Every sector must map onto the next "
-                f"under rotation by 2*pi/N, vertex for vertex."
+                f"0's {pl0.shape[0]} ({which}). Every sector must map onto "
+                f"the next under rotation by 2*pi/N, vertex for vertex."
             )
         ls = _arc_length(pl)
         if abs(ls - len0) > tol:
+            # Three decimals hide a difference near the bar (1e-6 of a metre
+            # reads "+0.00 %, 1.000 m against 1.000 m"), so a small one is
+            # printed in metres.
+            pct = 100.0 * (ls - len0) / len0
+            how = (
+                f"{pct:+.2f} % longer than sector 0's ({ls:.3f} m against "
+                f"{len0:.3f} m; {which})"
+                if abs(pct) >= 0.01
+                else f"{ls - len0:+.2g} m longer than sector 0's ({which})"
+            )
             raise _refuse(
-                f"sector {s}'s wire is {100.0 * (ls - len0) / len0:+.2f} % "
-                f"longer than sector 0's ({ls:.3f} m against {len0:.3f} m). "
-                f"Every sector must map onto the next under rotation by "
-                f"2*pi/N."
+                f"sector {s}'s wire is {how}. Every sector must map onto the "
+                f"next under rotation by 2*pi/N."
             )
         want = (az0 + s * step) % (2 * math.pi)
         got = _far_azimuth(pl, axis)
@@ -440,8 +529,9 @@ def _diagnose_sectors(polylines, off, axis, tol, extent):
             raise _refuse(
                 f"sector {s} sits at {math.degrees(got):.3f} deg, where {n} "
                 f"sectors require {math.degrees(want):.3f} deg (tolerance "
-                f"{TOL_REL:.0e} x {extent:.1f} m). Every sector must map onto "
-                f"the next under rotation by 2*pi/N."
+                f"{tol_rel:.0e} x {extent:.1f} m; {_wire_name(labels, w)}). "
+                f"Every sector must map onto the next under rotation by "
+                f"2*pi/N."
             )
     raise _refuse(
         f"the {n} off-axis wires do not map onto themselves under rotation by "
@@ -506,20 +596,25 @@ def _check_mesh_and_material(solver, sectors, polylines, axis, tol, rev=()):
         for s in range(1, n):
             w = sectors[s][c]
             back = bool(rev) and rev[s][c]
+            which = (
+                f"{_wire_name(solver.wire_labels, w)} against "
+                f"{_wire_name(solver.wire_labels, w0)}"
+            )
             npe_w = list(solver.n_per_edge_per_wire[w])
             if (npe_w[::-1] if back else npe_w) != list(solver.n_per_edge_per_wire[w0]):
                 raise _refuse(
                     f"sector {s}'s wire is meshed "
                     f"{list(solver.n_per_edge_per_wire[w])} against sector 0's "
-                    f"{list(solver.n_per_edge_per_wire[w0])}. Every sector must "
-                    f"carry the same per-edge segment counts and grading."
+                    f"{list(solver.n_per_edge_per_wire[w0])} ({which}). Every "
+                    f"sector must carry the same per-edge segment counts and "
+                    f"grading."
                 )
             if float(a_cond[w]) != float(a_cond[w0]):
                 raise _refuse(
                     f"sector {s}'s conductor radius is "
                     f"{1e3 * float(a_cond[w]):.3f} mm against sector 0's "
-                    f"{1e3 * float(a_cond[w0]):.3f} mm. Every sector must carry "
-                    f"the same radius, conductivity and jacket."
+                    f"{1e3 * float(a_cond[w0]):.3f} mm ({which}). Every sector "
+                    f"must carry the same radius, conductivity and jacket."
                 )
             for name, arr, unit, scale in per_wire_specs:
                 if arr is None:
@@ -529,8 +624,9 @@ def _check_mesh_and_material(solver, sectors, polylines, axis, tol, rev=()):
                 if not same:
                     raise _refuse(
                         f"sector {s}'s {name} is {scale * x:.6g} {unit} against "
-                        f"sector 0's {scale * y:.6g} {unit}. Every sector must "
-                        f"carry the same radius, conductivity and jacket."
+                        f"sector 0's {scale * y:.6g} {unit} ({which}). Every "
+                        f"sector must carry the same radius, conductivity and "
+                        f"jacket."
                     )
             if solver.distributed_rlc is not None and (
                 solver.distributed_rlc[w] != solver.distributed_rlc[w0]
@@ -538,8 +634,8 @@ def _check_mesh_and_material(solver, sectors, polylines, axis, tol, rev=()):
                 raise _refuse(
                     f"sector {s}'s distributed RLC is "
                     f"{solver.distributed_rlc[w]!r} against sector 0's "
-                    f"{solver.distributed_rlc[w0]!r}. Every sector must carry "
-                    f"the same radius, conductivity and jacket."
+                    f"{solver.distributed_rlc[w0]!r} ({which}). Every sector "
+                    f"must carry the same radius, conductivity and jacket."
                 )
             for end in ("start", "end"):
                 end_w = {"start": "end", "end": "start"}[end] if back else end
@@ -547,8 +643,8 @@ def _check_mesh_and_material(solver, sectors, polylines, axis, tol, rev=()):
                 if (j0 is None) != (j is None):
                     raise _refuse(
                         f"sector {s}'s wire is junctioned at its {end} where "
-                        f"sector 0's is not (or the reverse). A junction must "
-                        f"map to a junction under the rotation."
+                        f"sector 0's is not (or the reverse; {which}). A "
+                        f"junction must map to a junction under the rotation."
                     )
                 if j is None:
                     continue
@@ -558,20 +654,21 @@ def _check_mesh_and_material(solver, sectors, polylines, axis, tol, rev=()):
                     raise _refuse(
                         f"sector {s}'s wire meets junction {j} at its {end} "
                         f"where sector 0's meets junction {j0}, and that node "
-                        f"is ON the axis. An on-axis junction must be shared "
-                        f"by every sector."
+                        f"is ON the axis ({which}). An on-axis junction must "
+                        f"be shared by every sector."
                     )
                 if not on_axis and sizes[j] != sizes[j0]:
                     raise _refuse(
                         f"sector {s}'s {end} junction joins {sizes[j]} wire "
-                        f"ends against sector 0's {sizes[j0]}. Junction "
-                        f"membership must rotate with the wire."
+                        f"ends against sector 0's {sizes[j0]} ({which}). "
+                        f"Junction membership must rotate with the wire."
                     )
 
 
 def _port_sites(solver, polylines):
-    """(name, 3-vector) for every drive/readout site, in the house port order
-    [gap feeds..., junction ports..., node gaps...]."""
+    """(name, 3-vector, wire) for every drive/readout site, in the house port
+    order [gap feeds..., junction ports..., node gaps...]; a junction port's
+    wire is its junction's first member."""
     sites = []
     for i, (w, arc, _v) in enumerate(solver.feeds):
         pl = polylines[int(w)]
@@ -588,7 +685,7 @@ def _port_sites(solver, polylines):
                 point = pl[e] + t * (pl[e + 1] - pl[e])
                 break
             acc += seg[e]
-        sites.append((f"feed {i}", np.asarray(point, dtype=float)))
+        sites.append((f"feed {i}", np.asarray(point, dtype=float), int(w)))
     # A family without junction ports or node gaps (the point-matched
     # sinusoidal one, momwire#1912) has nothing there to add.
     for i, (j, _v) in enumerate(getattr(solver, "junction_ports", None) or ()):
@@ -598,12 +695,17 @@ def _port_sites(solver, polylines):
                 np.asarray(
                     _junction_point(polylines, solver.junctions, int(j)), dtype=float
                 ),
+                int(solver.junctions[int(j)][0][0]),
             )
         )
     for i, (w, end, _v) in enumerate(getattr(solver, "node_gaps", None) or ()):
         pl = polylines[int(w)]
         sites.append(
-            (f"node gap {i}", np.asarray(pl[0] if end == "start" else pl[-1], float))
+            (
+                f"node gap {i}",
+                np.asarray(pl[0] if end == "start" else pl[-1], float),
+                int(w),
+            )
         )
     return sites
 
@@ -631,6 +733,9 @@ class _SectorInputs:
         "node_gaps",
         "lumped_loads",
         "ground_kind",
+        "ground_z",
+        "port_driven",
+        "wire_labels",
     )
 
     def __init__(self, solver):
@@ -652,6 +757,28 @@ class _SectorInputs:
         # in the key whole.
         self.lumped_loads = list(getattr(solver, "lumped_loads", ()) or ())
         self.ground_kind = solver._rotational_ground_kind()
+        # The plane `_idealised` holds every vertex's side of (None: free
+        # space).
+        self.ground_z = getattr(solver, "ground_z", None)
+        # Per port site, in `_port_sites`' order, whether it is driven: a
+        # refusal names an undriven one a load and a driven one a source. The
+        # drive itself stays out, as above.
+        self.port_driven = tuple(
+            bool(v != 0)
+            for v in (
+                *(v for _w, _a, v in solver.feeds),
+                *(v for _j, v in getattr(solver, "junction_ports", None) or ()),
+                *(v for _w, _e, v in getattr(solver, "node_gaps", None) or ()),
+            )
+        )
+        # The deck's tags per solver wire (momwire#2111), None through the
+        # Python API: only the refusals and the advisory read them.
+        labels = getattr(solver, "_wire_labels", None)
+        self.wire_labels = (
+            None
+            if labels is None
+            else tuple(None if t is None else tuple(t) for t in labels)
+        )
 
     def _rotational_ground_kind(self):
         return self.ground_kind
@@ -723,11 +850,32 @@ def sector_map(solver, tol_rel=TOL_REL) -> SectorMap:
 
 
 def _sector_map(solver, tol_rel) -> SectorMap:
-    """`sector_map`'s reading itself, of a `_SectorInputs` (named `solver`
-    because the condition helpers read the same fields off it)."""
+    """`sector_map`'s reading, of a `_SectorInputs` (named `solver` because
+    the condition helpers read the same fields off it).
+
+    Read at `EXACT_REL` first: a deck that passes there is solved as given,
+    the map bit for bit what every release before the looser bar built. Only
+    a deck that fails there is read again at `tol_rel`, and a map from that
+    second reading carries the symmetric idealisation the route then solves
+    (`_idealised`). The first reading skips the diagnoses, which only a
+    refusal reads; the second gives the refusal the user sees."""
+    if tol_rel > EXACT_REL:
+        try:
+            return _read(solver, EXACT_REL, diagnose=False)
+        except RotationalSymmetryRefused:
+            pass
+        return _idealised(solver, _read(solver, tol_rel))
+    return _read(solver, tol_rel)
+
+
+def _read(solver, tol_rel, diagnose=True) -> SectorMap:
+    """One reading of the §3 rule at `tol_rel` of the deck's extent. Without
+    `diagnose`, a geometry that is not a screen is refused with no reason
+    worked out (the caller reads again)."""
     polylines = [np.asarray(p, dtype=float) for p in solver.wires_polylines]
     extent = max(float(np.max(np.abs(p))) for p in polylines)
     tol = tol_rel * extent
+    labels = solver.wire_labels
 
     # 1 and 2 are read TOGETHER, and the order is what makes the refusals
     # land on the right condition. The wires on the axis are tried as the
@@ -743,7 +891,7 @@ def _sector_map(solver, tol_rel) -> SectorMap:
         # Vertical wires on more than one line (momwire#1897): one line is the
         # axis and the others are sector wires.
         axis, axial, n, sectors, rev = _off_axis_verticals(
-            polylines, seed_centres, every, tol
+            solver, polylines, seed_centres, every, tol, diagnose
         )
         return _rest_of_the_rule(
             solver, polylines, axis, axial, n, sectors, rev, tol, extent
@@ -764,22 +912,149 @@ def _sector_map(solver, tol_rel) -> SectorMap:
     if found is not None:
         axial, (n, sectors, rev) = seeds, found
     else:
+        if not diagnose:
+            raise _refuse("not a screen at this tolerance.")
+        _diagnose_attributes(solver, polylines, tol)
         axial = _grown(polylines, solver.junctions, seeds)
-        _condition_1(polylines, axial, axis, tol)
+        _condition_1(polylines, axial, axis, tol, labels)
         off = sorted(every - set(axial))
         if len(off) < 2:
             raise _refuse(
                 f"the deck has {len(off)} wire(s) off the axis, and the route "
                 f"needs N >= 2 sectors. A single arm is not a screen."
             )
-        _diagnose_sectors(polylines, off, axis, tol, extent)
+        _diagnose_sectors(polylines, off, axis, tol, extent, labels, tol_rel)
         raise AssertionError("unreachable: _diagnose_sectors always refuses")
     return _rest_of_the_rule(
         solver, polylines, axis, axial, n, sectors, rev, tol, extent
     )
 
 
-def _off_axis_verticals(polylines, seed_centres, every, tol):
+def _idealised(solver, smap):
+    """`smap` with the deck's exactly symmetric idealisation attached, or a
+    refusal when that model is not the deck's own structure.
+
+    The model: each orbit's sector-0 wire is the MEAN of its N members
+    rotated back into sector 0 (a reversed member read backwards), and
+    sector s is that mean rotated by 2*pi*s/N; each axial wire is moved onto
+    the axis. The mean rather than sector 0 itself, because it keeps every
+    junction: a junction rotates with its wires (condition 3), so two ends
+    that coincide in each sector average to two ends that coincide, to
+    roundoff, and an end on the axis averages onto it. Snapping the copies
+    to sector 0 instead would part every junction that sector 0 misses by,
+    by up to twice `tol`.
+
+    Three things are held, and a model that breaks one is refused rather
+    than solved:
+
+    * every deck vertex moves by at most `tol` -- the per-step match bounds
+      neighbouring copies, not a copy against the mean, which a sawtooth of
+      per-step errors can carry past it;
+    * momwire's own junction rule (`_junction_rule.coincident_end_groups`,
+      1e-9 m) groups the wire ends the same way in the model as in the deck.
+      `tol` is 1e-6 of the extent and the rule is 1e-9 m absolute, so the
+      mean CAN close a gap the deck left open, or open one it closed, and
+      the constructor's junctions are the deck's;
+    * every vertex keeps its side of the ground plane, by
+      `_ground_spec.ground_touch_tol` (1e-6 of the wire's length, the same
+      order as `tol`), since the constructor read ground contact off the
+      deck."""
+    from ._ground_spec import ground_touch_tol
+    from ._junction_rule import coincident_end_groups
+
+    polylines = [np.asarray(p, dtype=float) for p in solver.wires_polylines]
+    axis, n, tol = smap.axis, smap.n_sectors, smap.tol
+    labels = solver.wire_labels
+    centre = np.array([axis[0], axis[1], 0.0])
+    out = list(polylines)
+    for w in smap.axial:
+        q = polylines[w].copy()
+        q[:, 0], q[:, 1] = axis[0], axis[1]
+        out[w] = q
+    rev = smap.reversed
+    for c in range(len(smap.sectors[0])):
+        acc = np.zeros_like(polylines[smap.sectors[0][c]])
+        for s in range(n):
+            pl = polylines[smap.sectors[s][c]]
+            if rev and rev[s][c]:
+                pl = pl[::-1]
+            acc += (pl - centre) @ _rot(-2 * math.pi * s / n).T
+        mean = acc / n
+        for s in range(n):
+            q = mean @ _rot(2 * math.pi * s / n).T + centre
+            if rev and rev[s][c]:
+                q = q[::-1]
+            out[smap.sectors[s][c]] = np.ascontiguousarray(q)
+    worst, worst_w = 0.0, 0
+    for w, (a, b) in enumerate(zip(polylines, out)):
+        d = float(np.max(norm3(a - b)))
+        if d > worst:
+            worst, worst_w = d, w
+    if worst > tol:
+        raise _refuse(
+            f"{_wire_name(labels, worst_w)} lies {worst:.2g} m from its place "
+            f"in the deck's symmetric model (the mean of its {n} rotated "
+            f"copies), past the route's bar of {TOL_REL:.0e} x "
+            f"{smap.extent:.3g} m. Every sector must map onto the next under "
+            f"rotation by 2*pi/N."
+        )
+    _same_connectivity(polylines, out, labels, coincident_end_groups)
+    if solver.ground_z is not None:
+        gz = float(solver.ground_z)
+        for w, (a, b) in enumerate(zip(polylines, out)):
+            band = ground_touch_tol(a)
+            side_a = np.where(
+                a[:, 2] > gz + band, 1, np.where(a[:, 2] < gz - band, -1, 0)
+            )
+            side_b = np.where(
+                b[:, 2] > gz + band, 1, np.where(b[:, 2] < gz - band, -1, 0)
+            )
+            if not np.array_equal(side_a, side_b):
+                raise _refuse(
+                    f"{_wire_name(labels, w)} touches the ground plane in the "
+                    f"deck and not in its symmetric model (or the reverse): its "
+                    f"rotated copies differ in height by more than the ground "
+                    f"contact tolerance. Every sector must map onto the next "
+                    f"under rotation by 2*pi/N."
+                )
+    for q in out:
+        q.setflags(write=False)
+    return smap._replace(
+        symmetric=tuple(out), mismatch=(worst, worst_w), wire_labels=labels
+    )
+
+
+def _same_connectivity(deck, model, labels, groups_of):
+    """Refuse a symmetric model whose wire ends the junction rule groups
+    differently from the deck's (`_idealised`)."""
+
+    def partition(polylines):
+        ends = [(w, e) for w in range(len(polylines)) for e in ("start", "end")]
+        rep = {}
+        for g in groups_of(polylines):
+            members = [(int(w), str(e)) for w, e in g]
+            for m in members:
+                rep[m] = min(members)
+        return {m: rep.get(m, m) for m in ends}
+
+    a, b = partition(deck), partition(model)
+    for end, r in a.items():
+        if b[end] == r:
+            continue
+        k_deck = sum(1 for m in a if a[m] == r) - 1
+        k_model = sum(1 for m in b if b[m] == b[end]) - 1
+        raise _refuse(
+            f"the deck's symmetric model would change its connectivity: "
+            f"momwire's junction rule (1e-9 m) joins the {end[1]} of "
+            f"{_wire_name(labels, end[0])} to {k_deck} other wire end(s) in "
+            f"the deck and to {k_model} in the model where every sector is "
+            f"the exact rotation of the others. The rotated copies miss each "
+            f"other by enough to carry a wire end across that tolerance; make "
+            f"them agree, or join or part those ends in the deck itself."
+        )
+
+
+def _off_axis_verticals(solver, polylines, seed_centres, every, tol, diagnose=True):
     """`(axis, axial, N, sectors, reversed)` for a deck whose vertical wires stand on
     more than one line (momwire#1897), or a refusal saying which wire has no
     orbit.
@@ -796,14 +1071,17 @@ def _off_axis_verticals(polylines, seed_centres, every, tol):
         if found is not None:
             n, sectors, rev = found
             return axis, axial, n, sectors, rev
+    if not diagnose:
+        raise _refuse("not a screen at this tolerance.")
     axis, axial = lines[0]
+    _diagnose_attributes(solver, polylines, tol)
     off = sorted(every - set(axial))
     vertical = {w: c for w, c in seed_centres}
-    _diagnose_off_axis(polylines, off, axis, tol, vertical)
+    _diagnose_off_axis(polylines, off, axis, tol, vertical, solver.wire_labels)
     raise AssertionError("unreachable: _diagnose_off_axis always refuses")
 
 
-def _diagnose_off_axis(polylines, off, axis, tol, vertical):
+def _diagnose_off_axis(polylines, off, axis, tol, vertical, labels=None):
     """No line's partition worked. Name the wires the rotation strands, under
     the N that strands the fewest: when a deck is a C_N structure with one
     wire moved, that N is the deck's own and the wire named is one of the two
@@ -849,9 +1127,171 @@ def _diagnose_off_axis(polylines, off, axis, tol, vertical):
     raise _refuse(
         f"under rotation by 2*pi/{n} about the axis "
         f"({axis[0]:.3f}, {axis[1]:.3f}), {len(stranded)} of the {len(off)} "
-        f"wires off it have no rotated copy; the first is wire {w}{where}. "
+        f"wires off it have no rotated copy; the first is "
+        f"{_wire_name(labels, w)}{where}. "
         f"Every wire off the axis, a vertical one included, must be one of N "
         f"rotated copies."
+    )
+
+
+def _chains(polylines, junctions):
+    """`[(points, members)]`: the deck's conductors with every degree-2
+    junction closed up, each read from a free end (or anywhere round a
+    ring), and with every vertex dropped where the line runs straight on.
+
+    This is the geometry with the deck's DIVISION into wires taken out: a
+    load, a source or a change of radius splits a wire (the importer cuts an
+    edge, or a whole wire, at the loaded segment), and a split is a vertex
+    on a straight line or a degree-2 junction. Two decks with the same
+    conductors read the same here whatever their splits, which is what
+    lets `_diagnose_attributes` tell a broken geometry from broken loads."""
+    partner = {}
+    for members in junctions:
+        if len(members) == 2:
+            (a, ea), (b, eb) = members
+            a, b = int(a), int(b)
+            if a != b:
+                partner[(a, str(ea))] = (b, str(eb))
+                partner[(b, str(eb))] = (a, str(ea))
+    other = {"start": "end", "end": "start"}
+    seen = set()
+    out = []
+    for w in range(len(polylines)):
+        if w in seen:
+            continue
+        # Back to a free end: leave each wire by the end opposite the one
+        # the walk came in by.
+        head, free = w, "start"
+        visited = {w}
+        while (head, free) in partner:
+            u, ue = partner[(head, free)]
+            if u in visited:
+                break
+            visited.add(u)
+            head, free = u, other[ue]
+        members = []
+        pts = []
+        cur, entry = head, free
+        while True:
+            seen.add(cur)
+            members.append(cur)
+            pl = polylines[cur]
+            run = pl if entry == "start" else pl[::-1]
+            pts.extend(run if not pts else run[1:])
+            nxt = partner.get((cur, other[entry]))
+            if nxt is None or nxt[0] in seen:
+                break
+            cur, entry = nxt
+        out.append((_straightened(np.asarray(pts, dtype=float)), tuple(members)))
+    return out
+
+
+def _straightened(pts):
+    """`pts` without the interior vertices that lie on the line through their
+    neighbours (to 1e-12 of the edge lengths)."""
+    keep = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        a = pts[i] - keep[-1]
+        b = pts[i + 1] - pts[i]
+        la, lb = float(np.linalg.norm(a)), float(np.linalg.norm(b))
+        if la == 0.0:
+            continue
+        if (
+            lb > 0.0
+            and float(np.linalg.norm(np.cross(a, b))) <= 1e-12 * la * lb
+            and (float(np.dot(a, b)) > 0.0)
+        ):
+            continue
+        keep.append(pts[i])
+    keep.append(pts[-1])
+    return np.asarray(keep)
+
+
+def _diagnose_attributes(solver, polylines, tol):
+    """Refuse a deck whose CONDUCTORS are N copies of a sector when its
+    division into wires is not, naming what breaks it: a load or a source
+    with no rotated copies, or else the wire split where its copies are not.
+
+    Called where the wire-by-wire reading has failed, before the geometry
+    diagnoses: those read the split wires and blame the geometry (a deck of
+    four sleeves with one load read as 13 off-axis wires, so only N = 13 was
+    tried). Returns when the conductors are not a screen either, and the
+    geometry diagnosis is then the right one."""
+    chains = _chains(polylines, solver.junctions)
+    pls = [c for c, _m in chains]
+    try:
+        seeds = _vertical_seeds(pls, tol)
+    except RotationalSymmetryRefused:
+        return
+    every = set(range(len(pls)))
+    found = None
+    for axis, axial in _lines(pls, seeds, tol):
+        found = _try_partition(pls, sorted(every - set(axial)), axis, tol)
+        if found is not None:
+            break
+    if found is None:
+        return
+    n, sectors, _rev = found
+    labels = solver.wire_labels
+    lone = _lone_port(solver, _port_sites(solver, polylines), axis, n, tol)
+    if lone is not None:
+        raise _refuse(
+            f"the conductors are {n}-fold symmetric about the axis "
+            f"({axis[0]:.3f}, {axis[1]:.3f}), but the loads and sources are "
+            f"not: " + _lone_port_sentence(solver, lone, axis)
+        )
+    for c in range(len(sectors[0])):
+        c0 = chains[sectors[0][c]][1]
+        for s in range(1, n):
+            cs = chains[sectors[s][c]][1]
+            k0 = (len(c0), sum(len(polylines[w]) for w in c0))
+            ks = (len(cs), sum(len(polylines[w]) for w in cs))
+            if ks != k0:
+                w = (cs if ks > k0 else c0)[0]
+                raise _refuse(
+                    f"the conductors are {n}-fold symmetric about the axis "
+                    f"({axis[0]:.3f}, {axis[1]:.3f}), but their division into "
+                    f"wires is not: {_wire_name(labels, w)} is split where its "
+                    f"rotated copies are not. A load, a source, or a change of "
+                    f"radius or material splits a wire, and each must come as "
+                    f"N identical rotated copies."
+                )
+
+
+def _lone_port(solver, sites, axis, n, tol):
+    """`(index, name, point, wire)` of the first port site off the axis whose
+    rotated images by 2*pi*t/n are not all port sites, else None."""
+    for i, (name, point, w) in enumerate(sites):
+        rho = math.hypot(point[0] - axis[0], point[1] - axis[1])
+        if rho > tol and not _rotated_copies_are_ports(point, sites, axis, n, tol):
+            return i, name, point, w
+    return None
+
+
+def _lone_port_sentence(solver, lone, axis):
+    """Condition 4's refusal for `_lone_port`'s site. A deck's loads are
+    undriven ports (the portal stamps them on Y), so an undriven site is
+    named as the load it is, and the sentence says the geometry is not what
+    failed."""
+    i, name, point, w = lone
+    where = (
+        f"({point[0]:.3f}, {point[1]:.3f}, {point[2]:.3f}) on "
+        f"{_wire_name(solver.wire_labels, w)}"
+    )
+    driven = solver.port_driven
+    if driven and i < len(driven) and not driven[i]:
+        return (
+            f"port '{name}', a load (an undriven port), sits at {where}, off "
+            f"the symmetry axis ({axis[0]:.3f}, {axis[1]:.3f}), and its "
+            f"rotated images carry no load. The loads break the symmetry: a "
+            f"load must sit on the axis or come as N identical rotated copies."
+        )
+    return (
+        f"port '{name}' sits at {where}, off the symmetry axis "
+        f"({axis[0]:.3f}, {axis[1]:.3f}), and its rotated images are not all "
+        f"ports. An off-axis port needs a copy in every sector; alone, its "
+        f"drive excites every harmonic, and this route serves the "
+        f"axis-symmetric drive only."
     )
 
 
@@ -861,7 +1301,7 @@ def _rotated_copies_are_ports(point, sites, axis, n, tol):
     centre = np.array([axis[0], axis[1], 0.0])
     for t in range(1, n):
         q = (np.asarray(point) - centre) @ _rot(2 * math.pi * t / n).T + centre
-        if not any(float(np.linalg.norm(q - p)) <= tol for _nm, p in sites):
+        if not any(float(np.linalg.norm(q - p)) <= tol for _nm, p, _w in sites):
             return False
     return True
 
@@ -876,18 +1316,9 @@ def _rest_of_the_rule(solver, polylines, axis, axial, n, sectors, rev, tol, exte
     #    (momwire#1897: sym4's four loaded posts). A lone off-axis port is
     #    refused as it always was: no port set containing it is symmetric.
     sites = _port_sites(solver, polylines)
-    for name, point in sites:
-        rho = math.hypot(point[0] - axis[0], point[1] - axis[1])
-        if rho > tol and not _rotated_copies_are_ports(point, sites, axis, n, tol):
-            raise _refuse(
-                f"port '{name}' sits at "
-                f"({point[0]:.3f}, {point[1]:.3f}, {point[2]:.3f}), off the "
-                f"symmetry axis ({axis[0]:.3f}, {axis[1]:.3f}), and its "
-                f"rotated images are not all ports. An off-axis port needs a "
-                f"copy in every sector; alone, its drive excites every "
-                f"harmonic, and this route serves the axis-symmetric drive "
-                f"only."
-            )
+    lone = _lone_port(solver, sites, axis, n, tol)
+    if lone is not None:
+        raise _refuse(_lone_port_sentence(solver, lone, axis))
 
     # 5. lumped loads. The house spelling is per-wire and DISTRIBUTED, checked
     #    at 3 above. A formulation that serves discrete sites (razor's
@@ -907,8 +1338,10 @@ def _rest_of_the_rule(solver, polylines, axis, axial, n, sectors, rev, tol, exte
         if len(seen) != n:
             raise _refuse(
                 f"the lumped load {z} at arclength {arc} on sector position "
-                f"{c} is carried by {len(seen)} of {n} sectors. A load must sit "
-                f"on the axis or come as N identical rotated copies."
+                f"{c} ({_wire_name(solver.wire_labels, sectors[min(seen)][c])}) "
+                f"is carried by {len(seen)} of {n} sectors. The loads break the "
+                f"symmetry: a load must sit on the axis or come as N identical "
+                f"rotated copies."
             )
 
     # 6. a ground invariant under rotation about the axis

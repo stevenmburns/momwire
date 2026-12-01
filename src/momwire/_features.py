@@ -1152,6 +1152,26 @@ FEATURES: dict[str, Feature] = {
         # same deck solved densely moves 6.2e-10 when it is rotated 1.1 rad
         # about the axis. 1e-9, the route's own acceptance bar (its tests'
         # TOL), is 2.3x the worst; far under DEFAULT_DRIFT_MAX.
+        #
+        # The bar a deck is READ at is 1e-6 of its extent since 0.100.1
+        # (Steve, 2026-12-01: hand-typed seven-digit decks miss by 2e-8 to
+        # 8e-7 m). `drift` is unchanged and still means what it measured: a
+        # deck that reads as N sectors at 1e-9 (`_rotational_symmetry.
+        # EXACT_REL`), every deck above among them, is read exactly as before
+        # and its Z is the same bits. A deck between 1e-9 and 1e-6 is solved
+        # as its exactly symmetric idealisation (the mean of its N copies,
+        # rotated) and says so (RotationalSymmetryIdealised, with the largest
+        # move). The model is the MEAN of the copies, so for a drive on the
+        # axis it differs from the deck at second order in the misses only
+        # (the first-order change is one sensitivity times the sum of the N
+        # back-rotated misses, which the mean zeroes). Measured (laptop,
+        # avx2, 2026-12-01), a whip over N one-metre radials typed at seven
+        # digits about an off-origin axis, bs2: largest move 1.9e-7 m (N = 8)
+        # and 4.1e-7 m (N = 32); route against the typed deck solved densely
+        # 2.1e-15 and 2.3e-14, inside `drift`. Neither bound is the route's
+        # to promise for every deck, which is why it is said rather than
+        # registered; the typed deck itself sits 1.9e-8 and 9.5e-9 from the
+        # same screen at full precision.
         Feature(
             name="rotational_symmetry",
             reach=4,

@@ -500,8 +500,23 @@ and a finite ground all qualify, with the screen above the ground, or below
 it through the NEC-2 and NEC-4.2 drop-ins. A deck that does not qualify is
 solved the ordinary way, with the ordinary answer to the bit, and the reason
 is written to stderr as an advisory (on the NEC-5 and NEC-4.2 drop-ins when
-`MOMWIRE_ADVISORIES` is on). On the decks it serves it moves Z by at most
-about 1e-9 relative, far below the printed digits.
+`MOMWIRE_ADVISORIES` is on). The reason names the deck's own wires by their
+`GW` tags, and when the wires are N copies of a sector but a load or source
+sits on only some of them, it says so and names that wire.
+
+The copies must agree to 1e-6 of the deck's largest dimension, which a model
+typed by hand to seven significant digits does. A deck whose copies agree to
+1e-9 is solved as written, and the route moves Z by at most about 1e-9
+relative, far below the printed digits. A deck between the two is solved as
+its exactly symmetric version: each sector is the average of the N copies
+turned back into one, and the other sectors are its exact rotations. A
+`RotationalSymmetryIdealised` advisory gives the largest distance any wire
+moved and names that wire. The answer is then the symmetric model's.
+Because each sector is the average of the copies, the model differs from the
+deck only at second order in those distances: on a 32-radial screen typed to
+seven digits, Z agreed with the deck's own ordinary solve to 2e-14. The
+route refuses a deck where that averaging would join or part two
+wire ends, or move a wire end on or off the ground.
 
 It runs on `bs2` and `bs1` (the NEC-5, NEC-4.2 and NEC-2 drop-ins) and on
 `sinusoidal` through the NEC-2 drop-in (`momwire-nec2c-sinusoidal`). The
