@@ -1762,6 +1762,20 @@ def _runs_on(name: str, solver: str, context: str) -> bool:
     return honours(name, solver) and not _withheld_here(name, solver, context)
 
 
+def stamped(context: str | None = None, solver: str | None = None) -> list[str]:
+    """The names :func:`stamp` puts on line 2, in its order: the features the
+    environment turns on where their default is off and that run on `solver`
+    (None: every one on). Line 2 names a feature TRIED, never one served;
+    the printout's served notes (`momwire._served`) say which served."""
+    context = _CONTEXT.get() if context is None else context
+    return [
+        n
+        for n in active()
+        if not default_on(n, context)
+        and (solver is None or _runs_on(n, solver, context))
+    ]
+
+
 def stamp(context: str | None = None, solver: str | None = None) -> str:
     """What a printout's line 2 adds for the features the environment turns
     on where their default is off: ``""`` when there are none (the line is
@@ -1778,12 +1792,7 @@ def stamp(context: str | None = None, solver: str | None = None) -> str:
     never reaches line 2 (momwire#1980). None, a caller that does not know
     the solver, names every feature on."""
     context = _CONTEXT.get() if context is None else context
-    names = [
-        n
-        for n in active()
-        if not default_on(n, context)
-        and (solver is None or _runs_on(n, solver, context))
-    ]
+    names = stamped(context, solver)
     if not names:
         return ""
     text = "".join(f"+{n}" for n in names)
