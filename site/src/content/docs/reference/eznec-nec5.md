@@ -522,6 +522,17 @@ its own build tag, so it is the one line that already carried an engine
 identity; the comment block EZNEC checks the printout against, the banner and
 every table heading are untouched.
 
+With an opt-in feature on, line 2 names it (`+pair_reuse`,
+`+rotational_symmetry`), which means the feature was tried. Whether it was
+used goes on the lines under line 2, which are blank otherwise; each note
+takes one of them, so the line count does not change:
+
+```
+ momwire 0.100.1 bs2 avx2 +pair_reuse+rotational_symmetry
+ momwire: pair_reuse not used - a fill of chosen rows does not read the hint
+ momwire: rotational_symmetry used (4 sectors)
+```
+
 ### Advisories: on stderr, when you ask
 
 Besides refusals, momwire raises **advisories**: a warning about the mesh,
@@ -560,7 +571,9 @@ PairReuseDeclined: MOMWIRE_X_PAIR_REUSE: filled the ordinary way; too few segmen
 
 A switch you turned on that did not serve the deck (`PairReuseDeclined`,
 `RotationalSymmetryDeclined`) says why here; printout line 2 still names the
-switch as tried.
+switch as tried. Under EZNEC, where stderr is not shown, read the printout
+instead: under line 2, one line per switch line 2 names says whether it was
+used, and if not, why.
 
 One engine process writes at most 3072 bytes of advisories, then one line
 saying the rest were not shown, then nothing more. So a host that never
