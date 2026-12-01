@@ -2,6 +2,7 @@
 #include "route.h"
 
 #include "_near_interface_eval.h"  // the features this run asked for (momwire#1860)
+#include "_served_note.h"  // the printout's served notes (momwire#2186)
 #include "_razor_pair_reuse_core.h"  // the reuse plans' counters (momwire#1971)
 
 #include "_somm_below_fill_core.h"
@@ -128,6 +129,8 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
             const std::string &arrays_dir, std::string &printout, std::string &reason, bool *failed,
             std::string *failure_kind, std::string *failure_message, std::string *raised_kind,
             bool open_end, bool *served) {
+    // the solves this answer makes, for the headers it prints (momwire#2186)
+    const served::Armed armed;
     if (served) *served = false;
     razor::Lapack lp;
     lp.getrf = reinterpret_cast<razor::zgetrf_fn>(&MWX(zgetrf_));

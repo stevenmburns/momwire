@@ -1067,7 +1067,11 @@ def test_razor_pair_reuse_runs_as_the_launcher(ground, var, tmp_path, monkeypatc
         assert (b"+" in lines[state][1]) == (state == "1"), lines[state][1]
     on, off = lines["1"], lines["0"]
     assert on[1].rstrip() == off[1].rstrip() + stamp, (on[1], off[1])
-    assert on[:1] + on[2:] == off[:1] + off[2:]
+    # line 3 says it was used (momwire#2186), on both sides (`_same`); off,
+    # it is the blank it always was
+    assert on[2] == b" momwire: pair_reuse used\r", on[2]
+    assert off[2] == b"\r", off[2]
+    assert on[:1] + on[3:] == off[:1] + off[3:]
 
 
 # nec5-bs2's one fill-reuse switch, which turns on the census
@@ -1166,7 +1170,10 @@ def test_bs2_pair_reuse_runs_as_the_launcher(ground, spelling, tmp_path, monkeyp
         assert b"NEC ERROR" not in lines[state][0]
     on, off = lines["on"], lines["off"]
     assert on[1].rstrip() == off[1].rstrip() + stamp, (on[1], off[1])
-    assert on[:1] + on[2:] == off[:1] + off[2:]
+    # line 3 says it was used (momwire#2186), on both sides (`_same`)
+    assert on[2] == b" momwire: pair_reuse used\r", on[2]
+    assert off[2] == b"\r", off[2]
+    assert on[:1] + on[3:] == off[:1] + off[3:]
 
 
 # momwire#2063 step 2a: a deck whose image pairs share classes between
@@ -1302,6 +1309,10 @@ def test_razor_pair_reuse_gate_does_not_count_a_declined_plan(tmp_path, monkeypa
     built, declined, found = _reuse_counts(exe.stderr)
     assert built >= 1 and declined == built, (built, declined, found)
     assert not _reuse_ran(built, declined)
+    # and the printout says so, with the census's reason, as the launcher's
+    # does (`_same`, momwire#2186)
+    note = (de / "reuse.out").read_bytes().split(b"\n")[2]
+    assert note.startswith(b" momwire: pair_reuse not used - "), note
 
 
 @pytest.mark.parametrize("deck", [DIPOLE], ids=lambda p: p.stem)

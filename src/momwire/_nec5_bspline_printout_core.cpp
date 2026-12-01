@@ -10,6 +10,7 @@
 
 #include "_somm_grid_core.h"
 #include "_near_interface_eval.h"  // the requested fill-reuse features
+#include "_served_note.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -75,13 +76,18 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
         fp.image = fr.has_ground;
         fp.image_gz = fr.ground_z;
         fp.held = std::make_shared<bspline::FillParams::HeldValues>();
-        fp.plan = bspline::reuse_plan(fr.geom, fr.radii, fp);
+        std::string why;
+        fp.plan = bspline::reuse_plan(fr.geom, fr.radii, fp, &why);
+        // the served note's outcome for this solve (`_served.record_fill`):
+        // a plan is what the fill below reads, Python's `reused > 0`
+        if (fp.pair_reuse) served::pair_reuse(fp.plan != nullptr, why);
         // `_serve._port_solution` with a sweep state (`sweep_shared`) reads
         // its same-edge blocks from the sweep's hoisted prep, the same doubles
         // the one-point fill forms, so it moves no byte here
         (void)sweep_shared;
     }
     if (fr.buried) {
+        if (fp.pair_reuse) served::pair_reuse(false, "the buried fill does not read the hint");
         // the buried fill reads no `pair_reuse` plan (`_decline_unread_plan`);
         // the switch reads its same-edge blocks in their Toeplitz form
         // `BURIED_N_QP_PAIR` / `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2)

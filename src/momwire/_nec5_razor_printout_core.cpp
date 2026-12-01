@@ -4,6 +4,8 @@
 // here names razor.py's method it is a copy of, and computes with that
 // file's replayed numpy arithmetic (`replay`), so the bits are numpy's.
 #include "_nec5_razor_printout_core.h"
+#include "_near_interface_eval.h"  // the requested fill-reuse features
+#include "_served_note.h"
 
 // MSVC builds every TU /fp:fast (setup.py); this one replays numpy's
 // arithmetic one IEEE operation at a time, so it asks for precise semantics.
@@ -200,6 +202,14 @@ Solved RazorPrintoutEngine::solve(const Prepared &p, const NumpyLinalg &np) {
         // which the run half refuses by name or prints as INTERNAL ERROR
         const bool ni = e.kind == razor::FrontErrorKind::not_implemented;
         throw PrintoutRaise{ni ? "NotImplementedError" : "ValueError", e.what()};
+    }
+    // the served note's outcome for this solve, as Python's
+    // `_fill_report_cxx` reads the same context: taken when no reason was
+    // given and the fill read a plan
+    if (ni_eval::requested_features().pair_reuse) {
+        const std::string &why = ctx.reuse_declined_reason();
+        const bool used = why.empty() && !ctx.last_plan().expired();
+        served::pair_reuse(used, why.empty() && !used ? std::string(served::NO_PLAN_READ) : why);
     }
     if (info != 0) throw PrintoutRaise{"LinAlgError", "singular matrix"};
     // `cols.T @ X`: cols.T is the cast copy in its own (Fortran) order

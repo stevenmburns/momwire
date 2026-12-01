@@ -6,6 +6,7 @@
 // exception escapes where Python's does). What the solver answers is its
 // `PrintoutEngine`'s (razor2p: `_nec5_razor_printout_core.cpp`).
 #include "_nec5_printout_core.h"
+#include "_served_note.h"
 #include "_fma_inline.h"
 // `max_image_distance` (`_sommerfeld.max_image_distance`, which every basis'
 // near field sizes its grid with) lives with razor's front half.
@@ -2802,6 +2803,8 @@ Lines comment_cards(const std::string &deck_text) {
 std::string render_header(const std::string *deck_text, const std::string &basis,
                           const EngineStamp &stamp) {
     Lines lines = {"1", latin1_to_utf8(engine_stamp(basis, stamp)), "", "", ""};
+    // the served notes under line 2 (`_printout.served_notes`, momwire#2186)
+    served::place(lines, 2, stamp.marker);
     add(lines, banner());
     if (deck_text != nullptr) {
         const std::string rule = sp(22) + std::string(58, '*');
