@@ -89,7 +89,7 @@ jobs:
           echo "math symbols the link took from libmingwex (defined in the exe):"
           nm libm_bench.exe | grep -E " T (exp|log|sin|cos|pow|atan2|hypot|_hypot|sincos|cexp)$" | tr '\n' ' '; echo
           echo "math imports:"; objdump -p libm_bench.exe | grep -E "DLL Name|\b(exp|log|sin|cos|pow|atan2|_hypot|hypot)$" | tr -s ' ' | tr '\n' ' '; echo
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: obcache
         with:
           path: |
@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           echo "OpenBLAS: $(( $(date +%s) - s )) s"
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.obcache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -215,7 +215,7 @@ jobs:
           nm libm_bench.exe | grep -E " T (exp|log|sin|cos|pow|atan2|hypot|_hypot|sincos|cexp)$" | tr '\n' ' '; echo
           echo "imports:"; objdump -p libm_bench.exe | grep "DLL Name"
           objdump -p libm_bench.exe | awk '/DLL Name: api-ms-win-crt-math/ {f=1; next} /DLL Name/ {f=0} f && NF >= 3 {print $NF}' | tr '\n' ' '; echo
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: obcache
         with:
           path: |
@@ -232,7 +232,7 @@ jobs:
             exit 1
           fi
           echo "OpenBLAS: $(( $(date +%s) - s )) s"
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.obcache.outputs.cache-hit != 'true'
         with:
           path: |
