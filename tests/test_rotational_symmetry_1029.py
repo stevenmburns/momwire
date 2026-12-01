@@ -33,6 +33,7 @@ Phase 2b adds two more:
 from __future__ import annotations
 
 import math
+import re
 import warnings
 from types import SimpleNamespace
 
@@ -198,7 +199,9 @@ def test_g2_2_a_radial_at_the_wrong_azimuth_names_the_angle_it_wanted():
     az = [0.0, 0.5 * math.pi, math.pi, math.radians(272.5)]
     msg = refusal(wires=screen(4, azimuths=az))
     assert "sector 3 sits at 272.500 deg, where 4 sectors require 270.000 deg" in msg
-    assert "tolerance 1e-09 x 10.6 m" in msg
+    # momwire 0.100.1: read at 1e-6 of the extent, and the wire named by its
+    # Python-API index.
+    assert re.search(r"tolerance 1e-06 x 10\.6 m; wire index \d+\)", msg)
 
 
 def test_g2_3_an_off_axis_port_names_where_it_sits():
@@ -270,7 +273,7 @@ def test_g2_6_a_tilted_mast_names_the_wire_and_its_angle():
     growth it would read as a seventh sector and refuse with the wrong
     sentence."""
     msg = refusal(wires=screen(4, tilt=0.04))
-    assert "the axial group's wires are not parallel to z (wire 5 runs" in msg
+    assert "the axial group's wires are not parallel to z (wire index 5 runs" in msg
     assert "deg off)" in msg
     assert "The symmetry axis must be normal to the interface" in msg
     angle = math.degrees(math.atan2(0.04, MAST))

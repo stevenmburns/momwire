@@ -286,7 +286,7 @@ def test_a_cage_that_is_not_c_n_is_refused_naming_a_wire_it_strands():
     assert msg.startswith(
         "rotational symmetry: under rotation by 2*pi/4 about the axis "
         "(0.000, 0.000), 7 of the 12 wires off it have no rotated copy; the "
-        "first is wire 2, which stands on a vertical line at (0.080, 0.000)."
+        "first is wire index 2, which stands on a vertical line at (0.080, 0.000)."
     )
     assert "a vertical one included, must be one of N rotated copies" in msg
     assert msg.endswith("Drop rotational_symmetry=True to solve this deck densely.")
