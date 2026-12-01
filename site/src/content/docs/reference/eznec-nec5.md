@@ -533,6 +533,11 @@ takes one of them, so the line count does not change:
  momwire: rotational_symmetry used (4 sectors)
 ```
 
+A model whose rotated copies agree only to the digits they were typed with
+(within a millionth of the model's size) is solved as its exactly symmetric
+version, and the note says how far the model was moved, for example
+`rotational_symmetry used (32 sectors, deck snapped by up to 4.6e-07 m)`.
+
 ### Advisories: on stderr, when you ask
 
 Besides refusals, momwire raises **advisories**: a warning about the mesh,
