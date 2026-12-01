@@ -1783,6 +1783,15 @@ class SinusoidalSolver(
                     else list(wire_labels)
                 ),
             )
+        # momwire#2111: the deck's tags per SOLVED wire, which the sector
+        # route's refusals and advisory name; None through the Python API.
+        self._wire_labels = (
+            None
+            if wire_labels is None
+            else self._wire_dedup.to_solved(wire_labels)
+            if self._wire_dedup is not None
+            else list(wire_labels)
+        )
         # momwire#1912: the opt-in sector (block-circulant) route, as on
         # `BSplineSolver` (momwire#1029). LAST, because the check reads the
         # normalized junctions, feeds and loading above, and it refuses AT
