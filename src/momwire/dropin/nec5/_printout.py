@@ -58,7 +58,7 @@ import os
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from ... import _features
+from ... import _features, _served
 from ..._basis_names import canonical_basis, deprecation_note, spelling
 from ...deck._cards import Card, parse_card
 from ...deck._nec4 import catenary_length, helix_vertices
@@ -266,6 +266,14 @@ def engine_stamp(basis: str) -> str:
     return compose_stamp(basis, version, variant, fixed, pragmas, rename)
 
 
+def served_notes(basis: str) -> list[str]:
+    """The notes saying whether each feature line 2 names served the solves
+    since the last header (`momwire._served`), for the blank lines under
+    line 2. None when line 2 names no such feature, so a printout that tries
+    none is byte-identical to one from before the notes."""
+    return _served.notes(_features.stamped(solver=_features.basis_solver(basis)))
+
+
 def compose_stamp(
     basis: str,
     version: str,
@@ -442,18 +450,25 @@ def render_header(
     ``dialect`` is the EZNEC slot: ``"nec4"`` prints the NEC-4.2 banner and
     prologue (:data:`_NEC4_BANNER`), anything else the NEC-5 ones.
 
+    The blank lines under line 2 carry the served notes
+    (:func:`served_notes`, momwire#2186) for the features line 2 names that
+    the solves since the last header tried; a header with none to say is
+    the one it always was.
+
     Line endings are LF.  The captured printouts are the Windows engine's, so
     they arrived CRLF; the byte-gates normalize before comparing (see the
     fixture manifest's ``normalizations`` key), and this engine writes the
     platform-neutral form.
     """
     nec4 = dialect == "nec4"
+    basis = _resolved_basis(basis)
     lines = [
         _FORM_FEED,
-        engine_stamp(_resolved_basis(basis)),
+        engine_stamp(basis),
         *(_NEC4_PROLOGUE_TAIL if nec4 else _PROLOGUE_TAIL),
         *(_NEC4_BANNER if nec4 else _BANNER),
     ]
+    _served.place(lines, 2, served_notes(basis))
     if deck_text is not None:
         lines += _comment_box(deck_text)
     lines += _HEADER_TAIL

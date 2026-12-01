@@ -7682,6 +7682,7 @@ class RazorSolver(
         if self._pair_reuse:
             self.pair_reuse_declined = ctx.reuse_declined_reason or None
         self._fill_report_end(ledger, route="cxx")
+        _fill_report.fill_ended(self, ledger)
         ledger.pending = None
 
     def _cxx_front_refusal(self):

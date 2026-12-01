@@ -61,7 +61,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from ... import _features, _nec2_end_cap
+from ... import _features, _nec2_end_cap, _served
 from ..._far_readout import _gain_db, _phase_deg, _polarisation
 from ...deck import Card, parse_card
 from ...serve import Seam, run_session
@@ -134,8 +134,12 @@ _RUN_GAP = 6
 _ERROR_PREFIX = _printout._ERROR_PREFIX
 
 
+def _stamp_basis() -> str:
+    return _p._active_basis_spelled or _p._active_basis_name
+
+
 def _stamp() -> str:
-    return _printout.engine_stamp(_p._active_basis_spelled or _p._active_basis_name)
+    return _printout.engine_stamp(_stamp_basis())
 
 
 def _banner() -> list[str]:
@@ -1316,13 +1320,18 @@ class _Printer:
 @_features.in_context("dropin")
 def _render_structure(printer: _Printer, body: str) -> tuple[list[str], int]:
     """One structure under the launcher's end-cap default (the portal's
-    :func:`~._portal.render_deck` rule)."""
+    :func:`~._portal.render_deck` rule), its served notes (momwire#2186)
+    under line 2 once its solves are made: the banner is the first thing
+    this layout prints and the solves come after it."""
     _p._save_deck(body)
-    with _features.pragma_scope(body):
+    with _features.pragma_scope(body), _served.scope():
         if _p._active_basis_name == _p._END_CAP_BASIS:
             with _nec2_end_cap.launcher_default():
-                return printer.structure(body)
-        return printer.structure(body)
+                out, number = printer.structure(body)
+        else:
+            out, number = printer.structure(body)
+        _served.place(out, 2, _printout.served_notes(_stamp_basis()))
+        return out, number
 
 
 def nec2d_seam() -> Seam:
