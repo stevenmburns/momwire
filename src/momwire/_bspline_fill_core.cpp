@@ -711,12 +711,21 @@ int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEd
 }
 
 std::shared_ptr<const reuse::Plan> reuse_plan(const Geometry &g, const std::vector<double> &radius_per_wire,
-                                              const FillParams &fp) {
+                                              const FillParams &fp, std::string *why) {
+    std::string unused;
+    std::string &reason = why != nullptr ? *why : unused;
+    reason.clear();
     if (!fp.pair_reuse) return nullptr;
     // `_reuse_refusal`: the C++ moment kernel, then the small-deck threshold
-    if (fp.degree > BSPLINE_ACCEL_MAX_D) return nullptr;
+    if (fp.degree > BSPLINE_ACCEL_MAX_D) {
+        reason = "no C++ moment kernel";
+        return nullptr;
+    }
     const int64_t N = g.n_segs_total;
-    if (N < reuse::small_deck_segs()) return nullptr;
+    if (N < reuse::small_deck_segs()) {
+        reason = "too few segments to repay the plan (N < " + std::to_string(reuse::small_deck_segs()) + ")";
+        return nullptr;
+    }
     // `_reuse_plan_built`: each segment's same-edge block
     std::vector<int32_t> edge(static_cast<size_t>(N), -1);
     std::vector<double> edge_h(static_cast<size_t>(N), 0.0);
@@ -729,7 +738,10 @@ std::shared_ptr<const reuse::Plan> reuse_plan(const Geometry &g, const std::vect
         e++;
     }
     for (int32_t v : edge)
-        if (v < 0) return nullptr;  // "the edges do not tile the mesh in order"
+        if (v < 0) {
+            reason = "the edges do not tile the mesh in order";
+            return nullptr;
+        }
     const std::vector<double> seg_a = seg_radius(g, radius_per_wire);
     const EK ek = whole_ek(fp, seg_a);
     reuse::Geometry rg;
@@ -764,7 +776,9 @@ std::shared_ptr<const reuse::Plan> reuse_plan(const Geometry &g, const std::vect
         if (p->declined.empty()) return p;
     }
     std::shared_ptr<const reuse::Plan> p = reuse::plan_for(rg);
-    return p->declined.empty() ? p : nullptr;
+    if (p->declined.empty()) return p;
+    reason = p->declined;
+    return nullptr;
 }
 
 std::vector<std::pair<double, int64_t>> default_ladder(int64_t n_qp_pair) {

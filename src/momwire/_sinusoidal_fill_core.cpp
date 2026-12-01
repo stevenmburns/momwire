@@ -22,6 +22,7 @@
 #include "_near_interface_eval.h"  // requested_features (momwire#1849)
 #include "_sinusoidal_nec4_core.h"
 #include "_sin_pair_reuse_core.h"  // `pair_reuse` (momwire#1911)
+#include "_served_note.h"  // the served note (momwire#2186)
 #include "_somm_grid_core.h"
 #include "_somm_proj_core.h"
 #include "_somm_below_fill_core.h"
@@ -2416,7 +2417,24 @@ bool wire_impedance_per_wire(const Front &fr, const nec4::SolverArgs &args, doub
     return true;
 }
 
+namespace {
+std::vector<cd> assemble_Z_filled(const Front &fr, const nec4::SolverArgs &args, const nec5::NumpyLinalg &np);
+}
+
+// The fill, then its `pair_reuse` outcome for the served note
+// (`_served.record_fill`): "served", the declined reason, or none read (a
+// crossing or mixed deck's route, as Python's `NO_PLAN_READ`).
 std::vector<cd> assemble_Z(const Front &fr, const nec4::SolverArgs &args, const nec5::NumpyLinalg &np) {
+    std::vector<cd> Z = assemble_Z_filled(fr, args, np);
+    if (ni_eval::requested_features().pair_reuse) {
+        const std::string last = pair_reuse::last_outcome();
+        served::pair_reuse(last == "served", last.empty() ? std::string(served::NO_PLAN_READ) : last);
+    }
+    return Z;
+}
+
+namespace {
+std::vector<cd> assemble_Z_filled(const Front &fr, const nec4::SolverArgs &args, const nec5::NumpyLinalg &np) {
     pair_reuse::set_last_outcome("");
     pair_reuse::set_last_census({});
     if (fr.crossing || fr.mixed) return assemble_Z_crossing(fr, args, np);
@@ -2650,6 +2668,7 @@ std::vector<cd> assemble_Z(const Front &fr, const nec4::SolverArgs &args, const 
     apply_loading(fr, loading, E, G);
     return G;
 }
+}  // namespace
 
 PortSolution solve_ports(const Front &fr, std::vector<cd> &&G, const FillLinalg &la) {
     if (la.lu.getrf == nullptr || la.lu.getrs == nullptr) decline("no LU routines");

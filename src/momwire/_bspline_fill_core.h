@@ -102,9 +102,11 @@ struct FillParams {
 // `BSplineSolver._reuse_plan(geom)`: with `fp.pair_reuse`, the census's plan
 // of this geometry from the process's cache (`reuse::plan_for`), or null
 // when it is off, the deck is under the small-deck threshold, or the plan
-// declines. Every route below that reads a plan reads `fp.plan`.
+// declines. Every route below that reads a plan reads `fp.plan`. `why`,
+// when given, is set to the reason a null plan carries in Python's
+// `pair_reuse_declined` ("" with the switch off or a plan returned).
 std::shared_ptr<const reuse::Plan> reuse_plan(const Geometry &g, const std::vector<double> &radius_per_wire,
-                                              const FillParams &fp);
+                                              const FillParams &fp, std::string *why = nullptr);
 
 // `_same_edge_class_values` (momwire#2063 step 3): each same-edge class's
 // moments by the same-edge routine at its representative, the analytic

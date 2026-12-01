@@ -5,6 +5,7 @@
 // on the latin-1 card text (ljust, center, slices) counts code points, which
 // for latin-1 are bytes; text is converted to UTF-8 as it is emitted.
 #include "_nec4_printout_core.h"
+#include "_served_note.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -125,6 +126,8 @@ Lines comment_texts(const std::string &latin1) {
 
 std::string header(const std::string *deck_text, const std::string &basis, const nec5::EngineStamp &stamp) {
     Lines lines = {"1", nec5::latin1_to_utf8(nec5::engine_stamp(basis, stamp)), "", ""};
+    // the served notes under line 2 (`_printout.served_notes`, momwire#2186)
+    served::place(lines, 2, stamp.marker);
     add(lines, banner());
     if (deck_text != nullptr) {
         const std::string rule = sp(22) + std::string(58, '*');

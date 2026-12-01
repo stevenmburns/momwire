@@ -470,6 +470,14 @@ def test_pair_reuse_answers_as_the_launcher(deck, tmp_path):
     assert r2.returncode == 0 and r2.stdout == b"", r2
     assert _mask(exe) == _mask(ref_out.read_bytes())
     assert b"+pair_reuse" in exe.split(b"\n")[1]
+    # line 3 says whether it was used (momwire#2186): every curtain's three
+    # frequencies served, a fixture declined with its reason, or, refused
+    # before any solve, nothing
+    note = exe.split(b"\n")[2]
+    if isinstance(deck, str):
+        assert note == b" momwire: pair_reuse used at all 3 solves\r", note
+    elif b"NEC ERROR" not in exe:
+        assert note.startswith(b" momwire: pair_reuse not used"), note
     if isinstance(deck, str):
         if BASIS == "sinusoidal":
             assert b"cxx: reuse last fill served" in r.stderr, r.stderr
@@ -487,8 +495,9 @@ def test_pair_reuse_answers_as_the_launcher(deck, tmp_path):
         assert r3.returncode == 0, r3
         on_lines = _mask(exe)[0].split(b"\n")
         off_lines = _mask(off_out.read_bytes())[0].split(b"\n")
-        assert on_lines[:1] + on_lines[2:] == off_lines[:1] + off_lines[2:]
+        assert on_lines[:1] + on_lines[3:] == off_lines[:1] + off_lines[3:]
         assert on_lines[1] != off_lines[1]
+        assert off_lines[2] == b"\r", off_lines[2]
 
 
 # --- per-deck pragmas: `CM momwire: <name>` (`_features.deck_pragmas`) --------

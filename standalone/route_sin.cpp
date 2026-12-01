@@ -15,6 +15,7 @@
 #include "route.h"
 
 #include "_near_interface_eval.h"  // the features this run asked for (momwire#1860)
+#include "_served_note.h"  // the printout's served notes (momwire#2186)
 #include "_sin_pair_reuse_core.h"  // the reuse plans' counters (momwire#1911)
 
 #include "_sinusoidal_run_core.h"
@@ -174,6 +175,8 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
             const std::string &arrays_dir, std::string &printout, std::string &reason, bool *failed,
             std::string *failure_kind, std::string *failure_message, std::string *raised_kind,
             bool open_end, bool *served) {
+    // the solves this answer makes, for the headers it prints (momwire#2186)
+    const served::Armed armed;
     (void)arrays_dir;
     if (served) *served = false;
     if (failed) *failed = false;
