@@ -591,3 +591,32 @@ were not run; every other cell of the grid was.
 pins on crossing decks (#910's hub deck, #1464's raised-floor fan, #700's
 site-3 audit deck); each now asks with `GRAZING_CLAMP` off, and #700's also
 checks the clamp's reading.
+
+## Amendment 6 (before any run): a razor2p reactance gap, bisected on an invented look-alike
+
+The coordinator reported a razor2p reactance discrepancy against NEC-5 on a
+private field that option B now serves; nothing from that field is used or
+recorded here. An INVENTED look-alike carries the features my families
+lacked (`specs.l_deck`): 0.83 mm radials, a hub 0.15 m up, both legs at
+1.8°, crossing at 4.77 m and buried on to 0.15 m deep, FINE buried
+segmentation (11 above, 10 / 20 / 33 buried), a 0.28 m 5.5 mm feed wire under
+a 9.8 m 24 mm radiator, 7 MHz, soil 13 / 0.005. Every numeric field is at
+most 11 characters (NEC-5 reads only the first 20).
+
+Bisection (`lookalike.py`, Rocketlake; NEC-5 on the laptop, fresh temp dir
+per deck): N = 8 / 16 / 32 × buried segments 10 / 20 / 33 × slope 1.8° / 5°
+at m = 1, and N = 32 × {10, 33} × both slopes at m = 2. Per deck on razor2p:
+Z, whether its plan clamped, |Z − Z_P5| (sub-floor pairs zeroed), and Z
+with `GRAZING_CLAMP` off. bs2 (Rocketlake) on N = 32, 1.8°, 33 segments.
+
+**Predictions.**
+- P6a: razor2p is > 1 % of |Z| from NEC-5, mostly in X, on N = 32, 1.8°,
+  33 buried segments; the gap shrinks with fewer buried segments and at 5°.
+- P6b: razor2p's plan clamps on the fine 1.8° decks and not at 5°; with the
+  clamp off those decks refuse.
+- P6c: the clamp is NOT the cause: |Z − Z_P5| ≤ 0.05 Ω where it clamps, far
+  under the gap. (If it is of the gap's size, the clamp IS the cause and
+  option B's razor half is wrong for this class.)
+- P6d: razor2p's refinement ×2 moves it toward NEC-5 by less than half the
+  gap; NEC-5's own ×2 step is reported.
+- P6e: bs2 lands within 2 % of NEC-5 on N = 32, 1.8°, 33 segments.
