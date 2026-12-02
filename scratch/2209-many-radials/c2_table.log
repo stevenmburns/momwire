@@ -1,0 +1,39 @@
+== C: unpatched production ==
+N=8   bs2      ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's
+N=8   razor2p  ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's
+N=8   sg       ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's
+N=16  bs2      ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's
+N=16  razor2p  ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's
+N=16  sg       ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's
+N=24  bs2      ServeRefusal: crossing junctions 8 and 12, at (-3.03109, -1.75) and (-2.47487, -2.47487), stand 0.913683 m apart: the crossing serve completes several crossing 
+N=24  razor2p  ServeRefusal: crossing junctions 6 and 8, at (3.03109, 1.75) and (2.47487, 2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes
+N=24  sg       ServeRefusal: crossing junctions 8 and 12, at (-3.03109, -1.75) and (-2.47487, -2.47487), stand 0.913683 m apart: the crossing serve completes several crossing 
+N=32  bs2      ServeRefusal: crossing junctions 12 and 16, at (-2.91014, -1.9445) and (-2.47487, -2.47487), stand 0.68612 m apart: the crossing serve completes several crossin
+N=32  razor2p  ServeRefusal: crossing junctions 8 and 10, at (2.91014, 1.9445) and (2.47487, 2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nod
+N=32  sg       ServeRefusal: crossing junctions 12 and 16, at (-2.91014, -1.9445) and (-2.47487, -2.47487), stand 0.68612 m apart: the crossing serve completes several crossin
+== C: served (P1 + P2) vs NEC-5 ==
+deck                          NEC-5 | basis                         Z  rel
+ n=8 m=1         43.799   -26.873j | bs2          44.145   -25.900j  2.01% (3s)
+ n=8 m=2         43.825   -26.665j | bs2          44.038   -26.071j  1.23% (4s)
+ n=8 m=1         43.799   -26.873j | razor2p      43.797   -26.887j  0.03% (1s)
+ n=8 m=2         43.825   -26.665j | razor2p      43.824   -26.671j  0.01% (2s)
+ n=8 m=1         43.799   -26.873j | sg           44.010   -26.469j  0.89% (3s)
+C2 n=8 m=2   sg       refused: ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0
+ n=16 m=1        38.696   -39.046j | bs2          38.992   -38.352j  1.37% (9s)
+ n=16 m=2        38.710   -38.812j | bs2          38.908   -38.378j  0.87% (17s)
+ n=16 m=1        38.696   -39.046j | razor2p      38.696   -39.056j  0.02% (2s)
+ n=16 m=2        38.710   -38.812j | razor2p      38.712   -38.817j  0.01% (5s)
+ n=16 m=1        38.696   -39.046j | sg           38.949   -38.698j  0.78% (10s)
+C2 n=16 m=2  sg       refused: ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0
+ n=24 m=1        37.198   -42.630j | bs2          37.477   -42.023j  1.18% (17s)
+ n=24 m=2        37.209   -42.387j | bs2          37.400   -42.004j  0.76% (39s)
+ n=24 m=1        37.198   -42.630j | razor2p      37.200   -42.638j  0.01% (3s)
+ n=24 m=2        37.209   -42.387j | razor2p      37.211   -42.391j  0.01% (8s)
+ n=24 m=1        37.198   -42.630j | sg           37.459   -42.300j  0.74% (19s)
+C2 n=24 m=2  sg       refused: ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0
+ n=32 m=1        36.501   -44.289j | bs2          36.770   -43.725j  1.09% (28s)
+ n=32 m=2        36.509   -44.040j | bs2          36.697   -43.683j  0.71% (52s)
+ n=32 m=1        36.501   -44.289j | razor2p      36.503   -44.296j  0.01% (7s)
+ n=32 m=2        36.509   -44.040j | razor2p      36.512   -44.045j  0.01% (19s)
+ n=32 m=1        36.501   -44.289j | sg           36.764   -43.967j  0.72% (37s)
+C2 n=32 m=2  sg       refused: ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0

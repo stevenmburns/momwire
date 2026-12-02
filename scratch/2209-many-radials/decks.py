@@ -78,6 +78,7 @@ def radial_field(
     grade_n=4,
     bend=False,
     seg_bend=1,
+    r_tip=None,
     label="",
 ):
     """The deck text. Tags: 1 mast, 2 top section (omitted when h_top == 0),
@@ -103,7 +104,8 @@ def radial_field(
             )
         )
         tag += 1
-    r_tip = r_cross * (1.0 + depth / hub_h)
+    if r_tip is None:
+        r_tip = r_cross * (1.0 + depth / hub_h)
     for i in range(n_rad):
         phi = 2 * math.pi * i / n_rad
         c, s = math.cos(phi), math.sin(phi)

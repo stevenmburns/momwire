@@ -1,0 +1,357 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-base/src/momwire/__init__.py",
+  "sep": 0.25,
+  "production": false
+ },
+ "rows": [
+  {
+   "part": "unpatched",
+   "n": 8,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=8 m=1",
+   "sha": "fe489b6f843aed09c7fc2208de4d66a00c614c9ef2180a42038f1453c03794f5",
+   "n": 8,
+   "m": 1,
+   "basis": "bs2",
+   "z": "(44.145017006843105-25.899910904632893j)",
+   "why": null,
+   "secs": 2.8732211589813232
+  },
+  {
+   "part": "served",
+   "name": "C2 n=8 m=2",
+   "sha": "9d8b518079001f795a34f9f58536a6bfa0f09613e4ec28e0c06ff5e798ea4765",
+   "n": 8,
+   "m": 2,
+   "basis": "bs2",
+   "z": "(44.0379992884265-26.071151491143986j)",
+   "why": null,
+   "secs": 4.372824192047119
+  },
+  {
+   "part": "unpatched",
+   "n": 8,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=8 m=1",
+   "sha": "fe489b6f843aed09c7fc2208de4d66a00c614c9ef2180a42038f1453c03794f5",
+   "n": 8,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(43.796998829331784-26.886968817879954j)",
+   "why": null,
+   "secs": 1.0702049732208252
+  },
+  {
+   "part": "served",
+   "name": "C2 n=8 m=2",
+   "sha": "9d8b518079001f795a34f9f58536a6bfa0f09613e4ec28e0c06ff5e798ea4765",
+   "n": 8,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(43.82415475432865-26.6709832667045j)",
+   "why": null,
+   "secs": 2.0755505561828613
+  },
+  {
+   "part": "unpatched",
+   "n": 8,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=8 m=1",
+   "sha": "fe489b6f843aed09c7fc2208de4d66a00c614c9ef2180a42038f1453c03794f5",
+   "n": 8,
+   "m": 1,
+   "basis": "sg",
+   "z": "(44.01010176002803-26.469068062677188j)",
+   "why": null,
+   "secs": 3.0821173191070557
+  },
+  {
+   "part": "served",
+   "name": "C2 n=8 m=2",
+   "sha": "9d8b518079001f795a34f9f58536a6bfa0f09613e4ec28e0c06ff5e798ea4765",
+   "n": 8,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.001986 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.012838363647460938
+  },
+  {
+   "part": "unpatched",
+   "n": 16,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=16 m=1",
+   "sha": "d1467d0755edd57ef7b411c9364d14c252ae53ed484aa4ff73343afbea480de8",
+   "n": 16,
+   "m": 1,
+   "basis": "bs2",
+   "z": "(38.99245044075005-38.351555974012875j)",
+   "why": null,
+   "secs": 9.036407232284546
+  },
+  {
+   "part": "served",
+   "name": "C2 n=16 m=2",
+   "sha": "cfe1d6be272ec3079cb2fed69d771358f2130ae7adfc205cfce7ce439624a535",
+   "n": 16,
+   "m": 2,
+   "basis": "bs2",
+   "z": "(38.907538048604316-38.377762390725586j)",
+   "why": null,
+   "secs": 16.585100412368774
+  },
+  {
+   "part": "unpatched",
+   "n": 16,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=16 m=1",
+   "sha": "d1467d0755edd57ef7b411c9364d14c252ae53ed484aa4ff73343afbea480de8",
+   "n": 16,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(38.6964941379219-39.05561203916038j)",
+   "why": null,
+   "secs": 2.0112624168395996
+  },
+  {
+   "part": "served",
+   "name": "C2 n=16 m=2",
+   "sha": "cfe1d6be272ec3079cb2fed69d771358f2130ae7adfc205cfce7ce439624a535",
+   "n": 16,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(38.7116283069797-38.81678715726646j)",
+   "why": null,
+   "secs": 4.626795291900635
+  },
+  {
+   "part": "unpatched",
+   "n": 16,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=16 m=1",
+   "sha": "d1467d0755edd57ef7b411c9364d14c252ae53ed484aa4ff73343afbea480de8",
+   "n": 16,
+   "m": 1,
+   "basis": "sg",
+   "z": "(38.94927371754662-38.69801033363606j)",
+   "why": null,
+   "secs": 9.73940920829773
+  },
+  {
+   "part": "served",
+   "name": "C2 n=16 m=2",
+   "sha": "cfe1d6be272ec3079cb2fed69d771358f2130ae7adfc205cfce7ce439624a535",
+   "n": 16,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.001986 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.024968385696411133
+  },
+  {
+   "part": "unpatched",
+   "n": 24,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 8 and 12, at (-3.03109, -1.75) and (-2.47487, -2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=24 m=1",
+   "sha": "c162076a038f87388903d06632e5a1f14a29a4ca5c635c7911665b884b2aff4a",
+   "n": 24,
+   "m": 1,
+   "basis": "bs2",
+   "z": "(37.476665538541035-42.02349701544334j)",
+   "why": null,
+   "secs": 17.24947738647461
+  },
+  {
+   "part": "served",
+   "name": "C2 n=24 m=2",
+   "sha": "fe169ad576aa8465fb7d136f6a216cd39a1911657e16c6a3457e494c5f50ba2d",
+   "n": 24,
+   "m": 2,
+   "basis": "bs2",
+   "z": "(37.39996263162291-42.00382870189511j)",
+   "why": null,
+   "secs": 38.861929416656494
+  },
+  {
+   "part": "unpatched",
+   "n": 24,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 6 and 8, at (3.03109, 1.75) and (2.47487, 2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=24 m=1",
+   "sha": "c162076a038f87388903d06632e5a1f14a29a4ca5c635c7911665b884b2aff4a",
+   "n": 24,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(37.20018030186282-42.638044813169195j)",
+   "why": null,
+   "secs": 3.387265682220459
+  },
+  {
+   "part": "served",
+   "name": "C2 n=24 m=2",
+   "sha": "fe169ad576aa8465fb7d136f6a216cd39a1911657e16c6a3457e494c5f50ba2d",
+   "n": 24,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(37.21117609342996-42.391251295707775j)",
+   "why": null,
+   "secs": 8.331707239151001
+  },
+  {
+   "part": "unpatched",
+   "n": 24,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 8 and 12, at (-3.03109, -1.75) and (-2.47487, -2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=24 m=1",
+   "sha": "c162076a038f87388903d06632e5a1f14a29a4ca5c635c7911665b884b2aff4a",
+   "n": 24,
+   "m": 1,
+   "basis": "sg",
+   "z": "(37.45925608019803-42.30025726373985j)",
+   "why": null,
+   "secs": 18.87880802154541
+  },
+  {
+   "part": "served",
+   "name": "C2 n=24 m=2",
+   "sha": "fe169ad576aa8465fb7d136f6a216cd39a1911657e16c6a3457e494c5f50ba2d",
+   "n": 24,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.001986 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.03983354568481445
+  },
+  {
+   "part": "unpatched",
+   "n": 32,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 12 and 16, at (-2.91014, -1.9445) and (-2.47487, -2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=32 m=1",
+   "sha": "7eebd8fd7c5f4e012bc4a1dba578e5593e7824b996ad329de82e4e4ec1ccdebe",
+   "n": 32,
+   "m": 1,
+   "basis": "bs2",
+   "z": "(36.769787794572856-43.72542418313016j)",
+   "why": null,
+   "secs": 28.083163022994995
+  },
+  {
+   "part": "served",
+   "name": "C2 n=32 m=2",
+   "sha": "77083fd01a698f7696e4b34a8c5ff963d7faaa04ce0deee56ce889d939aa7619",
+   "n": 32,
+   "m": 2,
+   "basis": "bs2",
+   "z": "(36.697239422254505-43.683048225024166j)",
+   "why": null,
+   "secs": 51.852540254592896
+  },
+  {
+   "part": "unpatched",
+   "n": 32,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 8 and 10, at (2.91014, 1.9445) and (2.47487, 2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=32 m=1",
+   "sha": "7eebd8fd7c5f4e012bc4a1dba578e5593e7824b996ad329de82e4e4ec1ccdebe",
+   "n": 32,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(36.5033945278622-44.295874399357885j)",
+   "why": null,
+   "secs": 6.921982049942017
+  },
+  {
+   "part": "served",
+   "name": "C2 n=32 m=2",
+   "sha": "77083fd01a698f7696e4b34a8c5ff963d7faaa04ce0deee56ce889d939aa7619",
+   "n": 32,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(36.51220530442215-44.04509323823505j)",
+   "why": null,
+   "secs": 18.685771703720093
+  },
+  {
+   "part": "unpatched",
+   "n": 32,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 12 and 16, at (-2.91014, -1.9445) and (-2.47487, -2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C2 n=32 m=1",
+   "sha": "7eebd8fd7c5f4e012bc4a1dba578e5593e7824b996ad329de82e4e4ec1ccdebe",
+   "n": 32,
+   "m": 1,
+   "basis": "sg",
+   "z": "(36.764203047300114-43.96740447406466j)",
+   "why": null,
+   "secs": 37.0542995929718
+  },
+  {
+   "part": "served",
+   "name": "C2 n=32 m=2",
+   "sha": "77083fd01a698f7696e4b34a8c5ff963d7faaa04ce0deee56ce889d939aa7619",
+   "n": 32,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.001986 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.06406545639038086
+  }
+ ]
+}
