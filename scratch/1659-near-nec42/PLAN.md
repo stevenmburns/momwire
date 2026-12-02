@@ -201,3 +201,24 @@ d3 bs2 1.0273-1.0298, d3 sinusoidal 1.0240-1.0265, d4 bs2 1.0257-1.0279,
 H tables inside the same band (spread ≤ 2.5e-3).
 
 Not done: the sinusoidal-vs-NEC-5 check on decks re-fed at knots.
+
+## The NEC-2 launcher half (2026-12-02)
+
+The portal's `near_field_values` makes the same `near_field_at` call, with
+`counts`/`subdiv`; `_refuse_finite_ground_near_field` is now the contact
+cell alone, for both doors. The C++ run half declines both doors' buried
+near fields. No black box exists (nec2c does not model buried wires), so the
+gates are:
+
+- the NEC-4.2 slot's tables on the same deck, per NE/NH card (the portal
+  prints one table per run), `GN 2` without `NOFILE`: bs2 (the portal's
+  default) identical to the printed digits on d1 (8 tables), e5 (2),
+  r22b (1); e6, with an above-ground wire, 1e-4 (median), which is the
+  NEC-4.2 dialect's extended kernel on that wire (Z 44.355-25.630j vs
+  44.3545-25.6334j). Sinusoidal identical on d1, e6 and r22b. The portal
+  refuses `NE 1` (spherical) by name, as before.
+- continuity through the portal's printout, 10 µm either side of z = 0:
+  tangential E 1.4e-4, normal D 3.2e-5 (the printout's resolution).
+- reciprocity, convergence and the far-zone limit are the shared readout's,
+  gated on bs2, razor2p and sinusoidal in test_near_buried_1653.py.
+- above/above: the portal's golden and differential suites pass unchanged.

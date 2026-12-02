@@ -19,7 +19,10 @@ import sys
 import numpy as np
 
 _NUMBER = re.compile(r"-?\d\.\d+E[+-]\d\d")
-_ROW = re.compile(r"^\s+-?\d\.\d{4}E[+-]\d\d\s")
+# a NEC-4.2/NEC-5 row (E-format location) or a NEC-2 row (fixed-point)
+_ROW = re.compile(
+    r"^\s+(-?\d\.\d{4}E[+-]\d\d|-?\d+\.\d{4}\s+-?\d+\.\d{4}\s+-?\d+\.\d{4})\s"
+)
 
 
 def parse(path):
