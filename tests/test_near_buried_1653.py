@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from momwire import RazorSolver, _near_buried, _near_readout
+from momwire import RazorSolver, SinusoidalSolver, _near_buried, _near_readout
 from momwire import _sommerfeld_transmitted
 from momwire._far_readout import ETA0, _element_fields, transmitted_moments
 from momwire._sommerfeld_below import k_medium
@@ -47,6 +47,14 @@ SUB = 8
 FIXTURES = Path(__file__).parent / "fixtures" / "near_buried_1653"
 
 pytestmark = pytest.mark.filterwarnings("ignore::UserWarning")
+
+# The bases whose solves the readout gates run on: the NEC-5 seam's two knot
+# engines (#1653), and the sinusoidal basis the NEC-4.2 slot serves buried
+# decks with besides bs2 (momwire#1659).  The readout is basis-agnostic over
+# `element_currents`; what each basis adds is its own current shape at the
+# crossing node and along a buried run, which is what these gates read.
+_BASES = [BSplineSolver, RazorSolver, SinusoidalSolver]
+_BASIS_IDS = ["bs2", "razor2p", "sinusoidal"]
 
 
 def _solve(cls, wires, npe, feed, junctions=None):
@@ -196,14 +204,15 @@ def _jumps(s, c, xy, d):
 _XY = [(0.7, 0.4), (3.0, 1.0), (0.0, 2.0)]
 
 
-@pytest.mark.parametrize("cls", [BSplineSolver, RazorSolver], ids=["bs2", "razor2p"])
+@pytest.mark.parametrize("cls", _BASES, ids=_BASIS_IDS)
 @pytest.mark.parametrize("source", ["below", "above"])
 def test_g1_the_field_is_continuous_across_the_interface(cls, source, record_property):
     """Tangential E, normal D and H match across z = 0, and the mismatch
     falls with the approach distance d (it is the field's own gradient
     times 2d, not a jump). Measured at d = 1e-5 m, relative to |E| / |H|:
     tangential E <= 4e-5, normal D <= 3e-4, H <= 5e-4 (the H floor is the
-    remainders' curl stencil)."""
+    remainders' curl stencil); sinusoidal (momwire#1659) 2.6e-5 / 1.2e-4 /
+    2.3e-4 below and 4.0e-5 / 7.7e-5 / 4.7e-4 above."""
     s, c = (_buried_dipole if source == "below" else _above_dipole)(cls)
     far = _jumps(s, c, _XY, 1e-3)
     near = _jumps(s, c, _XY, 1e-5)
@@ -216,11 +225,12 @@ def test_g1_the_field_is_continuous_across_the_interface(cls, source, record_pro
     assert near[0] < far[0] / 20.0 and near[1] < far[1] / 5.0, (far, near)
 
 
-@pytest.mark.parametrize("cls", [BSplineSolver, RazorSolver], ids=["bs2", "razor2p"])
+@pytest.mark.parametrize("cls", _BASES, ids=_BASIS_IDS)
 def test_g1_continuity_on_a_crossing_deck(cls, record_property):
     """Both source sides at once: a vertical rising from the crossing node
     over a buried hub and radials. Every observer sees all four regimes'
-    worth of sources."""
+    worth of sources. A two-member crossing node, so the sinusoidal basis
+    solves it too (#1223 stage 2): 5.0e-5 / 2.4e-4 / 8.7e-4."""
     s, c = _hub(cls)
     near = _jumps(s, c, [(2.0, 0.7), (0.6, 3.1), (7.0, -2.0)], 1e-5)
     record_property(
@@ -234,7 +244,7 @@ def test_g1_continuity_on_a_crossing_deck(cls, record_property):
 # --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("cls", [BSplineSolver, RazorSolver], ids=["bs2", "razor2p"])
+@pytest.mark.parametrize("cls", _BASES, ids=_BASIS_IDS)
 def test_g2_reaction_between_a_buried_and_an_above_probe_is_reciprocal(
     cls, record_property
 ):
@@ -254,7 +264,8 @@ def test_g2_reaction_between_a_buried_and_an_above_probe_is_reciprocal(
     r_ba = np.sum(_field(sb, cb, ea[0], sub=4) * ea[1])
     rel = abs(r_ab - r_ba) / abs(r_ab)
     record_property("reciprocity_rel", f"{rel:.3e}")
-    # measured 7.4e-5 (bs2) / 7.0e-5 (razor2p) on this closer pair
+    # measured 7.4e-5 (bs2) / 7.0e-5 (razor2p) / 7.0e-5 (sinusoidal; 1.8e-5
+    # and 4.4e-6 at subdiv 8 and 16) on this closer pair
     assert rel < 2e-4, (r_ab, r_ba)
 
 
@@ -326,14 +337,18 @@ def test_g3_the_buried_near_field_converges_under_mesh_refinement(record_propert
 # --------------------------------------------------------------------------
 
 
-def test_g4_the_near_field_tends_to_the_transmitted_far_field(record_property):
+@pytest.mark.parametrize(
+    "cls", [BSplineSolver, SinusoidalSolver], ids=["bs2", "sinusoidal"]
+)
+def test_g4_the_near_field_tends_to_the_transmitted_far_field(cls, record_property):
     """A tilted buried dipole read at R over theta 20/45/70 x phi 0/30/90
     deg, against `transmitted_moments` (the served pattern's factors) on
     the SAME element sampling. Measured worst 2.4e-2 at 23 wl, 5.9e-3 at
     93 wl, 1.5e-3 at 374 wl: 1/R, which is the near-field correction
-    dying away, and nothing left over."""
+    dying away, and nothing left over. Sinusoidal (momwire#1659): 2.4e-2 /
+    5.9e-3 at 23 / 93 wl."""
     s, c = _solve(
-        BSplineSolver,
+        cls,
         [np.array([(-2.5, 0.3, -0.3), (2.5, -0.2, -0.5)])],
         [[11]],
         (0, 2.5, 1 + 0j),

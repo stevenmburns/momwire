@@ -1390,12 +1390,17 @@ def _near_field(card, result, deck_solver) -> NearFieldBlock:
     each point printed at its Cartesian place under the same headings
     (p11-p15, momwire#1352).
 
-    Over a finite ground the cells no composition answers — a point in the
-    soil, a point on a wire's ground contact, any point of a deck with a
-    buried wire — refuse with the nec2 portal's sentences
+    Over the Sommerfeld ground a deck with a buried wire, and a point in the
+    soil, read the NEC-5 seam's buried composition (momwire#1659, reusing
+    momwire#1653's :mod:`momwire._near_buried`): the same
+    :func:`~momwire._near_readout.near_field_at` call, given the walk's
+    per-wire edge counts and its resampling, which is what assigns each knot
+    in the plane its side.  The one cell no composition answers — a point on
+    a wire's ground contact — refuses with the nec2 portal's sentence
     (``_refuse_finite_ground_near_field``), the same geometry asked the same
     way.
     """
+    from ..._near_buried import element_counts
     from ..._near_readout import (
         NEAR_FIELD_SUBDIV,
         grid_points,
@@ -1415,7 +1420,9 @@ def _near_field(card, result, deck_solver) -> NearFieldBlock:
     solver = result.solver
     ground = near_ground(solver)
     if ground.kind == "compose":
-        _refuse_finite_ground_near_field(card, deck_solver, points, ground.ground_z)
+        _refuse_finite_ground_near_field(
+            card, deck_solver, points, ground.ground_z, buried=True
+        )
     k = 2.0 * math.pi / result.wavelength
     elements = solver.element_currents(result.coeffs, subdiv=NEAR_FIELD_SUBDIV)
     field = near_field_at(
@@ -1426,5 +1433,7 @@ def _near_field(card, result, deck_solver) -> NearFieldBlock:
         magnetic,
         ground,
         solver.omega,
+        counts=element_counts(solver),
+        subdiv=NEAR_FIELD_SUBDIV,
     )
     return near_field_block(points, field, magnetic)
