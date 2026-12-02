@@ -605,10 +605,19 @@ void Front::refuse_buried_geometry(const std::vector<std::pair<int64_t, End>> &t
                 if (te && !exempt.count({w, End::end})) crossing_below = false;
             }
         }
-        if (zmax >= gz - tol && !crossing_below)
+        if (zmax >= gz - tol && !crossing_below) {
+            // momwire#2057: a wire that only ENDS in the plane crosses nothing
+            const bool ends_in_plane = !(zmax > gz + tol) &&
+                (std::fabs(p[2] - gz) <= tol || std::fabs(p[3 * (m - 1) + 2] - gz) <= tol);
+            if (ends_in_plane)
+                value_error("wire " + std::to_string(w) + " ends in the ground plane with no "
+                            "crossing junction there (polyline z runs " + py_g(zmin) + " to " +
+                            py_g(zmax) + " to ground_z = " + py_g(gz) + "): " +
+                            CROSSING_REFUSAL_TEXT);
             value_error("wire " + std::to_string(w) + " crosses the ground interface mid-span "
                         "(polyline z runs " + py_g(zmin) + " to " + py_g(zmax) +
                         " across ground_z = " + py_g(gz) + "): " + CROSSING_REFUSAL_TEXT);
+        }
         if (!lower_medium)
             value_error("wire " + std::to_string(w) + " runs below the ground plane (min z = " +
                         py_g(zmin) + " < ground_z = " + py_g(gz) + ") " + BURIED_PEC_REFUSAL_TEXT);
