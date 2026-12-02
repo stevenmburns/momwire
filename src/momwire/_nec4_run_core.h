@@ -40,8 +40,10 @@
 // one segment of a phased drive, any run Python would answer with a
 // refusal this copy does not word (a singular drive block, a current source
 // on a port that takes no current), and a near field over a finite ground
-// of a deck with a buried wire or at a point in the soil, which Python reads
-// through the buried composition this copy does not carry (momwire#1659).
+// of a deck with a buried wire or at a point in the soil, which the NEC-4.2
+// slot reads through the buried composition this copy does not carry
+// (momwire#1659); the nec2 portal's copy below still refuses both, as its
+// Python does.
 #pragma once
 
 #include "_nec4_printout_core.h"
