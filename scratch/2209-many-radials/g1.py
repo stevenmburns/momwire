@@ -126,6 +126,7 @@ def main():
     ap.add_argument("--production", action="store_true")
     ap.add_argument("--ns", default=None)
     ap.add_argument("--slopes", default=None)
+    ap.add_argument("--ms", default="1,2")
     args = ap.parse_args()
     global PRODUCTION
     PRODUCTION = args.production
@@ -153,7 +154,7 @@ def main():
     )
     for n in ns:
         for sl in slopes:
-            for m in (1, 2):
+            for m in (int(x) for x in args.ms.split(",")):
                 text = make(n, sl, m)
                 rec = dict(
                     name=f"{args.family} n={n} slope={sl:g} m={m}", sha=specs.sha(text)
