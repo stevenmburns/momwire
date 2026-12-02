@@ -1,0 +1,357 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-base/src/momwire/__init__.py",
+  "sep": 0.25,
+  "production": false
+ },
+ "rows": [
+  {
+   "part": "unpatched",
+   "n": 8,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C n=8 m=1",
+   "sha": "3d75e09704398a4d87ae8667905fc97f0cf63021acacda531448ff00797e3eb1",
+   "n": 8,
+   "m": 1,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007877 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0009647 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.018615245819091797
+  },
+  {
+   "part": "served",
+   "name": "C n=8 m=2",
+   "sha": "93ed28460e9f2391bb8111779ec04b6aa77d8edbfd4db4a992c897a59c64fbf7",
+   "n": 8,
+   "m": 2,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.003943 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0004824 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.022753477096557617
+  },
+  {
+   "part": "unpatched",
+   "n": 8,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C n=8 m=1",
+   "sha": "3d75e09704398a4d87ae8667905fc97f0cf63021acacda531448ff00797e3eb1",
+   "n": 8,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(44.472964072310035-27.556665958706464j)",
+   "why": null,
+   "secs": 2.9487714767456055
+  },
+  {
+   "part": "served",
+   "name": "C n=8 m=2",
+   "sha": "93ed28460e9f2391bb8111779ec04b6aa77d8edbfd4db4a992c897a59c64fbf7",
+   "n": 8,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(44.502245904893066-27.314452121522j)",
+   "why": null,
+   "secs": 5.466887474060059
+  },
+  {
+   "part": "unpatched",
+   "n": 8,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C n=8 m=1",
+   "sha": "3d75e09704398a4d87ae8667905fc97f0cf63021acacda531448ff00797e3eb1",
+   "n": 8,
+   "m": 1,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004637 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0005673 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.009020805358886719
+  },
+  {
+   "part": "served",
+   "name": "C n=8 m=2",
+   "sha": "93ed28460e9f2391bb8111779ec04b6aa77d8edbfd4db4a992c897a59c64fbf7",
+   "n": 8,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00232 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0002836 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.012435436248779297
+  },
+  {
+   "part": "unpatched",
+   "n": 16,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C n=16 m=1",
+   "sha": "ee1a23f161335ec3c07731a9862ef06bb20ff61c6dbd3bb4064e235030b6dc2f",
+   "n": 16,
+   "m": 1,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007877 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0009647 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.034848690032958984
+  },
+  {
+   "part": "served",
+   "name": "C n=16 m=2",
+   "sha": "bce4c612bb4eb374be2e7c8e79178b05ba378614e3e6ee1caab69603c4132b51",
+   "n": 16,
+   "m": 2,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.003943 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0004824 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.05417943000793457
+  },
+  {
+   "part": "unpatched",
+   "n": 16,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C n=16 m=1",
+   "sha": "ee1a23f161335ec3c07731a9862ef06bb20ff61c6dbd3bb4064e235030b6dc2f",
+   "n": 16,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(38.929120732333494-39.4742960638744j)",
+   "why": null,
+   "secs": 4.068042993545532
+  },
+  {
+   "part": "served",
+   "name": "C n=16 m=2",
+   "sha": "bce4c612bb4eb374be2e7c8e79178b05ba378614e3e6ee1caab69603c4132b51",
+   "n": 16,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(38.943990706694066-39.22270596960759j)",
+   "why": null,
+   "secs": 22.66403603553772
+  },
+  {
+   "part": "unpatched",
+   "n": 16,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing serve with per-wire radii that differ within the above wires: the two-radius rule serves one radius per side of the interface (the node's point tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured node radius"
+  },
+  {
+   "part": "served",
+   "name": "C n=16 m=1",
+   "sha": "ee1a23f161335ec3c07731a9862ef06bb20ff61c6dbd3bb4064e235030b6dc2f",
+   "n": 16,
+   "m": 1,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004637 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0005673 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.015044212341308594
+  },
+  {
+   "part": "served",
+   "name": "C n=16 m=2",
+   "sha": "bce4c612bb4eb374be2e7c8e79178b05ba378614e3e6ee1caab69603c4132b51",
+   "n": 16,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00232 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0002836 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.02298259735107422
+  },
+  {
+   "part": "unpatched",
+   "n": 24,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 3 and 5, at (-3.03109, -1.75) and (-2.47487, -2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C n=24 m=1",
+   "sha": "36bcae28d73b5371e7bfd6f24094d5a0057f508eabe6df1b1981730785c4fbfa",
+   "n": 24,
+   "m": 1,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007877 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0009647 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.05662965774536133
+  },
+  {
+   "part": "served",
+   "name": "C n=24 m=2",
+   "sha": "ab13fe8ee915248fe7f72d361a1a99253f04d2d6dd9b90a0522eb75e7e79753f",
+   "n": 24,
+   "m": 2,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.003943 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0004824 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.0969231128692627
+  },
+  {
+   "part": "unpatched",
+   "n": 24,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 4 and 5, at (3.03109, 1.75) and (2.47487, 2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C n=24 m=1",
+   "sha": "36bcae28d73b5371e7bfd6f24094d5a0057f508eabe6df1b1981730785c4fbfa",
+   "n": 24,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(37.30132650765869-42.9691150008261j)",
+   "why": null,
+   "secs": 6.124741792678833
+  },
+  {
+   "part": "served",
+   "name": "C n=24 m=2",
+   "sha": "ab13fe8ee915248fe7f72d361a1a99253f04d2d6dd9b90a0522eb75e7e79753f",
+   "n": 24,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(37.31152455241132-42.71370844244168j)",
+   "why": null,
+   "secs": 18.293121576309204
+  },
+  {
+   "part": "unpatched",
+   "n": 24,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 3 and 5, at (-3.03109, -1.75) and (-2.47487, -2.47487), stand 0.913683 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C n=24 m=1",
+   "sha": "36bcae28d73b5371e7bfd6f24094d5a0057f508eabe6df1b1981730785c4fbfa",
+   "n": 24,
+   "m": 1,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004637 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0005673 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.020956039428710938
+  },
+  {
+   "part": "served",
+   "name": "C n=24 m=2",
+   "sha": "ab13fe8ee915248fe7f72d361a1a99253f04d2d6dd9b90a0522eb75e7e79753f",
+   "n": 24,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00232 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0002836 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.033780813217163086
+  },
+  {
+   "part": "unpatched",
+   "n": 32,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 5 and 7, at (-2.91014, -1.9445) and (-2.47487, -2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C n=32 m=1",
+   "sha": "3fcf2bdbdfe70a683f85a50eec2d9c9875da8bcb02ddbb64f78d2f42dc0c6d25",
+   "n": 32,
+   "m": 1,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007877 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0009647 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.07425451278686523
+  },
+  {
+   "part": "served",
+   "name": "C n=32 m=2",
+   "sha": "9eb35812e967f0e05dad6df112fef4635bf5960c38cacb0aa385c573cd51a97d",
+   "n": 32,
+   "m": 2,
+   "basis": "bs2",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.003943 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0004824 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.11963677406311035
+  },
+  {
+   "part": "unpatched",
+   "n": 32,
+   "basis": "razor2p",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 5 and 6, at (2.91014, 1.9445) and (2.47487, 2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C n=32 m=1",
+   "sha": "3fcf2bdbdfe70a683f85a50eec2d9c9875da8bcb02ddbb64f78d2f42dc0c6d25",
+   "n": 32,
+   "m": 1,
+   "basis": "razor2p",
+   "z": "(36.54663660789869-44.58202921367855j)",
+   "why": null,
+   "secs": 9.434676170349121
+  },
+  {
+   "part": "served",
+   "name": "C n=32 m=2",
+   "sha": "9eb35812e967f0e05dad6df112fef4635bf5960c38cacb0aa385c573cd51a97d",
+   "n": 32,
+   "m": 2,
+   "basis": "razor2p",
+   "z": "(36.55442715610945-44.324631884552815j)",
+   "why": null,
+   "secs": 114.1422381401062
+  },
+  {
+   "part": "unpatched",
+   "n": 32,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: crossing junctions 5 and 7, at (-2.91014, -1.9445) and (-2.47487, -2.47487), stand 0.68612 m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer crossing nodes have no measured completion"
+  },
+  {
+   "part": "served",
+   "name": "C n=32 m=1",
+   "sha": "3fcf2bdbdfe70a683f85a50eec2d9c9875da8bcb02ddbb64f78d2f42dc0c6d25",
+   "n": 32,
+   "m": 1,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004637 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0005673 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.048285722732543945
+  },
+  {
+   "part": "served",
+   "name": "C n=32 m=2",
+   "sha": "9eb35812e967f0e05dad6df112fef4635bf5960c38cacb0aa385c573cd51a97d",
+   "n": 32,
+   "m": 2,
+   "basis": "sg",
+   "z": "None",
+   "why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00232 deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the below/below surfaces are tabulated from (the pair's two depths add to 0.0002836 m, and theta = atan2(depth sum, horizontal separation)). The floor is asked only of pairs inside the cap \u2014 image distance R1 within 4 in-medium wavelengths, the pairs whose remainder is evaluated; past it the remainder is served as zero (momwire#1053, #1187). Below the floor the surfaces carry the lateral wave's LOGARITHMIC structure \u2014 measured drift 1.1 to 3.3 of scale between 2 and 0.05 deg \u2014 which no uniform lattice resolves, and theta = 0 has no node at all because h = 0 leaves the tail without its exponential decay. Bury the wires deeper, shorten them, or wait for the log-spaced grazing band (momwire#553 U2's recorded follow-up)",
+   "secs": 0.04949307441711426
+  }
+ ]
+}

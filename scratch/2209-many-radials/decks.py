@@ -148,3 +148,69 @@ def radial_field(
 
 def node_separation(n_rad, r_cross=3.5):
     return 2.0 * r_cross * math.sin(math.pi / n_rad)
+
+
+def rod_field(
+    n_rod,
+    *,
+    a_node=0.01,
+    a_rad=0.01,
+    a_rise=0.01 * (1 - 1e-9),
+    ring=1.5,
+    depth=0.3,
+    h=0.025,
+    height=10.7,
+    seg_rad=40,
+    freq=7.0,
+    soil="poor",
+    refine=1,
+    label="",
+):
+    """#1140's step rod (`scratch/u5-mixed-radius`, git db439aae
+    d_step_rod.py), `n_rod` copies on a ring of radius `ring`: each a buried
+    rise (a_rise) up to its own crossing node, a fed-stub-shaped piece at the
+    node (a_node, 3h long, 3 segments of h) and a radiator above (a_rad) from
+    the stub's top. Only rod 0 carries the source (a knot source on its stub,
+    h above the node); the others are parasitic, so every node is a crossing
+    node whose above member is the stub. `refine` multiplies the radiator's
+    far mesh only; the node mesh is held at h (h/a = 2.5 at a_node = 1e-2)."""
+    eps, sig = SOILS[soil]
+    m = int(refine)
+    lines = [
+        f"CM momwire#2209 invented: {n_rod} step rods (#1140) ring {ring} m "
+        f"{label}".rstrip(),
+        "CE",
+    ]
+    tag = 1
+    feed_tag = None
+    for i in range(n_rod):
+        phi = 2 * math.pi * i / n_rod
+        x, y = (ring * math.cos(phi), ring * math.sin(phi)) if n_rod > 1 else (0, 0)
+        x, y = _clean((x, y))
+
+        def p(z, x=x, y=y):
+            return (x, y, z)
+
+        e1 = 3 * h
+        e2 = e1 + 12 * h
+        pieces = [
+            (int(round((depth - 2 * h) / (2 * h))), p(-depth), p(-2 * h), a_rise),
+            (1, p(-2 * h), p(0.0), a_rise),
+            (3, p(0.0), p(e1), a_node),
+            (4, p(e1), p(e2), a_rad),
+            (seg_rad * m, p(e2), p(height), a_rad),
+        ]
+        for k, (n, a, b, r) in enumerate(pieces):
+            lines.append(_gw(tag, n, a, b, r))
+            if i == 0 and k == 2:
+                feed_tag = tag
+            tag += 1
+    lines += [
+        "GE -1",
+        f"FR 0,1,0,0,{freq:g}",
+        f"GN 2,0,0,0,{eps:g},{sig:g}",
+        f"EX 0,{feed_tag},1,2,1.,0.",
+        "XQ",
+        "EN",
+    ]
+    return "\n".join(lines) + "\n"

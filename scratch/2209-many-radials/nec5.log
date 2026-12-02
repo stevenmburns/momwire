@@ -1,0 +1,50 @@
+B n=2 soil=poor far=control m=1      NEC-5    72.2160  -507.0200j
+B n=2 soil=poor far=16th m=1         NEC-5    74.0920  -704.0500j
+B n=2 soil=poor far=4x m=1           NEC-5    68.8500  -403.3300j
+B n=2 soil=poor far=control m=2      NEC-5    71.5160  -502.4600j
+B n=2 soil=poor far=16th m=2         NEC-5    73.7750  -700.8900j
+B n=2 soil=poor far=4x m=2           NEC-5    66.9460  -395.4900j
+B n=2 soil=A far=control m=1         NEC-5    67.3370  -384.8100j
+B n=2 soil=A far=16th m=1            NEC-5    68.2280  -579.3300j
+B n=2 soil=A far=4x m=1              NEC-5    65.6600  -285.7000j
+B n=2 soil=A far=control m=2         NEC-5    66.5340  -381.8100j
+B n=2 soil=A far=16th m=2            NEC-5    67.6810  -577.1500j
+B n=2 soil=A far=4x m=2              NEC-5    64.0910  -281.1500j
+B n=4 soil=poor far=control m=1      NEC-5    46.7920  -434.9800j
+B n=4 soil=poor far=16th m=1         NEC-5    47.5770  -630.2800j
+B n=4 soil=poor far=4x m=1           NEC-5    45.3850  -334.4400j
+B n=4 soil=poor far=control m=2      NEC-5    46.3620  -431.5600j
+B n=4 soil=poor far=16th m=2         NEC-5    47.3720  -627.9600j
+B n=4 soil=poor far=4x m=2           NEC-5    44.2830  -328.6900j
+B n=4 soil=A far=control m=1         NEC-5    42.1990  -369.9600j
+B n=4 soil=A far=16th m=1            NEC-5    42.6140  -564.3400j
+B n=4 soil=A far=4x m=1              NEC-5    41.4030  -271.1000j
+B n=4 soil=A far=control m=2         NEC-5    41.7500  -367.4000j
+B n=4 soil=A far=16th m=2            NEC-5    42.3240  -562.5800j
+B n=4 soil=A far=4x m=2              NEC-5    40.4840  -267.0600j
+B n=8 soil=poor far=control m=1      NEC-5    34.5390  -400.0000j
+B n=8 soil=poor far=16th m=1         NEC-5    35.0070  -594.7600j
+B n=8 soil=poor far=4x m=1           NEC-5    33.7150  -300.4700j
+B n=8 soil=poor far=control m=2      NEC-5    34.2320  -397.1200j
+B n=8 soil=poor far=16th m=2         NEC-5    34.8480  -592.8200j
+B n=8 soil=poor far=4x m=2           NEC-5    32.9710  -295.7100j
+B n=8 soil=A far=control m=1         NEC-5    30.7670  -361.9800j
+B n=8 soil=A far=16th m=1            NEC-5    31.0230  -556.2800j
+B n=8 soil=A far=4x m=1              NEC-5    30.2720  -263.2700j
+B n=8 soil=A far=control m=2         NEC-5    30.4830  -359.6200j
+B n=8 soil=A far=16th m=2            NEC-5    30.8490  -554.7000j
+B n=8 soil=A far=4x m=2              NEC-5    29.6590  -259.4900j
+B n=4 soil=poor far=4th m=1          NEC-5    47.3120  -533.0500j
+C n=8 m=1                            NEC-5    44.4770   -27.5380j
+C n=8 m=2                            NEC-5    44.5030   -27.3070j
+C n=8 m=4                            NEC-5    44.4970   -27.1600j
+C n=16 m=1                           NEC-5    38.9300   -39.4620j
+C n=16 m=2                           NEC-5    38.9420   -39.2170j
+C n=16 m=4                           NEC-5    38.9260   -39.0480j
+C n=24 m=1                           NEC-5    37.3010   -42.9590j
+C n=24 m=2                           NEC-5    37.3090   -42.7080j
+C n=24 m=4                           NEC-5    37.2900   -42.5320j
+C n=32 m=1                           NEC-5    36.5460   -44.5730j
+C n=32 m=2                           NEC-5    36.5520   -44.3200j
+C n=32 m=4                           NEC-5    36.5320   -44.1400j
+exit 0

@@ -258,3 +258,45 @@ momwire at 1, 2.
 **Prediction (C2).** bs2 and sg are served at every N at refine 1 (if a
 grazing wall fires at refine 2 it is reported); razor2p serves all. bs2
 within 4 %, razor2p within 2 % of NEC-5; refine 1 → 2 step ≤ 2 % of |Z|.
+
+## (b) B1 results [Haswell, 87975710; records `b_diff.log/json`, `b_table.log`]
+
+**B1 is BLIND — every prediction misses, and the rungs decide nothing.**
+
+- S (the knob: bs2 Z with a_above = a_n against a_above = the mast's
+  radius) is 0.008–0.21 Ω, ~20–500x below #1140's headline 4.6 Ω.
+- E_node is 0.25–3.5 Ω, and does not fall with the far mesh (m = 2 is often
+  worse). The control does not cancel the engines' disagreement: moving the
+  5 m mast's radius 16x moves NEC-5 by 100–200 Ω, and momwire tracks that
+  response only to ~1 %, which is the whole of E. The differential works
+  when the far wire's radius step is a response both engines reproduce to
+  far better than S; here it is not.
+- S/E ≤ 0.23 on every rung, so by the reading rules no rung decides
+  (verdicts split 2 node / 22 far, all weak). The sweep's |E| is monotone in
+  a_above across [a_n/8, 8 a_n] (argmin at the grid edge), i.e. the
+  instrument has no minimum to read: it cannot see the knob.
+- razor2p's own differential residual on the same pairs is 0.003–0.03 Ω
+  (reported; razor has no node-radius knob).
+
+Why S is small here: the radials cross at 34° with 25 mm node pieces at
+a = 10 mm, and #1140's knob was strongest on a VERTICAL fat stub through the
+interface; the elevated-radial geometry does not discriminate.
+
+## Amendment 3 (before any B2 run): B2, #1140's own instrument, replicated
+
+B1 cannot decide, so (b)/(c) are not lifted on it. B2 runs #1140's own
+discriminating deck several times over: `decks.rod_field(N)` — #1140's step
+rod (a buried rise a hair under a_node to its crossing node, a 75 mm stub of
+3 x 25 mm segments at a_node = 1e-2 standing at the node, the radiator above
+at a_rad), N copies on a 1.5 m ring (N = 8: neighbours 1.15 m apart), ONLY
+rod 0 fed (a knot 25 mm above its node), the others parasitic. Every node's
+above member is its stub, so P2's rule gives a_above = a_node; the far
+candidate gives a_rad. N = 1 is the one-node class (#1140's headline, on
+this spelling) as the baseline. Soils poor and A, a_rad = a_n/16 and a_n/4,
+far mesh refine 1 and 2. Sweep at N = 4, poor soil, a_rad = a_n/16 and a_n/4.
+
+**Prediction.** N = 1 reproduces #1140's class: S of order 1–5 Ω on poor
+soil and S/E_node ≥ 5. For N = 2, 4, 8: E_node < E_far on every poor-soil
+rung with S/E_node ≥ 5 at a_rad = a_n/16; the sweep's argmin a_above/a_n in
+[0.7, 1.4] for both a_rad. Soil A is predicted weaker (#1140: S/E 2–10) and
+reported. Reading rules as for B1.

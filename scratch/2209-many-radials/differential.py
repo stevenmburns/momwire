@@ -36,27 +36,28 @@ def solve(text, basis, **kw):
     return z, engines.COUNT["two_radius_blocks"]
 
 
-def ladder(rows):
-    for n in specs.B_NS:
-        for soil in specs.B_SOILS:
-            for m in specs.B_REFINE:
+def ladder(rows, fam):
+    make, tag, ns, soils, fars, refines = fam
+    for n in ns:
+        for soil in soils:
+            for m in refines:
                 t0 = time.time()
-                ctrl = specs.b_deck(n, soil, specs.A_N, m)
+                ctrl = make(n, soil, specs.A_N, m)
                 zc, kc = solve(ctrl, "bs2")
                 zc_r, _ = solve(ctrl, "razor2p")
                 assert kc > 0, "control did not take the two-radius fill"
                 rows.append(
                     dict(
                         part="ladder",
-                        name=f"B n={n} soil={soil} far=control m={m}",
+                        name=f"{tag} n={n} soil={soil} far=control m={m}",
                         sha=specs.sha(ctrl),
                         bs2=repr(zc),
                         razor2p=repr(zc_r),
                         two_radius_calls=kc,
                     )
                 )
-                for key, a in specs.B_FAR.items():
-                    sp = specs.b_deck(n, soil, a, m)
+                for key, a in fars.items():
+                    sp = make(n, soil, a, m)
                     zp, kp = solve(sp, "bs2")
                     zn, _ = solve(sp, "bs2", a_above=specs.A_N)
                     zf, _ = solve(sp, "bs2", a_above=a)
@@ -66,7 +67,7 @@ def ladder(rows):
                     rows.append(
                         dict(
                             part="ladder",
-                            name=f"B n={n} soil={soil} far={key} m={m}",
+                            name=f"{tag} n={n} soil={soil} far={key} m={m}",
                             sha=specs.sha(sp),
                             bs2=repr(zp),
                             bs2_node=repr(zn),
@@ -84,9 +85,11 @@ def ladder(rows):
                     )
 
 
-def sweep(rows):
-    for key, a in specs.SWEEP_FAR.items():
-        sp = specs.b_deck(4, "poor", a, 1)
+def sweep(rows, fam):
+    make, tag, _ns, _soils, fars, _refines = fam
+    sweep_far = specs.SWEEP_FAR if tag == "B" else fars
+    for key, a in sweep_far.items():
+        sp = make(4, "poor", a, 1)
         xs = sorted(
             set(np.geomspace(specs.A_N / 8, specs.A_N * 8, 13).tolist())
             | {specs.A_N, a}
@@ -98,7 +101,7 @@ def sweep(rows):
         rows.append(
             dict(
                 part="sweep",
-                name=f"B n=4 soil=poor far={key} m=1",
+                name=f"{tag} n=4 soil=poor far={key} m=1",
                 sha=specs.sha(sp),
                 a_far=a,
                 xs=xs,
@@ -112,13 +115,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--sweep-only", action="store_true")
+    ap.add_argument("--family", choices=("B", "R"), default="B")
     args = ap.parse_args()
     meta = dict(momwire_file=momwire.__file__)
     print(meta, flush=True)
     rows = []
+    fam = (
+        (specs.b_deck, "B", specs.B_NS, specs.B_SOILS, specs.B_FAR, specs.B_REFINE)
+        if args.family == "B"
+        else (specs.r_deck, "R", specs.R_NS, specs.R_SOILS, specs.R_FAR, specs.R_REFINE)
+    )
     if not args.sweep_only:
-        ladder(rows)
-    sweep(rows)
+        ladder(rows, fam)
+    sweep(rows, fam)
     args.out.write_text(json.dumps(dict(meta=meta, rows=rows), indent=1))
     print(f"wrote {args.out}", flush=True)
 

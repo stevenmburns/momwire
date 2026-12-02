@@ -15,6 +15,10 @@ B_FAR = {"16th": A_N / 16, "4x": 4 * A_N}
 B_REFINE = (1, 2)
 SWEEP_FAR = {"16th": A_N / 16, "4th": A_N / 4, "4x": 4 * A_N}
 C_NS = (8, 16, 24, 32)
+R_NS = (1, 2, 4, 8)
+R_SOILS = ("poor", "A")
+R_FAR = {"16th": A_N / 16, "4th": A_N / 4}
+R_REFINE = (1, 2)
 C_REFINE = (1, 2, 4)
 
 
@@ -44,6 +48,13 @@ def b_deck(n, soil, a_far, refine=1):
     )
 
 
+def r_deck(n, soil, a_rad, refine=1):
+    """B2's family (Amendment 3): #1140's step rod, n copies on a 1.5 m ring
+    (n = 8: neighbours 1.15 m apart), rod 0 fed. Both decks of a pair keep
+    the rises a hair under a_node, so both are two-radius."""
+    return decks.rod_field(n, a_rad=a_rad, soil=soil, refine=refine, label="B2")
+
+
 def c_deck(n, refine=1):
     return decks.radial_field(n, refine=refine, label="C")
 
@@ -67,6 +78,12 @@ def all_decks():
                     out[f"B n={n} soil={soil} far={key} m={m}"] = b_deck(n, soil, a, m)
     for key, a in SWEEP_FAR.items():
         out.setdefault(f"B n=4 soil=poor far={key} m=1", b_deck(4, "poor", a, 1))
+    for n in R_NS:
+        for soil in R_SOILS:
+            for m in R_REFINE:
+                out[f"R n={n} soil={soil} far=control m={m}"] = r_deck(n, soil, A_N, m)
+                for key, a in R_FAR.items():
+                    out[f"R n={n} soil={soil} far={key} m={m}"] = r_deck(n, soil, a, m)
     for n in C_NS:
         for m in C_REFINE:
             out[f"C n={n} m={m}"] = c_deck(n, m)

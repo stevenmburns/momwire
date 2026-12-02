@@ -1,0 +1,203 @@
+{
+ "meta": {
+  "nec5_sha256": "2068ae67a7fb1225d6110dca20031412ad7ba2fe6de64919714d5bbd0a505575"
+ },
+ "rows": {
+  "B n=2 soil=poor far=control m=1": {
+   "sha": "e9e5095d3c9615d8b984f6cdd847b8207ba669bb4b696d74c39262438bfb7277",
+   "z": "(72.216-507.02j)"
+  },
+  "B n=2 soil=poor far=16th m=1": {
+   "sha": "d89b99b50ee4aa4645cf718d43501c8f6eee2d85c48cece6d5f930c9383befe2",
+   "z": "(74.092-704.05j)"
+  },
+  "B n=2 soil=poor far=4x m=1": {
+   "sha": "e655aa1fea061ce02b0e17a11958a23f14b8e6fcd0a550e68e9df9a6ec3584df",
+   "z": "(68.85-403.33j)"
+  },
+  "B n=2 soil=poor far=control m=2": {
+   "sha": "68eb53d770e46e8e6baec4d06c9245a1f2a951c77e57120c08b43858f8de9adf",
+   "z": "(71.516-502.46j)"
+  },
+  "B n=2 soil=poor far=16th m=2": {
+   "sha": "5798592c1f2553f9afae759f43a29ea61ce8904f5e8d378f34010816c6b2624c",
+   "z": "(73.775-700.89j)"
+  },
+  "B n=2 soil=poor far=4x m=2": {
+   "sha": "7b9f84984c335d7f0048d5e664bb0f4d0ed539057ad9e1cac917743b9349f6d6",
+   "z": "(66.946-395.49j)"
+  },
+  "B n=2 soil=A far=control m=1": {
+   "sha": "05477e477a9a673f645d3d4e9e8dc4787e555a9c1dea3399d0c9012f8c3afb86",
+   "z": "(67.337-384.81j)"
+  },
+  "B n=2 soil=A far=16th m=1": {
+   "sha": "71c4711fb59ea641f60a4ceee074a56da57ee420084d44e0f0dca35ca67cf92b",
+   "z": "(68.228-579.33j)"
+  },
+  "B n=2 soil=A far=4x m=1": {
+   "sha": "9bffe15a51683f00d9a37bf9333ac2f8275a04d2c100d9049c294ff687a9ae81",
+   "z": "(65.66-285.7j)"
+  },
+  "B n=2 soil=A far=control m=2": {
+   "sha": "11713d3e18eb3d77282613567d473d10628884d179e30313cbb4bf8ae7930a5a",
+   "z": "(66.534-381.81j)"
+  },
+  "B n=2 soil=A far=16th m=2": {
+   "sha": "3e3978b3675630538d9a78ae9c861868f448a53b922d9115c5d9d7660d873452",
+   "z": "(67.681-577.15j)"
+  },
+  "B n=2 soil=A far=4x m=2": {
+   "sha": "b702b81c4a45cf6a317d7cf897eff4c87803cfdc3343be0a49a31182e379a174",
+   "z": "(64.091-281.15j)"
+  },
+  "B n=4 soil=poor far=control m=1": {
+   "sha": "b7a9b06d8500816c78ffb8e75259a6ea60d20315c728b47898cf9c97f77d4f02",
+   "z": "(46.792-434.98j)"
+  },
+  "B n=4 soil=poor far=16th m=1": {
+   "sha": "ce4c22612d6da3c7f852f6f6abb0a4591132a158d92b50cd32edfcbaac7182d9",
+   "z": "(47.577-630.28j)"
+  },
+  "B n=4 soil=poor far=4x m=1": {
+   "sha": "a10da949816a7991b2776c5abb1132178bac8bbe61ef54c2aa304457bcad14cd",
+   "z": "(45.385-334.44j)"
+  },
+  "B n=4 soil=poor far=control m=2": {
+   "sha": "7017e7b37cbd43d557261d54d02e9e0665f0515819f1358610f684dc55f1691a",
+   "z": "(46.362-431.56j)"
+  },
+  "B n=4 soil=poor far=16th m=2": {
+   "sha": "897426fa0b9109deb621e7c3e8907ed19d6e2d05237d3576a6c4483c24a2b465",
+   "z": "(47.372-627.96j)"
+  },
+  "B n=4 soil=poor far=4x m=2": {
+   "sha": "08f437b093661f87cb6f923ba6c2730e76a6624a556dee488eda9f4c252dd7cf",
+   "z": "(44.283-328.69j)"
+  },
+  "B n=4 soil=A far=control m=1": {
+   "sha": "93305e8ae0b3b9689363532fa6bc2ba13ee25e6562faca9479307d8fc92d3b0c",
+   "z": "(42.199-369.96j)"
+  },
+  "B n=4 soil=A far=16th m=1": {
+   "sha": "977b6d904d122e05b650ac8d0b003937609a0ea1611a89a4087b6c851fdac9a9",
+   "z": "(42.614-564.34j)"
+  },
+  "B n=4 soil=A far=4x m=1": {
+   "sha": "da2cbb460eb5da4dedfb441bff383006f3da87fe513a7440fe1d8095ae8c4100",
+   "z": "(41.403-271.1j)"
+  },
+  "B n=4 soil=A far=control m=2": {
+   "sha": "fe56381aeb6799e65aef18f48b869d20c2887999e9f61f2fd359015b3fc60c18",
+   "z": "(41.75-367.4j)"
+  },
+  "B n=4 soil=A far=16th m=2": {
+   "sha": "b645d9fb9deef8b39196e8e616cb8951db349178fe515e508adc37ab6fb60b5e",
+   "z": "(42.324-562.58j)"
+  },
+  "B n=4 soil=A far=4x m=2": {
+   "sha": "2a2b4e367baa177e4ed553f82183cb86f872ea5c9da1bf498117fc1a8367bc2d",
+   "z": "(40.484-267.06j)"
+  },
+  "B n=8 soil=poor far=control m=1": {
+   "sha": "47d46d2cf2766f76fc7fdbde34a2ed5fdb5d569d31db33143ab9ce2133810b21",
+   "z": "(34.539-400j)"
+  },
+  "B n=8 soil=poor far=16th m=1": {
+   "sha": "0baee86c5ac0967ea53ff476b44a190910e4ee6a1536b1cd9d9f243686946a63",
+   "z": "(35.007-594.76j)"
+  },
+  "B n=8 soil=poor far=4x m=1": {
+   "sha": "369fc5d968ded5ab8573a73c75292903b40fc1d6438c2786dee59d8cdf6cf5fb",
+   "z": "(33.715-300.47j)"
+  },
+  "B n=8 soil=poor far=control m=2": {
+   "sha": "1838596f72f1379b54cbf045feec993c4ffebc6273818c7ee8bdaf5c6a3012f7",
+   "z": "(34.232-397.12j)"
+  },
+  "B n=8 soil=poor far=16th m=2": {
+   "sha": "b7e4d93a11a206265f943c9640f875f68ca1ee5ab064eab973271e82b5788e69",
+   "z": "(34.848-592.82j)"
+  },
+  "B n=8 soil=poor far=4x m=2": {
+   "sha": "ac2102c1a47ad10d6f673b438adc09f89e79b6ef54a04e5fb6a2f79688d22eb0",
+   "z": "(32.971-295.71j)"
+  },
+  "B n=8 soil=A far=control m=1": {
+   "sha": "480a1294fd23ed7bd1aa23ecd53a584654125f1f2cf7097fa6bcd1a939abdb5e",
+   "z": "(30.767-361.98j)"
+  },
+  "B n=8 soil=A far=16th m=1": {
+   "sha": "7e40d2ac9facd71f065dfb96c0e8544e111ac4561e1dee01785841691fbd6938",
+   "z": "(31.023-556.28j)"
+  },
+  "B n=8 soil=A far=4x m=1": {
+   "sha": "5472e5b4dc7232217da84075cec656488cd2ce0dfd02e457e22321ebbb7631ee",
+   "z": "(30.272-263.27j)"
+  },
+  "B n=8 soil=A far=control m=2": {
+   "sha": "af15a5e2ab040278c22017dbc191cbfea247378f6b6b88cb2e0ddaf3a7a4b7aa",
+   "z": "(30.483-359.62j)"
+  },
+  "B n=8 soil=A far=16th m=2": {
+   "sha": "9675e371b04df691333b060bbe8388b483661033b4298c0072573f61f40d5d8b",
+   "z": "(30.849-554.7j)"
+  },
+  "B n=8 soil=A far=4x m=2": {
+   "sha": "328f7be48c7977d508bf36f957c2bc1d02dbb55cec5bb07848b8e7bbe163e3ce",
+   "z": "(29.659-259.49j)"
+  },
+  "B n=4 soil=poor far=4th m=1": {
+   "sha": "74dab7e2a821d9f751b3cdceba563f595425bc2b90d03ea2b5c74e8053d8a01d",
+   "z": "(47.312-533.05j)"
+  },
+  "C n=8 m=1": {
+   "sha": "3d75e09704398a4d87ae8667905fc97f0cf63021acacda531448ff00797e3eb1",
+   "z": "(44.477-27.538j)"
+  },
+  "C n=8 m=2": {
+   "sha": "93ed28460e9f2391bb8111779ec04b6aa77d8edbfd4db4a992c897a59c64fbf7",
+   "z": "(44.503-27.307j)"
+  },
+  "C n=8 m=4": {
+   "sha": "610ef4833399218083e63ea4eede561feebedb2ba923f344fb19df029ac2f702",
+   "z": "(44.497-27.16j)"
+  },
+  "C n=16 m=1": {
+   "sha": "ee1a23f161335ec3c07731a9862ef06bb20ff61c6dbd3bb4064e235030b6dc2f",
+   "z": "(38.93-39.462j)"
+  },
+  "C n=16 m=2": {
+   "sha": "bce4c612bb4eb374be2e7c8e79178b05ba378614e3e6ee1caab69603c4132b51",
+   "z": "(38.942-39.217j)"
+  },
+  "C n=16 m=4": {
+   "sha": "a3f89fad82e08a4db2d3f1d4cd20ad5cd290974cb5163e837241a20432f94e52",
+   "z": "(38.926-39.048j)"
+  },
+  "C n=24 m=1": {
+   "sha": "36bcae28d73b5371e7bfd6f24094d5a0057f508eabe6df1b1981730785c4fbfa",
+   "z": "(37.301-42.959j)"
+  },
+  "C n=24 m=2": {
+   "sha": "ab13fe8ee915248fe7f72d361a1a99253f04d2d6dd9b90a0522eb75e7e79753f",
+   "z": "(37.309-42.708j)"
+  },
+  "C n=24 m=4": {
+   "sha": "ba1565fe3ca908f4878e1ba329c730653dfbcdcefa53f94e58cb158f176a801a",
+   "z": "(37.29-42.532j)"
+  },
+  "C n=32 m=1": {
+   "sha": "3fcf2bdbdfe70a683f85a50eec2d9c9875da8bcb02ddbb64f78d2f42dc0c6d25",
+   "z": "(36.546-44.573j)"
+  },
+  "C n=32 m=2": {
+   "sha": "9eb35812e967f0e05dad6df112fef4635bf5960c38cacb0aa385c573cd51a97d",
+   "z": "(36.552-44.32j)"
+  },
+  "C n=32 m=4": {
+   "sha": "e047a9be49244f5b0df9534e76c71392f40bd8c56971912e5a7eb67b21db5e5a",
+   "z": "(36.532-44.14j)"
+  }
+ }
+}
