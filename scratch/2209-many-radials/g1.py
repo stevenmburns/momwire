@@ -74,10 +74,21 @@ def zero_sub_floor():
     def proj(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid, *a, **k):
         out = orig(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid, *a, **k)
         o, s = np.asarray(obs), np.asarray(src)
-        rho = np.hypot(o[:, None, 0] - s[None, :, 0], o[:, None, 1] - s[None, :, 1])
-        hh = (ground_z - o[:, 2])[:, None] + (ground_z - s[:, 2])[None, :]
-        mask = np.arctan2(hh, rho) < floor
-        if out.shape == mask.shape and mask.any():
+        out = np.asarray(out)
+        if out.shape == (o.shape[0], s.shape[0]):
+            rho = np.hypot(o[:, None, 0] - s[None, :, 0], o[:, None, 1] - s[None, :, 1])
+            hh = (ground_z - o[:, 2])[:, None] + (ground_z - s[:, 2])[None, :]
+        elif out.shape == (o.shape[0],) and o.shape[0] == s.shape[0]:
+            rho = np.hypot(o[:, 0] - s[:, 0], o[:, 1] - s[:, 1])
+            hh = (ground_z - o[:, 2]) + (ground_z - s[:, 2])
+        else:
+            raise AssertionError(f"P5: unread projection shape {out.shape}")
+        th = np.arctan2(hh, rho)
+        COUNT["min_theta_deg"] = min(
+            COUNT.get("min_theta_deg", 90.0), float(np.degrees(th.min()))
+        )
+        mask = th < floor
+        if mask.any():
             out = np.array(out, copy=True)
             out[mask] = 0.0
             COUNT["zeroed_pairs"] += int(mask.sum())
@@ -126,8 +137,8 @@ def main():
                 ):
                     if mode == "zero" and m != 1:
                         continue
-                    for k in COUNT:
-                        COUNT[k] = 0
+                    COUNT.clear()
+                    COUNT.update(plan_clamps=0, domain_clips=0, zeroed_pairs=0)
                     t0 = time.time()
                     try:
                         z, why = z_of(text, basis, mode), None
