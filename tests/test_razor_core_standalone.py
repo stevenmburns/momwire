@@ -2585,6 +2585,71 @@ def test_the_many_radial_crossing_decks_print_as_python(driver, tmp_path):
             )
 
 
+# (n_rad, slope_deg, seg_above, seg_below): the smallest field found whose
+# razor2p plan grazes under the floor (momwire#2209 G1).
+RAZOR_CLAMP_DECK = (32, 1.8, 12, 8)
+
+
+def _shallow_radial_deck(n_rad, slope_deg, seg_above, seg_below, label):
+    """momwire#2209 G1's invented field: a 10 m 1 mm vertical on a hub that
+    puts the above legs at `slope_deg`, `n_rad` 1 mm radials crossing the
+    surface at 3 m and running on to 0.1 m deep at the same slope."""
+    t = np.tan(np.radians(slope_deg))
+    hub, r_tip = 3.0 * t, 3.0 + 0.1 / t
+    lines = [f"CM momwire#2209 invented: {label}", "CE"]
+    lines.append(f"GW 1,20,0,0,{hub:.9g},0,0,{hub + 10.0:.9g},0.001")
+    tag = 2
+    for i in range(n_rad):
+        c = round(float(np.cos(2 * np.pi * i / n_rad)), 12) + 0.0
+        s = round(float(np.sin(2 * np.pi * i / n_rad)), 12) + 0.0
+        for n, a, b in (
+            (seg_above, f"0,0,{hub:.9g}", f"{3 * c:.9g},{3 * s:.9g},0"),
+            (
+                seg_below,
+                f"{3 * c:.9g},{3 * s:.9g},0",
+                f"{r_tip * c:.9g},{r_tip * s:.9g},-0.1",
+            ),
+        ):
+            lines.append(f"GW {tag},{n},{a},{b},0.001")
+            tag += 1
+    lines += ["GE -1", "FR 0,1,0,0,7.1", "GN 2,0,0,0,13,0.005", "EX 0,1,1,2,1.,0."]
+    return "\n".join(lines + ["XQ", "EN"]) + "\n"
+
+
+def test_the_grazing_clamped_crossing_decks_print_as_python(driver, tmp_path):
+    """momwire#2209 G1: a crossing deck whose below/below pairs graze under
+    the floor once nothing is left to halve, served at the floor by bs2's
+    C++ fill (its backoff loop) and razor2p's C++ buried core (its
+    `grazing_refusal`), byte for byte with Python. Both refused by name
+    before the rule."""
+    bs2_deck = tmp_path / "shallow_bs2.nec"
+    bs2_deck.write_text(_shallow_radial_deck(4, 2.0, 6, 4, "bs2 clamp"))
+    razor_deck = tmp_path / "shallow_razor.nec"
+    razor_deck.write_text(_shallow_radial_deck(*RAZOR_CLAMP_DECK, "razor2p clamp"))
+    for sub in ("bs2", "razor"):
+        (tmp_path / sub).mkdir()
+    counts, reasons = _bspline_printouts(driver, [bs2_deck], tmp_path / "bs2")
+    assert counts.get("served", 0) == 1 and not reasons, (counts, reasons)
+    pc = _printout_compare_module()
+    saved = {k: os.environ.get(k) for k in _ONE_THREAD}
+    os.environ.update(_ONE_THREAD)
+    try:
+        (ans,) = pc.run_driver(
+            driver[0]["nec5_razor_printout_driver"], [razor_deck], tmp_path / "razor"
+        )
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    assert ans["route"] != "declined", ans.get("reason")
+    with _one_thread():
+        ref = pc.python_printout(razor_deck.read_bytes().decode("latin-1"))
+    assert "grazing floor" not in ref, ref[-400:]
+    assert ans["printout"] == ref, pc.first_difference(ref, ans["printout"])
+
+
 def test_an_exactly_symmetric_kcl_system_takes_scipys_symmetric_solver(
     driver, tmp_path
 ):
