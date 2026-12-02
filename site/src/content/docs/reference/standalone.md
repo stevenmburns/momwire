@@ -78,8 +78,9 @@ and an insulated wire (IS); the Python command serves those decks.
 `momwire-nec42-linux`, what the Python command `momwire-nec42` (the NEC-4.2
 slot's default, nec42-bs2) answers, with its own avx2 and sse2 builds and picker.
 Its printout is the Python command's byte for byte except the two
-measured-time lines. It refuses a near field over a buried wire in the
-Python command's own words (the Python command refuses it too). As a preview
+measured-time lines. It does not serve a near field over a buried wire or
+at a point in the soil, and says so ("not served by this build"); the Python
+command serves both (momwire#1659). As a preview
 it still refuses by name an insulated wire (IS), which the Python command
 serves.
 

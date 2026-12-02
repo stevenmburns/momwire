@@ -1371,31 +1371,26 @@ PrintNearBlock near_field(Ctx &c, const nec5::Card &card, const RunResult &r) {
     const std::vector<double> points = rp::near_grid(rq);
     const std::vector<GeometryWire> &wires = c.ss->deck.structure.wires;
     if (wires.empty()) decline("a near field with no wire");
-    // `_refuse_finite_ground_near_field` (the nec2 portal's sentences) over
-    // a finite ground: any field of a deck with a buried wire, then
-    // `near_point_refusal`'s first cell no composition answers: a point in
-    // the soil (every point first) or, point by point, one on a wire end
-    // standing on the ground (the solver's own per-wire tolerance)
+    // Over a finite ground the Python slot reads a deck with a buried wire,
+    // and a point in the soil, through the buried composition
+    // (`_near_buried`, momwire#1659), which this run half does not carry:
+    // both decline, so the launcher answers them. What is left is
+    // `near_point_refusal(..., below=False)`'s one cell, a point on a wire
+    // end standing on the ground (the solver's own per-wire tolerance),
+    // refused in the nec2 portal's sentence.
     if (r.finite) {
         const std::string &mn = card.mnemonic;
         for (const GeometryWire &w : wires) {
             const double tol = nec5::ground_touch_tol(w.p1, w.p2);
             if (std::min(w.p1[2], w.p2[2]) < 0.0 - tol)
-                throw Refusal(mn + " asks for a field on a deck with a wire below the ground (tag " + w.tag.str() +
-                              "), and a buried deck's near field is not supported by this engine: the point "
-                              "evaluator serves sources above the interface only (momwire#524 phase 3). The "
-                              "deck's impedance, currents and radiation pattern are served");
+                decline("a near field of a deck with a buried wire (the slot's buried composition)");
         }
+        for (std::size_t q = 0; q < points.size() / 3; q++)
+            if (points[3 * q + 2] < 0.0) decline("a near-field point in the soil (the slot's buried composition)");
         const auto where = [&](std::size_t q) {
             return "(" + nec5::format_g(points[3 * q]) + ", " + nec5::format_g(points[3 * q + 1]) + ", " +
                    nec5::format_g(points[3 * q + 2]) + ") metres";
         };
-        for (std::size_t q = 0; q < points.size() / 3; q++)
-            if (points[3 * q + 2] < 0.0)
-                throw Refusal(mn + " asks for the field at " + where(q) +
-                              ", which is below the finite ground; the field inside the soil is the "
-                              "transmitted field and this engine composes the field above the interface "
-                              "only. Every point at or above the ground is served");
         struct Contact {
             std::size_t wire;
             const double *end;
