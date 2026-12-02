@@ -1,0 +1,44 @@
+{
+ "bs2_cold": {
+  "s": 1.049,
+  "contour_points": 5124,
+  "table": [
+   [
+    0.8680495300795883,
+    5124,
+    409920
+   ]
+  ]
+ },
+ "bs2_warm": {
+  "s": 0.023,
+  "contour_points": 0,
+  "table": []
+ },
+ "sg_cold": {
+  "s": 2.637,
+  "contour_points": 5124,
+  "table": [
+   [
+    0.920426283031702,
+    5124,
+    409920
+   ]
+  ]
+ },
+ "sg_warm": {
+  "s": 1.399,
+  "contour_points": 0,
+  "table": []
+ },
+ "razor2p_cold": {
+  "s": 0.203,
+  "contour_points": 0,
+  "table": []
+ },
+ "razor2p_warm": {
+  "s": 0.203,
+  "contour_points": 0,
+  "table": []
+ }
+}

@@ -1,0 +1,9 @@
+CM 7.1 MHz: 155.37 m wire 2 m up, centre-fed, over a detached buried wire (1.9 wl)
+CE
+GW 1,75,0,0,2,155.37,0,2,0.001
+GE -1
+FR 0,1,0,0,7.1
+GN 2,0,0,0,13.,.005
+EX 0,1,38,0,1.,0.
+XQ 0
+EN
