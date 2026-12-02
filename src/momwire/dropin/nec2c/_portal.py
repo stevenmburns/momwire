@@ -3821,17 +3821,25 @@ def near_field_values(
     return points, values
 
 
-def _refuse_finite_ground_near_field(card: Card, solver: DeckSolver, points, ground_z):
+def _refuse_finite_ground_near_field(
+    card: Card, solver: DeckSolver, points, ground_z, *, buried: bool = False
+):
     """Raise for a near-field grid a Sommerfeld composition cannot answer.
 
     The cells are the NEC-5 seam's, asked through the same geometry
     (:func:`~momwire._near_readout.near_point_refusal`); the sentences are
     this door's own.
+
+    ``buried=True`` is a door that reads the buried composition
+    (:mod:`momwire._near_buried`, momwire#1653): a deck with a wire below the
+    ground and a point in the soil are then answered, and only the contact
+    cell is left to refuse.  The NEC-4.2 slot passes it (momwire#1659); this
+    portal's own tables do not yet.
     """
     polylines = [np.array([w.p1, w.p2], dtype=float) for w in solver.wires]
-    for wire, polyline in zip(solver.wires, polylines):
+    for wire, polyline in zip(solver.wires, polylines, strict=True):
         tol = _ground_touch_tol(polyline)
-        if float(polyline[:, 2].min()) < ground_z - tol:
+        if not buried and float(polyline[:, 2].min()) < ground_z - tol:
             raise PortalError(
                 f"{card.mnemonic} asks for a field on a deck with a wire below the "
                 f"ground (tag {wire.tag}), and a buried deck's near field is not "
@@ -3839,7 +3847,7 @@ def _refuse_finite_ground_near_field(card: Card, solver: DeckSolver, points, gro
                 f"above the interface only (momwire#524 phase 3). The deck's "
                 f"impedance, currents and radiation pattern are served"
             )
-    verdict = near_point_refusal(points, polylines, ground_z)
+    verdict = near_point_refusal(points, polylines, ground_z, below=not buried)
     if verdict is None:
         return
     kind, point, wire = verdict
