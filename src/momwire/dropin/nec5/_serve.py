@@ -917,6 +917,15 @@ _REFUSE_BURIED_WITH_CONTACT = (
     "above-ground wire clear of z = 0 (an elevated feed over a buried "
     "counterpoise is served), or model the buried structure alone"
 )
+# momwire#2210: GE -1 is the card a structure with buried wires is written
+# with.  GE 0 and GE 1 declare a structure on or above the ground, and a
+# buried deck under either was once served with GE -1's meaning.
+_REFUSE_GE_BURIED = (
+    "wire {tag} runs below the ground plane (min z = {zmin:g} m) on a deck "
+    "whose GE card says GE {ge}; GE {ge} declares a structure on or above "
+    "the ground, and a structure with buried wires is written with GE -1 - "
+    "write GE -1, or raise the wire to the surface"
+)
 _REFUSE_IN_PLANE_WIRE = (
     "wire {tag} lies in the ground plane (both ends at z = 0) - a horizontal "
     "wire IN a conducting interface is degenerate - raise it above the "
@@ -1421,6 +1430,11 @@ def _geometry_refusal(deck: Nec5Deck) -> str | None:
     # this replaced did. A span reaching below is buried (a refusal unless
     # the ground is Sommerfeld) and is never also judged in-plane.
     below = zmin < -tol
+    if sommerfeld and deck.ge_flag != -1 and np.any(below):
+        i = int(np.argmax(below))
+        return _REFUSE_GE_BURIED.format(
+            tag=tags[i], zmin=float(zmin[i]), ge=deck.ge_flag
+        )
     in_plane = ~below & (np.abs(z0) <= tol) & (np.abs(z1) <= tol)
     refusing = in_plane if sommerfeld else below | in_plane
     if np.any(refusing):

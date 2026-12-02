@@ -200,6 +200,11 @@ def _directive(text: str, keyword: str) -> int | None:
     return None
 
 
+def _is_finite_ground(ground: object) -> bool:
+    """True for a ``GN 2`` Sommerfeld ground, the one with a lower medium."""
+    return isinstance(ground, tuple) and ground[0] == "finite"
+
+
 def _crossing_junction_at(wires, point, tol: float) -> bool:
     """True when the in-plane wire end at ``point`` is a crossing junction.
 
@@ -1487,6 +1492,30 @@ class _Nec2Parser:
                                 f"write GE 1, or lift the wire clear of the "
                                 f"plane"
                             )
+        # momwire#2210: GE -1 is also the card a structure with buried wires
+        # is written with (above).  Under GE 0 or GE 1 a wire below a
+        # SOMMERFELD interface would be served with GE -1's meaning, so the
+        # deck is refused by name.  The other grounds have their own refusal
+        # for a buried wire.
+        if not structure.ground_plane_flag or structure.ground_plane_interpolates:
+            finite = any(
+                g is not None and _is_finite_ground(g.environment.ground)
+                for g in groups
+            ) or (not groups and _is_finite_ground(self._ground))
+            if finite:
+                for w in structure.wires:
+                    tol = _SMIN * (w.length / w.n_seg)
+                    zmin = min(float(w.p1[2]), float(w.p2[2]))
+                    if zmin < -tol:
+                        ge = "1" if structure.ground_plane_interpolates else "0"
+                        raise DeckError(
+                            f"wire {w.tag} runs below the ground plane (min z = "
+                            f"{zmin:g} m) on a deck whose GE card says GE {ge}; "
+                            f"GE {ge} declares a structure on or above the "
+                            f"ground, and a structure with buried wires is "
+                            f"written with GE -1 - write GE -1, or raise the "
+                            f"wire to the surface"
+                        )
         return DeckModel(
             wires=wires,
             feeds=feeds,

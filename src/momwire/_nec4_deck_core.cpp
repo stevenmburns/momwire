@@ -2062,6 +2062,32 @@ Model Parser::model() {
         }
     }
 
+    // momwire#2210: a wire below a Sommerfeld interface under GE 0 or GE 1
+    {
+        const bool ge_minus1 = st.ground_plane_flag && !st.ground_plane_interpolates;
+        if (!ge_minus1) {
+            bool finite = false;
+            for (std::size_t k = 0; k < ran_.size(); k++)
+                if (ran_[k] && groups_[k].environment.ground.kind == Ground::finite) finite = true;
+            if (ran_.empty() && ground_.kind == Ground::finite) finite = true;
+            if (finite) {
+                for (const FlatWire &w : st.wires) {
+                    double tol = kSmin * (w.length() / static_cast<double>(w.n_seg));
+                    double zmin = std::min(w.p1[2], w.p2[2]);
+                    if (zmin < -tol) {
+                        const std::string ge = st.ground_plane_interpolates ? "1" : "0";
+                        deck_error("wire " + S(w.tag) + " runs below the ground plane (min z = " +
+                                   g(zmin) + " m) on a deck whose GE card says GE " + ge +
+                                   "; GE " + ge +
+                                   " declares a structure on or above the ground, and a structure "
+                                   "with buried wires is written with GE -1 - write GE -1, or "
+                                   "raise the wire to the surface");
+                    }
+                }
+            }
+        }
+    }
+
     m.ground = ground_;
     m.has_second_medium = has_second_medium_;
     m.second_medium = second_medium_;

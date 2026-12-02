@@ -125,6 +125,13 @@ std::string refuse_buried_no_medium(const std::string &tag, double zmin, bool gd
            "card, raise the wire to the surface, or model in free space (GN -1)";
 }
 
+std::string refuse_ge_buried(const std::string &tag, double zmin, const std::string &ge) {
+    return "wire " + tag + " runs below the ground plane (min z = " + format_g(zmin) +
+           " m) on a deck whose GE card says GE " + ge + "; GE " + ge +
+           " declares a structure on or above the ground, and a structure with buried wires is "
+           "written with GE -1 - write GE -1, or raise the wire to the surface";
+}
+
 std::string refuse_bent_below(const std::string &tag) {
     return "wire " + tag +
            " is a GA arc or GH helix that reaches below the ground plane; this engine serves a "
@@ -614,6 +621,11 @@ std::string geometry_refusal(const Deck &d) {
     const bool sommerfeld = d.ground.kind == Ground::sommerfeld;
     const bool gd = d.ground.kind == Ground::mininec;
     const std::vector<Span> spans = span_table(d);
+    if (sommerfeld && d.ge_flag != Int(-1))
+        for (const Span &s : spans) {
+            const double zmin = std::min(s.a[2], s.b[2]);
+            if (zmin < -s.tol) return refuse_ge_buried(s.tag.str(), zmin, d.ge_flag.str());
+        }
     for (const Span &s : spans) {
         const double z0 = s.a[2], z1 = s.b[2];
         const double zmin = std::min(z0, z1);

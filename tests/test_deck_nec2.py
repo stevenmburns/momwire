@@ -2337,15 +2337,13 @@ def test_ge_minus_one_serves_a_crossing_junction():
     """antennaknobs plan U3: at a node where one wire continues above the
     plane and another below, GE -1 is the buried-wire flag NEC-4/NEC-5 decks
     carry, not a free contact end. The current continues into the buried
-    member, so the #489 refusal does not apply, and the deck parses to the
-    same model as its GE 1 twin, apart from the flag itself."""
+    member, so the #489 refusal does not apply. The GE 1 spelling of the same
+    deck is refused by name (momwire#2210): a structure with buried wires is
+    written with GE -1."""
     minus = parse(CROSSING_ROD.format(ge=-1))
-    plus = parse(CROSSING_ROD.format(ge=1))
     assert minus.ground_plane_interpolates is False
-    assert plus.ground_plane_interpolates is True
-    assert minus.wires == plus.wires
-    assert minus.feeds == plus.feeds
-    assert minus.ground == plus.ground
+    with pytest.raises(DeckError, match=r"GE 1 declares .* written with GE -1"):
+        parse(CROSSING_ROD.format(ge=1))
 
 
 def test_ge_minus_one_still_refuses_an_end_that_only_goes_below():
