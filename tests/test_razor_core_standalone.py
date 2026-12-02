@@ -2061,7 +2061,6 @@ def test_deck_text_to_printout_in_cxx_alone_is_bsplines(driver, tmp_path):
     assert counts.get("runs", 0) >= 100, counts
     assert set(reasons) <= {
         "front:bspline-buried-two-radius-spread",
-        "front:bspline-buried-two-radius-nodes",
         "front:bspline-buried-refusal-crossing",
         "front:bspline-buried-refusal-medium",
         "front:bspline-buried-refusal-contact",

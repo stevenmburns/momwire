@@ -315,7 +315,7 @@ int64_t search_right(const std::vector<double> &t, double x) {
 // (the crossing mid-span, a buried wire with no lower medium, a ground
 // contact beside a buried wire) declines instead: step 4 ports the labels,
 // not the sentences.
-const double kMinCrossingNodeSeparationM = 1.0;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
+const double kMinCrossingNodeSeparationM = 0.25;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
 
 std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polylines,
                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
@@ -435,9 +435,10 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
             refuse("crossing junctions " + std::to_string(crossing[bi]) + " and " + std::to_string(crossing[bj]) +
                    ", at (" + g6(pts[bi][0]) + ", " + g6(pts[bi][1]) + ") and (" + g6(pts[bj][0]) + ", " +
                    g6(pts[bj][1]) + "), stand " + g6(best) +
-                   " m apart: the crossing serve completes several crossing nodes per deck from 1 m apart, the "
-                   "closest separation its two-node collapse was gated at (antennaknobs plan U9), and closer "
-                   "crossing nodes have no measured completion");
+                   " m apart: the crossing serve completes several crossing nodes per deck from " +
+                   g6(kMinCrossingNodeSeparationM) +
+                   " m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, "
+                   "momwire#2209), and closer crossing nodes have no measured completion");
     }
     for (int64_t j : crossing) {
         int64_t n_above = 0;
@@ -468,18 +469,34 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
     if (rmax - rmin > 0.0) {
         // `crossing_side_radii(media, radii, crossing_above_member(...),
         // crossing_below_member(...))`: each side is the node's member on it
-        // when there is one (the below side's only when the node has ONE
-        // below member, momwire#2192); otherwise the side's spread refuses
+        // when there is one (the below side's only when the deck has ONE node
+        // with ONE below member, momwire#2192; the above side's with several
+        // nodes when every node's above member has one radius, momwire#2209);
+        // otherwise the side's spread refuses
         int64_t above_member = -1, below_member = -1;
+        for (size_t c = 0; c < crossing.size(); c++) {
+            int64_t mine = -1;
+            for (const auto &m : junctions[static_cast<size_t>(crossing[c])])
+                if (!below[static_cast<size_t>(m.first)]) {
+                    mine = m.first;
+                    break;
+                }
+            if (c == 0)
+                above_member = mine;
+            else if (mine < 0 || above_member < 0 ||
+                     radii[static_cast<size_t>(mine)] != radii[static_cast<size_t>(above_member)])
+                above_member = -1;
+        }
+        if (above_member < 0 && crossing.size() > 1)
+            refuse("a TWO-RADIUS crossing deck with " + std::to_string(crossing.size()) +
+                   " crossing junctions whose above members differ in radius: the node's above radius a_above is "
+                   "one value per deck, measured with several crossing nodes only when every node's above member "
+                   "has one radius (momwire#2209); crossing nodes whose above members disagree have no measured "
+                   "completion");
         if (crossing.size() == 1) {
             int64_t n_below = 0;
-            for (const auto &m : junctions[static_cast<size_t>(crossing[0])]) {
-                if (!below[static_cast<size_t>(m.first)]) {
-                    if (above_member < 0) above_member = m.first;
-                } else if (n_below++ == 0) {
-                    below_member = m.first;
-                }
-            }
+            for (const auto &m : junctions[static_cast<size_t>(crossing[0])])
+                if (below[static_cast<size_t>(m.first)] && n_below++ == 0) below_member = m.first;
             if (n_below != 1) below_member = -1;
         }
         for (int side = 0; side < 2; side++) {
@@ -497,11 +514,6 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
                        "tests at the buried radius, antennaknobs plan U5); a spread within one side has no measured "
                        "node radius");
         }
-        if (crossing.size() > 1)
-            refuse("a TWO-RADIUS crossing deck with " + std::to_string(crossing.size()) +
-                   " crossing junctions: the two-radius node (antennaknobs plan U5) and more than one crossing node "
-                   "(plan U9) were each measured alone, and a two-radius deck with several nodes has no measured "
-                   "completion");
     }
     return below;
 }

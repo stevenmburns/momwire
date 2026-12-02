@@ -433,7 +433,9 @@ def two_node_deck(separation=12.0, **override):
 
 
 _CLOSE_NODES = "closer crossing nodes have no measured completion"
-_TWO_RADIUS_NODES = "a two-radius deck with several nodes has no measured completion"
+_TWO_RADIUS_NODES = "crossing nodes whose above members disagree have no measured"
+# Under the floor (momwire#2209: 0.25 m), for the refusal tests.
+_TOO_CLOSE_M = 0.2
 
 
 @pytest.mark.parametrize(
@@ -446,23 +448,84 @@ def test_g524_2_a_second_crossing_node_is_labelled(separation):
 
 
 def test_g524_2_close_crossing_nodes_are_refused_by_name():
-    s = BSplineSolver(**two_node_deck(0.5))
+    s = BSplineSolver(**two_node_deck(_TOO_CLOSE_M))
     with pytest.raises(NotImplementedError, match=_CLOSE_NODES) as exc:
         s._crossing_junctions()
-    assert "at (0, 0) and (0.5, 0), stand 0.5 m apart" in str(exc.value)
+    assert "at (0, 0) and (0.2, 0), stand 0.2 m apart" in str(exc.value)
+    assert "from 0.25 m apart" in str(exc.value)
+
+
+@pytest.mark.parametrize("separation", [0.25, 0.5, 0.75])
+def test_g2209_crossing_nodes_from_a_quarter_metre_are_served(separation):
+    """momwire#2209: the floor is 0.25 m. Below 1 m these were refused until
+    the two-node collapse and the soil-side gates were measured there
+    (`scratch/2209-many-radials/`); moving the floor back refuses them."""
+    assert _below_interface.MIN_CROSSING_NODE_SEPARATION_M == 0.25
+    for solver in (BSplineSolver, SinusoidalGalerkinSolver):
+        s = solver(**two_node_deck(separation))
+        got = (
+            s._crossing_junctions()
+            if solver is BSplineSolver
+            else s._crossing_junction_indices()
+        )
+        assert tuple(got) == (0, 1)
+    assert RazorSolver(
+        **two_node_deck(separation), n_qp_path=8
+    )._crossing_junctions() == (
+        0,
+        1,
+    )
+
+
+@pytest.mark.parametrize("spelling", ["A", "B"])
+def test_g2209_two_node_eps1_collapse_at_the_floor(spelling):
+    """momwire#2209 (a), banked on the production path: two
+    `crossing_deck(1)` pairs at the 0.25 m floor at eps~ = 1 against the
+    free-space two-wire truth (`test_g524_8`'s construction). The residual is
+    the one-node class floor — 2.024e-4 ohm at 8 m, 2.057e-4 here — while
+    Z12 moves by 200 ohm, so the cross-node corner is carried at the floor
+    with nothing added. The bar is 1.1x the 8 m residual."""
+    z, z_truth = _two_node_eps1(
+        _below_interface.MIN_CROSSING_NODE_SEPARATION_M, spelling
+    )
+    worst = float(np.abs(z - z_truth).max())
+    assert worst <= 1.1 * 2.0243e-4, (worst, z, z_truth)
+    assert abs(z[0, 1]) > 200.0  # the cross-node coupling is in the answer
 
 
 def test_g524_2_close_crossing_nodes_refuse_before_the_fill():
     """The #1464 regression, narrowed: a deck the scope still refuses stops
     at the scope check with the sentence, never inside the fill."""
     with pytest.raises(NotImplementedError, match=_CLOSE_NODES):
-        BSplineSolver(**two_node_deck(0.5)).compute_impedance()
+        BSplineSolver(**two_node_deck(_TOO_CLOSE_M)).compute_impedance()
 
 
-def test_g524_2_a_two_radius_deck_with_two_nodes_is_refused_by_name():
+def test_g2209_a_two_radius_deck_with_two_nodes_is_served():
+    """momwire#2209 (b): every node's above member at one radius (the
+    monopoles, A_WIRE) and the buried rods at another — `a_above` is that one
+    radius, measured with 1, 2, 4 and 8 nodes by #1140's differential."""
     radii = [2.0 * A_WIRE, A_WIRE, 2.0 * A_WIRE, A_WIRE]
     s = BSplineSolver(**two_node_deck(wire_radius=radii))
-    with pytest.raises(NotImplementedError, match=_TWO_RADIUS_NODES):
+    assert s._crossing_junctions() == (0, 1)
+    assert s._two_radius_crossing() == (A_WIRE, 2.0 * A_WIRE)
+
+
+def test_g524_2_a_two_radius_deck_whose_nodes_disagree_is_refused_by_name():
+    """The half NOT lifted: the two nodes' above members at different radii
+    leave the one `a_above` without an owner."""
+    radii = [2.0 * A_WIRE, A_WIRE, 2.0 * A_WIRE, 3.0 * A_WIRE]
+    s = BSplineSolver(**two_node_deck(wire_radius=radii))
+    with pytest.raises(NotImplementedError, match=_TWO_RADIUS_NODES) as exc:
+        s._crossing_junctions()
+    assert "2 crossing junctions whose above members differ" in str(exc.value)
+
+
+def test_g2209_a_buried_spread_with_two_nodes_keeps_the_whole_side_rule():
+    """The below side is not extended to several nodes (unmeasured): rods at
+    two radii under two nodes refuse on the whole-side rule."""
+    radii = [2.0 * A_WIRE, A_WIRE, 3.0 * A_WIRE, A_WIRE]
+    s = BSplineSolver(**two_node_deck(wire_radius=radii))
+    with pytest.raises(NotImplementedError, match="differ within the below wires"):
         s._crossing_junctions()
 
 
@@ -470,11 +533,11 @@ def test_g524_2_the_other_trunks_share_the_two_node_scope(monkeypatch):
     sg = SinusoidalGalerkinSolver
     assert tuple(sg(**two_node_deck())._crossing_junction_indices()) == (0, 1)
     with pytest.raises(NotImplementedError, match=_CLOSE_NODES):
-        sg(**two_node_deck(0.5))._crossing_junction_indices()
+        sg(**two_node_deck(_TOO_CLOSE_M))._crossing_junction_indices()
     monkeypatch.setattr(_razor, "_SERVE_CROSSING", True)
     assert RazorSolver(**two_node_deck(), n_qp_path=8)._crossing_junctions() == (0, 1)
     with pytest.raises(NotImplementedError, match=_CLOSE_NODES):
-        RazorSolver(**two_node_deck(0.5), n_qp_path=8)._crossing_junctions()
+        RazorSolver(**two_node_deck(_TOO_CLOSE_M), n_qp_path=8)._crossing_junctions()
 
 
 def test_g524_2_a_two_node_deck_meets_the_grazing_floor_by_name():
@@ -487,23 +550,15 @@ def test_g524_2_a_two_node_deck_meets_the_grazing_floor_by_name():
     assert why is not None and "grazing floor" in why, why
 
 
-@pytest.mark.slow
-@pytest.mark.crossgate
-@pytest.mark.parametrize("spelling", ["A", "B"])
-def test_g524_8_two_node_eps1_collapse(spelling, record_property):
-    """antennaknobs plan U9 (b), banked on the production path: two
-    `crossing_deck(1)` pairs 8 m apart at eps~ = 1 against the free-space
-    two-wire truth, on the full 2x2 Z. Spelling B reverses both wires of the
-    second pair, which flips the sigma sigma' of every cross-node end pair.
-    The (b) probe (momwire scratch/u9-multi-crossing) read 2.0e-4 ohm at 1 m and
-    12 m; dropping the cross-node corner missed Z12 by 4.70 ohm and an
-    orientation-blind one missed spelling B by 9.39 ohm. At 8 m the rises'
-    shallowest pair is 0.0242 deg, which the grazing floor serves."""
+def _two_node_eps1(separation, spelling):
+    """The 2x2 port Z of two `crossing_deck(1)` pairs `separation` m apart at
+    eps~ = 1, and the free-space two-wire truth (each pair ONE polyline).
+    Spelling B reverses both wires of the second pair."""
     g = _GRADES[1]
     below = np.array([(0.0, 0.0, z) for z in g["below"][0] + [0.0]])
     above = np.array([(0.0, 0.0, z) for z in [0.0] + g["above"][0]])
     nb, na = list(g["below"][1]), list(g["above"][1])
-    shift = np.array([8.0, 0.0, 0.0])
+    shift = np.array([separation, 0.0, 0.0])
     feed, top = 4.3333333333, 10.0
     line = np.vstack([below, above[1:]])
     if spelling == "A":
@@ -542,6 +597,22 @@ def test_g524_8_two_node_eps1_collapse(spelling, record_property):
     )
     z = np.linalg.inv(np.asarray(y, dtype=complex))
     z_truth = np.linalg.inv(np.asarray(y_truth, dtype=complex))
+    return z, z_truth
+
+
+@pytest.mark.slow
+@pytest.mark.crossgate
+@pytest.mark.parametrize("spelling", ["A", "B"])
+def test_g524_8_two_node_eps1_collapse(spelling, record_property):
+    """antennaknobs plan U9 (b), banked on the production path: two
+    `crossing_deck(1)` pairs 8 m apart at eps~ = 1 against the free-space
+    two-wire truth, on the full 2x2 Z. Spelling B reverses both wires of the
+    second pair, which flips the sigma sigma' of every cross-node end pair.
+    The (b) probe (momwire scratch/u9-multi-crossing) read 2.0e-4 ohm at 1 m and
+    12 m; dropping the cross-node corner missed Z12 by 4.70 ohm and an
+    orientation-blind one missed spelling B by 9.39 ohm. At 8 m the rises'
+    shallowest pair is 0.0242 deg, which the grazing floor serves."""
+    z, z_truth = _two_node_eps1(8.0, spelling)
     worst = float(np.abs(z - z_truth).max())
     record_property("worst_abs_dz", f"{worst:.3e}")
     assert worst <= 0.05, (
@@ -911,18 +982,19 @@ def test_g1140_a_below_spread_is_a_different_question_and_still_refuses():
     assert BSplineSolver(**hub)._two_radius_crossing() == (0.002, 0.001)
 
 
-def test_g1140_several_crossing_nodes_keep_the_whole_side_rule():
-    """`a_above` is ONE deck-level scalar, so several crossing nodes could
-    disagree about which member owns it. `crossing_above_member` answers None
-    there and the whole-side rule applies — conservative, and moot in practice
-    because a two-radius deck with several nodes is refused by name anyway."""
-    assert (
-        _below_interface.crossing_above_member(
-            (0, 1), [[(0, "end")], [(1, "end")]], (_medium_spec.ABOVE,) * 2
-        )
-        is None
-    )
-    radii = [2.0 * A_WIRE, A_WIRE, 2.0 * A_WIRE, A_WIRE]
+def test_g2209_several_crossing_nodes_share_one_above_member_radius():
+    """`a_above` is ONE deck-level scalar. With several crossing nodes it has
+    an owner only when every node's above member has one radius (momwire#2209,
+    measured by #1140's differential on 1-8 nodes); `crossing_above_member`
+    then answers the first node's member, and None when they disagree (or
+    when the radii are not given)."""
+    groups = [[(0, "end")], [(1, "end")]]
+    media = (_medium_spec.ABOVE,) * 2
+    member = _below_interface.crossing_above_member
+    assert member((0, 1), groups, media) is None
+    assert member((0, 1), groups, media, [A_WIRE, A_WIRE]) == 0
+    assert member((0, 1), groups, media, [A_WIRE, 2.0 * A_WIRE]) is None
+    radii = [2.0 * A_WIRE, A_WIRE, 2.0 * A_WIRE, 3.0 * A_WIRE]
     s = BSplineSolver(**two_node_deck(wire_radius=radii))
     with pytest.raises(NotImplementedError, match=_TWO_RADIUS_NODES):
         s._crossing_junctions()
