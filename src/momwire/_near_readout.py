@@ -360,7 +360,9 @@ def near_point_refusal(points, polylines, ground_z, *, below=True):
 
     ``below=False`` serves a point in the soil (momwire#1653: the NEC-5
     seam's Sommerfeld decks, whose transmitted readout is
-    :mod:`momwire._near_buried`); only the contact cell is then asked.
+    :mod:`momwire._near_buried`; the NEC-4.2 slot and the nec2 portal since
+    momwire#1659); only the contact cell is then asked.  ``below=True`` is
+    left for the NEC-5 seam's bare ``GD`` deck.
 
     ``("below", point, None)`` for a point under the interface — the field in
     the soil is the TRANSMITTED one, which this composition is not
