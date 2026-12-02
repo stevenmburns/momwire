@@ -49,18 +49,15 @@ def radial_field(n_rad=4, buried_slope=2.0, hub_h=0.2, seg_above=12, seg_below=8
     return "\n".join(lines + ["XQ", "EN"]) + "\n"
 
 
-def buried_field(n_rad=4):
-    """No crossing node: four 1 mm radials 1 mm under the plane from a buried
-    hub, nearly level — the sub-floor pairs with nothing to clamp them."""
-    lines = ["CM momwire#2209 G1 invented buried screen", "CE"]
-    tag = 1
-    for i in range(n_rad):
-        c = round(math.cos(2 * math.pi * i / n_rad), 12)
-        s = round(math.sin(2 * math.pi * i / n_rad), 12)
-        lines.append(_gw(tag, 8, (0, 0, -0.001), (3.0 * c, 3.0 * s, -0.0015)))
-        tag += 1
-    lines.append(_gw(tag, 4, (0, 0, -0.001), (0, 0, -0.3)))
-    lines += ["GE -1", "FR 0,1,0,0,7.1", "GN 2,0,0,0,13,0.005", "EX 0,1,1,2,1.,0."]
+def buried_field():
+    """No crossing node: two 1 m buried wires 1 mm deep, 20 m apart (inside
+    the below/below cap at this soil), fed in the middle of one. Their pairs
+    sit at atan(2 mm / 20 m) = 0.0057 deg, under the floor, with nothing to
+    clamp them."""
+    lines = ["CM momwire#2209 G1 invented: two shallow buried wires", "CE"]
+    lines.append(_gw(1, 5, (-0.5, 0, -0.001), (0.5, 0, -0.001)))
+    lines.append(_gw(2, 5, (-0.5, 20, -0.001), (0.5, 20, -0.001)))
+    lines += ["GE -1", "FR 0,1,0,0,7.1", "GN 2,0,0,0,13,0.005", "EX 0,1,3,0,1.,0."]
     return "\n".join(lines + ["XQ", "EN"]) + "\n"
 
 
@@ -141,14 +138,12 @@ def test_g2209_razor_takes_the_clamp_on_a_crossing_deck_only(monkeypatch):
     pairs deeper than bs2's nodes, so no invented radial field here reaches
     its floor. The floor is raised for the plan instead (read at call time;
     only the pre-flight runs, no grid is built), which puts `two_node_deck`'s
-    pairs under it: the crossing deck is served at the floor, and a DETACHED
-    deck (both media, no crossing node) under the same floor still refuses."""
+    pairs under it: served at the floor, and refused with the clamp off."""
     import sys
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from test_crossing_serve_524 import two_node_deck
-    from test_razor_detached_1149 import detached
     from test_razor_multi_node_1149 import razor
 
     from momwire import _sommerfeld_below
@@ -157,5 +152,15 @@ def test_g2209_razor_takes_the_clamp_on_a_crossing_deck_only(monkeypatch):
     s = razor(two_node_deck(2.0))
     assert s.buried_serve_refusal() is None
     assert s._grazing_clamped is True
-    why = razor(detached()).buried_serve_refusal()
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
+    why = razor(two_node_deck(2.0)).buried_serve_refusal()
     assert why is not None and "grazing floor" in why, why
+
+
+@pytest.mark.parametrize("basis", ["bs2", "sg"])
+def test_g2209_with_the_clamp_off_the_shallow_field_refuses(monkeypatch, basis):
+    """The switch is the rule: off, the field `test_g2209_a_shallow_crossing_
+    field_is_served_at_the_floor` serves is refused by name again."""
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
+    with pytest.raises(_serve.ServeRefusal, match="grazing floor"):
+        serve(radial_field(), basis)

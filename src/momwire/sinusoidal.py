@@ -6459,7 +6459,7 @@ class SinusoidalSolver(
             # momwire#2209 G1: a crossing deck's sub-floor below/below pairs
             # at the floor (`_below_interface.grazing_clamp_rule`); sg has no
             # raised orders to halve first. The fill's projections read it.
-            clamp_grazing=bool(crossing),
+            clamp_grazing=bool(crossing) and _below_interface.GRAZING_CLAMP,
         )
         plan["q_buried_field"] = q
         self._grazing_clamped = bool(plan.get("grazing_clamped", False))

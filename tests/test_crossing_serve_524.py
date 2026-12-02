@@ -542,12 +542,16 @@ def test_g524_2_the_other_trunks_share_the_two_node_scope(monkeypatch):
         RazorSolver(**two_node_deck(_TOO_CLOSE_M), n_qp_path=8)._crossing_junctions()
 
 
-def test_g524_2_a_two_node_deck_meets_the_grazing_floor_by_name():
+def test_g524_2_a_two_node_deck_meets_the_grazing_floor_by_name(monkeypatch):
     """Two crossing nodes put their rises' below/below pairs at
     theta = atan(2 h_node / d): 0.0242 deg at 8 m, which the 0.016667 deg floor
-    serves, and 0.0161 deg at 12 m, which it refuses by name. The plan's own
-    verdict, before any grid is filled (antennaknobs plan U9)."""
+    serves, and 0.0161 deg at 12 m, under it. The plan's own verdict, before
+    any grid is filled (antennaknobs plan U9). Since momwire#2209 G1 a
+    crossing deck serves those pairs AT the floor; with the clamp off, the
+    floor still refuses by name."""
     assert BSplineSolver(**two_node_deck(8.0)).buried_serve_refusal() is None
+    assert BSplineSolver(**two_node_deck(12.0)).buried_serve_refusal() is None
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
     why = BSplineSolver(**two_node_deck(12.0)).buried_serve_refusal()
     assert why is not None and "grazing floor" in why, why
 

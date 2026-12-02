@@ -55,6 +55,7 @@ from momwire import (  # noqa: E402
     _sommerfeld_below,
     below_reach_refusal,
 )
+from momwire import _below_interface  # noqa: E402
 from momwire import bspline as _bs  # noqa: E402
 
 FLOOR = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
@@ -160,13 +161,20 @@ def test_capped_rect_extents_keep_the_first_minimum_inside_the_cap():
 INSIDE_M, PAST_M = 20.0, 60.0
 
 
-def test_a_grazing_pair_inside_the_cap_is_refused_by_name():
+@pytest.fixture
+def no_clamp(monkeypatch):
+    """These decks are crossing decks, which momwire#2209 G1 serves at the
+    floor; the floor's own reach (#1187) is asked with that clamp off."""
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
+
+
+def test_a_grazing_pair_inside_the_cap_is_refused_by_name(no_clamp):
     why = BSplineSolver(**two_node_deck(INSIDE_M)).buried_serve_refusal()
     assert why is not None
     assert "grazing floor" in why and "pairs inside the cap" in why, why
 
 
-def test_sg_refuses_the_same_pair_in_its_fill():
+def test_sg_refuses_the_same_pair_in_its_fill(no_clamp):
     s = SinusoidalGalerkinSolver(**two_node_deck(INSIDE_M))
     with pytest.raises(ValueError, match="pairs inside the cap"):
         _quiet(s.compute_impedance)
@@ -231,7 +239,9 @@ def test_the_beverage_pre_flight_serves_on_every_lane(soil):
 
 
 @pytest.mark.parametrize("soil", [AVERAGE, POOR], ids=["average", "poor"])
-def test_with_the_cap_exemption_disabled_the_beverage_refuses(monkeypatch, soil):
+def test_with_the_cap_exemption_disabled_the_beverage_refuses(
+    monkeypatch, soil, no_clamp
+):
     """The negative control: every site asks the cap through one helper, and
     with it answering +inf every pair is 'inside', so the rod tops' pair is
     asked the floor again and the deck is refused as it was before #1187."""
