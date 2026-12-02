@@ -278,7 +278,9 @@ def test_gu5_1_an_end_in_the_plane_from_below_is_crossing_not_buried():
         ground_eps=SOIL_A,
         ground_model="sommerfeld",
     )
-    with pytest.raises(ValueError, match="crosses the ground interface"):
+    with pytest.raises(
+        ValueError, match="ends in the ground plane with no crossing junction"
+    ):
         s._wire_media()
 
 

@@ -104,7 +104,7 @@ A_WIRE = 1e-3
 EPS0 = 8.8541878128e-12
 SOIL_A = complex(13.0, -0.005 / (2 * np.pi * 7.0e6 * EPS0))
 
-_CROSSING_SENTENCE = "crosses the ground interface mid-span"
+_CROSSING_SENTENCE = "ends in the ground plane with no crossing junction there"
 _CONTACT_SENTENCE = "that COMBINATION is not served"
 
 

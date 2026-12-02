@@ -103,6 +103,13 @@ _REFUSE_CROSSING = (
     "{zmin:.6g} to {zmax:.6g} across ground_z = {gz:g}): "
 ) + CROSSING_REFUSAL
 
+# A buried wire whose END stands in the plane and that nothing rises from
+# crosses nothing: the same tail serves it (momwire#2057).
+_REFUSE_ENDS_IN_PLANE = (
+    "wire {w} ends in the ground plane with no crossing junction there "
+    "(polyline z runs {zmin:.6g} to {zmax:.6g} to ground_z = {gz:g}): "
+) + CROSSING_REFUSAL
+
 BURIED_PEC_REFUSAL = (
     "over a PERFECTLY CONDUCTING ground, which has no lower medium "
     "to put it in: the field inside a perfect conductor is identically zero, "
@@ -213,9 +220,11 @@ def contact_with_buried_refusal(contact_wire, buried_wire):
     return _REFUSE_CONTACT_WITH_BURIED.format(cw=contact_wire, bw=buried_wire)
 
 
-def crossing_refusal(w, zmin, zmax, ground_z):
-    """The mid-span interface-crossing sentence for wire `w`."""
-    return _REFUSE_CROSSING.format(w=w, zmin=zmin, zmax=zmax, gz=ground_z)
+def crossing_refusal(w, zmin, zmax, ground_z, *, ends_in_plane=False):
+    """The interface-crossing sentence for wire `w`: mid-span, or, with
+    `ends_in_plane`, a wire that only ENDS in the plane (no junction)."""
+    template = _REFUSE_ENDS_IN_PLANE if ends_in_plane else _REFUSE_CROSSING
+    return template.format(w=w, zmin=zmin, zmax=zmax, gz=ground_z)
 
 
 def buried_no_medium_refusal(w, zmin, ground_z, *, pec):
@@ -329,7 +338,13 @@ def wire_media(polylines, ground_z, *, lower_medium, pec, crossing_ends=()):
         if zmax >= gz - tol and not _is_crossing_below(
             pl_arr, w, gz, tol, crossing_ends
         ):
-            raise ValueError(crossing_refusal(w, zmin, zmax, gz))
+            ends_in_plane = zmax <= gz + tol and (
+                abs(float(pl_arr[0, 2]) - gz) <= tol
+                or abs(float(pl_arr[-1, 2]) - gz) <= tol
+            )
+            raise ValueError(
+                crossing_refusal(w, zmin, zmax, gz, ends_in_plane=ends_in_plane)
+            )
         if not lower_medium:
             raise ValueError(buried_no_medium_refusal(w, zmin, gz, pec=pec))
         labels.append(BELOW)

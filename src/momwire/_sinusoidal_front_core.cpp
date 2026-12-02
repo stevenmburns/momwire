@@ -610,6 +610,21 @@ const char *const kRefuseCrossing =
     "al screen under a base-fed vertical is served that way, momwire#553), or raise the whole wire "
     "clear of the interface";
 
+// `_medium_spec._REFUSE_ENDS_IN_PLANE`
+const char *const kRefuseEndsInPlane =
+    "wire {w} ends in the ground plane with no crossing junction there (polyline z runs {zmin:.6g} to {zmax:.6g} to"
+    " ground_z = {gz:g}): momwire serves wires wholly at or above the interface, wires strictly be"
+    "low it, and current CROSSING it only through a crossing junction (momwire#524 phase 2): split "
+    "the wire AT the interface into a below wire whose end stands in the plane and an above wire st"
+    "arting there, and declare the junction between them - that deck is served, with continuity of "
+    "current and the interface slope condition emerging from the fill itself. A single polyline wit"
+    "h points on both sides is not split for you here, because feeds, loads, junctions and per-wire"
+    " results are keyed on its wire index and a split would renumber them; the deck seams split a c"
+    "ard wire at the plane themselves and keep its addresses (the NEC-2 portal since momwire#667, t"
+    "he EZNEC seam since momwire#1281). Alternatively leave the buried part DETACHED (a buried radi"
+    "al screen under a base-fed vertical is served that way, momwire#553), or raise the whole wire "
+    "clear of the interface";
+
 // `_below_interface.BURIED_EXTENDED_KERNEL_REFUSAL`
 const char *const kBuriedExtendedKernelRefusal =
     "extended_kernel=True + a wire below the ground plane is not served: the extended kernel extend"
@@ -730,8 +745,10 @@ std::vector<bool> wire_media(const std::vector<std::vector<Point3>> &pls, double
                 if (pl[i][2] >= gz - tol) ok = false;
             if (ts && !crossing_ends.count({static_cast<ll>(w), true})) ok = false;
             if (te && !crossing_ends.count({static_cast<ll>(w), false})) ok = false;
+            const bool ends_in_plane = !(zmax > gz + tol) && (ts || te);
             if (!ok)
-                refuse_impl(py_fill(kRefuseCrossing, {{"w", std::to_string(w)},
+                refuse_impl(py_fill(ends_in_plane ? kRefuseEndsInPlane : kRefuseCrossing,
+                                    {{"w", std::to_string(w)},
                                                       {"zmin", py_g(zmin)},
                                                       {"zmax", py_g(zmax)},
                                                       {"gz", py_g(gz)}}));

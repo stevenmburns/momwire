@@ -216,7 +216,9 @@ def test_g524_1_touching_end_without_a_junction_still_refuses():
     build.pop("junctions")
     build["feeds"] = [(0, 1.0, 1 + 0j)]
     s = BSplineSolver(**build)
-    with pytest.raises(ValueError, match="crosses the ground interface"):
+    with pytest.raises(
+        ValueError, match="ends in the ground plane with no crossing junction"
+    ):
         s._wire_media()
 
 
