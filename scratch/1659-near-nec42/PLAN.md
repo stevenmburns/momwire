@@ -141,3 +141,26 @@ declines.
   NEC-4.2's.
 - A sinusoidal-basis G6: no NEC-5 dialect deck serves sinusoidal (NEC-5
   drives at knots), so this needs the `.nec42.nec` geometry re-fed at knots.
+
+## Round 2 (registered 2026-12-02, before the NEC-5 runs)
+
+The NEC-5 near-field box is available (Haswell, `exe/nec5-ripplefix`, sha256
+4f27b568…). Decks: `decks/*.nec5.nec` (the NEC-5 dialect of e5, e6, r22b:
+`GE -1 0`, `GN 0 … 1.0 0.0 NOFILE`, cards otherwise unchanged).
+
+The question: is the H gap to NEC-4.2 (d1 above 7.5 %, e6 in soil 8-9 %)
+NEC-4.2's? The measure that separates a solve gap from an H-readout gap is
+the per-table median magnitude ratio |F_a|/|F_b|: a current difference
+moves E and H tables by the same factor, an H-readout difference moves the
+H tables alone. Define δ = (H-table ratio) − (E-table ratio at the same z).
+
+Q1. razor2p through the NEC-5 seam vs nec5-ripplefix on e5, e6, r22b: where
+    Z agrees to ≤ 0.1 %, every table's median ≤ 3e-3 (as #1657's d1/d2).
+Q2. NEC-4.2 (nec42cl) vs NEC-5: |δ| ≥ 3e-2 on d1 at z = +1 and on e6 in the
+    soil — NEC-4.2's H departs from its own E's agreement with NEC-5.
+Q3. The NEC-4.2 slot (bs2 and sinusoidal) vs NEC-5 on the same geometry:
+    |δ| ≤ 1e-2 on every deck — the slot's H moves with its E.
+If Q2 and Q3 hold, the H gap is NEC-4.2's; if Q2 fails, it is not settled
+and the gap is reported as unexplained.
+Q4. d3/d4 through the slot vs NEC-5: a uniform factor per deck (spread of
+    per-table ratios ≤ 1e-2), H tables included.
