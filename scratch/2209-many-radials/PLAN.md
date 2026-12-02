@@ -434,7 +434,8 @@ likewise with `_razor_front_core.cpp`'s; source restored after each.
   test_razor_core_standalone, test_sinusoidal_front_core,
   test_razor_cxx_front, test_grazing_past_cap_1187) at 85eaabab: 409 passed,
   6 failed, all six in `test_razor_core_standalone` transmitted / mixed
-  byte gates — all six are among the 46 that fail on main.
+  byte gates (no crossing node in any of their decks); the same six IDs fail
+  on the origin/main clone too (run separately, `-m ""`).
 
 ## G1 results [Haswell, src 69e18d52, g1.py a037be6c; records `g1.log/json`, `g1_table.log`, NEC-5 `nec5_g.json`]
 
