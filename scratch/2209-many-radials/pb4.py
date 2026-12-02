@@ -107,8 +107,13 @@ def a1(rows, basis="bs2"):
         for sp in ("A", "B"):
             cross, truth = pair_decks(d, sp)
             t0 = time.time()
-            with engines.floor(min(d, 1.0)):
-                z = zport(make(cross))
+            try:
+                with engines.floor(min(d, 1.0)):
+                    z = zport(make(cross))
+            except ValueError as e:
+                rows.append(dict(part="a1", basis=basis, d=d, spelling=sp, why=str(e)))
+                print(f"A1 {basis} d={d:<5g} {sp} refused: {str(e)[:120]}", flush=True)
+                continue
             zt = zport(make(truth))
             dz = np.abs(z - zt)
             r = dict(
