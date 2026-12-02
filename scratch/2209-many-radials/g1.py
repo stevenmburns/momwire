@@ -31,6 +31,9 @@ import momwire
 import specs
 
 COUNT = {"plan_clamps": 0, "domain_clips": 0, "zeroed_pairs": 0}
+# --production (Amendment 5): the src rule is landed; "zero" is P5 alone on
+# top of production, and no P4 patch is applied.
+PRODUCTION = False
 
 
 @contextmanager
@@ -108,7 +111,7 @@ def z_of(text, basis, mode):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         with contextlib.ExitStack() as st:
-            if mode in ("clamp", "zero"):
+            if mode == "clamp" or (mode == "zero" and not PRODUCTION):
                 st.enter_context(clamp())
             if mode == "zero":
                 st.enter_context(zero_sub_floor())
@@ -119,22 +122,41 @@ def z_of(text, basis, mode):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--family", choices=("G", "H"), default="G")
+    ap.add_argument("--production", action="store_true")
+    ap.add_argument("--ns", default=None)
     args = ap.parse_args()
-    meta = dict(momwire_file=momwire.__file__)
+    global PRODUCTION
+    PRODUCTION = args.production
+    meta = dict(momwire_file=momwire.__file__, production=args.production)
     print(meta, flush=True)
     rows = []
-    for n in specs.G_NS:
-        for sl in specs.G_SLOPES:
+    make, ns, slopes = (
+        (specs.g_deck, specs.G_NS, specs.G_SLOPES)
+        if args.family == "G"
+        else (specs.h_deck, specs.H_NS, specs.H_SLOPES)
+    )
+    if args.ns:
+        ns = tuple(int(x) for x in args.ns.split(","))
+    modes = (
+        (("bs2", "plain"), ("bs2", "zero"), ("razor2p", "plain"), ("razor2p", "zero"))
+        if args.production
+        else (
+            ("bs2", "plain"),
+            ("bs2", "clamp"),
+            ("bs2", "zero"),
+            ("razor2p", "plain"),
+        )
+    )
+    for n in ns:
+        for sl in slopes:
             for m in (1, 2):
-                text = specs.g_deck(n, sl, m)
-                rec = dict(name=f"G n={n} slope={sl:g} m={m}", sha=specs.sha(text))
+                text = make(n, sl, m)
+                rec = dict(
+                    name=f"{args.family} n={n} slope={sl:g} m={m}", sha=specs.sha(text)
+                )
                 line = f"n={n:<3d} slope={sl:<3g} m={m}"
-                for basis, mode in (
-                    ("bs2", "plain"),
-                    ("bs2", "clamp"),
-                    ("bs2", "zero"),
-                    ("razor2p", "plain"),
-                ):
+                for basis, mode in modes:
                     COUNT.clear()
                     COUNT.update(plan_clamps=0, domain_clips=0, zeroed_pairs=0)
                     t0 = time.time()
