@@ -93,6 +93,37 @@ def g_deck(n, slope_deg, refine=1):
     )
 
 
+H_NS = (4, 8, 16, 32)
+H_SLOPES = (1.0, 1.5, 1.8, 3.0, 5.0)
+H_REFINE = (1, 2, 4)
+
+
+def h_deck(n, slope_deg, refine=1):
+    """B's family (Amendment 5, invented): `g_deck` with the ABOVE-ground leg
+    at the same slope as the buried one — the hub at 3 tan(slope) m, so both
+    legs leave the crossing node at `slope_deg`."""
+    import math
+
+    t = math.tan(math.radians(slope_deg))
+    return decks.radial_field(
+        n,
+        hub_h=3.0 * t,
+        r_cross=3.0,
+        r_tip=3.0 + 0.1 / t,
+        a_mast=0.001,
+        a_top=0.001,
+        h_mast=10.0,
+        h_top=0.0,
+        seg_mast=40,
+        seg_above=12,
+        seg_below=8,
+        soil="A",
+        freq=7.1,
+        refine=refine,
+        label=f"H slope {slope_deg:g} deg both legs",
+    )
+
+
 def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -114,6 +145,10 @@ def all_decks():
                 out[f"R n={n} soil={soil} far=control m={m}"] = r_deck(n, soil, A_N, m)
                 for key, a in R_FAR.items():
                     out[f"R n={n} soil={soil} far={key} m={m}"] = r_deck(n, soil, a, m)
+    for n in H_NS:
+        for sl in H_SLOPES:
+            for m in H_REFINE:
+                out[f"H n={n} slope={sl:g} m={m}"] = h_deck(n, sl, m)
     for n in G_NS:
         for sl in G_SLOPES:
             for m in G_REFINE:

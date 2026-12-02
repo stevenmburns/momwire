@@ -477,3 +477,39 @@ the chosen spelling, the bs2 C++ fill's copy of the backoff loop
 (`test_g524_2_a_two_node_deck_meets_the_grazing_floor_by_name`,
 `test_grazing_past_cap_1187`'s two-node decks) — whose below/below floor
 was the decision U9 (c) left to Steve. Reported as a follow-up instead.
+
+## Amendment 5 (before any run): G1 option B, owner's decision
+
+Owner decision (relayed by the coordinator): **option B** — the raised
+#1672 orders halve first, exactly as today; only when nothing is left to
+halve does a CROSSING deck serve its sub-floor below/below pairs at the
+floor (θ clamped into the table, its own R1 and divide-out). New fact from
+the coordinator: razor2p also refuses on this floor for shallow fields (32
+radials, ~1.8° both sides: 0.0133° on razor2p), so B covers razor2p and sg
+too. razor2p and sg have no raised orders, so for them B is "a crossing deck
+serves at the floor". A point in or above the plane (θ ≤ 0) still refuses;
+a deck with no crossing node still refuses.
+
+Copies: Python (`serve_plan(clamp_grazing=)`, `plan_buried`'s backoff,
+`grazing_clamp_rule`, the projection's `clamp_grazing`, razor's
+`_below_plane_grazing_refusal`, sg's `_mixed_serve_plan`); C++ (bs2 fill's
+backoff loop, razor's `grazing_refusal`, sg fill's `serve_plan_below`).
+
+**B1, byte identity** (`bytes.py`, Rocketlake, base e99dffb8 vs the change,
+same box): every (deck, base) that production SERVES at e99dffb8 among the
+(c) C/C2 decks, the G1 decks, the H decks (N ≤ 16, m = 1) and the B2 rods,
+on bs2 / razor2p / sg, has bit-identical Z at the change. Prediction: 0
+moved. Plus the golden / printout / tripwire tests in the full suite.
+
+**B2, the measurement** (`g1.py --family H --production`): `specs.h_deck`,
+N = 4, 8, 16, 32 radials, BOTH legs at 1, 1.5, 1.8, 3, 5° (hub at
+3 tan(slope)), buried to 0.1 m, soil 13 / 0.005, 7.1 MHz, m = 1, 2; NEC-5 at
+m = 1, 2, 4 (fresh temp dir per deck, short name). Production at the change
+(no P4), plus P5 (sub-floor pairs zeroed) on top for |Z_B − Z_B+P5|.
+
+**Prediction.**
+- Production at the change serves every rung on bs2 and razor2p.
+- |Z_B − Z_B+P5| ≤ 0.01 Ω on every rung, both bases (A read ≤ 0.0014 Ω).
+- bs2 within 2.5 % of NEC-5 at m = 1 and 1.5 % at m = 2; razor2p within
+  0.2 % at both.
+- bs2's refine 1 → 2 step ≤ 1 % of |Z|.
