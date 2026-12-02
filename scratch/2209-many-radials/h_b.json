@@ -1,0 +1,1028 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-b-chg/src/momwire/__init__.py",
+  "production": true
+ },
+ "rows": [
+  {
+   "name": "H n=4 slope=1 m=1",
+   "sha": "aa6bbb1227f7dc91502a99b1a4b8581e19a8237d3f90a468c62e2850da55bf14",
+   "bs2_plain": "(78.53451990720588+23.683125501900633j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(78.53451990720588+23.683125501900633j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026200667294896816
+   },
+   "razor2p_plain": "(85.445691732148+28.05215781885137j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(85.445691732148+28.05215781885137j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0563668556218087
+   }
+  },
+  {
+   "name": "H n=4 slope=1 m=2",
+   "sha": "e99f35af1718da7adf760b464f9e7310e7df03a655d3a2fc60e7614d6a43f01b",
+   "bs2_plain": "(81.82605030115752+24.929541201386517j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(81.82576252877871+24.93011619975126j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013274213303749277
+   },
+   "razor2p_plain": "(85.17232319131129+27.857220490704186j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(85.17232319131129+27.857220490704186j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.029000690637092867
+   }
+  },
+  {
+   "name": "H n=4 slope=1.5 m=1",
+   "sha": "30413066f9fb9608e4c432d557807143c48493520d8e368afaca2fc77858d92c",
+   "bs2_plain": "(63.83091497157068+28.911411992898472j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(63.83091497157068+28.911411992898472j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026431543802549737
+   },
+   "razor2p_plain": "(64.63833574465897+30.478131265014564j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(64.63833574465897+30.478131265014564j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.057502006411745854
+   }
+  },
+  {
+   "name": "H n=4 slope=1.5 m=2",
+   "sha": "bb58cefa58d04d1d18da13e0d72da483f5708698a8ddb0be640b6559ad3eb7e8",
+   "bs2_plain": "(64.64173451445336+29.869836046068794j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(64.64153200334117+29.870069751082013j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013333218283562489
+   },
+   "razor2p_plain": "(65.00215213224116+30.76125614743519j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(65.00215213224116+30.76125614743519j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.029312729083650086
+   }
+  },
+  {
+   "name": "H n=4 slope=1.8 m=1",
+   "sha": "070eab21aaaaa2efb69b6724ee1acee18f77567f90a329746c578d7d63746061",
+   "bs2_plain": "(59.65230445643526+22.136539276891284j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(59.65230445643526+22.136539276891284j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026509419018553384
+   },
+   "razor2p_plain": "(59.764766523634655+22.38949843009903j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(59.764766523634655+22.38949843009903j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.05792125213228868
+   }
+  },
+  {
+   "name": "H n=4 slope=1.8 m=2",
+   "sha": "44ae1d20eb7d464c572ae1d2980f61d1e35f891d007b0fb2674e7800e3457471",
+   "bs2_plain": "(59.922738959635105+22.604388224150952j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(59.9225972057287+22.604527493235835j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013353005767407548
+   },
+   "razor2p_plain": "(59.96885822707697+22.772636699769063j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(59.96885822707697+22.772636699769063j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02943404912034883
+   }
+  },
+  {
+   "name": "H n=4 slope=3 m=1",
+   "sha": "70bcc78d830537912939b1178f010aae56102addc1086758b419051993b4eb3c",
+   "bs2_plain": "(61.38973451628343+3.278247312106839j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(61.38973451628343+3.278247312106839j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026666597620823785
+   },
+   "razor2p_plain": "(61.2686836183178+2.4791561610051174j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(61.2686836183178+2.4791561610051174j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.05891415410523327
+   }
+  },
+  {
+   "name": "H n=4 slope=3 m=2",
+   "sha": "82c9be8d5cffc9bc5f497aa45093a8d9e74fd8e0542cacb60e85618ca40703d4",
+   "bs2_plain": "(61.35761215989308+3.227716077686807j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(61.3575697680931+3.227754439248506j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.01339276839018019
+   },
+   "razor2p_plain": "(61.303379720245275+2.7983295077409416j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(61.303379720245275+2.7983295077409416j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.029748923342501746
+   }
+  },
+  {
+   "name": "H n=4 slope=5 m=1",
+   "sha": "b908b64ccd2d8deed7ff0e49d4a58af415446e0d49c1980d8dff2f0e44bf7420",
+   "bs2_plain": "(69.32694142138398-12.615282935093507j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(69.32694142138398-12.615282935093507j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02676189584607433
+   },
+   "razor2p_plain": "(69.23324323427524-13.471106607736363j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(69.23324323427524-13.471106607736363j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0600553775267227
+   }
+  },
+  {
+   "name": "H n=4 slope=5 m=2",
+   "sha": "c717fad26bf6a4912316a826f5d4cbb4a56acdf137a39f6a9b4d9c530bd78b5f",
+   "bs2_plain": "(69.27329467145415-12.674586990167715j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(69.27328265826-12.6745747504756j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013416763263839572
+   },
+   "razor2p_plain": "(69.234920576237-13.166994050975012j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(69.234920576237-13.166994050975012j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.030208655502124877
+   }
+  },
+  {
+   "name": "H n=8 slope=1 m=1",
+   "sha": "83e9d6ce6536803be6e52c47461e8122583ea1763e74044d67c2798861bb58a8",
+   "bs2_plain": "(52.908881899638324-0.8873640751804998j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(52.908881899638324-0.8873640751804998j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026200667294896816
+   },
+   "razor2p_plain": "(55.69320564633189+1.3953634837032596j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(55.69320564633189+1.3953634837032596j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0563668556218087
+   }
+  },
+  {
+   "name": "H n=8 slope=1 m=2",
+   "sha": "67afd6a2259daab45172ef689cf51d39a9b7d7cc590fe4c73a6c4d719ea43555",
+   "bs2_plain": "(54.44310408895976+0.07202454765192354j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(54.442277625561594+0.07286726079731796j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013274213303749277
+   },
+   "razor2p_plain": "(55.74598176114032+1.5135266945556825j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(55.74598176114032+1.5135266945556825j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.029000690637092867
+   }
+  },
+  {
+   "name": "H n=8 slope=1.5 m=1",
+   "sha": "c13f23f94a5526fb36efe1a6f18e1bfc67e7c10279e11ea8759197d38cfe0403",
+   "bs2_plain": "(47.08907778014187-2.3430370534760105j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(47.08907778014187-2.3430370534760105j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026431543802549737
+   },
+   "razor2p_plain": "(47.29840922903081-1.949199248177393j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(47.29840922903081-1.949199248177393j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.057502006411745854
+   }
+  },
+  {
+   "name": "H n=8 slope=1.5 m=2",
+   "sha": "b69b1f1270b86396b198505d568d5e1c38a057579f447e36bcc1a6b1921aa002",
+   "bs2_plain": "(47.390069211159265-1.8407029976393756j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(47.38961547498854-1.8404037973795027j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013333218283562489
+   },
+   "razor2p_plain": "(47.471470025467944-1.605768335926999j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(47.471470025467944-1.605768335926999j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.029312729083650086
+   }
+  },
+  {
+   "name": "H n=8 slope=1.8 m=1",
+   "sha": "85fecd409e58dd9aa6096c34739dd0c0e31cae015bf89951de1bb4cbd64f4dd9",
+   "bs2_plain": "(46.4954341485136-5.857202469564813j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(46.4954341485136-5.857202469564813j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026509419018553384
+   },
+   "razor2p_plain": "(46.44790276095269-6.05486016937135j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(46.44790276095269-6.05486016937135j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.05792125213228868
+   }
+  },
+  {
+   "name": "H n=8 slope=1.8 m=2",
+   "sha": "8bcf16a9643889e17a45f18238b4c3c7b9b1122e0cffbb6ee0107d70695cd0a7",
+   "bs2_plain": "(46.58418192800614-5.611585138743451j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(46.58387613681385-5.611410505941096j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013353005767407548
+   },
+   "razor2p_plain": "(46.55198252779836-5.702070109144048j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(46.55198252779836-5.702070109144048j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02943404912034883
+   }
+  },
+  {
+   "name": "H n=8 slope=3 m=1",
+   "sha": "ce3030ce4d4f32477397c27df9f2a513954bbb175d961f42d26845ec104b66b4",
+   "bs2_plain": "(49.82559140299556-14.346372179871304j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(49.82559140299556-14.346372179871304j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026666597620823785
+   },
+   "razor2p_plain": "(49.68844211312252-15.003070925486107j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(49.68844211312252-15.003070925486107j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.05891415410523327
+   }
+  },
+  {
+   "name": "H n=8 slope=3 m=2",
+   "sha": "2c71b4112e510b7786aff76ddf124688bf41957b28c34b17e2e485283950ef9e",
+   "bs2_plain": "(49.79765863109066-14.351936060019614j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(49.79756744934126-14.351887327810447j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.01339276839018019
+   },
+   "razor2p_plain": "(49.7279058316223-14.709990607447905j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(49.7279058316223-14.709990607447905j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.029748923342501746
+   }
+  },
+  {
+   "name": "H n=8 slope=5 m=1",
+   "sha": "d389986b706f56bbcf0d9e70d43321ffd1878d3ca6ee8f4ad2f03c8eeacf04a7",
+   "bs2_plain": "(55.37555801312655-21.067377751585273j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(55.37555801312655-21.067377751585273j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02676189584607433
+   },
+   "razor2p_plain": "(55.250503575840476-21.748930572274965j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(55.250503575840476-21.748930572274965j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0600553775267227
+   }
+  },
+  {
+   "name": "H n=8 slope=5 m=2",
+   "sha": "3e16ea1a4d95d411f6eb43576ead016c4c9a18098727fb1287d5a132bc024383",
+   "bs2_plain": "(55.33985167306776-21.07637570383646j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(55.33982490307037-21.076359222902383j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013416763263839572
+   },
+   "razor2p_plain": "(55.27716952318914-21.466871574369264j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(55.27716952318914-21.466871574369264j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.030208655502124877
+   }
+  },
+  {
+   "name": "H n=16 slope=1 m=1",
+   "sha": "c2a29b986134e02fa89aaf3105086a93b523fc679afb8afc3f733d38db6f958e",
+   "bs2_plain": "(41.45663095804601-13.409028185836966j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(41.45663095804601-13.409028185836966j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026200667266722037
+   },
+   "razor2p_plain": "(42.423692305845414-12.452834553071312j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(42.423692305845414-12.452834553071312j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.056366855564742
+   }
+  },
+  {
+   "name": "H n=16 slope=1 m=2",
+   "sha": "af0aedaea012defc04d21d45fd5bf6871325a3b101ebcecc3efc6cd882d26257",
+   "bs2_plain": "(42.09846104526052-12.746037871109033j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(42.097265549676884-12.745272531887691j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013274213289116961
+   },
+   "razor2p_plain": "(42.53760719951605-12.163468160594665j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(42.53760719951605-12.163468160594665j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0290006906060765
+   }
+  },
+  {
+   "name": "H n=16 slope=1.5 m=1",
+   "sha": "7d1d33a94974ce82e26892406cc8965d9b19cdc6105eb569b50d14673af3a96c",
+   "bs2_plain": "(40.49612696445343-16.23341902402551j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(40.49612696445343-16.23341902402551j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026431543773408863
+   },
+   "razor2p_plain": "(40.48625167692671-16.366046436811185j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(40.48625167692671-16.366046436811185j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0575020063502085
+   }
+  },
+  {
+   "name": "H n=16 slope=1.5 m=2",
+   "sha": "7073b2e0f4fd6700f726c6601a999532e9b425ce8d07b8690fc7c1c598a30efa",
+   "bs2_plain": "(40.59513825434641-15.961985386401334j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(40.59455011375077-15.961733783690006j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.01333321826868087
+   },
+   "razor2p_plain": "(40.58067863709264-16.01959076050873j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(40.58067863709264-16.01959076050873j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02931272905142057
+   }
+  },
+  {
+   "name": "H n=16 slope=1.8 m=1",
+   "sha": "01bb8db94f30c67bbc7f548faad9bd80b0a0398fb022159033528f467124c717",
+   "bs2_plain": "(41.16334815800739-18.0797411079789j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(41.16334815800739-18.0797411079789j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026509418989951166
+   },
+   "razor2p_plain": "(41.062404118192084-18.472538736334275j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(41.062404118192084-18.472538736334275j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.05792125207329905
+   }
+  },
+  {
+   "name": "H n=16 slope=1.8 m=2",
+   "sha": "8a1dea609bd669644597ff676d09679738ee1346f157a7355d142426d291815e",
+   "bs2_plain": "(41.18307735105683-17.938513301286104j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(41.18268343142421-17.93836906549438j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013353005752662024
+   },
+   "razor2p_plain": "(41.12713065927436-18.140720896380987j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(41.12713065927436-18.140720896380987j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0294340490887569
+   }
+  },
+  {
+   "name": "H n=16 slope=3 m=1",
+   "sha": "a989d76b4c8dc7e167a6b999a68b1d43c9774a624bb3a22fffa611e8dbc44f4d",
+   "bs2_plain": "(44.77442500111899-21.890836147393166j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(44.77442500111899-21.890836147393166j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026666597591511795
+   },
+   "razor2p_plain": "(44.638453080427475-22.478130683312358j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(44.638453080427475-22.478130683312358j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.05891415404266905
+   }
+  },
+  {
+   "name": "H n=16 slope=3 m=2",
+   "sha": "a5cfb19a728a41e691ad777cccc04594dc05825bda414a24e4a5effd3edae75a",
+   "bs2_plain": "(44.752281324954545-21.873518067911952j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(44.752162559742374-21.87347745276348j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013392768375253494
+   },
+   "razor2p_plain": "(44.67972265151973-22.196257481576144j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(44.67972265151973-22.196257481576144j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02974892330990757
+   }
+  },
+  {
+   "name": "H n=16 slope=5 m=1",
+   "sha": "23a8f2882dce585ebe825458dd2c8ae212f25d6d3454e2502a019c03c7b2eb56",
+   "bs2_plain": "(49.03614978454619-24.398386641312563j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(49.03614978454619-24.398386641312563j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026761895815933235
+   },
+   "razor2p_plain": "(48.90111572054896-25.000973489413447j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(48.90111572054896-25.000973489413447j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.060055377459363186
+   }
+  },
+  {
+   "name": "H n=16 slope=5 m=2",
+   "sha": "cd87ed8fab70c7fdd33df238192f00cd8f174fdc02b97bf628b5504c11d11b74",
+   "bs2_plain": "(49.01160680171632-24.384175032627745j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(49.01157105804605-24.384160139093808j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013416763248703707
+   },
+   "razor2p_plain": "(48.939438096228756-24.727411830670338j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(48.939438096228756-24.727411830670338j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.030208655468116335
+   }
+  }
+ ]
+}

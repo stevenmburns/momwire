@@ -119,7 +119,34 @@ def table_g(mw, n5):
         )
 
 
+def table_h(mw, n5):
+    """Option B (production at the change): Z, |Z - Z_P5| and the gaps."""
+    nec = {r["sha"]: z(r["z"]) for r in n5["rows"].values()}
+    print(
+        f"{'deck':<20s} {'NEC-5':>17s} | {'bs2':>17s} {'%':>5s} {'|B-P5|':>7s} "
+        f"{'zeroed':>6s} | {'razor2p':>17s} {'%':>5s} {'|B-P5|':>7s} | bs2-razor %"
+    )
+    for r in mw["rows"]:
+        z5 = nec[r["sha"]]
+        zb, zbz = z(r["bs2_plain"]), z(r["bs2_zero"])
+        zr, zrz = z(r["razor2p_plain"]), z(r["razor2p_zero"])
+        cb = r["bs2_zero_count"]
+        print(
+            f"{r['name'][2:]:<20s} {z5.real:8.3f}{z5.imag:+8.3f}j | "
+            f"{zb.real:8.3f}{zb.imag:+8.3f}j {100 * abs(zb - z5) / abs(z5):5.2f} "
+            f"{abs(zb - zbz):7.4f} {cb.get('zeroed_pairs', 0):6d} | "
+            f"{zr.real:8.3f}{zr.imag:+8.3f}j {100 * abs(zr - z5) / abs(z5):5.2f} "
+            f"{abs(zr - zrz):7.4f} | {100 * abs(zb - zr) / abs(zr):5.2f}"
+        )
+
+
 if __name__ == "__main__":
     which, a, b = sys.argv[1:4]
-    mw, n5 = json.load(open(a)), json.load(open(b))
-    {"b": table_b, "c": table_c, "g": table_g}[which](mw, n5)
+    n5 = json.load(open(b))
+    mw = None if which == "h" else json.load(open(a))
+    if which == "h":
+        rows = []
+        for f in a.split(","):
+            rows += json.load(open(f))["rows"]
+        mw = {"rows": rows}
+    {"b": table_b, "c": table_c, "g": table_g, "h": table_h}[which](mw, n5)
