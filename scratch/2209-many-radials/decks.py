@@ -17,6 +17,11 @@ the whole mesh and keeps the source on the same physical knot
 mesh at a fixed h/a (#1140's far-mesh ladder: the node segment sits at the
 thin-wire floor, so refining it is not available).
 
+`bend` (the C2 reading) drops each buried piece at 45 degrees from its node
+to `depth` (a knee, one buried wire) and runs it level from there to the same
+tip, so the node's one below member leaves the interface steeply; the knee is
+an ordinary below-below junction.
+
 `grade` (the differential family) splits each radial piece at `grade_len`
 from its node into a short piece of `grade_n` segments, so the node-adjacent
 segment can be brought to a few wire radii without refining the whole field.
@@ -71,6 +76,8 @@ def radial_field(
     grade=False,
     grade_len=0.1,
     grade_n=4,
+    bend=False,
+    seg_bend=1,
     label="",
 ):
     """The deck text. Tags: 1 mast, 2 top section (omitted when h_top == 0),
@@ -112,6 +119,13 @@ def radial_field(
                 (grade_n, near_a, node, a_above),
                 (grade_n, node, near_b, a_below),
                 (seg_below * m, near_b, tip, a_below),
+            ]
+        elif bend:
+            knee = _clean(((r_cross + depth) * c, (r_cross + depth) * s, -depth))
+            pieces = [
+                (seg_above * m, hub, node, a_above),
+                (seg_bend * m, node, knee, a_below),
+                (seg_below * m, knee, tip, a_below),
             ]
         else:
             pieces = [

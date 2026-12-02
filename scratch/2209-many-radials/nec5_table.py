@@ -18,7 +18,10 @@ meta = dict(
     nec5_sha256=hashlib.sha256(exe.read_bytes()).hexdigest() if exe.exists() else None
 )
 rows = {}
+prefix = sys.argv[2] if len(sys.argv) > 2 else ""
 for name, text in specs.all_decks().items():
+    if not name.startswith(prefix):
+        continue
     z = engines.z_nec5(text)
     rows[name] = dict(sha=specs.sha(text), z=repr(z))
     print(f"{name:<36s} NEC-5 {z.real:10.4f} {z.imag:+10.4f}j", flush=True)

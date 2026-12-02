@@ -175,3 +175,86 @@ the (c) ladder, both reported. **Prediction:** A1sg's residual is flat in d
 down to 0.25 m like bs2's (sg shares `_crossing_fill`'s corner), at its own
 class level. If A1sg or (c) shows sg failing where bs2 holds, sg keeps the
 1 m floor / the refusal through a per-family argument, and that is said.
+
+## (a) Results [2026-12-02, Haswell, momwire 62b15850 / 87975710 (src = origin/main 5b2155d7)]
+
+Records: `a1.log/json`, `a1sg.log/json`, `a2.log/json`, `a3.log/json`.
+Every rung below 1 m was served only under P1 (production refuses it), so the
+patched path is the one measured. Spellings A and B agree to the digit.
+
+### A1 — bs2, two-node ε̃ = 1 collapse (worst |ΔZ| over the 2x2 Z, Ω)
+
+| d (m) | worst | ΔZ11 | ΔZ12 | Z12 (A) | PB4s (≤ 2.227e-4) |
+|---|---|---|---|---|---|
+| 8 (ref) | 2.0243e-4 | 2.024e-4 | 2.20e-6 | 12.960 − 8.020j | — |
+| 2 | 2.0258e-4 | 2.026e-4 | 7.32e-6 | 17.137 − 43.660j | HIT |
+| 1 | 2.0314e-4 | 2.031e-4 | 1.20e-5 | 17.321 − 88.025j | HIT |
+| 0.75 | 2.0354e-4 | 2.035e-4 | 1.36e-5 | 17.345 − 110.089j | HIT |
+| 0.5 | 2.0424e-4 | 2.042e-4 | 1.51e-5 | 17.366 − 143.818j | HIT |
+| 0.35 | 2.0496e-4 | 2.050e-4 | 1.59e-5 | 17.384 − 175.447j | HIT |
+| 0.25 | 2.0571e-4 | 2.057e-4 | 1.66e-5 | 17.401 − 206.534j | HIT |
+| 0.15 | 2.0684e-4 | 2.068e-4 | 1.69e-5 | 17.430 − 255.365j | HIT |
+| 0.10 | 2.0754e-4 | 2.075e-4 | 1.49e-5 | 17.452 − 295.097j | HIT |
+
+- The 1 m row reproduces U9's PB4 (2.031e-4) to the digit.
+- **Prediction MISSED (favourably):** PB4s was predicted to fail at 0.15 or
+  0.10 m; it holds on every rung, the residual rising only 2.5 % from 8 m to
+  0.10 m while Z12 moves 290 Ω. The residual is the one-node class floor
+  (ΔZ11); the cross-node entry ΔZ12 stays ≤ 1.7e-5 Ω. PB4 (0.05 Ω) holds
+  everywhere, as predicted.
+
+### A1sg — sg (reported)
+
+8 m is refused by sg's own grazing floor (θ = 0.0142°), so sg's reference is
+2 m: worst 3.006e-5 → 3.052e-5 at 0.25 m (+1.5 %) → 3.092e-5 at 0.10 m
+(+2.9 %). Flat like bs2's, at sg's lower class level. **Prediction HIT.**
+
+### A2 — razor2p, ε̃ = 1
+
+Z matrix against razor's own free-space fill 6.84e-13 relative and the port
+Z against the one-polyline truth ≤ 1.4e-11 Ω, on every rung; the node term
+at ε̃ = 1 is |q|max = 2.3e-10, i.e. zero to rounding. **Prediction HIT**:
+razor's ε̃ = 1 collapse is structural and does not see the cross-node term;
+its floor evidence is A3.
+
+### A3 — soil A, reference-free
+
+| d (m) | razor2p nonrec m=1/2/4 | ratios | bs2−razor2p gap ratios (11, 22, 12) |
+|---|---|---|---|
+| 1 | 1.18e-3 / 2.91e-4 / 7.32e-5 | 4.06, 3.97 | 0.48–0.56 |
+| 0.5 | 1.25e-3 / 3.09e-4 / 7.78e-5 | 4.04, 3.97 | 0.49–0.56 |
+| 0.35 | 1.22e-3 / 3.09e-4 / 7.78e-5 | 3.95, 3.97 | 0.49–0.55 |
+| 0.25 | 1.14e-3 / 3.06e-4 / 7.74e-5 | 3.73, 3.95 | 0.49–0.55 |
+
+Both gates HIT at every rung (bars ≥ 3.0 and ≤ 0.65). **Prediction HIT.**
+
+### Floor
+
+Read literally, the floor rule admits 0.10 m (A1 holds there, and A3 holds
+at every rung it ran, the smallest being 0.25 m). **The floor is set to
+0.25 m**, the smallest separation at which BOTH the ε̃ = 1 collapse and the
+soil-side gates were measured; 0.10–0.15 m have A1 evidence only. 0.25 m
+serves a radial field of up to 2π r / 0.25 ≈ 25 r radials (88 at r = 3.5 m).
+
+## Amendment 2 (after (a), before any (c) number is read): a fourth wall, and a second reading
+
+The (c) run's first rows show a wall the issue did not list: with the floor
+lowered and P2 on, **bs2 and sg refuse every N on the grazing floor**
+(θ = 0.0079° bs2, 0.0046° sg at refine 1, halving with refinement): the
+straight-continuation reading puts the buried pieces' node-adjacent
+segments a fraction of a millimetre deep (slope 0.057), and pairs of them
+across the field fall under the 0.0167° floor of the below/below tables.
+razor2p serves (its remainder pairs stay deeper, `test_razor_multi_node_1149`).
+This wall is momwire#553 U2's follow-up (the log-spaced grazing band) and is
+NOT lifted here.
+
+The issue's sentence ("continue buried to 0.1 m deep") does not fix the
+buried shape, so a second invented reading is added: **C2**, each buried
+piece dropping at 45° from its node to 0.1 m (one segment per refine) and
+running level to the same 5.25 m tip (a knee: an ordinary below-below
+junction). Same N, same everything above ground. NEC-5 at refine 1, 2, 4;
+momwire at 1, 2.
+
+**Prediction (C2).** bs2 and sg are served at every N at refine 1 (if a
+grazing wall fires at refine 2 it is reported); razor2p serves all. bs2
+within 4 %, razor2p within 2 % of NEC-5; refine 1 → 2 step ≤ 2 % of |Z|.
