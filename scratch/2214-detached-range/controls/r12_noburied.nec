@@ -1,0 +1,9 @@
+CM 7 MHz: 100 m wire 2 m up over a detached buried wire
+CE
+GW 1,50,0,0,2,100,0,2,0.001
+GE -1
+FR 0,1,0,0,7.1
+GN 2,0,0,0,13.,.005
+EX 0,1,1,0,1.,0.
+XQ 0
+EN

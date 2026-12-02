@@ -1,0 +1,9 @@
+CM 28.4 MHz: 159.6 m wire 2 m up, centre-fed, over a detached buried wire (7.8 wl)
+CE
+GW 1,303,0,0,2,159.6,0,2,0.001
+GE -1
+FR 0,1,0,0,28.4
+GN 2,0,0,0,13.,.005
+EX 0,1,152,0,1.,0.
+XQ 0
+EN

@@ -1,0 +1,27 @@
+1
+ momwire 0.97.1 bs2 avx2
+
+
+
+                                ***********************************************
+                                *                                             *
+                                *  NUMERICAL ELECTROMAGNETICS CODE (NEC-5)    *
+                                *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          ground-contact vertical over a detached buried screen                        
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+
+ ***** NEC ERROR - wire 1 stands an END in the ground plane and wire 2 is buried below it, and that COMBINATION is not served though each half is. momwire continues a contact wire's current into the ground as a scaled IMAGE, which works only because nothing is ever inside the ground to look at it - and a buried wire is exactly that. What a buried wire should see is the contact current spreading in the lower medium - a real soil current this deck has no conductor for. momwire#524 phase 2 measured every consistent spelling of the missing physics against engine prints for these decks, and those prints have since been withdrawn as a reference (momwire#929): they were captured with the ground card's two fields written in the wrong order (antennaknobs#1025), and this deck class has no documented spelling at all - the flag that serves buried wires leaves a conductor ENDING on the interface without a basis function there, and the flag that bonds such an end is documented as not usable when wires are buried. The ~3 ohm / ~6 ohm residual and the point-electrode reading drawn from it were therefore measured against a combination the engine does not document. The refusal stands on momwire's own physics and is unchanged: this deck has no conductor for the spreading current, so no honest serve of the class exists in either convention. Respell the radial - or the whole screen of them - to RISE to the surface and join the monopole at z = 0 (momwire's native API serves that crossing junction for one above wire over N below wires, buried-hub spelling included), raise the above-ground wire clear of z = 0 (an elevated feed over a buried counterpoise is served), or model the buried structure alone
