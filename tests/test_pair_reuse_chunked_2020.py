@@ -238,7 +238,10 @@ def test_a_swept_fill_is_served_from_its_own_prep(swept_mem_mb):
 def test_a_fill_of_chosen_rows_says_it_read_no_plan(plan_reads):
     s = _solver()
     _fill(s, rows=np.arange(21))
-    assert s.pair_reuse_declined == "a fill of chosen rows does not read the hint"
+    assert (
+        s.pair_reuse_declined
+        == "only part of the matrix was filled, which reuse does not cover"
+    )
     assert s.pair_reuse_served is None
     assert not plan_reads
 

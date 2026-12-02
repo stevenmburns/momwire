@@ -64,7 +64,7 @@ struct Armed {
 inline std::string reason_words(const std::string &raw) {
     static const char *const TOKENS[][2] = {
         {"no-kernel", "the C++ reuse kernel is not built here"},
-        {"restricted", "this fill is of chosen rows, which reads no reuse plan"},
+        {"restricted", "only part of the matrix was filled, which reuse does not cover"},
         {"path-rule", "the deck's integration path rule is not the one reuse serves"},
         {"chop", "the fill's moments are chopped, which reuse does not serve"},
         {"complex-k", "a complex wavenumber (a fill inside a lossy medium)"},
