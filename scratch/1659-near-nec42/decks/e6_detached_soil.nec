@@ -1,0 +1,12 @@
+CM horizontal dipole 3 m up over a detached buried wire, points in soil
+CE
+GW 1 15 -10.0 0.0 3.0 10.0 0.0 3.0 0.001
+GW 2 15 -10.0 1.0 -0.2 10.0 1.0 -0.2 0.002
+GE -1
+GN 2 0 0 0 13 0.005 NOFILE
+EX 0 1 8 0 1.0 0.0
+FR 0 1 0 0 7.1 0
+NE 0 15 1 1 0.5 0.5 -0.1 1.5 0.0 0.0
+NH 0 15 1 1 0.5 0.5 -0.1 1.5 0.0 0.0
+NE 0 15 1 1 0.5 0.5 1.5 1.5 0.0 0.0
+EN
