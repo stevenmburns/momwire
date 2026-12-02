@@ -563,7 +563,11 @@ def test_g56813_the_grazing_band_converges_honestly_and_agrees(record_property):
     for thousands of panels integrates the difference into something visible.
     """
     et, kp, om, km, lam_p = medium("A/7MHz")
-    r_max = trans._R_CAP_LAMBDA_P * lam_p
+    # The 2 lambda_p edge, not the cap: the 0.5x point sits UNDER the floor,
+    # which the budget's 1.33x margin pays for there (the zp / r_max term
+    # dominates) and not at 8 lambda_p, where half the floor is past the
+    # budget and the tail truncates — the next test's subject, not this one's.
+    r_max = trans._R_EDGE_LAMBDA_P * lam_p
     zp = 0.15
     floor = trans.grazing_floor(r_max, zp)
     assert floor > 0.0, "this cell is supposed to have a positive grazing floor"
