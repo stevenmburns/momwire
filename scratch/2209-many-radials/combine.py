@@ -97,7 +97,29 @@ def table_c(mw, n5):
         )
 
 
+def table_g(mw, n5):
+    nec = {r["sha"]: z(r["z"]) for r in n5["rows"].values()}
+    print(
+        f"{'deck':<22s} {'NEC-5':>18s} | {'bs2 prod':>8s} {'bs2 P4 clamp':>18s} "
+        f"{'%':>5s} | {'|P4-P5|':>7s} {'min th':>7s} zeroed | {'razor2p':>18s} {'%':>5s} "
+        f"| P4-razor %"
+    )
+    for r in mw["rows"]:
+        z5 = nec[r["sha"]]
+        zc, zz, zr = z(r["bs2_clamp"]), z(r.get("bs2_zero")), z(r["razor2p_plain"])
+        prod = "served" if z(r["bs2_plain"]) is not None else "REFUSED"
+        cnt = r.get("bs2_zero_count", {})
+        dz = abs(zc - zz) if (zc is not None and zz is not None) else float("nan")
+        print(
+            f"{r['name'][2:]:<22s} {z5.real:8.3f}{z5.imag:+8.3f}j | {prod:>8s} "
+            f"{zc.real:8.3f}{zc.imag:+8.3f}j {100 * abs(zc - z5) / abs(z5):5.2f} | "
+            f"{dz:7.4f} {cnt.get('min_theta_deg', float('nan')):7.4f} "
+            f"{cnt.get('zeroed_pairs', 0):6d} | {zr.real:8.3f}{zr.imag:+8.3f}j "
+            f"{100 * abs(zr - z5) / abs(z5):5.2f} | {100 * abs(zc - zr) / abs(zr):5.2f}"
+        )
+
+
 if __name__ == "__main__":
     which, a, b = sys.argv[1:4]
     mw, n5 = json.load(open(a)), json.load(open(b))
-    {"b": table_b, "c": table_c}[which](mw, n5)
+    {"b": table_b, "c": table_c, "g": table_g}[which](mw, n5)
