@@ -181,7 +181,7 @@ readout's H in the soil is right on e6's own geometry.
 **Q2: held on d1, missed on e6 as registered.** NEC-4.2 vs NEC-5, δ: d1 z = +1
 −0.041 (E 0.992, H 0.951); e6 in soil −0.009 (E 1.112, H 1.103), under the
 3e-2 bar. The magnitude ratio was the wrong measure for e6: post hoc (not
-registered), fitting one complex factor per table (`fit_scalar.py`):
+registered), fitting one complex factor per table (`compare_tables.py --fit`):
 
 | e6, in soil | E factor | H factor | H residual |
 |---|---|---|---|
