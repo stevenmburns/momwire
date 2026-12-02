@@ -74,7 +74,8 @@ def features(monkeypatch):
 def test_a_radial_screen_is_served_by_rotational_symmetry(tmp_path):
     _, text = launch(tmp_path, vertical(), basis="bs2", **{ROT: "1"})
     lines = text.splitlines()
-    assert lines[1].endswith(" +rotational_symmetry"), lines[1]
+    # line 2 may go on to say "uncertified on this platform" (macOS)
+    assert " +rotational_symmetry" in lines[1], lines[1]
     assert lines[2] == " momwire: rotational_symmetry used (4 sectors)"
     assert lines[3:5] == ["", ""]
 
@@ -107,7 +108,7 @@ def test_a_snapped_screen_says_how_far_it_was_moved(tmp_path):
 def test_a_dipole_is_declined_by_both_and_each_says_why(tmp_path):
     _, text = launch(tmp_path, dipole(21), basis="bs2", **{REUSE: "1", ROT: "1"})
     lines = text.splitlines()
-    assert lines[1].endswith(" +pair_reuse+rotational_symmetry"), lines[1]
+    assert " +pair_reuse+rotational_symmetry" in lines[1], lines[1]
     assert lines[2] == (
         " momwire: pair_reuse not used - too few segments to repay the plan (N < 200)"
     )
