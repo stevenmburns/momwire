@@ -164,3 +164,40 @@ If Q2 and Q3 hold, the H gap is NEC-4.2's; if Q2 fails, it is not settled
 and the gap is reported as unexplained.
 Q4. d3/d4 through the slot vs NEC-5: a uniform factor per deck (spread of
     per-table ratios ≤ 1e-2), H tables included.
+
+### Round 2 results
+
+NEC-5 printouts: `nec5ripplefix/` (Haswell, OMP_NUM_THREADS=1, one fresh
+directory per deck). Ratio = per-table median |F_a|/|F_b|; δ as registered.
+
+**Q1 held.** razor2p through the NEC-5 seam vs NEC-5: e5 (ΔZ 3.9e-4) medians
+2.7e-4 / 6.9e-4 (H in soil) / 5.4e-4; e6 (ΔZ 1.2e-4) 6.3e-4 / 1.1e-3 (H in
+soil) / 4.2e-4. r22b (ΔZ 3.7e-3, outside the Z condition) 4.0e-3. The
+readout's H in the soil is right on e6's own geometry.
+
+**Q3 held.** The slot vs NEC-5, δ: d1 z = +1 bs2 −0.006 / sinusoidal
+−0.006; e6 in soil bs2 +0.004 / sinusoidal +0.004.
+
+**Q2: held on d1, missed on e6 as registered.** NEC-4.2 vs NEC-5, δ: d1 z = +1
+−0.041 (E 0.992, H 0.951); e6 in soil −0.009 (E 1.112, H 1.103), under the
+3e-2 bar. The magnitude ratio was the wrong measure for e6: post hoc (not
+registered), fitting one complex factor per table (`fit_scalar.py`):
+
+| e6, in soil | E factor | H factor | H residual |
+|---|---|---|---|
+| slot sinusoidal vs NEC-5 | 1.109 ∠ −9.26° | 1.109 ∠ −9.23° | 5.2e-3 |
+| NEC-4.2 vs NEC-5 | 1.105 ∠ −8.99° | 1.091 ∠ −13.86° | 3.3e-2 |
+| slot sinusoidal vs NEC-4.2 | 1.003 ∠ −0.26° | 1.015 ∠ +4.63° | 3.4e-2 |
+
+The slot's E and H take one factor against NEC-5 (a solve gap, the two
+dialects' Z differing 18 %); NEC-4.2's H takes 4.9° and 1.3 % more than
+its own E. With the slot's E agreeing with NEC-4.2's to 0.3 % in the same
+soil, the e6 H gap is NEC-4.2's H reading. d1 above reads the same way by
+the registered measure. Verdict: the H gap to NEC-4.2 is NEC-4.2's, on
+both decks; the e6 half rests on the post-hoc factor fit.
+
+**Q4 held.** d3/d4 through the slot vs NEC-5, spread of per-table ratios:
+d3 bs2 1.0273-1.0298, d3 sinusoidal 1.0240-1.0265, d4 bs2 1.0257-1.0279,
+H tables inside the same band (spread ≤ 2.5e-3).
+
+Not done: the sinusoidal-vs-NEC-5 check on decks re-fed at knots.
