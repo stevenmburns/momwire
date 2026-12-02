@@ -125,6 +125,7 @@ def main():
     ap.add_argument("--family", choices=("G", "H"), default="G")
     ap.add_argument("--production", action="store_true")
     ap.add_argument("--ns", default=None)
+    ap.add_argument("--slopes", default=None)
     args = ap.parse_args()
     global PRODUCTION
     PRODUCTION = args.production
@@ -138,6 +139,8 @@ def main():
     )
     if args.ns:
         ns = tuple(int(x) for x in args.ns.split(","))
+    if args.slopes:
+        slopes = tuple(float(x) for x in args.slopes.split(","))
     modes = (
         (("bs2", "plain"), ("bs2", "zero"), ("razor2p", "plain"), ("razor2p", "zero"))
         if args.production
