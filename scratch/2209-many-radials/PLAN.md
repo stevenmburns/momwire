@@ -300,3 +300,28 @@ soil and S/E_node ≥ 5. For N = 2, 4, 8: E_node < E_far on every poor-soil
 rung with S/E_node ≥ 5 at a_rad = a_n/16; the sweep's argmin a_above/a_n in
 [0.7, 1.4] for both a_rad. Soil A is predicted weaker (#1140: S/E 2–10) and
 reported. Reading rules as for B1.
+
+## (b) B2 results [Haswell, 7e7da6b4; records `r_diff.log/json`, `r_table.log`, NEC-5 `nec5_r.json`]
+
+**Every prediction HITS; the node-member rule holds with several nodes.**
+
+| N | poor, a_rad = a_n/16 (m=1 / m=2) S/E | poor, a_n/4 S/E | soil A S/E range |
+|---|---|---|---|
+| 1 | 14.2 / 15.7 | 14.0 / 14.7 | 1.3–2.3 |
+| 2 | 15.7 / 16.2 | 14.9 / 14.7 | 1.6–2.5 |
+| 4 | 17.3 / 16.6 | 15.4 / 14.9 | 1.7–2.5 |
+| 8 | 16.0 / 15.7 | 14.1 / 13.9 | 1.8–2.6 |
+
+- Poor soil: S = 3.30–3.31 Ω (a_n/16) and 2.33–2.34 Ω (a_n/4), the same at
+  every N; E_node 0.15–0.23 Ω against E_far 2.47–3.50 Ω. Verdict `node` on
+  all 32 rungs (soil A included, where S/E is 1.3–2.6: weak, as predicted).
+- Sweep (N = 4, poor): |E| is a V with its minimum AT a_above = a_n
+  (|E| 0.191 / 0.151) for both a_rad, rising to 0.61–0.63 Ω at 1.41 a_n and
+  0.86–0.89 at 0.71 a_n; the radiator's radius moved 4x and the minimum
+  stayed put.
+- razor2p's own differential residual: 0.001–0.012 Ω.
+
+By the reading rules this lifts (b)/(c) for the ABOVE side as P2 spells it:
+several crossing nodes are served at two radii when every node's above member
+has one radius. The below side keeps the whole-side rule with several nodes
+(unmeasured; refused by name).
