@@ -163,6 +163,19 @@ def l_deck(n, slope_deg, seg_below, refine=1):
     )
 
 
+def lc_deck(n, slope_deg, seg_below, refine=1, ground=True):
+    """`l_deck` with a 51 pF series capacitor on the feed wire's first
+    segment (LD 0), the source on that segment's top knot; `ground=False`
+    drops the GN card (free space, same wires above and below z = 0)."""
+    text = l_deck(n, slope_deg, seg_below, refine)
+    lines = text.splitlines()
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("EX"))
+    lines.insert(i, f"LD 0,1,{refine},{refine},0,0,5.1e-11")
+    if not ground:
+        lines = [ln for ln in lines if not ln.startswith("GN")]
+    return "\n".join(lines) + "\n"
+
+
 def l_names():
     out = {}
     for n in L_NS:
@@ -198,6 +211,9 @@ def all_decks():
                     out[f"R n={n} soil={soil} far={key} m={m}"] = r_deck(n, soil, a, m)
     for name, a in l_names().items():
         out[name] = l_deck(*a)
+    for sb in (10, 33):
+        out[f"LC n=32 slope=1.8 segb={sb} m=1"] = lc_deck(32, 1.8, sb)
+        out[f"LCfree n=32 slope=1.8 segb={sb} m=1"] = lc_deck(32, 1.8, sb, ground=False)
     for n in H_NS:
         for sl in H_SLOPES:
             for m in H_REFINE:

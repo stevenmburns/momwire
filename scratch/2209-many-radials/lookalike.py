@@ -70,15 +70,21 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--names", default=None)
     ap.add_argument("--no-variants", action="store_true")
+    ap.add_argument("--lc", action="store_true")
     args = ap.parse_args()
     names = specs.l_names()
+    if args.lc:
+        names = {}
+        for sb in (10, 33):
+            names[f"LC n=32 slope=1.8 segb={sb} m=1"] = (32, 1.8, sb, 1, True)
+            names[f"LCfree n=32 slope=1.8 segb={sb} m=1"] = (32, 1.8, sb, 1, False)
     if args.names:
         names = {k: names[k] for k in args.names.split(";")}
     meta = dict(momwire_file=momwire.__file__, basis=args.basis)
     print(meta, flush=True)
     rows = []
     for name, a in names.items():
-        text = specs.l_deck(*a)
+        text = specs.lc_deck(*a) if args.lc else specs.l_deck(*a)
         rec = dict(name=name, sha=specs.sha(text))
         t0 = time.time()
         z, why, clamped, _ = solve(text, args.basis)
