@@ -529,7 +529,7 @@ takes one of them, so the line count does not change:
 
 ```
  momwire 0.100.1 bs2 avx2 +pair_reuse+rotational_symmetry
- momwire: pair_reuse not used - a fill of chosen rows does not read the hint
+ momwire: pair_reuse not used - only part of the matrix was filled, which reuse does not cover
  momwire: rotational_symmetry used (4 sectors)
 ```
 

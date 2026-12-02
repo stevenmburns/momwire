@@ -293,7 +293,10 @@ def test_a_fill_of_chosen_rows_still_reads_no_plan():
     before = _counts()
     _fill(s, rows=np.arange(22))  # the reflector's segments
     assert _counts() == before
-    assert s.pair_reuse_declined == "a fill of chosen rows does not read the hint"
+    assert (
+        s.pair_reuse_declined
+        == "only part of the matrix was filled, which reuse does not cover"
+    )
 
 
 def test_a_small_deck_still_declines():

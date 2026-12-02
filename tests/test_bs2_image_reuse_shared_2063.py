@@ -370,7 +370,10 @@ def test_a_fill_of_chosen_rows_declines_as_before():
 
     (s, z_on), fills, calls = ran(lambda: restricted(True))
     assert fills == 0 and calls == 0
-    assert s.pair_reuse_declined == "a fill of chosen rows does not read the hint"
+    assert (
+        s.pair_reuse_declined
+        == "only part of the matrix was filled, which reuse does not cover"
+    )
     _s, z_off = restricted(False)
     assert np.array_equal(z_on, z_off)
 

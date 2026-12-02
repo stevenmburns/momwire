@@ -359,7 +359,7 @@ def test_a_later_unserved_fill_does_not_read_as_served():
     s._compute_Z_operator(geom, supp, polys, rows=np.arange(geom["seg_offsets"][1]))
     reuse = s.fill_report()["reuse"]
     assert reuse["state"] == "declined"
-    assert "chosen rows" in reuse["declined"]
+    assert "part of the matrix" in reuse["declined"]
 
 
 def test_a_sweep_with_a_served_plan_reads_as_served():

@@ -6837,7 +6837,9 @@ class BSplineSolver(
         if not self._reuse_on:
             return None
         if restrict is not None:
-            self._decline_unread_plan("a fill of chosen rows does not read the hint")
+            self._decline_unread_plan(
+                "only part of the matrix was filled, which reuse does not cover"
+            )
             return None
         plan = self._reuse_plan(geom)
         if plan is None:
