@@ -1420,9 +1420,7 @@ def _near_field(card, result, deck_solver) -> NearFieldBlock:
     solver = result.solver
     ground = near_ground(solver)
     if ground.kind == "compose":
-        _refuse_finite_ground_near_field(
-            card, deck_solver, points, ground.ground_z, buried=True
-        )
+        _refuse_finite_ground_near_field(card, deck_solver, points, ground.ground_z)
     k = 2.0 * math.pi / result.wavelength
     elements = solver.element_currents(result.coeffs, subdiv=NEAR_FIELD_SUBDIV)
     field = near_field_at(
