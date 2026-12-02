@@ -165,3 +165,13 @@ floor, P2) at refine 1, 2, and 4 where affordable.
   2 % of NEC-5 (the 2192 table's spread for these families).
 - Convergence: the refine 1 → 2 step ≤ 2 % of |Z| for each base, and the
   2 → 4 step smaller than 1 → 2.
+
+## Amendment 1 (before any run): sg
+
+The floor constant and the radius scope are SHARED by every crossing family
+(`crossing_junctions` is one function), so lowering them reaches sg too. sg
+gets A1's decks through `SinusoidalGalerkinSolver` on both sides (A1sg) and
+the (c) ladder, both reported. **Prediction:** A1sg's residual is flat in d
+down to 0.25 m like bs2's (sg shares `_crossing_fill`'s corner), at its own
+class level. If A1sg or (c) shows sg failing where bs2 holds, sg keeps the
+1 m floor / the refusal through a per-family argument, and that is said.

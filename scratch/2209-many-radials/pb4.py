@@ -7,6 +7,8 @@ A1  bs2, `test_g524_8_two_node_eps1_collapse`'s solve with the separation
 A2  razor2p on the same decks: the Z matrix against razor's own free-space
     fill of the same wires, the port Z against razor's one-polyline truth, and
     the node term's size at eps~ = 1.
+A1sg the same as A1 through SinusoidalGalerkinSolver (sg) on both sides,
+    reported (not a registered gate: sg was not in the plan's floor rule).
 A3  soil A, reference-free: razor2p reciprocity decay with asymmetric ports,
     and the bs2-vs-razor2p 2-port Z gap per doubling, m = 1, 2, 4.
 
@@ -91,20 +93,27 @@ def razor_kw(d):
     return out
 
 
-def a1(rows):
+def a1(rows, basis="bs2"):
+    from momwire.sinusoidal_galerkin import SinusoidalGalerkinSolver
+
+    def make(kw):
+        if basis == "bs2":
+            return BSplineSolver(**kw)
+        return SinusoidalGalerkinSolver(
+            **{k: v for k, v in kw.items() if k != "n_qp_pair"}
+        )
+
     for d in A1_RUNGS:
         for sp in ("A", "B"):
             cross, truth = pair_decks(d, sp)
             t0 = time.time()
             with engines.floor(min(d, 1.0)):
-                s = BSplineSolver(**cross)
-                assert s._crossing_junctions() == (0, 1)
-                z = zport(s)
-            zt = zport(BSplineSolver(**truth))
+                z = zport(make(cross))
+            zt = zport(make(truth))
             dz = np.abs(z - zt)
             r = dict(
                 part="a1",
-                basis="bs2",
+                basis=basis,
                 d=d,
                 spelling=sp,
                 worst=float(dz.max()),
@@ -117,7 +126,7 @@ def a1(rows):
             )
             rows.append(r)
             print(
-                f"A1 bs2 d={d:<5g} {sp} worst={r['worst']:.4e} dZ11={r['dz11']:.3e} "
+                f"A1 {basis} d={d:<5g} {sp} worst={r['worst']:.4e} dZ11={r['dz11']:.3e} "
                 f"dZ22={r['dz22']:.3e} dZ12={r['dz12']:.3e} "
                 f"Z12={z[0, 1]:.5f} ({r['secs']:.1f}s)",
                 flush=True,
@@ -215,14 +224,17 @@ def a3(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--part", required=True, choices=("a1", "a2", "a3"))
+    ap.add_argument("--part", required=True, choices=("a1", "a1sg", "a2", "a3"))
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     warnings.simplefilter("ignore")
     meta = dict(momwire_file=momwire.__file__)
     print(meta, flush=True)
     rows = []
-    {"a1": a1, "a2": a2, "a3": a3}[args.part](rows)
+    if args.part == "a1sg":
+        a1(rows, basis="sg")
+    else:
+        {"a1": a1, "a2": a2, "a3": a3}[args.part](rows)
     args.out.write_text(json.dumps(dict(meta=meta, rows=rows), indent=1))
     print(f"wrote {args.out}", flush=True)
 
