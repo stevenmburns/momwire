@@ -407,3 +407,31 @@ back in the Python source, the pins run, the source restored
 - The C++ copies are pinned by `test_the_many_radial_crossing_decks_print_
   as_python` (bs2 and razor2p printout drivers, byte for byte with Python on
   6 nodes 0.4 m apart, two radii above). Checked by hand below.
+
+C++ copies, by hand (`~/antennas/moveback_cxx_2209.sh` on the box, at
+76733309): `test_the_many_radial_crossing_decks_print_as_python` passes as
+committed (325 s with the driver build); with `_bspline_front_core.cpp`'s
+`kMinCrossingNodeSeparationM` back at 1.0 it FAILS (the C++ printout stops
+where Python prints the structure — the C++ refuses the 0.4 m nodes), and
+likewise with `_razor_front_core.cpp`'s; source restored after each.
+
+## Suites [Haswell]
+
+- **Full PR suite** (`make test`, i.e. `-m "not slow and not memgate and not
+  integration"`) at 85eaabab (src = 69e18d52): 47 failed, 15900 passed, 1380
+  skipped. The same 47 IDs on a fresh clone of origin/main 5b2155d7 built the
+  same way on the same box: 46 fail (`suite_fail_change.txt`,
+  `suite_fail_main.txt`). They are this box's toolchain, not this change:
+  libmvec vector math in the sse2 build (`test_glibc_floor`), the CPU guard,
+  and last-bit kernel/printout byte gates (`test_reg_cplx_accel_1752` x26,
+  `test_somm_lanes_1441` x7, ...). The one ID that passed on main,
+  `test_stable_path_tripwire[...0231_dipole-10m-gn2.nec[nec4-sinusoidal]]`
+  (a free-space sinusoidal NEC-4.2 dipole, no crossing), passes on the change
+  run alone, twice: a flake under xdist load.
+- **Crossing / buried / front files with every marker** (`-m ""`:
+  test_crossing_serve_524, test_razor_multi_node_1149,
+  test_refusals_are_declared, test_crossing_below_member_2192,
+  test_razor_core_standalone, test_sinusoidal_front_core,
+  test_razor_cxx_front, test_grazing_past_cap_1187) at 85eaabab: 409 passed,
+  6 failed, all six in `test_razor_core_standalone` transmitted / mixed
+  byte gates — all six are among the 46 that fail on main.
