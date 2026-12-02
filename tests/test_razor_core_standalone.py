@@ -2618,9 +2618,13 @@ def test_the_grazing_clamped_crossing_decks_print_as_python(driver, tmp_path):
     before the rule."""
     deck = tmp_path / "shallow_bs2.nec"
     deck.write_text(_shallow_radial_deck(4, 2.0, 6, 4, "bs2 clamp"))
+    # fine buried legs: the fill's own remainder queries reach under the
+    # floor, so the C++ projection's clamp is read, not only the plan's
+    fine = tmp_path / "fine_bs2.nec"
+    fine.write_text(_fine_radial_deck(4, 5.0, 33))
     (tmp_path / "bs2").mkdir()
-    counts, reasons = _bspline_printouts(driver, [deck], tmp_path / "bs2")
-    assert counts.get("served", 0) == 1 and not reasons, (counts, reasons)
+    counts, reasons = _bspline_printouts(driver, [deck, fine], tmp_path / "bs2")
+    assert counts.get("served", 0) == 2 and not reasons, (counts, reasons)
 
 
 def _fine_radial_deck(n_rad, slope_deg, seg_below):

@@ -1,0 +1,23 @@
+L n=8 slope=1.8 segb=10 m=1          NEC-5    64.5350   +37.2570j
+L n=8 slope=5 segb=10 m=1            NEC-5    53.4210   +17.1440j
+L n=8 slope=1.8 segb=20 m=1          NEC-5    64.6330   +37.1270j
+L n=8 slope=5 segb=20 m=1            NEC-5    53.4170   +17.2040j
+L n=8 slope=1.8 segb=33 m=1          NEC-5    64.6640   +37.0980j
+L n=8 slope=5 segb=33 m=1            NEC-5    53.4130   +17.2280j
+L n=16 slope=1.8 segb=10 m=1         NEC-5    46.0130   +12.3650j
+L n=16 slope=5 segb=10 m=1           NEC-5    45.9380    +2.4610j
+L n=16 slope=1.8 segb=20 m=1         NEC-5    46.0700   +12.3480j
+L n=16 slope=5 segb=20 m=1           NEC-5    45.9320    +2.4900j
+L n=16 slope=1.8 segb=33 m=1         NEC-5    46.0860   +12.3460j
+L n=16 slope=5 segb=33 m=1           NEC-5    45.9290    +2.5013j
+L n=32 slope=1.8 segb=10 m=1         NEC-5    38.6850    +1.1105j
+L n=32 slope=5 segb=10 m=1           NEC-5    42.6960    -3.8122j
+L n=32 slope=1.8 segb=20 m=1         NEC-5    38.7100    +1.1246j
+L n=32 slope=5 segb=20 m=1           NEC-5    42.6890    -3.7966j
+L n=32 slope=1.8 segb=33 m=1         NEC-5    38.7160    +1.1303j
+L n=32 slope=5 segb=33 m=1           NEC-5    42.6860    -3.7906j
+L n=32 slope=1.8 segb=10 m=2         NEC-5    38.8450    +1.6558j
+L n=32 slope=5 segb=10 m=2           NEC-5    42.8270    -3.2925j
+L n=32 slope=1.8 segb=33 m=2         NEC-5    38.8550    +1.6663j
+L n=32 slope=5 segb=33 m=2           NEC-5    42.8210    -3.2815j
+exit 0

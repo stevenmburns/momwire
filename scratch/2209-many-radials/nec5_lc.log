@@ -1,0 +1,5 @@
+LC n=32 slope=1.8 segb=10 m=1        NEC-5    38.1830  -422.2800j
+LCfree n=32 slope=1.8 segb=10 m=1    NEC-5    19.5350  -439.6700j
+LC n=32 slope=1.8 segb=33 m=1        NEC-5    38.2130  -422.2700j
+LCfree n=32 slope=1.8 segb=33 m=1    NEC-5    19.5440  -439.6000j
+exit 0

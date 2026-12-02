@@ -1,0 +1,23 @@
+{
+ "meta": {
+  "nec5_sha256": "2068ae67a7fb1225d6110dca20031412ad7ba2fe6de64919714d5bbd0a505575"
+ },
+ "rows": {
+  "LC n=32 slope=1.8 segb=10 m=1": {
+   "sha": "0f4b04171cdb16bb76d071efb318cef2fa8258280548fbf8c5e22c131cb1b561",
+   "z": "(38.183-422.28j)"
+  },
+  "LCfree n=32 slope=1.8 segb=10 m=1": {
+   "sha": "f9f9568267b962370d3b13e8f7470a205f072e68a4eb3b5d6cecb74204c3a59b",
+   "z": "(19.535-439.67j)"
+  },
+  "LC n=32 slope=1.8 segb=33 m=1": {
+   "sha": "90c12638fe0202013eb852587b3571a890150d941f86c689a45900739a158455",
+   "z": "(38.213-422.27j)"
+  },
+  "LCfree n=32 slope=1.8 segb=33 m=1": {
+   "sha": "87a4de42b8c48368bbc2dba87eb1cc957ca00046ac9277111a89ef4d3ac8d3cf",
+   "z": "(19.544-439.6j)"
+  }
+ }
+}

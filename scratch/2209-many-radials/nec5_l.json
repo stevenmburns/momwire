@@ -1,0 +1,95 @@
+{
+ "meta": {
+  "nec5_sha256": "2068ae67a7fb1225d6110dca20031412ad7ba2fe6de64919714d5bbd0a505575"
+ },
+ "rows": {
+  "L n=8 slope=1.8 segb=10 m=1": {
+   "sha": "b039a962acba3a50ccde4d366acfd5c10238c09365910672ef1d7fd7112ad9b1",
+   "z": "(64.535+37.257j)"
+  },
+  "L n=8 slope=5 segb=10 m=1": {
+   "sha": "d6c6a64ad645146bce5f4c5d27d32b586dade802093c595ce107ec8dabc03b4a",
+   "z": "(53.421+17.144j)"
+  },
+  "L n=8 slope=1.8 segb=20 m=1": {
+   "sha": "82319c12bc763807a50b91e5ae094e5ca38a6cf96f95d92fea79e8aab6c7c721",
+   "z": "(64.633+37.127j)"
+  },
+  "L n=8 slope=5 segb=20 m=1": {
+   "sha": "3a6137c7f36344fc0b8266f7e9e86d5f1e322ca358021668183d9ba40ca03bbc",
+   "z": "(53.417+17.204j)"
+  },
+  "L n=8 slope=1.8 segb=33 m=1": {
+   "sha": "11056de4e41f57578dffbc934525b4364c9f07447d22d18bbe734c79bda0f1ea",
+   "z": "(64.664+37.098j)"
+  },
+  "L n=8 slope=5 segb=33 m=1": {
+   "sha": "d40d3762997f053386391d8a781272032e19905c68cd5a83f4486094a02bbc02",
+   "z": "(53.413+17.228j)"
+  },
+  "L n=16 slope=1.8 segb=10 m=1": {
+   "sha": "153819423dcb9a76f12e52748a4767aaa3c6b6d76799ecd7bffa142c817a04b0",
+   "z": "(46.013+12.365j)"
+  },
+  "L n=16 slope=5 segb=10 m=1": {
+   "sha": "d284f3ac01893c534c0ea05ad96356742cae9df7de4b1c896a2734ede6009eff",
+   "z": "(45.938+2.461j)"
+  },
+  "L n=16 slope=1.8 segb=20 m=1": {
+   "sha": "f8e48a29aba9de39c751a9806c13371c70fb95929c62a604fa5f08b99726993c",
+   "z": "(46.07+12.348j)"
+  },
+  "L n=16 slope=5 segb=20 m=1": {
+   "sha": "6024ab969d1478970a19e1e192ac1c637da189ca556af98758d01f906cc641fb",
+   "z": "(45.932+2.49j)"
+  },
+  "L n=16 slope=1.8 segb=33 m=1": {
+   "sha": "721174fef6f8ff4c10ed32a38e82e5521d7dec40af172ccac8f62729736e6b27",
+   "z": "(46.086+12.346j)"
+  },
+  "L n=16 slope=5 segb=33 m=1": {
+   "sha": "ad7cd4eb64091b10f1d443ac34abc5d8189aa36560bde8249d9df565ba5f01b0",
+   "z": "(45.929+2.5013j)"
+  },
+  "L n=32 slope=1.8 segb=10 m=1": {
+   "sha": "fc2b5d202611a57d49719cf447b297af9b28cfcfef3eed98aaafc67d3865815e",
+   "z": "(38.685+1.1105j)"
+  },
+  "L n=32 slope=5 segb=10 m=1": {
+   "sha": "e9b8c754bd78b7100a9954782c7652bc3ab8ed27f8edaf0ef5057b376d3837be",
+   "z": "(42.696-3.8122j)"
+  },
+  "L n=32 slope=1.8 segb=20 m=1": {
+   "sha": "1f44608eb236ea93fed2aaa21a0f699c72b632a97e675adf4c2333d4127c2d28",
+   "z": "(38.71+1.1246j)"
+  },
+  "L n=32 slope=5 segb=20 m=1": {
+   "sha": "aac44fb36404d407b3d19c169d23644d77edc7ccc62946aa780da594e73ac98a",
+   "z": "(42.689-3.7966j)"
+  },
+  "L n=32 slope=1.8 segb=33 m=1": {
+   "sha": "239259e9f06301c0648d50b193bd38ff7327507a37f472e389e0300302920fbd",
+   "z": "(38.716+1.1303j)"
+  },
+  "L n=32 slope=5 segb=33 m=1": {
+   "sha": "2901a440d2b312b4b4b5979181078f857a6cd357cb768e2b49cff645f1c9807c",
+   "z": "(42.686-3.7906j)"
+  },
+  "L n=32 slope=1.8 segb=10 m=2": {
+   "sha": "ccb618a0fd94d7719ad25a15735e9d61b7827e58df7b0a2dee8f5b44bd13551e",
+   "z": "(38.845+1.6558j)"
+  },
+  "L n=32 slope=5 segb=10 m=2": {
+   "sha": "49f6f33f6f247b9f0892272e9df1c287ea31adb8ce79f7f55588275c32559af7",
+   "z": "(42.827-3.2925j)"
+  },
+  "L n=32 slope=1.8 segb=33 m=2": {
+   "sha": "33ca83ac381e13126634ef58449ca8708f5fd4dd87a7e617231b479a2865cbda",
+   "z": "(38.855+1.6663j)"
+  },
+  "L n=32 slope=5 segb=33 m=2": {
+   "sha": "8d6f5dfe8299e9661c07aedf3f799236a5bf3b5ff9b805f6c054229ae67a5907",
+   "z": "(42.821-3.2815j)"
+  }
+ }
+}

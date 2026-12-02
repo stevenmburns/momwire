@@ -1,0 +1,74 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-l/src/momwire/__init__.py",
+  "basis": "razor2p"
+ },
+ "rows": [
+  {
+   "name": "LC n=32 slope=1.8 segb=10 m=1",
+   "sha": "0f4b04171cdb16bb76d071efb318cef2fa8258280548fbf8c5e22c131cb1b561",
+   "z": "(38.172809273113636-422.29677501616595j)",
+   "why": null,
+   "clamped": false,
+   "secs": 3.133085250854492,
+   "z_zero": "(38.172809273113636-422.29677501616595j)",
+   "zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.044061817048128823
+   },
+   "z_noclamp": "(38.172809273113636-422.29677501616595j)",
+   "noclamp_why": null
+  },
+  {
+   "name": "LCfree n=32 slope=1.8 segb=10 m=1",
+   "sha": "f9f9568267b962370d3b13e8f7470a205f072e68a4eb3b5d6cecb74204c3a59b",
+   "z": "(19.534550417093588-439.6692136432029j)",
+   "why": null,
+   "clamped": false,
+   "secs": 0.03097367286682129,
+   "z_zero": "(19.534550417093588-439.6692136432029j)",
+   "zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "z_noclamp": "(19.534550417093588-439.6692136432029j)",
+   "noclamp_why": null
+  },
+  {
+   "name": "LC n=32 slope=1.8 segb=33 m=1",
+   "sha": "90c12638fe0202013eb852587b3571a890150d941f86c689a45900739a158455",
+   "z": "(38.20833075787571-422.272418478851j)",
+   "why": null,
+   "clamped": true,
+   "secs": 22.234424114227295,
+   "z_zero": "(38.20832594955905-422.2723625407315j)",
+   "zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 6624,
+    "min_theta_deg": 0.013583743837253942
+   },
+   "z_noclamp": "None",
+   "noclamp_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01358 deg among the pairs inside the cap, below"
+  },
+  {
+   "name": "LCfree n=32 slope=1.8 segb=33 m=1",
+   "sha": "87a4de42b8c48368bbc2dba87eb1cc957ca00046ac9277111a89ef4d3ac8d3cf",
+   "z": "(19.54335782356021-439.59621620815653j)",
+   "why": null,
+   "clamped": false,
+   "secs": 0.10420846939086914,
+   "z_zero": "(19.54335782356021-439.59621620815653j)",
+   "zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "z_noclamp": "(19.54335782356021-439.59621620815653j)",
+   "noclamp_why": null
+  }
+ ]
+}
