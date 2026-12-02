@@ -306,7 +306,7 @@ def test_the_banded_mixed_fill_takes_the_same_extended_kernel(monkeypatch):
 def test_a_deck_past_the_transmitted_domain_refuses_with_its_numbers():
     """`serve_plan`'s cost law, reached before any grid is filled.
 
-    2 km is 46.7 free-space wavelengths against the 2 the transmitted family
+    2 km is 46.7 free-space wavelengths against the 8 the transmitted family
     is tabulated to, and the refusal names both.
     """
     far = np.array([(2000.0, 0.0, -1.15), (2000.0, 0.0, -0.15)])

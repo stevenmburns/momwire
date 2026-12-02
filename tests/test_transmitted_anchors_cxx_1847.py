@@ -435,8 +435,11 @@ def test_the_cxx_blend_is_pythons_on_a_ladder(fresh):
         # above the exact grid's (0 at its 18.2 m), so the exact grid serves;
         # before momwire#2022 the lattice stopped at 18.2 m and served
         dict(r_max=15.0, zp=(0.05, 0.05)),
+        # past the 2 lambda_p edge the exact grid now serves (momwire#2214);
+        # the anchors keep the edge as their cap, where their blend was measured
+        dict(r_max=150.0),
     ],
-    ids=["r_cap", "r_min_floor", "outer_rows_floor"],
+    ids=["r_cap", "r_min_floor", "outer_rows_floor", "past_edge"],
 )
 def test_the_cxx_route_declines_where_python_does(fresh, case):
     r = _req(F0, **case)
