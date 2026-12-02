@@ -580,7 +580,8 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
                     ", below the h/a = 2 validity floor for a BARE conductor, which is mesh stability rather than "
                     "physics: the check moves 4 % at the floor itself. Raise the wire, or give it the jacket it "
                     "really has \xe2\x80\x94 an insulated conductor lying on soil is served down to h = b, and for "
-                    "No. 18 with a 0.4 mm wall that is h/a = 1.76, below this bare bound. See "
+                    "No. 18 with a 0.4 mm wall that is h/a = 1.76, below this bare bound; the razor2p and sg "
+                    "bases serve a wire this low (this floor is the B-spline bases' own, momwire#1687). See "
                     "stevenmburns/momwire#865");
             }
             if (b.start_status[w] == FREE && z_at[0]) b.start_status[w] = GROUND;

@@ -2907,7 +2907,9 @@ class BSplineSolver(
                             "the jacket it really has — an insulated conductor "
                             "lying on soil is served down to h = b, and for "
                             "No. 18 with a 0.4 mm wall that is h/a = 1.76, "
-                            "below this bare bound"
+                            "below this bare bound; the razor2p and sg bases "
+                            "serve a wire this low (this floor is the B-spline "
+                            "bases' own, momwire#1687)"
                         )
                     )
                     # momwire#926: say so when this vertex came from GRADING.
