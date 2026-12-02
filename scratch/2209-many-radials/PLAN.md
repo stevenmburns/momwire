@@ -513,3 +513,41 @@ m = 1, 2, 4 (fresh temp dir per deck, short name). Production at the change
 - bs2 within 2.5 % of NEC-5 at m = 1 and 1.5 % at m = 2; razor2p within
   0.2 % at both.
 - bs2's refine 1 → 2 step ≤ 1 % of |Z|.
+
+## Option B results, part 1 [Rocketlake 16-thread, gcc 13.3 / glibc 2.39]
+
+**B1, byte identity — HIT.** `bytes.py` at base caf11888 (src = e99dffb8)
+and at the change 212eb4da (the rule; 39900293 only adds the Python switch
+and tests), same box: 111 (deck, base) cases over the C / C2 / G / H (N ≤ 16,
+m = 1) / B2-rod decks on bs2, razor2p and sg. **51 served at the base, 0
+moved** (repr equality, i.e. bit-identical Z); 60 refused at the base and
+served at the change (bs2 and sg on every grazing radial field; razor2p
+served all of them at both); 0 refused at both. Records `bytes_base.*`,
+`bytes_chg.*`, `bytes_diff.log`.
+
+Option B is not P4: on the G1 rung N = 4, 2°, m = 1, B (raised orders
+halved first) gives bs2 58.947 + 17.933j against P4's 59.613 + 20.254j
+(no halving); NEC-5 reads 59.273 + 18.949j, razor2p 59.255 + 18.902j, so B
+is the nearer (1.7 % vs 2.2 %).
+
+**Targeted files on the change** (test_grazing_clamp_crossing_2209,
+test_crossing_serve_524, test_razor_multi_node_1149, test_grazing_past_cap_
+1187, test_buried_serve_553, the two C++ parity pins; `-m ""`): 173 passed,
+4 xfailed. Before the switch, 13 failed there: every one a pin of the floor
+REFUSING a crossing deck (U9's two-node 12 m deck, #1187's inside-the-cap
+pair and the Beverage cap control, razor's pre-flight sentence at 128/64/48
+m, razor's parity claim). They now ask the floor with
+`_below_interface.GRAZING_CLAMP` off and still read the refusal.
+
+**Pins moved back by hand** (`moveback_b.log`): `GRAZING_CLAMP = False` →
+4 of the G1 pins fail (bs2 and sg served-at-the-floor, the rule's
+crossing-only test, razor's clamp); bs2's C++ backoff line reverted (refuse
+at the base order again) → `test_the_grazing_clamped_crossing_decks_print_
+as_python` fails. Sources restored.
+
+**razor2p.** No field in my invented families (N up to 32, slopes 0.3–5°,
+r_cross 3–10 m, 2–12 segments per leg) reaches razor2p's own floor: its plan
+reads its remainder pairs (testing-path points) deeper than bs2's nodes. So
+the coordinator's 0.0133° case is not reproduced here; razor's rule (Python
+and C++) is in, its Python plan is pinned with the floor raised for the
+test, and its C++ copy has no deck-level pin.

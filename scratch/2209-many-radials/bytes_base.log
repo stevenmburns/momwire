@@ -1,0 +1,111 @@
+C n=8 m=1                    bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00787
+C n=8 m=1                    razor2p  (44.472964072310205-27.556665958706557j)
+C n=8 m=1                    sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00463
+C2 n=8 m=1                   bs2      (44.145017006843005-25.899910904632936j)
+C2 n=8 m=1                   razor2p  (43.796998829332026-26.886968817879556j)
+C2 n=8 m=1                   sg       (44.010101760003245-26.469068062668153j)
+C2 n=8 m=2                   bs2      (44.03799928842689-26.07115149114258j)
+C2 n=8 m=2                   razor2p  (43.824154754328305-26.6709832667069j)
+C2 n=8 m=2                   sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625
+C n=16 m=1                   bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00787
+C n=16 m=1                   razor2p  (38.9291207323334-39.47429606387605j)
+C n=16 m=1                   sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00463
+C2 n=16 m=1                  bs2      (38.99245044075009-38.351555974012236j)
+C2 n=16 m=1                  razor2p  (38.69649413792199-39.05561203916065j)
+C2 n=16 m=1                  sg       (38.94927371754601-38.698010333639836j)
+C2 n=16 m=2                  bs2      (38.90753804860442-38.37776239072548j)
+C2 n=16 m=2                  razor2p  (38.71162830697969-38.81678715726693j)
+C2 n=16 m=2                  sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.01625
+G n=4 slope=1 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00799
+G n=4 slope=1 m=1            razor2p  (83.04580180169357+32.88414898563002j)
+G n=4 slope=1 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00471
+G n=4 slope=2 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00802
+G n=4 slope=2 m=1            razor2p  (59.25521535541616+18.90179053398441j)
+G n=4 slope=2 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+G n=4 slope=3 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00803
+G n=4 slope=3 m=1            razor2p  (61.68869407920752+3.1257367685971165j)
+G n=4 slope=3 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+G n=4 slope=5 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00804
+G n=4 slope=5 m=1            razor2p  (68.40059965892675-14.431281073767746j)
+G n=4 slope=5 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+G n=8 slope=1 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00799
+G n=8 slope=1 m=1            razor2p  (55.63191450163677+4.360382308782865j)
+G n=8 slope=1 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00471
+G n=8 slope=2 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00802
+G n=8 slope=2 m=1            razor2p  (47.52233167439017-6.992111959858026j)
+G n=8 slope=2 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+G n=8 slope=3 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00803
+G n=8 slope=3 m=1            razor2p  (50.15696033288586-14.40041434152246j)
+G n=8 slope=3 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+G n=8 slope=5 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00804
+G n=8 slope=5 m=1            razor2p  (54.47820935670863-22.62198143303359j)
+G n=8 slope=5 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+G n=16 slope=1 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00799
+G n=16 slope=1 m=1           razor2p  (43.383485606333956-10.053497943497096j)
+G n=16 slope=1 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00471
+G n=16 slope=2 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00802
+G n=16 slope=2 m=1           razor2p  (42.64924391627499-18.231858236529785j)
+G n=16 slope=2 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+G n=16 slope=3 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00803
+G n=16 slope=3 m=1           razor2p  (45.117987987137646-21.889950745114227j)
+G n=16 slope=3 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+G n=16 slope=5 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00804
+G n=16 slope=5 m=1           razor2p  (48.16538632614784-25.84146471426504j)
+G n=16 slope=5 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+H n=4 slope=1 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00799
+H n=4 slope=1 m=1            razor2p  (85.445691732148+28.05215781885137j)
+H n=4 slope=1 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00471
+H n=4 slope=1.5 m=1          bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00801
+H n=4 slope=1.5 m=1          razor2p  (64.63833574465897+30.478131265014564j)
+H n=4 slope=1.5 m=1          sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+H n=4 slope=1.8 m=1          bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00802
+H n=4 slope=1.8 m=1          razor2p  (59.764766523634655+22.38949843009903j)
+H n=4 slope=1.8 m=1          sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+H n=4 slope=3 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00803
+H n=4 slope=3 m=1            razor2p  (61.2686836183178+2.4791561610051174j)
+H n=4 slope=3 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+H n=4 slope=5 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00804
+H n=4 slope=5 m=1            razor2p  (69.23324323427524-13.471106607736363j)
+H n=4 slope=5 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+H n=8 slope=1 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00799
+H n=8 slope=1 m=1            razor2p  (55.69320564633189+1.3953634837032596j)
+H n=8 slope=1 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00471
+H n=8 slope=1.5 m=1          bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00801
+H n=8 slope=1.5 m=1          razor2p  (47.29840922903081-1.949199248177393j)
+H n=8 slope=1.5 m=1          sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+H n=8 slope=1.8 m=1          bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00802
+H n=8 slope=1.8 m=1          razor2p  (46.44790276095269-6.05486016937135j)
+H n=8 slope=1.8 m=1          sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+H n=8 slope=3 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00803
+H n=8 slope=3 m=1            razor2p  (49.68844211312252-15.003070925486107j)
+H n=8 slope=3 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+H n=8 slope=5 m=1            bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00804
+H n=8 slope=5 m=1            razor2p  (55.250503575840476-21.748930572274965j)
+H n=8 slope=5 m=1            sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+H n=16 slope=1 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00799
+H n=16 slope=1 m=1           razor2p  (42.423692305845414-12.452834553071312j)
+H n=16 slope=1 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00471
+H n=16 slope=1.5 m=1         bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00801
+H n=16 slope=1.5 m=1         razor2p  (40.48625167692671-16.366046436811185j)
+H n=16 slope=1.5 m=1         sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+H n=16 slope=1.8 m=1         bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00802
+H n=16 slope=1.8 m=1         razor2p  (41.062404118192084-18.472538736334275j)
+H n=16 slope=1.8 m=1         sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00472
+H n=16 slope=3 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00803
+H n=16 slope=3 m=1           razor2p  (44.638453080427475-22.478130683312358j)
+H n=16 slope=3 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+H n=16 slope=5 m=1           bs2      REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00804
+H n=16 slope=5 m=1           razor2p  (48.90111572054896-25.000973489413447j)
+H n=16 slope=5 m=1           sg       REFUSED ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.00473
+R n=1 soil=poor far=16th m=1 bs2      (397.61033113208254-729.3479842010487j)
+R n=1 soil=poor far=16th m=1 razor2p  (396.1496461276287-737.1185257727908j)
+R n=1 soil=poor far=16th m=1 sg       (394.9976947135789-727.4462946735213j)
+R n=2 soil=poor far=16th m=1 bs2      (395.4570033016268-731.6995993532788j)
+R n=2 soil=poor far=16th m=1 razor2p  (394.04789135517524-739.3802140137743j)
+R n=2 soil=poor far=16th m=1 sg       (392.85159970545385-729.7751329494397j)
+R n=4 soil=poor far=16th m=1 bs2      (389.95274629303094-735.372541860535j)
+R n=4 soil=poor far=16th m=1 razor2p  (388.6872424895662-742.9081828499936j)
+R n=4 soil=poor far=16th m=1 sg       (387.37362294525883-733.4062537823613j)
+R n=8 soil=poor far=16th m=1 bs2      (378.02891209222895-735.5078703838323j)
+R n=8 soil=poor far=16th m=1 razor2p  (377.08018760991104-742.9738673231975j)
+R n=8 soil=poor far=16th m=1 sg       (375.53014616617435-733.5058171260794j)
