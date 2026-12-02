@@ -124,6 +124,57 @@ def h_deck(n, slope_deg, refine=1):
     )
 
 
+L_NS = (8, 16, 32)
+L_SEGB = (10, 20, 33)
+L_SLOPES = (1.8, 5.0)
+
+
+def l_deck(n, slope_deg, seg_below, refine=1):
+    """Amendment 6's look-alike (invented): a 0.28 m feed wire (5.5 mm) on a
+    hub, a 9.8 m radiator (24 mm) on it, `n` 0.83 mm radials crossing the
+    surface at 4.77 m with BOTH legs at `slope_deg` (hub at 4.77 tan(slope)),
+    buried on to 0.15 m deep, 11 segments on the above leg and `seg_below`
+    on the buried one; soil 13 / 0.005, 7 MHz, source on the feed wire's
+    middle knot."""
+    import math
+
+    r = 4.77
+    t = math.tan(math.radians(slope_deg))
+    return decks.radial_field(
+        n,
+        hub_h=r * t,
+        r_cross=r,
+        r_tip=r + 0.15 / t,
+        depth=0.15,
+        a_mast=0.0055,
+        h_mast=0.28,
+        seg_mast=2,
+        a_top=0.024,
+        h_top=9.8,
+        seg_top=40,
+        a_above=0.00083,
+        a_below=0.00083,
+        seg_above=11,
+        seg_below=seg_below,
+        soil="A",
+        freq=7.0,
+        refine=refine,
+        label=f"L slope {slope_deg:g} segb {seg_below}",
+    )
+
+
+def l_names():
+    out = {}
+    for n in L_NS:
+        for sb in L_SEGB:
+            for sl in L_SLOPES:
+                out[f"L n={n} slope={sl:g} segb={sb} m=1"] = (n, sl, sb, 1)
+    for sb in (10, 33):
+        for sl in L_SLOPES:
+            out[f"L n=32 slope={sl:g} segb={sb} m=2"] = (32, sl, sb, 2)
+    return out
+
+
 def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -145,6 +196,8 @@ def all_decks():
                 out[f"R n={n} soil={soil} far=control m={m}"] = r_deck(n, soil, A_N, m)
                 for key, a in R_FAR.items():
                     out[f"R n={n} soil={soil} far={key} m={m}"] = r_deck(n, soil, a, m)
+    for name, a in l_names().items():
+        out[name] = l_deck(*a)
     for n in H_NS:
         for sl in H_SLOPES:
             for m in H_REFINE:
