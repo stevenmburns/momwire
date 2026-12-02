@@ -379,6 +379,10 @@ std::string grazing_refusal(const Front &s, const std::vector<double> &plan_skip
         th_min = best;
         depth = best_hh;
     }
+    // momwire#2209 G1: a crossing deck (`plan_skip` names its nodes) serves a
+    // pair under the floor but above the plane AT the floor, so an angle at
+    // the floor reads the same table either side of it and no tie declines
+    if (!plan_skip.empty() && th_min > 0.0) return "";
     if (std::fabs(th_min - floor) <= 1e-12 * floor || near <= 1e-12 * floor)
         throw std::runtime_error("grazing-edge");
     if (!(th_min < floor)) return "";

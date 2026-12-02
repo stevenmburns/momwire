@@ -1240,7 +1240,11 @@ double serve_plan_below(const Front &fr, const std::vector<ll> *segs = nullptr, 
     if (th_min < floor) {
         // past the cap Python asks the floor of the pairs inside it only
         if (r1_max > r1_cap) decline("a grazing below/below pair past the cap (the capped walk is not copied)");
-        decline("a below/below pair under the grazing floor (the refusal's wording is not copied)");
+        // a crossing deck serves its sub-floor pairs AT the floor
+        // (`grazing_clamp_rule`, momwire#2209 G1): the remainder kernel reads
+        // theta clamped into the table
+        if (!(fr.crossing && th_min > 0.0))
+            decline("a below/below pair under the grazing floor (the refusal's wording is not copied)");
     }
     return r1_max;
 }

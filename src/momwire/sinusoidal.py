@@ -6060,9 +6060,20 @@ class SinusoidalSolver(
             prepared["grid"],
         )
 
+        clamp = bool(getattr(self, "_grazing_clamped", False))
+
         def proj(obs_c, obs_t):
             return _sommerfeld_below.remainder_field_proj_below(
-                obs_c, obs_t, srcf, t_src, gz, k_p, k_m, grid, self._cancel_flag
+                obs_c,
+                obs_t,
+                srcf,
+                t_src,
+                gz,
+                k_p,
+                k_m,
+                grid,
+                self._cancel_flag,
+                clamp_grazing=clamp,
             )
 
         return self._replay_remainder(
@@ -6445,8 +6456,13 @@ class SinusoidalSolver(
             medium.k_m,
             crossing=crossing,
             pair_extents=_bspline._pair_extents_below,
+            # momwire#2209 G1: a crossing deck's sub-floor below/below pairs
+            # at the floor (`_below_interface.grazing_clamp_rule`); sg has no
+            # raised orders to halve first. The fill's projections read it.
+            clamp_grazing=bool(crossing),
         )
         plan["q_buried_field"] = q
+        self._grazing_clamped = bool(plan.get("grazing_clamped", False))
         return plan
 
     def _transmitted_tensor(

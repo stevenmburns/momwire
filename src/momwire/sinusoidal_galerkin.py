@@ -5188,9 +5188,11 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         k_p, k_m = medium.k_p, medium.k_m
         flag = self._cancel_flag
 
+        clamp = bool(getattr(self, "_grazing_clamped", False))
+
         def proj(o, to, s_, ts):
             return _sommerfeld_below.remainder_field_proj_below(
-                o, to, s_, ts, gz, k_p, k_m, grid, flag
+                o, to, s_, ts, gz, k_p, k_m, grid, flag, clamp_grazing=clamp
             )
 
         starts, jbasis, coef, _dcoef = _sinusoidal_mp.basis_csr(seg_view, k_m)

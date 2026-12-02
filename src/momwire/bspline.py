@@ -9147,7 +9147,9 @@ class BSplineSolver(
         # where the wire is on both axes (momwire#1029).
         _schedule.walk(edges, _fix_edge, checkpoint=self._checkpoint, keep=_fixed)
 
-    def _buried_serve_plan(self, geom, a_idx, obs_a, obs_b, k_p, k_m, crossing=False):
+    def _buried_serve_plan(
+        self, geom, a_idx, obs_a, obs_b, k_p, k_m, crossing=False, clamp_grazing=False
+    ):
         """Grid extents for the three field-form blocks, or a named refusal —
         `_below_interface.serve_plan` over this fill's quadrature nodes, with
         `_pair_extents_below` (this module's accelerated kernel, looked up at
@@ -9163,6 +9165,7 @@ class BSplineSolver(
             k_m,
             crossing=crossing,
             pair_extents=_pair_extents_below,
+            clamp_grazing=clamp_grazing,
         )
 
     def buried_serve_refusal(self):
