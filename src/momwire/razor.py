@@ -5646,7 +5646,17 @@ class RazorSolver(
             th_eval, depth_eval = self._below_remainder_th_min(geom, r1_cap=r1_cap)
             if th_eval < th_min:
                 th_min, depth = th_eval, depth_eval
-        if th_min < floor:
+        # momwire#2209 G1: on a crossing deck (`plan_skip` names its nodes) a
+        # pair under the floor but above the plane is served AT the floor
+        # (`_below_interface.grazing_clamp_rule`; razor has no raised orders
+        # to halve first), and the fill's projection is told so. A point in
+        # or above the plane (th_min <= 0) still refuses.
+        self._grazing_clamped = bool(
+            plan_skip is not None
+            and np.asarray(plan_skip).size > 0
+            and 0.0 < th_min < floor
+        )
+        if th_min < floor and not self._grazing_clamped:
             return _bspline._BURIED_GRAZING_REFUSAL.format(
                 th=math.degrees(th_min),
                 floor=_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG,

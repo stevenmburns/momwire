@@ -5391,8 +5391,14 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
         }
         if (!graze) break;
         // `plan_buried` with no raised pairs left to halve: the plan's own
-        // grazing refusal, in Python's words (census 11-17)
-        if (bbI.empty()) refuse_below_grazing(th_min, d_b);
+        // grazing refusal, in Python's words (census 11-17) -- except on a
+        // crossing deck, which serves its sub-floor pairs AT the floor
+        // (`grazing_clamp_rule`, momwire#2209 G1); the projection kernel
+        // already reads theta clamped into the table
+        if (bbI.empty()) {
+            if (crossing && th_min > 0.0) break;
+            refuse_below_grazing(th_min, d_b);
+        }
         std::vector<int64_t> hI, hJ, hQ;
         for (size_t t = 0; t < bbI.size(); t++)
             if (bbQ[t] / 2 > q_bb) {

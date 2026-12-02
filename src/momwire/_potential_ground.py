@@ -780,7 +780,16 @@ class RemainderBelow(Remainder):
             if first is not None:
                 o_p, o_t = o_p[first], o_t[first]
             proj = _sommerfeld_below.remainder_field_proj_below(
-                o_p, o_t, src, t_src, gz, k_p, k_m, grid, solver._cancel_flag
+                o_p,
+                o_t,
+                src,
+                t_src,
+                gz,
+                k_p,
+                k_m,
+                grid,
+                solver._cancel_flag,
+                clamp_grazing=bool(getattr(solver, "_grazing_clamped", False)),
             )
             mom = _moments(proj)
             if distinct:

@@ -2995,19 +2995,37 @@ def _capped_extremes(obs, src, d_obs, d_src, r1_cap):
 
 
 def remainder_field_proj_below(
-    obs, t_obs, src, t_src, ground_z, k_p, k_m, grid, cancel_flag=0
+    obs,
+    t_obs,
+    src,
+    t_src,
+    ground_z,
+    k_p,
+    k_m,
+    grid,
+    cancel_flag=0,
+    *,
+    clamp_grazing=False,
 ):
     """`_remainder_field_proj_below` with the solve's `cancel_flag` ambient,
     so a band region this query fills lazily polls it (momwire#1348). A region
     aborted mid-fill stays unfilled: `_fill_region` marks it only after its
-    values exist."""
+    values exist.
+
+    `clamp_grazing` (momwire#2209 G1) reads a pair under the grazing floor at
+    the floor's angle (its own R1 and divide-out) instead of refusing — the
+    C++ kernel's read, which clamps theta into the table. Only a fill whose
+    plan took the floor clamp passes it (`_below_interface.grazing_clamp_
+    rule`); every other caller keeps the refusal."""
     with _cancel.scope_flag(cancel_flag):
         return _remainder_field_proj_below(
-            obs, t_obs, src, t_src, ground_z, k_p, k_m, grid
+            obs, t_obs, src, t_src, ground_z, k_p, k_m, grid, clamp_grazing
         )
 
 
-def _remainder_field_proj_below(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid):
+def _remainder_field_proj_below(
+    obs, t_obs, src, t_src, ground_z, k_p, k_m, grid, clamp_grazing=False
+):
     """Projected below/below remainder table t_m · F(r_m, r_n) · t_n.
 
     The eqs 143–147 azimuth combination, unchanged: the surfaces already
@@ -3179,6 +3197,8 @@ def _remainder_field_proj_below(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid
             # Clamped to the cap, not to r1_max: past the cap is served (as
             # zero, below), while a grid sized short of the cap still refuses.
             q_r1 = min(mx_r1, grid.r1_cap)
+            if clamp_grazing:
+                mn_th, mx_th = max(mn_th, grid.th_min), max(mx_th, grid.th_min)
             grid._refuse_out_of_domain(np.array([q_r1, q_r1]), np.array([mn_th, mx_th]))
             fill = kernel_fill = (q_r1, mn_th, mx_th)
             past_cap = mx_r1 > grid.r1_cap
@@ -3195,6 +3215,12 @@ def _remainder_field_proj_below(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid
                 if fill is None:
                     _SERVED_FILL_ROUTES["zero"] += 1
                     return np.zeros_like(out)
+                if clamp_grazing:
+                    fill = (
+                        fill[0],
+                        max(fill[1], grid.th_min),
+                        max(fill[2], grid.th_min),
+                    )
             if lazy:
                 grid._ensure_for(*fill, lazy=True)
                 if past_cap:
@@ -3242,12 +3268,17 @@ def _remainder_field_proj_below(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid
     rho = np.hypot(dx, dy)
     hh = d_obs[:, None] + d_src[None, :]
     r1 = np.sqrt(rho * rho + hh * hh)
+    th_floor = float(getattr(grid, "th_min", 0.0)) if clamp_grazing else -np.inf
+
+    def theta_of(h, r):
+        return np.maximum(np.arctan2(h, r), th_floor)
+
     # A duck-typed surface source has no cap: it serves every R1 itself.
     r1_cap = getattr(grid, "r1_cap", None)
     past = None
     if r1_cap is not None and r1.size and float(np.max(r1)) > r1_cap:
         past = r1 > r1_cap
-        th_q = np.arctan2(hh, rho)
+        th_q = theta_of(hh, rho)
         if np.any(th_q[past] < grid.th_min):
             # momwire#1187: a pair past the cap under the grazing floor. Its
             # served value is zero, so it must neither refuse nor reach a band
@@ -3280,7 +3311,7 @@ def _remainder_field_proj_below(obs, t_obs, src, t_src, ground_z, k_p, k_m, grid
                 np.where(past, r1.flat[j], r1), np.where(past, th_q.flat[j], th_q)
             )
     else:
-        surf = grid.eval(r1, np.arctan2(hh, rho))
+        surf = grid.eval(r1, theta_of(hh, rho))
     g = divide_out_below(k_p, k_m, rho, hh)
 
     tiny = 1e-12 * grid.r1_max

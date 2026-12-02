@@ -1018,7 +1018,18 @@ def plan_r1_cap(r1_cap):
 
 
 def serve_plan(
-    ground_z, seg_l, seg_r, a_idx, obs_a, obs_b, k_p, k_m, *, crossing, pair_extents
+    ground_z,
+    seg_l,
+    seg_r,
+    a_idx,
+    obs_a,
+    obs_b,
+    k_p,
+    k_m,
+    *,
+    crossing,
+    pair_extents,
+    clamp_grazing=False,
 ):
     """Grid extents for the three field-form blocks, or a named refusal.
 
@@ -1048,6 +1059,11 @@ def serve_plan(
     fractions of a millimetre below the plane, which is exactly the grazing
     geometry the grid can't pay for and the designed evaluator doesn't care
     about).
+
+    `clamp_grazing=True` serves a below/below pair under the grazing floor
+    (but above the plane) at the floor's angle instead of refusing, and sets
+    `plan["grazing_clamped"]`. Only a crossing deck with nothing left to
+    halve asks for it (`plan_buried`, `grazing_clamp_rule`).
 
     `pair_extents(x, y, d_b, *, r1_cap, floor) -> (r1_max, th_min)` is the
     caller's — bspline's `_pair_extents_below`, an accelerated kernel with a
@@ -1092,7 +1108,12 @@ def serve_plan(
     # cannot reach the answer, and asking the floor of it refused a Beverage's
     # two ground rods ~246 m (10 lambda_m) apart. `r1_max` still reads every
     # pair; the grid clamps it to the cap.
-    if th_min < floor:
+    if th_min < floor and clamp_grazing and th_min > 0.0:
+        # momwire#2209 G1: a crossing deck's sub-floor pairs are served AT the
+        # floor (`grazing_clamp_rule`); the plan records that it did so, and
+        # the projection clamps only for a plan that says so.
+        plan["grazing_clamped"] = True
+    elif th_min < floor:
         raise ValueError(
             BURIED_GRAZING_REFUSAL.format(
                 th=math.degrees(th_min),
@@ -1375,11 +1396,17 @@ def plan_buried(
     # served. They are raised only as far as the grid serves: each refusal of
     # the floor halves every listed order, and a list that halves away to the
     # base is the base fill exactly -- the deck serves, or refuses, as before.
+    #
+    # Only when nothing is left to halve does a CROSSING deck take the floor
+    # clamp (momwire#2209 G1, `grazing_clamp_rule`): every deck served before
+    # it is served by the same sequence and keeps its bytes.
+    clamp = False
     while True:
         pb = plan_b
         if bb_pairs is not None:
             pb = np.vstack([plan_b, _raised_nodes(geom, b_idx, bb_pairs)])
         try:
+            kw = {"clamp_grazing": True} if clamp else {}
             plan = serve_plan_fn(
                 geom,
                 a_idx,
@@ -1388,11 +1415,17 @@ def plan_buried(
                 k_p,
                 k_m,
                 crossing=crossing_plan,
+                **kw,
             )
             break
         except ValueError as exc:
-            if bb_pairs is None or not _is_grazing_refusal(exc):
+            if not _is_grazing_refusal(exc):
                 raise
+            if bb_pairs is None:
+                if clamp or not grazing_clamp_rule(crossing_plan, exc):
+                    raise
+                clamp = True
+                continue
             bb_pairs = _halved(bb_pairs, q_base)
     return BuriedPlan(
         below,
@@ -1423,6 +1456,24 @@ def plan_buried(
         obs_bb,
         t_bb,
         W_bb,
+    )
+
+
+def grazing_clamp_rule(crossing, exc):
+    """Whether a below/below grazing refusal `exc` is served at the floor
+    instead (momwire#2209 G1): on a CROSSING deck only, and only the
+    below/below floor (the cross-medium one never reaches a crossing deck).
+
+    Owner decision (option B): the raised #1672 orders halve first, as they
+    always have, and the clamp is asked only of the base order, so every deck
+    served before keeps its bytes. Measured on elevated radial fields of
+    4-32 radials with legs at 1-5 deg either side of the interface
+    (`scratch/2209-many-radials/`, PLAN.md G1/B): the pairs under the floor
+    carry ~1e-3 ohm of Z, and a buried leg leaving a crossing node at any
+    slope puts quadrature nodes a fraction of a millimetre deep, so pairs
+    between legs of two DIFFERENT nodes graze."""
+    return bool(crossing) and str(exc).startswith(
+        BURIED_GRAZING_REFUSAL.split("{", 1)[0]
     )
 
 
@@ -2046,9 +2097,11 @@ def compute_Z_operator_buried(
         lazy=True,
     )
 
+    clamp = bool(plan.get("grazing_clamped", False))
+
     def proj_bb(o, to, s, ts):
         return _sommerfeld_below.remainder_field_proj_below(
-            o, to, s, ts, gz, k_p, k_m, grid_below, cancel_flag
+            o, to, s, ts, gz, k_p, k_m, grid_below, cancel_flag, clamp_grazing=clamp
         )
 
     o_b, ot_b, oW_b = _narrow(b_idx, obs_b_idx, obs_bb, t_bb, W_bb)
