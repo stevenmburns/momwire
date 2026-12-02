@@ -1,0 +1,3 @@
+{'momwire_file': '/home/smburns/antennas/mw2209-b-chg/src/momwire/__init__.py', 'production': True}
+n=32  slope=1   m=2 | bs2_plain 36.666-19.447j  (994s) | bs2_zero 36.665-19.447j {'plan_clamps': 0, 'domain_clips': 0, 'zeroed_pairs': 208, 'min_theta_deg': 0.013274213289116961} (903s) | razor2p_plain 36.782-19.327j  (9s) | razor2p_zero 36.782-19.327j {'plan_clamps': 0, 'domain_clips': 0, 'zeroed_pairs': 0, 'min_theta_deg': 0.0290006906060765} (9s)
+exit 143
