@@ -2678,11 +2678,11 @@ def test_razors_grazing_clamped_crossing_deck_prints_as_python(
     text = deck.read_bytes().decode("latin-1")
     with _one_thread():
         ref = pc.python_printout(text)
-    assert "grazing floor" not in ref, ref[-400:]
+    assert b"grazing floor" not in ref, ref[-400:]
     assert ans["printout"] == ref, pc.first_difference(ref, ans["printout"])
     monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
     with _one_thread():
-        assert "grazing floor" in pc.python_printout(text)
+        assert b"grazing floor" in pc.python_printout(text)
 
 
 def test_an_exactly_symmetric_kcl_system_takes_scipys_symmetric_solver(
