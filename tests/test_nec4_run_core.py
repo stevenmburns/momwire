@@ -45,9 +45,10 @@ masked, by exact pattern and with the same count on both sides, over:
   port load; the refusals in Python's words (a buried wire over GN 1, and
   the crossing scope: two radii, a hub, an oblique node, two nodes, two
   nodes too close);
-- the near-field refusals in Python's words over a finite ground: a point
-  on a wire's ground contact or in the soil, a field of a deck with a buried
-  wire;
+- the near-field refusal in Python's words over a finite ground: a point
+  on a wire's ground contact; a point in the soil and a field of a deck with
+  a buried wire DECLINE, since Python reads them through the buried
+  composition this copy does not carry (momwire#1659);
 - wires on both sides with no crossing (momwire#1718 S12): the stitched
   basis and the two transmitted pair classes;
 - a crossing node (momwire#1607 B6b): a rise over a rod with PQ and RP, a
@@ -676,13 +677,13 @@ CASES = [
         "printed",
     ),
     (
-        "buried_near_field_refuses",
+        "buried_near_field_declines",
         deck(
             BURIED_DIPOLE,
             "GN 2 0 0 0 13 .005\n" + BFR + "EX 0 1 11 0 1\nNE 0 1 1 1 0 0 1 0 0 0\n",
             "GE -1",
         ),
-        "refused",
+        "declined",
     ),
     (
         # a rise of nine chained pieces (one polyline of ten anchors: the
@@ -792,12 +793,12 @@ CASES = [
         "refused",
     ),
     (
-        "ne_in_the_soil_refuses",
+        "ne_in_the_soil_declines",
         deck(
             "GW 1 11 0 0 .3 0 0 .8 .001\n",
             "GN 2 0 0 0 13 .005\n" + FR + "EX 0 1 6 0 1\nNE 0 1 1 2 .2 0 -.1 0 0 .2\n",
         ),
-        "refused",
+        "declined",
     ),
     (
         "helix",

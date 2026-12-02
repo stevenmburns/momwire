@@ -33,14 +33,15 @@
 //
 // A wire below the ground plane is the engine's question (the sinusoidal
 // front serves a wholly-buried deck, momwire#1607 B6a); a near field over
-// a finite ground of a deck with a buried wire, at a point in the soil or at
-// a wire's ground contact is refused in the reference's own words
-// (`_refuse_finite_ground_near_field`).
+// a finite ground at a wire's ground contact is refused in the reference's
+// own words (`_refuse_finite_ground_near_field`).
 //
 // DECLINED (`Declined`), never misprinted: an insulated wire, two sources on
-// one segment of a phased drive, and any run Python would answer with a
+// one segment of a phased drive, any run Python would answer with a
 // refusal this copy does not word (a singular drive block, a current source
-// on a port that takes no current).
+// on a port that takes no current), and a near field over a finite ground
+// of a deck with a buried wire or at a point in the soil, which Python reads
+// through the buried composition this copy does not carry (momwire#1659).
 #pragma once
 
 #include "_nec4_printout_core.h"
