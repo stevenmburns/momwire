@@ -240,10 +240,17 @@ def grounded_junctions(polylines, ground_z, groups):
 
 
 # The closest two crossing nodes the crossing serve completes, in metres: the
-# smallest separation its two-node ε̃ = 1 collapse was gated at (antennaknobs
-# plan U9 (b), PB4 — the Z matrix within 2.0e-4 Ω of the free-space two-wire
-# truth at 1 m, as at 12 m). Closer nodes are refused by name.
-MIN_CROSSING_NODE_SEPARATION_M = 1.0
+# smallest separation gated on both kinds of evidence (momwire#2209,
+# `scratch/2209-many-radials/`). The two-node ε̃ = 1 collapse (antennaknobs
+# plan U9 (b), PB4) holds bs2's 2x2 Z at its one-node class floor against the
+# free-space two-wire truth — 2.024e-4 Ω at 8 m, 2.031e-4 at 1 m, 2.057e-4 at
+# 0.25 m, while Z12 moves 200 Ω — and sg's the same at its level; razor2p's
+# collapse is structural (its node term is zero at ε̃ = 1), so on soil A the
+# reference-free gates carry it: razor2p's 2-port non-reciprocity falls ≥ 3.7x
+# per doubling and the bs2-vs-razor2p gap ≤ 0.56x, at 1, 0.5, 0.35 and 0.25 m.
+# The collapse alone holds to 0.10 m; the soil gates were not run below 0.25 m,
+# so closer nodes are refused by name.
+MIN_CROSSING_NODE_SEPARATION_M = 0.25
 
 
 def crossing_junction_port_refusal(j_idx):
@@ -299,8 +306,10 @@ def crossing_junctions(
       by-parts end terms were always evaluated at every end-to-node distance;
       the corner is a point-charge pair term, and each end pair now reads V at
       its own separation √(ρ² + a²), so a second node is a second V rather
-      than a new term. Closer nodes are refused by name, and so is a
-      TWO-RADIUS deck with more than one node: the two were measured alone.
+      than a new term. Closer nodes are refused by name. A TWO-RADIUS deck
+      with several nodes is served when every node's above member has one
+      radius (momwire#2209, `crossing_above_member`); nodes whose above
+      members disagree are refused by name.
       Before this a second node was refused outright (momwire#1054), and
       before THAT a two-vertical deck passed the serve plan and died on the
       corner's assert (antennaknobs#1464);
@@ -376,7 +385,8 @@ def crossing_junctions(
                 "the crossing serve completes several crossing nodes per deck "
                 f"from {MIN_CROSSING_NODE_SEPARATION_M:g} m apart, the closest "
                 "separation its two-node collapse was gated at (antennaknobs "
-                "plan U9), and closer crossing nodes have no measured completion"
+                "plan U9, momwire#2209), and closer crossing nodes have no measured "
+                "completion"
             )
     for j_idx in crossing:
         n_above = sum(1 for w, _e in groups[j_idx] if media[w] == _medium_spec.ABOVE)
@@ -423,39 +433,49 @@ def crossing_junctions(
                 "ONE wire radius, and a mixed-radius convention is not "
                 "pinned (momwire#524 phase 2)"
             )
+        above = crossing_above_member(crossing, groups, media, radii)
+        if above is None and len(crossing) > 1:
+            raise NotImplementedError(
+                f"a TWO-RADIUS crossing deck with {len(crossing)} crossing "
+                "junctions whose above members differ in radius: the node's "
+                "above radius a_above is one value per deck, measured with "
+                "several crossing nodes only when every node's above member "
+                "has one radius (momwire#2209); crossing nodes whose above "
+                "members disagree have no measured completion"
+            )
         crossing_side_radii(
             media,
             radii,
-            crossing_above_member(crossing, groups, media),
+            above,
             crossing_below_member(crossing, groups, media),
         )
-        if len(crossing) > 1:
-            raise NotImplementedError(
-                f"a TWO-RADIUS crossing deck with {len(crossing)} crossing "
-                "junctions: the two-radius node (antennaknobs plan U5) and more "
-                "than one crossing node (plan U9) were each measured alone, and "
-                "a two-radius deck with several nodes has no measured completion"
-            )
     return tuple(crossing)
 
 
-def crossing_above_member(crossing, groups, media):
-    """The single ABOVE wire standing at the deck's crossing node — the owner
-    of `a_above` (momwire#1140), or None when the deck does not have exactly
-    one crossing node.
+def crossing_above_member(crossing, groups, media, radii=None):
+    """The ABOVE wire standing at the deck's crossing node — the owner of
+    `a_above` (momwire#1140) — or None.
 
-    Well-defined by two rules that already hold: the scope grants exactly ONE
-    above member per crossing junction, and a two-radius deck with more than
-    one crossing node is refused below. `None` therefore falls back to the
-    whole-side rule, which is the conservative answer for the cases this was
-    not measured on.
+    One crossing node: its above member (the scope grants exactly ONE per
+    crossing junction). Several nodes (momwire#2209): `a_above` is one
+    deck-level scalar, so it has an owner only when every node's above member
+    has ONE radius; the first node's member is then returned, standing for all
+    of them. Members that disagree answer None, and `crossing_junctions`
+    refuses that deck by name before the whole-side rule is asked.
     """
-    if len(crossing) != 1:
+    members = [
+        next(w for w, _e in groups[j] if media[w] == _medium_spec.ABOVE)
+        for j in crossing
+        if any(media[w] == _medium_spec.ABOVE for w, _e in groups[j])
+    ]
+    if len(members) != len(crossing) or not members:
         return None
-    for w, _e in groups[crossing[0]]:
-        if media[w] == _medium_spec.ABOVE:
-            return w
-    return None
+    if len(members) == 1:
+        return members[0]
+    if radii is None:
+        return None
+    r = np.asarray(radii, dtype=float)[members]
+    return members[0] if float(r.max()) - float(r.min()) <= 0.0 else None
 
 
 def two_radius_crossing(media, radii, crossing, groups):
@@ -474,7 +494,7 @@ def two_radius_crossing(media, radii, crossing, groups):
     return crossing_side_radii(
         media,
         radii,
-        crossing_above_member(crossing, groups, media),
+        crossing_above_member(crossing, groups, media, radii),
         crossing_below_member(crossing, groups, media),
     )
 
@@ -518,10 +538,13 @@ def crossing_side_radii(media, radii, above_member=None, below_member=None):
     every rule in which `a_above` is a function of the far wire, not just that
     one candidate (`scratch/u5-mixed-radius/d_verdict_ladder.py`).
 
-    `above_member` is None when the deck does not have exactly one crossing
-    node; the whole-side rule then applies, because `a_above` is one deck-level
-    scalar and several nodes could disagree about it. A two-radius deck with
-    several nodes is refused below in any case.
+    `above_member` names one node's member even when the deck has several
+    crossing nodes, provided every node's above member has its radius
+    (momwire#2209): the same differential, run on elevated radial fields of
+    2, 4 and 8 crossing nodes with the mast's radius swept
+    (`scratch/2209-many-radials/`), keeps the node member's radius. Nodes that
+    disagree are refused by `crossing_junctions` before this is asked; None
+    (no member) keeps the whole-side rule.
 
     `a_below` is the radius of the BELOW wire standing at the node, which
     `below_member` names (momwire#2192): one crossing node, ONE below member
@@ -534,8 +557,8 @@ def crossing_side_radii(media, radii, above_member=None, below_member=None):
     the point tests take `a_below`.
 
     `below_member` is None for a FAN at the node (several below members) and
-    for a deck with several crossing nodes, and the BELOW side then keeps the
-    whole-side rule and its refusal. A fan of buried members at different
+    for a deck with several crossing nodes (that extension is unmeasured), and
+    the BELOW side then keeps the whole-side rule and its refusal. A fan of buried members at different
     radii all meeting the node is still unmeasured (momwire#1147): the node's
     point tests would have no one radius to take.
     """

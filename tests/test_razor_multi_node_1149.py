@@ -369,9 +369,14 @@ def test_grazing_floor_parity_is_not_claimed():
 # ----------------------------------------------------------------------
 
 
-def test_two_radii_with_several_nodes_stay_refused_by_name():
+def test_two_radii_with_several_nodes_are_served_when_the_members_agree():
+    """momwire#2209: razor's cross blocks are partitioned by source radius,
+    so it takes the shared scope alone — served when every node's above
+    member has one radius, refused by name when they disagree."""
     radii = [2.0 * A_WIRE, A_WIRE, 2.0 * A_WIRE, A_WIRE]
-    with pytest.raises(NotImplementedError, match="several nodes has no measured"):
+    assert razor(two_node_deck(wire_radius=radii))._crossing_junctions() == (0, 1)
+    radii = [2.0 * A_WIRE, A_WIRE, 2.0 * A_WIRE, 3.0 * A_WIRE]
+    with pytest.raises(NotImplementedError, match="above members disagree"):
         razor(two_node_deck(wire_radius=radii))
 
 

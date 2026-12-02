@@ -5244,8 +5244,8 @@ def _rank1_add_cols(t_ab, nz, a, b, scale, buf):
 
 
 # Two in-plane ends closer than this share a crossing node: the tolerance the
-# one-node fill asserted. Real crossing nodes stand metres apart
-# (`_below_interface.MIN_CROSSING_NODE_SEPARATION_M`).
+# one-node fill asserted. Distinct crossing nodes stand at least
+# `_below_interface.MIN_CROSSING_NODE_SEPARATION_M` (0.25 m) apart.
 _SAME_NODE_RHO = 1e-9
 
 
@@ -5288,7 +5288,9 @@ def _corner_v(cache, eps_t, k_p, a_wire, rho):
     Measured on the two-node ε̃ = 1 collapse (antennaknobs plan U9 (b), momwire
     scratch/u9-multi-crossing): with it the Z matrix matches the free-space
     two-wire truth to 2.0e-4 Ω at 12 m and at 1 m; without it Z12 is 4.70 Ω
-    off, and an orientation-blind sign 9.39 Ω.
+    off, and an orientation-blind sign 9.39 Ω. The same match holds to
+    2.06e-4 Ω at 0.25 m and 2.08e-4 Ω at 0.10 m (momwire#2209,
+    scratch/2209-many-radials).
     """
     key = 0.0 if rho < _SAME_NODE_RHO else rho
     v = cache.get(key)
