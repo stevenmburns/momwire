@@ -620,3 +620,34 @@ with `GRAZING_CLAMP` off. bs2 (Rocketlake) on N = 32, 1.8°, 33 segments.
 - P6d: razor2p's refinement ×2 moves it toward NEC-5 by less than half the
   gap; NEC-5's own ×2 step is reported.
 - P6e: bs2 lands within 2 % of NEC-5 on N = 32, 1.8°, 33 segments.
+
+## Amendment 6 results [Rocketlake, 4d270902; `l_table.log`, `l_razor.*`, `lc_razor.*`, NEC-5 `nec5_l.*`, `nec5_lc.*`]
+
+**The reactance gap does not reproduce on the look-alike.** razor2p sits on
+NEC-5 on every one of 26 decks: |ΔR| ≤ 0.027 Ω, |ΔX| ≤ 0.033 Ω, ≤ 0.06 % of
+|Z| — at every N, both slopes, 10 / 20 / 33 buried segments, both meshes,
+with and without a 51 pF series capacitor at the feed, and in free space.
+
+| prediction | result |
+|---|---|
+| P6a: > 1 % gap, mostly X, on N = 32 / 1.8° / 33 segments | **MISS**: 0.02 % (ΔX −0.007 Ω) |
+| P6b: razor2p clamps on the fine 1.8° decks only; refuses with the clamp off | **HALF**: it clamps on EVERY 33-segment deck, 5° included (remainder pairs at θ = 0.0136–0.0139°, 0.0068° at m = 2), on none at 10 / 20 segments; with the clamp off exactly those decks refuse |
+| P6c: \|Z − Z_P5\| ≤ 0.05 Ω where it clamps | **HIT**: ≤ 0.0003 Ω (up to 34,272 sub-floor pairs read) |
+| P6d: refinement | moot: razor2p tracks NEC-5's own ×2 step (+0.13 + 0.53j Ω) to 0.01 Ω |
+
+So on this class the clamp carries ~1e-4 Ω and razor2p is NEC-5's twin; the
+private field's gap comes from something the look-alike does not have. The
+direct test on that field needs no copy of it: `lookalike.solve(text,
+"razor2p", zero=True)` (sub-floor pairs zeroed) and `clamp=False` on the
+field itself say at once whether the clamp moves its X.
+
+**What the look-alike DID find.** Fine buried segmentation is what brings
+razor2p's own remainder pairs under the floor (33 segments: θ 0.014°; 10 / 20:
+0.044° / 0.022°). On that deck the razor2p C++ printout driver REFUSED where
+Python served: the C++ remainder projection (`somm_below::Remainder`)
+re-asks the grid's domain check on its own query extremes and had no clamp.
+Fixed in bc8b76b6 for all three C++ fills (bs2's backoff, razor2p's
+`grazing_refusal`, sg's `serve_plan_below` set `rem.clamp_grazing` from
+their plans; unset, nothing moves), and pinned by
+`test_razors_grazing_clamped_crossing_deck_prints_as_python` (8 radials, 5°,
+33 buried segments; with the clamp off Python refuses it).

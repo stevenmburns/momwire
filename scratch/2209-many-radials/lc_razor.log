@@ -1,0 +1,6 @@
+{'momwire_file': '/home/smburns/antennas/mw2209-l/src/momwire/__init__.py', 'basis': 'razor2p'}
+LC n=32 slope=1.8 segb=10 m=1    razor2p 38.173-422.297j clamped=False | |Z-Z_P5|=0.0000 zeroed=0 min_th=0.0441 | clamp off: 38.173-422.297j (9s)
+LCfree n=32 slope=1.8 segb=10 m=1 razor2p 19.535-439.669j clamped=False | |Z-Z_P5|=0.0000 zeroed=0 min_th=nan | clamp off: 19.535-439.669j (0s)
+LC n=32 slope=1.8 segb=33 m=1    razor2p 38.208-422.272j clamped=True | |Z-Z_P5|=0.0001 zeroed=6624 min_th=0.0136 | clamp off: ServeRefusal: this deck's buried wires reach a below/below p (45s)
+LCfree n=32 slope=1.8 segb=33 m=1 razor2p 19.543-439.596j clamped=False | |Z-Z_P5|=0.0000 zeroed=0 min_th=nan | clamp off: 19.543-439.596j (0s)
+wrote lc_razor.json
