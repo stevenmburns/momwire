@@ -134,3 +134,28 @@ def test_g2209_the_rule_is_crossing_only():
         )
     )
     assert not _below_interface.grazing_clamp_rule(True, cross)
+
+
+def test_g2209_razor_takes_the_clamp_on_a_crossing_deck_only(monkeypatch):
+    """razor2p's plan (`_below_plane_grazing_refusal`) reads its remainder
+    pairs deeper than bs2's nodes, so no invented radial field here reaches
+    its floor. The floor is raised for the plan instead (read at call time;
+    only the pre-flight runs, no grid is built), which puts `two_node_deck`'s
+    pairs under it: the crossing deck is served at the floor, and a DETACHED
+    deck (both media, no crossing node) under the same floor still refuses."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_crossing_serve_524 import two_node_deck
+    from test_razor_detached_1149 import detached
+    from test_razor_multi_node_1149 import razor
+
+    from momwire import _sommerfeld_below
+
+    monkeypatch.setattr(_sommerfeld_below, "_SOMM_BELOW_TH_MIN_DEG", 3.0)
+    s = razor(two_node_deck(2.0))
+    assert s.buried_serve_refusal() is None
+    assert s._grazing_clamped is True
+    why = razor(detached()).buried_serve_refusal()
+    assert why is not None and "grazing floor" in why, why

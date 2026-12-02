@@ -2585,11 +2585,6 @@ def test_the_many_radial_crossing_decks_print_as_python(driver, tmp_path):
             )
 
 
-# (n_rad, slope_deg, seg_above, seg_below): the smallest field found whose
-# razor2p plan grazes under the floor (momwire#2209 G1).
-RAZOR_CLAMP_DECK = (32, 1.8, 12, 8)
-
-
 def _shallow_radial_deck(n_rad, slope_deg, seg_above, seg_below, label):
     """momwire#2209 G1's invented field: a 10 m 1 mm vertical on a hub that
     puts the above legs at `slope_deg`, `n_rad` 1 mm radials crossing the
@@ -2619,35 +2614,13 @@ def _shallow_radial_deck(n_rad, slope_deg, seg_above, seg_below, label):
 def test_the_grazing_clamped_crossing_decks_print_as_python(driver, tmp_path):
     """momwire#2209 G1: a crossing deck whose below/below pairs graze under
     the floor once nothing is left to halve, served at the floor by bs2's
-    C++ fill (its backoff loop) and razor2p's C++ buried core (its
-    `grazing_refusal`), byte for byte with Python. Both refused by name
+    C++ fill (its backoff loop), byte for byte with Python. Refused by name
     before the rule."""
-    bs2_deck = tmp_path / "shallow_bs2.nec"
-    bs2_deck.write_text(_shallow_radial_deck(4, 2.0, 6, 4, "bs2 clamp"))
-    razor_deck = tmp_path / "shallow_razor.nec"
-    razor_deck.write_text(_shallow_radial_deck(*RAZOR_CLAMP_DECK, "razor2p clamp"))
-    for sub in ("bs2", "razor"):
-        (tmp_path / sub).mkdir()
-    counts, reasons = _bspline_printouts(driver, [bs2_deck], tmp_path / "bs2")
+    deck = tmp_path / "shallow_bs2.nec"
+    deck.write_text(_shallow_radial_deck(4, 2.0, 6, 4, "bs2 clamp"))
+    (tmp_path / "bs2").mkdir()
+    counts, reasons = _bspline_printouts(driver, [deck], tmp_path / "bs2")
     assert counts.get("served", 0) == 1 and not reasons, (counts, reasons)
-    pc = _printout_compare_module()
-    saved = {k: os.environ.get(k) for k in _ONE_THREAD}
-    os.environ.update(_ONE_THREAD)
-    try:
-        (ans,) = pc.run_driver(
-            driver[0]["nec5_razor_printout_driver"], [razor_deck], tmp_path / "razor"
-        )
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-    assert ans["route"] != "declined", ans.get("reason")
-    with _one_thread():
-        ref = pc.python_printout(razor_deck.read_bytes().decode("latin-1"))
-    assert "grazing floor" not in ref, ref[-400:]
-    assert ans["printout"] == ref, pc.first_difference(ref, ans["printout"])
 
 
 def test_an_exactly_symmetric_kcl_system_takes_scipys_symmetric_solver(
