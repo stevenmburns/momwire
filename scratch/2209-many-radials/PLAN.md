@@ -435,3 +435,44 @@ likewise with `_razor_front_core.cpp`'s; source restored after each.
   test_razor_cxx_front, test_grazing_past_cap_1187) at 85eaabab: 409 passed,
   6 failed, all six in `test_razor_core_standalone` transmitted / mixed
   byte gates — all six are among the 46 that fail on main.
+
+## G1 results [Haswell, src 69e18d52, g1.py a037be6c; records `g1.log/json`, `g1_table.log`, NEC-5 `nec5_g.json`]
+
+A first run read P5 wrong (the below/below block projects PAIRWISE and the
+probe skipped that shape silently, counter 0): fixed (an unread shape now
+fails), rerun; the bad run is not read.
+
+| | result | prediction |
+|---|---|---|
+| production bs2 | refuses ALL 24 rungs, 5° included | MISS (5° predicted served) |
+| \|Z_P4 − Z_P5\| | ≤ 0.0014 Ω on every rung (0 at m = 1) | HIT (≤ 0.1 Ω) |
+| P4 bs2 vs NEC-5, same m | m=1 1.25–2.17 %, m=2 0.60–1.09 % | m=1 MISS at one rung (N=4, 2°: 2.17 %), m=2 HIT |
+| P4 bs2 vs razor2p | m=1 ≤ 2.25 %, m=2 ≤ 1.12 % | same split |
+| P4 refine 1 → 2 step | ≤ 0.39 Ω (≤ 0.7 % of \|Z\|) | HIT |
+
+razor2p (served in production) sits within 0.11 % of NEC-5 on every rung.
+
+Two facts change the shape of the lift:
+
+1. **At m = 1 the fill never evaluates a sub-floor pair.** The smallest θ
+   any below/below remainder query reads is 0.026° (> 0.0167°), so the
+   plan's refusal is over-strict there and P4 changes nothing in the fill;
+   the plan's node set (the union with the raised-order nodes) is what dips
+   under the floor. At m = 2 the fill does read 2–56 sub-floor pairs, and
+   they carry ≤ 0.0014 Ω.
+2. **P4 bypasses the raised-order backoff.** `plan_buried` halves the
+   raised #1672 orders on a grazing refusal before it refuses; P4 never
+   refuses, so the measured spelling kept every raised order. A shipped
+   rule must choose between "halve first, clamp only at the base order"
+   (keeps every currently served crossing deck's bytes, but is NOT what was
+   measured) and P4's spelling (what was measured, but it moves currently
+   served crossing decks that reach the floor only through raised pairs).
+
+**Not lifted in this branch.** The measurement supports serving these pairs
+(they carry ~1e-3 Ω), but the lift needs that choice, a re-measurement on
+the chosen spelling, the bs2 C++ fill's copy of the backoff loop
+(`_bspline_fill_core.cpp` ~5330–5400) and the preflight
+(`bspline.below_reach_refusal`), and it moves pinned crossing-deck refusals
+(`test_g524_2_a_two_node_deck_meets_the_grazing_floor_by_name`,
+`test_grazing_past_cap_1187`'s two-node decks) — whose below/below floor
+was the decision U9 (c) left to Steve. Reported as a follow-up instead.

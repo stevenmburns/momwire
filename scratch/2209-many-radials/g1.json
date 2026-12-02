@@ -1,0 +1,799 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-base/src/momwire/__init__.py"
+ },
+ "rows": [
+  {
+   "name": "G n=4 slope=1 m=1",
+   "sha": "4d2cd7154f4f9e62f907733ee447a8092b8c0ff8ab474fe51e1b976586d2f462",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007996 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(83.10060702792931+33.23359508116624j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(83.10060702792931+33.23359508116624j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026200667294896816
+   },
+   "razor2p_plain": "(83.04580180788801+32.88414899310391j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=1 m=2",
+   "sha": "feb919fd7cd7e4b406ddcf0f5d056eed838bcfdc0ab6a899bdcdc7be85c46ed4",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004014 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(82.98322955383863+32.85206318985496j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(82.98286830640396+32.8525887574077j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013274213303749277
+   },
+   "razor2p_plain": "(82.910652277495+32.618188445241216j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=2 m=1",
+   "sha": "cb8e603b6fe049c61c28d4cc3d652a160f7fdff657c142283f01c292a8c3419c",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008029 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(59.61286189945535+20.25390775803634j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(59.61286189945535+20.25390775803634j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026548532543493996
+   },
+   "razor2p_plain": "(59.25521535541623+18.901790533984926j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=2 m=2",
+   "sha": "b395451a77bd6ff901d894d1bf750583ae9ce05b62f38339af326b3d68c1f982",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004022 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(59.54656453238106+19.950078543729365j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(59.546451784869454+19.95017717285145j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013362922457338658
+   },
+   "razor2p_plain": "(59.38889271053919+19.265745916912486j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=3 m=1",
+   "sha": "90f813db488010fb5701ccc10c0740131a685ccd9e49e0ab7aec817b4dfefbbd",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008039 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(61.90957388209025+4.362970709447165j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(61.90957388209025+4.362970709447165j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026666597620823785
+   },
+   "razor2p_plain": "(61.688694079207494+3.125736768597666j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=3 m=2",
+   "sha": "812efe6d341d9deb8083c397727e7097e02fe175edab2722a840a144d60d7558",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004025 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(61.827082927130135+4.096701694361284j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(61.82704017966908+4.0967396809050145j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.01339276839018019
+   },
+   "razor2p_plain": "(61.72501926909284+3.440433299155089j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=5 m=1",
+   "sha": "0e2afc643f185b6d3d7752221a165164aa7c6249f1c454b50ebc2f68f35aec9e",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008048 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(68.61299433602012-13.256156334869063j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(68.61299433602012-13.256156334869063j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02676189584607433
+   },
+   "razor2p_plain": "(68.40059965892677-14.431281073767614j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=4 slope=5 m=2",
+   "sha": "a3be726bc5a4022748771f2dd3e9b96b416b3c9ca3abe21704fc5f0fca68844e",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004027 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(68.49830628129939-13.471817991451216j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(68.49829446461736-13.471805690154483j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 2,
+    "zeroed_pairs": 2,
+    "min_theta_deg": 0.013416763263839572
+   },
+   "razor2p_plain": "(68.39897740587182-14.124569060059374j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=1 m=1",
+   "sha": "4be4ba92cb584b511a617781b9637b9126cc4e88ed117953434294a574fa5ed7",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007996 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(55.95073730279334+4.899172310988384j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(55.95073730279334+4.899172310988384j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026200667294896816
+   },
+   "razor2p_plain": "(55.63191450135394+4.360382314207005j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=1 m=2",
+   "sha": "3cf1ac685b7c64d6eb6387cd93715eecf206f33431bad6f408ab94f1f743446d",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004014 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(55.89167628159328+4.736817015157288j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(55.89076591164048+4.7375530562151695j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013274213303749277
+   },
+   "razor2p_plain": "(55.7364132381368+4.422867205995478j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=2 m=1",
+   "sha": "5acc961c420420d2aa475909a9682a01432045e549a407b9a807ee5faea22b75",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008029 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(47.74664332279634-6.04948944110698j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(47.74664332279634-6.04948944110698j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026548532543493996
+   },
+   "razor2p_plain": "(47.522331674390195-6.9921119598583985j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=2 m=2",
+   "sha": "7f51cc01134083f2dba5cf1c1f907775c917c8e6e955c23f1a21ed2129349fea",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004022 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(47.705641541677835-6.177856378613075j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(47.70540306504503-6.1777345655542515j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013362922457338658
+   },
+   "razor2p_plain": "(47.5982019056263-6.668206061161217j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=3 m=1",
+   "sha": "b64b6461be85ddb8e31edc370d5daa13d22d147d73363d1c1503ed4993cd20ab",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008039 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(50.333978325549765-13.531766982524312j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(50.333978325549765-13.531766982524312j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026666597620823785
+   },
+   "razor2p_plain": "(50.15696033288586-14.400414341523053j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=3 m=2",
+   "sha": "92b4a2e5c5d73f3d7214655c453536c54e72178211c9bf17f674f0ec438a48f3",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004025 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(50.28583671510569-13.641672557857575j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(50.28574510219441-13.641624397381014j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.01339276839018019
+   },
+   "razor2p_plain": "(50.196895505575384-14.110738049333156j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=5 m=1",
+   "sha": "2e45403be3a14492903eef704ac320262dac2d1cd86d7feafcbb2446318f911a",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008048 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(54.6561015597904-21.78984500648071j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(54.6561015597904-21.78984500648071j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.02676189584607433
+   },
+   "razor2p_plain": "(54.47820935670864-22.621981433033895j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=8 slope=5 m=2",
+   "sha": "2bb6b0552c0b7f639e46d05730f8d555bd10ded0ea939a700fe7dcdd36b447bb",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004027 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(54.59316204757429-21.87480941676046j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(54.593135599482416-21.874792828496382j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 5,
+    "zeroed_pairs": 12,
+    "min_theta_deg": 0.013416763263839572
+   },
+   "razor2p_plain": "(54.503467600873286-22.33963583392431j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=1 m=1",
+   "sha": "84fd7f8af6efc0d5c073f932c462ccc79e25caa944a0f863cbf7eee408e9e2c1",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.007996 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(43.66516045970232-9.420421881518216j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(43.66516045970232-9.420421881518216j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026200667266722037
+   },
+   "razor2p_plain": "(43.38348560343714-10.053497941993383j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=1 m=2",
+   "sha": "e754f2092b1d0c355993cf01cc097d4bea77ea0cf048ed7f30554995863f12c1",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004014 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(43.63510312006895-9.47413777662491j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(43.633847324161565-9.473483683828999j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013274213289116961
+   },
+   "razor2p_plain": "(43.50590258810749-9.820697583090965j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=2 m=1",
+   "sha": "947ff65f63cb36bc38780f84b7647790d7f70143efd306823a70d95b08f5d32f",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008029 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(42.80916941771712-17.495985983850694j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(42.80916941771712-17.495985983850694j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026548532514038624
+   },
+   "razor2p_plain": "(42.649243916274365-18.231858236538454j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=2 m=2",
+   "sha": "f90ba60d4907f647ee72b268abcfea0d67146d693a70e15ba4b87691b43bdb96",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004022 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(42.783104472937254-17.537216036730168j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(42.78279825487946-17.537116308354527j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013362922442376478
+   },
+   "razor2p_plain": "(42.70093322665061-17.928973045388197j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=3 m=1",
+   "sha": "4df1cedc9697a79572edba62639e785503367107ba92fdbdfca4a693d0376d6e",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008039 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(45.268023312195275-21.199340936256835j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(45.268023312195275-21.199340936256835j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026666597591511795
+   },
+   "razor2p_plain": "(45.117987987137-21.889950745122853j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=3 m=2",
+   "sha": "f7b3d0bf35de7d5d9fb62e4d15aab5242d6d1d9a079955824d0f9f1abe7ca7b5",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004025 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(45.238685651978905-21.232760710566833j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(45.23856648489148-21.232720393439042j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013392768375253494
+   },
+   "razor2p_plain": "(45.159115378492125-21.61084001867521j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=5 m=1",
+   "sha": "293690818150da43cfba8a2a456e7a764e39e9b9225d79e898bf9dbcd45ae412",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.008048 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(48.32306100001663-25.170951943130355j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(48.32306100001663-25.170951943130355j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026761895815933235
+   },
+   "razor2p_plain": "(48.16538632614713-25.84146471427435j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  },
+  {
+   "name": "G n=16 slope=5 m=2",
+   "sha": "b0696a192a5b987b86d23ce0c274fe6242e90ba527671b2c1b04dfdc71ed0585",
+   "bs2_plain": "None",
+   "bs2_plain_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.004027 deg among the pairs ",
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_clamp": "(48.286858101362476-25.19327917703675j)",
+   "bs2_clamp_why": null,
+   "bs2_clamp_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(48.28682275802779-25.19326428356j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 1,
+    "domain_clips": 6,
+    "zeroed_pairs": 56,
+    "min_theta_deg": 0.013416763248703707
+   },
+   "razor2p_plain": "(48.203190070060415-25.568775433720692j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   }
+  }
+ ]
+}
