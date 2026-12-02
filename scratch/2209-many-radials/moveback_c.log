@@ -1,0 +1,8 @@
+== bs2: remainder clamp unset ==
+1
+FAILED tests/test_razor_core_standalone.py::test_the_grazing_clamped_crossing_decks_print_as_python
+1 failed in 63.45s (0:01:03)
+== razor2p: remainder clamp unset ==
+2
+FAILED tests/test_razor_core_standalone.py::test_razors_grazing_clamped_crossing_deck_prints_as_python
+1 failed in 75.14s (0:01:15)

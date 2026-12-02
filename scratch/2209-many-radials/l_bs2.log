@@ -1,0 +1,4 @@
+{'momwire_file': '/home/smburns/antennas/mw2209-l/src/momwire/__init__.py', 'basis': 'bs2'}
+L n=32 slope=1.8 segb=33 m=1     bs2 39.185+2.326j clamped=True | |Z-Z_P5|=0.0004 zeroed=496 min_th=0.0061 | clamp off: ServeRefusal: this deck's buried wires reach a below/below p (2141s)
+wrote l_bs2.json
+exit 0
