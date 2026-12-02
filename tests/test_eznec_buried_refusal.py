@@ -87,13 +87,13 @@ def test_a_buried_wire_under_gn0_is_no_longer_refused_for_being_buried():
     no refusal at all. (The solve itself is gated in
     ``tests/test_buried_serve_553.py``; what is pinned here is that the seam
     stopped saying no.)"""
-    text = deck(-0.15, "1,-1", GN0, mono_bottom="1.")
+    text = deck(-0.15, "-1,-1", GN0, mono_bottom="1.")
     assert why(text) is None
 
 
 @pytest.mark.integration
 def test_the_old_sentence_is_gone():
-    text = deck(-0.15, "1,-1", GN0, mono_bottom="1.")
+    text = deck(-0.15, "-1,-1", GN0, mono_bottom="1.")
     out = render(text)
     assert "buried wires are not served" not in out
 
@@ -111,7 +111,7 @@ def _crossing_probe(
         "CE\n"
         f"{below_gw}\n"
         f"{above_gw}\n"
-        "GE 1,-1\n"
+        "GE -1,-1\n"
         "FR 0,1,0,0,7.\n"
         f"{GN0}\n"
         f"{feed}\n"
@@ -162,7 +162,7 @@ def test_a_wire_spanning_the_plane_is_split_there_and_in_scope():
     ],
 )
 def test_a_buried_wire_over_a_ground_with_no_lower_medium_refuses(ground, card, needle):
-    r = why(deck(-0.15, "1,-1", ground, mono_bottom="1."))
+    r = why(deck(-0.15, "-1,-1", ground, mono_bottom="1."))
     assert r is not None
     assert "below the ground plane" in r
     assert f"under a {card} card" in r
@@ -181,7 +181,7 @@ def test_a_contact_wire_plus_a_buried_wire_refuses_and_says_why():
     the prints are of an undocumented combination and quoting them here
     presented them as the licensed engine's answer for the class. The refusal
     keeps its physics reason and its way out."""
-    r = why(deck(-0.15, "1,-1", GN0))
+    r = why(deck(-0.15, "-1,-1", GN0))
     assert r is not None
     assert "stands an END in the ground plane" in r
     assert "phase 2" in r
@@ -216,7 +216,7 @@ def test_a_buried_decks_near_field_serves():
     The physics gates are tests/test_near_buried_1653.py."""
     text = deck(
         -0.15,
-        "1,-1",
+        "-1,-1",
         GN0,
         requests="PQ 0\nNE 0,1,1,1,2.,0.,1.,0.,0.,0.\nXQ 0\n",
         mono_bottom="1.",
@@ -228,7 +228,7 @@ def test_a_buried_decks_near_field_serves():
 def test_a_buried_decks_near_field_prints_its_tables():
     text = deck(
         -0.15,
-        "1,-1",
+        "-1,-1",
         GN0,
         requests=(
             "PQ 0\nNE 0,2,1,2,2.,0.,-0.3,1.,0.,0.6\n"
@@ -251,7 +251,7 @@ def test_a_buried_decks_far_field_serves():
     """
     text = deck(
         -0.15,
-        "1,-1",
+        "-1,-1",
         GN0,
         requests="PQ 0\nRP 0,19,1,1000,0.,0.,5.,0.\n",
         mono_bottom="1.",
@@ -274,7 +274,7 @@ def test_a_buried_decks_far_field_prints_a_pattern_table(record_property):
     """
     text = deck(
         -0.15,
-        "1,-1",
+        "-1,-1",
         GN0,
         requests="PQ 0\nRP 0,19,1,1000,0.,0.,5.,0.\n",
         mono_bottom="1.",
@@ -305,7 +305,7 @@ def test_an_above_ground_deck_still_gets_its_near_and_far_fields():
     the ground card, so an all-above deck over the same ground is untouched."""
     text = deck(
         0.5,
-        "1,-1",
+        "-1,-1",
         GN0,
         requests="PQ 0\nNE 0,1,1,1,2.,0.,1.,0.,0.,0.\nRP 0,19,1,1000,0.,0.,5.,0.\n",
     )
@@ -361,7 +361,7 @@ def fan_deck_text():
         "CE\n"
         "GW 1,15,0.,0.,10.,0.,0.,0.,.001\n"
         f"{radials}"
-        "GE 1,-1\n"
+        "GE -1,-1\n"
         "FR 0,1,0,0,7.\n"
         f"{GN0}\n"
         "EX 4,1,7,0,1.,0.\n"
@@ -373,7 +373,7 @@ def fan_deck_text():
 @pytest.mark.parametrize(
     "text,anchor",
     [
-        (lambda: deck(-0.15, "1,-1", GN0), ANCHOR_LONE_RADIAL),
+        (lambda: deck(-0.15, "-1,-1", GN0), ANCHOR_LONE_RADIAL),
         (fan_deck_text, ANCHOR_FOUR_RADIAL),
     ],
     ids=["lone-radial", "four-radial"],

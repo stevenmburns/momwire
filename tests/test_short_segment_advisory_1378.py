@@ -172,7 +172,7 @@ _PLANE_SPLIT = """CM a one-element wire straddling the ground plane
 CE
 GW 1 1 0 0 -0.003 0 0 0.003 2.E-3
 GW 2 10 0 0 0.003 0 0 0.063 2.E-3
-GE 1
+GE -1
 GN 2 0 0 0 13. 0.005
 EX 0 2 5 0 1. 0.
 FR 0 1 0 0 300.
@@ -202,7 +202,7 @@ def test_a_plane_split_that_shortens_the_mesh_is_seen(basis):
 
 
 def test_the_same_deck_without_the_plane_is_silent():
-    free = _PLANE_SPLIT.replace("GE 1\nGN 2 0 0 0 13. 0.005\n", "GE 0\n")
+    free = _PLANE_SPLIT.replace("GE -1\nGN 2 0 0 0 13. 0.005\n", "GE 0\n")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         build_solver(parse(free), basis="bs2", frequency_mhz=300.0)

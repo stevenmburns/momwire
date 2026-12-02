@@ -446,7 +446,7 @@ CASES = {
     "declines_a_buried_fill_to_the_run_half": (
         HEAD
         + "GW 1,10,0.,-2.5,-0.5,0.,2.5,-0.5,.002\n"
-        + "GE 1,-1\nGN 0,0,0,0,13.,.005,1.,0.\nFR 0,1,0,0,30.\nEX 0,1,5,0,1.,0.\n"
+        + "GE -1,-1\nGN 0,0,0,0,13.,.005,1.,0.\nFR 0,1,0,0,30.\nEX 0,1,5,0,1.,0.\n"
         + RP
         + "EN\n",
         # The seam's structure half serves a buried wire since momwire#1512
@@ -479,7 +479,7 @@ CASES = {
     "a_buried_decks_near_field_reaches_the_buried_fill": (
         HEAD
         + "GW 1,10,0.,-2.5,-0.5,0.,2.5,-0.5,.002\n"
-        + "GE 1,-1\nGN 0,0,0,0,13.,.005,1.,0.\nFR 0,1,0,0,30.\nEX 0,1,5,0,1.,0.\n"
+        + "GE -1,-1\nGN 0,0,0,0,13.,.005,1.,0.\nFR 0,1,0,0,30.\nEX 0,1,5,0,1.,0.\n"
         + "NE 0,1,1,1,1.,0.,1.,0.,0.,0.\n"
         + RP
         + "EN\n",

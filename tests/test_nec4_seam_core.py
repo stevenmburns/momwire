@@ -91,7 +91,8 @@ CASES: list[tuple[str, str, str]] = [
     ("ex6_current_source", deck(body=FR + "EX 6 1 6 0 1.414214 0\nXQ\n"), SERVED),
     (
         "gn_nofile_trailer",
-        deck(body="GN 2 0 0 0 13 .005 NOFILE\n" + FR + EX + "XQ\n"),
+        # GE -1: the dipole straddles the plane (momwire#2210)
+        deck(body="GN 2 0 0 0 13 .005 NOFILE\n" + FR + EX + "XQ\n", ge="GE -1"),
         SERVED,
     ),
     (

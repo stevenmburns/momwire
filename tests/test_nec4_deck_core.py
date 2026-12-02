@@ -639,8 +639,15 @@ CASES: list[tuple[str, tuple[str, ...], str, str]] = [
         deck(DIPOLE, "GN 2 0 0 0 13 .005 a\x01b\xe9\xad"),
         "trailing token",
     ),
-    ("gn_trailer_nec4", ("nec4",), deck(DIPOLE, "GN 2 0 0 0 13 .005 NOFILE"), "parsed"),
-    ("gn3_nec4", ("nec4",), deck(DIPOLE, "GN 3 0 0 0 13 .005"), "parsed"),
+    # GE -1: the dipole straddles the plane, and a structure with buried
+    # wires is written with GE -1 (momwire#2210).
+    (
+        "gn_trailer_nec4",
+        ("nec4",),
+        deck(DIPOLE, "GN 2 0 0 0 13 .005 NOFILE", ge="GE -1"),
+        "parsed",
+    ),
+    ("gn3_nec4", ("nec4",), deck(DIPOLE, "GN 3 0 0 0 13 .005", ge="GE -1"), "parsed"),
     (
         "gn3_nec2",
         ("nec2",),
