@@ -280,7 +280,7 @@ def test_a_two_radius_deck_and_a_row_restricted_fill_take_the_same_mask():
 
 def test_a_far_buried_wire_reproduces_the_above_ground_extended_answer():
     """Detach the radial and move it 60 m off (1.4 wavelengths; the
-    transmitted family is tabulated to 2). What is left of it at the feed is
+    transmitted family is tabulated to 8). What is left of it at the feed is
     its coupling, which the REDUCED pair of solves measures: c = |Z_mixed -
     Z_above|, r = c / |Z|.
 

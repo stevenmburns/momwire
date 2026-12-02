@@ -71,7 +71,7 @@ from ._sommerfeld_transmitted import (
     _DTH_DEG,
     _LADDER_MIN,
     _PAD_ROWS,
-    _R_CAP_LAMBDA_P,
+    _R_EDGE_LAMBDA_P,
     _R_MIN_FLOOR_LAMBDA_P,
     _R_MIN_LAMBDA_P,
     _R_STEP_LOG,
@@ -235,7 +235,7 @@ def _lattice(f_hz, js, r_max, zp_min, zp_max, r_min, eps_r, q):
     r_hi = _somm_r1_bucket_wl(
         max(float(r_max) * math.exp(_OUTER_ROWS * _R_STEP_LOG), 4.0 * r_lo)
     )
-    if r_hi > _R_CAP_LAMBDA_P * lam_p:
+    if r_hi > _R_EDGE_LAMBDA_P * lam_p:
         return None
     lo = abs(float(zp_min))
     hi = abs(float(zp_max))
@@ -258,7 +258,7 @@ def _lattice(f_hz, js, r_max, zp_min, zp_max, r_min, eps_r, q):
         lam_pj = _C_LIGHT / fj
         k_m = k_medium(_eps_at(eps_r, q, 2.0 * np.pi * fj), 2.0 * np.pi * fj / _C_LIGHT)
         lam_mj = 2.0 * np.pi / abs(k_m)
-        if r_hi > _R_CAP_LAMBDA_P * lam_pj * (1.0 + 1e-9):
+        if r_hi > _R_EDGE_LAMBDA_P * lam_pj * (1.0 + 1e-9):
             return None
         if r_lo * math.exp(-_INNER_ROWS * _R_STEP_LOG) < (
             _R_MIN_FLOOR_LAMBDA_P * lam_pj
@@ -299,7 +299,7 @@ def _set_lattice(g, lat, eps_t, k2, omega, mu):
     g.lam_p = 2.0 * np.pi / g.k2
     g.lam_m = 2.0 * np.pi / abs(g.k_m)
     g.r_min = lat.r_min
-    g.r_cap = _R_CAP_LAMBDA_P * g.lam_p
+    g.r_cap = _R_EDGE_LAMBDA_P * g.lam_p
     g.r_max = lat.r_max
     g.zp_nodes = lat.zp_nodes.copy()
     g.n_zp = int(lat.zp_nodes.size)
@@ -455,7 +455,7 @@ def get_grid(
     eps_r, q = _soil(eps_t, omega)
     js, u = _stencil(f_hz)
     lat = _lattice(f_hz, js, r_max, zp_min, zp_max, r_min, eps_r, q)
-    if lat is None or lat.r_max > _R_CAP_LAMBDA_P * (2.0 * np.pi / float(k2)):
+    if lat is None or lat.r_max > _R_EDGE_LAMBDA_P * (2.0 * np.pi / float(k2)):
         STATS["declined"] += 1
         return None
     # The serve plan checked its grazing angle against the EXACT grid's

@@ -154,8 +154,11 @@ BURIED_CROSS_RANGE_REFUSAL = (
     "transmitted family is tabulated to. The transmitted integral is the "
     "WHOLE field above a buried source, not a remainder, so there is no "
     "negligible tail to freeze and no honest clamp. Extending the log-R axis "
-    "is cheap and honest work (7 nodes per doubling of range); extrapolating "
-    "past it is not"
+    "costs 7 rows per doubling of range, but each extension is a measurement "
+    "first: past 2 free-space wavelengths the theta step had to halve to hold "
+    "the table's accuracy (momwire#2214), and range past this cap has not "
+    "been measured. Extrapolating past it is not honest. Shorten the wires "
+    "above the ground or bring the buried part nearer them"
 )
 BURIED_DEPTH_REFUSAL = (
     "this deck buries a wire {d:.6g} m down, past the {cap:.6g} m "

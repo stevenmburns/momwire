@@ -244,6 +244,11 @@ _LADDER_MIN = 9
 # uniform lattice can hold both the near decade and the far wavelength.
 _R_STEP_LOG = 0.10
 _DTH_DEG = 3.0
+# The θ step of a grid tabulated past `_R_EDGE_LAMBDA_P` (see `_R_CAP_LAMBDA_P`
+# for the measurement): 3° reads 1.6e-3 / 5.9e-3 at 5–8 λ_p on soils A / B,
+# 2° reads 4.5e-4, 1.5° reads 2.2e-4 — the 1e-3 bar with a 4x margin, at
+# twice the θ rows of the shipped lattice.
+_DTH_FAR_DEG = 1.5
 
 # Two rows past each end of the log-R axis so every IN-DOMAIN query gets the
 # centred leg of the 4-point Lagrange stencil instead of the clamped end
@@ -284,18 +289,44 @@ _R_MIN_LAMBDA_P = 0.001
 # is really telling this family that its z' is about to go to zero too.
 _R_MIN_FLOOR_LAMBDA_P = 1e-6
 
-# The serve cap, in AIR wavelengths: 85.7 m at 7 MHz, 28.6 m at 21 MHz. The
-# cap is a serve-domain decision and NOT a cost knob — the log axis makes
-# range nearly free (7 nodes per doubling) and the far field is the easy end
-# once the two-leg factor is divided out (measured 1.8e-5 over
-# R ∈ [0.75, 2] λ_p at Δln R = 0.106, against 5.8e-4 inside it). It is set at
-# the far edge of what was MEASURED, and past it `eval` refuses: the
-# transmitted surface is the whole field, so there is no negligible tail to
-# freeze the way `SommerfeldGrid.eval` freezes the ±=+ remainder. What 2 λ_p
-# gives up: an HF deck whose above/below pair separation exceeds 85.7 m at
-# 7 MHz or 28.6 m at 21 MHz — a 160 m top-loaded vertical over a buried
-# screen would need the ladder extended, at 7 nodes per doubling.
-_R_CAP_LAMBDA_P = 2.0
+# The serve cap, in AIR wavelengths: 338 m at 7.1 MHz, 84.5 m at 28.4 MHz
+# (momwire#2214; 2 λ_p before it). The cap is a serve-domain decision and NOT
+# a cost knob: each grid is sized to its own deck's `r_max` (bucketed up on
+# 1.25^n), so the cap is a ceiling no ordinary deck's table reaches, and the
+# log axis makes range nearly free (7 rows per doubling). Past the cap `eval`
+# refuses: the transmitted surface is the whole field, so there is no
+# negligible tail to freeze the way `SommerfeldGrid.eval` freezes the ±=+
+# remainder.
+#
+# Measured per-surface relative interpolation error against direct evaluation
+# (`scratch/2214-detached-range/`, half-step mid-cells on each axis, θ < 15°,
+# z′ = 0.15 m except A/7.1 at 0.3 m):
+#
+#   R band (λ_p)       ln R axis        θ axis at 3°     θ axis at 1.5°
+#   soils A,B,C 7 MHz  ≤ 3.0e-5 past 2  up to 5.9e-3     ≤ 2.2e-4
+#
+# so the ln R step holds out to 8 λ_p and the θ step does not: at Δθ = 3° the
+# θ-axis error grows with range, soil B 9.3e-5 at 1–2 λ_p to 1.5e-3 at
+# 3–5 λ_p and 5.9e-3 at 5–8 λ_p, worst at θ < 15°. A grid tabulated past
+# `_R_EDGE_LAMBDA_P` therefore takes `_DTH_FAR_DEG`; one inside it keeps the
+# shipped lattice. 8 λ_p is where the measurement stops, not where the law
+# does: going further is one more row of the table above.
+#
+# Not held, inside the old cap or past it alike: the θ = 0 row on low-loss
+# soil at 28 MHz (soil C, |z′| = 0.05 m: 3.9e-2 at 1–2 λ_p, 3.3e-2–7.0e-2
+# past it; soil A, |z′| = 0.3 m: 5.0e-2 at 1–2 λ_p, falling to 1.3e-5 by
+# 5 λ_p). That is the ln R axis, and a resolution failure rather than a null:
+# Δln R = 0.05 cuts it 12x. The extension inherits it and does not worsen it.
+_R_CAP_LAMBDA_P = 8.0
+
+# The cap before momwire#2214, kept as an EDGE with three jobs. (1) It is a
+# bucket edge: every request at or under it gets the radius, θ lattice and
+# cache key it got when this was the cap, so every deck the old cap served
+# keeps its bytes (`r_bucket`). (2) A grid tabulated past it takes the finer
+# θ step `_DTH_FAR_DEG`. (3) It stays the frequency anchors' cap
+# (`_transmitted_anchors`): their blend was measured inside it only, and past
+# it they decline and the exact grid serves.
+_R_EDGE_LAMBDA_P = 2.0
 
 # The tail panel budget for this family, and the MEASURED cost law that sets
 # the grazing floor with it.
@@ -1044,6 +1075,7 @@ class TransmittedGrid:
         self.r_min = r_min_bucket(r_min, lam_p)
         self.r_cap = _R_CAP_LAMBDA_P * lam_p
         self.r_max = min(max(float(r_max), 4.0 * self.r_min), self.r_cap)
+        dth_deg = theta_step_deg(self.r_max, lam_p)
 
         zp_top = abs(float(zp_max))
         if zp_top > _ZPRIME_MAX_LAMBDA_M * lam_m * (1.0 + 1e-9):
@@ -1063,7 +1095,7 @@ class TransmittedGrid:
         )
         self.th_min = grazing_floor(self.r_max, self.zp_min)
         self.th0 = self.th_min
-        n_int = max(int(round((90.0 - math.degrees(self.th_min)) / _DTH_DEG)), 4)
+        n_int = max(int(round((90.0 - math.degrees(self.th_min)) / dth_deg)), 4)
         self.n_th = n_int + 1
         self.dth = (0.5 * np.pi - self.th_min) / n_int
 
@@ -1263,6 +1295,32 @@ def r_min_bucket(r_min, lam_p):
     return default * math.exp(-steps * _R_STEP_LOG)
 
 
+def r_bucket(r_max, lam_p):
+    """`(key_wl, top_wl)` for a request reaching `r_max` metres: the cache
+    key's radius bucket and the radius the grid is tabulated to, both in air
+    wavelengths.
+
+    Up to `_R_EDGE_LAMBDA_P` this is the bucketing the grid had when that
+    was the cap, kept to the bit: the key is the 1.25^n bucket (which may
+    sit past the edge, 2.44 for a request in (1.95, 2]) and the table stops
+    at the edge. Past it the same ladder runs on to `_R_CAP_LAMBDA_P`, so a
+    deck reaching 2.37 λ_p is tabulated to 2.44 and one reaching 7.6 to 8.
+    """
+    r_max = float(r_max)
+    edge = _R_EDGE_LAMBDA_P if r_max <= _R_EDGE_LAMBDA_P * lam_p else _R_CAP_LAMBDA_P
+    key_wl = _somm_r1_bucket_wl(min(r_max / lam_p, edge))
+    return key_wl, min(key_wl, edge)
+
+
+def theta_step_deg(r_max, lam_p):
+    """The θ step a grid tabulated to `r_max` metres takes: the shipped
+    `_DTH_DEG` up to `_R_EDGE_LAMBDA_P`, `_DTH_FAR_DEG` past it (the
+    measurement is at `_R_CAP_LAMBDA_P`)."""
+    if float(r_max) <= _R_EDGE_LAMBDA_P * lam_p * (1.0 + 1e-9):
+        return _DTH_DEG
+    return _DTH_FAR_DEG
+
+
 def grazing_floor(r_max, zp_min):
     """The θ floor, in radians, that keeps every node inside the tail budget.
 
@@ -1275,8 +1333,8 @@ def grazing_floor(r_max, zp_min):
                            − |z′|_min / r_max)
 
     The shallowest LADDER RUNG appears because the source leg holds the tail
-    down all by itself: a grid whose shallowest source is 15 cm and whose cap
-    is 85.7 m gets θ_min = 0.014°, and one whose shallowest source is 2 cm
+    down all by itself: a grid whose shallowest source is 15 cm and which is
+    tabulated to 85.7 m gets θ_min = 0.014°, and one whose shallowest source is 2 cm
     gets 0.101°. Both are two orders of magnitude below the below/below
     family's 1° floor, because there h = |z| + |z′| goes to zero at grazing
     and here it cannot.
@@ -1304,9 +1362,9 @@ def grid_extent(k2, r_max, zp_min, r_min=None):
     80-second fill, with a message about a grid rather than about the deck.
     """
     lam_p = 2.0 * np.pi / float(k2)
-    rb = _somm_r1_bucket_wl(min(float(r_max) / lam_p, _R_CAP_LAMBDA_P)) * lam_p
+    top_wl = r_bucket(r_max, lam_p)[1]
     rmin = r_min_bucket(r_min, lam_p)
-    rmax = min(max(rb, 4.0 * rmin), _R_CAP_LAMBDA_P * lam_p)
+    rmax = min(max(top_wl * lam_p, 4.0 * rmin), _R_CAP_LAMBDA_P * lam_p)
     return rmin, rmax, grazing_floor(rmax, zp_min)
 
 
@@ -1406,7 +1464,7 @@ def get_grid_below_above(
     k2 = float(k2)
     eps_t = complex(eps_t)
     lam_p = 2.0 * np.pi / k2
-    rb_wl = _somm_r1_bucket_wl(min(float(r_max) / lam_p, _R_CAP_LAMBDA_P))
+    rb_wl, top_wl = r_bucket(r_max, lam_p)
     # `r_min` buckets DOWN onto the default lattice's own log steps, so the
     # key carries a repeatable number rather than a float that never recurs.
     r_min_b = r_min_bucket(r_min, lam_p)
@@ -1429,7 +1487,7 @@ def get_grid_below_above(
             return TransmittedGrid(
                 eps_t,
                 k2,
-                rb_wl * lam_p,
+                top_wl * lam_p,
                 zp_min,
                 zp_max,
                 rtol=rtol,

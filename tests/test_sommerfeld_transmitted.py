@@ -854,7 +854,17 @@ def test_gu3_7_the_above_above_family_never_enters_this_module(monkeypatch):
 # separately because a single pooled worst hides which corner is weak, and
 # this family's weak corner is a real physical feature rather than a
 # resolution failure — see the pin below.
-_R_BANDS = ((0.001, 0.01), (0.01, 0.1), (0.1, 0.5), (0.5, 1.0), (1.0, 2.0))
+_R_BANDS = (
+    (0.001, 0.01),
+    (0.01, 0.1),
+    (0.1, 0.5),
+    (0.5, 1.0),
+    (1.0, 2.0),
+    # past the old cap (momwire#2214), read only by a grid tabulated there
+    (2.0, 3.0),
+    (3.0, 5.0),
+    (5.0, 8.0),
+)
 _TH_BANDS = ((0.0, 3.0), (3.0, 15.0), (15.0, 45.0), (45.0, 90.0))
 
 # The near band carries a NULL of the fifth-and-second surfaces. Measured at
@@ -923,21 +933,27 @@ def test_gu3_8_grid_matches_direct_and_the_goldens(
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("top", ["edge", "cap"])
 @pytest.mark.parametrize("cell", ["A/7MHz", "B/7MHz"])
-def test_gu3_8_grid_matches_direct_over_the_whole_rectangle(cell, record_property):
+def test_gu3_8_grid_matches_direct_over_the_whole_rectangle(cell, top, record_property):
     """grid → direct over the FULL served rectangle, per surface, per band,
-    boundaries forced in, at the shipped cap.
+    boundaries forced in, on both lattices a grid can have.
 
-    Not an interior patch: R runs from `r_min` to the 2 λ_p cap and θ from
-    the grazing floor to 90°, and both ends of both axes are in the sample.
+    Not an interior patch: R runs from `r_min` to the top and θ from the
+    grazing floor to 90°, and both ends of both axes are in the sample.
+    `edge` is the 2 λ_p table on the 3° θ step that every deck inside the
+    old cap still gets; `cap` is the 8 λ_p table on the 1.5° step past it
+    (momwire#2214), whose rows past 2 λ_p read 5.9e-3 at 5–8 λ_p on the 3°
+    step and so pin `_DTH_FAR_DEG`.
     """
     et, kp, om, km = medium(cell)
     lam_p = 2.0 * np.pi / kp
     health = below.Health()
+    r_top = trans._R_EDGE_LAMBDA_P if top == "edge" else trans._R_CAP_LAMBDA_P
     grid = trans.TransmittedGrid(
         et,
         kp,
-        trans._R_CAP_LAMBDA_P * lam_p,
+        r_top * lam_p,
         0.15,
         0.15,
         rtol=1e-9,
@@ -986,6 +1002,7 @@ def test_gu3_8_grid_matches_direct_over_the_whole_rectangle(cell, record_propert
     record_property("grazing_floor_deg", float(math.degrees(grid.th_min)))
     record_property("health", repr(health.as_dict()))
     assert health.nonconvergent == 0, health.as_dict()
+    assert (grid.r_max / lam_p > trans._R_EDGE_LAMBDA_P) == (top == "cap")
     assert skipped < 0.05 * total, f"{skipped}/{total} skipped by the floor"
     assert near < G_U3_8_NEAR_TOL, f"{cell}: near band {near:.3e}"
     assert rest < G_U3_8_TOL, f"{cell}: rectangle worst {rest:.3e}"

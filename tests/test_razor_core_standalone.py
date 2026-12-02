@@ -2582,6 +2582,11 @@ _K2 = 2 * np.pi * 7.15e6 / 299792458.0
 _T_GRIDS = [
     (_SOIL, _K2, 10.0, 0.1, 0.1, None),
     (_SOIL, _K2, 6.0, 0.15, 0.15, 0.004),
+    # past the old 2 lambda_p cap (momwire#2214): 3 lambda_p on the 1.5 deg step
+    pytest.param(
+        (_SOIL, _K2, 3.0 * 299792458.0 / 7.15e6, 0.3, 0.3, None),
+        marks=pytest.mark.slow,
+    ),
 ]
 # a z' ladder (more than one rung), the multi-rung interpolation's case
 _T_LADDER = (_SOIL, _K2, 6.0, 0.1, 0.16, None)
@@ -2609,7 +2614,9 @@ def _check_transmitted_grid(driver, spec):
     assert np.array_equal(vals, g._vals.view(np.float64).ravel())
 
 
-@pytest.mark.parametrize("spec", _T_GRIDS, ids=["one-rung", "r-min-extended"])
+@pytest.mark.parametrize(
+    "spec", _T_GRIDS, ids=["one-rung", "r-min-extended", "past-the-old-cap"]
+)
 def test_the_transmitted_table_in_cxx_alone_is_pythons(driver, spec, monkeypatch):
     """The below->above table a mixed deck's cross blocks read
     (`_somm_transmitted_core.cpp`, the six integrals' node the extension's
@@ -2742,3 +2749,92 @@ def test_the_transmitted_projection_and_plan_in_cxx_alone_are_pythons(driver):
     )
     (line,) = _transmitted_driver(driver, [req + " " + _hexs(deep.ravel())])
     assert line == "refused buried-depth", line
+
+
+def test_the_transmitted_plan_and_projection_past_the_old_cap_are_pythons(driver):
+    """momwire#2214 in the executables: a detached pair set 3 lambda_p out is
+    planned and projected as Python plans and projects it (`r_bucket` keys
+    and tabulates the grid the same way on both sides), and one past the
+    8 lambda_p cap is refused by the same name Python's sentence carries."""
+    from momwire import _below_interface as bi
+    from momwire import _sommerfeld_transmitted as T
+    from momwire import bspline
+
+    if not T._use_transmitted_accel():
+        pytest.skip("the transmitted accelerator is not built")
+    eps, k2 = _SOIL, _K2
+    omega = k2 * 299792458.0
+    k_m = T.k_medium(eps, k2)
+    lam = 2.0 * np.pi / k2
+    rng = np.random.default_rng(2214)
+    x0 = 3.0 * lam
+    above = np.column_stack(
+        [x0 + rng.uniform(-2, 2, 6), rng.uniform(-2, 2, 6), rng.uniform(1.0, 3.0, 6)]
+    )
+    below = np.column_stack(
+        [rng.uniform(-2, 2, 4), rng.uniform(-2, 2, 4), np.full(4, -0.3)]
+    )
+    t_a = rng.normal(size=(6, 3))
+    t_b = rng.normal(size=(4, 3))
+    seg = np.zeros((1, 3))
+
+    def plan_of(ab):
+        return bi.serve_plan(
+            0.0,
+            seg,
+            seg,
+            np.arange(1),
+            ab,
+            below,
+            k2,
+            k_m,
+            crossing=False,
+            pair_extents=bspline._pair_extents_below,
+        )
+
+    def plan_req(ab):
+        return (
+            "plan "
+            + _hexs([0.0, k2, k_m.real, k_m.imag, len(ab), len(below)])
+            + " "
+            + _hexs(ab.ravel())
+            + " "
+            + _hexs(below.ravel())
+        )
+
+    plan = plan_of(above)
+    assert plan["r_cross_max"] > T._R_EDGE_LAMBDA_P * lam
+    grid_args = [eps.real, eps.imag, k2, plan["r_cross_max"], plan["zp_min"]]
+    grid_args += [plan["zp_max"], omega, T._MU0, plan["r_cross_min"]]
+    g = T.get_grid_below_above(
+        eps,
+        k2,
+        plan["r_cross_max"],
+        plan["zp_min"],
+        plan["zp_max"],
+        omega,
+        r_min=plan["r_cross_min"],
+    )
+    pts_a = " ".join(_hexs([*p, *t]) for p, t in zip(above, t_a, strict=True))
+    pts_b = " ".join(_hexs([*p, *t]) for p, t in zip(below, t_b, strict=True))
+    head = _hexs(grid_args + [0.0, k2, k_m.real, k_m.imag, 0, 6, 4])
+    lines = _transmitted_driver(
+        driver, [plan_req(above), f"proj {head} {pts_a} {pts_b}"]
+    )
+    tok = lines[0].split()
+    assert tok[0] == "plan", lines[0]
+    want = [plan["r_cross_max"], plan["r_cross_min"], plan["zp_min"], plan["zp_max"]]
+    assert np.array_equal(_floats(tok[1:]), np.array(want))
+    up = T.transmitted_field_proj_below_to_above(
+        above, t_a, below, t_b, 0.0, k2, k_m, g
+    )
+    tok = lines[1].split()
+    assert tok[:2] == ["proj", "-"], lines[1][:80]
+    assert np.array_equal(_floats(tok[2:]), up.view(np.float64).ravel())
+
+    far = above.copy()
+    far[:, 0] += 5.5 * lam
+    with pytest.raises(ValueError, match="8 free-space wavelengths"):
+        plan_of(far)
+    (line,) = _transmitted_driver(driver, [plan_req(far)])
+    assert line == "refused buried-cross-range", line

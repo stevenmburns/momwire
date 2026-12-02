@@ -43,9 +43,12 @@ constexpr double PI = 3.141592653589793;  // `np.pi` / `math.pi`
 constexpr double ZPRIME_MAX_LAMBDA_M = 0.25;
 constexpr double LADDER_PER_DECADE = 18.0, LADDER_PER_QUARTER = 8.0;
 constexpr int64_t LADDER_MIN = 9;
-constexpr double R_STEP_LOG = 0.10, DTH_DEG = 3.0;
+constexpr double R_STEP_LOG = 0.10, DTH_DEG = 3.0, DTH_FAR_DEG = 1.5;
 constexpr int64_t PAD_ROWS = 2;
-constexpr double R_MIN_LAMBDA_P = 0.001, R_MIN_FLOOR_LAMBDA_P = 1e-6, R_CAP_LAMBDA_P = 2.0;
+constexpr double R_MIN_LAMBDA_P = 0.001, R_MIN_FLOOR_LAMBDA_P = 1e-6, R_CAP_LAMBDA_P = 8.0;
+// The cap before momwire#2214: a bucket edge (`r_bucket`), the switch to
+// `DTH_FAR_DEG`, and the frequency anchors' cap (`_R_EDGE_LAMBDA_P`).
+constexpr double R_EDGE_LAMBDA_P = 2.0;
 constexpr int MAX_TAIL_PANELS_T = 6000;
 constexpr double TAIL_PANELS_PER_COT = 16.0;
 
@@ -144,6 +147,20 @@ double r_min_bucket(bool has_r_min, double r_min, double lam_p) {
     return dflt * std::exp(-steps * R_STEP_LOG);
 }
 
+// `r_bucket(r_max, lam_p)`: the key's radius bucket and the radius the grid
+// is tabulated to, in air wavelengths; at or under the edge, the bucketing
+// the grid had when the edge was the cap, to the bit.
+static void r_bucket(double r_max, double lam_p, double &key_wl, double &top_wl) {
+    const double edge = r_max <= R_EDGE_LAMBDA_P * lam_p ? R_EDGE_LAMBDA_P : R_CAP_LAMBDA_P;
+    key_wl = somm_core::r1_bucket_wl(std::min(r_max / lam_p, edge));
+    top_wl = std::min(key_wl, edge);
+}
+
+// `theta_step_deg(r_max, lam_p)`.
+static double theta_step_deg(double r_max, double lam_p) {
+    return r_max <= R_EDGE_LAMBDA_P * lam_p * (1.0 + 1e-9) ? DTH_DEG : DTH_FAR_DEG;
+}
+
 double grazing_floor(double r_max, double zp_min) {
     const double cot_max = static_cast<double>(MAX_TAIL_PANELS_T) / TAIL_PANELS_PER_COT;
     const double s = 1.0 / cot_max - std::fabs(zp_min) / r_max;
@@ -153,7 +170,9 @@ double grazing_floor(double r_max, double zp_min) {
 void grid_extent(double k2, double r_max, double zp_min, bool has_r_min, double r_min, double &rmin,
                  double &rmax, double &th_floor) {
     const double lam_p = (2.0 * PI) / k2;
-    const double rb = somm_core::r1_bucket_wl(std::min(r_max / lam_p, R_CAP_LAMBDA_P)) * lam_p;
+    double key_wl, top_wl;
+    r_bucket(r_max, lam_p, key_wl, top_wl);
+    const double rb = top_wl * lam_p;
     rmin = r_min_bucket(has_r_min, r_min, lam_p);
     const double lo = 4.0 * rmin;
     rmax = std::min(lo > rb ? lo : rb, R_CAP_LAMBDA_P * lam_p);
@@ -241,11 +260,11 @@ void exact_r_axis(double r_min, double r_max, double &lnr0, int64_t &n_r) {
 }
 
 // `TransmittedGrid`'s theta axis, the grazing floor `th_min` to pi/2 in about
-// `DTH_DEG` steps, at least four.
-void theta_axis(double th_min, int64_t &n_th, double &dth) {
+// `dth_deg` steps (`theta_step_deg`), at least four.
+void theta_axis(double th_min, double dth_deg, int64_t &n_th, double &dth) {
     // `math.degrees` (180 / pi times x) and Python's half-even `round`
     const double deg = (180.0 / PI) * th_min;
-    const int64_t n_int = std::max<int64_t>(static_cast<int64_t>(std::nearbyint((90.0 - deg) / DTH_DEG)), 4);
+    const int64_t n_int = std::max<int64_t>(static_cast<int64_t>(std::nearbyint((90.0 - deg) / dth_deg)), 4);
     n_th = n_int + 1;
     dth = (0.5 * PI - th_min) / static_cast<double>(n_int);
 }
@@ -280,7 +299,7 @@ Grid layout_grid(cd eps_t, double k2, double r_max, double zp_min, double zp_max
     g.dlnr = R_STEP_LOG;
     g.th_min = grazing_floor(g.r_max, g.zp_min);
     g.th0 = g.th_min;
-    theta_axis(g.th_min, g.n_th, g.dth);
+    theta_axis(g.th_min, theta_step_deg(g.r_max, g.lam_p), g.n_th, g.dth);
     g.lnz0 = std::log(g.zp_min);
     g.dlnz = g.n_zp > 1 ? (std::log(g.zp_max) - g.lnz0) / static_cast<double>(g.n_zp - 1) : 0.0;
 
@@ -678,14 +697,15 @@ struct Reads {
 const Grid &ensure_grid(cd eps_t, double k2, double r_max, double zp_min, double zp_max, double omega, double mu,
                         double r_min, uintptr_t cancel_flag, const Reads *reads) {
     const double lam_p = (2.0 * PI) / k2;
-    const double rb_wl = somm_core::r1_bucket_wl(std::min(r_max / lam_p, R_CAP_LAMBDA_P));
+    double rb_wl, top_wl;
+    r_bucket(r_max, lam_p, rb_wl, top_wl);
     const double r_min_b = r_min_bucket(true, r_min, lam_p);
     const Key key{eps_t.real(), eps_t.imag(), k2, rb_wl, r_min_b, std::fabs(zp_min), std::fabs(zp_max), omega, mu};
     std::lock_guard<std::mutex> lock(g_mutex);
     auto it = g_grids.find(key);
     bool fresh = false;
     if (it == g_grids.end()) {
-        std::unique_ptr<Grid> g(new Grid(layout_grid(eps_t, k2, rb_wl * lam_p, zp_min, zp_max, omega, mu, true, r_min_b)));
+        std::unique_ptr<Grid> g(new Grid(layout_grid(eps_t, k2, top_wl * lam_p, zp_min, zp_max, omega, mu, true, r_min_b)));
         it = g_grids.emplace(key, std::move(g)).first;
         fresh = true;
     }
@@ -844,7 +864,7 @@ Lattice make_lattice(double r_min, double r_max, std::vector<double> zp_nodes) {
     L.lnr0 = std::log(L.r_min) - static_cast<double>(INNER_ROWS) * R_STEP_LOG;
     L.n_r = static_cast<int64_t>(std::floor(std::log(L.r_max / L.r_min) / R_STEP_LOG + 1e-9)) + 1 + INNER_ROWS;
     L.th_min = grazing_floor(L.r_max, L.zp_nodes[0]);
-    theta_axis(L.th_min, L.n_th, L.dth);
+    theta_axis(L.th_min, DTH_DEG, L.n_th, L.dth);  // an anchor lattice stops at the edge
     return L;
 }
 
@@ -870,7 +890,7 @@ bool lattice(double f_hz, const Plan &p, double r_max, double zp_min, double zp_
     const double r_out = r_max * libm_exp(static_cast<double>(OUTER_ROWS) * R_STEP_LOG);
     const double r4 = 4.0 * r_lo;
     const double r_hi = somm_core::r1_bucket_wl(r4 > r_out ? r4 : r_out);
-    if (r_hi > R_CAP_LAMBDA_P * lam_p) {
+    if (r_hi > R_EDGE_LAMBDA_P * lam_p) {
         why = "r-cap";
         return false;
     }
@@ -904,7 +924,7 @@ bool lattice(double f_hz, const Plan &p, double r_max, double zp_min, double zp_
         const double fj = f_anchor(j);
         const double lam_pj = C_LIGHT / fj;
         const double lam_mj = 2.0 * PI / py_abs(anchor_k_m(p.eps_r, p.q, fj));
-        if (r_hi > R_CAP_LAMBDA_P * lam_pj * (1.0 + 1e-9)) {
+        if (r_hi > R_EDGE_LAMBDA_P * lam_pj * (1.0 + 1e-9)) {
             why = "anchor-r-cap";
             return false;
         }
@@ -944,7 +964,7 @@ bool plan(cd eps_t, double k2, double r_max, double zp_min, double zp_max, doubl
     for (int64_t i = 0; i < ANCHOR_POINTS; i++) p.js[i] = j0 + i;
     lagrange(p.u, j0, ANCHOR_POINTS, p.w);
     if (!lattice(f_hz, p, r_max, zp_min, zp_max, has_r_min, r_min, p.lat, why)) return false;
-    if (p.lat.r_max > R_CAP_LAMBDA_P * (2.0 * PI / k2)) {
+    if (p.lat.r_max > R_EDGE_LAMBDA_P * (2.0 * PI / k2)) {
         why = "r-cap";
         return false;
     }
@@ -988,7 +1008,7 @@ Lattice exact_nodes(const Grid &blend, double k2, double r_max, double zp_min, d
     N.lnr0 = lnr0 + static_cast<double>(i_lo) * R_STEP_LOG;
     N.n_r = i_hi - i_lo + 1;
     N.th_min = th_e;
-    theta_axis(th_e, N.n_th, N.dth);
+    theta_axis(th_e, DTH_DEG, N.n_th, N.dth);
     N.zp_nodes = ladder_nodes(zp_min, zp_max, blend.lam_m);
     return N;
 }
@@ -1028,7 +1048,7 @@ Grid lattice_grid(const Lattice &L, cd eps_t, double k2, double omega, double mu
     g.lam_p = 2.0 * PI / k2;
     g.lam_m = 2.0 * PI / py_abs(g.k_m);
     g.r_min = L.r_min;
-    g.r_cap = R_CAP_LAMBDA_P * g.lam_p;
+    g.r_cap = R_EDGE_LAMBDA_P * g.lam_p;
     g.r_max = L.r_max;
     g.zp_nodes = L.zp_nodes;
     g.n_zp = static_cast<int64_t>(L.zp_nodes.size());
