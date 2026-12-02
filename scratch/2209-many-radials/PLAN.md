@@ -651,3 +651,19 @@ Fixed in bc8b76b6 for all three C++ fills (bs2's backoff, razor2p's
 their plans; unset, nothing moves), and pinned by
 `test_razors_grazing_clamped_crossing_deck_prints_as_python` (8 radials, 5°,
 33 buried segments; with the clamp off Python refuses it).
+
+**P6e (bs2 on N = 32 / 1.8° / 33 segments, m = 1) — MISS.** bs2 reads
+39.185 + 2.326j against NEC-5 38.716 + 1.130j (3.3 %, mostly X), razor2p
+38.711 + 1.124j. Not the clamp: |Z − Z_P5| = 0.0004 Ω over 496 sub-floor
+pairs. It is the shallow-leg convergence Amendment 5 found at 1°, here at
+1.8° with a fat radiator and fine buried legs; bs2 took 36 min for the
+three solves (`l_bs2.*`).
+
+**C++ clamp pins moved back by hand** (`moveback_c.log`, bc8b76b6): unset
+`rem.clamp_grazing` in bs2's fill → `test_the_grazing_clamped_crossing_
+decks_print_as_python` FAILS (its fine deck now reads a sub-floor
+projection); in razor2p's buried core → `test_razors_grazing_clamped_
+crossing_deck_prints_as_python` FAILS. Sources restored.
+
+**Full PR suite on Rocketlake at bc8b76b6 (tests at 8f8e31c1):** 15958
+passed, 0 failed (`fullsuite_rocketlake_bc8b76b6.log`).

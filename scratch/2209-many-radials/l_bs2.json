@@ -1,0 +1,25 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-l/src/momwire/__init__.py",
+  "basis": "bs2"
+ },
+ "rows": [
+  {
+   "name": "L n=32 slope=1.8 segb=33 m=1",
+   "sha": "239259e9f06301c0648d50b193bd38ff7327507a37f472e389e0300302920fbd",
+   "z": "(39.184711875767924+2.3255890254524916j)",
+   "why": null,
+   "clamped": true,
+   "secs": 1063.2581520080566,
+   "z_zero": "(39.18434983250117+2.325765827178655j)",
+   "zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 496,
+    "min_theta_deg": 0.006132397161870959
+   },
+   "z_noclamp": "None",
+   "noclamp_why": "ServeRefusal: this deck's buried wires reach a below/below pair elevation of theta = 0.001842 deg among the pairs inside the cap, belo"
+  }
+ ]
+}
