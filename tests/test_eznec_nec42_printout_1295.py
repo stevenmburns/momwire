@@ -29,6 +29,7 @@ Three kinds of gate, cheapest first:
 
 from __future__ import annotations
 
+import cmath
 import math
 import re
 from pathlib import Path
@@ -1485,17 +1486,77 @@ def test_dans_ne1_dipole_over_gn3_serves_through_the_slot(basis, tmp_path):
     assert all(math.isfinite(v) for row in near for v in row)
 
 
+def _near_cells(text: str) -> list[tuple[list[float], list[complex]]]:
+    """``(point, [Ex, Ey, Ez])`` per row of every NEAR ELECTRIC FIELDS table."""
+    return [
+        (
+            row[:3],
+            [
+                row[3 + 2 * c] * cmath.exp(1j * math.radians(row[4 + 2 * c]))
+                for c in range(3)
+            ],
+        )
+        for row in read_fields(text)["near"]
+    ]
+
+
 @pytest.mark.integration
-def test_a_spherical_grid_into_the_soil_refuses_by_name():
+def test_a_spherical_grid_into_the_soil_is_served():
     """Past theta = 90 a spherical grid is in the soil, where the field is the
-    transmitted one; the composition above the interface is not it, and the
-    point refuses by name, as on the nec2 portal and the NEC-5 slot."""
-    deck = _edited(
-        "p13", "NE 1,2,4,3,2.,0.,0.,1.,30.,45.", "NE 1,1,5,1,2.,0.,0.,0.,30.,0."
+    transmitted one; since momwire#1659 the slot reads it through the NEC-5
+    seam's buried composition (momwire#1653). The soil row is the one a
+    rectangular grid prints at the same point, and the field is continuous
+    across z = 0: 10 um either side, tangential E and the normal D = eps*E_z
+    agree (measured worst 1.2e-4 and 2.6e-5 of |E|, the printout's five
+    digits; the soil's eps is the GN card's at the deck's frequency)."""
+    sphere = render(
+        _edited(
+            "p13", "NE 1,2,4,3,2.,0.,0.,1.,30.,45.", "NE 1,1,5,1,2.,0.,0.,0.,30.,0."
+        ),
+        basis=BASIS,
+        dialect="nec4",
     )
+    assert "NEC ERROR" not in sphere, sphere[-600:]
+    cells = _near_cells(sphere)
+    assert len(cells) == 5 and cells[4][0] == pytest.approx([1.7321, 0.0, -1.0])
+    assert all(math.isfinite(abs(f)) for _p, row in cells for f in row)
+    assert abs(cells[4][1][1]) > 0.0
+
+    # the same soil point, and points 10 um either side of the plane
+    grid = render(
+        _edited(
+            "p13",
+            "NE 1,2,4,3,2.,0.,0.,1.,30.,45.",
+            "NE 0,1,1,1,1.7320508,0.,-1.,0.,0.,0.\nNE 0,3,1,2,.3,.1,1.E-5,.4,0.,-2.E-5",
+        ),
+        basis=BASIS,
+        dialect="nec4",
+    )
+    assert "NEC ERROR" not in grid, grid[-600:]
+    point, *plane = _near_cells(grid)
+    assert point[1] == pytest.approx(cells[4][1], rel=2e-4, abs=1e-9)
+    omega = 2.0 * math.pi * 299.7925e6
+    eps = 13.0 - 1j * 0.005 / (omega * 8.854187817e-12)
+    for (_pa, above), (_pb, below) in zip(plane[:3], plane[3:], strict=True):
+        scale = math.sqrt(sum(abs(f) ** 2 for f in above))
+        tangential = math.hypot(abs(above[0] - below[0]), abs(above[1] - below[1]))
+        assert tangential / scale < 5e-4, (above, below)
+        assert abs(above[2] - eps * below[2]) / scale < 5e-4, (above, below)
+
+
+@pytest.mark.integration
+def test_a_spherical_grid_on_a_ground_contact_refuses_by_name():
+    """The one cell still refused over a finite ground: a point ON a wire end
+    standing on it, where the image cancels the contact charge only by
+    2/(1+eps) and no sampling converges. A spherical grid of radius 0 is that
+    point for a monopole standing at the origin."""
+    deck = _edited(
+        "p13", "NE 1,2,4,3,2.,0.,0.,1.,30.,45.", "NE 1,1,1,1,0.,0.,0.,0.,0.,0."
+    ).replace("GW 1,11,0.,-.25,1.,0.,.25,1.,.0005", "GW 1,11,0.,0.,0.,0.,0.,.25,.0005")
+    deck = deck.replace("EX 6,1,6,0,", "EX 6,1,1,0,")
     text = render(deck, basis=BASIS, dialect="nec4")
-    assert " ***** NEC ERROR - NE asks for the field at (1.73205, 0, -1)" in text
-    assert "below the finite ground" in text
+    assert " ***** NEC ERROR - NE asks for the field at (0, 0, 0)" in text
+    assert "where wire 1 stands on the finite ground" in text
 
 
 @pytest.mark.integration
