@@ -135,8 +135,6 @@ def main():
                     ("bs2", "zero"),
                     ("razor2p", "plain"),
                 ):
-                    if mode == "zero" and m != 1:
-                        continue
                     COUNT.clear()
                     COUNT.update(plan_clamps=0, domain_clips=0, zeroed_pairs=0)
                     t0 = time.time()
