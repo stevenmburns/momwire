@@ -297,10 +297,20 @@ def test_site3_the_crossing_flag_skips_the_cross_medium_section_only():
     assert crossing_plan["r1_above"] == ordinary_plan["r1_above"]
 
 
-def test_site3_the_below_below_floor_is_never_exempted():
+def test_site3_the_below_below_floor_is_never_exempted(monkeypatch):
     """A crossing deck taken past the below/below grazing floor still
     refuses. `crossing=True` does not reach that check — it is asked before
-    the early return, over the same nodes, on every buried deck."""
+    the early return, over the same nodes, on every buried deck.
+
+    momwire#2209 G1 (owner decision B) narrows it: a crossing deck with
+    nothing left to halve serves its sub-floor pairs AT the floor, by the
+    explicit `grazing_clamp_rule`, never by the `crossing=True` early return.
+    So the exemption audit is asked with that clamp off, and the clamp's own
+    reading is checked last: the same deck is served, and its plan says it
+    clamped."""
+    from momwire import _below_interface
+
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
     floor = _sommerfeld_below._SOMM_BELOW_TH_MIN_DEG
     # A SHALLOW fan: radials 9 m out, just deep enough to be UNDER the floor.
     # R1_max ~ 18 m stays inside the 2-wavelength cap (20.0 m at soil A) — the
@@ -334,6 +344,8 @@ def test_site3_the_below_below_floor_is_never_exempted():
     assert s._crossing_junctions() == (0,), "the deck must still be a crossing deck"
     with pytest.raises(ValueError, match="grazing"):
         s.compute_impedance()
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", True)
+    assert BSplineSolver(**build).buried_serve_refusal() is None
 
 
 # ======================================================================

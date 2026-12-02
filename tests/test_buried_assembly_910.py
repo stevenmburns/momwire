@@ -155,12 +155,17 @@ def test_g910_2_the_chunked_form_is_reachable_at_all(monkeypatch):
 
 
 @pytest.mark.filterwarnings("ignore:crossing node")
-def test_g910_2b_the_refusals_still_fire():
+def test_g910_2b_the_refusals_still_fire(monkeypatch):
     # Past the R1 cap is no longer a refusal (momwire#1053 serves the
     # below/below remainder there as zero; `test_below_past_cap_zero_1053`
     # holds the bound), so the grazing floor is the one below/below refusal
     # left to fire through this assembly. Grazing: a buried radial a hair
-    # under the plane.
+    # under the plane. This hub deck crosses the interface, and a crossing
+    # deck serves its sub-floor pairs at the floor since momwire#2209 G1, so
+    # the refusal is asked with that clamp off.
+    import momwire._below_interface as _bi
+
+    monkeypatch.setattr(_bi, "GRAZING_CLAMP", False)
     shallow = hub_deck(depth=1e-4)
     with pytest.raises(ValueError, match="grazing|floor|theta|angle"):
         BSplineSolver(**shallow).compute_impedance()
