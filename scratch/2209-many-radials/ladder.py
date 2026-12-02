@@ -47,7 +47,7 @@ def main():
                 try:
                     z = engines.z_momwire(text, basis=basis)
                     why = None
-                except (NotImplementedError, ValueError) as e:
+                except Exception as e:  # noqa: BLE001 — a refusal is a recorded outcome
                     z, why = None, f"{type(e).__name__}: {e}"
                 rows.append(
                     dict(part="unpatched", n=n, basis=basis, z=repr(z), why=why)
@@ -60,7 +60,7 @@ def main():
                 try:
                     z = engines.z_momwire(text, basis=basis, **kw)
                     why = None
-                except (NotImplementedError, ValueError) as e:
+                except Exception as e:  # noqa: BLE001 — a refusal is a recorded outcome
                     z, why = None, f"{type(e).__name__}: {e}"
                 secs = time.time() - t0
                 rows.append(
