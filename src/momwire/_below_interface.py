@@ -1456,6 +1456,13 @@ def plan_buried(
     )
 
 
+# momwire#2209 G1: whether a crossing deck serves its sub-floor below/below
+# pairs at the floor (`grazing_clamp_rule`). A module switch rather than a
+# constant so the floor's own measurements (the pre-#2209 refusals of the
+# crossing decks that #1187 and U9 pinned) can still be asked with it off.
+GRAZING_CLAMP = True
+
+
 def grazing_clamp_rule(crossing, exc):
     """Whether a below/below grazing refusal `exc` is served at the floor
     instead (momwire#2209 G1): on a CROSSING deck only, and only the
@@ -1469,8 +1476,10 @@ def grazing_clamp_rule(crossing, exc):
     carry ~1e-3 ohm of Z, and a buried leg leaving a crossing node at any
     slope puts quadrature nodes a fraction of a millimetre deep, so pairs
     between legs of two DIFFERENT nodes graze."""
-    return bool(crossing) and str(exc).startswith(
-        BURIED_GRAZING_REFUSAL.split("{", 1)[0]
+    return (
+        GRAZING_CLAMP
+        and bool(crossing)
+        and str(exc).startswith(BURIED_GRAZING_REFUSAL.split("{", 1)[0])
     )
 
 

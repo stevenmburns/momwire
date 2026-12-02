@@ -5652,7 +5652,8 @@ class RazorSolver(
         # to halve first), and the fill's projection is told so. A point in
         # or above the plane (th_min <= 0) still refuses.
         self._grazing_clamped = bool(
-            plan_skip is not None
+            _below_interface.GRAZING_CLAMP
+            and plan_skip is not None
             and np.asarray(plan_skip).size > 0
             and 0.0 < th_min < floor
         )

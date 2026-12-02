@@ -43,6 +43,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+from momwire import _below_interface  # noqa: E402
 from momwire import _crossing_fill  # noqa: E402
 from momwire import razor as _razor  # noqa: E402
 from momwire.bspline import BSplineSolver  # noqa: E402
@@ -131,6 +132,13 @@ def node_term(s):
     A = s._crossing_path_axis(geom, tents, "above")
     P = s._crossing_path_axis(geom, tents, "below")
     return geom, tents, s._crossing_node_charges(geom, tents, ctx, A, P, s.omega)
+
+
+@pytest.fixture
+def no_clamp(monkeypatch):
+    """The floor itself, as measured before momwire#2209 G1 served a crossing
+    deck's sub-floor pairs at the floor (`_below_interface.GRAZING_CLAMP`)."""
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
 
 
 @pytest.fixture
@@ -256,10 +264,13 @@ def test_reciprocity_decays_on_the_hub_fan_pair():
 
 
 @pytest.mark.slow
-def test_reciprocity_decays_where_bspline_refuses():
-    """12 m apart: bspline's grazing floor refuses every rung from x1, razor's
+def test_reciprocity_decays_where_bspline_refuses(monkeypatch):
+    """12 m apart: bspline's grazing floor refuses every rung from x1 without
+    the crossing clamp (momwire#2209 G1 serves it at the floor), razor's
     serves them, and they are healthy by the reference-free gate."""
-    assert BSplineSolver(**two(1, 12.0)).buried_serve_refusal() is not None
+    with monkeypatch.context() as mp:
+        mp.setattr(_below_interface, "GRAZING_CLAMP", False)
+        assert BSplineSolver(**two(1, 12.0)).buried_serve_refusal() is not None
     xs = [nonrec(two(m, 12.0)) for m in (1, 2, 4)]
     assert all(r >= 3.0 for r in ratios(xs)), (xs, ratios(xs))
 
@@ -311,7 +322,7 @@ DRY = (1.5, 1e-4)
 
 
 @pytest.mark.parametrize("m, sep", [(1, 128.0), (2, 64.0), (4, 48.0)])
-def test_the_preflight_refuses_with_the_fills_own_sentence(m, sep):
+def test_the_preflight_refuses_with_the_fills_own_sentence(m, sep, no_clamp):
     """At the first separation razor refuses on each rung — and before
     U2b-3 the first two of these passed the endpoint plan and died inside
     the grid instead, in the grid's words, where a pre-flight asking the plan
@@ -356,7 +367,7 @@ def test_the_preflight_serves_bare_loading_and_a_buried_jacket():
     assert s.buried_serve_refusal() is None
 
 
-def test_grazing_floor_parity_is_not_claimed():
+def test_grazing_floor_parity_is_not_claimed(no_clamp):
     """The measured fact the module docstring states: on `two_node_deck` at
     x1, 12 m is refused by bspline and served by razor."""
     d = two(1, 12.0)
