@@ -1,0 +1,11 @@
+== Python: GRAZING_CLAMP = False ==
+1463:GRAZING_CLAMP = False
+FAILED tests/test_grazing_clamp_crossing_2209.py::test_g2209_a_shallow_crossing_field_is_served_at_the_floor[sg]
+FAILED tests/test_grazing_clamp_crossing_2209.py::test_g2209_a_shallow_crossing_field_is_served_at_the_floor[bs2]
+FAILED tests/test_grazing_clamp_crossing_2209.py::test_g2209_the_rule_is_crossing_only
+FAILED tests/test_grazing_clamp_crossing_2209.py::test_g2209_razor_takes_the_clamp_on_a_crossing_deck_only
+4 failed, 5 passed in 0.73s
+== C++: bs2 fill backoff refuses again ==
+1
+FAILED tests/test_razor_core_standalone.py::test_the_grazing_clamped_crossing_decks_print_as_python@test_razor_core_standalone
+1 failed in 71.34s (0:01:11)

@@ -1,0 +1,247 @@
+{
+ "meta": {
+  "nec5_sha256": "2068ae67a7fb1225d6110dca20031412ad7ba2fe6de64919714d5bbd0a505575"
+ },
+ "rows": {
+  "H n=4 slope=1 m=1": {
+   "sha": "aa6bbb1227f7dc91502a99b1a4b8581e19a8237d3f90a468c62e2850da55bf14",
+   "z": "(85.38+28.09j)"
+  },
+  "H n=4 slope=1 m=2": {
+   "sha": "e99f35af1718da7adf760b464f9e7310e7df03a655d3a2fc60e7614d6a43f01b",
+   "z": "(85.129+27.774j)"
+  },
+  "H n=4 slope=1 m=4": {
+   "sha": "5a4f87ee422c117312898653e8ce9244436ae1ab5b404a3ac9d386677254909a",
+   "z": "(85.016+27.653j)"
+  },
+  "H n=4 slope=1.5 m=1": {
+   "sha": "30413066f9fb9608e4c432d557807143c48493520d8e368afaca2fc77858d92c",
+   "z": "(64.656+30.495j)"
+  },
+  "H n=4 slope=1.5 m=2": {
+   "sha": "bb58cefa58d04d1d18da13e0d72da483f5708698a8ddb0be640b6559ad3eb7e8",
+   "z": "(65.014+30.74j)"
+  },
+  "H n=4 slope=1.5 m=4": {
+   "sha": "c8019a583ecb2cb9d3c00c4665e44312818764527bb26d62a7061caf4f2b4277",
+   "z": "(65.149+30.837j)"
+  },
+  "H n=4 slope=1.8 m=1": {
+   "sha": "070eab21aaaaa2efb69b6724ee1acee18f77567f90a329746c578d7d63746061",
+   "z": "(59.791+22.433j)"
+  },
+  "H n=4 slope=1.8 m=2": {
+   "sha": "44ae1d20eb7d464c572ae1d2980f61d1e35f891d007b0fb2674e7800e3457471",
+   "z": "(59.984+22.778j)"
+  },
+  "H n=4 slope=1.8 m=4": {
+   "sha": "156f9d01247f14c9474c2c2b07ef97db492dc1d4b01ce4d75163e026840fcd4b",
+   "z": "(60.057+22.925j)"
+  },
+  "H n=4 slope=3 m=1": {
+   "sha": "70bcc78d830537912939b1178f010aae56102addc1086758b419051993b4eb3c",
+   "z": "(61.282+2.5063j)"
+  },
+  "H n=4 slope=3 m=2": {
+   "sha": "82c9be8d5cffc9bc5f497aa45093a8d9e74fd8e0542cacb60e85618ca40703d4",
+   "z": "(61.312+2.8076j)"
+  },
+  "H n=4 slope=3 m=4": {
+   "sha": "f06aae036e8da8eb266c2c8733626b57785ea161f1402fbea6e76bae8919edb0",
+   "z": "(61.318+2.9576j)"
+  },
+  "H n=4 slope=5 m=1": {
+   "sha": "b908b64ccd2d8deed7ff0e49d4a58af415446e0d49c1980d8dff2f0e44bf7420",
+   "z": "(69.241-13.457j)"
+  },
+  "H n=4 slope=5 m=2": {
+   "sha": "c717fad26bf6a4912316a826f5d4cbb4a56acdf137a39f6a9b4d9c530bd78b5f",
+   "z": "(69.24-13.161j)"
+  },
+  "H n=4 slope=5 m=4": {
+   "sha": "2ca5d03fe530ab6d60d80b1b9e5b1b7a9f054546807d93af13bd04c832aff880",
+   "z": "(69.23-12.998j)"
+  },
+  "H n=8 slope=1 m=1": {
+   "sha": "83e9d6ce6536803be6e52c47461e8122583ea1763e74044d67c2798861bb58a8",
+   "z": "(55.668+1.4222j)"
+  },
+  "H n=8 slope=1 m=2": {
+   "sha": "67afd6a2259daab45172ef689cf51d39a9b7d7cc590fe4c73a6c4d719ea43555",
+   "z": "(55.734+1.4809j)"
+  },
+  "H n=8 slope=1 m=4": {
+   "sha": "f31122ae465cbee22fc0200c2ca672d9d52e84f9cf27e31054997260e29f0afe",
+   "z": "(55.758+1.521j)"
+  },
+  "H n=8 slope=1.5 m=1": {
+   "sha": "c13f23f94a5526fb36efe1a6f18e1bfc67e7c10279e11ea8759197d38cfe0403",
+   "z": "(47.311-1.9302j)"
+  },
+  "H n=8 slope=1.5 m=2": {
+   "sha": "b69b1f1270b86396b198505d568d5e1c38a057579f447e36bcc1a6b1921aa002",
+   "z": "(47.478-1.6109j)"
+  },
+  "H n=8 slope=1.5 m=4": {
+   "sha": "5c5421bcd35959098760ab619a5add910c89db3785b21246803c2747a4e509de",
+   "z": "(47.546-1.4684j)"
+  },
+  "H n=8 slope=1.8 m=1": {
+   "sha": "85fecd409e58dd9aa6096c34739dd0c0e31cae015bf89951de1bb4cbd64f4dd9",
+   "z": "(46.462-6.025j)"
+  },
+  "H n=8 slope=1.8 m=2": {
+   "sha": "8bcf16a9643889e17a45f18238b4c3c7b9b1122e0cffbb6ee0107d70695cd0a7",
+   "z": "(46.559-5.6961j)"
+  },
+  "H n=8 slope=1.8 m=4": {
+   "sha": "750f1393072b78540113ca8cbbc3e3cf3ffb47a7aafbb3b4ae3aa32850178707",
+   "z": "(46.599-5.5447j)"
+  },
+  "H n=8 slope=3 m=1": {
+   "sha": "ce3030ce4d4f32477397c27df9f2a513954bbb175d961f42d26845ec104b66b4",
+   "z": "(49.694-14.986j)"
+  },
+  "H n=8 slope=3 m=2": {
+   "sha": "2c71b4112e510b7786aff76ddf124688bf41957b28c34b17e2e485283950ef9e",
+   "z": "(49.731-14.704j)"
+  },
+  "H n=8 slope=3 m=4": {
+   "sha": "3393cb9811a73262a6c09f4b8ff44334af114c43bf15b38af18a6433aa49b3bb",
+   "z": "(49.745-14.56j)"
+  },
+  "H n=8 slope=5 m=1": {
+   "sha": "d389986b706f56bbcf0d9e70d43321ffd1878d3ca6ee8f4ad2f03c8eeacf04a7",
+   "z": "(55.254-21.74j)"
+  },
+  "H n=8 slope=5 m=2": {
+   "sha": "3e16ea1a4d95d411f6eb43576ead016c4c9a18098727fb1287d5a132bc024383",
+   "z": "(55.279-21.463j)"
+  },
+  "H n=8 slope=5 m=4": {
+   "sha": "cb72b249df39e2b9dd714017b33ba67622fbcfb761d12aff58d981921cb5db6c",
+   "z": "(55.286-21.312j)"
+  },
+  "H n=16 slope=1 m=1": {
+   "sha": "c2a29b986134e02fa89aaf3105086a93b523fc679afb8afc3f733d38db6f958e",
+   "z": "(42.415-12.437j)"
+  },
+  "H n=16 slope=1 m=2": {
+   "sha": "af0aedaea012defc04d21d45fd5bf6871325a3b101ebcecc3efc6cd882d26257",
+   "z": "(42.535-12.175j)"
+  },
+  "H n=16 slope=1 m=4": {
+   "sha": "f7af9711427dee10ac6b74b6c2fadfeb19f646981a9d40c05a96eaef4e85ed26",
+   "z": "(42.581-12.05j)"
+  },
+  "H n=16 slope=1.5 m=1": {
+   "sha": "7d1d33a94974ce82e26892406cc8965d9b19cdc6105eb569b50d14673af3a96c",
+   "z": "(40.496-16.348j)"
+  },
+  "H n=16 slope=1.5 m=2": {
+   "sha": "7073b2e0f4fd6700f726c6601a999532e9b425ce8d07b8690fc7c1c598a30efa",
+   "z": "(40.584-16.018j)"
+  },
+  "H n=16 slope=1.5 m=4": {
+   "sha": "4155300b696409ff382c1dde8bc3a0d08b41817b14bcee23c467cbe71d0d9089",
+   "z": "(40.621-15.866j)"
+  },
+  "H n=16 slope=1.8 m=1": {
+   "sha": "01bb8db94f30c67bbc7f548faad9bd80b0a0398fb022159033528f467124c717",
+   "z": "(41.07-18.451j)"
+  },
+  "H n=16 slope=1.8 m=2": {
+   "sha": "8a1dea609bd669644597ff676d09679738ee1346f157a7355d142426d291815e",
+   "z": "(41.13-18.135j)"
+  },
+  "H n=16 slope=1.8 m=4": {
+   "sha": "d8884e6b99a8614f9072717b57d1454ca497682a743974e464ea955c2b9258a9",
+   "z": "(41.157-17.985j)"
+  },
+  "H n=16 slope=3 m=1": {
+   "sha": "a989d76b4c8dc7e167a6b999a68b1d43c9774a624bb3a22fffa611e8dbc44f4d",
+   "z": "(44.64-22.466j)"
+  },
+  "H n=16 slope=3 m=2": {
+   "sha": "a5cfb19a728a41e691ad777cccc04594dc05825bda414a24e4a5effd3edae75a",
+   "z": "(44.68-22.192j)"
+  },
+  "H n=16 slope=3 m=4": {
+   "sha": "40c84a3d6882d6a109c8675bc785d861e9550cf0c3fe9cb9d407a98ac732c013",
+   "z": "(44.698-22.05j)"
+  },
+  "H n=16 slope=5 m=1": {
+   "sha": "23a8f2882dce585ebe825458dd2c8ae212f25d6d3454e2502a019c03c7b2eb56",
+   "z": "(48.902-24.995j)"
+  },
+  "H n=16 slope=5 m=2": {
+   "sha": "cd87ed8fab70c7fdd33df238192f00cd8f174fdc02b97bf628b5504c11d11b74",
+   "z": "(48.939-24.724j)"
+  },
+  "H n=16 slope=5 m=4": {
+   "sha": "611b6062137bd12257f303307afc3114cbb6df72447b565cb4c1412c66b7df1a",
+   "z": "(48.955-24.578j)"
+  },
+  "H n=32 slope=1 m=1": {
+   "sha": "b8afcbf219ca2eadc1d7101c4cb73e44b3f7a600db89a55d7cfef7f4b7faeadf",
+   "z": "(36.698-19.669j)"
+  },
+  "H n=32 slope=1 m=2": {
+   "sha": "5c5a8474abeec1a8302313379fc0cd99e8c365e2489d743e5ef03469c02a7bbd",
+   "z": "(36.783-19.331j)"
+  },
+  "H n=32 slope=1 m=4": {
+   "sha": "20c6fbfbd5d967d4c7e7acca448d662b0e6621dbc69f42a546ebecef0b62d8e3",
+   "z": "(36.818-19.174j)"
+  },
+  "H n=32 slope=1.5 m=1": {
+   "sha": "7cf726dfb2d6c1590e1b9f140c797ebe0677956c742186c52048f614ccdb6419",
+   "z": "(37.68-22.778j)"
+  },
+  "H n=32 slope=1.5 m=2": {
+   "sha": "588ced5342646ec971f717a9222556eb525db3e6dda4ded7b11a4d825cc21693",
+   "z": "(37.732-22.452j)"
+  },
+  "H n=32 slope=1.5 m=4": {
+   "sha": "d2ff21dd1e6150ce6ff3afcebc18ef278d64854a84dc87aeb1638e796b631b24",
+   "z": "(37.756-22.299j)"
+  },
+  "H n=32 slope=1.8 m=1": {
+   "sha": "189f0a7b9f463182134e8b5b46e5ca9d19168e9a70f4ee19e5c75f52c76bb9f1",
+   "z": "(38.775-23.941j)"
+  },
+  "H n=32 slope=1.8 m=2": {
+   "sha": "4e399cc2f8e9601779c9722645d998f8abb64022301cdb9b76beae95838bd47a",
+   "z": "(38.816-23.634j)"
+  },
+  "H n=32 slope=1.8 m=4": {
+   "sha": "e16206c42e58e34a5e37aa0adc00e479c7bf3443540aa1b2d479ef7c8b3b785b",
+   "z": "(38.836-23.485j)"
+  },
+  "H n=32 slope=3 m=1": {
+   "sha": "7f388ae7fed76767da5b9f84594d01c06ade7064764b6574d2eb803b662273e5",
+   "z": "(42.429-25.74j)"
+  },
+  "H n=32 slope=3 m=2": {
+   "sha": "9647e0f0197e31258939b1e092faa4710a68dcbb5bc404633fb4f151ae367f7b",
+   "z": "(42.469-25.469j)"
+  },
+  "H n=32 slope=3 m=4": {
+   "sha": "8f30837e3f7daeb2b6c7cfb8c19020c751dc76a947741bb6e105ec1cd80ad436",
+   "z": "(42.488-25.328j)"
+  },
+  "H n=32 slope=5 m=1": {
+   "sha": "ab3f7b4d0b53cbebc01f8d1acb3ef0ccd6d5c53e76a2baed0ac54ff689359417",
+   "z": "(46.07-26.352j)"
+  },
+  "H n=32 slope=5 m=2": {
+   "sha": "760585b9882928aa38da62b4ca09e4b057cd8c8438f8d86fc5e1d3f94686e182",
+   "z": "(46.113-26.083j)"
+  },
+  "H n=32 slope=5 m=4": {
+   "sha": "707ae6854b2b89fcb3d073e7f40a22da7208116d89abc15e8e8e9a2232449948",
+   "z": "(46.133-25.939j)"
+  }
+ }
+}
