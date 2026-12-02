@@ -1,0 +1,199 @@
+{
+ "meta": {
+  "nec5_sha256": "2068ae67a7fb1225d6110dca20031412ad7ba2fe6de64919714d5bbd0a505575"
+ },
+ "rows": {
+  "R n=1 soil=poor far=control m=1": {
+   "sha": "44eb1bafbf2415982a5467af6e19638c3a23c9103fdb3c801047f9311cc68661",
+   "z": "(393.52-735.38j)"
+  },
+  "R n=1 soil=poor far=16th m=1": {
+   "sha": "b66eb3280b9fcafa53019647670799aa6fad7d57c4c3f08f02b7d9c1eb12125d",
+   "z": "(396.35-738.05j)"
+  },
+  "R n=1 soil=poor far=4th m=1": {
+   "sha": "ba51d236f89bf908514d2ca7a23717d8eeb06724c18356560a299d0cb847c8ef",
+   "z": "(395.42-736.89j)"
+  },
+  "R n=1 soil=poor far=control m=2": {
+   "sha": "2789181c5189755ae77eb60a0e23547c68eab095a8c1e4995a4fd1f186085df9",
+   "z": "(393.65-734.94j)"
+  },
+  "R n=1 soil=poor far=16th m=2": {
+   "sha": "30a009146574ca22fb1179af0aea20d116d0ae0fd513735f705ab3be275bfcc6",
+   "z": "(396.43-737.7j)"
+  },
+  "R n=1 soil=poor far=4th m=2": {
+   "sha": "f6158ada5f03bd29ec01b7a966bbaed4715e9dd2da7ab1b8ef19088f7a300a6f",
+   "z": "(395.51-736.51j)"
+  },
+  "R n=1 soil=A far=control m=1": {
+   "sha": "4ea3c68ee49e66ea02d50a7c0d68840c9e7b5db729819e86de55ff6372a1060c",
+   "z": "(238.55-172.98j)"
+  },
+  "R n=1 soil=A far=16th m=1": {
+   "sha": "34f14b0ff8491ac2f57fce657ee0c6505ed3b396fcaf4a443dc9f1c8d2994bad",
+   "z": "(237.82-173.98j)"
+  },
+  "R n=1 soil=A far=4th m=1": {
+   "sha": "2fcc78a2a8559b0d4228d457c288b268873c5ae569547716c4a14a4dfc37ad60",
+   "z": "(238.14-173.34j)"
+  },
+  "R n=1 soil=A far=control m=2": {
+   "sha": "159dd0c2cb17a0db2a84c2e05cc5733e1b1636506e5fd6f280a220d826aba611",
+   "z": "(238.71-172.46j)"
+  },
+  "R n=1 soil=A far=16th m=2": {
+   "sha": "056108806fed8d7a3244a6a1a47a34db7c6b24b6acd2cfe9400bf4aed64f66f5",
+   "z": "(237.91-173.57j)"
+  },
+  "R n=1 soil=A far=4th m=2": {
+   "sha": "c97c110033b3298633ab507bb25948e3f91ba3f07ac3a5caa75e37c6917f17fe",
+   "z": "(238.25-172.9j)"
+  },
+  "R n=2 soil=poor far=control m=1": {
+   "sha": "ec6d0398c1f3292b2e7cd0b0e772feb612a895601319d652bc812b119c7da32b",
+   "z": "(391.1-737.99j)"
+  },
+  "R n=2 soil=poor far=16th m=1": {
+   "sha": "fb7d9e1874ac3f625380b9841f9287eda3f66f83989f593a10eed6ceedaf4a4d",
+   "z": "(394.26-740.31j)"
+  },
+  "R n=2 soil=poor far=4th m=1": {
+   "sha": "6bb066f91f9fa5c0583ea86f31b82e3091221067733c876b14b509247bc136a4",
+   "z": "(393.2-739.3j)"
+  },
+  "R n=2 soil=poor far=control m=2": {
+   "sha": "34173eef75684d0bd2c6a9e8269d78769d926182f99f9a7da7170027007846b5",
+   "z": "(391.23-737.57j)"
+  },
+  "R n=2 soil=poor far=16th m=2": {
+   "sha": "afa441c346074ce77d86544c80c440bbc19f34a06e60ee02b027ea2339caaa1b",
+   "z": "(394.32-739.97j)"
+  },
+  "R n=2 soil=poor far=4th m=2": {
+   "sha": "4f84a9c24fa0bc257f007ed8677f5ea323ae5d73b26081561f38d335a90fa2da",
+   "z": "(393.29-738.93j)"
+  },
+  "R n=2 soil=A far=control m=1": {
+   "sha": "f88d8df3b71ddd7e356ec65d38ee45e7f8635bc5aa8cf8b62c0188ece1df6bef",
+   "z": "(231.44-178.73j)"
+  },
+  "R n=2 soil=A far=16th m=1": {
+   "sha": "bf247dfba71cde98aea8d3bdbd14c4d234230f33f293d4c938ce188c36403dff",
+   "z": "(231.37-179.33j)"
+  },
+  "R n=2 soil=A far=4th m=1": {
+   "sha": "340368d41102335f6e01ae7b806bc8b32ed622f7fbfdfc4662f25239c8d4df8b",
+   "z": "(231.44-178.85j)"
+  },
+  "R n=2 soil=A far=control m=2": {
+   "sha": "a9ea60c324514c196be5fbf14386d747cea87fded674036e11e631b8b492626f",
+   "z": "(231.56-178.24j)"
+  },
+  "R n=2 soil=A far=16th m=2": {
+   "sha": "44ec5ef3372454eb16f645456672563ea74714da584ac23b62c11dce17fad910",
+   "z": "(231.44-178.94j)"
+  },
+  "R n=2 soil=A far=4th m=2": {
+   "sha": "5ea81d562d894952f03168f9fbdc0724191b553fd74a1593bc971c71e78981af",
+   "z": "(231.53-178.43j)"
+  },
+  "R n=4 soil=poor far=control m=1": {
+   "sha": "49ae947da31905a294eeb3e62d948358598fee6341bb3a389fa088f03f9ad9ee",
+   "z": "(385.11-741.67j)"
+  },
+  "R n=4 soil=poor far=16th m=1": {
+   "sha": "69e7936a4665f772e9911721d473b2c2ef82c2a3e32d0c8716b8f0dd92f81241",
+   "z": "(388.9-743.84j)"
+  },
+  "R n=4 soil=poor far=4th m=1": {
+   "sha": "b295ee74c4172a48a5b04d219539c3b3b2b8a0cf48799ee8a6ae3e88252eae81",
+   "z": "(387.6-742.92j)"
+  },
+  "R n=4 soil=poor far=control m=2": {
+   "sha": "235c2cc25433c830827c810e57a233d134b121726ceed4d667736153062a0acf",
+   "z": "(385.22-741.28j)"
+  },
+  "R n=4 soil=poor far=16th m=2": {
+   "sha": "94f69ed07a6a8b2dfd432f374228f03bd597bb2bcbfaefbfce1e1c54d9d57e62",
+   "z": "(388.96-743.51j)"
+  },
+  "R n=4 soil=poor far=4th m=2": {
+   "sha": "0deaa1046f0ddaefb43249acd4bc3f788a828da783ac072464dfe83a15046294",
+   "z": "(387.68-742.57j)"
+  },
+  "R n=4 soil=A far=control m=1": {
+   "sha": "46861a5aab350f267716e8b7d887a2ada1c4d672f2778b2c370b36b83965d4dd",
+   "z": "(218.99-185.08j)"
+  },
+  "R n=4 soil=A far=16th m=1": {
+   "sha": "30cdccddf604fd5a2108bc764673eb57a836425185f94a183e39f0546709af03",
+   "z": "(219.79-185.87j)"
+  },
+  "R n=4 soil=A far=4th m=1": {
+   "sha": "96835e03843c93879f1c600a9bb3290f974ee0870bc92e7786587f9528cc3581",
+   "z": "(219.52-185.34j)"
+  },
+  "R n=4 soil=A far=control m=2": {
+   "sha": "eb2d4e407056dec94507ee2786bfa8a7f550e65a0796ad11f227cbf02a2d02da",
+   "z": "(219.06-184.62j)"
+  },
+  "R n=4 soil=A far=16th m=2": {
+   "sha": "b4fdacce8e1ff7798137462e33934f73866ddc96642bf371f292a20fb39cba45",
+   "z": "(219.83-185.49j)"
+  },
+  "R n=4 soil=A far=4th m=2": {
+   "sha": "700f923dbb97dce68ab8cc202fe337e693cdc1eebd69b4f7d03eb39c94b60468",
+   "z": "(219.57-184.94j)"
+  },
+  "R n=8 soil=poor far=control m=1": {
+   "sha": "8867d263e14765b9505f69d45eda693ca8333ca8caeaba775aa6d6193d31c683",
+   "z": "(373.24-740.91j)"
+  },
+  "R n=8 soil=poor far=16th m=1": {
+   "sha": "aed00575cf63af5a205c507b0f467a17dee93cbdd3e2c567a6219d51b53d67b8",
+   "z": "(377.31-743.91j)"
+  },
+  "R n=8 soil=poor far=4th m=1": {
+   "sha": "d5e1aa4385f1691bfaeefcac8187c167496e5f4b68ae2192aec00529029fda73",
+   "z": "(375.85-742.69j)"
+  },
+  "R n=8 soil=poor far=control m=2": {
+   "sha": "ee63891213098e43374ec0d6c6d25c613b72ba23b9bf5a522ee3c1f32a9da03d",
+   "z": "(373.3-740.54j)"
+  },
+  "R n=8 soil=poor far=16th m=2": {
+   "sha": "580b5b6459b7cc0ccf56dca3ec964993b1fd205df8083bcee3a28de8c13a598f",
+   "z": "(377.35-743.59j)"
+  },
+  "R n=8 soil=poor far=4th m=2": {
+   "sha": "c16abdf018344673e1f4377beb0540532ab674218912dc287cbd0b87efff69df",
+   "z": "(375.9-742.35j)"
+  },
+  "R n=8 soil=A far=control m=1": {
+   "sha": "50f2ace1fde8ecdafea5cc56bb0c4639a05b2067621bf158c9e91c2028716032",
+   "z": "(204.47-185.38j)"
+  },
+  "R n=8 soil=A far=16th m=1": {
+   "sha": "5b070c26932ff07cf2c4b03412db5d78e26ec8293e4a733700edec4607bab171",
+   "z": "(205.35-187.1j)"
+  },
+  "R n=8 soil=A far=4th m=1": {
+   "sha": "b377d67a265df28fedf068afafde2292de5ed53b272b18745d484a7eee6da3f0",
+   "z": "(205.03-186.22j)"
+  },
+  "R n=8 soil=A far=control m=2": {
+   "sha": "043ae938371bef125fb62a121e2e67fc92fde082e4c5e8272196753d26b5f683",
+   "z": "(204.51-184.93j)"
+  },
+  "R n=8 soil=A far=16th m=2": {
+   "sha": "a7c8b4903165356a5e7e3e35dcb6a124bb6d8c96b98a521a4371b8f3db78df29",
+   "z": "(205.37-186.73j)"
+  },
+  "R n=8 soil=A far=4th m=2": {
+   "sha": "e51cdc747e476a3d86194f8e165fc7c7dc6194316937b30a63fedea728a78765",
+   "z": "(205.06-185.82j)"
+  }
+ }
+}
