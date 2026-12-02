@@ -551,3 +551,30 @@ reads its remainder pairs (testing-path points) deeper than bs2's nodes. So
 the coordinator's 0.0133° case is not reproduced here; razor's rule (Python
 and C++) is in, its Python plan is pinned with the floor raised for the
 test, and its C++ copy has no deck-level pin.
+
+## Option B results, part 2: the measurement [Rocketlake, 212eb4da / 39900293]
+
+`g1.py --family H --production` (no patch; P5 zeroes the sub-floor pairs on
+top), N = 4–16 in one run (`h_b.*`), N = 32 at m = 1 one process per slope
+(`h32_<slope>.*`; their m = 2 rows died on the 8 GB per-process cap and are
+rerun alone, `h32_m2.*`). NEC-5 per deck in a fresh temp dir (`nec5_h.*`).
+Table: `h_table.log` (Z, % against NEC-5 at the same mesh, |Z_B − Z_B+P5|,
+pairs zeroed).
+
+| prediction | result |
+|---|---|
+| production serves every rung, bs2 and razor2p | **HIT** (all 35 rows read so far) |
+| \|Z_B − Z_B+P5\| ≤ 0.01 Ω | **HIT**: ≤ 0.0014 Ω (bs2), 0.0000 (razor2p); at m = 1 the fill reads no sub-floor pair at all (0 zeroed) |
+| razor2p within 0.2 % of NEC-5 | **HIT**: ≤ 0.10 % |
+| bs2 within 2.5 % (m=1) / 1.5 % (m=2) | **MISS at 1° (and N=4 at 1.5°)**: 1° reads 9.06 / 4.87 % (N=4), 6.46 / 3.43 % (N=8), 3.09 / 1.62 % (N=16), 0.79 % (N=32, m=1); 1.5° N=4 2.50 / 1.32 %. Every other rung ≤ 1.27 % (m=1), ≤ 0.69 % (m=2) |
+| bs2 refine 1 → 2 step ≤ 1 % of \|Z\| | **MISS at 1°** (N=4: 3.8 Ω on 82 Ω) for the same rungs; HIT elsewhere |
+
+**What the 1° misses are, and are not.** Not the clamp: the sub-floor pairs
+carry ≤ 1.4 mΩ there, and at m = 1 the fill reads none. They are bs2's own
+convergence on an ABOVE-ground leg running 5 cm over the soil for 3 m (hub
+at 3 tan 1° = 0.052 m): the gap to NEC-5 halves per mesh doubling (9.06 →
+4.87 %, 6.46 → 3.43 %, 3.09 → 1.62 %) and razor2p sits on NEC-5 throughout.
+The buried-slope-only G1 family (hub 0.2 m) never showed it. Those decks
+were refused before the rule, so the clamp exposes a bs2 accuracy limit for
+near-plane above-ground legs rather than introducing an error; it is
+reported as a follow-up, not hidden behind the floor.

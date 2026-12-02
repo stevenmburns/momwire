@@ -1,0 +1,5 @@
+{'momwire_file': '/home/smburns/antennas/mw2209-b-chg/src/momwire/__init__.py', 'production': True}
+n=32  slope=5   m=1 | bs2_plain 46.209-25.790j  (64s) | bs2_zero 46.209-25.790j {'plan_clamps': 0, 'domain_clips': 0, 'zeroed_pairs': 0, 'min_theta_deg': 0.026761895815933235} (63s) | razor2p_plain 46.071-26.357j  (6s) | razor2p_zero 46.071-26.357j {'plan_clamps': 0, 'domain_clips': 0, 'zeroed_pairs': 0, 'min_theta_deg': 0.060055377459363186} (6s)
+terminate called after throwing an instance of 'std::bad_alloc'
+  what():  std::bad_alloc
+exit 134

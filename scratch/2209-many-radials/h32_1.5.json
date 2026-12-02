@@ -1,0 +1,42 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/antennas/mw2209-b-chg/src/momwire/__init__.py",
+  "production": true
+ },
+ "rows": [
+  {
+   "name": "H n=32 slope=1.5 m=1",
+   "sha": "7cf726dfb2d6c1590e1b9f140c797ebe0677956c742186c52048f614ccdb6419",
+   "bs2_plain": "(37.75174977865029-22.42541433743765j)",
+   "bs2_plain_why": null,
+   "bs2_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "bs2_zero": "(37.75174977865029-22.42541433743765j)",
+   "bs2_zero_why": null,
+   "bs2_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.026431543773408863
+   },
+   "razor2p_plain": "(37.671888832874764-22.794317856166465j)",
+   "razor2p_plain_why": null,
+   "razor2p_plain_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0
+   },
+   "razor2p_zero": "(37.671888832874764-22.794317856166465j)",
+   "razor2p_zero_why": null,
+   "razor2p_zero_count": {
+    "plan_clamps": 0,
+    "domain_clips": 0,
+    "zeroed_pairs": 0,
+    "min_theta_deg": 0.0575020063502085
+   }
+  }
+ ]
+}
