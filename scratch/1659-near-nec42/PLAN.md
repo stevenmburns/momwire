@@ -69,3 +69,75 @@ decline.
 
 `exe/nec5-ripplefix` (Haswell, off limits today). `~/bin/nec5-licensed` is
 used for Z only.
+
+## Results (2026-12-02)
+
+Tables: per-table median of |ΔE|/|E| per point (vector), `compare_tables.py`.
+Printouts of the invented decks from `nec42cl` are in `nec42cl/`; the #1653
+decks' are the committed `tests/fixtures/near_buried_1653/*.nec42.out`.
+
+**P1 held.** Local `nec42cl` = committed main-pre printouts: every near
+table identical (medians 0; the R = 300 m table ≤ 2.3e-14), Z identical.
+
+**P2, slot vs nec42cl** (E above / E in soil / H above / H in soil):
+
+| deck | basis | ΔZ/Z | E above | E soil | H above | H soil |
+|---|---|---|---|---|---|---|
+| d1 buried dipole | bs2 | 1.4e-2 | 9.8e-3 – 1.6e-2 | 9.2e-3 – 1.8e-2 | 7.5e-2 | 3.1e-2 |
+| d1 | sinusoidal | 7.2e-3 | 8.6e-3 – 1.2e-2 | 8.4e-3 – 1.6e-2 | 7.2e-2 | 3.0e-2 |
+| d2 detached screen | bs2 | **1.7e-1** | 3.9e-2 – 4.5e-2 | 4.1e-2 – 5.9e-2 | 4.7e-2 | 9.2e-2 |
+| d2 | sinusoidal | 1.7e-3 | 1.5e-3 – 4.8e-3 | 1.8e-3 – 1.1e-2 | 2.8e-3 | 3.6e-2 |
+| d3 hub (2-member crossing) | bs2 | 2.0e-2 | 1.6e-2 – 2.0e-2 | 1.9e-2 – 2.0e-2 | 2.1e-2 | 4.9e-2 |
+| d3 | sinusoidal | 1.1e-2 | 1.1e-2 – 1.5e-2 | 1.2e-2 – 1.9e-2 | 1.2e-2 | 3.2e-2 |
+| d4 slant (9-member) | bs2 | 2.5e-2 | 2.5e-2 – 2.9e-2 | 2.6e-2 – 3.3e-2 | 2.6e-2 | 3.0e-2 |
+| d4 | sinusoidal | refused at the solve (9 members), by name | | | | |
+| e5 sphere through soil | bs2 / sin | 8.7e-3 / 6.8e-3 | 1.3e-2 / 1.0e-2 (NE 1, θ 0-180) | 1.6e-2 / 1.6e-2 | — | 2.3e-2 / 2.1e-2 |
+| e6 detached, soil | bs2 / sin | 1.5e-2 / 2.6e-3 | 1.9e-2 / 3.5e-3 | 2.3e-2 / 9.8e-3 | — | **8.4e-2 / 9.1e-2** |
+| r22b rod, soil | bs2 / sin | 1.9e-3 / 7.7e-4 | — | 5.1e-3 / 4.4e-3 | — | — |
+
+Misses against P2:
+- **bs2 on d2**: 4-6 % (E), 9 % (H in soil) against a ≤ 3 % / 8 % bar. The
+  SOLVE misses, not the readout: bs2's Z is 17 % off NEC-4.2's on this deck
+  (a feed in the bottom segment of a wire with an open end below it), where
+  sinusoidal's is 0.17 % off and its tables then agree to 0.15-1.1 % (E).
+- **H in the soil, e6 (8.4 % / 9.1 %), and H above on d1 (7.5 %)**, over
+  the 8 % bar or near it on both bases, including sinusoidal on e6 whose Z
+  agrees to 0.26 % and whose E agrees to 0.35-1 %. Evidence it is NEC-4.2's
+  own H, not the readout: against NEC-5 ripplefix on d1 (committed
+  printouts), NEC-4.2's H above the ground runs 5 % low (|H42|/|H5| median
+  0.951) where its E does not (0.99), while this slot's H tracks NEC-5's
+  with the same uniform factor as its E (4.0e-2 vs 4.4e-2, the Z gap).
+  The readout's H itself is gated against NEC-5 at 5.4e-4 – 8.6e-4 (#1657).
+  Settling it on e6 needs the NEC-5 near-field box (below).
+
+**P3, internal oracle (NEC-4.2 slot bs2 vs NEC-5 seam bs2, `.nec42.nec` vs
+`.nec5.nec`)**: untestable as registered. No deck has the two dialects'
+Z within 0.1 % (d1 5.2e-2, d2 1.15, d3 2.0e-2, d4 2.0e-2): the dialects
+solve different problems (NEC-4.2's centre-of-segment source, NEC-4.2's
+own d1 Z is 6.4 % off NEC-5's). What holds is the second half: the tables
+differ by a near-uniform factor per deck (d3: |a|/|b| 1.0096-1.0098 on all
+nine tables; d4: 1.0085-1.0091; d2: 0.548-0.554), as a different current
+read through one readout must.
+
+**P4 held.** Sinusoidal readout gates (now in test_near_buried_1653.py):
+continuity 2.6e-5 / 1.2e-4 / 2.3e-4 (buried source), 4.0e-5 / 7.7e-5 /
+4.7e-4 (above), crossing hub 5.0e-5 / 2.4e-4 / 8.7e-4; reciprocity 7.0e-5 /
+1.8e-5 / 4.4e-6 at subdiv 4 / 8 / 16; far-zone 2.4e-2 / 5.9e-3 at 23 / 93
+λ; resampling 5.0e-3 → 7.0e-4 → 1.8e-4 (E). Above/above unchanged: the
+NEC-4.2 golden printout suites pass unchanged.
+
+**P5 held** (with a premise correction). Before the change both C++ copies
+(sinusoidal and bs2) printed the Python slot's refusal for a buried deck's
+NE; they now DECLINE ("not served by this build" from the standalone, a
+fallback to Python from the hybrid). They still SOLVE buried decks (r22 rod
+and d1: Z equal to the Python slot's), so "the standalone declines buried
+decks" is no longer true since #1607 B6a/B6b; only their near field
+declines.
+
+## Gates still needing the NEC-5 near-field box (exe/nec5-ripplefix)
+
+- e5, e6, r22b (and d3/d4 through the NEC-4.2 slot) against NEC-5's own
+  tables, to settle whether the H-in-soil gap to NEC-4.2 (e6: 8-9 %) is
+  NEC-4.2's.
+- A sinusoidal-basis G6: no NEC-5 dialect deck serves sinusoidal (NEC-5
+  drives at knots), so this needs the `.nec42.nec` geometry re-fed at knots.
