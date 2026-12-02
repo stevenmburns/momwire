@@ -2623,6 +2623,68 @@ def test_the_grazing_clamped_crossing_decks_print_as_python(driver, tmp_path):
     assert counts.get("served", 0) == 1 and not reasons, (counts, reasons)
 
 
+def _fine_radial_deck(n_rad, slope_deg, seg_below):
+    """momwire#2209 G1's look-alike class (invented): a 0.28 m 5.5 mm feed
+    wire on a hub, a 9.8 m 24 mm radiator on it, `n_rad` 0.83 mm radials
+    crossing the surface at 4.77 m with both legs at `slope_deg`, buried on
+    to 0.15 m deep in `seg_below` segments. Fine buried segments bring
+    razor2p's own remainder pairs under the grazing floor."""
+    t = float(np.tan(np.radians(slope_deg)))
+    r, hub = 4.77, 4.77 * t
+    tip = r + 0.15 / t
+    lines = ["CM momwire#2209 invented: fine radial field", "CE"]
+    lines.append(f"GW 1,2,0,0,{hub:.9g},0,0,{hub + 0.28:.9g},0.0055")
+    lines.append(f"GW 2,40,0,0,{hub + 0.28:.9g},0,0,{hub + 10.08:.9g},0.024")
+    tag = 3
+    for i in range(n_rad):
+        c = round(float(np.cos(2 * np.pi * i / n_rad)), 12) + 0.0
+        s = round(float(np.sin(2 * np.pi * i / n_rad)), 12) + 0.0
+        node = f"{r * c:.9g},{r * s:.9g},0"
+        lines.append(f"GW {tag},11,0,0,{hub:.9g},{node},0.00083")
+        lines.append(
+            f"GW {tag + 1},{seg_below},{node},{tip * c:.9g},{tip * s:.9g},-0.15,0.00083"
+        )
+        tag += 2
+    lines += ["GE -1", "FR 0,1,0,0,7", "GN 2,0,0,0,13,0.005", "EX 0,1,1,2,1.,0."]
+    return "\n".join(lines + ["XQ", "EN"]) + "\n"
+
+
+def test_razors_grazing_clamped_crossing_deck_prints_as_python(
+    driver, tmp_path, monkeypatch
+):
+    """momwire#2209 G1: razor2p's C++ buried core (`grazing_refusal`) serves
+    a crossing deck whose own remainder pairs graze under the floor, byte for
+    byte with Python. The deck does reach razor's floor: with the clamp off,
+    Python refuses it by name."""
+    from momwire import _below_interface
+
+    deck = tmp_path / "fine_razor.nec"
+    deck.write_text(_fine_radial_deck(8, 5.0, 33))
+    (tmp_path / "razor").mkdir()
+    pc = _printout_compare_module()
+    saved = {k: os.environ.get(k) for k in _ONE_THREAD}
+    os.environ.update(_ONE_THREAD)
+    try:
+        (ans,) = pc.run_driver(
+            driver[0]["nec5_razor_printout_driver"], [deck], tmp_path / "razor"
+        )
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    assert ans["route"] != "declined", ans.get("reason")
+    text = deck.read_bytes().decode("latin-1")
+    with _one_thread():
+        ref = pc.python_printout(text)
+    assert "grazing floor" not in ref, ref[-400:]
+    assert ans["printout"] == ref, pc.first_difference(ref, ans["printout"])
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
+    with _one_thread():
+        assert "grazing floor" in pc.python_printout(text)
+
+
 def test_an_exactly_symmetric_kcl_system_takes_scipys_symmetric_solver(
     driver, tmp_path
 ):
