@@ -30,6 +30,8 @@ and the portal's is the SI one.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -151,9 +153,31 @@ def test_gn0_near_field_refuses_by_name_at_the_parser():
     )
 
 
-def test_a_grid_point_in_the_soil_refuses_by_name():
-    printed = _portal_refusal(_nec2(ne="NE 0 1 1 2 1. 0. -1. 0. 0. 2."))
-    assert "which is below the finite ground" in printed
+def _complex(rows):
+    """``(n, 3)`` complex E from ``x y z |Ex| ph |Ey| ph |Ez| ph`` rows."""
+    return rows[:, [3, 5, 7]] * np.exp(1j * np.radians(rows[:, [4, 6, 8]]))
+
+
+def test_the_field_is_continuous_into_the_soil():
+    """A grid point in the soil is served since momwire#1659, by the NEC-5
+    seam's buried composition (#1653): the transmitted field of the dipole
+    above. Read 10 um either side of z = 0 at three points: tangential E
+    matches, and the normal D = eps*E_z matches, eps the soil's complex
+    permittivity at the deck's frequency. Measured worst 1.4e-4 (tangential)
+    and 3.2e-5 (normal D), relative to |E| above: the printout's own
+    resolution, whose 0.01 degree phase is 1.7e-4."""
+    ne = "NE 0 3 1 2 -3. 1. 1.E-5 3. 0. -2.E-5"
+    _i, rows = _portal_table(_nec2(ne=ne))
+    # z prints to 0.1 mm, so the soil row reads as -0.0000
+    assert rows.shape == (6, 9) and np.all(np.signbit(rows[3:, 2]))
+    e = _complex(rows)
+    above, below = e[:3], e[3:]
+    omega = 2.0 * np.pi * F2 * 1e6
+    eps = 13.0 - 1j * 0.005 / (omega * 8.854187817e-12)
+    scale = np.linalg.norm(above, axis=1)
+    tangential = np.linalg.norm(above[:, :2] - below[:, :2], axis=1) / scale
+    normal = np.abs(above[:, 2] - eps * below[:, 2]) / scale
+    assert tangential.max() < 5e-4 and normal.max() < 5e-4, (tangential, normal)
 
 
 def test_a_grid_point_on_a_ground_contact_refuses_by_name():
@@ -169,8 +193,31 @@ def test_a_grid_point_on_a_ground_contact_refuses_by_name():
     assert "where wire 1 stands on the finite ground" in printed
 
 
-@pytest.mark.slow
-def test_a_buried_deck_near_field_refuses_by_name():
-    text = _nec2(wire="GW 1 {n} -5. 0. -.5 5. 0. -.5 .001", ge="GE -1")
-    printed = _portal_refusal(text)
-    assert "a buried deck's near field is not supported" in printed
+def test_a_buried_deck_reads_the_nec42_slots_table():
+    """A buried dipole's near field, above the ground and in the soil, served
+    since momwire#1659: the same composition the NEC-4.2 slot reads, over the
+    same portal solve (both doors' bs2), so the tables agree to the digits
+    both print (measured 0 here, and on every table of the #1653 d1 deck)."""
+    from momwire.dropin.nec5 import _nec4
+
+    rows = {}
+    for z in ("1.", "-.2"):
+        ne = f"NE 0 4 1 1 .5 .3 {z} 2. 0. 0."
+        text = _nec2(wire="GW 1 {n} -5. 0. -.5 5. 0. -.5 .001", ge="GE -1", ne=ne)
+        _i, portal = _portal_table(text)
+        printed = _nec4.render(text + "EN\n", basis="bs2")
+        assert "NEC ERROR" not in printed, printed[-400:]
+        slot = np.array(
+            [
+                [float(t) for t in line.split()]
+                for line in printed.splitlines()
+                if re.match(r"\s+-?\d\.\d{4}E[+-]\d\d\s", line)
+                and len(line.split()) == 9
+            ]
+        )
+        assert portal.shape == slot.shape == (4, 9)
+        np.testing.assert_allclose(portal[:, :3], slot[:, :3])
+        a, b = _complex(portal), _complex(slot)
+        rel = np.linalg.norm(a - b, axis=1) / np.linalg.norm(b, axis=1)
+        rows[z] = rel.max()
+    assert max(rows.values()) < 1e-4, rows

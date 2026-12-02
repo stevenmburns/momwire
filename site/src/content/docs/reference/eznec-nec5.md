@@ -678,9 +678,9 @@ about 15-21 ms on Windows, which is why they are off unless asked for
   tables match its near-field printout to a few parts in 10⁴ from 1 cm
   above the surface to 50 cm into it, out to 300 m. Where the two engines'
   currents differ (at a crossing node), the fields differ by that same
-  factor. EZNEC's NEC-4.2 slot serves the same tables from the same
-  composition (*momwire#1659*), on `bs2` and, for the buried decks it
-  solves, `sinusoidal`. Against the licensed NEC-4.2's printouts, on a deck
+  factor. EZNEC's NEC-4.2 slot and the NEC-2 launcher (`momwire-nec2c`)
+  serve the same tables from the same composition (*momwire#1659*), on
+  `bs2` and, for the buried decks it solves, `sinusoidal`. Against the licensed NEC-4.2's printouts, on a deck
   whose impedance both engines agree on to 0.2 %, the electric field agrees
   to 0.2-0.5 % above the ground and 0.2-1 % in the soil, and the magnetic
   field in the soil to 4 %; elsewhere the tables differ by the gap between

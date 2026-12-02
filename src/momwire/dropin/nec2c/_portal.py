@@ -265,8 +265,8 @@ from ..._far_readout import (
     average_gain,
     pattern_fields,
 )
-from ..._ground_spec import ground_touch_tol as _ground_touch_tol
 from ... import _lapack, _mesh_walk
+from ..._near_buried import element_counts
 from ..._near_readout import (
     NEAR_FIELD_SUBDIV,
     near_field_at,
@@ -3744,10 +3744,10 @@ def _near_field_lines(card: Card, solver: DeckSolver, result: GroupResult) -> li
     momwire#550) — the same composition the NEC-5 seam answers its finite
     grounds with, read off the same solve.  ``GN 0``'s reflection-coefficient
     solve has no near-field spelling with a measurement behind it and
-    refuses by name, as do the two cells over a finite ground that no
-    composition answers (a point in the soil, a point on a wire's ground
-    contact) and a deck with a buried wire, whose sources sit in the regime
-    the point evaluator does not serve yet (momwire#524 phase 3).
+    refuses by name, as does the one cell over a finite ground no
+    composition answers, a point on a wire's ground contact.  A deck with a
+    buried wire and a point in the soil read the NEC-5 seam's buried
+    composition (momwire#1653, here since momwire#1659).
     """
     magnetic = card.mnemonic == "NH"
     points, field = near_field_values(card, solver, result)
@@ -3782,6 +3782,8 @@ def near_field_values(
         _refuse_finite_ground_near_field(card, solver, points, ground.ground_z)
     k = 2.0 * math.pi / result.wavelength
     elements = solver.current_elements(result, subdiv=_NEAR_FIELD_SUBDIV)
+    # The walk's per-wire edge counts and its resampling are what assign each
+    # knot in the plane its side in the buried composition (momwire#1659).
     field = near_field_at(
         points,
         elements,
@@ -3790,6 +3792,8 @@ def near_field_values(
         magnetic,
         ground,
         result.solver.omega,
+        counts=element_counts(result.solver),
+        subdiv=_NEAR_FIELD_SUBDIV,
     )
 
     values = []
@@ -3821,44 +3825,23 @@ def near_field_values(
     return points, values
 
 
-def _refuse_finite_ground_near_field(
-    card: Card, solver: DeckSolver, points, ground_z, *, buried: bool = False
-):
-    """Raise for a near-field grid a Sommerfeld composition cannot answer.
+def _refuse_finite_ground_near_field(card: Card, solver: DeckSolver, points, ground_z):
+    """Raise for the one near-field cell no Sommerfeld composition answers.
 
-    The cells are the NEC-5 seam's, asked through the same geometry
-    (:func:`~momwire._near_readout.near_point_refusal`); the sentences are
-    this door's own.
-
-    ``buried=True`` is a door that reads the buried composition
-    (:mod:`momwire._near_buried`, momwire#1653): a deck with a wire below the
-    ground and a point in the soil are then answered, and only the contact
-    cell is left to refuse.  The NEC-4.2 slot passes it (momwire#1659); this
-    portal's own tables do not yet.
+    A deck with a buried wire and a point in the soil are answered, by the
+    buried composition (:mod:`momwire._near_buried`, momwire#1653; this door
+    and the NEC-4.2 slot since momwire#1659).  What is left is a point ON a
+    wire end standing on the finite ground, asked through the NEC-5 seam's
+    geometry (:func:`~momwire._near_readout.near_point_refusal`): the image
+    cancels the contact charge only by ``2/(1+ε̃)``, so the field there
+    diverges as the current is resampled.  The sentence is this door's own.
     """
     polylines = [np.array([w.p1, w.p2], dtype=float) for w in solver.wires]
-    for wire, polyline in zip(solver.wires, polylines, strict=True):
-        tol = _ground_touch_tol(polyline)
-        if not buried and float(polyline[:, 2].min()) < ground_z - tol:
-            raise PortalError(
-                f"{card.mnemonic} asks for a field on a deck with a wire below the "
-                f"ground (tag {wire.tag}), and a buried deck's near field is not "
-                f"supported by this engine: the point evaluator serves sources "
-                f"above the interface only (momwire#524 phase 3). The deck's "
-                f"impedance, currents and radiation pattern are served"
-            )
-    verdict = near_point_refusal(points, polylines, ground_z, below=not buried)
+    verdict = near_point_refusal(points, polylines, ground_z, below=False)
     if verdict is None:
         return
-    kind, point, wire = verdict
+    _kind, point, wire = verdict
     where = f"({point[0]:g}, {point[1]:g}, {point[2]:g}) metres"
-    if kind == "below":
-        raise PortalError(
-            f"{card.mnemonic} asks for the field at {where}, which is below the "
-            f"finite ground; the field inside the soil is the transmitted field "
-            f"and this engine composes the field above the interface only. Every "
-            f"point at or above the ground is served"
-        )
     raise PortalError(
         f"{card.mnemonic} asks for the field at {where}, which is where wire "
         f"{solver.wires[wire].tag} stands on the finite ground, and the field AT "
