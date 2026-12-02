@@ -327,6 +327,9 @@ def test_python_off_and_unset_are_the_same_bytes(tmp_path):
     assert "crossing_anchors:" not in err  # off never enters the branch
 
 
+# Slow lane at the 0.100.1 release: its default-lane median passed the 5 s
+# budget (5.23 s, scripts/test_durations.py, 24 main runs).
+@pytest.mark.slow
 def test_python_on_runs_and_stays_within_the_drift(tmp_path):
     off, _ = _python(SWEEP, tmp_path / "off", _clean_env())
     on, err = _python(SWEEP, tmp_path / "on", _clean_env(**{ENV: "1", TRACE: "1"}))
