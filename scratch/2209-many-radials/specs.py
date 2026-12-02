@@ -48,6 +48,10 @@ def c_deck(n, refine=1):
     return decks.radial_field(n, refine=refine, label="C")
 
 
+def c2_deck(n, refine=1):
+    return decks.radial_field(n, refine=refine, bend=True, label="C2")
+
+
 def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -66,4 +70,5 @@ def all_decks():
     for n in C_NS:
         for m in C_REFINE:
             out[f"C n={n} m={m}"] = c_deck(n, m)
+            out[f"C2 n={n} m={m}"] = c2_deck(n, m)
     return out

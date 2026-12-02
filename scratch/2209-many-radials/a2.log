@@ -1,0 +1,22 @@
+== a2 at 62b15850 ==
+{'momwire_file': '/home/smburns/antennas/mw2209-base/src/momwire/__init__.py'}
+A2 razor2p d=8     A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2427e-11 dZ12=1.681e-13
+A2 razor2p d=8     B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3450e-11 dZ12=1.659e-13
+A2 razor2p d=2     A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3108e-11 dZ12=2.957e-13
+A2 razor2p d=2     B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2541e-11 dZ12=2.970e-13
+A2 razor2p d=1     A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2087e-11 dZ12=1.883e-13
+A2 razor2p d=1     B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3337e-11 dZ12=2.000e-13
+A2 razor2p d=0.75  A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.1860e-11 dZ12=2.861e-13
+A2 razor2p d=0.75  B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2085e-11 dZ12=2.620e-13
+A2 razor2p d=0.5   A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2878e-11 dZ12=2.240e-13
+A2 razor2p d=0.5   B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3445e-11 dZ12=2.263e-13
+A2 razor2p d=0.35  A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2535e-11 dZ12=2.597e-13
+A2 razor2p d=0.35  B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.4921e-11 dZ12=2.359e-13
+A2 razor2p d=0.25  A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.1971e-11 dZ12=2.789e-13
+A2 razor2p d=0.25  B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3221e-11 dZ12=5.870e-13
+A2 razor2p d=0.15  A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.2875e-11 dZ12=4.213e-13
+A2 razor2p d=0.15  B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.1855e-11 dZ12=2.165e-13
+A2 razor2p d=0.1   A Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3218e-11 dZ12=3.296e-13
+A2 razor2p d=0.1   B Zmat rel=6.84e-13 node_term|max|=2.30e-10 (2 tents) | port worst=1.3671e-11 dZ12=1.738e-13
+wrote a2.json
+exit 0

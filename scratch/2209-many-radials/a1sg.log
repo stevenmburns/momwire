@@ -1,0 +1,22 @@
+== a1sg at 87975710 ==
+{'momwire_file': '/home/smburns/antennas/mw2209-base/src/momwire/__init__.py'}
+A1 sg d=8     A refused: this deck's buried wires reach a below/below pair elevation of theta = 0.01422 deg among the pairs inside the cap, below
+A1 sg d=8     B refused: this deck's buried wires reach a below/below pair elevation of theta = 0.01422 deg among the pairs inside the cap, below
+A1 sg d=2     A worst=3.0058e-05 dZ11=3.005e-05 dZ22=3.006e-05 dZ12=1.099e-06 Z12=17.13575-43.65667j (0.2s)
+A1 sg d=2     B worst=3.0056e-05 dZ11=3.005e-05 dZ22=3.006e-05 dZ12=1.099e-06 Z12=-17.13575+43.65667j (0.2s)
+A1 sg d=1     A worst=3.0136e-05 dZ11=3.013e-05 dZ22=3.014e-05 dZ12=1.792e-06 Z12=17.32006-88.01973j (0.1s)
+A1 sg d=1     B worst=3.0140e-05 dZ11=3.013e-05 dZ22=3.014e-05 dZ12=1.792e-06 Z12=-17.32006+88.01973j (0.2s)
+A1 sg d=0.75  A worst=3.0202e-05 dZ11=3.019e-05 dZ22=3.020e-05 dZ12=2.025e-06 Z12=17.34410-110.08328j (0.2s)
+A1 sg d=0.75  B worst=3.0200e-05 dZ11=3.019e-05 dZ22=3.020e-05 dZ12=2.025e-06 Z12=-17.34410+110.08328j (0.2s)
+A1 sg d=0.5   A worst=3.0321e-05 dZ11=3.032e-05 dZ22=3.032e-05 dZ12=2.042e-06 Z12=17.36551-143.81187j (0.1s)
+A1 sg d=0.5   B worst=3.0319e-05 dZ11=3.032e-05 dZ22=3.032e-05 dZ12=2.096e-06 Z12=-17.36551+143.81187j (0.2s)
+A1 sg d=0.35  A worst=3.0436e-05 dZ11=3.043e-05 dZ22=3.044e-05 dZ12=2.116e-06 Z12=17.38266-175.44066j (0.1s)
+A1 sg d=0.35  B worst=3.0429e-05 dZ11=3.042e-05 dZ22=3.043e-05 dZ12=2.875e-06 Z12=-17.38266+175.44066j (0.2s)
+A1 sg d=0.25  A worst=3.0521e-05 dZ11=3.051e-05 dZ22=3.052e-05 dZ12=2.430e-06 Z12=17.40044-206.52796j (0.2s)
+A1 sg d=0.25  B worst=3.0518e-05 dZ11=3.051e-05 dZ22=3.052e-05 dZ12=2.522e-06 Z12=-17.40044+206.52796j (0.2s)
+A1 sg d=0.15  A worst=3.0663e-05 dZ11=3.066e-05 dZ22=3.066e-05 dZ12=2.270e-06 Z12=17.42943-255.35739j (0.2s)
+A1 sg d=0.15  B worst=3.0663e-05 dZ11=3.066e-05 dZ22=3.066e-05 dZ12=2.249e-06 Z12=-17.42943+255.35739j (0.2s)
+A1 sg d=0.1   A worst=3.0924e-05 dZ11=3.092e-05 dZ22=3.092e-05 dZ12=3.976e-06 Z12=17.45158-295.04944j (0.2s)
+A1 sg d=0.1   B worst=3.0924e-05 dZ11=3.092e-05 dZ22=3.092e-05 dZ12=3.973e-06 Z12=-17.45158+295.04944j (0.2s)
+wrote a1sg.json
+exit 0

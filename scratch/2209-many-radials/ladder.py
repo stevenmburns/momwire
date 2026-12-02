@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--production", action="store_true")
     ap.add_argument("--bases", default="bs2,razor2p")
     ap.add_argument("--ns", default=",".join(map(str, specs.C_NS)))
+    ap.add_argument("--reading", choices=("C", "C2"), default="C")
     args = ap.parse_args()
     warnings.simplefilter("ignore")
     meta = dict(
@@ -40,10 +41,11 @@ def main():
     print(meta, flush=True)
     rows = []
     refine = (1, 2, 4) if args.m4 else (1, 2)
+    make = specs.c_deck if args.reading == "C" else specs.c2_deck
     for n in map(int, args.ns.split(",")):
         for basis in args.bases.split(","):
             if not args.production:
-                text = specs.c_deck(n, 1)
+                text = make(n, 1)
                 try:
                     z = engines.z_momwire(text, basis=basis)
                     why = None
@@ -54,7 +56,7 @@ def main():
                 )
                 print(f"N={n} {basis} unpatched: {why or z}", flush=True)
             for m in refine:
-                text = specs.c_deck(n, m)
+                text = make(n, m)
                 t0 = time.time()
                 kw = {} if args.production else dict(sep=args.sep, members=True)
                 try:
@@ -66,7 +68,7 @@ def main():
                 rows.append(
                     dict(
                         part="served",
-                        name=f"C n={n} m={m}",
+                        name=f"{args.reading} n={n} m={m}",
                         sha=specs.sha(text),
                         n=n,
                         m=m,
