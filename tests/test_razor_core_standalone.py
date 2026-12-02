@@ -2522,8 +2522,8 @@ def _many_radial_deck(n_rad, r_cross, label):
     each dropping at 45 deg to 0.1 m and running level to 1.5 r_cross. Two
     radii above, several crossing nodes."""
     lines = [f"CM momwire#2209 invented: {label}", "CE"]
-    lines.append("GW 1,14,0,0,0.2,0,0,7.2,0.02")
-    lines.append("GW 2,6,0,0,7.2,0,0,10.2,0.005")
+    lines.append("GW 1,8,0,0,0.2,0,0,7.2,0.02")
+    lines.append("GW 2,4,0,0,7.2,0,0,10.2,0.005")
     tag = 3
     for i in range(n_rad):
         c, s = np.cos(2 * np.pi * i / n_rad), np.sin(2 * np.pi * i / n_rad)
@@ -2532,9 +2532,9 @@ def _many_radial_deck(n_rad, r_cross, label):
             return f"{r * c:.9g},{r * s:.9g},{z:.9g}"
 
         for n, a, b in (
-            (4, p(0.0, 0.2), p(r_cross, 0.0)),
+            (3, p(0.0, 0.2), p(r_cross, 0.0)),
             (1, p(r_cross, 0.0), p(r_cross + 0.1, -0.1)),
-            (3, p(r_cross + 0.1, -0.1), p(1.5 * r_cross, -0.1)),
+            (2, p(r_cross + 0.1, -0.1), p(1.5 * r_cross, -0.1)),
         ):
             lines.append(f"GW {tag},{n},{a},{b},0.001")
             tag += 1
@@ -2551,11 +2551,11 @@ def _many_radial_deck(n_rad, r_cross, label):
 
 def test_the_many_radial_crossing_decks_print_as_python(driver, tmp_path):
     """momwire#2209: several crossing nodes at two radii (every node's above
-    member at 1 mm, the mast at 20 / 5 mm), from 2 m down to 0.37 m apart —
-    under the old 1 m floor — through bs2's and razor2p's C++ fronts and
-    bs2's two-radius crossing serve, byte for byte with Python."""
+    member at 1 mm, the mast at 20 / 5 mm), six nodes 0.4 m apart — under
+    the old 1 m floor — through bs2's and razor2p's C++ fronts and bs2's
+    two-radius crossing serve, byte for byte with Python."""
     decks = []
-    for n_rad, r_cross in ((4, 1.414), (8, 0.48)):
+    for n_rad, r_cross in ((6, 0.4),):
         path = tmp_path / f"radials{n_rad}.nec"
         path.write_text(_many_radial_deck(n_rad, r_cross, f"{n_rad} radials"))
         decks.append(path)

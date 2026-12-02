@@ -387,3 +387,23 @@ m = 4).
 - P4 bs2 within 2 % of NEC-5 at the same m, and within 2 % of razor2p.
 - P4's refine 1 → 2 step ≤ 2 % of |Z|.
 If |Z_P4 − Z_P5| > 0.3 Ω anywhere, G1 is not lifted and is reported.
+
+## Gates moved back by hand [Haswell, 85eaabab]
+
+`~/antennas/moveback_2209.sh` (on the box; recorded here): each gate moved
+back in the Python source, the pins run, the source restored
+(`git diff -- src` empty afterwards).
+
+- Floor back to 1.0 m: 6 fail — `test_g2209_crossing_nodes_from_a_quarter_
+  metre_are_served[0.25/0.5/0.75]`, `test_g2209_two_node_eps1_collapse_at_
+  the_floor[A/B]`, `test_g524_2_close_crossing_nodes_are_refused_by_name`
+  (its sentence names the 0.25 m floor).
+- Several-node member rule back (`crossing_above_member` answering None for
+  several nodes): 4 fail — `test_g2209_several_crossing_nodes_share_one_
+  above_member_radius`, `test_g2209_a_two_radius_deck_with_two_nodes_is_
+  served`, `test_g2209_a_buried_spread_with_two_nodes_keeps_the_whole_side_
+  rule`, razor's `test_two_radii_with_several_nodes_are_served_when_the_
+  members_agree`.
+- The C++ copies are pinned by `test_the_many_radial_crossing_decks_print_
+  as_python` (bs2 and razor2p printout drivers, byte for byte with Python on
+  6 nodes 0.4 m apart, two radii above). Checked by hand below.
