@@ -41,6 +41,11 @@ struct Remainder {
     ptrdiff_t n_qp = 0;
     // observers: the front's path points and tangents
     const double *obs = nullptr, *t_obs = nullptr;
+    // `remainder_field_proj_below(clamp_grazing=)` (momwire#2209 G1): set by a
+    // fill whose plan took the crossing deck's floor clamp; a pair under the
+    // floor is then read at it (the kernel already clamps theta into the
+    // table) instead of refused
+    bool clamp_grazing = false;
 
     void build_view() {
         double r0[15], dr[15], th0[15], dth[15];
@@ -223,6 +228,10 @@ struct Remainder {
         }
         if (m > 0 && S > 0) {
             const double q_r1 = std::min(mx_r1, grid->r1_cap);
+            if (clamp_grazing) {
+                mn_th = std::max(mn_th, grid->th_min);
+                mx_th = std::max(mx_th, grid->th_min);
+            }
             const double rr[2] = {q_r1, q_r1}, tt[2] = {mn_th, mx_th};
             refuse_out_of_domain(rr, tt, 2);
             double fr1 = q_r1, flo = mn_th, fhi = mx_th;
@@ -230,6 +239,10 @@ struct Remainder {
             if (past_cap && !served_extremes(pts, m, fr1, flo, fhi)) {
                 std::fill(out, out + m * S, cd(0.0, 0.0));
                 return;
+            }
+            if (past_cap && clamp_grazing) {
+                flo = std::max(flo, grid->th_min);
+                fhi = std::max(fhi, grid->th_min);
             }
             source()->ensure_for(*grid, fr1, flo, fhi);
             bool changed = false;

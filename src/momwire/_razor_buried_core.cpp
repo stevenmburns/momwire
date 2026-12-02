@@ -221,7 +221,8 @@ int64_t wire_of_seg(const Front &f, int64_t g) {
 // libm atan; its rectangular walk is numpy's arctan2, CPU-dispatched), so a
 // minimum within 1e-12 of the floor declines rather than decide; the printed
 // numbers are 4 significant digits.
-std::string grazing_refusal(const Front &s, const std::vector<double> &plan_skip, cd k_m) {
+std::string grazing_refusal(const Front &s, const std::vector<double> &plan_skip, cd k_m, bool *clamped) {
+    if (clamped) *clamped = false;
     const double gz = s.ground_z;
     const size_t ns = static_cast<size_t>(s.n_seg);
     std::vector<double> pts;
@@ -382,7 +383,10 @@ std::string grazing_refusal(const Front &s, const std::vector<double> &plan_skip
     // momwire#2209 G1: a crossing deck (`plan_skip` names its nodes) serves a
     // pair under the floor but above the plane AT the floor, so an angle at
     // the floor reads the same table either side of it and no tie declines
-    if (!plan_skip.empty() && th_min > 0.0) return "";
+    if (!plan_skip.empty() && th_min > 0.0) {
+        if (clamped) *clamped = th_min < floor;
+        return "";
+    }
     if (std::fabs(th_min - floor) <= 1e-12 * floor || near <= 1e-12 * floor)
         throw std::runtime_error("grazing-edge");
     if (!(th_min < floor)) return "";
@@ -693,9 +697,11 @@ MediumPart below_part(const Front &f, const BelowMedium &bm, BelowRemainder &rem
         knot_point(f, m, kp);
         skip.insert(skip.end(), kp, kp + 3);
     }
-    const std::string why = grazing_refusal(*b.front, skip, bm.k_m);
+    bool clamped = false;
+    const std::string why = grazing_refusal(*b.front, skip, bm.k_m, &clamped);
     if (!why.empty()) raise_value(why);
     prepare_below(*b.front, bm, rem);
+    rem.clamp_grazing = clamped;
     return b;
 }
 
@@ -798,7 +804,7 @@ static std::string fill_buried_inner(const Front &f, std::vector<cd> &out, Burie
         // `_assemble_Z_below_plane` on the whole geometry, then the loading.
         MediumPart b = medium_part(f, true);
         prepare_paths(*b.front);
-        const std::string why = grazing_refusal(*b.front, {}, bm.k_m);
+        const std::string why = grazing_refusal(*b.front, {}, bm.k_m, nullptr);
         if (!why.empty()) raise_value(why);
         BelowRemainder rem;
         prepare_below(*b.front, bm, rem);
@@ -849,10 +855,12 @@ static std::string fill_buried_inner(const Front &f, std::vector<cd> &out, Burie
             knot_point(f, m, kp);
             skip.insert(skip.end(), kp, kp + 3);
         }
-        const std::string why = grazing_refusal(*b.front, skip, bm.k_m);
+        bool clamped = false;
+        const std::string why = grazing_refusal(*b.front, skip, bm.k_m, &clamped);
         if (!why.empty()) raise_value(why);
         BelowRemainder rem;
         prepare_below(*b.front, bm, rem);
+        rem.clamp_grazing = clamped;
         SolveContext ctx;
         scatter(b, fill_part(*b.front, ctx, cancel_flag, &bm, &rem));
     }

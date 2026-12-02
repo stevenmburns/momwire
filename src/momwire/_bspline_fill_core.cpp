@@ -5332,6 +5332,7 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     const double r1_cap = (somm_below::R1_CAP_LAMBDA_M * lam_m) * (1.0 + 1e-9);
     const double floor = (0.05 - 2.0 * (0.05 / 3.0)) * (PI_ / 180.0);
     double r1_max = 0.0, th_min = 0.0;
+    bool grazing_clamped = false;
     somm_trans::CrossPlan cross_plan;
     // `plan_buried`'s backoff: the raised pairs halve until the plan's
     // grazing floor serves them (`_halved`), the base fill when none remain
@@ -5396,7 +5397,10 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
         // (`grazing_clamp_rule`, momwire#2209 G1); the projection kernel
         // already reads theta clamped into the table
         if (bbI.empty()) {
-            if (crossing && th_min > 0.0) break;
+            if (crossing && th_min > 0.0) {
+                grazing_clamped = true;
+                break;
+            }
             refuse_below_grazing(th_min, d_b);
         }
         std::vector<int64_t> hI, hJ, hQ;
@@ -5819,6 +5823,7 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     somm_below::Source *src = somm_below::source();
     if (src == nullptr) throw FrontNotPorted("below-table");
     somm_below::Remainder<BuriedRaise> rem;
+    rem.clamp_grazing = grazing_clamped;
     try {
         rem.grid = &src->get(bm.eps_t, bm.k_p, r1_max, omega, mu, somm_below::SPACING_FILL);
     } catch (const somm_below::TailCapped &e) {

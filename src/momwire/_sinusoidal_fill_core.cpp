@@ -1187,7 +1187,9 @@ struct SommBelow {
 // over the below segments `segs` (every segment when null); `centres` adds
 // the below segments' midpoints, the collocation points a mixed deck's plan
 // joins (`_mixed_serve_plan`'s `test_obs`)
-double serve_plan_below(const Front &fr, const std::vector<ll> *segs = nullptr, bool centres = false, ll q = 6) {
+double serve_plan_below(const Front &fr, const std::vector<ll> *segs = nullptr, bool centres = false, ll q = 6,
+                        bool *clamped = nullptr) {
+    if (clamped) *clamped = false;
     const Geometry &g = fr.geometry;
     std::vector<ll> all;
     if (segs == nullptr) {
@@ -1245,6 +1247,7 @@ double serve_plan_below(const Front &fr, const std::vector<ll> *segs = nullptr, 
         // theta clamped into the table
         if (!(fr.crossing && th_min > 0.0))
             decline("a below/below pair under the grazing floor (the refusal's wording is not copied)");
+        if (clamped) *clamped = true;
     }
     return r1_max;
 }
@@ -1943,7 +1946,8 @@ std::vector<cd> assemble_Z_crossing(const Front &fr, const nec4::SolverArgs &arg
         }
     }
     // the below/below extents over the field nodes and the below midpoints
-    const double r1_below = serve_plan_below(fr, &below.idx, true, q_x);
+    bool grazing_clamped = false;
+    const double r1_below = serve_plan_below(fr, &below.idx, true, q_x, &grazing_clamped);
     somm_trans::CrossPlan cross_plan;
     if (mixed) cross_plan = mixed_cross_plan(fr, above.idx, below.idx, q_x);
     // the shape set over every segment at its own |k| (`abs(k_m)`: CPython's)
@@ -1998,6 +2002,7 @@ std::vector<cd> assemble_Z_crossing(const Front &fr, const nec4::SolverArgs &arg
         cls.medium = md;
         cls.omega = fr.omega;
         somm_below_prepare(cls, cos1, r1_below, s_below);
+        s_below.rem.clamp_grazing = grazing_clamped;
     }
     // a mixed deck's two transmitted pair classes, compact
     // (`_transmitted_block`), before the class bands; `cross[side]` is the
