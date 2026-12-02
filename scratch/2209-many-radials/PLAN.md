@@ -578,3 +578,16 @@ The buried-slope-only G1 family (hub 0.2 m) never showed it. Those decks
 were refused before the rule, so the clamp exposes a bs2 accuracy limit for
 near-plane above-ground legs rather than introducing an error; it is
 reported as a follow-up, not hidden behind the floor.
+
+N = 32 at m = 2 was run for the 1° rung only (`h32_m2.*`): bs2 36.666 −
+19.447j against NEC-5 36.783 − 19.331j (0.40 %), |Z_B − Z_B+P5| = 0.0012 Ω
+with 208 sub-floor pairs read, razor2p 0.01 %. Each bs2 solve there took
+~16 min on 12 threads (and the parallel per-slope m = 2 runs died at an
+8 GB address-space cap), so the 1.5 / 1.8 / 3 / 5° rungs at N = 32, m = 2
+were not run; every other cell of the grid was.
+
+**Full PR suite on Rocketlake** (`make test`) at 6f4ded24: 15957 passed,
+0 failed (`fullsuite_rocketlake.log`). At 39900293 it had found 3 more floor
+pins on crossing decks (#910's hub deck, #1464's raised-floor fan, #700's
+site-3 audit deck); each now asks with `GRAZING_CLAMP` off, and #700's also
+checks the clamp's reading.
