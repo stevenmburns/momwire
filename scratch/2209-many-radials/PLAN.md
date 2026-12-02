@@ -1,0 +1,167 @@
+# momwire#2209 — the crossing serve for many radials entering the soil
+
+An elevated-hub radial field whose radials enter the soil meets three walls in
+turn: the 1 m crossing-node separation floor
+(`_below_interface.MIN_CROSSING_NODE_SEPARATION_M`), the whole-side radius rule
+with more than one crossing node (`crossing_side_radii`), and the two-radius x
+several-nodes refusal. This plan registers what each unit predicts BEFORE it
+runs (plan U9's ground rule); a miss is reported as a miss.
+
+All decks are invented (`decks.py`). NEC-5 is the licensed binary, run on the
+laptop as a black box (`~/bin/nec5-licensed`); momwire runs on Haswell from a
+fresh clone at a named SHA. Every number names its solver (bs2 / razor2p).
+
+## Probe patches (scratch only; no src edit before the units read)
+
+- **P1, the floor.** `_below_interface.MIN_CROSSING_NODE_SEPARATION_M` set to
+  the rung's value for the run (a module global, read at call time by every
+  Python trunk).
+- **P2, several-node members.** `crossing_junctions` and
+  `crossing_above_member` wrapped so that, with several crossing nodes, the
+  ABOVE side takes the node-member rule when every node's above member has one
+  radius (`a_above` = that radius), and the BELOW side keeps the whole-side
+  rule (so a buried spread with several nodes still refuses). Nodes whose
+  above members disagree raise. The deck-level `len(crossing) > 1` two-radius
+  refusal is skipped. Everything else is production.
+- **P3, the candidate `a_above`.** `two_radius_crossing` returns
+  `(a_forced, a_below)` — the 2192 `a_below_is` trick on the other side.
+
+Each patch is checked live: P1/P2 by the deck being served (it refuses
+unpatched), P3 by Z moving with the forced value and by a counter on
+`_crossing_fill.cross_complete_blocks_two_radius` (non-zero on control AND
+spread decks).
+
+## (a) The separation floor
+
+### A1 — bs2, the PB4 method (two-node ε̃ = 1 collapse)
+
+`two_node_deck`'s geometry (`crossing_deck(1)` rods: rod −2 → 0, monopole
+0 → 10, node-adjacent segments 0.05 m) at separation d, both spellings A and B
+(B reverses pair 2, flipping σσ′), ground ε̃ = 1 sommerfeld, n_qp_pair =
+`_COLLAPSE_N_QP` both sides — `test_g524_8_two_node_eps1_collapse`'s solve,
+verbatim, with d as a parameter. Truth: free-space bs2 with each pair ONE
+polyline. Quantity: the worst entry of |Z − Z_truth| over the 2x2 Z.
+
+Rungs: d = 8 (reference; the banked production rung), 2, 1, 0.75, 0.5, 0.35,
+0.25, 0.15, 0.10 m.
+
+Bars:
+- **PB4** as U9 registered it: worst ≤ 0.05 Ω.
+- **PB4s**, the issue's stricter reading ("within 2.0e-4 Ω, as at 12 m"): the
+  residual at 1 m and 12 m was the SAME number (2.031e-4 vs 2.024e-4), i.e.
+  the one-node class floor, not a cross-node quantity. So the gate is that
+  the cross-node term adds nothing beyond that floor: worst(d) ≤ 1.1 ×
+  worst(8 m).
+
+Why the gate is not vacuous at small d: U9 measured the cross-node corner
+worth 4.70 Ω on Z12 at 12 m (dropping it); the corner is c1·V(√(ρ² + a²)) ∝
+1/ρ, so it is larger, not smaller, as the nodes close.
+
+**Prediction.** PB4s holds at every d ≥ 0.25 m; the first miss is at 0.15 or
+0.10 m, where d approaches 2-3 node-adjacent segments (the cross-node pairs
+then sit inside one segment length of each other and the crossing fill's
+quadrature, not the free-space fill's, carries them). PB4 (0.05 Ω) holds on
+every rung ≥ 0.10 m.
+
+### A2 — razor2p, ε̃ = 1
+
+The same decks through `RazorSolver` (nec5_quadrature=True), Z matrix against
+razor's own free-space fill of the same wires (`test_eps_one_collapses_to_
+razors_free_space_fill`'s quantity, bar 1e-9 relative), and the port Z
+against razor's one-polyline free-space truth (reported, PB4s's form).
+The node term's magnitude at ε̃ = 1 is reported alongside.
+
+**Prediction.** ≤ 1e-9 relative at every d, and the node term at ε̃ = 1 is
+zero to rounding — i.e. razor's ε̃ = 1 collapse is STRUCTURAL and cannot see
+the cross-node term at any separation. Razor's floor evidence is therefore A3.
+
+### A3 — soil A, reference-free (both bases)
+
+Soil A (13, 0.005), `test_razor_multi_node_1149.two(m, sep)` (ports above on
+rod 1 and BURIED on rod 2), refinement m = 1, 2, 4:
+- **razor2p reciprocity**: |Y12 − Y21|/|Y12| falls ≥ 3.0x per doubling
+  (`test_reciprocity_decays_with_asymmetric_ports`' bar).
+- **bs2 vs razor2p**: every entry of the 2-port Z gap shrinks per doubling,
+  ratio ≤ 0.65 (`test_z_converges_onto_bsplines_u9_route`'s bar).
+
+Rungs: d = 1, 0.5, 0.35, 0.25 m.
+
+**Prediction.** Both hold at every rung.
+
+### Floor rule (fixed now)
+
+The new floor is the smallest rung d* such that A1's PB4s holds at d* and at
+every larger rung, AND A3 holds on both gates at every rung ≥ d* that A3 ran.
+If nothing below 1 m qualifies, the floor stays at 1 m.
+
+## (b) The node-member rule with several crossing nodes
+
+### B1 — the differential (#1140's instrument, several nodes)
+
+Family: `radial_field(N, grade=True)` with N = 2, 4, 8 radials, hub 1.0 m up,
+crossing at r = 1.5 m (N = 8 neighbours 1.15 m apart, so B does not lean on
+(a)), buried on to 0.3 m deep; every radial wire fat, a_n = 1e-2, node
+pieces graded to h = 25 mm (h/a = 2.5, #1140's discriminating class), mast
+5 m, no top section, feed at the mast's first knot, 7 MHz.
+
+    SPREAD   mast a_far,          radials above a_n, buried a_n (1 - 1e-9)
+    CONTROL  mast a_n,            radials above a_n, buried a_n (1 - 1e-9)
+
+The buried hair-off makes BOTH decks two-radius, so both take the same fill
+(the #1140 control trick; at equal radii the one- and two-radius paths
+differ by more than the quantity measured). Every card at and below the
+nodes is byte-identical between the pair; only the mast's radius moves.
+
+    E(c) = [Z_mw(c, SPREAD) − Z_nec5(SPREAD)] − [Z_mw(CONTROL) − Z_nec5(CONTROL)]
+
+Candidates: `node` (a_above = a_n, the rule P2 serves) and `far` (a_above =
+a_far). S = |Z_node − Z_far|. Soils poor and A; a_far = a_n/16 and 4 a_n
+(the issue's direction: mast fatter than radials); refine 1 and 2 (far mesh;
+node mesh held).
+
+Plus a continuous **sweep** of a_above at N = 4, poor soil, a_far ∈ {a_n/16,
+a_n/4, 4 a_n}: argmin of |E|.
+
+**Prediction.**
+- E_node < E_far on every rung.
+- S/E_node ≥ 5 on every poor-soil a_far = a_n/16 rung (the #1140 headline
+  class read 52.7 with one node).
+- The sweep's argmin a_above/a_n lies in [0.7, 1.4] for all three a_far, i.e.
+  it does not track the mast.
+- S grows with N (each node's line tests carry the knob).
+
+### B2 — what stays refused
+
+Several nodes whose above members disagree (two radials at different radii)
+refuse under P2 by name; a buried spread with several nodes refuses on the
+whole-side rule. Checked on the production path after the src change.
+
+### Reading rules
+
+- B1's `node` verdict on every rung AND the sweep's argmin not tracking
+  a_far: lift (b)/(c) for the above side as P2 spells it.
+- A `far` verdict on any rung with S/E ≥ 2, or an argmin that tracks a_far:
+  no lift; report.
+- Weak rungs (S/E < 2) are reported and do not decide.
+
+## (c) End to end — the issue's reproduction, N = 8, 16, 24, 32
+
+`radial_field(N)` defaults: 10 m vertical on a hub 0.2 m up (7 m at 20 mm,
+3 m top section at 5 mm), N radials at 1 mm crossing at 3.5 m and running on
+to 0.1 m deep (tip radius 5.25 m), soil 15 / 0.01 S/m, 7 MHz. Neighbouring
+nodes: 2.68 / 1.37 / 0.914 / 0.686 m.
+
+NEC-5 (laptop) at refine 1, 2, 4. bs2 and razor2p (Haswell, P1 at the (a)
+floor, P2) at refine 1, 2, and 4 where affordable.
+
+**Prediction.**
+- Unpatched production refuses N = 24 and 32 on the floor, and all four on
+  the two-radius rule (the issue's walls 1-3, in that order of N).
+- Patched, both bases serve N = 8 and 16; N = 24 and 32 are served iff the
+  (a) floor is ≤ 0.91 / 0.69 m.
+- A fourth wall (bs2's grazing floor) is NOT predicted either way; if one
+  fires it is reported, not lifted.
+- Agreement at the finest common refinement: bs2 within 4 %, razor2p within
+  2 % of NEC-5 (the 2192 table's spread for these families).
+- Convergence: the refine 1 → 2 step ≤ 2 % of |Z| for each base, and the
+  2 → 4 step smaller than 1 → 2.
