@@ -193,13 +193,19 @@ def test_a_grid_point_on_a_ground_contact_refuses_by_name():
     assert "where wire 1 stands on the finite ground" in printed
 
 
-def test_a_buried_deck_reads_the_nec42_slots_table():
+def test_a_buried_deck_reads_the_nec42_slots_table(monkeypatch):
     """A buried dipole's near field, above the ground and in the soil, served
     since momwire#1659: the same composition the NEC-4.2 slot reads, over the
     same portal solve (both doors' bs2), so the tables agree to the digits
-    both print (measured 0 here, and on every table of the #1653 d1 deck)."""
+    both print (measured 0 here, and on every table of the #1653 d1 deck).
+
+    The launcher's basis and layout are per-process globals that another
+    test's `configure_engine` leaves set; this one pins the defaults."""
     from momwire.dropin.nec5 import _nec4
 
+    monkeypatch.setattr(_portal, "_active_basis", _portal._BASES["bs2"])
+    monkeypatch.setattr(_portal, "_active_basis_name", "bs2")
+    monkeypatch.setattr(_portal, "_active_layout", "nec2c")
     rows = {}
     for z in ("1.", "-.2"):
         ne = f"NE 0 4 1 1 .5 .3 {z} 2. 0. 0."
