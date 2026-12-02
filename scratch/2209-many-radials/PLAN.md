@@ -325,3 +325,65 @@ By the reading rules this lifts (b)/(c) for the ABOVE side as P2 spells it:
 several crossing nodes are served at two radii when every node's above member
 has one radius. The below side keeps the whole-side rule with several nodes
 (unmeasured; refused by name).
+
+## (c) Results [Haswell, d2ded7bc (C) / d2ded7bc (C2); NEC-5 in a fresh temp dir per deck]
+
+Records: `c_ladder.*`, `c2_ladder.*`, `c_table.log`, `c2_table.log`,
+`nec5.json`, `nec5_c2.json`. Production (no patch) refuses every N on all
+three bases with the issue's walls (N = 8, 16: the whole-side radius rule;
+N = 24, 32: the 1 m floor first). With P1 (0.25 m) + P2:
+
+**C (straight reading):** bs2 and sg refuse every N on the grazing floor
+(Amendment 2's fourth wall); razor2p serves all four.
+
+| N | NEC-5 (m=4) | razor2p m=1 | razor2p m=2 | vs NEC-5 same m |
+|---|---|---|---|---|
+| 8 | 44.497 − 27.160j | 44.473 − 27.557j | 44.502 − 27.314j | 0.04 % / 0.01 % |
+| 16 | 38.926 − 39.048j | 38.929 − 39.474j | 38.944 − 39.223j | 0.02 % / 0.01 % |
+| 24 | 37.290 − 42.532j | 37.301 − 42.969j | 37.312 − 42.714j | 0.02 % / 0.01 % |
+| 32 | 36.532 − 44.140j | 36.547 − 44.582j | 36.554 − 44.325j | 0.02 % / 0.01 % |
+
+**C2 (45° bend at the node):**
+
+| N | NEC-5 m=1 / m=2 / m=4 | bs2 m=1 / m=2 (vs NEC-5 same m) | razor2p m=1 / m=2 | sg m=1 |
+|---|---|---|---|---|
+| 8 | 43.799−26.873j / 43.825−26.665j / 43.821−26.528j | 44.145−25.900j (2.01 %) / 44.038−26.071j (1.23 %) | 43.797−26.887j / 43.824−26.671j (≤0.03 %) | 44.010−26.469j (0.89 %) |
+| 16 | 38.696−39.046j / 38.710−38.812j / 38.695−38.648j | 38.992−38.352j (1.37 %) / 38.908−38.378j (0.87 %) | 38.696−39.056j / 38.712−38.817j | 38.949−38.698j (0.78 %) |
+| 24 | 37.198−42.630j / 37.209−42.387j / 37.191−42.214j | 37.477−42.023j (1.18 %) / 37.400−42.004j (0.76 %) | 37.200−42.638j / 37.211−42.391j | 37.459−42.300j (0.74 %) |
+| 32 | 36.501−44.289j / 36.509−44.040j / 36.491−43.864j | 36.770−43.725j (1.09 %) / 36.697−43.683j (0.71 %) | 36.503−44.296j / 36.512−44.045j | 36.764−43.967j (0.72 %) |
+
+sg refuses C2 at m = 2 on its grazing floor (θ = 0.01625°).
+
+Against the predictions: bs2 ≤ 4 % HIT (≤ 2.01 %), razor2p ≤ 2 % HIT
+(≤ 0.04 %), served at m = 1 on every base HIT; the refine 1 → 2 step is
+≤ 0.3 Ω (≤ 0.6 % of |Z|) on every base, HIT. bs2's gap to NEC-5 halves-ish
+with refinement (2.0 → 1.2 % at N = 8), which is the convergence check.
+
+## Amendment 4 (before any G1 run): G1, the below/below grazing floor on crossing decks
+
+Coordinator's scope addition. The (c) straight reading and an audit deck
+show the wall: a buried leg leaving a crossing node puts quadrature points a
+fraction of a millimetre below the plane, and pairs between legs of two
+different nodes sit at near-zero elevation, under the 0.0167° floor of the
+below/below tables. `plan_buried` exempts crossing decks from the
+above/below angle floor; the below/below floor has no such exemption.
+
+Candidate rule: serve a sub-floor below/below pair at the FLOOR's angle (the
+C++ projection kernel already clamps θ into the table; only the plan and
+`_refuse_out_of_domain` refuse). Probe patches P4 (clamp) and P5 (P4, then
+every sub-floor pair's remainder zeroed): |Z_P4 − Z_P5| is everything those
+pairs carry, so it bounds the clamp's error up to the surfaces' measured
+grazing drift (1.1–3.3x of scale between 2° and 0.05°).
+
+Family (`specs.g_deck`, invented): 10 m 1 mm vertical on a 0.2 m hub, N =
+4, 8, 16 radials (1 mm) reaching the soil at 3 m, buried straight to 0.1 m
+at slopes 1, 2, 3, 5°; soil 13 / 0.005, 7.1 MHz; mesh m = 1, 2 (NEC-5 also
+m = 4).
+
+**Prediction.**
+- Production bs2 refuses the 1° and 2° rungs (θ under the floor); 5° serves.
+- |Z_P4 − Z_P5| ≤ 0.1 Ω on every rung (so the clamp's error, at most ~2.3x
+  that, is inside #1672's 0.3 Ω precedent).
+- P4 bs2 within 2 % of NEC-5 at the same m, and within 2 % of razor2p.
+- P4's refine 1 → 2 step ≤ 2 % of |Z|.
+If |Z_P4 − Z_P5| > 0.3 Ω anywhere, G1 is not lifted and is reported.

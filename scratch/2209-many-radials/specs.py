@@ -63,6 +63,36 @@ def c2_deck(n, refine=1):
     return decks.radial_field(n, refine=refine, bend=True, label="C2")
 
 
+G_NS = (4, 8, 16)
+G_SLOPES = (1.0, 2.0, 3.0, 5.0)
+G_REFINE = (1, 2, 4)
+
+
+def g_deck(n, slope_deg, refine=1):
+    """G1's family (the coordinator's audit shape, invented): a 10 m 1 mm
+    vertical on a hub 0.2 m up, `n` 1 mm radials reaching the soil at 3 m and
+    running straight on to 0.1 m deep at a buried slope of `slope_deg`; soil
+    13 / 0.005, 7.1 MHz. One radius: only the grazing floor is in question."""
+    import math
+
+    return decks.radial_field(
+        n,
+        r_cross=3.0,
+        r_tip=3.0 + 0.1 / math.tan(math.radians(slope_deg)),
+        a_mast=0.001,
+        a_top=0.001,
+        h_mast=10.0,
+        h_top=0.0,
+        seg_mast=40,
+        seg_above=12,
+        seg_below=8,
+        soil="A",
+        freq=7.1,
+        refine=refine,
+        label=f"G1 slope {slope_deg:g} deg",
+    )
+
+
 def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -84,6 +114,10 @@ def all_decks():
                 out[f"R n={n} soil={soil} far=control m={m}"] = r_deck(n, soil, A_N, m)
                 for key, a in R_FAR.items():
                     out[f"R n={n} soil={soil} far={key} m={m}"] = r_deck(n, soil, a, m)
+    for n in G_NS:
+        for sl in G_SLOPES:
+            for m in G_REFINE:
+                out[f"G n={n} slope={sl:g} m={m}"] = g_deck(n, sl, m)
     for n in C_NS:
         for m in C_REFINE:
             out[f"C n={n} m={m}"] = c_deck(n, m)
