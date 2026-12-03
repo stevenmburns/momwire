@@ -199,8 +199,60 @@ def test_the_variable_off_wins(no_features, value):
         assert F._env_value(PAIR) is False
         assert not F.enabled("pair_reuse")
         assert F.stamp(solver="razor") == ""
-        # killed, not ignored: line 2 notes only the unknown name
-        assert F.pragma_note() == "(pragma ignored: bogus)"
+        # killed, not ignored: line 2 names the unknown card, then the
+        # variable that overrode the other (momwire#2200)
+        assert F.pragma_note() == (
+            f"(pragma ignored: bogus) (pragma overridden: {PAIR.env}={value})"
+        )
+
+
+# momwire#2200: the card names a feature, the variable decides, and line 2 says
+# so whenever the variable did not turn it on. (value set, note)
+OVERRIDE_TABLE = [
+    (None, ""),
+    ("1", ""),
+    ("true", ""),
+    (" ON ", ""),
+    ("0", "(pragma overridden: MOMWIRE_X_PAIR_REUSE=0)"),
+    ("off", "(pragma overridden: MOMWIRE_X_PAIR_REUSE=off)"),
+    ("Off", "(pragma overridden: MOMWIRE_X_PAIR_REUSE=Off)"),
+    ("garbage", "(pragma overridden: MOMWIRE_X_PAIR_REUSE=garbage)"),
+    # blanks inside a value never reach line 2 as blanks
+    ("  a  b\tc ", "(pragma overridden: MOMWIRE_X_PAIR_REUSE=a_b_c)"),
+    # an empty or blank variable is unset: the card applies
+    ("", ""),
+    ("   ", ""),
+]
+
+
+@pytest.mark.parametrize(("value", "note"), OVERRIDE_TABLE)
+def test_the_card_overridden_by_the_variable_is_noted(no_features, value, note):
+    if value is not None:
+        no_features.setenv(PAIR.env, value)
+    with F.pragma_scope("CM momwire: pair_reuse\nCE\n"):
+        assert F.pragma_note() == note
+
+
+def test_no_card_no_overridden_note(no_features):
+    no_features.setenv(PAIR.env, "0")
+    with F.pragma_scope("CM a plain comment\nCE\n"):
+        assert F.pragma_note() == ""
+    assert F.pragma_note() == ""
+
+
+def test_the_variable_off_on_a_feature_the_card_does_not_name_is_silent(no_features):
+    no_features.setenv(PAIR.env, "0")
+    with F.pragma_scope("CM momwire: rotational_symmetry\nCE\n"):
+        assert F.pragma_note() == ""
+
+
+def test_two_overridden_cards_are_named_in_card_order(no_features):
+    rot = F.FEATURES["rotational_symmetry"]
+    no_features.setenv(PAIR.env, "0")
+    no_features.setenv(rot.env, "no")
+    deck = "CM momwire: rotational_symmetry\nCM momwire: pair_reuse\n"
+    with F.pragma_scope(deck):
+        assert F.pragma_note() == (f"(pragma overridden: {rot.env}=no, {PAIR.env}=0)")
 
 
 def test_the_variable_on_is_as_today(no_features):

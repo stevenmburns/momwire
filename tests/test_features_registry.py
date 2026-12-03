@@ -817,6 +817,12 @@ def test_the_warm_server_keys_carry_a_pragma_feature_turned_off(no_features):
         off = (ez.config_key(None, 900.0), n2.config_key([], 900.0))
         assert off[0] != base[0] and off[1] != base[1], name
         assert mech.feature_identity() == [f"feature={name}=off"]
+        # momwire#2200: line 2 names the value that overrode a deck's card,
+        # and a server keeps the value it started under, so each other
+        # spelling of off keys a server of its own
+        no_features.setenv(var, " off ")
+        assert mech.feature_identity() == [f"feature={name}=off=off"]
+        assert ez.config_key(None, 900.0) not in (base[0], off[0])
         no_features.setenv(var, "1")
         assert mech.feature_identity() == [f"feature={name}"]
         no_features.delenv(var)

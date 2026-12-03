@@ -18,6 +18,7 @@ from momwire.dropin.nec5._printout import compose_stamp
 V, VAR = "0.97.1", "avx2"
 NOTE = "(pragma ignored: zzz)"
 RENAME = "(renamed from razor-2p)"
+OVER = "(pragma overridden: A=0)"
 
 
 def feat(n: int) -> str:
@@ -92,6 +93,32 @@ CASES = {
         RENAME,
         " momwire 0.97.1 r avx2 " + feat(56),
     ),
+    # two pragma notes (momwire#2200): both lose their values, then both go
+    "both-pragma-notes-fit": (
+        "bs2",
+        "",
+        NOTE + " " + OVER,
+        "",
+        " momwire 0.97.1 bs2 avx2 " + NOTE + " " + OVER,
+    ),
+    # 1 + 15 + 1 + 46 = 63 > 55: each note loses its values (1 + 15 + 1 + 36 = 53)
+    "both-pragma-notes-names": (
+        "bs2",
+        feat(15),
+        NOTE + " " + OVER,
+        "",
+        " momwire 0.97.1 bs2 avx2 "
+        + feat(15)
+        + " (pragma ignored) (pragma overridden)",
+    ),
+    # 1 + 40 + 1 + 36 = 78 > 55: even the short notes do not fit, so both go
+    "both-pragma-notes-gone": (
+        "bs2",
+        feat(40),
+        NOTE + " " + OVER,
+        "",
+        " momwire 0.97.1 bs2 avx2 " + feat(40),
+    ),
     "long-ignored-name": (
         "razor2p",
         "",
@@ -151,7 +178,13 @@ def test_the_c_plus_plus_writer_cuts_in_the_same_order(cxx, case):
 def test_the_c_plus_plus_writer_equals_python_over_a_sweep(cxx):
     for pad in range(0, 70, 3):
         fixed = "+" + "f" * pad if pad else ""
-        for pragmas in ("", NOTE, "(pragma ignored: " + "y" * pad + ")"):
+        for pragmas in (
+            "",
+            NOTE,
+            "(pragma ignored: " + "y" * pad + ")",
+            NOTE + " " + OVER,
+            "(pragma overridden: " + "z" * pad + "=0)",
+        ):
             for rename in ("", RENAME):
                 for basis in ("bs2", "razor2p", "x" * 90, ""):
                     args = (basis, V, VAR, fixed, pragmas, rename)

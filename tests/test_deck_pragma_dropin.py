@@ -333,6 +333,23 @@ def test_the_note_follows_the_features_on_line_2(no_features):
     assert line2.endswith(" +pair_reuse (pragma ignored: nope)"), line2
 
 
+@pytest.mark.parametrize(
+    ("value", "note"),
+    [
+        ("0", " (pragma overridden: MOMWIRE_X_PAIR_REUSE=0)"),
+        ("off", " (pragma overridden: MOMWIRE_X_PAIR_REUSE=off)"),
+        ("1", ""),
+    ],
+)
+def test_a_card_the_variable_overrides_is_named_on_line_2(no_features, value, note):
+    # momwire#2200: the variable decides, and line 2 says which one did
+    no_features.setenv(PAIR, value)
+    carded = nec5("CM momwire: pair_reuse\n" + DIPOLES, "razor2p").splitlines()[1]
+    bare = nec5("CM a plain comment\n" + DIPOLES, "razor2p").splitlines()[1]
+    assert carded == bare + note, carded
+    assert "pragma" not in bare
+
+
 def _nec2d_line_2(no_features, tmp_path):
     from momwire.dropin.nec2c import engine_scope, main
 

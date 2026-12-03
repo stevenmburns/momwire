@@ -430,7 +430,8 @@ _FEATURE_ON = frozenset({"1", "true", "yes", "on"})
 def feature_identity(environ=None) -> list[str]:
     """``["feature=<name>", ...]`` (sorted) for the features the environment
     turns on whose default is off, and ``"feature=<name>=off"`` for a
-    default-on one or a pragma feature, it turns off;
+    default-on one or a pragma feature, it turns off (a pragma feature set to
+    anything but "0" also keeps its value in the key, momwire#2200);
     else nothing -- so every key with each feature unset is the key it
     was."""
     env = os.environ if environ is None else environ
@@ -445,7 +446,15 @@ def feature_identity(environ=None) -> list[str]:
         on = value.strip().lower() in _FEATURE_ON
         if name in FEATURE_DEFAULT_ON or name in FEATURE_PRAGMA:
             if value.strip() and not on:
-                names.add(f"{name}=off")
+                # A pragma feature's line 2 names the variable AND its value
+                # when it overrode a deck's card (momwire#2200), and a server
+                # keeps the value it started under: "0" is the one spelling
+                # whose key is the plain one, any other keys its own.
+                spelled = value.strip()
+                odd = name in FEATURE_PRAGMA and name not in FEATURE_DEFAULT_ON
+                names.add(
+                    f"{name}=off={spelled}" if odd and spelled != "0" else f"{name}=off"
+                )
             elif on and name not in FEATURE_DEFAULT_ON:
                 names.add(name)
         elif on:

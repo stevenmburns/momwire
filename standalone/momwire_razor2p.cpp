@@ -626,6 +626,38 @@ bool feature_env_set(const std::string &name) {
     return false;
 }
 
+// "VAR=value" when the variable that decides feature `name` (the canonical
+// one, then its aliases, the first that is set: `_features._env_value`) is set
+// to a value that does not turn it on, else "" (momwire#2200). The value is
+// as set, but for its blanks: trimmed, an inner run of them one "_"
+// (`_features._pragma_overridden`).
+std::string feature_env_override(const std::string &name) {
+    std::string var = "MOMWIRE_X_" + name;
+    for (char &c : var) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    std::vector<std::string> vars{var};
+    for (const auto &alias : FEATURE_ALIASES)
+        if (name == alias[1]) vars.emplace_back(alias[0]);
+    for (const std::string &v : vars) {
+        if (!env_set(v)) continue;
+        const std::string value = env(v.c_str());
+        if (feature_value_on(value)) return "";
+        std::string out = v + "=";
+        bool gap = false, started = false;
+        for (char c : value) {
+            if (std::isspace(static_cast<unsigned char>(c))) {
+                gap = started;
+                continue;
+            }
+            if (gap) out += '_';
+            gap = false;
+            started = true;
+            out += c;
+        }
+        return out;
+    }
+    return "";
+}
+
 // Whether `name` is on by default in this executable (`_features.default_on`):
 // promoted, and its reach covers this executable's level.
 bool feature_default_here(const std::string &name) {
@@ -819,18 +851,25 @@ class DeckPragmas {
     explicit DeckPragmas(const std::string &text) {
         if (depth()++ > 0) return;
         std::vector<std::string> asked = g_env_asked;
-        std::string ignored;
+        std::string ignored, overridden;
         for (const std::string &name : deck_pragmas(text)) {
             if (!pragma_runs_here(name)) {
                 ignored += (ignored.empty() ? "" : ", ") + name;
                 continue;
             }
-            if (feature_env_set(name)) continue;  // the variable decides
+            if (feature_env_set(name)) {  // the variable decides
+                const std::string over = feature_env_override(name);
+                if (!over.empty()) overridden += (overridden.empty() ? "" : ", ") + over;
+                continue;
+            }
             asked.push_back(name);
         }
-        if (asked.size() == g_env_asked.size() && ignored.empty()) return;
+        if (asked.size() == g_env_asked.size() && ignored.empty() && overridden.empty()) return;
         active_ = true;
-        reconfigure(asked, ignored.empty() ? "" : "(pragma ignored: " + ignored + ")");
+        std::string note;
+        if (!ignored.empty()) note = "(pragma ignored: " + ignored + ")";
+        if (!overridden.empty()) note += (note.empty() ? "" : " ") + std::string("(pragma overridden: ") + overridden + ")";
+        reconfigure(asked, note);
     }
     ~DeckPragmas() {
         depth()--;

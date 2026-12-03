@@ -1451,6 +1451,42 @@ def test_nec5_bspline_runs_the_pair_reuse_pragma_as_the_variable(tmp_path, monke
     assert b"+pair_reuse" in outs[None].split(b"\n")[1]
 
 
+@pytest.mark.parametrize(
+    ("state", "note"),
+    [
+        (None, None),
+        ("1", None),
+        ("0", b" (pragma overridden: MOMWIRE_X_PAIR_REUSE=0)"),
+        ("off", b" (pragma overridden: MOMWIRE_X_PAIR_REUSE=off)"),
+        ("garbage", b" (pragma overridden: MOMWIRE_X_PAIR_REUSE=garbage)"),
+    ],
+)
+@pytest.mark.parametrize("card", [True, False])
+def test_a_card_the_variable_overrides_is_named_on_line_2(
+    state, note, card, tmp_path, monkeypatch
+):
+    """momwire#2200: the variable decides, so a card it turned off did
+    nothing and line 2 says which variable did it, as the launcher's does
+    (the two printouts are byte for byte the same). A deck with no card gets
+    no note."""
+    _no_reuse_vars(monkeypatch)
+    name = "over.nec"
+
+    def prepare(d):
+        head = _PRAGMA if card else "CM momwire- pair_reuse\n"
+        (d / name).write_text(head + DIPOLE.read_text(encoding="latin-1"), newline="")
+
+    env = {} if state is None else {"MOMWIRE_X_PAIR_REUSE": state}
+    exe, ref, de, dl = _both([name, "p.out"], tmp_path, prepare=prepare, env=env)
+    assert exe.returncode == 0, exe.stderr
+    _same(exe, ref, de, dl)
+    line2 = (de / "p.out").read_bytes().split(b"\n")[1].rstrip(b"\r")
+    if card and note is not None:
+        assert line2.endswith(note), line2
+    else:
+        assert b"pragma" not in line2, line2
+
+
 def test_a_rotational_symmetry_pragma_is_ignored_not_refused(tmp_path, monkeypatch):
     """The executables carry no rotational symmetry (the drop-ins' alone),
     so its card is ignored: exit 0, a printout, and line 2 says so; every
