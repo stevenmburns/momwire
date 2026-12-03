@@ -298,8 +298,11 @@ def compose_stamp(
 
     1. the pragma note's names, ``(pragma ignored: a, b)`` -> ``(pragma ignored)``;
     2. the pragma note;
-    3. the rename note, which goes away by itself when the file is renamed;
-    4. only then the basis name, to whatever room is left.
+    3. the rename note's old name, ``(renamed from x)`` -> ``(renamed)``
+       (momwire#2201: a deprecated executable name is long enough that the
+       whole note cannot sit after a feature stamp);
+    4. the rename note, which goes away by itself when the file is renamed;
+    5. only then the basis name, to whatever room is left.
 
     Each step is taken only while the whole basis still does not fit, so a
     line that fits is byte-identical to the uncut one, and a basis too long
@@ -307,10 +310,17 @@ def compose_stamp(
     (``_nec5_printout_core.cpp``) takes the same steps.
     """
     short = pragmas.split(": ", 1)[0] + ")" if ": " in pragmas else pragmas
+    short_rename = rename.split(" from ", 1)[0] + ")" if " from " in rename else rename
     name = _stamp_field(basis)
     fixed_cols = len(_STAMP_PREFIX) + len(version) + len(variant) + 2
     chosen = ""
-    for pragma, note in ((pragmas, rename), (short, rename), ("", rename), ("", "")):
+    for pragma, note in (
+        (pragmas, rename),
+        (short, rename),
+        ("", rename),
+        ("", short_rename),
+        ("", ""),
+    ):
         chosen = " ".join(part for part in (fixed, pragma, note) if part)
         tail = f" {chosen}" if chosen else ""
         if len(name) <= _STAMP_COLUMNS - fixed_cols - len(tail):

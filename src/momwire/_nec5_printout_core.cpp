@@ -3639,17 +3639,21 @@ std::string engine_stamp(const std::string &basis, const EngineStamp &stamp) {
     std::string variant = stamp_field(stamp.variant);
     if (variant.empty()) variant = "none";
     // `_printout.compose_stamp`: the pragma note's names, the note, the
-    // rename note, and only then the basis name give way, each step taken
-    // while the whole basis still does not fit.
+    // rename note's old name, the rename note, and only then the basis name
+    // give way, each step taken while the whole basis still does not fit.
     std::string short_pragma = stamp.pragma_note;
     const std::size_t colon = short_pragma.find(": ");
     if (colon != std::string::npos) short_pragma = short_pragma.substr(0, colon) + ")";
+    std::string short_rename = stamp.rename_note;
+    const std::size_t from = short_rename.find(" from ");
+    if (from != std::string::npos) short_rename = short_rename.substr(0, from) + ")";
     const std::string full_name = stamp_field(basis);
     const long long fixed_cols = 9 + static_cast<long long>(version.size()) +
                                  static_cast<long long>(variant.size()) + 2;
-    const std::string steps[4][2] = {{stamp.pragma_note, stamp.rename_note},
+    const std::string steps[5][2] = {{stamp.pragma_note, stamp.rename_note},
                                      {short_pragma, stamp.rename_note},
                                      {"", stamp.rename_note},
+                                     {"", short_rename},
                                      {"", ""}};
     std::string tail;
     long long room = 0;

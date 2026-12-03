@@ -59,13 +59,22 @@ CASES = {
         RENAME,
         " momwire 0.97.1 razor2p avx2 " + feat(20) + " " + RENAME,
     ),
-    # 1 + 30 + 24 = 55 > 52: the rename note goes, the basis stays
-    "rename-before-basis": (
+    # 1 + 30 + 24 = 55 > 52: the rename note's old name goes (momwire#2201),
+    # 1 + 30 + 10 = 41 <= 52: "(renamed)" stays
+    "rename-name-first": (
         "razor2p",
         feat(30),
         NOTE,
         RENAME,
-        " momwire 0.97.1 razor2p avx2 " + feat(30),
+        " momwire 0.97.1 razor2p avx2 " + feat(30) + " (renamed)",
+    ),
+    # 1 + 45 + 10 = 56 > 52: then the whole rename note goes, the basis stays
+    "rename-before-basis": (
+        "razor2p",
+        feat(45),
+        NOTE,
+        RENAME,
+        " momwire 0.97.1 razor2p avx2 " + feat(45),
     ),
     # the fixed part alone leaves less than the basis needs: only then the
     # basis is cut, and every note is already gone
