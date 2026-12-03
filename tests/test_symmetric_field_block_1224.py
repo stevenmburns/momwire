@@ -92,10 +92,12 @@ def test_g1224_s1_the_projected_table_is_reciprocal():
     seen = []
     real = _sommerfeld_below.remainder_field_proj_below
 
-    def grab(obs, t_obs, src, t_src, *rest):
+    # The stub passes keywords through: momwire#2209 G1 added
+    # `clamp_grazing`, and the replay below asks with whatever the fill asked.
+    def grab(obs, t_obs, src, t_src, *rest, **kw):
         if not seen:
-            seen.append((obs, t_obs, src, t_src, rest))
-        return real(obs, t_obs, src, t_src, *rest)
+            seen.append((obs, t_obs, src, t_src, rest, kw))
+        return real(obs, t_obs, src, t_src, *rest, **kw)
 
     mp = pytest.MonkeyPatch()
     mp.setattr(_sommerfeld_below, "remainder_field_proj_below", grab)
@@ -105,9 +107,9 @@ def test_g1224_s1_the_projected_table_is_reciprocal():
             s.compute_impedance()
     finally:
         mp.undo()
-    obs, t_obs, src, t_src, rest = seen[0]
-    P = real(obs, t_obs, src, t_src, *rest)
-    PT = real(src, t_src, obs, t_obs, *rest).T
+    obs, t_obs, src, t_src, rest, kw = seen[0]
+    P = real(obs, t_obs, src, t_src, *rest, **kw)
+    PT = real(src, t_src, obs, t_obs, *rest, **kw).T
     rel = float(np.max(np.abs(P - PT)) / np.max(np.abs(P)))
     assert rel < 1e-14, rel
 
