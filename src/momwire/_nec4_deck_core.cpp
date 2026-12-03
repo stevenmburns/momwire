@@ -2047,11 +2047,25 @@ Model Parser::model() {
             if (ran_[k] && groups_[k].environment.ground.kind != Ground::none) grounded = true;
         if (ran_.empty() && ground_.kind != Ground::none) grounded = true;
         if (grounded) {
+            bool buried = false;
+            for (const FlatWire &w : st.wires)
+                if (std::min(w.p1[2], w.p2[2]) < -(kSmin * (w.length() / static_cast<double>(w.n_seg))))
+                    buried = true;
             for (const FlatWire &w : st.wires) {
                 double tol = kSmin * (w.length() / static_cast<double>(w.n_seg));
-                for (const double *p : {w.p1, w.p2}) {
-                    if (std::fabs(p[2]) <= tol && !crossing_junction_at(st.wires, p, tol))
-                        deck_error(
+                for (int e = 0; e < 2; e++) {
+                    const double *p = e == 0 ? w.p1 : w.p2;
+                    const double *other = e == 0 ? w.p2 : w.p1;
+                    if (std::fabs(p[2]) > tol || crossing_junction_at(st.wires, p, tol)) continue;
+                    // momwire#2222: the end of a BURIED wire, not a contact
+                    if (other[2] < -tol) continue;
+                    if (buried)
+                        deck_error("wire " + S(w.tag) + "'s end stands in the ground plane (z = " + g(p[2]) +
+                                   ") on a deck with buried wires, and nothing below continues it: a "
+                                   "contact beside buried wires is not served.  Join it to a buried wire "
+                                   "at that point (a crossing junction, served under GE -1), or lift it "
+                                   "clear of the plane");
+                    deck_error(
                             "GE -1 declares the ground plane without the ground-contact current "
                             "expansion, and wire " +
                             S(w.tag) + "'s end stands in the plane (z = " + g(p[2]) +
