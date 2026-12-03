@@ -1305,6 +1305,7 @@ py::list bspline_front_geometry(py::bytes latin1, uintptr_t syrk_addr,
         mw::bspline::WireDedup dd;
         try {
             dd = mw::bspline::drop_duplicated_wires(wa);
+            if (in.has_ground) mw::bspline::soil_free_ends(wa, in.ground_z);
             mw::bspline::check_ports(wa);
         } catch (const mw::bspline::FrontValueError &e) {
             entry["raised"] = py::make_tuple("ValueError", e.what());

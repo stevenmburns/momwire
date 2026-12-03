@@ -193,6 +193,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
     fr->args = wire_args(in);
     try {
         fr->dedup = bspline::drop_duplicated_wires(fr->args);
+        // momwire#2222: `BSplineSolver.__init__`'s order, the dedup first
+        if (in.has_ground) bspline::soil_free_ends(fr->args, in.ground_z);
         bspline::check_ports(fr->args);
         fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge);
         fr->radii = fr->args.radius;

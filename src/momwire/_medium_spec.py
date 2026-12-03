@@ -293,6 +293,94 @@ def grounded_crossing_exemption(polylines, ground_z, groups):
     return frozenset(ends)
 
 
+# momwire#2222: how deep a buried wire's FREE end in the plane is read, in
+# units of the wire's own touch tolerance, and how far another wire must stay
+# from that end for it to count as free. See `soil_free_ends`.
+SOIL_END_DEPTH_TOLS = 10.0
+SOIL_END_CLEAR_TOLS = 100.0
+
+
+def soil_free_ends(polylines, ground_z):
+    """The polylines with every buried wire's FREE end in the plane read as
+    ending in the soil, and the `(wire, "start"|"end")` pairs it moved
+    (momwire#2222).
+
+    A wire wholly below the interface whose end rises exactly to it, with
+    nothing joined there, crosses nothing and contacts nothing: under GE -1 it
+    is a buried wire whose current goes to zero at its free end, a hair below
+    the surface. The licensed NEC-5 reads it that way and is continuous
+    through z = 0 (221.69 + j52.20 ohm on the issue's deck at -10 mm, -1 mm,
+    0, +1 mm and +10 mm). Every solver here refused it instead, because the
+    end falls inside the touch band, where an end is either a ground CONTACT
+    (only for a wire above) or a crossing-junction member (only with a wire
+    joined there).
+
+    Such an end is moved to ``ground_z - SOIL_END_DEPTH_TOLS * tol``, where
+    ``tol`` is the wire's own `_ground_spec.ground_touch_tol` (1e-6 of its
+    polyline length). Why those numbers:
+
+    * the DETECTION band is ``tol``, the solvers' own, so exactly the ends
+      that were refused move and an end already clear of the band is served
+      at its real depth, as before;
+    * the depth, ``10 * tol`` = 1e-5 of the wire's length, clears that band
+      by an order of magnitude, so every downstream "touches the plane" test
+      reads the end as below, and it is where the answer has already reached
+      its depth -> 0 limit: the issue's deck moves by < 1e-6 relative from
+      -0.4 um to -10 um on both bs2 and razor2p
+      (``scratch/2222-free-end/PLAN.md``);
+    * "free" means no point of any OTHER wire within ``100 * tol`` of the
+      end, so a junction there (a crossing, or the wholly-below junction
+      momwire#700 refuses) is never moved and keeps its own rules.
+
+    Only the one end moves; every other point is the caller's. A wire with an
+    interior point at or above ``ground_z - tol``, or an end above it, is not
+    a candidate (that is a crossing, or a contact above). Over free space,
+    or when nothing qualifies, the input list comes back as given.
+    """
+    if ground_z is None:
+        return polylines, ()
+    gz = float(ground_z)
+    arrays = [np.asarray(pl, dtype=np.float64) for pl in polylines]
+    candidates = []
+    for w, pl in enumerate(arrays):
+        if pl.ndim != 2 or pl.shape[0] < 2 or pl.shape[1] != 3:
+            continue  # the constructor's own shape check names it
+        tol = _ground_spec.ground_touch_tol(pl)
+        z = pl[:, 2]
+        if not float(z.min()) < gz - tol:
+            continue  # nothing of it is buried
+        if pl.shape[0] > 2 and not float(z[1:-1].max()) < gz - tol:
+            continue  # an interior point reaches the plane: not this case
+        ends = (("start", 0), ("end", -1))
+        if any(float(z[i]) > gz + tol for _e, i in ends):
+            continue  # an end above: a crossing, not a buried wire
+        candidates += [
+            (w, end, i, tol) for end, i in ends if abs(float(z[i]) - gz) <= tol
+        ]
+    if not candidates:
+        return polylines, ()
+    moved = []
+    out = list(arrays)
+    for w, end, i, tol in candidates:
+        point = arrays[w][i]
+        clear = SOIL_END_CLEAR_TOLS * tol
+        if any(
+            v != w
+            and pl.ndim == 2
+            and pl.shape[-1] == 3
+            and float(np.min(np.linalg.norm(pl - point, axis=1))) <= clear
+            for v, pl in enumerate(arrays)
+        ):
+            continue
+        if out[w] is arrays[w]:
+            out[w] = arrays[w].copy()
+        out[w][i, 2] = gz - SOIL_END_DEPTH_TOLS * tol
+        moved.append((w, end))
+    if not moved:
+        return polylines, ()
+    return out, tuple(moved)
+
+
 def wire_media(polylines, ground_z, *, lower_medium, pec, crossing_ends=()):
     """One label per wire — `ABOVE` or `BELOW` — or a named `ValueError`.
 

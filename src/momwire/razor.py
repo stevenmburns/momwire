@@ -2305,6 +2305,9 @@ class RazorSolver(
 
         if not wires:
             raise ValueError("wires must be non-empty")
+        # momwire#2222: a buried wire's free end in the plane ends in the soil
+        # (`_medium_spec.soil_free_ends`), before anything reads the geometry.
+        wires, self.soil_ends = _medium_spec.soil_free_ends(wires, self.ground_z)
         self.wires_polylines = [np.asarray(w, dtype=float) for w in wires]
         # None means infer from the geometry (momwire#590 step 3b). A list
         # overrides it -- most usefully by declaring FEWER junctions than
