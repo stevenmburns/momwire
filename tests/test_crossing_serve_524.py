@@ -203,23 +203,22 @@ def test_g524_1_midspan_crossing_still_refuses_naming_the_spelling():
     assert "declare the junction" in msg
 
 
-def test_g524_1_touching_end_without_a_junction_still_refuses():
+def test_g524_1_touching_end_without_a_junction_is_no_crossing():
     """The exemption is the JUNCTION's, not the geometry's: a lone below
-    wire with its end in the plane and no partner above it is still the
-    crossing refusal (a bare interface touchdown has no declared
-    continuation). N.B. omitting `junctions` on the two-wire deck does
-    NOT reach this case — coincident wire ends are auto-detected as a
-    junction, and that deck IS the served spelling."""
+    wire with its end in the plane and no partner above it is never a
+    crossing. Since momwire#2222 it is not refused either: its free end is
+    read as ending in the soil, so the wire is BELOW and no crossing block
+    is planned. N.B. omitting `junctions` on the two-wire deck does NOT
+    reach this case — coincident wire ends are auto-detected as a junction,
+    and that deck IS the served spelling."""
     build = crossing_deck()
     build["wires"] = [build["wires"][0]]
     build["n_per_edge_per_wire"] = [build["n_per_edge_per_wire"][0]]
     build.pop("junctions")
     build["feeds"] = [(0, 1.0, 1 + 0j)]
     s = BSplineSolver(**build)
-    with pytest.raises(
-        ValueError, match="ends in the ground plane with no crossing junction"
-    ):
-        s._wire_media()
+    assert s.soil_ends == ((0, "end"),)
+    assert s._wire_media() == (_medium_spec.BELOW,)
 
 
 def test_g524_1_detached_buried_screen_is_untouched():

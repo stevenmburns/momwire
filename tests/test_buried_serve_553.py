@@ -265,12 +265,13 @@ def test_gu5_1_a_crossing_wire_refuses_naming_the_served_spelling():
     assert "74.761" not in msg
 
 
-def test_gu5_1_an_end_in_the_plane_from_below_is_crossing_not_buried():
-    """The tolerance decides, and it is the solver's own."""
-    wires = [np.array([(0.0, 0.0, 0.0), (5.0, 0.0, -0.15)])]
-    s = BSplineSolver(
-        wires=wires,
-        n_per_edge_per_wire=[[10]],
+def test_gu5_1_an_end_in_the_plane_from_below_is_buried_not_crossing():
+    """The tolerance decides, and it is the solver's own. A lone buried
+    wire whose end touches the plane crosses nothing: since momwire#2222 its
+    free end is read as ending in the soil and the wire is BELOW. Two buried
+    wires MEETING in the plane still refuse: a junction there with nothing
+    above it is no crossing (momwire#700)."""
+    kw = dict(
         feeds=[(0, 2.5, 1 + 0j)],
         wavelength=WL7,
         wire_radius=0.001,
@@ -278,6 +279,13 @@ def test_gu5_1_an_end_in_the_plane_from_below_is_crossing_not_buried():
         ground_eps=SOIL_A,
         ground_model="sommerfeld",
     )
+    lone = [np.array([(0.0, 0.0, 0.0), (5.0, 0.0, -0.15)])]
+    s = BSplineSolver(wires=lone, n_per_edge_per_wire=[[10]], **kw)
+    assert s.soil_ends == ((0, "start"),)
+    assert s._wire_media() == (_medium_spec.BELOW,)
+    meeting = [*lone, np.array([(0.0, 0.0, 0.0), (-5.0, 0.0, -0.15)])]
+    s = BSplineSolver(wires=meeting, n_per_edge_per_wire=[[10], [10]], **kw)
+    assert s.soil_ends == ()
     with pytest.raises(
         ValueError, match="ends in the ground plane with no crossing junction"
     ):
