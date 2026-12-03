@@ -2215,6 +2215,9 @@ class BSplineSolver(
         self.k = self.omega / self.c
         self.halfdriver = self.halfdriver_factor * self.wavelength / 4
 
+        # momwire#2222: a buried wire's free end in the plane ends in the soil
+        # (`_medium_spec.soil_free_ends`), before anything reads the geometry.
+        wires, self.soil_ends = _medium_spec.soil_free_ends(wires, self.ground_z)
         self.wires_polylines = [np.asarray(w, dtype=float) for w in wires]
         for i, pl in enumerate(self.wires_polylines):
             if pl.ndim != 2 or pl.shape[0] < 2 or pl.shape[1] != 3:

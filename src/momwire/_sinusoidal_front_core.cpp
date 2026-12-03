@@ -13,6 +13,7 @@
 #include "_sinusoidal_nec4_core.h"
 #include "_fma_inline.h"
 #include "_somm_below_grid_core.h"
+#include "_soil_ends_inline.h"
 #include "xsf/cephes/j0.h"
 #include "xsf/cephes/j1.h"
 
@@ -1757,6 +1758,18 @@ Front front(const nec4::SolverArgs &in, bool galerkin) {
     // momwire#1042: a wire listed twice is solved once; everything below
     // reads the solved wires
     f.dedup = drop_duplicated_wires(in, f.args, galerkin);
+    // momwire#2222: `_medium_spec.soil_free_ends`, as `__init__` applies it
+    // right after the dedup (the deck's plane is z = 0)
+    if (f.args.ground.kind != nec4::Ground::none) {
+        auto &wpl = f.args.wires;
+        std::vector<double> tol(wpl.size());
+        for (std::size_t w = 0; w < wpl.size(); w++) tol[w] = ground_touch_tol(wpl[w]);
+        mw::soil::move_free_ends(
+            static_cast<int64_t>(wpl.size()),
+            [&](int64_t w) { return static_cast<int64_t>(wpl[static_cast<std::size_t>(w)].size()); },
+            [&](int64_t w, int64_t i) { return wpl[static_cast<std::size_t>(w)][static_cast<std::size_t>(i)].data(); },
+            tol, 0.0);
+    }
     const nec4::SolverArgs &args = f.args;
     const auto &pls = args.wires;
     // momwire#282 stage 1: ground CONTACT under the reflection-coefficient

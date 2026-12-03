@@ -378,6 +378,9 @@ _ACCEL_HEADERS = [
     # The explicit fused multiply-adds (momwire#1194), included by
     # `_accel_common.h` (so every TU above) and `_contour_engine_inline.h`.
     "src/momwire/_fma_inline.h",
+    # A buried wire's free end in the plane read into the soil (momwire#2222),
+    # included by the razor, bspline and sinusoidal front halves.
+    "src/momwire/_soil_ends_inline.h",
     # Design D4's vector bracket, included by `_accel_razor.cpp`.
     "src/momwire/_accel_razor_cplx.h",
     # The complex-k Galerkin far fill's vector sweep (momwire#1224), included
