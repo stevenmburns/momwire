@@ -99,7 +99,14 @@ def _ref_crossing_nodes(deck):
             for end in pl:
                 if abs(float(end[2])) <= tol:
                     nodes.add(S._node_key(tuple(end)))
-    return nodes
+    # momwire#2222: a node only one span end reaches is a buried wire's free
+    # end, not a crossing
+    reached: dict = {}
+    for _tag, pl in _ref_spans(deck):
+        for end in pl:
+            key = S._node_key(tuple(end))
+            reached[key] = reached.get(key, 0) + 1
+    return {key for key in nodes if reached[key] >= 2}
 
 
 def _ref_has_buried_wire(deck):
