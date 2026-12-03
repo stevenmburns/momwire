@@ -554,16 +554,28 @@ std::vector<Span> span_table(const Deck &d) {
     return out;
 }
 
-// `_crossing_nodes`: the plane nodes a buried span ENDS on.
+// `_crossing_nodes`: the plane nodes a buried span ENDS on, less a node only
+// that one span end reaches (a buried wire's free end, momwire#2222).
 std::set<NodeKey> crossing_nodes(const Deck &d) {
     std::set<NodeKey> nodes;
     if (!has_interface(d)) return nodes;
-    for (const Span &s : span_table(d)) {
+    const auto spans = span_table(d);
+    for (const Span &s : spans) {
         if (!(std::min(s.a[2], s.b[2]) < -s.tol)) continue;
         for (const double *e : {s.a, s.b})
             if (std::fabs(e[2]) <= s.tol) nodes.insert(node_key(e));
     }
-    return nodes;
+    if (nodes.empty()) return nodes;
+    std::map<NodeKey, int> reached;
+    for (const Span &s : spans)
+        for (const double *e : {s.a, s.b}) {
+            const NodeKey k = node_key(e);
+            if (nodes.count(k)) reached[k]++;
+        }
+    std::set<NodeKey> out;
+    for (const NodeKey &k : nodes)
+        if (reached[k] >= 2) out.insert(k);
+    return out;
 }
 
 double ground_touch_tol(const double *a, const double *b) { return touch_tol(a, b); }
@@ -1472,7 +1484,11 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
                                           "not served at this seam"};
                         site.spelling = cut || meeting >= 3 ? SeamSite::node : SeamSite::gap;
                         site.sign = start ? 1.0 : -1.0;
-                    } else if (grounded) {
+                    } else if (grounded &&
+                               !((start ? piece.end() : piece.start())[2] <
+                                 -touch_tol(piece.start(), piece.end()))) {
+                        // momwire#2222: a BURIED wire's lone end in the plane
+                        // is a free end, not a contact
                         site.spelling = SeamSite::gap;
                         site.sign = 1.0;
                         site.contact = true;
