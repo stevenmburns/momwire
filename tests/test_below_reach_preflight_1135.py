@@ -26,7 +26,7 @@ import pytest
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
 import momwire  # noqa: E402
-from momwire import _sommerfeld_below  # noqa: E402
+from momwire import _below_interface, _sommerfeld_below  # noqa: E402
 from momwire.bspline import BSplineSolver  # noqa: E402
 from test_crossing_serve_524 import fan_rise_deck  # noqa: E402
 
@@ -73,8 +73,36 @@ def test_g1135_3_the_floor_it_quotes_follows_the_constant(monkeypatch):
     assert msg is not None and "0.5 deg grazing floor" in msg
 
 
+def _swept_rows():
+    """The swept decks: `fan_rise_deck`'s four radials re-laid at each
+    length and depth, with the screen's vertices the pre-flight is given."""
+    for radial in (3.0, 6.0):
+        for depth in (0.001, 0.01):
+            build = fan_rise_deck(depth=depth)
+            build["wires"] = [
+                np.array(
+                    [
+                        (radial * dx, radial * dy, -depth),
+                        (0.0, 0.0, -depth),
+                        (0.0, 0.0, 0.0),
+                    ]
+                )
+                for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))
+            ] + [build["wires"][-1]]
+            build["ground_eps"] = SOILS["A"]
+            yield f"A/r={radial}/d={depth}", build, _screen(radial, depth)
+
+
+def _fill_verdict(build):
+    try:
+        BSplineSolver(**build).compute_impedance()
+    except ValueError as e:
+        return str(e)
+    return None
+
+
 @pytest.mark.slow
-def test_g1135_4_the_preflight_agrees_with_the_fill():
+def test_g1135_4_the_preflight_agrees_with_the_fill(monkeypatch):
     """The gate that matters: sweep the bound and compare verdicts.
 
     Each deck is built for real and SOLVED far enough to reach
@@ -95,47 +123,59 @@ def test_g1135_4_the_preflight_agrees_with_the_fill():
     `slow` because it solves: five rows of the parametrised version breached
     the 20 s ceiling, and solving is the point.
     """
+    # The swept deck is fan_rise_deck: its radials RISE to a node in the
+    # plane and the monopole stands on it, so it crosses the interface, and
+    # a crossing deck serves its sub-floor pairs AT the floor since
+    # momwire#2209 G1. A pre-flight over vertices cannot see a crossing, so
+    # the floor it reproduces is the one the fill applies with that clamp
+    # off -- the way #2209 asked the floor's other pins. What the clamp does
+    # to this sweep is held by the second gate below.
+    monkeypatch.setattr(_below_interface, "GRAZING_CLAMP", False)
     served = refused = 0
-    for soil in ("A",):
-        for radial in (3.0, 6.0):
-            for depth in (0.001, 0.01):
-                build = fan_rise_deck(depth=depth)
-                build["wires"] = [
-                    np.array(
-                        [
-                            (radial * dx, radial * dy, -depth),
-                            (0.0, 0.0, -depth),
-                            (0.0, 0.0, 0.0),
-                        ]
-                    )
-                    for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))
-                ] + [build["wires"][-1]]
-                build["ground_eps"] = SOILS[soil]
-                pre = _verdict(_screen(radial, depth), soil)
-                try:
-                    BSplineSolver(**build).compute_impedance()
-                    fill = None
-                except ValueError as e:
-                    fill = str(e)
-                if fill is not None and "below/below pair" not in fill:
-                    continue  # refused for an unrelated reason; not this gate
-                assert (pre is None) == (fill is None), (
-                    f"{soil}/r={radial}/d={depth}: pre-flight "
-                    f"{'REFUSED' if pre else 'served'} but the fill "
-                    f"{'REFUSED' if fill else 'served'}\n  pre : "
-                    f"{str(pre)[:160]}\n  fill: {str(fill)[:160]}"
-                )
-                if pre is None:
-                    served += 1
-                else:
-                    refused += 1
-                    # and for the SAME reason, not merely at the same time
-                    assert pre.split(",")[0][:40] == fill.split(",")[0][:40]
+    for row, build, screen in _swept_rows():
+        pre = _verdict(screen, "A")
+        fill = _fill_verdict(build)
+        if fill is not None and "below/below pair" not in fill:
+            continue  # refused for an unrelated reason; not this gate
+        assert (pre is None) == (fill is None), (
+            f"{row}: pre-flight "
+            f"{'REFUSED' if pre else 'served'} but the fill "
+            f"{'REFUSED' if fill else 'served'}\n  pre : "
+            f"{str(pre)[:160]}\n  fill: {str(fill)[:160]}"
+        )
+        if pre is None:
+            served += 1
+        else:
+            refused += 1
+            # and for the SAME reason, not merely at the same time
+            assert pre.split(",")[0][:40] == fill.split(",")[0][:40]
     assert served and refused, (
         f"the sweep is one-sided: {served} served, {refused} refused. "
         "A pre-flight that always says the same thing agrees with the fill "
         "on whichever half it happens to cover, which is not a comparison."
     )
+
+
+@pytest.mark.slow
+def test_g1135_4b_on_a_crossing_deck_the_vertex_preflight_errs_safe():
+    """With momwire#2209 G1's clamp on (the shipped rule), the same sweep's
+    sub-floor rows are SERVED by the fill. The vertex pre-flight cannot tell
+    a crossing deck from a wholly buried one, so there it refuses what the
+    fill serves -- the over-refusal its docstring allows, never the reverse.
+    The solver's own pre-flight, `buried_serve_refusal`, runs the fill's
+    plan and must agree with the fill exactly; that is the one callers with
+    a solver use (antennaknobs#1464)."""
+    assert _below_interface.GRAZING_CLAMP
+    over = 0
+    for row, build, screen in _swept_rows():
+        pre = _verdict(screen, "A")
+        exact = BSplineSolver(**build).buried_serve_refusal()
+        fill = _fill_verdict(build)
+        assert exact == fill, f"{row}: plan {exact!r} but the fill {fill!r}"
+        assert fill is None or pre is not None, f"{row}: pre-flight under-refused"
+        over += pre is not None and fill is None
+    # the clamp reached this sweep, or the gate measures nothing
+    assert over, "no row was clamped: the sweep no longer reaches the floor"
 
 
 def test_g1135_5_the_shipped_screen_is_not_falsely_refused():
