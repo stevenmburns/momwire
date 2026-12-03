@@ -21,6 +21,8 @@ import pytest
 
 from momwire import _accel, _ground_spec, _medium_spec
 from momwire.bspline import BSplineSolver
+from momwire.deck._cards import DeckError
+from momwire.deck._nec2 import parse_nec2
 from momwire.deck._nec5 import parse_nec5
 from momwire.dropin.nec2c._portal import run_deck
 from momwire.dropin.nec5 import _nec4, _serve
@@ -174,10 +176,17 @@ def test_the_portal_names_a_contact_beside_buried_wires_without_ge_1():
     )
     out, _err = run_deck(deck)
     assert "write GE 1" not in out
-    assert (
+    said = (
         "wire 1's end stands in the ground plane (z = 0) on a deck with buried "
         "wires, and nothing below continues it"
-    ) in out
+    )
+    assert said in out
+    # the Python reader says the same words as the C++ one run_deck reached
+    with pytest.raises(DeckError, match="nothing below continues it") as exc:
+        parse_nec2(deck)
+    assert str(exc.value) in out
+    # and reads the buried free end as no contact at all
+    parse_nec2(_DECK.format(z="0."))
 
 
 @pytest.mark.parametrize("cls", ["bs2", "razor", "sinusoidal"])
@@ -292,3 +301,21 @@ def test_razors_cxx_front_reads_it_buried_and_hands_it_on():
         **_SOIL,
     }
     assert acc.razor_front_build(kw) == {"decline": "buried-fill"}
+
+
+@pytest.mark.skipif(
+    acc is None or not hasattr(acc, "nec4_deck_dump"),
+    reason="needs the C++ nec2 / nec4 reader",
+)
+def test_the_cxx_nec2_reader_says_what_python_says():
+    contact = (
+        "CE c\nGW 1 9 0 0 0 0 0 10 .001\nGW 2 5 1 0 -.3 4 0 -.3 .001\nGE -1\n"
+        "GN 2 0 0 0 13. .005\nEX 0 1 1 0 1.\nFR 0 1 0 0 7.1\nXQ\nEN\n"
+    )
+    first = acc.nec4_deck_dump(contact.encode("latin-1"), "nec2").split("\n")[0]
+    assert first.startswith("parse ! DeckError "), first
+    with pytest.raises(DeckError) as exc:
+        parse_nec2(contact)
+    assert bytes.fromhex(first.split(" ")[3]).decode("utf-8") == str(exc.value)
+    served = acc.nec4_deck_dump(_DECK.format(z="0.").encode("latin-1"), "nec2")
+    assert "DeckError" not in served.split("\n")[0]
