@@ -6,7 +6,8 @@ standalone/exe_name.h) ends line 2 with "(renamed from <old name>)". The note
 is 40 columns, so after a feature stamp (+pair_reuse, 12) the whole line is 81
 columns and the cut order (#2158) dropped the note outright: nothing in the
 executables lost it, the overflow rule took it. The rename note now gives up
-its old name first, "(renamed)", and only then goes.
+its old name first, keeping the tail after the basis name
+("(renamed from -sse2)"), and only then goes.
 
 The fat executable's own path (a Windows file name) cannot be exercised here,
 so what is held is the one function both copies build line 2 with, Python's
@@ -80,7 +81,7 @@ def test_razor2p_with_a_stamped_feature_keeps_a_rename_note(
     line = both(cxx, basis, version, variant, PAIR, "", note)
     # the measured case: 81 columns whole (0.99.0), so the note gives up its
     # old name, never the whole note
-    assert line.endswith(f" {PAIR} (renamed)"), line
+    assert line.endswith(f" {PAIR} (renamed from -{variant})"), line
     assert len(line) <= 79
     assert line.split()[2] == basis
 
@@ -107,8 +108,28 @@ def test_the_whole_note_stays_where_it_fits(cxx, launcher, basis, variant):
 def test_the_pragma_notes_go_before_the_rename_note(cxx):
     note = old_name("momwire-nec5-razor2p", "avx2")
     line = both(cxx, "razor2p", "0.101.0", "avx2", PAIR, PRAGMA, note)
-    assert line.endswith(f" {PAIR} (renamed)"), line
+    assert line.endswith(f" {PAIR} (renamed from -avx2)"), line
     assert "pragma" not in line
+
+
+def test_the_measured_line_at_0_101_0(cxx):
+    note = old_name("momwire-nec5-razor2p", "sse2")
+    line = both(cxx, "razor2p", "0.101.0", "sse2", PAIR, "", note)
+    assert line == " momwire 0.101.0 razor2p sse2 +pair_reuse (renamed from -sse2)"
+    assert len(line) == 62
+
+
+def test_an_old_name_without_the_basis_in_it_falls_back_to_renamed(cxx):
+    line = both(
+        cxx,
+        "razor2p",
+        "0.101.0",
+        "sse2",
+        PAIR,
+        "",
+        "(renamed from foo-sse2-bar-baz-quux-quuz-corge)",
+    )
+    assert line.endswith(f" {PAIR} (renamed)"), line
 
 
 def test_the_rename_note_goes_before_the_basis(cxx):
