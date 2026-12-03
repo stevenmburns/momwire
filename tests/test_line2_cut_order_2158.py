@@ -61,13 +61,22 @@ CASES = {
         " momwire 0.97.1 razor2p avx2 " + feat(20) + " " + RENAME,
     ),
     # 1 + 30 + 24 = 55 > 52: the rename note's old name goes (momwire#2201),
-    # 1 + 30 + 10 = 41 <= 52: "(renamed)" stays
+    # 1 + 30 + 10 = 41 <= 52: "(renamed)" stays (razor-2p holds no razor2p)
     "rename-name-first": (
         "razor2p",
         feat(30),
         NOTE,
         RENAME,
         " momwire 0.97.1 razor2p avx2 " + feat(30) + " (renamed)",
+    ),
+    # an exe's old name keeps its tail after the basis: 1 + 20 + 41 = 62 > 52,
+    # 1 + 20 + 21 = 42 <= 52
+    "rename-keeps-tail": (
+        "razor2p",
+        feat(20),
+        "",
+        "(renamed from momwire-nec5-razor2p-avx2)",
+        " momwire 0.97.1 razor2p avx2 " + feat(20) + " (renamed from -avx2)",
     ),
     # 1 + 45 + 10 = 56 > 52: then the whole rename note goes, the basis stays
     "rename-before-basis": (

@@ -3653,9 +3653,19 @@ std::string engine_stamp(const std::string &basis, const EngineStamp &stamp) {
         if (colon != std::string::npos) group = group.substr(0, colon) + ")";
         short_pragma += (short_pragma.empty() ? "" : " ") + group;
     }
+    // `_printout._short_rename`: what follows the basis name in the old name
     std::string short_rename = stamp.rename_note;
-    const std::size_t from = short_rename.find(" from ");
-    if (from != std::string::npos) short_rename = short_rename.substr(0, from) + ")";
+    {
+        const std::string head = "(renamed from ";
+        const std::string basis_name = stamp_field(basis);
+        if (short_rename.size() > head.size() && short_rename.compare(0, head.size(), head) == 0 &&
+            short_rename.back() == ')') {
+            const std::string old = short_rename.substr(head.size(), short_rename.size() - head.size() - 1);
+            const std::size_t at = basis_name.empty() ? std::string::npos : old.find(basis_name);
+            const std::string tail = at == std::string::npos ? std::string() : old.substr(at + basis_name.size());
+            short_rename = tail.empty() ? std::string("(renamed)") : head + tail + ")";
+        }
+    }
     const std::string full_name = stamp_field(basis);
     const long long fixed_cols = 9 + static_cast<long long>(version.size()) +
                                  static_cast<long long>(variant.size()) + 2;
