@@ -61,8 +61,18 @@ def _deck(name):
     return (FIXTURES / f"{name}.nec").read_text()
 
 
+# The buried decks are GE -1 since momwire#2210, which refuses GE 0 and GE 1
+# with a buried wire; their first captures were taken under GE 0 and lack the
+# ground-plane note NEC-5 prints under GE -1. The README has both captures.
+_CAPTURE = {
+    "b01_buried_xq": "b01_buried_xq.ge-1",
+    "b02_buried_rp": "b02_buried_rp.ge-1",
+}
+
+
 def _oracle(name):
-    lines = (FIXTURES / f"{name}.out").read_text(encoding="latin-1").splitlines()
+    path = FIXTURES / f"{_CAPTURE.get(name, name)}.out"
+    lines = path.read_text(encoding="latin-1").splitlines()
     # NEC-5's ground-table cache chatter: a blank, then two lines.
     out, i = [], 0
     while i < len(lines):
@@ -305,6 +315,18 @@ def test_what_nec5_answers_differently_is_refused_by_name(name, says):
     out = render(_deck(name), basis="razor2p")
     assert "NEC ERROR" in out
     assert says in out
+
+
+@pytest.mark.parametrize("name", ["b01_buried_xq", "b02_buried_rp"])
+def test_the_buried_decks_as_first_captured_are_refused_by_name(name):
+    """The GE 0 spelling the first buried captures were taken with is refused
+    since momwire#2210, by name, before any fill."""
+    text = _deck(name)
+    assert "GE -1\n" in text
+    out = render(text.replace("GE -1\n", "GE 0\n"), basis="razor2p")
+    assert "NEC ERROR" in out
+    assert "on a deck whose GE card says GE 0" in out
+    assert "write GE -1" in out
 
 
 @pytest.mark.parametrize("name", ONE_FREQUENCY)

@@ -968,10 +968,12 @@ _COORDINATE_NOTE: tuple[str, ...] = (
 )
 _MODEL_COMMANDS = " Model definition commands:"
 
-# Printed between the GE echo and the counts when GE asks for a ground plane
-# (0019/0043/0044, ``GE 1,-1``); absent under ``GE 0,-1`` (every other
-# capture).  The second GE field is -1 in all 49 decks, so whether it has any
-# say in this note is unobserved.
+# Printed between the GE echo and the counts when GE asks for a ground plane,
+# by GE's sign, as the NEC-4 printout has it (`_nec4_printout`): GE 1 prints
+# the whole note (0019/0043/0044, ``GE 1,-1``), GE -1 its first line and the
+# blank after it alone (the licensed GE -1 captures under
+# ``tests/fixtures/eznec_split_1281/`` and ``eznec_fr_step_1508/*.ge-1.out``),
+# and GE 0 nothing.
 _GROUND_PLANE_NOTE: tuple[str, ...] = (
     "   GROUND PLANE SPECIFIED.",
     "",
@@ -1297,8 +1299,10 @@ def _structure_specification(deck: Nec5Deck, data: RunData) -> list[str]:
             lines.append(f" GW{wire.tag:5d}{wire.segment_count:6d}{coordinates}")
     lines.append(f" GE{deck.ge_flag:5d}{deck.ge_second:5d}")
     lines.append("")
-    if deck.ge_flag != 0:
+    if deck.ge_flag > 0:
         lines += _GROUND_PLANE_NOTE
+    elif deck.ge_flag != 0:
+        lines += _GROUND_PLANE_NOTE[:2]
     if data.split_notes:
         lines += [*data.split_notes, ""]
     counts = (
