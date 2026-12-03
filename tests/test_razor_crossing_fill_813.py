@@ -276,14 +276,19 @@ def test_a_plane_touching_end_that_is_not_a_crossing_member_still_refuses(
     monkeypatch,
 ):
     """The `plan_skip` key must never widen to "any point at depth 0": a
-    wholly-below wire whose end merely touches the plane has no crossing
-    block to carry its current."""
+    wholly-below junction whose ends merely touch the plane has no crossing
+    block to carry its current. (A LONE wire ending there is no junction at
+    all: since momwire#2222 its free end is read as ending in the soil and
+    the wire is served as buried, never as a crossing.)"""
     monkeypatch.setattr(_razor, "_SERVE_BELOW_PLANE", True)
     monkeypatch.setattr(_razor, "_SERVE_CROSSING", True)
     lam = 299792458.0 / 7.0e6
     deck = dict(
-        wires=[np.array([[0.0, 0.0, -2.0], [0.0, 0.0, 0.0]])],
-        n_per_edge_per_wire=[[8]],
+        wires=[
+            np.array([[0.0, 0.0, -2.0], [0.0, 0.0, 0.0]]),
+            np.array([[1.0, 0.0, -2.0], [0.0, 0.0, 0.0]]),
+        ],
+        n_per_edge_per_wire=[[8], [8]],
         wire_radius=0.001,
         wavelength=lam,
         ground_z=0.0,
@@ -291,8 +296,12 @@ def test_a_plane_touching_end_that_is_not_a_crossing_member_still_refuses(
         ground_model="sommerfeld",
         feeds=[(0, 1.0, 1 + 0j)],
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="no crossing junction"):
         RazorSolver(**deck, n_qp_path=8).compute_impedance()
+    lone = dict(deck, wires=deck["wires"][:1], n_per_edge_per_wire=[[8]])
+    solver = RazorSolver(**lone, n_qp_path=8)
+    assert solver.soil_ends == ((0, "end"),)
+    assert solver._wire_media() == (MS.BELOW,)
 
 
 def test_loading_on_a_crossing_deck_is_the_free_space_term_at_eps1(serve_crossing):
