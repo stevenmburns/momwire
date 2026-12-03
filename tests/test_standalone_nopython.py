@@ -1482,7 +1482,16 @@ def test_a_card_the_variable_overrides_is_named_on_line_2(
     _same(exe, ref, de, dl)
     line2 = (de / "p.out").read_bytes().split(b"\n")[1].rstrip(b"\r")
     if card and note is not None:
-        assert line2.endswith(note), line2
+        # The ladder cuts the note's names only when the whole line would not
+        # fit, which depends on the variant name (macOS's "legacy" is longer
+        # than "avx2").
+        from momwire.dropin.nec5._printout import _STAMP_COLUMNS
+
+        cut = b" (pragma overridden)"
+        if line2.endswith(cut):
+            assert len(line2) - len(cut) + len(note) > _STAMP_COLUMNS, line2
+        else:
+            assert line2.endswith(note), line2
     else:
         assert b"pragma" not in line2, line2
 
