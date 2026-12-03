@@ -18,6 +18,7 @@
 #include "_leggauss_table.h"
 #include "_accel_somm_proj_inline.h"
 #include "_somm_proj_core.h"
+#include "_soil_ends_inline.h"
 
 // MSVC builds every TU /fp:fast (setup.py), which may fuse and reassociate.
 // This TU is numpy's elementwise arithmetic spelled one IEEE operation at a
@@ -417,6 +418,18 @@ void Front::construct(const FrontInputs &in) {
         pt_off.push_back(pt_off.back() + in.wire_points[static_cast<size_t>(w)]);
     }
     points = in.points;
+    // momwire#2222: `_medium_spec.soil_free_ends`, as `__init__` applies it
+    if (has_ground) {
+        const auto count = [&](int64_t w) {
+            return static_cast<int64_t>(pt_off[static_cast<size_t>(w) + 1] - pt_off[static_cast<size_t>(w)]);
+        };
+        const auto at = [&](int64_t w, int64_t i) {
+            return points.data() + 3 * (pt_off[static_cast<size_t>(w)] + i);
+        };
+        std::vector<double> tol(static_cast<size_t>(n_wires));
+        for (int64_t w = 0; w < n_wires; w++) tol[static_cast<size_t>(w)] = ground_touch_tol(at(w, 0), count(w));
+        mw::soil::move_free_ends(n_wires, count, at, tol, ground_z);
+    }
 }
 
 // `_ground_ends`: the wire ends in the plane, and the two contact shapes it

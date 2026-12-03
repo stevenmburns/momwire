@@ -112,6 +112,11 @@ struct FrontNotPorted : std::runtime_error {
 // (FrontValueError); inferred junctions throw FrontNotPorted.
 WireDedup drop_duplicated_wires(WireArgs &args);
 
+// `_medium_spec.soil_free_ends` (momwire#2222), as `BSplineSolver.__init__`
+// applies it right after the dedup: a buried wire's free end in the plane at
+// `gz` is moved into the soil. Called only with a ground.
+void soil_free_ends(WireArgs &args, double gz);
+
 // `polylines[w]`: (n_points, 3) row-major; `n_per_edge[w]`: one count per
 // edge. Throws std::invalid_argument("wire W edge E has zero length") where
 // Python raises that ValueError.

@@ -2,6 +2,7 @@
 // numpy's operation as `bspline.py` spells it, one IEEE operation at a time.
 #include "_bspline_front_core.h"
 #include "_nec5_seam_core.h"
+#include "_soil_ends_inline.h"
 
 #if defined(_MSC_VER)
 #pragma float_control(precise, on)
@@ -307,6 +308,16 @@ int64_t search_right(const std::vector<double> &t, double x) {
 }
 
 }  // namespace
+
+void soil_free_ends(WireArgs &args, double gz) {
+    std::vector<std::vector<double>> &pls = args.polylines;
+    const int64_t n_w = static_cast<int64_t>(pls.size());
+    std::vector<double> tol(pls.size());
+    for (size_t w = 0; w < pls.size(); w++) tol[w] = polyline_touch_tol(pls[w]);
+    mw::soil::move_free_ends(
+        n_w, [&](int64_t w) { return static_cast<int64_t>(pls[static_cast<size_t>(w)].size() / 3); },
+        [&](int64_t w, int64_t i) { return pls[static_cast<size_t>(w)].data() + 3 * i; }, tol, gz);
+}
 
 // `_medium_spec.wire_media` over the DECLARED junctions (bs2's
 // `_grounded_junction_ends`: `grounded_crossing_exemption`), then
