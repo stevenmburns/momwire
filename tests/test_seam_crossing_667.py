@@ -43,7 +43,9 @@ RISE, MAST, RADIAL = 0.3, 10.556, 6.334
 N_RISE, N_MAST, N_RADIAL = 1, 23, 6
 
 
-def _nec2(single: bool, ge: str = "GE 1") -> str:
+# GE -1: a structure with buried wires is written with it. GE 1 and GE 0 on
+# this deck are refused by name since momwire#2210 (pinned below).
+def _nec2(single: bool, ge: str = "GE -1") -> str:
     if single:
         wires = f"GW 1 {N_RISE + N_MAST} 0. 0. -{RISE} 0. 0. {MAST} {RADIUS}\n"
         feed = f"EX 0 1 {N_RISE + 1} 0 1. 0.\n"  # first segment above the plane
@@ -200,17 +202,20 @@ def test_portal_splits_one_wire_at_the_plane_and_matches_the_split_spelling(
     assert abs(z_one - z_two) <= 1e-6 * abs(z_two) + 1e-6
 
 
-@pytest.mark.slow
-def test_portal_serves_the_split_spelling_under_ge_minus_one_too(record_property):
-    """antennaknobs plan U3 (#1052): at a crossing junction, GE -1 is the
-    NEC-4/NEC-5 buried-wire flag, not a free contact end. So the portal serves
-    the split spelling under it and prints its GE 1 twin's impedance. This test
-    used to assert that the portal refused GE -1 here; U3 retired that premise,
-    and the slow lane is the only one that ran it."""
-    z_minus = _printed_z(_portal(_nec2(single=False, ge="GE -1")))
-    z_plus = _printed_z(_portal(_nec2(single=False, ge="GE 1")))
-    record_property("z_portal_split_ge_minus_one", f"{z_minus:.6f}")
-    assert abs(z_minus - z_plus) <= 1e-6 * abs(z_plus) + 1e-6
+@pytest.mark.parametrize("ge", ["GE 1", "GE 0"])
+def test_portal_refuses_the_split_spelling_under_ge_one_and_ge_zero(ge):
+    """momwire#2210: GE 1 and GE 0 declare a structure on or above the ground,
+    so the split spelling under either is refused by name rather than served
+    with GE -1's meaning. This test used to compare GE -1 against its GE 1
+    twin (antennaknobs plan U3, #1052); the GE 1 twin is no longer served, so
+    what is left of that comparison is GE -1 against the native API above."""
+    for single in (False, True):
+        out = io.StringIO()
+        portal_main([], io.StringIO(_nec2(single=single, ge=ge)), out, io.StringIO())
+        text = out.getvalue()
+        assert "ANTENNA INPUT PARAMETERS" not in text, text[-600:]
+        assert f"on a deck whose GE card says {ge}" in text, text[-600:]
+        assert "write GE -1" in text, text[-600:]
 
 
 def test_portal_ge_minus_one_still_refuses_a_free_end_in_the_plane():
