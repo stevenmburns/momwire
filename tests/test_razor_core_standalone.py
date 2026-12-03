@@ -551,26 +551,39 @@ def test_the_nec42_sinusoidal_printout_in_cxx_alone_is_pythons(driver):
 
 
 @pytest.mark.slow  # the mixed decks' transmitted tables, filled by both copies
-def test_the_mixed_decks_print_as_python_on_the_nec42_sinusoidal(driver, monkeypatch):
+def test_the_mixed_decks_print_as_python_on_the_nec42_sinusoidal(
+    driver, monkeypatch, tmp_path
+):
     """momwire#1718 S12: wires on both sides of the interface with no
     crossing junction through the point-matched lane in C++ alone -- the
     stitched basis, the two transmitted pair classes over the table
     `_somm_transmitted_core` fills, the class blocks -- byte for byte as
     `_nec4.render(text, basis="sinusoidal")` prints them, two radii included
-    (each observer's own, census 11-15: below). A near field over a buried
-    wire is refused in Python's words, and that refusal prints as Python's."""
+    (each observer's own, census 11-15: below).
+
+    m8 asks a near field over its buried wire, which Python serves through
+    the buried composition since momwire#1659 and this copy does not carry,
+    so m8 DECLINES; the same deck without its NE card keeps the pattern path
+    under the byte gate."""
     monkeypatch.setenv("MOMWIRE_BELOW_ANCHORS", "off")
-    decks = sorted(
-        (ROOT / "tests" / "fixtures" / "transmitted_mixed").glob("*.nec")
-    ) + [
+    mixed = ROOT / "tests" / "fixtures" / "transmitted_mixed"
+    with_near = mixed / "m8_pattern.nec"
+    without_near = tmp_path / "m8_pattern_no_ne.nec"
+    lines = with_near.read_bytes().decode("latin-1").splitlines(keepends=True)
+    without_near.write_bytes(
+        "".join(ln for ln in lines if not ln.startswith("NE")).encode("latin-1")
+    )
+    decks = [d for d in sorted(mixed.glob("*.nec")) if d != with_near] + [
+        without_near,
         ROOT
         / "tests"
         / "fixtures"
         / "eznec_nec42"
         / "probes"
-        / "p9_above_and_buried_gn2.nec"
+        / "p9_above_and_buried_gn2.nec",
     ]
     assert _nec42_sinusoidal_printouts(driver, decks) == len(decks)
+    assert _nec42_sinusoidal_printouts(driver, [with_near]) == 0
 
 
 MIXED_RADII_DECKS = [

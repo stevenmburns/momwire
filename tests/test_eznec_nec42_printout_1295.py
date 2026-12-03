@@ -1507,8 +1507,9 @@ def test_a_spherical_grid_into_the_soil_is_served():
     seam's buried composition (momwire#1653). The soil row is the one a
     rectangular grid prints at the same point, and the field is continuous
     across z = 0: 10 um either side, tangential E and the normal D = eps*E_z
-    agree (measured worst 1.2e-4 and 2.6e-5 of |E|, the printout's five
-    digits; the soil's eps is the GN card's at the deck's frequency)."""
+    agree (measured worst 3.4e-4 and 6.1e-5 of |E|: the printout's 0.01
+    degree phase is 1.7e-4 per component; the soil's eps is the GN card's at
+    the deck's frequency)."""
     sphere = render(
         _edited(
             "p13", "NE 1,2,4,3,2.,0.,0.,1.,30.,45.", "NE 1,1,5,1,2.,0.,0.,0.,30.,0."
@@ -1540,8 +1541,8 @@ def test_a_spherical_grid_into_the_soil_is_served():
     for (_pa, above), (_pb, below) in zip(plane[:3], plane[3:], strict=True):
         scale = math.sqrt(sum(abs(f) ** 2 for f in above))
         tangential = math.hypot(abs(above[0] - below[0]), abs(above[1] - below[1]))
-        assert tangential / scale < 5e-4, (above, below)
-        assert abs(above[2] - eps * below[2]) / scale < 5e-4, (above, below)
+        assert tangential / scale < 1e-3, (above, below)
+        assert abs(above[2] - eps * below[2]) / scale < 1e-3, (above, below)
 
 
 @pytest.mark.integration
