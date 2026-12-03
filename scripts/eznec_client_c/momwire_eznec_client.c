@@ -1132,7 +1132,8 @@ static int env_elements(buf_t *out)
                 continue;
             }
         }
-        item = (char *)malloc(name_len + sizeof "=off");
+        /* room for "<name>=off=<value>" (the value at most the whole entry) */
+        item = (char *)malloc(name_len + sizeof "=off=" + strlen(value));
         if (item == NULL) {
             failed = 1;
             break;
@@ -1155,9 +1156,17 @@ static int env_elements(buf_t *out)
         strip_span(value, &s, &n);
         /* A default-on feature, or a pragma feature
          * (which a deck's pragma card turns on unless its variable says no)
-         * keys its explicit "0" as "=off". */
+         * keys its explicit "0" as "=off". A pragma feature that is not
+         * default-on keys any other off value as "=off=<value>", stripped
+         * (momwire#2200: line 2 names the value, so a server started under
+         * one spelling must not answer a client under another). */
         if ((default_on || pragma) && n > 0 && !on) {
             memcpy(item + name_len, "=off", sizeof "=off");
+            if (pragma && !default_on && !(n == 1 && s[0] == '0')) {
+                item[name_len + 4] = '=';
+                memcpy(item + name_len + 5, s, n);
+                item[name_len + 5 + n] = '\0';
+            }
         } else if (default_on || !on) {
             free(item);
             continue;
