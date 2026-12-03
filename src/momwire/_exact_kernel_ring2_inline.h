@@ -58,11 +58,20 @@ static cd far_eval2(double z, double a1, double a2, double k) {
     const double r = std::sqrt(s0);
     const double p = a1 * a2;
     const cd x(0.0, k * r);
+    // p^n and r^(2n+1) as running products over n = 0, 2, 4, ...: each step
+    // multiplies by p^2 and by s0^2 = r^4 (both exact-rounded once, then one
+    // rounding per step, <= 4 steps), where pow(double, int) paid exp+log
+    // for each (momwire#2229). The division stays: 1/r^(2n+1) as a running
+    // reciprocal would add its own rounding to every term.
+    const double p2 = p * p, r4 = s0 * s0;
+    double pn = 1.0, rn = r;
     cd acc(0.0, 0.0);
     for (int n = 0; n <= 8; n += 2) {
         cd y(0.0, 0.0);
         for (int i = n; i >= 0; --i) y = y * x + P.c[n][i];
-        acc += (P.C[n] * std::pow(p, n)) * y / std::pow(r, 2 * n + 1);
+        acc += (P.C[n] * pn) * y / rn;
+        pn *= p2;
+        rn *= r4;
     }
     return std::exp(-x) * acc / (4.0 * PI_);
 }
