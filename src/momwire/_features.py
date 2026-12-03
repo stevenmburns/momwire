@@ -1313,11 +1313,29 @@ def pragma_eligible(name: str) -> bool:
     )
 
 
-# (the pragma features on, the names ignored) for the deck being answered,
-# or None outside a deck's scope.
-_PRAGMAS: contextvars.ContextVar[tuple[frozenset[str], tuple[str, ...]] | None] = (
-    contextvars.ContextVar("momwire_feature_pragmas", default=None)
-)
+# (the pragma features on, the names ignored, the overridden variables as
+# "VAR=value") for the deck being answered, or None outside a deck's scope.
+_PRAGMAS: contextvars.ContextVar[
+    tuple[frozenset[str], tuple[str, ...], tuple[str, ...]] | None
+] = contextvars.ContextVar("momwire_feature_pragmas", default=None)
+
+
+def _pragma_overridden(names) -> tuple[str, ...]:
+    """The card's eligible features whose variable is set to a value that
+    does not turn them on, each as ``VAR=value`` (momwire#2200): the
+    variable decides, so the card did nothing and line 2 says so. The
+    variable is the one :func:`_env_value` reads (the feature's own, then
+    its older spellings), the value as set but for its whitespace."""
+    out = []
+    for name in names:
+        feature = FEATURES[name]
+        for var in (feature.env, *feature.aliases):
+            value = _set(var)
+            if value is not None:
+                if value.lower() not in _ON:
+                    out.append(f"{var}={'_'.join(value.split())}")
+                break
+    return tuple(out)
 
 
 @contextlib.contextmanager
@@ -1333,7 +1351,7 @@ def pragma_scope(text: str):
     names = deck_pragmas(text)
     on = frozenset(n for n in names if pragma_eligible(n))
     ignored = tuple(n for n in names if n not in on)
-    token = _PRAGMAS.set((on, ignored))
+    token = _PRAGMAS.set((on, ignored, _pragma_overridden(n for n in names if n in on)))
     try:
         yield
     finally:
@@ -1360,12 +1378,20 @@ def pragmas_on() -> frozenset[str]:
 
 
 def pragma_note() -> str:
-    """Line 2's note for the deck's ignored pragmas: ``""`` when there are
-    none, else ``"(pragma ignored: a, b)"``."""
+    """Line 2's note for the deck's pragmas that did nothing: ``""`` when
+    there are none, else ``"(pragma ignored: a, b)"`` for the names this
+    route does not take, then ``"(pragma overridden: VAR=0)"`` for the ones
+    whose variable is set to a value that is not on (momwire#2200), joined
+    by a space when both."""
     scope = _PRAGMAS.get()
-    if scope is None or not scope[1]:
+    if scope is None:
         return ""
-    return f"(pragma ignored: {', '.join(scope[1])})"
+    notes = []
+    if scope[1]:
+        notes.append(f"(pragma ignored: {', '.join(scope[1])})")
+    if scope[2]:
+        notes.append(f"(pragma overridden: {', '.join(scope[2])})")
+    return " ".join(notes)
 
 
 def _set(var: str) -> str | None:

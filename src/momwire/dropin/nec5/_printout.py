@@ -280,6 +280,12 @@ def served_notes(basis: str) -> list[str]:
     return _served.notes(names, transliterate)
 
 
+def _note_groups(notes: str) -> list[str]:
+    """The parenthesised notes of a pragma-note string, joined by ``") ("``
+    (their values never hold a blank, so the join is unambiguous)."""
+    return notes.replace(") (", ")\x00(").split("\x00") if notes else []
+
+
 def compose_stamp(
     basis: str,
     version: str,
@@ -296,8 +302,9 @@ def compose_stamp(
     the BASIS NAME survives (momwire#2158: it is the field a bug report most
     needs, since it says which engine answered):
 
-    1. the pragma note's names, ``(pragma ignored: a, b)`` -> ``(pragma ignored)``;
-    2. the pragma note;
+    1. the pragma notes' names, ``(pragma ignored: a, b)`` -> ``(pragma ignored)``
+       (and ``(pragma overridden: V=0)`` -> ``(pragma overridden)``);
+    2. the pragma notes;
     3. the rename note's old name, ``(renamed from x)`` -> ``(renamed)``
        (momwire#2201: a deprecated executable name is long enough that the
        whole note cannot sit after a feature stamp);
@@ -309,7 +316,9 @@ def compose_stamp(
     for any room has already lost every note.  The C++ ``engine_stamp``
     (``_nec5_printout_core.cpp``) takes the same steps.
     """
-    short = pragmas.split(": ", 1)[0] + ")" if ": " in pragmas else pragmas
+    short = " ".join(
+        g.split(": ", 1)[0] + ")" if ": " in g else g for g in _note_groups(pragmas)
+    )
     short_rename = rename.split(" from ", 1)[0] + ")" if " from " in rename else rename
     name = _stamp_field(basis)
     fixed_cols = len(_STAMP_PREFIX) + len(version) + len(variant) + 2
