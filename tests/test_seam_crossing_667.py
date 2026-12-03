@@ -213,14 +213,18 @@ def test_portal_serves_the_split_spelling_under_ge_minus_one_too(record_property
     assert abs(z_minus - z_plus) <= 1e-6 * abs(z_plus) + 1e-6
 
 
-def test_portal_ge_minus_one_still_refuses_a_free_end_in_the_plane():
-    """What GE -1 still refuses at the portal: a buried wire that merely ends in
-    the plane has no above member, so the node is a free contact end, and the
-    sentence asks for the interpolated card by name."""
+def test_portal_ge_minus_one_serves_a_buried_free_end_in_the_plane():
+    """A buried wire that merely ends in the plane has no above member, so
+    the node is not a crossing; it is not a contact either, because the wire
+    is buried. The portal used to refuse it and ask for GE 1, which #2210
+    then refused; since momwire#2222 the solver reads the end as ending in
+    the soil and the deck is served."""
     deck = (
         "CE b\nGW 1 5 0 0 0 0 0 -.5 .001\nGE -1\nGN 2 0 0 0 13. .005\n"
         "EX 0 1 3 0 1.\nFR 0 1 0 0 30.\nXQ\nEN\n"
     )
     out = io.StringIO()
     portal_main([], io.StringIO(deck), out, io.StringIO())
-    assert "write GE 1" in out.getvalue()
+    assert "write GE 1" not in out.getvalue()
+    assert "ERROR" not in out.getvalue()
+    assert "ANTENNA INPUT PARAMETERS" in out.getvalue()
