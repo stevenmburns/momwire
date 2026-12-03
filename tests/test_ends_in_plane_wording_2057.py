@@ -2,6 +2,11 @@
 
 The wording half of the issue: the refusal says what the deck does, with no
 crossing junction at the plane end.  Invented decks only.
+
+Since momwire#2222 a buried wire's FREE end in the plane is served (read as
+ending in the soil, `_medium_spec.soil_free_ends`), so the deck that still
+earns this sentence joins two buried wires at the plane point: a junction
+with nothing above it to cross to (momwire#700).
 """
 
 from __future__ import annotations
@@ -13,10 +18,11 @@ from momwire import _medium_spec
 from momwire.deck._nec5 import parse_nec5
 from momwire.dropin.nec5 import _serve
 
-_ENDS = """CM invented: a buried wire whose one end rises to z = 0
+_ENDS = """CM invented: two buried wires whose ends meet at z = 0
 CE
 GW 1,11,-2.5,0,3,2.5,0,3,0.001
 GW 2,5,0,2,0,4,2,-0.3,0.001
+GW 3,5,0,2,0,-4,2,-0.3,0.001
 GE -1
 FR 0,1,0,0,7.1
 GN 2,0,0,0,13.,.005
