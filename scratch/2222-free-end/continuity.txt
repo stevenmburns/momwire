@@ -1,0 +1,55 @@
+deck A bs2
+  z_end  -1.0 mm  ours   218.1980   +43.6242   NEC-5   221.690   +52.208   |d|/|Z| 4.07e-02
+  z_end  -0.1 mm  ours   218.1991   +43.6221   NEC-5   221.690   +52.200   |d|/|Z| 4.07e-02
+  z_end  +0.0 mm  ours   218.1991   +43.6221   NEC-5   221.690   +52.199   |d|/|Z| 4.07e-02
+  z_end  +0.1 mm  ours   227.0985   +79.1886   NEC-5   221.690   +52.198   |d|/|Z| 1.21e-01
+  z_end  +1.0 mm  ours   227.0987   +79.1886   NEC-5   221.690   +52.191   |d|/|Z| 1.21e-01
+  |Z(0)-Z(-0.1mm)|/|Z| 4.38e-07  |Z(0)-Z(-1mm)|/|Z| 1.09e-05  inside +-spread: False  vs NEC-5 at 0: 4.07e-02  (at -1mm: 4.07e-02)
+deck A razor2p
+  z_end  -1.0 mm  ours   221.7199   +52.1976   NEC-5   221.690   +52.208   |d|/|Z| 1.39e-04
+  z_end  -0.1 mm  ours   221.7230   +52.1898   NEC-5   221.690   +52.200   |d|/|Z| 1.52e-04
+  z_end  +0.0 mm  ours   221.7234   +52.1890   NEC-5   221.690   +52.199   |d|/|Z| 1.53e-04
+  z_end  +0.1 mm  ours   221.7251   +52.1880   NEC-5   221.690   +52.198   |d|/|Z| 1.60e-04
+  z_end  +1.0 mm  ours   221.7246   +52.1885   NEC-5   221.690   +52.191   |d|/|Z| 1.52e-04
+  |Z(0)-Z(-0.1mm)|/|Z| 3.94e-06  |Z(0)-Z(-1mm)|/|Z| 4.09e-05  inside +-spread: True  vs NEC-5 at 0: 1.53e-04  (at -1mm: 1.39e-04)
+deck B bs2
+  z_end  -1.0 mm  ours   220.8883  +188.5072   NEC-5   207.540  +187.960   |d|/|Z| 4.77e-02
+  z_end  -0.1 mm  ours   220.9101  +188.5333   NEC-5   207.600  +188.020   |d|/|Z| 4.76e-02
+  z_end  +0.0 mm  ours   220.9116  +188.5354   NEC-5   207.600  +188.020   |d|/|Z| 4.76e-02
+  z_end  +0.1 mm  ours   192.2496  +197.8678   NEC-5   207.610  +188.030   |d|/|Z| 6.51e-02
+  z_end  +1.0 mm  ours   192.2514  +197.8724   NEC-5   207.660  +188.080   |d|/|Z| 6.52e-02
+  |Z(0)-Z(-0.1mm)|/|Z| 8.96e-06  |Z(0)-Z(-1mm)|/|Z| 1.26e-04  inside +-spread: False  vs NEC-5 at 0: 4.76e-02  (at -1mm: 4.77e-02)
+deck B razor2p
+  z_end  -1.0 mm  ours   207.4924  +187.9818   NEC-5   207.540  +187.960   |d|/|Z| 1.87e-04
+  z_end  -0.1 mm  ours   207.5443  +188.0373   NEC-5   207.600  +188.020   |d|/|Z| 2.08e-04
+  z_end  +0.0 mm  ours   207.5498  +188.0431   NEC-5   207.600  +188.020   |d|/|Z| 1.97e-04
+  z_end  +0.1 mm  ours   207.5902  +188.1132   NEC-5   207.610  +188.030   |d|/|Z| 3.05e-04
+  z_end  +1.0 mm  ours   207.5834  +188.1085   NEC-5   207.660  +188.080   |d|/|Z| 2.92e-04
+  |Z(0)-Z(-0.1mm)|/|Z| 2.84e-05  |Z(0)-Z(-1mm)|/|Z| 3.00e-04  inside +-spread: True  vs NEC-5 at 0: 1.97e-04  (at -1mm: 1.87e-04)
+deck C bs2
+  z_end  -1.0 mm  ours    56.5558   +31.5102   NEC-5    57.728   +34.457   |d|/|Z| 4.72e-02
+  z_end  -0.1 mm  ours    56.5558   +31.5102   NEC-5    57.728   +34.457   |d|/|Z| 4.72e-02
+  z_end  +0.0 mm  ours    56.5558   +31.5102   NEC-5    57.728   +34.457   |d|/|Z| 4.72e-02
+  z_end  +0.1 mm  ours    59.9646   +46.2041   NEC-5    57.728   +34.457   |d|/|Z| 1.78e-01
+  z_end  +1.0 mm  ours    59.9646   +46.2041   NEC-5    57.728   +34.457   |d|/|Z| 1.78e-01
+  |Z(0)-Z(-0.1mm)|/|Z| 2.46e-10  |Z(0)-Z(-1mm)|/|Z| 1.82e-08  inside +-spread: True  vs NEC-5 at 0: 4.72e-02  (at -1mm: 4.72e-02)
+deck C razor2p
+  z_end  -1.0 mm  refused: this deck's buried wires reach a below/below pair elevation of theta = 0.007162 deg among 
+  z_end  -0.1 mm  refused: this deck's buried wires reach a below/below pair elevation of theta = 0.0007162 deg among
+  z_end  +0.0 mm  refused: this deck's buried wires reach a below/below pair elevation of theta = 1.432e-05 deg among
+  z_end  +0.1 mm  (57.73008357420672+34.43299013497287j)
+  z_end  +1.0 mm  (57.7300834579128+34.43299007309308j)
+deck D bs2
+  z_end  -1.0 mm  ours    56.5552   +31.5105   NEC-5    57.727   +34.458   |d|/|Z| 4.72e-02
+  z_end  -0.1 mm  ours    56.5552   +31.5105   NEC-5    57.727   +34.458   |d|/|Z| 4.72e-02
+  z_end  +0.0 mm  ours    56.5552   +31.5105   NEC-5    57.727   +34.458   |d|/|Z| 4.72e-02
+  z_end  +0.1 mm  ours    59.9637   +46.2042   NEC-5    57.727   +34.458   |d|/|Z| 1.78e-01
+  z_end  +1.0 mm  ours    59.9637   +46.2042   NEC-5    57.727   +34.458   |d|/|Z| 1.78e-01
+  |Z(0)-Z(-0.1mm)|/|Z| 1.69e-10  |Z(0)-Z(-1mm)|/|Z| 1.26e-08  inside +-spread: True  vs NEC-5 at 0: 4.72e-02  (at -1mm: 4.72e-02)
+deck D razor2p
+  z_end  -1.0 mm  ours    57.7292   +34.4335   NEC-5    57.727   +34.458   |d|/|Z| 3.66e-04
+  z_end  -0.1 mm  ours    57.7292   +34.4335   NEC-5    57.727   +34.458   |d|/|Z| 3.66e-04
+  z_end  +0.0 mm  ours    57.7292   +34.4335   NEC-5    57.727   +34.458   |d|/|Z| 3.66e-04
+  z_end  +0.1 mm  ours    57.7292   +34.4335   NEC-5    57.727   +34.458   |d|/|Z| 3.66e-04
+  z_end  +1.0 mm  ours    57.7292   +34.4335   NEC-5    57.727   +34.458   |d|/|Z| 3.66e-04
+  |Z(0)-Z(-0.1mm)|/|Z| 6.98e-09  |Z(0)-Z(-1mm)|/|Z| 7.18e-08  inside +-spread: True  vs NEC-5 at 0: 3.66e-04  (at -1mm: 3.66e-04)
