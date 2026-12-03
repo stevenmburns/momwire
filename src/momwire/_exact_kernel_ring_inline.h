@@ -149,11 +149,20 @@ static inline cd far_eval(double z, double a, double k) {
     const double s0 = z * z + 2.0 * a * a;
     const double r = std::sqrt(s0);
     const cd x(0.0, k * r);
+    // a^(2n) and r^(2n+1) as running products over n = 0, 2, 4, ...: each
+    // step multiplies by a^4 and by s0^2 = r^4, one rounding per step over at
+    // most 4 steps, where pow(double, int) paid exp+log for each
+    // (momwire#2229). The division stays, as a running reciprocal would add
+    // its own rounding to every term.
+    const double a4 = (a * a) * (a * a), r4 = s0 * s0;
+    double an = 1.0, rn = r;
     cd acc(0.0, 0.0);
     for (int n = 0; n <= 8; n += 2) {
         cd y(0.0, 0.0);
         for (int i = n; i >= 0; --i) y = y * x + P.c[n][i];
-        acc += (P.C[n] * std::pow(a, 2 * n)) * y / std::pow(r, 2 * n + 1);
+        acc += (P.C[n] * an) * y / rn;
+        an *= a4;
+        rn *= r4;
     }
     return std::exp(-x) * acc / (4.0 * PI_);
 }
