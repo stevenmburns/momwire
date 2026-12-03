@@ -43,9 +43,6 @@
 
    GROUND PLANE SPECIFIED.
 
-   WHERE WIRE ENDS TOUCH GROUND, CURRENT WILL BE INTERPOLATED TO IMAGE IN GROUND PLANE.
-
-
  Number of nodes :    81
  Number of wire elements :    80
  Number of patch elements:     0

@@ -749,7 +749,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/bspline_printout_buried__ab_hub8.out",
    "deck_sha256": "dbce33efe9211711860aa1ef03ebedd10de0030832328853c9b235885b707a84",
-   "printout_sha256": "0a3188e68737da739ab6d4c472b29586f25050cd985fa861c5d09746479e55f6"
+   "printout_sha256": "efa555f0c35feb5c27391960ec9a71affbc426b4184172e0aaf694ed54c7db98"
   },
   {
    "deck": "bspline_printout_buried/ab_hub8.nec",
@@ -757,7 +757,7 @@
    "basis": "razor2p",
    "golden": "nec5-razor2p/bspline_printout_buried__ab_hub8.out",
    "deck_sha256": "dbce33efe9211711860aa1ef03ebedd10de0030832328853c9b235885b707a84",
-   "printout_sha256": "25aaf186a7abd502fd7f6241ab6bad2f2998acf4a8952ea53137720cd4d2c306"
+   "printout_sha256": "45522de6728720bf3d5cf870849f67f51c6f1638b7dbd8a41cda5bc48fcb7f6a"
   }
  ]
 }

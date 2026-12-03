@@ -2899,9 +2899,10 @@ Lines structure_specification(const Deck &deck, const RunDataC &data) {
     }
     lines.push_back(" GE" + d(deck.ge_flag, 5) + d(deck.ge_second, 5));
     lines.push_back("");
-    if (!deck.ge_flag.is_zero())
-        add(lines, {"   GROUND PLANE SPECIFIED.", "",
-                    "   WHERE WIRE ENDS TOUCH GROUND, CURRENT WILL BE INTERPOLATED TO IMAGE IN "
+    // By GE's sign: GE 1 the whole note, GE -1 its first line alone, GE 0 none.
+    if (!deck.ge_flag.is_zero()) add(lines, {"   GROUND PLANE SPECIFIED.", ""});
+    if (deck.ge_flag > Int(0))
+        add(lines, {"   WHERE WIRE ENDS TOUCH GROUND, CURRENT WILL BE INTERPOLATED TO IMAGE IN "
                     "GROUND PLANE.",
                     "", ""});
     const std::vector<std::string> notes = split_notes(deck);
