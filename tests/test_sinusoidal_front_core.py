@@ -17,7 +17,8 @@ these tests hold the C++ dump equal to it over:
 - a wire listed twice (momwire#1042): merged as it runs, merged reversed
   under wire loading, and refused when the copy carries the feed;
 - a wholly-buried deck at k_m (momwire#1607 B6a), and one with wires on
-  both sides of the interface and no crossing junction (momwire#1718 S12).
+  both sides of the interface and no crossing junction (momwire#1718 S12);
+- a buried wire's free end in the plane (momwire#2222).
 """
 
 from __future__ import annotations
@@ -202,6 +203,17 @@ CASES = [
         deck(
             "GW 1 11 0 0 -1 0 0 -.5 .001\nGW 2 5 1 0 .5 1 0 2 .001\n",
             "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
+    # momwire#2222: a buried wire's free end in the plane, read as ending in
+    # the soil by both halves
+    (
+        "buried_free_end_in_plane",
+        deck(
+            "GW 1 21 -5 0 -.3 5 0 -.3 .001\nGW 2 3 5 0 -.3 5 0 0 .001\n",
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 1 11 0 1\nXQ\n",
             ge="GE -1",
         ),
         "fronts",
