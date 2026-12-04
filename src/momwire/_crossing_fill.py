@@ -8215,7 +8215,20 @@ def cross_complete_blocks_two_radius(
     held on the one live support of the two axes (`_live_support` — the same
     axes at either radius), as `cross_complete_block_split(into=)` holds its
     one.
+
+    Both blocks plan inside one `sheet_plan_shared` scope (momwire#2234): at
+    one radius (`a_above == a_below`) their direct batches are the same node
+    pairs, and the second fill takes the first's plan instead of running the
+    census again. At two radii the keys differ and each plans.
     """
+    with _near_interface.sheet_plan_shared():
+        return _two_radius_pair(
+            ctx, a_idx, b_idx, A, B, rows=rows, below_half=below_half, into=into
+        )
+
+
+def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
+    """`cross_complete_blocks_two_radius`, inside its plan scope."""
     if below_half not in ("cols", "rows"):
         raise ValueError(f"below_half must be 'cols' or 'rows', not {below_half!r}")
     if into is not None and rows is not None:
