@@ -169,28 +169,55 @@ struct ColumnCacheImpl {
     std::shared_ptr<const HeadMid> find(const Key &k) {
         std::lock_guard<std::mutex> lk(mu_);
         auto it = map_.find(k);
-        if (it == map_.end()) {
+        if (it == map_.end() || !it->second.v) {  // a phantom is never served
             ++misses_;
             return nullptr;
         }
         ++hits_;
-        return it->second;
+        return it->second.v;
     }
 
     void insert(const Key &k, std::shared_ptr<const HeadMid> v) {
-        std::lock_guard<std::mutex> lk(mu_);
         const size_t b = v->bytes();
+        insert(k, std::move(v), b);
+    }
+
+    // `v` null: a PHANTOM, an entry of `b` bytes whose factors were dropped
+    // because the inserts after it in the same loop evict it (`FreshHold`).
+    // It takes its place in the queue exactly as the entry would have, so
+    // the evictions and skips around it are the ones the entry caused.
+    void insert(const Key &k, std::shared_ptr<const HeadMid> v, size_t b) {
+        std::lock_guard<std::mutex> lk(mu_);
         if (b > max_bytes_ || map_.count(k)) return;
         while (bytes_ + b > max_bytes_ && !order_.empty()) {
             auto it = map_.find(order_.front());
-            bytes_ -= it->second->bytes();
+            bytes_ -= it->second.b;
             map_.erase(it);
             order_.pop_front();
             ++evictions_;
         }
-        map_.emplace(k, std::move(v));
+        map_.emplace(k, Entry{std::move(v), b});
         order_.push_back(k);
         bytes_ += b;
+    }
+
+    // Phantoms still held after an insert loop (`FreshHold` guarantees none;
+    // a find must never serve one). Removed, and counted.
+    size_t clear_phantoms() {
+        std::lock_guard<std::mutex> lk(mu_);
+        size_t n = 0;
+        for (auto it = order_.begin(); it != order_.end();) {
+            auto m = map_.find(*it);
+            if (m->second.v) {
+                ++it;
+                continue;
+            }
+            bytes_ -= m->second.b;
+            map_.erase(m);
+            it = order_.erase(it);
+            ++n;
+        }
+        return n;
     }
 
     size_t hits() const { return hits_; }
@@ -199,12 +226,27 @@ struct ColumnCacheImpl {
     size_t entries() const { return map_.size(); }
     size_t bytes() const { return bytes_; }
     size_t max_bytes() const { return max_bytes_; }
+    size_t fresh_peak() const { return fresh_peak_; }
+    size_t dropped() const { return dropped_; }
+    // One call's tally (`FreshHold`), after its parallel regions.
+    void note_call(size_t peak, size_t dropped, size_t phantoms) {
+        std::lock_guard<std::mutex> lk(mu_);
+        fresh_peak_ = std::max(fresh_peak_, peak);
+        dropped_ += dropped;
+        phantoms_left_ += phantoms;
+    }
+    size_t phantoms_left() const { return phantoms_left_; }
 
   private:
     size_t max_bytes_;
     size_t bytes_ = 0, hits_ = 0, misses_ = 0, evictions_ = 0;
+    size_t fresh_peak_ = 0, dropped_ = 0, phantoms_left_ = 0;
     std::vector<uint64_t> context_;
-    std::unordered_map<Key, std::shared_ptr<const HeadMid>, KeyHash> map_;
+    struct Entry {
+        std::shared_ptr<const HeadMid> v;
+        size_t b;
+    };
+    std::unordered_map<Key, Entry, KeyHash> map_;
     std::deque<Key> order_;
     std::mutex mu_;
 };
@@ -222,6 +264,9 @@ size_t ColumnCache::evictions() const { return impl->evictions(); }
 size_t ColumnCache::entries() const { return impl->entries(); }
 size_t ColumnCache::bytes() const { return impl->bytes(); }
 size_t ColumnCache::max_bytes() const { return impl->max_bytes(); }
+size_t ColumnCache::fresh_peak() const { return impl->fresh_peak(); }
+size_t ColumnCache::dropped() const { return impl->dropped(); }
+size_t ColumnCache::phantoms_left() const { return impl->phantoms_left(); }
 
 }  // namespace ni_core
 
@@ -758,6 +803,120 @@ struct Arr {
 };
 }  // namespace
 
+namespace {
+// The misses' fresh head + mid entries, held only while they can still be in
+// the cache after this call (momwire#2235).
+//
+// `six_columns` looks every column up BEFORE its parallel regions and inserts
+// the misses' new entries AFTER them, in column order, so that what the cache
+// holds does not depend on the schedule. Holding every fresh entry until then
+// costs (16 K doubles) a miss column: ~49 KB at K = 384, and a crossing fill
+// on N sloped radials asks one call for 86,795 columns (N = 8, 4.3 GB) or
+// 214,203 (N = 16, 10.5 GB), nearly all misses, of which a 16 MiB cache keeps
+// ~341. The rest are inserted only to be evicted by the inserts after them.
+//
+// The insert loop is FIFO with a byte budget: an entry survives it only if it
+// and every entry inserted after it fit in `max_bytes` together. So an entry
+// may be dropped the moment the columns AFTER it (in column order) that are
+// built and certain to be inserted already outweigh what is left: it is one
+// the loop would evict anyway, and the loop over what remains ends in the
+// same cache, the same entries in the same order (its final contents are the
+// longest suffix of the inserts that fits, and no dropped entry is in it).
+// "Certain to be inserted": a miss whose key no other miss of this call
+// shares (its key was absent at lookup, and nothing but this call inserts)
+// and that fits the budget at all (`insert` skips one that does not). An
+// entry whose key another miss shares may be skipped as a duplicate, so it
+// counts for nothing in the entries before it; it is dropped by the same
+// rule as any other.
+//
+// The insert loop then inserts a dropped entry as a PHANTOM (its key and
+// bytes, no factors; `ColumnCacheImpl::insert`), so every eviction and every
+// duplicate skip happens exactly where it did: the queue goes through the
+// same states, and the drop rule guarantees each phantom is evicted before
+// the loop ends. The cache the next call sees is the one it saw before,
+// entry for entry, with the same hit, miss and eviction counts. The cache is
+// value-neutral besides (a hit and a miss read the same floats), so nothing
+// here can move a bit of an answer.
+//
+// Pruning is lazy -- a sweep when the entries held grow by a budget past
+// what the last sweep kept -- so a sweep is paid for by the entries that
+// triggered it. After a sweep the certain entries held weigh at most the
+// budget (the oldest held one survived, and every other is a later certain
+// insert); what one call holds at once is then under 2 x max_bytes + one
+// entry per thread, plus the shared-key entries a sweep could not yet drop.
+class FreshHold {
+  public:
+    using Fresh = std::vector<std::shared_ptr<const mw899::HeadMid>>;
+    FreshHold(size_t max_bytes, Fresh &fresh, std::vector<char> certain)
+        : max_(max_bytes), fresh_(fresh), certain_(std::move(certain)),
+          size_(fresh.size(), 0), tree_(fresh.size() + 1, 0), next_(max_bytes) {}
+
+    // Column c is built (its fresh entry, if a miss, in fresh[c]).
+    void built(std::ptrdiff_t c) {
+        if (!fresh_[c]) return;
+        std::lock_guard<std::mutex> lk(mu_);
+        const size_t b = fresh_[c]->bytes();
+        size_[c] = b;
+        held_ += b;
+        peak_ = std::max(peak_, held_);
+        if (b > max_) {  // `insert` skips it
+            drop(c, b);
+            return;
+        }
+        if (certain_[c]) {
+            for (size_t i = static_cast<size_t>(c) + 1; i < tree_.size(); i += i & (~i + 1)) tree_[i] += b;
+            total_ += b;
+        }
+        list_.push_back(c);
+        listed_ += b;
+        if (listed_ > next_) {
+            sweep();
+            next_ = listed_ + max_;
+        }
+    }
+    // Column c's entry bytes, held or dropped (0: no fresh entry).
+    size_t size(std::ptrdiff_t c) const { return size_[c]; }
+    size_t peak() const { return peak_; }
+    size_t dropped() const { return dropped_; }
+
+  private:
+    // Bytes of the certain entries built so far at columns <= c.
+    size_t upto(std::ptrdiff_t c) const {
+        size_t s = 0;
+        for (size_t i = static_cast<size_t>(c) + 1; i > 0; i -= i & (~i + 1)) s += tree_[i];
+        return s;
+    }
+    void drop(std::ptrdiff_t c, size_t b) {
+        fresh_[c].reset();
+        held_ -= b;
+        ++dropped_;
+    }
+    void sweep() {
+        size_t w = 0;
+        for (size_t r = 0; r < list_.size(); ++r) {
+            const std::ptrdiff_t c = list_[r];
+            const size_t b = fresh_[c]->bytes();
+            if (total_ - upto(c) + b > max_) {
+                drop(c, b);
+                listed_ -= b;
+            } else {
+                list_[w++] = c;
+            }
+        }
+        list_.resize(w);
+    }
+
+    size_t max_;
+    Fresh &fresh_;
+    std::vector<char> certain_;
+    std::vector<size_t> size_;  // each built entry's bytes, by column
+    std::vector<size_t> tree_;  // Fenwick: certain bytes built, by column
+    std::vector<std::ptrdiff_t> list_;  // entries held
+    size_t total_ = 0, listed_ = 0, held_ = 0, peak_ = 0, dropped_ = 0, next_;
+    std::mutex mu_;
+};
+}  // namespace
+
 void six_columns(double k_p, std::complex<double> k_m, const double *rho,
                  const std::ptrdiff_t *offsets, std::ptrdiff_t nc, const double *z,
                  const double *zp, std::ptrdiff_t n, double lam_mult, int p, double detour,
@@ -879,6 +1038,21 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
         }
     }
     const bool cached = cc != nullptr;
+    // Which misses are certain to be inserted (`FreshHold`): every miss whose
+    // key no other miss of this call shares.
+    std::unique_ptr<FreshHold> hold;
+    if (cc) {
+        std::unordered_map<ColumnCacheImpl::Key, int, ColumnCacheImpl::KeyHash> n_key;
+        std::vector<char> miss(nc, 0), certain(nc, 0);
+        for (std::ptrdiff_t c = 0; c < nc; ++c) {
+            if (offsets[c + 1] == offsets[c] || c_far[c] || c_hit[c]) continue;
+            miss[c] = 1;
+            ++n_key[ColumnCacheImpl::key(rho[c], c_ah[c], c_lt[c])];
+        }
+        for (std::ptrdiff_t c = 0; c < nc; ++c)
+            certain[c] = miss[c] && n_key[ColumnCacheImpl::key(rho[c], c_ah[c], c_lt[c])] == 1;
+        hold.reset(new FreshHold(cc->max_bytes(), c_new, std::move(certain)));
+    }
 
     {
         NI_CANCEL_SETUP(cancel_flag);
@@ -908,6 +1082,7 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
                                cached ? c_ah[c] : 0.0, cached ? c_lt[c] : 0.0,
                                cached ? c_hit[c].get() : nullptr,
                                cached ? &c_new[c] : nullptr, s);
+            if (hold) hold->built(c);
             // The grid route (momwire#1860 L1, `mw899::Grid`): never on a
             // far column, whose steepest-descent rule is cheap already.
             if (grid && !c_far[c] && mw899::grid_index(z, zp, lo, hi, g) &&
@@ -938,6 +1113,7 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
                                cached ? c_ah[c] : 0.0, cached ? c_lt[c] : 0.0,
                                cached ? c_hit[c].get() : nullptr,
                                cached ? &c_new[c] : nullptr, s);
+            if (hold) hold->built(c);
             // `dynamic`: members of one column do NOT cost the same. The
             // rule is converged for the column's smallest s, so a member
             // with a larger s underflows part of its own tail and skips it
@@ -982,6 +1158,10 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
             if (c_new[c])
                 cc->insert(ColumnCacheImpl::key(rho[c], c_ah[c], c_lt[c]),
                            std::move(c_new[c]));
+            else if (hold->size(c))
+                cc->insert(ColumnCacheImpl::key(rho[c], c_ah[c], c_lt[c]), nullptr,
+                           hold->size(c));
+        cc->note_call(hold->peak(), hold->dropped(), cc->clear_phantoms());
     }
 }
 

@@ -30,6 +30,13 @@ class ColumnCache {
     size_t entries() const;
     size_t bytes() const;
     size_t max_bytes() const;
+    // The most bytes of fresh (missed) head + mid entries one call held
+    // at once; how many it dropped before its inserts because they could not
+    // have survived them; and how many of those outlived the inserts, which
+    // the drop rule forbids (0, or a bug; removed either way). momwire#2235.
+    size_t fresh_peak() const;
+    size_t dropped() const;
+    size_t phantoms_left() const;
     struct Impl;
     std::unique_ptr<Impl> impl;
 };
