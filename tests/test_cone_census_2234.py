@@ -1,0 +1,214 @@
+"""momwire#2234: the cone census through its pair index, and one plan per
+two-radius crossing.
+
+The census (`_cone_census`) costs every fan seed on the (above group, below
+node) pairs whose slope is in the fan's window. It found them one group at a
+time (`_ConeLoop`), fans x groups numpy calls over every below node: ~46 s a
+call at 16 sloped radials, for no cone taken, and the two-radius crossing ran
+it twice on the same node pairs. `_ConeIndex` finds the same pairs from a
+sorted index, and `sheet_plan_shared` plans each distinct input once.
+
+Neither may change a plan. The gates here: the index against the loop on
+decks that take cones and on decks that decline every fan -- the plan to the
+bit, every fan the census costed (`_CONE_TRACE`) and every counter; the same
+check failing when the index's windows are narrowed; the C++ twin's census
+against Python's; and the two-radius fill planning once with the impedance
+unchanged to the bit.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from momwire import _accel
+from momwire import _near_interface as ni
+
+from test_cone_sheet_1595 import A, EPS_T, K_M, K_P, _vertical_over_slant
+
+pytestmark = pytest.mark.skipif(
+    not (ni._use_cone() and ni._use_column_accel()),
+    reason="the cone sheets need the C++ near-interface extension",
+)
+
+ACC = _accel.acc
+HAVE_CXX = ACC is not None and hasattr(ACC, "near_interface_eval_designed")
+
+
+@pytest.fixture(autouse=True)
+def _fresh_sheets(monkeypatch):
+    """Each test starts with no cached sheet, zero counters and no trace."""
+    monkeypatch.setattr(ni, "_SHEET_CACHE", type(ni._SHEET_CACHE)())
+    monkeypatch.setattr(ni, "_SHEET_STATS", dict.fromkeys(ni._SHEET_STATS, 0))
+    monkeypatch.setattr(ni, "_CONE_TRACE", None)
+
+
+# ----------------------------------------------------------------------
+# invented node pairs
+# ----------------------------------------------------------------------
+
+
+def _gauss(nseg, k=2):
+    gl = np.polynomial.legendre.leggauss(k)[0]
+    return np.concatenate([(j + 0.5 + 0.5 * gl) / nseg for j in range(nseg)])
+
+
+def _two_apexes():
+    """Two radial sets under one vertical, apex at the interface and 1" below
+    it: two fans, both taken."""
+    (above, b0), _ = _vertical_over_slant(n_rad=8)
+    (_above, b1), _ = _vertical_over_slant(n_rad=8, apex=-0.0254)
+    return [(above, np.concatenate([b0, b1]))]
+
+
+def _staggered(n_rad=8, step=0.7e-4, sets=3):
+    """Radials from the axis whose slopes come in `sets` steps `step` apart
+    (relative): within `_CONE_FAN_REL` of each other, so the second fan
+    seed's window holds the first's pairs as well as its own."""
+    t = _gauss(30, 4)
+    above = np.stack([0 * t, 0 * t, 5.0 * t], axis=1)
+    below = []
+    for r in range(n_rad):
+        th = 2.0 * np.pi * r / n_rad + 0.05 * r
+        ex, ey = round(5.0 * np.cos(th), 6), round(5.0 * np.sin(th), 6)
+        dz = -0.0508 * (1.0 + step * (r % sets))
+        below.append(np.stack([t * ex, t * ey, t * dz], axis=1))
+    return [(above, np.concatenate(below))]
+
+
+def _sloped_field(n=8, seed=2234):
+    """The issue's shape as one node pair: a vertical over N radials sloping
+    from 0.25 m at the hub to the soil at 6 m and on to 0.2 m deep at 12 m.
+    The below nodes are shuffled, as a fill's blocks list them out of wire
+    order: consecutive nodes on different radials name hundreds of fan seeds,
+    and the census declines every one."""
+    ta, ts, tv = _gauss(6), _gauss(10), _gauss(10)
+    above = [np.stack([0 * tv, 0 * tv, 0.25 + 9.75 * tv], axis=1)]
+    below = []
+    for i in range(n):
+        c, s = (
+            round(math.cos(2 * math.pi * i / n), 6),
+            round(math.sin(2 * math.pi * i / n), 6),
+        )
+        above.append(np.stack([6.0 * c * ta, 6.0 * s * ta, 0.25 * (1 - ta)], axis=1))
+        r = 6.0 + 6.0 * ts
+        below.append(np.stack([r * c, r * s, -0.2 * ts], axis=1))
+    below = np.concatenate(below)
+    below = below[np.random.default_rng(seed).permutation(below.shape[0])]
+    return [(np.concatenate(above), below)]
+
+
+def _axes():
+    """`test_the_census_declines_what_does_not_pay`'s four radials on the axes."""
+    t = _gauss(30, 4)
+    above = np.stack([0 * t, 0 * t, 5.0 * t], axis=1)
+    below = np.concatenate(
+        [
+            np.stack([t * ex, t * ey, -0.0625 * t], axis=1)
+            for ex, ey in ((4.0, 0.0), (0.0, 4.0), (-4.0, 0.0), (0.0, -4.0))
+        ]
+    )
+    return [(above, below)]
+
+
+DECKS = {
+    "slant16": lambda: [_vertical_over_slant(n_rad=16)[0]],
+    "slant8_apex": lambda: [_vertical_over_slant(n_rad=8, apex=-0.0254)[0]],
+    "slant16_4dp": lambda: [_vertical_over_slant(n_rad=16, decimals=4)[0]],
+    "two_apexes": _two_apexes,
+    "sloped_field": _sloped_field,
+    "axes": _axes,
+}
+
+
+def _plan(specs, index, monkeypatch):
+    """`sheet_plan` through the index or the loop: (plan, trace, counters)."""
+    monkeypatch.setattr(ni, "_CONE_INDEX", index)
+    monkeypatch.setattr(ni, "_CONE_TRACE", [])
+    monkeypatch.setattr(ni, "_SHEET_STATS", dict.fromkeys(ni._SHEET_STATS, 0))
+    plan = ni.sheet_plan(EPS_T, K_P, specs, A)
+    return plan, ni._CONE_TRACE, dict(ni._SHEET_STATS)
+
+
+def _bits(plan):
+    """Every field of a plan, as bytes and exact floats."""
+    arrays = [plan.planes, plan.heights, plan.depths, plan.lo, plan.hi]
+    return (
+        [None if v is None else (v.dtype.str, v.tobytes()) for v in arrays],
+        plan.fold,
+        [(*c[:4], c[4].dtype.str, c[4].tobytes(), c[5]) for c in plan.cones],
+    )
+
+
+def _same(got, ref):
+    return _bits(got[0]) == _bits(ref[0]) and got[1] == ref[1] and got[2] == ref[2]
+
+
+# ----------------------------------------------------------------------
+# the index against the loop
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("deck", sorted(DECKS))
+def test_the_index_is_the_loop(deck, monkeypatch):
+    """The plan to the bit, every fan costed with every quantity the trace
+    records, and every counter: the index finds the loop's pairs."""
+    specs = DECKS[deck]()
+    loop = _plan(specs, False, monkeypatch)
+    index = _plan(specs, True, monkeypatch)
+    assert _same(index, loop)
+    # The decks are what their names say: cones taken, or fans declined.
+    if deck in ("sloped_field", "axes"):
+        assert index[0].cones == () and index[1]
+        assert index[2]["cone_declined_rows"] > 0
+    else:
+        assert index[0].cones
+    if deck == "sloped_field":
+        assert len(index[1]) > 100
+
+
+def test_a_later_fan_holds_only_what_no_taken_fan_holds(monkeypatch):
+    """`_cone_take` gives a row to the first cone holding it, so the census
+    costs a later fan on what the taken fans left. The staggered radials name
+    two seeds whose windows overlap; with the fan bound lifted the first is
+    taken and the second holds nothing left (not costed). Index and loop
+    agree on both sides of that."""
+    specs = _staggered()
+    loop = _plan(specs, False, monkeypatch)
+    index = _plan(specs, True, monkeypatch)
+    assert _same(index, loop)
+    assert index[0].cones == () and len(index[1]) == 2
+    monkeypatch.setattr(ni, "_CONE_FAN_ERR", 1.0)
+    loop = _plan(specs, False, monkeypatch)
+    index = _plan(specs, True, monkeypatch)
+    assert _same(index, loop)
+    assert len(index[0].cones) == 1 and len(index[1]) == 1
+
+
+def test_a_narrowed_index_fails_the_same_check(monkeypatch):
+    """The check can fail: windows narrowed below the fan's own (a negative
+    slack) lose pairs the loop holds, and the plans differ."""
+    specs = DECKS["slant16"]()
+    loop = _plan(specs, False, monkeypatch)
+    monkeypatch.setattr(ni, "_CONE_INDEX_SLACK", -1e-3)
+    index = _plan(specs, True, monkeypatch)
+    assert loop[0].cones
+    assert not _same(index, loop)
+
+
+@pytest.mark.skipif(not HAVE_CXX, reason="needs the extension's TEST-ONLY hooks")
+@pytest.mark.parametrize("deck", ["two_apexes", "sloped_field"])
+def test_the_cxx_census_is_pythons(deck, monkeypatch):
+    """The C++ twin's census (its own index) takes Python's cones, edges,
+    corner, heights and coarse pair, on a deck taking two and on one
+    declining hundreds of fans."""
+    specs = DECKS[deck]()
+    plan = _plan(specs, True, monkeypatch)[0]
+    e = np.empty(0)
+    cx = ACC.near_interface_eval_designed(K_P, K_M, specs, A, e, e, e)
+    assert len(cx["cones"]) == len(plan.cones)
+    for (zf, blo, bhi, d, zs, p_fan), c in zip(plan.cones, cx["cones"], strict=True):
+        assert (zf, blo, bhi, d, p_fan) == (*c[:4], c[5])
+        assert np.array_equal(zs, np.asarray(c[4]))
