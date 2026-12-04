@@ -62,12 +62,21 @@ def main():
         s = cls(rotational_symmetry=(mode == "route"), **kw)
     t0 = time.perf_counter()
     z, _c = s.compute_impedance()
+    cold = time.perf_counter() - t0
+    cold_rep = s.fill_report(wires=False)["times"]
+    # A second solve of the same solver, warm: the first one pays the BLAS
+    # pool start, which at this size is most of the factor clock.
+    t0 = time.perf_counter()
+    z, _c = s.compute_impedance()
     wall = time.perf_counter() - t0
     rep = s.fill_report(wires=False)
+    for key in ("fill_s", "factor_s"):
+        rep["times"][key] -= cold_rep[key]
     out = {
         "family": family,
         "mode": mode,
         "segments": int(sum(sum(e) for e in npe)),
+        "cold_wall_s": round(cold, 3),
         "wall_s": round(wall, 3),
         "fill_s": round(rep["times"]["fill_s"], 3),
         "factor_s": round(rep["times"]["factor_s"], 3),
