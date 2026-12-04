@@ -391,6 +391,32 @@ class FillReport:
             if declined is None:
                 return None
             return refused_report(declined)["sector"]
+        group = getattr(smap, "group", None)
+        if group is not None:
+            # The mirror route (momwire#2238): per wire, the index of the
+            # group element carrying its orbit's representative onto it -- 0
+            # for the representatives, whose rows the fill computed -- and -1
+            # for a wire every element fixes.
+            fixed = set(int(w) for w in smap.axial)
+            stats = getattr(self, "rotational_symmetry_stats", None) or {}
+            return {
+                "n_sectors": int(smap.n_sectors),
+                "axial": len(smap.axial),
+                "blocks": list(ledger.sector_blocks),
+                "computed_pairs": (
+                    None
+                    if ledger.sector_rows is None
+                    else ledger.sector_rows * ledger.sector_segs
+                ),
+                "pairs": None if ledger.sector_segs is None else ledger.sector_segs**2,
+                "declined": None,
+                "wire_sector": [
+                    -1 if w in fixed else int(group.wire_elem[w])
+                    for w in range(len(group.wire_elem))
+                ],
+                "group": group.name,
+                "irreps": stats.get("blocks"),
+            }
         wire_sector = {}
         for s, wires in enumerate(smap.sectors):
             for w in wires:
