@@ -164,7 +164,7 @@ def agree(cls, deck, *, ground="free", feeds=None):
 
 
 def _family(cls):
-    return "bspline" if cls is BSplineSolver else "sinusoidal"
+    return "bs2" if cls is BSplineSolver else "sinusoidal"
 
 
 # ----------------------------------------------------------------------
