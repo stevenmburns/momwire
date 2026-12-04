@@ -1527,6 +1527,23 @@ py::dict bspline_kcl_nullspace_counts() {
     return d;
 }
 
+// TEST HOOK (momwire#2237 step 1b): the C++ crossing serve's two-radius
+// routes, per process (`_crossing_fill._ROUTES`' two_radius_main_shared /
+// two_radius_main_twice, plus the rows the shared main's restricted memo
+// held); `reset` zeroes them after reading.
+py::dict bspline_two_radius_routes(bool reset) {
+    const mw::bspline::TwoRadiusRoutes r = mw::bspline::two_radius_routes();
+    if (reset) mw::bspline::reset_two_radius_routes();
+    py::dict d;
+    d["two_radius_main_shared"] = r.main_shared;
+    d["two_radius_main_twice"] = r.main_twice;
+    d["rows_held"] = r.rows_held;
+    return d;
+}
+
+// TEST HOOK (momwire#2237 step 1b): `_SHARE_TWO_RADIUS_MAIN`'s twin for the
+// C++ crossing serve; returns the previous setting.
+bool bspline_share_two_radius_main(bool on) { return mw::bspline::set_share_two_radius_main(on); }
 
 // TEST HOOK (momwire#1517 step 3c): per bspline Sommerfeld preparation, the
 // raised pairs and their graded / base-order moments in C++.
@@ -1995,6 +2012,11 @@ void register_razor_solve(py::module_ &m) {
           "`features` requested: (info, X, Y, kcl route).");
     m.def("bspline_kcl_nullspace_counts", &bspline_kcl_nullspace_counts,
           "TEST HOOK (momwire#1898): the C++ solve's kcl_nullspace routes, per process.");
+    m.def("bspline_two_radius_routes", &bspline_two_radius_routes, py::arg("reset") = false,
+          "TEST HOOK (momwire#2237 step 1b): the C++ crossing serve's two-radius routes, per process.");
+    m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
+          "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
+          "returns the previous setting.");
     m.def("bspline_buried_stages", &bspline_buried_stages, py::arg("latin1"),
           py::arg("blas") = std::vector<uintptr_t>(), py::arg("cross") = false,
           py::arg("features") = std::vector<std::string>(),

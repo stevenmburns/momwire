@@ -345,6 +345,108 @@ inline std::vector<cd> real_matvec(const CSRT<cd> &M, const std::vector<cd> &v) 
     return out;
 }
 
+// `_LineZ`: the line's plane-side z, formed once (refusing at the first
+// node), for an end loop whose ends are on the `end_above` side.
+template <class P, class CX, class WT>
+std::vector<double> end_line_z(const CX &c, const AxisT<WT> &line, bool end_above) {
+    const size_t n = line.n_nodes();
+    std::vector<double> line_z(n);
+    for (size_t k = 0; k < n; k++)
+        line_z[k] = on_plane_side<P>(line.nodes[3 * k + 2] - c.gz, !end_above, "quadrature node");
+    return line_z;
+}
+
+// An end loop's batch size in ends: END_BATCH_PAIRS pairs.
+inline size_t end_batch_ends(size_t n_nodes) {
+    return std::max<size_t>(1, static_cast<size_t>(END_BATCH_PAIRS) / std::max<size_t>(1, n_nodes));
+}
+
+// The points ends [g0, g1) ask against the line, end-major (end e's node k
+// at (e - g0) * n + k): rho folded with the radius, z, z' and the end's
+// label. The ends' own z are refused in order before any point is formed.
+// `end_vectors_each` asks its memo exactly these, and so does
+// `end_loop_points`: one formation, so the two cannot disagree on a bit.
+template <class P, class CX, class WT>
+void end_batch_points(const CX &c, const BlockEval &be, double a_wire, const std::vector<EndT<WT>> &ends, size_t g0,
+                      size_t g1, const AxisT<WT> &line, bool end_above, const std::vector<double> &line_z,
+                      std::vector<double> &re, std::vector<double> &z, std::vector<double> &zp,
+                      std::vector<int64_t> &lab) {
+    const size_t n = line.n_nodes();
+    const size_t ne = g1 - g0;
+    std::vector<double> endz(ne);
+    for (size_t e = g0; e < g1; e++) endz[e - g0] = on_plane_side<P>(ends[e].pt[2] - c.gz, end_above, "end point");
+    re.resize(ne * n);
+    z.resize(ne * n);
+    zp.resize(ne * n);
+    lab.resize(ne * n);
+    const std::ptrdiff_t nep = static_cast<std::ptrdiff_t>(ne);
+    const int nt = team(be, ne * n);
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+#else
+    (void)nt;
+#endif
+    for (std::ptrdiff_t ep = 0; ep < nep; ep++) {
+        const size_t e = static_cast<size_t>(ep);
+        const EndT<WT> &E = ends[g0 + e];
+        for (size_t k = 0; k < n; k++) {
+            const double *q = &line.nodes[3 * k];
+            const size_t i = e * n + k;
+            const double rho = end_above ? std::hypot(E.pt[0] - q[0], E.pt[1] - q[1])
+                                         : std::hypot(q[0] - E.pt[0], q[1] - E.pt[1]);
+            re[i] = std::hypot(rho, a_wire);
+            z[i] = end_above ? endz[e] : line_z[k];
+            zp[i] = end_above ? line_z[k] : endz[e];
+            lab[i] = static_cast<int64_t>(e);
+        }
+    }
+}
+
+// Every point the loop `end_vectors_each(c, be, a_wire, ends, line,
+// end_above, ...)` asks its memo, batch after batch (repeats kept), appended
+// to (re, z, zp); throws where that loop would, before it evaluates anything.
+// No memo is read or written (momwire#2237 step 1b: the keys a shared main's
+// memo is restricted to, `memo_restricted`).
+template <class P, class CX, class WT>
+void end_loop_points(const CX &c, const BlockEval &be, double a_wire, const std::vector<EndT<WT>> &ends,
+                     const AxisT<WT> &line, bool end_above, std::vector<double> &re, std::vector<double> &z,
+                     std::vector<double> &zp) {
+    if (ends.empty()) return;
+    const std::vector<double> line_z = end_line_z<P>(c, line, end_above);
+    const size_t per = end_batch_ends(line.n_nodes());
+    std::vector<double> bre, bz, bzp;
+    std::vector<int64_t> lab;
+    for (size_t g0 = 0; g0 < ends.size(); g0 += per) {
+        const size_t g1 = std::min(ends.size(), g0 + per);
+        end_batch_points<P>(c, be, a_wire, ends, g0, g1, line, end_above, line_z, bre, bz, bzp, lab);
+        re.insert(re.end(), bre.begin(), bre.end());
+        z.insert(z.end(), bz.begin(), bz.end());
+        zp.insert(zp.end(), bzp.begin(), bzp.end());
+    }
+}
+
+// A fresh memo, `out`, holding exactly what `memo` holds among the n asked
+// points (re, z, zp) -- the same keys with the very values stored -- and
+// `memo`'s sheet plan; `memo` is not changed (`_crossing_fill._memo_restricted`,
+// momwire#2237). A caller that asks `out` only points among these gets the
+// hit / fresh decisions, and so the bits, `memo` would have given it: a memo
+// decides only which rows are fresh and what a hit returns, and the column
+// cache `out` starts without is value-neutral. Returns the rows held.
+inline size_t memo_restricted(const ni_eval::Memo &memo, const std::vector<double> &re, const std::vector<double> &z,
+                              const std::vector<double> &zp, ni_eval::Memo &out) {
+    size_t held = 0;
+    for (size_t i = 0; i < re.size(); i++) {
+        const double row[3] = {re[i], z[i], zp[i]};
+        const uint32_t at = memo.find(row);
+        if (at == ni_eval::TripleIndex::NONE || out.find(row) != ni_eval::TripleIndex::NONE) continue;
+        out.insert(row, memo.at(at));
+        held++;
+    }
+    out.plan = memo.plan;
+    out.have_plan = memo.have_plan;
+    return held;
+}
+
 // `fn(batch)` takes each batch of END_BATCH_PAIRS pairs in end order, so a
 // caller that folds the ends in order holds one batch's vectors, not every
 // end's (two basis-length complex rows each).
@@ -353,16 +455,13 @@ void end_vectors_each(const CX &c, BlockEval &be, double a_wire, const std::vect
                       const AxisT<WT> &line, bool end_above, const Fn &fn) {
     const size_t n = line.n_nodes();
     if (ends.empty()) return;
-    // `_LineZ`: the line's plane-side z, formed once (refusing at the first end).
-    std::vector<double> line_z(n);
-    for (size_t k = 0; k < n; k++)
-        line_z[k] = on_plane_side<P>(line.nodes[3 * k + 2] - c.gz, !end_above, "quadrature node");
+    const std::vector<double> line_z = end_line_z<P>(c, line, end_above);
     std::vector<double> w(n), w_tz(n);
     for (size_t k = 0; k < n; k++) {
         w[k] = line.w[k];
         w_tz[k] = line.w[k] * line.t[3 * k + 2];
     }
-    const size_t per = std::max<size_t>(1, static_cast<size_t>(END_BATCH_PAIRS) / std::max<size_t>(1, n));
+    const size_t per = end_batch_ends(n);
     std::vector<EndVecT<WT>> out;
     std::vector<double> re, z, zp;
     std::vector<int64_t> lab;
@@ -372,34 +471,9 @@ void end_vectors_each(const CX &c, BlockEval &be, double a_wire, const std::vect
         const size_t ne = g1 - g0;
         out.clear();
         out.resize(ne);
-        // The ends' own z, refused in order before any point is formed.
-        std::vector<double> endz(ne);
-        for (size_t e = g0; e < g1; e++) endz[e - g0] = on_plane_side<P>(ends[e].pt[2] - c.gz, end_above, "end point");
-        re.resize(ne * n);
-        z.resize(ne * n);
-        zp.resize(ne * n);
-        lab.resize(ne * n);
+        end_batch_points<P>(c, be, a_wire, ends, g0, g1, line, end_above, line_z, re, z, zp, lab);
         const std::ptrdiff_t nep = static_cast<std::ptrdiff_t>(ne);
         const int nt = team(be, ne * n);
-#if defined(_OPENMP)
-        #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
-#else
-        (void)nt;
-#endif
-        for (std::ptrdiff_t ep = 0; ep < nep; ep++) {
-            const size_t e = static_cast<size_t>(ep);
-            const EndT<WT> &E = ends[g0 + e];
-            for (size_t k = 0; k < n; k++) {
-                const double *q = &line.nodes[3 * k];
-                const size_t i = e * n + k;
-                const double rho = end_above ? std::hypot(E.pt[0] - q[0], E.pt[1] - q[1])
-                                             : std::hypot(q[0] - E.pt[0], q[1] - E.pt[1]);
-                re[i] = std::hypot(rho, a_wire);
-                z[i] = end_above ? endz[e] : line_z[k];
-                zp[i] = end_above ? line_z[k] : endz[e];
-                lab[i] = static_cast<int64_t>(e);
-            }
-        }
         table_index(be, re, z, zp, ne > 1 ? &lab : nullptr, te);
 #if defined(_OPENMP)
         #pragma omp parallel num_threads(nt) if (nt > 1)

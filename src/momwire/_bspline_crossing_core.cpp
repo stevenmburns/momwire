@@ -14,9 +14,11 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <limits>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <set>
 #include <stdexcept>
@@ -28,6 +30,14 @@ namespace mw {
 namespace bspline {
 
 namespace {
+
+// momwire#2237 step 1b (`_crossing_fill._ROUTES`' two_radius_main_shared /
+// two_radius_main_twice, and the rows the shared main's restricted memo
+// held): which way each two-radius pair took its above block's main
+// sandwich. `g_share_two_radius_main` false is TEST-ONLY: the two
+// evaluations, which the bit-identity gate compares against.
+std::atomic<int64_t> g_main_shared{0}, g_main_twice{0}, g_rows_held{0};
+std::atomic<bool> g_share_two_radius_main{true};
 
 namespace cx = mw::crossing;
 using cd = std::complex<double>;
@@ -515,6 +525,24 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
                 for (int64_t s : B.segof) r_node.push_back(r_of(s));
             }
         }
+        // One main sandwich for both blocks at one radius (momwire#2237 step
+        // 1b, `_crossing_fill._shared_main_keys`): with every below wire at
+        // `a_below` (`groups` empty) and `a_above == a_below`, the below
+        // block's `main_split` and the above block's are the same call -- the
+        // same axes, coarse axes, partition, sheet plan, each through a fresh
+        // memo -- so the above block takes the below one's main. What it
+        // cannot take is the below memo as is: that memo then serves the
+        // below block's own ends, and a memo's contents decide which rows are
+        // fresh, which decides bits. So the above block's source ends get
+        // `memo_restricted`: the below memo, as the main left it, restricted
+        // to the very points those ends ask (`end_loop_points`, the loop's
+        // own formation) -- the same hits with the same values, the same
+        // fresh rows, as the above block's own memo would have given. An end
+        // that refuses declines the share (the below block's ends raise that
+        // refusal first, in its own words, as before).
+        const bool share = groups.empty() && a_above == a_below && g_share_two_radius_main.load();
+        std::unique_ptr<cx::BlockEval> be_shared;
+        std::unique_ptr<cx::Held> main_shared;
         cx::Held t_below = !groups.empty() ? [&] {
             // `_below_block_per_radius`: the below rows' own ends (point
             // tests at the node and the hub) and the corner at `a_below` on
@@ -550,6 +578,23 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
             be.ev.n_threads = physical_threads();
             const cx::Axis Ac = axis_of(g, b, a_idx, gz, a_below), Bc = axis_of(g, b, b_idx, gz, a_below);
             cx::Held t = main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_below, np, rows, cols);
+            if (share) {
+                // the above block's source-end loop's points: `add_end_terms`'
+                // column loop (B's ends against A's line, below the plane)
+                std::vector<double> re, z, zp;
+                bool promised = true;
+                try {
+                    cx::end_loop_points<Raise>(xc, be, a_above, B.ends, A, false, re, z, zp);
+                } catch (const FrontNotPorted &) {
+                    promised = false;
+                }
+                if (promised) {
+                    be_shared.reset(new cx::BlockEval);
+                    be_shared->ev = be.ev;
+                    g_rows_held += static_cast<int64_t>(cx::memo_restricted(be.memo, re, z, zp, be_shared->memo));
+                    main_shared.reset(new cx::Held(t));
+                }
+            }
             const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1};
             cx::add_end_terms<Raise>(xc, be, a_below, A, B, true, t, corner);
             return t;
@@ -559,10 +604,17 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
             be.ev.k_p = bm.k_p;
             be.ev.k_m = bm.k_m;
             be.ev.n_threads = physical_threads();
-            const cx::Axis Ac = axis_of(g, b, a_idx, gz, a_above), Bc = axis_of(g, b, b_idx, gz, a_above);
-            cx::Held t = main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_above, np, rows, cols);
+            cx::Held t = main_shared ? std::move(*main_shared) : [&] {
+                g_main_twice++;
+                const cx::Axis Ac = axis_of(g, b, a_idx, gz, a_above), Bc = axis_of(g, b, b_idx, gz, a_above);
+                return main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_above, np, rows, cols);
+            }();
+            if (main_shared) g_main_shared++;
+            main_shared.reset();
             // the source ends at `a_above` (no corner, no test ends) ...
-            cx::add_end_terms<Raise>(xc, be, a_above, A, B, true, t, cx::NoCorner(), false, true);
+            cx::add_end_terms<Raise>(xc, be_shared ? *be_shared : be, a_above, A, B, true, t, cx::NoCorner(), false,
+                                     true);
+            be_shared.reset();
             // ... the test ends and the corner at `a_below`, a fresh memo
             cx::BlockEval be2;
             be2.ev.k_p = bm.k_p;
@@ -602,6 +654,16 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
     }
     self_completions(Z, n, 1, B, A, bm, a_wire, gz, omega, eps, np);
 }
+
+TwoRadiusRoutes two_radius_routes() { return {g_main_shared.load(), g_main_twice.load(), g_rows_held.load()}; }
+
+void reset_two_radius_routes() {
+    g_main_shared = 0;
+    g_main_twice = 0;
+    g_rows_held = 0;
+}
+
+bool set_share_two_radius_main(bool on) { return g_share_two_radius_main.exchange(on); }
 
 }  // namespace bspline
 }  // namespace mw
