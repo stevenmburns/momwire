@@ -18,7 +18,9 @@ unchanged to the bit.
 
 from __future__ import annotations
 
+import contextlib
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -212,3 +214,75 @@ def test_the_cxx_census_is_pythons(deck, monkeypatch):
     for (zf, blo, bhi, d, zs, p_fan), c in zip(plan.cones, cx["cones"], strict=True):
         assert (zf, blo, bhi, d, p_fan) == (*c[:4], c[5])
         assert np.array_equal(zs, np.asarray(c[4]))
+
+
+# ----------------------------------------------------------------------
+# one plan per two-radius crossing
+# ----------------------------------------------------------------------
+
+
+def _radial_field_deck(n=4):
+    """An invented vertical over N radials sloping from 0.25 m into the soil
+    (the issue's shape, coarse), nec5 dialect over Sommerfeld ground."""
+    lines = ["CM invented: vertical over sloped radials entering soil", "CE"]
+    lines.append("GW 1 10 0 0 0.25 0 0 10 0.02")
+    tag = 2
+    for i in range(n):
+        c, s = math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)
+        lines.append(f"GW {tag} 6 0 0 0.25 {6 * c:.6f} {6 * s:.6f} 0 0.001")
+        lines.append(
+            f"GW {tag + 1} 10 {6 * c:.6f} {6 * s:.6f} 0 {12 * c:.6f} {12 * s:.6f} -0.2 0.001"
+        )
+        tag += 2
+    lines += ["GE -1", "GN 2 0 0 0 13 0.005", "FR 0 1 0 0 7.1 0", "EX 0 1 1 0 1 0"]
+    return "\n".join([*lines, "XQ 0", "EN"]) + "\n"
+
+
+def test_the_two_radius_crossing_plans_once(monkeypatch):
+    """At one radius the two-radius crossing's above and below fills ask the
+    same plan: the census runs once, the second fill takes the first's plan
+    (`plans_shared`), both still count as planned, and the impedance is the
+    one planning twice gives, to the bit."""
+    from momwire.deck._nec5 import parse_nec5
+    from momwire.dropin.nec5._serve import serve
+
+    calls = {"plan": 0, "census": 0}
+    plan, census = ni.sheet_plan, ni._cone_census
+
+    def counted_plan(*args):
+        calls["plan"] += 1
+        return plan(*args)
+
+    def counted_census(*args):
+        calls["census"] += 1
+        return census(*args)
+
+    monkeypatch.setattr(ni, "sheet_plan", counted_plan)
+    monkeypatch.setattr(ni, "_cone_census", counted_census)
+    deck = _radial_field_deck()
+    got = {}
+    for shared in (True, False):
+        with pytest.MonkeyPatch.context() as m:
+            if not shared:
+                m.setattr(ni, "sheet_plan_shared", contextlib.nullcontext)
+            m.setattr(ni, "_SHEET_STATS", dict.fromkeys(ni._SHEET_STATS, 0))
+            calls.update(plan=0, census=0)
+            with warnings.catch_warnings():
+                # The deck's advisories (extended kernel, coarse crossing
+                # node) are not this test's subject.
+                warnings.simplefilter("ignore")
+                rd = serve(parse_nec5(deck), basis="bspline")
+            got[shared] = (
+                [repr(complex(s.impedance)) for s in rd.sources],
+                dict(calls),
+                dict(ni._SHEET_STATS),
+            )
+    (z1, c1, s1), (z2, c2, s2) = got[True], got[False]
+    assert z1 == z2
+    assert c1 == {"plan": 2, "census": 1}
+    assert c2 == {"plan": 2, "census": 2}
+    assert s1["plans_shared"] == 1 and s2["plans_shared"] == 0
+    assert s1["fills_planned"] == s2["fills_planned"] == 2
+    assert {k: v for k, v in s1.items() if k != "plans_shared"} == {
+        k: v for k, v in s2.items() if k != "plans_shared"
+    }

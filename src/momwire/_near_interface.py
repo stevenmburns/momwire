@@ -3239,6 +3239,10 @@ _SHEET_STATS = dict.fromkeys(
         "cone_declined_rows",
         "cone_sheets_built",
         "cone_nodes_built",
+        # momwire#2234: the fills whose plan was an earlier fill's of the same
+        # inputs (`sheet_plan_shared`), not planned again. They still count
+        # in `fills_planned` and the planning counters above.
+        "plans_shared",
     ),
     0,
 )
@@ -3324,6 +3328,19 @@ class SheetPlan:
 
     def __bool__(self):
         return bool(self.planes.size or self.heights.size or self.cones)
+
+    def for_another_fill(self):
+        """This plan for another fill of the same inputs (`sheet_plan_shared`):
+        the same sheets, its own copies of the arrays and an empty column
+        cache, as `sheet_plan` would have returned it."""
+        out = SheetPlan.__new__(SheetPlan)
+        for name in ("planes", "heights", "depths", "lo", "hi"):
+            v = getattr(self, name)
+            setattr(out, name, None if v is None else v.copy())
+        out.cones = tuple((*c[:4], c[4].copy(), c[5]) for c in self.cones)
+        out.fold = self.fold
+        out.column_cache = _new_column_cache()
+        return out
 
     def __repr__(self):
         return (
@@ -3660,9 +3677,75 @@ def sheet_plan(eps_t, k2, specs, wire_radius):
     wire, one height over rods whose every node is its own depth, is the
     case (its rod depths each carry too few rows to pay). Returns an empty
     plan when the sheets are off, so the fill runs the exact route and the
-    census is not paid."""
+    census is not paid.
+
+    Inside `sheet_plan_shared`, a fill whose inputs are an earlier fill's to
+    the bit takes that fill's plan (`SheetPlan.for_another_fill`) and adds
+    the counters its planning moved, instead of planning again."""
     if not (_use_sheet() and _use_column_route() and _use_column_accel()):
         return SheetPlan()
+    share = _PLAN_SHARE.get()
+    if share is None:
+        return _sheet_plan_made(eps_t, k2, specs, wire_radius)
+    specs = list(specs)
+    key = _sheet_plan_key(eps_t, k2, specs, wire_radius)
+    got = share.get(key)
+    if got is not None:
+        plan, moved = got
+        for k, v in moved.items():
+            _SHEET_STATS[k] += v
+        _SHEET_STATS["plans_shared"] += 1
+        return plan.for_another_fill()
+    before = dict(_SHEET_STATS)
+    plan = _sheet_plan_made(eps_t, k2, specs, wire_radius)
+    share[key] = (
+        plan,
+        {k: v - before[k] for k, v in _SHEET_STATS.items() if v != before[k]},
+    )
+    return plan
+
+
+# momwire#2234: a scope in which `sheet_plan` plans each distinct input once.
+# The two-radius crossing (`cross_complete_blocks_two_radius`) fills its above
+# and below blocks over the same axes, and at one radius over the same node
+# pairs: the census ran twice on the same bits (2 x 46 s at 16 sloped
+# radials). None outside a scope: every call plans.
+_PLAN_SHARE: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "momwire_sheet_plan_share", default=None
+)
+
+
+@contextlib.contextmanager
+def sheet_plan_shared():
+    """Run the body with `sheet_plan` sharing one plan between the fills of
+    the same inputs. The scope's plans are dropped on exit, so a module
+    switch flipped between two scopes is always seen."""
+    token = _PLAN_SHARE.set({})
+    try:
+        yield
+    finally:
+        _PLAN_SHARE.reset(token)
+
+
+def _sheet_plan_key(eps_t, k2, specs, wire_radius):
+    """Everything `sheet_plan` reads besides module state, as exact bits: a
+    different radius, wavenumber or node (-0.0 against 0.0 included) is a
+    different key, never a near match."""
+    parts = [
+        np.array([complex(eps_t)]).tobytes(),
+        np.array([float(k2), float(wire_radius)]).tobytes(),
+        bytes([bool(_HEIGHT_SHEET_RECAL.get())]),
+    ]
+    for above, below in specs:
+        for nodes in (above, below):
+            nodes = np.ascontiguousarray(nodes, dtype=float)
+            parts.append(np.array(nodes.shape, dtype=np.int64).tobytes())
+            parts.append(nodes.tobytes())
+    return b"".join(parts)
+
+
+def _sheet_plan_made(eps_t, k2, specs, wire_radius):
+    """`sheet_plan`'s plan, made."""
     k_p = float(k2)
     k_m = k_medium(complex(eps_t), k_p)
     a = float(wire_radius)
