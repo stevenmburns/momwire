@@ -200,6 +200,56 @@ def test_a_narrowed_index_fails_the_same_check(monkeypatch):
     assert not _same(index, loop)
 
 
+def _edge_holds(zf):
+    """Index and loop holding a window of ONE slope, a pair's own as the loop
+    computes it (`(z' - zf) / u`), for a sample of the sloped radials'
+    pairs: the case a window's edge decides."""
+    (above, below), _rows = _vertical_over_slant(n_rad=8, apex=-0.0254)
+    per, _cand = ni._cone_sides([(above, below)], [])
+    rho = np.hypot(np.hypot(below[:, 0] - 0.0, below[:, 1] - 0.0), A)
+    u = ni._cone_u(rho, A)
+    sl = (below[:, 2] - zf) / u
+    out = []
+    for w in sl[(rho > A) & (u > 0.0)][::37].tolist():
+        index = ni._ConeIndex(per, A, [(zf, w, w)]).hold(zf, w, w)
+        loop = ni._ConeLoop(per, A, None).hold(zf, w, w)
+        out.append((w, index, loop))
+    return out
+
+
+def _held_alike(index, loop):
+    if index is None or loop is None:
+        return index is loop
+    *got, rl, ul = index[1:]
+    *ref, rl_ref, ul_ref = loop[1:]
+    return (
+        all(np.array_equal(x, y) for x, y in zip(got, ref, strict=True))
+        and np.array_equal(np.sort(rl), np.sort(rl_ref))
+        and np.array_equal(np.sort(ul), np.sort(ul_ref))
+    )
+
+
+@pytest.mark.parametrize("zf", [0.0, -0.0254])
+def test_a_pair_on_its_window_edge_is_held(zf):
+    """A window of one slope holds the pair whose slope it is, through the
+    index as through the loop: the query's ends are inclusive and its slack
+    covers the key's rounding. At zf = 0 the key z' / u IS the slope, to the
+    bit, so the window's edge is the pair's key."""
+    held = _edge_holds(zf)
+    assert len(held) > 10
+    for _w, index, loop in held:
+        assert loop is not None
+        assert _held_alike(index, loop)
+
+
+def test_a_window_narrowed_by_an_ulp_loses_its_edge(monkeypatch):
+    """The edge check can fail: a slack of -1e-15 (a few ulp inward) drops
+    every one-slope window's own pair at zf = 0."""
+    monkeypatch.setattr(ni, "_CONE_INDEX_SLACK", -1e-15)
+    held = _edge_holds(0.0)
+    assert all(index is None and loop is not None for _w, index, loop in held)
+
+
 @pytest.mark.skipif(not HAVE_CXX, reason="needs the extension's TEST-ONLY hooks")
 @pytest.mark.parametrize("deck", ["two_apexes", "sloped_field"])
 def test_the_cxx_census_is_pythons(deck, monkeypatch):

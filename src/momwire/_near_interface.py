@@ -4888,27 +4888,37 @@ class _ConeIndex:
     pair the loop could hold (rho > a, u > 0, a group with heights): the pairs
     sorted by (u bin, z' / u). A fan's slope (z' - zf) / u is in [w_lo, w_hi]
     exactly when z' / u is in [w_lo + zf / u, w_hi + zf / u], which over a
-    bin's [u_min, u_max] lies in one range per bin; the pairs in those ranges
+    bin's [u_lo, u_hi) lies in one range per bin; the pairs in those ranges
     (`_CONE_INDEX_SLACK` wide of them) are a superset of the fan's, and the
     loop's own operations on them -- the same rho, u and slope, to the bit --
     cut it to the fan's. Every quantity `_cone_census` costs is then a min,
     max, count or distinct set over those pairs, so order-free: the loop's.
 
     Pairs no fan's window can reach (the windows' and apexes' extremes,
-    widened the same way) are not indexed."""
+    widened the same way) are not indexed. The index holds a pair as its
+    sorted key, its code (side, group, node) and a claim flag, 13 bytes,
+    built in two passes over `_CENSUS_CHUNK`-pair chunks (count, then fill),
+    so no per-chunk list is held: the peak is the sort's, ~35 bytes a pair,
+    measured 46 MB at 16 sloped radials (1.3 M pairs indexed) and 105 MB at
+    32 (3.1 M). The C++ twin holds 24 bytes a pair."""
+
+    # Bin b holds u in [(1/2 + j / 2B) 2^e, (1/2 + (j + 1) / 2B) 2^e) for
+    # b = (e + _E0) B + j, B = _CONE_INDEX_BINS: frexp's exponent from -1073
+    # (the least subnormal) to 1024, so b >= 0.
+    _E0 = 1074
 
     def __init__(self, per, a, windows):
         self.a = a
         zfs = [zf for zf, _wlo, _whi in windows]
-        z_lo, z_hi = min(zfs), max(zfs)
-        w_lo = min(wlo for _zf, wlo, _whi in windows)
-        w_hi = max(whi for _zf, _wlo, whi in windows)
-        z_abs = max(abs(z_lo), abs(z_hi))
-        gx, gy, bx, by, bz, lone, zs_n, zs_v = [], [], [], [], [], [], [], []
-        p_g, p_n, p_u, p_k = [], [], [], []
-        ng = nb = 0
+        self._reach = (
+            min(zfs),
+            max(zfs),
+            min(wlo for _zf, wlo, _whi in windows),
+            max(whi for _zf, _wlo, whi in windows),
+        )
+        gx, gy, bx, by, bz, lone, zs_n, zs_v, layout = ([] for _ in range(9))
+        ng = nb = base = 0
         for gxy, zs_g, below, lone_s in per:
-            _cancel.poll()
             nz = np.array([zs.size for zs in zs_g], dtype=np.int64)
             gx.append(gxy[:, 0])
             gy.append(gxy[:, 1])
@@ -4918,6 +4928,74 @@ class _ConeIndex:
             by.append(below[:, 1])
             bz.append(below[:, 2])
             lone.append(lone_s)
+            layout.append((base, ng, nb, below.shape[0]))
+            base += gxy.shape[0] * below.shape[0]
+            ng += gxy.shape[0]
+            nb += below.shape[0]
+        self.gx, self.gy = np.concatenate(gx), np.concatenate(gy)
+        self.bx, self.by = np.concatenate(bx), np.concatenate(by)
+        self.bz, self.lone = np.concatenate(bz), np.concatenate(lone)
+        self.zs_n = np.concatenate(zs_n)
+        self.zs_at = np.concatenate([[0], np.cumsum(self.zs_n)])
+        self.zs_v = np.concatenate([np.empty(0)] + zs_v)
+        self.base, self.g_at, self.n_at, self.n_b = (
+            np.array(v, dtype=np.int64) for v in zip(*layout, strict=True)
+        )
+        code_t = np.int32 if base < 2**31 else np.int64
+        nbin = (self._E0 + 1025) * _CONE_INDEX_BINS
+        # Pass 1: how many pairs, their keys' extremes, which bins.
+        n, k_min, k_max = 0, np.inf, -np.inf
+        used = np.zeros(nbin, dtype=bool)
+        for _code, key, b in self._pairs(per):
+            n += key.size
+            if key.size:
+                k_min, k_max = (
+                    min(k_min, float(key.min())),
+                    max(k_max, float(key.max())),
+                )
+                used[b] = True
+        self.n = n
+        if not n:
+            return
+        bins = np.flatnonzero(used)
+        e, j = np.divmod(bins, _CONE_INDEX_BINS)
+        e -= self._E0
+        self.u_lo = np.ldexp(0.5 + j / (2.0 * _CONE_INDEX_BINS), e)
+        self.u_hi = np.ldexp(0.5 + (j + 1) / (2.0 * _CONE_INDEX_BINS), e)
+        rank = np.cumsum(used) - 1
+        del used
+        # One sorted key over every bin: bin i's keys shifted to start at
+        # i * span. Rounding is monotone, so a key inside a query range maps
+        # inside the range mapped the same way; bins never overlap (span is
+        # twice the keys' spread, plus one).
+        self.k_min, self.k_max = k_min, k_max
+        self.span = 2.0 * (k_max - k_min) + 1.0
+        # Pass 2: the same pairs, written in place.
+        self.comb = np.empty(n)
+        self.code = np.empty(n, dtype=code_t)
+        at = 0
+        for code, key, b in self._pairs(per):
+            m = key.size
+            np.multiply(rank[b], self.span, out=self.comb[at : at + m])
+            self.comb[at : at + m] += key - k_min
+            self.code[at : at + m] = code
+            at += m
+        order = np.argsort(self.comb)
+        self.comb = self.comb[order]
+        self.code = self.code[order]
+        del order
+        self.claimed = np.zeros(n, dtype=bool)
+
+    def _pairs(self, per):
+        """Per chunk: the codes, keys z' / u and bins of the pairs indexed."""
+        a = self.a
+        z_lo, z_hi, w_lo, w_hi = self._reach
+        z_abs = max(abs(z_lo), abs(z_hi))
+        for base, n_b, (gxy, zs_g, below, _l) in zip(
+            self.base, self.n_b, per, strict=True
+        ):
+            _cancel.poll()
+            has = np.array([zs.size > 0 for zs in zs_g])
             step = max(1, _CENSUS_CHUNK // below.shape[0])
             for g0 in range(0, gxy.shape[0], step):
                 g = gxy[g0 : g0 + step]
@@ -4928,64 +5006,25 @@ class _ConeIndex:
                     a,
                 )
                 u = _cone_u(rho, a)
-                m = (rho > a) & (u > 0.0) & (nz[g0 : g0 + step] > 0)[:, None]
+                m = (rho > a) & (u > 0.0) & has[g0 : g0 + step][:, None]
                 with np.errstate(divide="ignore", invalid="ignore"):
                     key = below[:, 2] / u
                     s = _CONE_INDEX_SLACK * (abs(w_lo) + abs(w_hi) + 2.0 * z_abs / u)
                     m &= (key - z_lo / u >= w_lo - s) & (key - z_hi / u <= w_hi + s)
-                gi, nj = np.nonzero(m)
-                p_g.append((gi + ng + g0).astype(np.int32))
-                p_n.append((nj + nb).astype(np.int32))
-                p_u.append(u[m])
-                p_k.append(key[m])
-            ng += gxy.shape[0]
-            nb += below.shape[0]
-        self.gx, self.gy = np.concatenate(gx), np.concatenate(gy)
-        self.bx, self.by, self.bz = (
-            np.concatenate(bx),
-            np.concatenate(by),
-            np.concatenate(bz),
-        )
-        self.lone = np.concatenate(lone)
-        self.zs_n = np.concatenate(zs_n)
-        self.zs_at = np.concatenate([[0], np.cumsum(self.zs_n)])
-        self.zs_v = np.concatenate([np.empty(0)] + zs_v)
-        pu = np.concatenate([np.empty(0)] + p_u)
-        key = np.concatenate([np.empty(0)] + p_k)
-        self.n = key.size
-        if not self.n:
-            return
-        # The u bin: frexp's exponent and _CONE_INDEX_BINS steps of its
-        # mantissa, so a bin's u_max / u_min < 1 + 1 / 32.
-        mant, ex = np.frexp(pu)
-        b = ex.astype(np.int64) * _CONE_INDEX_BINS + np.floor(
-            (mant - 0.5) * (2 * _CONE_INDEX_BINS)
-        ).astype(np.int64)
-        order = np.lexsort((key, b))
-        b, key, pu = b[order], key[order], pu[order]
-        self.g = np.concatenate(p_g)[order]
-        self.q = np.concatenate(p_n)[order]
-        del order
-        first = np.flatnonzero(np.concatenate([[True], b[1:] != b[:-1]]))
-        self.u_min = np.minimum.reduceat(pu, first)
-        self.u_max = np.maximum.reduceat(pu, first)
-        # One sorted key over every bin: bin i's keys shifted to start at
-        # i * span. Rounding is monotone, so a key inside a query range maps
-        # inside the range mapped the same way; bins never overlap (span is
-        # twice the keys' spread, plus one).
-        self.k_min, self.k_max = float(key.min()), float(key.max())
-        self.span = 2.0 * (self.k_max - self.k_min) + 1.0
-        self.comb = np.repeat(
-            np.arange(first.size), np.diff(np.append(first, b.size))
-        ) * self.span + (key - self.k_min)
-        self.claimed = np.zeros(self.n, dtype=bool)
+                flat = np.flatnonzero(m)
+                u = u.ravel()[flat]
+                mant, ex = np.frexp(u)
+                b = (ex.astype(np.int64) + self._E0) * _CONE_INDEX_BINS + np.floor(
+                    (mant - 0.5) * (2 * _CONE_INDEX_BINS)
+                ).astype(np.int64)
+                yield base + g0 * int(n_b) + flat, key.ravel()[flat], b
 
     def hold(self, zf, wlo, whi):
         """`_ConeLoop.hold`, the handle the pairs it holds."""
         if not self.n:
             return None
         a = self.a
-        t1, t2 = zf / self.u_min, zf / self.u_max
+        t1, t2 = zf / self.u_lo, zf / self.u_hi
         s = _CONE_INDEX_SLACK * (abs(wlo) + abs(whi) + 2.0 * np.abs(t1))
         lo = np.maximum(wlo + np.minimum(t1, t2) - s, self.k_min) - self.k_min
         hi = np.minimum(whi + np.maximum(t1, t2) + s, self.k_max) - self.k_min
@@ -5000,7 +5039,11 @@ class _ConeIndex:
             return None
         idx = np.repeat(i0 - (np.cumsum(cnt) - cnt), cnt) + np.arange(tot)
         idx = idx[~self.claimed[idx]]
-        g, q = self.g[idx], self.q[idx]
+        code = self.code[idx].astype(np.int64)
+        side = np.searchsorted(self.base, code, side="right") - 1
+        g, q = np.divmod(code - self.base[side], self.n_b[side])
+        g += self.g_at[side]
+        q += self.n_at[side]
         # `_ConeLoop`'s operations, pair by pair.
         rho = np.hypot(np.hypot(self.bx[q] - self.gx[g], self.by[q] - self.gy[g]), a)
         u = _cone_u(rho, a)
@@ -5040,6 +5083,29 @@ class _ConeIndex:
         self.claimed[idx] = True
 
 
+def _cone_sides(sides, planes):
+    """Per side with two below nodes or more on no plane in `planes`: (above
+    groups' (x, y), per group its heights >= 0, those below nodes, each
+    node's lone flag -- its (x, y) holds no other depth), and the fan
+    candidates every side names (`_cone_candidates`)."""
+    planes = np.asarray(planes, dtype=float)
+    per, cand = [], []
+    for pa, pb in sides:
+        below = pb[pb[:, 2] < 0.0]
+        if planes.size:
+            below = below[~np.isin(below[:, 2], planes)]
+        if below.shape[0] < 2:
+            continue
+        gxy, zg, _glo, _ghi = _grouped(pa, 2)
+        bxy, binv = _xy_groups(below[:, 0], below[:, 1])
+        _zv, zinv = np.unique(below[:, 2] + 0.0, return_inverse=True)
+        pairs = np.unique(np.stack([binv, np.asarray(zinv).ravel()], axis=1), axis=0)
+        lone = (np.bincount(pairs[:, 0], minlength=bxy.shape[0]) == 1)[binv]
+        per.append((gxy, [zs[zs >= 0.0] for zs in zg], below, lone))
+        cand += _cone_candidates(gxy, below)
+    return per, cand
+
+
 def _cone_census(sides, k_p, k_m, a, planes):
     """The cone sheets a fill takes (momwire#1595 option A): each
     (zf, beta_lo, beta_hi, d, heights, p_fan), in fan order.
@@ -5065,21 +5131,7 @@ def _cone_census(sides, k_p, k_m, a, planes):
     exceeds `_CONE_FAN_ERR` is declined whatever it would save."""
     if not _use_cone():
         return []
-    planes = np.asarray(planes, dtype=float)
-    per, cand = [], []
-    for pa, pb in sides:
-        below = pb[pb[:, 2] < 0.0]
-        if planes.size:
-            below = below[~np.isin(below[:, 2], planes)]
-        if below.shape[0] < 2:
-            continue
-        gxy, zg, _glo, _ghi = _grouped(pa, 2)
-        bxy, binv = _xy_groups(below[:, 0], below[:, 1])
-        _zv, zinv = np.unique(below[:, 2] + 0.0, return_inverse=True)
-        pairs = np.unique(np.stack([binv, np.asarray(zinv).ravel()], axis=1), axis=0)
-        lone = (np.bincount(pairs[:, 0], minlength=bxy.shape[0]) == 1)[binv]
-        per.append((gxy, [zs[zs >= 0.0] for zs in zg], below, lone))
-        cand += _cone_candidates(gxy, below)
+    per, cand = _cone_sides(sides, planes)
     if not cand:
         return []
     fans = [
