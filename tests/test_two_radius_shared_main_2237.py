@@ -3,7 +3,7 @@ once at one radius.
 
 At `a_above == a_below`, with every below wire at that radius, the pair's
 below block (`cross_complete_block_split(ctx_below)`) and its above block's
-`_main_split(ctx_above)` were the same evaluation, ~45 % of the buried fill at
+`_main_split(ctx_above)` were the same evaluation, ~40 % of the buried fill at
 16 and 32 sloped radials. The above block now takes the below block's main and
 the below memo restricted to its source ends' keys (`_shared_main_keys`).
 
