@@ -74,7 +74,7 @@ MIRRORS = "off"
 # and buried fills are certified on this route.
 MIRROR_GROUNDS = ("free", "pec")
 
-# Solves taken through this route, by family ("bspline", "sinusoidal"), so a
+# Solves taken through this route, by basis ("bs2", "sinusoidal"), so a
 # gate can prove the mirror route ran rather than the harmonic or dense one.
 RUNS: Counter = Counter()
 
@@ -894,7 +894,7 @@ def bs2_compute_impedance(solver):
     del Z
     solver._checkpoint()
     x = solve(adapted, act, Zr, v[:, None], kcl_con, stats, solver)[:, 0]
-    RUNS["bspline"] += 1
+    RUNS["bs2"] += 1
     return solver._per_feed_z(x, port_vectors, all_voltages), x
 
 
@@ -924,7 +924,7 @@ def bs2_compute_port_solution(solver):
     del Z
     solver._checkpoint()
     X = solve(adapted, act, Zr, B, kcl_con, stats, solver)
-    RUNS["bspline"] += 1
+    RUNS["bs2"] += 1
     Y = _lapack.matmul(B.T, X)
     pieces = (geom, supp_seg, polys, wire_knots, wire_basis_global, n)
     return Y, X, pieces
