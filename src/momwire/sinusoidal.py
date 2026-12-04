@@ -58,6 +58,7 @@ from . import (
     _ground_refl,
     _ground_spec,
     _medium_spec,
+    _mirror_symmetry,
     _near_interface,
     _nec2_end_cap,
     _nec2_far_approx,
@@ -1881,6 +1882,8 @@ class SinusoidalSolver(
         of sector 0's rows and the axial rows against every source, one
         (m + p) harmonic-0 solve, the coefficients in the dense ordering."""
         RS = _rotational_symmetry
+        if self._rotational_map.group is not None:
+            return _mirror_symmetry.sin_compute_impedance(self)
         geom = self._build_geometry()
         sectors, axial, rows, row_of, D = self._rotational_segments(geom)
         v, voltages = self._feed_drive_vector(geom)
@@ -1909,6 +1912,16 @@ class SinusoidalSolver(
         need (`harmonic_blocks` / `solve_ports`, with no constraint rows —
         this basis carries its junction conditions in its coefficients)."""
         RS = _rotational_symmetry
+        if self._rotational_map.group is not None:
+            Y, alphas, geom, seg_view, k_solve = (
+                _mirror_symmetry.sin_compute_port_solution(self)
+            )
+            return PortSolution(
+                y=Y,
+                coeffs=alphas,
+                port_currents=Y,
+                basis=_SegmentBasis(geom=geom, seg_view=seg_view, k=k_solve),
+            )
         geom = self._build_geometry()
         sectors, axial, rows, row_of, D = self._rotational_segments(geom)
         n_segs = int(geom["n_segs"])

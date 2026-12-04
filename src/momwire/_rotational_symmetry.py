@@ -245,6 +245,10 @@ class SectorMap(NamedTuple):
     # Per solver wire, the deck's tags (momwire#2111), or None: how the
     # advisory names `mismatch`'s wire.
     wire_labels: tuple | None = None
+    # The deck's mirror group (`_mirror_symmetry.MirrorGroup`, momwire#2238),
+    # or None for the harmonic route. With it, `sectors` is empty, `axial` is
+    # the wires every element fixes, and `n_sectors` is the group's order.
+    group: object | None = None
 
 
 def _refuse(sentence):
@@ -803,10 +807,14 @@ def _sector_map_key(inputs, tol_rel, held=None):
     (momwire#1943: pickling the whip's coordinates was most of the 8 ms a
     construction paid to recognise its own structure); the cache entry
     keeps them alive, so no other array can take those ids while it lives."""
+    from . import _mirror_symmetry as _mirror
+
     fields = tuple(getattr(inputs, name) for name in type(inputs).__slots__)
     if held is not None:
         # `wires_polylines` is the first slot.
         fields = (("frozen", tuple(map(id, held))),) + fields[1:]
+    # The route switches decide which reading a deck gets (momwire#2238).
+    fields = fields + (("mirrors", _mirror.MIRRORS, _mirror.MIRROR_GROUNDS),)
     h = hashlib.blake2b(digest_size=20)
     h.update(
         pickle.dumps(
@@ -850,7 +858,65 @@ def sector_map(solver, tol_rel=TOL_REL) -> SectorMap:
 
 
 def _sector_map(solver, tol_rel) -> SectorMap:
-    """`sector_map`'s reading, of a `_SectorInputs` (named `solver` because
+    """`sector_map`'s reading, of a `_SectorInputs`: the rotation reading
+    (`_rotation_map`), or the mirror group's (`_mirror_symmetry.read`,
+    momwire#2238).
+
+    `_mirror_symmetry.MIRRORS` decides. "off" (the default): the rotation
+    reading alone, as before. "prefer": a deck with a mirror group goes
+    through it first. "fallback" (and "prefer"): the mirror reading is
+    tried when the rotation reading cannot partition the deck's wires at
+    all; a deck whose wires ARE N sectors but which fails a later condition
+    (a lone off-axis port, a mismatched mesh) keeps the rotation reading's
+    refusal, and so does a deck the mirror reading finds no group in, word
+    for word."""
+    from . import _mirror_symmetry as _mirror
+
+    if _mirror.MIRRORS == "off":
+        return _rotation_map(solver, tol_rel)
+    if _mirror.MIRRORS == "prefer":
+        try:
+            found = _mirror.read(solver, tol_rel)
+        except RotationalSymmetryRefused:
+            found = None
+        if found is not None:
+            return found
+    try:
+        return _rotation_map(solver, tol_rel)
+    except RotationalSymmetryRefused as exc:
+        refused = exc
+    if _rotation_partitions(solver, tol_rel):
+        raise refused
+    found = _mirror.read(solver, tol_rel)
+    if found is None:
+        raise refused
+    return found
+
+
+def _rotation_partitions(solver, tol_rel):
+    """Whether the rotation reading finds the deck's wires to be an axial
+    group plus N >= 2 sectors at `tol_rel` (conditions 1 and 2 only)."""
+    polylines = [np.asarray(p, dtype=float) for p in solver.wires_polylines]
+    extent = max(float(np.max(np.abs(p))) for p in polylines)
+    tol = tol_rel * extent
+    every = set(range(len(polylines)))
+    try:
+        seeds = _vertical_seeds(polylines, tol)
+    except RotationalSymmetryRefused:
+        return False
+    one = _one_line(seeds, tol)
+    if one is None:
+        return any(
+            _try_partition(polylines, sorted(every - set(axial)), axis, tol) is not None
+            for axis, axial in _lines(polylines, seeds, tol)
+        )
+    axis, on_axis = one
+    off = sorted(every - set(on_axis))
+    return len(off) >= 2 and _try_partition(polylines, off, axis, tol) is not None
+
+
+def _rotation_map(solver, tol_rel) -> SectorMap:
+    """The rotation reading, of a `_SectorInputs` (named `solver` because
     the condition helpers read the same fields off it).
 
     Read at `EXACT_REL` first: a deck that passes there is solved as given,
@@ -2137,6 +2203,10 @@ def compute_impedance(solver):
     the dense ordering — so `element_currents` and the far readout need no
     new code, and the caller cannot tell which route produced the vector.
     """
+    if solver._rotational_map.group is not None:
+        from . import _mirror_symmetry
+
+        return _mirror_symmetry.bs2_compute_impedance(solver)
     geom = solver._build_geometry()
     supp_seg, polys, kcl_A, wire_knots, wire_basis_global = (
         solver._build_basis_polynomials(geom)
@@ -2226,6 +2296,10 @@ def compute_port_solution(solver):
     held the port set to the rotation, and `solve_ports` takes each column
     through the harmonics it needs.
     """
+    if solver._rotational_map.group is not None:
+        from . import _mirror_symmetry
+
+        return _mirror_symmetry.bs2_compute_port_solution(solver)
     geom = solver._build_geometry()
     supp_seg, polys, kcl_A, wire_knots, wire_basis_global = (
         solver._build_basis_polynomials(geom)

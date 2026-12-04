@@ -149,7 +149,11 @@ def record_fill(solver, ledger) -> None:
     sector = None if sector_of is None else sector_of(ledger)
     if sector is not None:
         if sector["declined"] is None:
-            detail = f"{sector['n_sectors']} sectors"
+            detail = (
+                f"{sector['group']} group"
+                if sector.get("group")
+                else f"{sector['n_sectors']} sectors"
+            )
             # A deck read at the looser bar is solved as its symmetric
             # idealisation (`_rotational_symmetry._idealised`); the note says
             # by how much the deck was moved, since EZNEC shows no advisory.
