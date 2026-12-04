@@ -8275,7 +8275,7 @@ def cross_complete_blocks_two_radius(
 
     At one radius, with every below wire at it, the above block takes the
     below block's main sandwich outright (momwire#2237, `_shared_main_keys`):
-    the two were the same evaluation, ~45 % of the fill at 16 and 32 sloped
+    the two were the same evaluation, ~40 % of the fill at 16 and 32 sloped
     radials. Its plan is still the below fill's, for another fill, and its
     memo the below one's restricted to what its source ends ask. Bit-identical
     to the two evaluations.
