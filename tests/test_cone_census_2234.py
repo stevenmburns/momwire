@@ -293,9 +293,15 @@ def test_the_two_radius_crossing_plans_once(monkeypatch):
     same plan: the census runs once, the second fill takes the first's plan
     (`plans_shared`), both still count as planned, and the impedance is the
     one planning twice gives, to the bit."""
+    from momwire import _crossing_fill
     from momwire.deck._nec5 import parse_nec5
     from momwire.dropin.nec5._serve import serve
 
+    # Two fills to share a plan between: since momwire#2237 the one-radius
+    # pair evaluates its main sandwich once, so one fill plans
+    # (tests/test_two_radius_shared_main_2237.py). Off, the pair is the two
+    # fills this plan sharing serves -- as it still is at two radii.
+    monkeypatch.setattr(_crossing_fill, "_SHARE_TWO_RADIUS_MAIN", False)
     calls = {"plan": 0, "census": 0}
     plan, census = ni.sheet_plan, ni._cone_census
 

@@ -2022,6 +2022,10 @@ _ROUTES = dict.fromkeys(
         "point_tile_rows",
         "point_tile_pool_max_rows",
         "point_pin_rows",
+        # momwire#2237: two-radius pairs whose above block took the below
+        # block's main sandwich, and those that evaluated it again.
+        "two_radius_main_shared",
+        "two_radius_main_twice",
     ),
     0,
 )
@@ -5420,6 +5424,19 @@ def _end_loop_keys(ctx, A, B, gz, *, row_ends=True, col_ends=True):
     None when an end refuses (`_on_plane_side`): the loop itself raises that
     refusal at its first end, in its own words and never earlier, so this
     only declines to promise and `_main_split` retains every row."""
+    rows = _end_loop_rows(ctx, A, B, gz, row_ends=row_ends, col_ends=col_ends)
+    if rows is None:
+        return None
+    if not rows.shape[0]:
+        return _near_interface.TripleMemo()
+    return _near_interface.TripleMemo.key_set(rows)
+
+
+def _end_loop_rows(ctx, A, B, gz, *, row_ends=True, col_ends=True):
+    """`_end_loop_keys`' rows, as the distinct (m, 3) float array in
+    first-appearance order (an empty one when no loop runs), or None when an
+    end refuses. The two-radius pair's shared main (momwire#2237) restricts a
+    memo to them (`_memo_restricted`)."""
     a_wire = float(ctx.a_wire)
     parts = []
     loops = (
@@ -5443,10 +5460,26 @@ def _end_loop_keys(ctx, A, B, gz, *, row_ends=True, col_ends=True):
     except ValueError:
         return None
     if not parts:
-        return _near_interface.TripleMemo()
+        return np.empty((0, 3), dtype=float)
     rows = np.concatenate(parts)
     rows, _inv = _near_interface._unique_rows(rows[:, 0], rows[:, 1], rows[:, 2])
-    return _near_interface.TripleMemo.key_set(rows)
+    return rows
+
+
+def _memo_restricted(memo, rows):
+    """A fresh `ProductMemo` holding exactly what `memo` holds among the
+    distinct (m, 3) `rows` — the same keys with the very floats stored — and
+    nothing else (momwire#2237). `memo` is not changed, its `stats` included:
+    the copy is not work the fill asked for. A caller that will only ever ask
+    the copy for keys among `rows` gets the hit / fresh decisions, and so the
+    bits, it would have got from `memo` (`TripleMemo`: a memo decides only
+    which rows are fresh and what a hit returns)."""
+    stats = dict(memo.stats)
+    hit, block = memo.lookup(rows)
+    memo.stats.update(stats)
+    out = _near_interface.ProductMemo()
+    out.insert(rows[hit], block[hit])
+    return out
 
 
 def _ends_and_corner(
@@ -7924,7 +7957,17 @@ def _fold_pair(Z, sup, t_ab, t_ba_t):
 
 @_cancelable
 def cross_complete_block_split(
-    ctx, a_idx, b_idx, A, B, *, corner=True, rows=None, into=None, support=None
+    ctx,
+    a_idx,
+    b_idx,
+    A,
+    B,
+    *,
+    corner=True,
+    rows=None,
+    into=None,
+    support=None,
+    main_tap=None,
 ):
     """`cross_complete_block` through the #688 admissibility split.
 
@@ -7959,9 +8002,16 @@ def cross_complete_block_split(
 
     `support` (a `_Support`) answers that sub-block alone, as
     `cross_complete_block`'s does: the two-radius pair's below block, which
-    its caller folds beside a block of its own."""
+    its caller folds beside a block of its own.
+
+    `main_tap(main, memo)` (momwire#2237) is called once, after the main
+    sandwich and before the ends and the corner touch `main` or `memo`: the
+    two-radius pair takes its above block's main and memo from there at one
+    radius. It must not change either; the split route only."""
     if sum(x is not None for x in (rows, into, support)) > 1:
         raise ValueError("rows=, into= and support= are three answers; ask for one")
+    if main_tap is not None and _WHOLE_AXIS_NO_ACA:
+        raise ValueError("main_tap= reads the split route's main sandwich")
     if _WHOLE_AXIS_NO_ACA:
         t = cross_complete_block(ctx, A, B, corner=corner)
         # The whole-axis switch answers in the restricted shape too, by slicing:
@@ -7994,6 +8044,8 @@ def cross_complete_block_split(
         later=lambda: _end_loop_keys(ctx, A, B, gz),
         support=sup,
     )
+    if main_tap is not None:
+        main_tap(main, memo)
     if rows is None:
         _ends_and_corner(
             ctx,
@@ -8220,11 +8272,60 @@ def cross_complete_blocks_two_radius(
     one radius (`a_above == a_below`) their direct batches are the same node
     pairs, and the second fill takes the first's plan instead of running the
     census again. At two radii the keys differ and each plans.
+
+    At one radius, with every below wire at it, the above block takes the
+    below block's main sandwich outright (momwire#2237, `_shared_main_keys`):
+    the two were the same evaluation, ~45 % of the fill at 16 and 32 sloped
+    radials. Its plan is still the below fill's, for another fill, and its
+    memo the below one's restricted to what its source ends ask. Bit-identical
+    to the two evaluations.
     """
     with _near_interface.sheet_plan_shared():
         return _two_radius_pair(
             ctx, a_idx, b_idx, A, B, rows=rows, below_half=below_half, into=into
         )
+
+
+# momwire#2237: at one radius (`a_above == a_below`, every below wire at it)
+# the two-radius pair's above block takes the below block's main sandwich
+# instead of evaluating the same one again (`_shared_main_keys`). TEST-ONLY
+# to set False: the two evaluations, which the bit-identity gate compares
+# against.
+_SHARE_TWO_RADIUS_MAIN = True
+
+
+def _shared_main_keys(ctx, ctx_above, A, B, groups):
+    """The rows the above block's memo is asked after its main sandwich, when
+    the two-radius pair can share one main sandwich between its blocks
+    (momwire#2237), else None.
+
+    At one radius, with every below wire at it (`groups` None), the below
+    block (`cross_complete_block_split(ctx_below)`) and the above block's
+    `_main_split(ctx_above)` are the same call: the same axes, the same
+    `a_wire` (so the same partition, coarse axes, dense-or-ACA choices and
+    sheet plan), the same ε̃, k₂ and plane, each with a fresh memo. They
+    return the same bits (measured: one sha1 for both blocks at 16 and 32
+    radials). What differs is AFTER: each memo then serves its own ends, and
+    a memo's contents decide which rows are fresh, which decides bits.
+
+    The below memo after the main holds every row of the earlier direct
+    groups and of any ACA sample, and of the last group the rows its `later`
+    promise names (`_end_loop_keys(ctx_below, A, B, gz)`, both loops). The
+    above memo held the same, but with the last group cut to ITS promise, the
+    source-end loop alone (`row_ends=False`) -- a subset of the below's, at
+    one radius. Its only later reader asks keys inside that promise. So the
+    below memo restricted to those keys (`_memo_restricted`) answers every
+    question the above memo was asked exactly as it would have: the same
+    hits with the same floats, the same fresh rows.
+
+    None (two evaluations, today's path) at two radii, with per-radius below
+    groups, under the whole-axis switch, when the switch above is off, or
+    when the promise cannot be made (an end refuses: `_end_loop_rows`)."""
+    if not _SHARE_TWO_RADIUS_MAIN or _WHOLE_AXIS_NO_ACA or groups is not None:
+        return None
+    if float(ctx.a_above) != float(ctx.a_below):
+        return None
+    return _end_loop_rows(ctx_above, A, B, float(ctx.ground_z), row_ends=False)
 
 
 def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
@@ -8237,9 +8338,26 @@ def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
     ctx_above = ctx._replace(a_wire=float(ctx.a_above))
     ctx_below = ctx._replace(a_wire=float(ctx.a_below))
     groups = below_line_groups(ctx, b_idx)
+    # One main sandwich for both blocks at one radius (momwire#2237): see
+    # `_shared_main_keys`. None: two radii, or a switch, or no promise.
+    shared_keys = _shared_main_keys(ctx, ctx_above, A, B, groups)
+    held = {}
     if groups is None:
         t_below = cross_complete_block_split(
-            ctx_below, a_idx, b_idx, A, B, rows=rows, support=sup
+            ctx_below,
+            a_idx,
+            b_idx,
+            A,
+            B,
+            rows=rows,
+            support=sup,
+            main_tap=None
+            if shared_keys is None
+            else lambda main, memo: held.update(
+                main=(main if rows is None else main[0]).copy(),
+                memo=_memo_restricted(memo, shared_keys),
+                plan=memo.sheet_plan,
+            ),
         )
     else:
         t_below = _below_block_per_radius(
@@ -8250,7 +8368,14 @@ def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
 
     # Keyed on the folded rho_eff, so one memo per radius stays exact.
     eps_t, k_p, gz, c1, memo = _block_preamble(ctx)
-    if _WHOLE_AXIS_NO_ACA:
+    if held:
+        _ROUTES["two_radius_main_shared"] += 1
+        t_above, memo = held["main"], held["memo"]
+        # The plan the above fill's own `_plan_sheets` took inside
+        # `sheet_plan_shared`: the below fill's, for another fill.
+        plan = held["plan"]
+        memo.sheet_plan = None if plan is None else plan.for_another_fill()
+    elif _WHOLE_AXIS_NO_ACA:
         t_above = _main_sandwich(
             ctx_above, A, B, eps_t, k_p, c1, gz, memo=memo, support=sup
         )
@@ -8258,6 +8383,7 @@ def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
             t_above = t_above[rows]
     else:
         _refuse_path_tested(A, B)
+        _ROUTES["two_radius_main_twice"] += 1
         t_above = _main_split(
             ctx_above,
             a_idx,
