@@ -39,5 +39,19 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
                     double a_above = 0.0, double a_below = 0.0,
                     const std::vector<double> *wire_radius = nullptr);
 
+// momwire#2237 step 1b: the two-radius pairs whose above block took the
+// below block's main sandwich (one radius, every below wire at it), those
+// that evaluated it again, and the rows the shared main's restricted memo
+// held, summed over the process since the last reset
+// (`_crossing_fill._ROUTES`' two_radius_main_shared / _twice).
+struct TwoRadiusRoutes {
+    int64_t main_shared, main_twice, rows_held;
+};
+TwoRadiusRoutes two_radius_routes();
+void reset_two_radius_routes();
+// TEST-ONLY: false evaluates the main twice at one radius too (the path the
+// bit-identity gate compares against); returns the previous setting.
+bool set_share_two_radius_main(bool on);
+
 }  // namespace bspline
 }  // namespace mw
