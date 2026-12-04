@@ -486,7 +486,7 @@ The printout says whether it was used, on the line under line 2, which is
 blank otherwise:
 
 ```
- momwire 0.101.0 bs2 avx2 +pair_reuse
+ momwire 0.101.1 bs2 avx2 +pair_reuse
  momwire: pair_reuse not used - too few segments to repay the plan (N < 200)
 ```
 
