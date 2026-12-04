@@ -458,3 +458,15 @@ def test_over_sommerfeld_the_headed_deck_stays_refused():
     wires, npe, feeds = headed(z0=0.3)
     with pytest.raises(RotationalSymmetryRefused, match="rotational symmetry: "):
         build(BSplineSolver, wires, npe, feeds, extra=SOMM)
+
+
+@pytest.mark.parametrize("cls", FAMILIES)
+def test_the_swept_entry_takes_the_mirror_route(cls):
+    wires, npe, feeds = headed()
+    s = build(cls, wires, npe, feeds)
+    d = build(cls, wires, npe, feeds, rot=False)
+    ks = 2 * np.pi / np.array([1.9, 2.0, 2.1])
+    before = ms.RUNS[_family(cls)]
+    z_route = np.asarray(s.compute_impedance_swept(ks))
+    assert ms.RUNS[_family(cls)] == before + 3
+    assert rel(z_route, np.asarray(d.compute_impedance_swept(ks))) <= Z_TOL
