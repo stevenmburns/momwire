@@ -440,6 +440,18 @@ FEATURES: dict[str, Feature] = {
                 # 0.3 m square loop at 137 kHz (440 segments, the tensor
                 # route) moves 5.2e-7, of which the sum order alone is
                 # 5.7e-7, where its off fill moves 5.8e-7 translated 3.7 m.
+                #
+                # The keyed buried cross family (momwire#2237 step 6, folded
+                # in 2026-12-05) stays inside that bound: pair_reuse on
+                # against off, everything pair_reuse does in the buried fill
+                # together, on scratch/2237-triple-memo's ten invented decks
+                # (Haswell, the NEC-5 drop-in, avx2): 8.5e-11 on 16 sloped
+                # radials with a C2v head, 7.0e-11 on 32 radials, 1.4e-11 on
+                # 16 (one and two radii), 1.6e-11 / 7.0e-12 on 8, 3.8e-14 on
+                # momwire#2192's stub shape, and 2.8e-15 where every main
+                # sandwich declines (an asymmetric field, a deck printed to 6
+                # decimals: the same-edge Toeplitz form alone). It was
+                # declared 3e-10 as its own switch; 2e-9 holds it.
                 FamilyReach("bspline", reach=9, kind="python", drift=2e-9),
                 # razor: reach 8, every Python route and the nec5 executables
                 # (levels 6 to 8; nec5-razor2p's route). Not 9 or 10: the
