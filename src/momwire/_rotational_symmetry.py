@@ -249,6 +249,10 @@ class SectorMap(NamedTuple):
     # or None for the harmonic route. With it, `sectors` is empty, `axial` is
     # the wires every element fixes, and `n_sectors` is the group's order.
     group: object | None = None
+    # The sub-structure split (`_substructure.Split`, momwire#2238 step 2),
+    # or None. With it, `sectors` is R's N sectors and `axial` is T: every
+    # wire outside R, on the axis or not, which the rotation does NOT fix.
+    split: object | None = None
 
 
 def _refuse(sentence):
@@ -808,13 +812,17 @@ def _sector_map_key(inputs, tol_rel, held=None):
     construction paid to recognise its own structure); the cache entry
     keeps them alive, so no other array can take those ids while it lives."""
     from . import _mirror_symmetry as _mirror
+    from . import _substructure as _split
 
     fields = tuple(getattr(inputs, name) for name in type(inputs).__slots__)
     if held is not None:
         # `wires_polylines` is the first slot.
         fields = (("frozen", tuple(map(id, held))),) + fields[1:]
     # The route switches decide which reading a deck gets (momwire#2238).
-    fields = fields + (("mirrors", _mirror.MIRRORS, _mirror.MIRROR_GROUNDS),)
+    fields = fields + (
+        ("mirrors", _mirror.MIRRORS, _mirror.MIRROR_GROUNDS),
+        ("split", _split.SUBSTRUCTURE, _split.SPLIT_GROUNDS),
+    )
     h = hashlib.blake2b(digest_size=20)
     h.update(
         pickle.dumps(
@@ -869,11 +877,24 @@ def _sector_map(solver, tol_rel) -> SectorMap:
     all; a deck whose wires ARE N sectors but which fails a later condition
     (a lone off-axis port, a mismatched mesh) keeps the rotation reading's
     refusal, and so does a deck the mirror reading finds no group in, word
-    for word."""
-    from . import _mirror_symmetry as _mirror
+    for word.
 
-    if _mirror.MIRRORS == "off":
+    `_substructure.SUBSTRUCTURE` (momwire#2238 step 2) is read the same way
+    and LAST: "fallback" tries the split where the rotation reading cannot
+    partition the wires and no mirror group serves, and then the split's
+    own refusal is the one raised; "prefer" tries it first. Both "off", the
+    rotation reading alone, the same call as before either switch existed.
+    """
+    from . import _mirror_symmetry as _mirror
+    from . import _substructure as _split
+
+    if _mirror.MIRRORS == "off" and _split.SUBSTRUCTURE == "off":
         return _rotation_map(solver, tol_rel)
+    if _split.SUBSTRUCTURE == "prefer":
+        try:
+            return _split.read(solver, tol_rel)
+        except RotationalSymmetryRefused:
+            pass
     if _mirror.MIRRORS == "prefer":
         try:
             found = _mirror.read(solver, tol_rel)
@@ -887,10 +908,13 @@ def _sector_map(solver, tol_rel) -> SectorMap:
         refused = exc
     if _rotation_partitions(solver, tol_rel):
         raise refused
-    found = _mirror.read(solver, tol_rel)
-    if found is None:
-        raise refused
-    return found
+    if _mirror.MIRRORS != "off":
+        found = _mirror.read(solver, tol_rel)
+        if found is not None:
+            return found
+    if _split.SUBSTRUCTURE != "off":
+        return _split.read(solver, tol_rel)
+    raise refused
 
 
 def _rotation_partitions(solver, tol_rel):
@@ -2207,6 +2231,10 @@ def compute_impedance(solver):
         from . import _mirror_symmetry
 
         return _mirror_symmetry.bs2_compute_impedance(solver)
+    if solver._rotational_map.split is not None:
+        from . import _substructure
+
+        return _substructure.bs2_compute_impedance(solver)
     geom = solver._build_geometry()
     supp_seg, polys, kcl_A, wire_knots, wire_basis_global = (
         solver._build_basis_polynomials(geom)
@@ -2300,6 +2328,10 @@ def compute_port_solution(solver):
         from . import _mirror_symmetry
 
         return _mirror_symmetry.bs2_compute_port_solution(solver)
+    if solver._rotational_map.split is not None:
+        from . import _substructure
+
+        return _substructure.bs2_compute_port_solution(solver)
     geom = solver._build_geometry()
     supp_seg, polys, kcl_A, wire_knots, wire_basis_global = (
         solver._build_basis_polynomials(geom)
