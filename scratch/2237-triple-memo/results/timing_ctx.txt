@@ -1,0 +1,10 @@
+ 18:36:09 up 1 day,  8:47, 12 users,  load average: 1.51, 2.68, 2.61
+    PID %CPU   RSS     ELAPSED COMMAND
+ 489540  1.9 10848       00:01 sshd
+   2104  0.3 41844  1-08:47:15 cloudflared
+   1358  0.1 131252 1-08:47:21 python
+    961  0.0 26444  1-08:47:22 polkitd
+   1513  0.0 179344 1-08:47:21 gnome-shell
+    888  0.0  7756  1-08:47:23 systemd-oomd
+ 471849  0.0     0       30:12 kworker/u64:1-flush-259:0
+ 18:37:40 up 1 day,  8:48, 12 users,  load average: 2.55, 2.72, 2.63

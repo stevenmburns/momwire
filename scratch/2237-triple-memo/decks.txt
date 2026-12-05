@@ -1,0 +1,10 @@
+radial 8 --digits 17
+radial 16 --digits 17
+radial 32 --digits 17
+radial 16 --digits 6
+radial 8 --digits 17 --r-soil 0.002
+radial 16 --digits 17 --r-soil 0.002
+asym 16 --digits 17
+flat 16 --digits 17
+stub 8 --digits 17
+stub 16 --digits 17
