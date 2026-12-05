@@ -1176,6 +1176,56 @@ def test_bs2_pair_reuse_runs_as_the_launcher(ground, spelling, tmp_path, monkeyp
     assert on[:1] + on[3:] == off[:1] + off[3:]
 
 
+# momwire#2237 step 6: `pair_reuse` keys bs2's buried cross family on its
+# node-pair triples (`_bspline_crossing_core.cpp`'s `main_split`). The deck
+# is the fixture gates' (every level's `exe_compare.py --standalone` over
+# tests/fixtures), carrying its own `CM momwire: pair_reuse` card: eight
+# radials sloping into the soil, written at full precision so that their
+# rotated twins key together.
+_CROSS_DECK = FIXTURES / "bs2_buried_cross_reuse_2237" / "radial8_pair_reuse.nec"
+# MW_EXE_TIMES's count of the crossing main sandwiches keyed and declined
+# (`route_bs2.cpp`'s `cross_keyed`), process totals.
+_CROSS_LINE = re.compile(r"^cxx: cross family keyed (\d+), declined (\d+)\r?$", re.M)
+
+
+@pytest.mark.skipif(BASIS != "bs2", reason="bs2's buried cross family")
+def test_bs2_pair_reuse_keys_the_buried_cross_family(tmp_path, monkeypatch):
+    """The card on: the launcher's printout (its bytes on Linux, this
+    platform's bar elsewhere), line 2 naming +pair_reuse, line 3 saying the
+    cross family was keyed, and the keyed main sandwich RAN (a keyed count,
+    no decline). MOMWIRE_X_PAIR_REUSE=0 beats the card: nothing keyed, no
+    stamp, no note, and the launcher's printout still."""
+    _no_bs2_reuse_vars(monkeypatch)
+    name = _CROSS_DECK.name
+
+    def prepare(d):
+        shutil.copy(_CROSS_DECK, d / name)
+
+    for state in (None, "0"):
+        run = tmp_path / str(state)
+        run.mkdir()
+        env = {"MW_EXE_TIMES": "1"}
+        if state is not None:
+            env["MOMWIRE_X_PAIR_REUSE"] = state
+        exe, ref, de, dl = _both([name, "cross.out"], run, prepare=prepare, env=env)
+        assert exe.returncode == 0, exe.stderr
+        _same_by_platform(exe, ref, de, dl)
+        counts = _CROSS_LINE.search(exe.stderr.decode("latin-1"))
+        assert counts, exe.stderr
+        lines = (de / "cross.out").read_bytes().split(b"\n")
+        assert b"NEC ERROR" not in lines[0]
+        if state is None:
+            assert int(counts[1]) >= 1 and int(counts[2]) == 0, counts[0]
+            assert lines[1].rstrip().endswith(b" +pair_reuse"), lines[1]
+            assert lines[2].rstrip(b"\r") == (
+                b" momwire: pair_reuse used (buried cross family keyed)"
+            ), lines[2]
+        else:
+            assert int(counts[1]) == int(counts[2]) == 0, counts[0]
+            assert b"+" not in lines[1], lines[1]
+            assert lines[2].rstrip(b"\r") == b"", lines[2]
+
+
 # momwire#2063 step 2a: a deck whose image pairs share classes between
 # edges (a vertical stack of equal dipoles) and whose image weights read the
 # tangent's z-flip (a sloping wire beside them), past bs2's 200 segments.
@@ -1338,11 +1388,17 @@ def test_razor_pair_reuse_unset_or_off_moves_no_byte(deck, tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize(
-    "var", ["MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_OFFSET_REUSE"]
+    "var",
+    [
+        "MOMWIRE_X_RAZOR_PAIR_REUSE",
+        "MOMWIRE_X_OFFSET_REUSE",
+        "MOMWIRE_X_CROSS_TRIPLE_REUSE",
+    ],
 )
 def test_a_removed_reuse_variable_is_ignored_with_a_note(var, tmp_path, monkeypatch):
     """MOMWIRE_X_RAZOR_PAIR_REUSE and MOMWIRE_X_OFFSET_REUSE (removed in
-    0.100.0, on every basis) are never read as a feature: set to 1 the
+    0.100.0) and MOMWIRE_X_CROSS_TRIPLE_REUSE (folded into pair_reuse in
+    0.102.0, momwire#2237), on every basis, are never read as a feature: set to 1 the
     executable answers the deck with no +pair_reuse on line 2 and says so on
     stderr in one line, before the deck is read, and so does any other
     non-blank value, "0" included; and a deck's card still turns the reuse on, the old variable deciding
@@ -1350,7 +1406,9 @@ def test_a_removed_reuse_variable_is_ignored_with_a_note(var, tmp_path, monkeypa
     from momwire import _features
 
     monkeypatch.delenv("MOMWIRE_X_PAIR_REUSE", raising=False)
-    note = _features.REMOVED_ENV_NOTE.format(var=var, new="MOMWIRE_X_PAIR_REUSE") + "\n"
+    new, since = _features.REMOVED_ENV[var]
+    assert new == "MOMWIRE_X_PAIR_REUSE"
+    note = _features.REMOVED_ENV_NOTE.format(var=var, new=new, since=since) + "\n"
     shutil.copy(DIPOLE, tmp_path / DIPOLE.name)
     (tmp_path / "card.nec").write_text(_PRAGMA + _REUSE_DECKS_1971["free"], newline="")
 
