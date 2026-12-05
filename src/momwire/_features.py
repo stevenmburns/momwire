@@ -724,11 +724,27 @@ FEATURES: dict[str, Feature] = {
         #
         # Its own switch, not `pair_reuse`: bs2's `pair_reuse` row is
         # certified through the nec5-bs2 and nec42-bs2 executables (reach 9)
-        # at the launcher's bytes, and their C++ buried fill has no keyed
-        # cross memo yet, so under that switch an executable and Python
-        # would answer a buried deck differently. Reach 1, Linux Python,
-        # until the C++ twin carries it; then it can fold into `pair_reuse`
-        # (#2237's "one switch" target). Not offered.
+        # at the launcher's bytes, which this switch is not yet. Reach 1,
+        # Linux Python; not offered.
+        #
+        # The C++ twin (2026-12-05): the bs2 executables' crossing serve
+        # (`_bspline_crossing_core.cpp`) keys the cross family as
+        # `_main_split` does -- the same class map (`_triple_keys_core.h`,
+        # which the Python route's `TripleKeyMap` binding includes too), the
+        # same decline, the keyed dense-or-ACA route, no sheets -- and its
+        # buried Z is the Python fill's to the bit, on and off
+        # (tests/test_cross_triple_reuse_cxx_2237.py). It has no EXE_FEATURES
+        # row while the reach is 1, so a shipped executable refuses the
+        # variable; a CERTIFICATION build (CMake
+        # MW_EXE_CERTIFY=cross_triple_reuse, EXE_CERTIFYING, as momwire#1911
+        # did for pair_reuse) runs it and names it on line 2 as the drop-in
+        # does, "+cross_triple_reuse uncertified on this platform", which is
+        # how its printouts are held to the launcher's before a reach is
+        # raised (scratch/2237-triple-memo, 2026-12-05). The kind stays
+        # python: past its reach the Python route runs it, stamped, which is
+        # what that gate compares against; "native" would refuse it there.
+        # Raising the reach (and with it an EXE_FEATURES row), or folding it
+        # into `pair_reuse` (#2237's "one switch" target), is Steve's call.
         Feature(
             name="cross_triple_reuse",
             reach=1,

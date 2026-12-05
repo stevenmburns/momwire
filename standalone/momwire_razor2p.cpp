@@ -584,9 +584,16 @@ std::vector<std::string> features_requested() {
 // {name, basis}, each also run here, past its reach, on the basis whose C++
 // route carries it, and named on line 2 as Python names it. That is how the
 // executable's own bytes are gated against Python's before its reach is
-// raised. No release build defines these, and today none does: shipped, a
-// feature without an EXE_FEATURES row is refused.
+// raised. No release build defines these: shipped, a feature without an
+// EXE_FEATURES row is refused. `cross_triple_reuse` (momwire#2237 step 6,
+// reach 1) is bs2's: the nec5-bs2 and nec42-bs2 executables' buried fill
+// keys its cross family as `_crossing_fill._main_split` does
+// (`_bspline_crossing_core.cpp`), and line 2 names it as the drop-in's does,
+// "+cross_triple_reuse uncertified on this platform".
 const char *const EXE_CERTIFYING[][2] = {
+#if MW_EXE_CERTIFY_CROSS_TRIPLE_REUSE
+    {"cross_triple_reuse", "bs2"},
+#endif
     {nullptr, nullptr},
 };
 
