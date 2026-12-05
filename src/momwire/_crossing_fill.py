@@ -7581,8 +7581,8 @@ def cross_complete_block_reversed(
 # The `_row_weights` memo (momwire#2237): one axis's answers, keyed on the
 # other two inputs by content. A main sandwich asks the same (axis, points,
 # rows) many times over -- every direct block whose cluster pairs with
-# several others, and both orientations of a block -- and each ask builds
-# five small CSRs: 4,300 asks for 686 distinct answers in the switched-on
+# several others -- and each ask slices and scales several small CSRs:
+# 4,300 asks for 686 distinct answers in the switched-on
 # buried fill of 32 sloped radials, 0.95 s of its 8.3 s, nearly all of it
 # scipy's per-matrix construction.
 #
