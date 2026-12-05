@@ -50,7 +50,10 @@ def _small_decks():
         pytest.skip("bs2's pair-reuse census is not built")
     acc.bspline_reuse_set_small_deck_segs(0)
     acc.bspline_reuse_cache_clear()
+    # the plan's mechanics on decks too small to repay it (momwire#2249)
+    acc.bspline_reuse_set_cost_rule(False)
     yield
+    acc.bspline_reuse_set_cost_rule(True)
     acc.bspline_reuse_set_small_deck_segs(-1)
     acc.bspline_reuse_cache_clear()
 
