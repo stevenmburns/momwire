@@ -339,13 +339,25 @@ void aca_partial(const nec5::NumpyLinalg &np, RowF get_row, ColF get_col, int64_
     }
 }
 
+// A `split_specs` decision that keys nothing: the exact fill.
+struct NeverKeyed {
+    template <class S>
+    int operator()(const S &) const {
+        return 0;
+    }
+};
+
 // `_main_split`'s partition: the near cluster pairs on the dense axes, the
 // far ones on the coarse axes (`axis_data(coarse=True)`), each far block
-// ACA past the guard unless `_dense_beats_aca`, else direct.
-template <class AX>
+// ACA past the guard unless `_dense_beats_aca`, else direct. `keyed`
+// (momwire#2237 step 6) is asked once, with the near specs alone, before
+// any far block is routed -- `_main_split`'s `_keyed_pays` -- and answers
+// the triple key's bits when the fill keys (the far blocks' route then
+// counts keyed rho, `_dense_beats_aca(keyed=True)`), 0 when it does not.
+template <class AX, class K = NeverKeyed>
 void split_specs(const std::vector<Cluster> &TA, const std::vector<Cluster> &TB, const AX &A, const AX &B,
                  const AX &Ac, const AX &Bc, const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
-                 double a_wire, std::vector<Spec> &direct, std::vector<Spec> &far_aca) {
+                 double a_wire, std::vector<Spec> &direct, std::vector<Spec> &far_aca, K &&keyed = K()) {
     std::vector<std::pair<int, int>> far, near;
     block_tree(TA, TB, far, near);
     const auto runA = runs_of(A), runB = runs_of(B);
@@ -360,6 +372,7 @@ void split_specs(const std::vector<Cluster> &TA, const std::vector<Cluster> &TB,
                 nodes_of(B, runB, segs_of(TB[static_cast<size_t>(pr.second)], b_idx))};
         if (!sp.iA.empty() && !sp.iB.empty()) direct.push_back(std::move(sp));
     }
+    const int key_bits = keyed(static_cast<const std::vector<Spec> &>(direct));
     // the far blocks ride the coarse axes, the same sampling as the dense
     // ones at these knobs (`axis_data(coarse=True, share_from=)`)
     for (const auto &pr : far) {
@@ -368,7 +381,7 @@ void split_specs(const std::vector<Cluster> &TA, const std::vector<Cluster> &TB,
         sp.coarse = true;
         if (sp.iA.empty() || sp.iB.empty()) continue;
         const double na = static_cast<double>(sp.iA.size()), nb = static_cast<double>(sp.iB.size());
-        if (na * nb > ACA_COST_GUARD * (na + nb) && !dense_beats_aca(Ac, Bc, sp, a_wire))
+        if (na * nb > ACA_COST_GUARD * (na + nb) && !dense_beats_aca(Ac, Bc, sp, a_wire, key_bits))
             far_aca.push_back(std::move(sp));
         else
             direct.push_back(std::move(sp));
@@ -395,6 +408,47 @@ void plan_sheets(BlockEval &be, const std::vector<Spec> &direct, const AX &A, co
         pairs.push_back({keep[2 * k].data(), direct[k].iA.size(), keep[2 * k + 1].data(), direct[k].iB.size()});
     be.memo.plan = ni_eval::sheet_plan(k_p, be.ev.k_m, pairs, a_wire);
     be.memo.have_plan = true;
+}
+
+// `_keyed_pays(ctx, specs, gz)` (momwire#2237 step 6): whether keying the
+// triples of the direct batch `specs` (the near specs, on the dense axes A /
+// B) pays -- the classes of the first `KEYED_SAMPLE_PAIRS` pairs in batch
+// order, whole specs, at most `KEYED_MAX_CLASS_FRACTION` of the sample's
+// distinct exact triples. The pairs are `direct_groups`' (rho by the same
+// two hypots, z and z' relative to the plane, row a * |iB| + b), and a
+// fresh class map counts the classes as `_unique_tri` of the keys would
+// (`TripleKeyMap::assign_asked`: the distinct rows, then their classes).
+// Evaluates nothing.
+constexpr int64_t KEYED_SAMPLE_PAIRS = 600000;      // `_KEYED_SAMPLE_PAIRS`
+constexpr double KEYED_MAX_CLASS_FRACTION = 0.8;    // `_KEYED_MAX_CLASS_FRACTION`
+
+template <class AX>
+bool keyed_pays(const std::vector<Spec> &specs, const AX &A, const AX &B, double gz, double a_wire, int key_bits,
+                int64_t *sample_rows = nullptr, int64_t *sample_classes = nullptr) {
+    std::vector<double> re, z, zp;
+    int64_t n = 0;
+    for (const Spec &sp : specs) {
+        for (int64_t ia : sp.iA)
+            for (int64_t ib : sp.iB) {
+                const double *pa = &A.nodes[3 * static_cast<size_t>(ia)];
+                const double *pb = &B.nodes[3 * static_cast<size_t>(ib)];
+                const double rho = std::hypot(pa[0] - pb[0], pa[1] - pb[1]);
+                re.push_back(std::hypot(rho, a_wire));
+                z.push_back(pa[2] - gz);
+                zp.push_back(pb[2] - gz);
+            }
+        n += static_cast<int64_t>(sp.iA.size() * sp.iB.size());
+        if (n >= KEYED_SAMPLE_PAIRS) break;
+    }
+    if (re.empty()) return false;
+    triple_keys::TripleKeyMap probe(key_bits);
+    std::vector<double> urep;
+    std::vector<int64_t> group(re.size());
+    int64_t n_rows = 0;
+    const triple_keys::Counts c = probe.assign_asked(re.data(), z.data(), zp.data(), re.size(), urep, group.data(), &n_rows);
+    if (sample_rows) *sample_rows += n_rows;
+    if (sample_classes) *sample_classes += c.n_new;
+    return static_cast<double>(c.n_new) <= KEYED_MAX_CLASS_FRACTION * static_cast<double>(n_rows);
 }
 
 // `_pair_groups` + `_direct_group`: consecutive specs under the pair budget,
@@ -495,13 +549,16 @@ void aca_factors(const nec5::NumpyLinalg &np, const AX &A, const AX &B, const Sp
     }
 }
 
-// `_dense_beats_aca(Ac, Bc, iA, iB, a_wire)` (momwire#1595): whether a far
-// block past the guard is still cheaper dense once the column twin's rule
+// `_dense_beats_aca(Ac, Bc, iA, iB, a_wire, keyed)` (momwire#1595): whether a
+// far block past the guard is still cheaper dense once the column twin's rule
 // sharing is counted. The Python docstring carries the cost model; with every
 // rho distinct it is the guard itself, so only blocks whose rho repeats move.
 // rho by the same two hypots as the samples, n_rho by value as np.unique.
+// `key_bits` > 0 (momwire#2237 step 6, a keyed fill): n_rho counts each rho
+// rounded on the triple key's quantum of its own magnitude (`_key_round(rho,
+// rho, bits)`), so a radial field's rotated twin blocks take one route.
 template <class AX>
-bool dense_beats_aca(const AX &Ac, const AX &Bc, const Spec &sp, double a_wire) {
+bool dense_beats_aca(const AX &Ac, const AX &Bc, const Spec &sp, double a_wire, int key_bits = 0) {
     const size_t m = sp.iA.size(), n = sp.iB.size();
     if (static_cast<int64_t>(m * n) > DENSE_FAR_MAX_PAIRS) return false;
     std::vector<double> re;
@@ -513,6 +570,8 @@ bool dense_beats_aca(const AX &Ac, const AX &Bc, const Spec &sp, double a_wire) 
             re.push_back(std::hypot(std::hypot(pa[0] - pb[0], pa[1] - pb[1]), a_wire));
         }
     }
+    if (key_bits > 0)
+        for (double &r : re) r = triple_keys::key_round_one(r, r, key_bits);
     std::sort(re.begin(), re.end());
     const double n_rho = static_cast<double>(std::unique(re.begin(), re.end()) - re.begin());
     const double c = ACA_RULE_COST, g = ACA_COST_GUARD;

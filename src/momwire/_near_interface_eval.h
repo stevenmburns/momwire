@@ -206,6 +206,13 @@ struct Features {
     bool crossing_table = false;      // L5: the crossing rows from one table
     bool crossing_above_rule = false;  // B1: bspline's above x above rule
     bool crossing_sheet_retune = false;  // momwire#1956: the sheets' build weights retuned
+    // momwire#2237 step 6: bs2's cross family keyed on the node-pair triple
+    // (`_crossing_fill._TripleKeys`), read by the bs2 crossing serve's
+    // `main_split` from the active features, as `_main_split` reads
+    // `_near_interface._CROSS_TRIPLE_REUSE`. Reach 1: no executable carries
+    // it (no EXE_FEATURES row); a certification build runs it
+    // (EXE_CERTIFYING, momwire#1911), and the in-process hooks request it.
+    bool cross_triple_reuse = false;
     // momwire#1898: bspline's junction rows eliminated before the factor.
     // Not a fill lever: `bspline::solve_ports` reads it from the REQUESTED
     // set at solve time, as `BSplineSolver` reads its flag at construction.

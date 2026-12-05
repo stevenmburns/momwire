@@ -49,6 +49,19 @@ struct TwoRadiusRoutes {
 };
 TwoRadiusRoutes two_radius_routes();
 void reset_two_radius_routes();
+// momwire#2237 step 6, the opt-in `cross_triple_reuse` in the C++ crossing
+// serve: the main sandwiches that keyed their triples and those that
+// declined (`_keyed_pays`), the far blocks each route took (every
+// `main_split`, keyed or not), and what the keyed tables did -- the
+// counters of `_crossing_fill._ROUTES` and `_TRIPLE_KEY_STATS` (bar
+// peak_classes), summed over the process since the last reset.
+struct CrossTripleRoutes {
+    int64_t keyed_main_splits = 0, keyed_declined = 0, far_aca_blocks = 0, far_dense_blocks = 0;
+    int64_t calls = 0, asked = 0, distinct = 0, classes = 0, merged = 0, evaluated = 0;
+    int64_t sample_rows = 0, sample_classes = 0;
+};
+CrossTripleRoutes cross_triple_routes();
+void reset_cross_triple_routes();
 // TEST-ONLY: false evaluates the main twice at one radius too (the path the
 // bit-identity gate compares against); returns the previous setting.
 bool set_share_two_radius_main(bool on);
