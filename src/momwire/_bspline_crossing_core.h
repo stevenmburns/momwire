@@ -49,7 +49,7 @@ struct TwoRadiusRoutes {
 };
 TwoRadiusRoutes two_radius_routes();
 void reset_two_radius_routes();
-// momwire#2237 step 6, the opt-in `cross_triple_reuse` in the C++ crossing
+// momwire#2237 step 6, `pair_reuse`'s keyed cross family in the C++ crossing
 // serve: the main sandwiches that keyed their triples and those that
 // declined (`_keyed_pays`), the far blocks each route took (every
 // `main_split`, keyed or not), and what the keyed tables did -- the
@@ -65,6 +65,9 @@ void reset_cross_triple_routes();
 // TEST-ONLY: false evaluates the main twice at one radius too (the path the
 // bit-identity gate compares against); returns the previous setting.
 bool set_share_two_radius_main(bool on);
+// TEST-ONLY: false runs a `pair_reuse` fill without the keyed cross family
+// (`_crossing_fill._KEYED_CROSS`); returns the previous setting.
+bool set_keyed_cross(bool on);
 
 }  // namespace bspline
 }  // namespace mw

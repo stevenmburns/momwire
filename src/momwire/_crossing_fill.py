@@ -338,6 +338,12 @@ class CrossingContext(NamedTuple):
     # (`below_line_groups`). A deck whose below wires all sit at `a_below`
     # never reads it and keeps its bytes.
     wire_radius: tuple | None = None
+    # Key the main sandwich's node-pair triples (momwire#2237 step 6,
+    # `_main_split`, `_TripleKeys`): bs2's `pair_reuse` on
+    # (`BSplineSolver._crossing_context`). False everywhere else -- razor2p's
+    # fill and bs2 with the switch off -- which is the exact-triple memo, bit
+    # for bit.
+    cross_keyed: bool = False
 
 
 # WHAT IS GATED, and why it is not the node-adjacent segment.
@@ -1232,7 +1238,8 @@ def _tables(
     )
 
 
-# momwire#2237 step 6, the opt-in `cross_triple_reuse`: the main sandwich's
+# momwire#2237 step 6, under bs2's `pair_reuse` (`CrossingContext.cross_keyed`;
+# its own switch, `cross_triple_reuse`, until 2026-12-05): the main sandwich's
 # node-pair triples keyed on bs2's pair_reuse rounding. The census (step 6a,
 # scratch/2237-cross-census on the study branch) found the triple
 # (rho_eff, z, z') to be the cross family's whole ground-group invariant --
@@ -1267,6 +1274,12 @@ _TRIPLE_KEY_STATS = dict.fromkeys(
     0,
 )
 
+# TEST-ONLY: False runs a `pair_reuse` fill without the keyed cross family
+# (every `_main_split` exact, as with the switch off), so a test can hold the
+# rest of `pair_reuse` apart from it. The C++ twin is
+# `bspline::set_keyed_cross` (the extension's `bspline_keyed_cross`).
+_KEYED_CROSS = True
+
 # TEST-ONLY negative control: False makes every triple its own
 # representative, which is the exact memo again under the keyed plumbing, so
 # a test can show the gain is the merge and not the plumbing.
@@ -1286,7 +1299,7 @@ _KEYED_SHEETS = False
 # route flips (`_dense_beats_aca`'s `keyed`).
 _KEYED_ROUTE = True
 
-# A keyed fill DECLINES -- runs the exact fill, bit for bit as with the switch
+# A keyed fill DECLINES -- runs the exact fill, bit for bit as without the key
 # off -- when the key would merge too little to pay for itself
 # (`_keyed_pays`): an asymmetric field, or a deck printed to a few decimals,
 # whose rotated radials are congruent only to its print rounding (the 6a
@@ -8984,8 +8997,8 @@ def _dense_beats_aca(Ac, Bc, iA, iB, a_wire, keyed=False):
     (`_key_round`), not the exact values. The exact count flips with
     last-bit geometry, so a radial field's rotated twin blocks could take
     different routes, which differ at ACA's tolerance; keyed, they take one.
-    The C++ twin has no keyed count (the executables do not run the
-    switch)."""
+    The C++ twin counts the same keyed n_ρ (`dense_beats_aca(key_bits)`,
+    `key_round_one`)."""
     m, n = iA.size, iB.size
     if m * n > _DENSE_FAR_MAX_PAIRS:
         return False
@@ -9051,7 +9064,8 @@ def _main_split(
     below goes through `_put`, so each entry sees the writes it saw in the
     full block (`_Support`).
 
-    Under `cross_triple_reuse` (momwire#2237 step 6) every triple this asks
+    Under `ctx.cross_keyed` (bs2's `pair_reuse`, momwire#2237 step 6) every
+    triple this asks
     -- the direct groups and the ACA samples -- is asked by its class
     representative (`_TripleKeys`, one map per call, and so per memo), the
     far blocks' dense-or-ACA choice counts keyed ρ (`_dense_beats_aca`), and
@@ -9062,7 +9076,7 @@ def _main_split(
     if support is not None and rows is not None:
         raise ValueError("support= and rows= are two answers; ask for one")
     k2sq = k_p * k_p
-    keyed = _near_interface._CROSS_TRIPLE_REUSE.get()
+    keyed = bool(ctx.cross_keyed) and _KEYED_CROSS
     keys = None
 
     tree_a, seg_a = _axis_segment_tree(ctx.geom, a_idx, _CLUSTER_LEAF_SEGS)

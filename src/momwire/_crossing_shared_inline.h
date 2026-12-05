@@ -10,7 +10,7 @@
 #include "_fma_inline.h"
 #include "_libm_complex_inline.h"  // `MW_NUMPY_CONTRACTS`
 #include "_near_interface_eval.h"
-#include "_triple_keys_core.h"  // momwire#2237 step 6: `cross_triple_reuse`
+#include "_triple_keys_core.h"  // momwire#2237 step 6: bs2 `pair_reuse`, keyed cross family
 
 #include <algorithm>
 #include <array>
@@ -214,8 +214,8 @@ struct KeyedTally {
     int64_t calls = 0, asked = 0, distinct = 0, classes = 0, merged = 0, evaluated = 0;
 };
 
-// One block's memo and evaluator. `keys` (momwire#2237 step 6, the opt-in
-// `cross_triple_reuse`): the fill's class map while a keyed `main_split`
+// One block's memo and evaluator. `keys` (momwire#2237 step 6, bs2 `pair_reuse`
+// keyed cross family): the fill's class map while a keyed `main_split`
 // runs, else null. While it is set, `tables` and `table_index` ask every
 // triple by its class representative (`_crossing_fill._tables_keyed`), and
 // `tally` counts what they did; the ends, after the main, ask exactly.

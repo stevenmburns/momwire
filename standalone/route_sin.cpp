@@ -157,6 +157,8 @@ std::string reuse_outcome() { return sinusoidal::pair_reuse::last_outcome(); }
 
 void kcl_routes(long long &reduced, long long &schur) { reduced = schur = 0; }
 
+void cross_keyed(long long &keyed, long long &declined) { keyed = declined = 0; }
+
 void configure_grid_cache(const std::string &tag) {
     somm_core::configure_disk_cache(tag);
     somm_below::configure_below_store(true);

@@ -22,6 +22,7 @@
 #include "_bspline_pair_reuse_core.h"  // the reuse plans' counters (momwire#2063)
 #include "_bspline_core.h"  // the fused windows' counters (momwire#2166)
 #include "_bspline_fill_core.h"  // the port solve's kcl routes (momwire#1898)
+#include "_bspline_crossing_core.h"  // the keyed cross family's counters (momwire#2237)
 #if MW_ROUTE_NEC4
 #include "_bspline_nec4_run_core.h"
 #endif
@@ -166,6 +167,14 @@ void kcl_routes(long long &reduced, long long &schur) {
     reduced = schur = 0;
     for (const auto &kv : bspline::kcl_nullspace_counts())
         (kv.first == "reduced" ? reduced : schur) += static_cast<long long>(kv.second);
+}
+
+// The crossing serve's keyed main sandwiches under `pair_reuse`
+// (momwire#2237 step 6), both dialects'.
+void cross_keyed(long long &keyed, long long &declined) {
+    const bspline::CrossTripleRoutes r = bspline::cross_triple_routes();
+    keyed = static_cast<long long>(r.keyed_main_splits);
+    declined = static_cast<long long>(r.keyed_declined);
 }
 
 // This route's reuse is bs2's census (`pair_reuse`, momwire#2063): its
