@@ -447,6 +447,9 @@ _ACCEL_HEADERS = [
     # The crossing fill's shared pieces, razor's and bs2's (momwire#1517 step 4).
     "src/momwire/_crossing_shared_inline.h",
     "src/momwire/_crossing_split_inline.h",
+    # The cross family's keyed triples (momwire#2237 step 6): the class map
+    # the binding (`_accel_triple_keys.cpp`) and bs2's crossing serve share.
+    "src/momwire/_triple_keys_core.h",
     "src/momwire/_razor_wire_loading_core.h",
     # The exact ring kernel's point moments, Python-free (momwire#1479): the
     # text `_accel_exact_kernel_point.cpp` and its core twin both compile,
