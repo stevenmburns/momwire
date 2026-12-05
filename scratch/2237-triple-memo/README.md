@@ -318,3 +318,115 @@ the fill does not change.
 
 Files: `k1.py` (the measurement split), `keygate.py`, `keygate.sh`,
 `kgcmp.py` and `timing2.sh`; results in `results/target2/`.
+
+## 2026-12-05: the switch in the bs2 executables (the C++ crossing serve)
+
+Haswell (4 cores, 8 threads), idle apart from these runs. Base: main
+902b1035. Head: this branch, built with `make build` (the extension) and
+CMake (the executables, `-DMW_EXE_NO_PYTHON=ON -DMW_EXE_BASIS=bspline_nec5`,
+avx2 and sse2, OpenBLAS from `standalone/build_openblas.sh` at the wheels'
+commits). Decks: the 10 of `decks.txt`, written as `.nec` files by
+`exe_decks.py`.
+
+### What the executable's fill was, and what changed
+
+The executables' bs2 buried fill (`_bspline_crossing_core.cpp` over
+`_crossing_split_inline.h` / `_crossing_shared_inline.h`) was already
+`_main_split`'s twin, structure for structure: the same cluster trees and
+admissibility partition, near pairs on the dense axes and far ones on the
+coarse axes, `dense_beats_aca` term for term, the sheet plan from the direct
+specs, the direct groups under the 600 k pair budget through one exact-triple
+memo, ACA per kernel with its samples through the same memo, and its Z was
+Python's to the bit. The differences were only the keyed ones: no
+`_keyed_pays`, no keyed rho count, no class map, and the sheets always
+planned. (It also never restricts what the last group retains, `keep=`:
+that changes memory, never a hit, so never a bit.) So the port is the keyed
+step alone:
+
+- `TripleKeyMap` moved, unchanged, into `_triple_keys_core.h`, which the
+  binding (`_accel_triple_keys.cpp`) and the crossing serve both include;
+- `split_specs` asks a `keyed` hook with the near specs before it routes a
+  far block (`keyed_pays`: the first 600 k pairs, classes <= 0.8 of their
+  distinct exact triples, through a fresh map's `assign_asked`);
+- `dense_beats_aca(key_bits)` counts rho rounded by `key_round_one`;
+- under a keyed `main_split`, `BlockEval::keys` makes `tables` /
+  `table_index` (the direct groups, the ACA samples) ask
+  `assign_asked`, then `designed_index` over the representatives' distinct
+  rows, as `_tables_keyed` asks `designed_rows`; the ends ask exactly;
+- the keyed fill takes the empty sheet plan.
+
+The switch reaches the fill through `ni_eval::Features::cross_triple_reuse`.
+Its reach stays 1, so it has no EXE_FEATURES row: a SHIPPED executable
+refuses it ("cross_triple_reuse is not certified for this executable; it
+runs only in the Python route", exit 2, checked). A CERTIFICATION build
+(`-DMW_EXE_CERTIFY=cross_triple_reuse`, momwire#1911's EXE_CERTIFYING) runs
+it and stamps line 2 as the drop-in does past its reach:
+`momwire 0.101.1 bs2 avx2 +cross_triple_reuse uncertified on this platform`.
+Python's `_served` notes only `pair_reuse` and `rotational_symmetry`, so
+neither route prints a served note for this switch.
+
+### Gate 1: switch off, the executables are main's to the byte
+
+`exe_gate.py` (`results/exe/cmp_*.txt`): printout bytes and every run array
+(`y`, `coeffs`, `v_applied`, `v_gap`, `i_port`, `i_source`, MW_EXE_ARRAYS).
+Base avx2 against head certification avx2, against head shipped avx2, and
+base sse2 against head certification sse2: all 10 decks SAME, 0 differ.
+
+### Gate 2: switch on, the executable is Python's
+
+The repo's exe-vs-Python bar for the bs2 executables on Linux is bytes
+(`scripts/core_split/exe_compare.py`: every printout equal byte for byte, and
+the C++ route's arrays equal the fallback's). Against
+`printout_compare.python_printout` (what `momwire-nec5-bs2` writes), the
+switch on in both:
+
+| deck | printout | arrays | abs(dZin)/abs(Zin) exe vs Python, avx2 / sse2 | on vs off (exe), avx2 / sse2 |
+|---|---|---|---|---|
+| radial 8 | SAME | SAME | 0 / 0 | 1.57e-11 / 1.56e-11 |
+| radial 16 | SAME | SAME | 0 / 0 | 1.35e-11 / 1.35e-11 |
+| radial 32 | SAME | last bits | 4.3e-16 / 1.8e-16 | 6.95e-11 / 6.95e-11 |
+| radial 16 d6 | SAME | SAME | 0 / 0 | 0 (declined) |
+| radial 8 r0.002 | SAME | SAME | 0 / 0 | 6.96e-12 / 6.91e-12 |
+| radial 16 r0.002 | SAME | SAME | 0 / 0 | 1.44e-11 / 1.44e-11 |
+| asym 16 | SAME | SAME | 0 / 0 | 0 (declined) |
+| flat 16 | SAME | SAME | 0 / 0 | 8.53e-11 / 6.14e-11 |
+| stub 8 | SAME | SAME | 0 / 0 | 3.1e-17 / 2.2e-16 |
+| stub 16 | SAME | SAME | 0 / 0 | 3.3e-16 / 1.9e-16 |
+
+Every printout is Python's to the byte, line 2 included. radial 32's last
+bits are NOT this change: switch OFF, main's executable differs from Python
+the same way (arrays 1.5e-16 avx2, 3.3e-16 sse2, printout SAME;
+`cmp_base-avx2_off__python_off.txt`), and through the in-process stages hook
+its off buried Z differs from Python's in 1,827 of 2.13 M entries at
+2.2e-18 of max|Z|, with every route counter equal. It is a pre-existing C++
+vs Python difference at 184 ACA blocks; the on-against-off drift is the
+README's Python figure on every deck (radial 32 7.0e-11, flat 16 8.5e-11).
+
+asym 16 and radial 16 d6 decline in both routes: their switched-on
+executable output is the switched-off one's bytes but line 2.
+
+In process (`tests/test_cross_triple_reuse_cxx_2237.py`, the buried stages
+hook): the C++ buried Z is Python's switched-on Z to the bit on 8 radials
+(one radius and two) and the 8-radial stub, and every counter Python keeps
+(`_ROUTES`' keyed / declined / far ACA / far dense, `_TRIPLE_KEY_STATS`'
+calls, asked, distinct, classes, merged, evaluated, sample rows and classes)
+is the C++ fill's. Radial 32 on: 168,242 classes and 2,721,891 merged in
+both, the figures of Gate 4 above.
+
+### Gate 3: timing (the executables, certification build)
+
+`exe_timing.sh`, `results/exe/timing.jsonl`: radial 16 and 32, off and on
+interleaved, 2 repeats, MOMWIRE_TIMES's fill stage and the process wall, the
+executable's default 4 threads, the Sommerfeld store off.
+
+| N | build | fill off | fill on | x | wall off -> on |
+|---|---|---|---|---|---|
+| 16 | avx2 | 13.14 / 13.29 s | 4.43 / 4.43 s | 3.0 | 13.2 / 13.4 -> 4.5 / 4.5 s |
+| 16 | sse2 | 14.26 / 14.26 s | 4.92 / 4.90 s | 2.9 | 14.4 / 14.4 -> 5.0 / 5.0 s |
+| 32 | avx2 | 26.28 / 26.28 s | 10.75 / 10.73 s | 2.45 | 26.6 / 26.6 -> 11.1 / 11.0 s |
+| 32 | sse2 | 29.02 / 29.07 s | 12.04 / 12.04 s | 2.4 | 29.4 / 29.4 -> 12.4 / 12.4 s |
+
+The sse2 build is the one an sse2-only PC picks. Peak RSS was not measured here.
+
+Files: `exe_decks.py`, `exe_gate.py`, `exe_timing.sh`; results in
+`results/exe/` (comparisons, the shipped build's refusal, timing).
