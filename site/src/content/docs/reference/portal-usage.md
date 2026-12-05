@@ -460,8 +460,14 @@ standalone executable, and each turns on its own engine's reuse. It is
   the classes itself on decks of 200 segments or more, a wire's own entries
   among them (one class per segment offset), and over a ground its image
   term and Sommerfeld remainder too. On any deck it also fills a uniform
-  wire's own regularised moments once per segment offset. It moves Z by at
-  most about 2e-9 relative. In free space it also weighs what the classes
+  wire's own regularised moments once per segment offset. On a deck with
+  wires below the ground (buried radials joined to a vertical above it), it
+  also computes the entries between the wires above and below the ground
+  once for each pose that repeats, as a field of identical radials does. A
+  deck whose buried wires do not repeat (radials of different lengths, or
+  coordinates written to only a few decimals, so the copies are not
+  congruent to full precision) runs the ordinary buried fill. It moves Z by
+  at most about 2e-9 relative. In free space it also weighs what the classes
   save against what copying them costs, and runs the ordinary fill where
   the copies would cost more: a deck with few repeats, such as a Yagi of
   stepped-taper elements at uneven spacings meshed at several inches a
@@ -469,8 +475,9 @@ standalone executable, and each turns on its own engine's reuse. It is
 
 `MOMWIRE_X_PAIR_REUSE=0` turns all of it off. The per-engine variables
 `MOMWIRE_X_RAZOR_PAIR_REUSE` and `MOMWIRE_X_OFFSET_REUSE` were removed in
-0.100.0; if either is still set it is ignored, with a warning. Use
-`MOMWIRE_X_PAIR_REUSE`.
+0.100.0, and `MOMWIRE_X_CROSS_TRIPLE_REUSE` (the buried radials' own switch
+while it was separate) in 0.102.0; if one is still set it is ignored, with a
+warning. Use `MOMWIRE_X_PAIR_REUSE`.
 
 Every one of these is far below the printed digits. It pays where one
 geometry is solved many times; if it is slower on your deck, turn it off.
@@ -496,7 +503,11 @@ blank otherwise:
  momwire: pair_reuse not used - too few segments to repay the plan (N < 200)
 ```
 
-or ` momwire: pair_reuse used`. That is measured from the solve, not read off
+or ` momwire: pair_reuse used`. On a buried deck it reads
+` momwire: pair_reuse used (buried cross family keyed)` when the entries
+between the wires above and below the ground were reused, and
+` momwire: pair_reuse not used - the buried cross family repeats too little to key`
+when they do not repeat. That is measured from the solve, not read off
 the switch, and the reason is the advisory's, so EZNEC users, who never see
 stderr, can read it too. A deck solved more than once (a frequency sweep,
 several runs) says `used at all 3 solves`, `not used at any of 3 solves -
