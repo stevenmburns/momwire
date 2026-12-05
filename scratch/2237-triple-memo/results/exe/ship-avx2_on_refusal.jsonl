@@ -1,0 +1,1 @@
+{"deck": "radial8", "tag": "ship-avx2", "mode": "on", "rc": 2, "wall_s": 0.002, "stderr": "cross_triple_reuse is not certified for this executable; it runs only in the Python route\n"}

@@ -1,0 +1,11 @@
+asym16                 printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+flat16                 printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 6.14e-11   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+radial16               printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.35e-11   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+radial16_d6            printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+radial16_r0.002        printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.44e-11   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+radial32               printout SAME  arrays DIFF (6)  |dZin|/|Zin| 6.95e-11   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+radial8                printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.56e-11   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+radial8_r0.002         printout SAME  arrays DIFF (6)  |dZin|/|Zin| 6.91e-12   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+stub16                 printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.86e-16   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+stub8                  printout SAME  arrays DIFF (6)  |dZin|/|Zin| 2.2e-16   line2[cert-sse2/on]: momwire 0.101.1 bs2 sse2 +cross_triple_reuse uncertified on this platform
+cert-sse2/on vs cert-sse2/off: 8 differ; worst |dZin|/|Zin| 6.95e-11
