@@ -1,0 +1,11 @@
+asym16                 printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 6.53e-15   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+flat16                 printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 6.14e-11   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+radial16               printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 1.35e-11   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+radial16_d6            printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 6.85e-15   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+radial16_r0.002        printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 1.44e-11   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+radial32               printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 6.95e-11   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+radial8                printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 1.56e-11   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+radial8_r0.002         printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 6.91e-12   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+stub16                 printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 2.07e-14   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+stub8                  printout DIFF  arrays DIFF (6)  |dZin|/|Zin| 1.38e-14   line2[pyhead-sse2/on]: momwire 0.101.1 bs2 sse2 +pair_reuse
+pyhead-sse2/on vs pyhead-sse2/off: 10 decks, 10 differ; worst |dZin|/|Zin| 6.95e-11
