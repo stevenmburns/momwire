@@ -1,0 +1,33 @@
+repro.jsonl  avx2 --shape comb --N 48                  Z SAME
+repro.jsonl  avx2 --shape hub --N 116 --slope 0.03     Z SAME
+repro.jsonl  avx2 --shape radial                       Z SAME
+repro.jsonl  avx2 --shape radial --digits 4            Z SAME
+repro.jsonl  sse2 --shape comb --N 48                  Z SAME
+repro.jsonl  sse2 --shape hub --N 116 --slope 0.03     Z SAME
+repro.jsonl  sse2 --shape radial                       Z SAME
+repro.jsonl  sse2 --shape radial --digits 4            Z SAME
+d2237.jsonl  avx2 asym 16 d17 r0.001                   Z SAME
+d2237.jsonl  avx2 flat 16 d17 r0.001                   Z SAME
+d2237.jsonl  avx2 radial 16 d17 r0.001                 Z SAME
+d2237.jsonl  avx2 radial 16 d17 r0.002                 Z SAME
+d2237.jsonl  avx2 radial 16 d6 r0.001                  Z SAME
+d2237.jsonl  avx2 radial 32 d17 r0.001                 Z SAME
+d2237.jsonl  avx2 radial 8 d17 r0.001                  Z SAME
+d2237.jsonl  avx2 radial 8 d17 r0.002                  Z SAME
+d2237.jsonl  avx2 stub 16 d17 r0.001                   Z SAME
+d2237.jsonl  avx2 stub 8 d17 r0.001                    Z SAME
+d2237.jsonl  sse2 asym 16 d17 r0.001                   Z SAME
+d2237.jsonl  sse2 flat 16 d17 r0.001                   Z SAME
+d2237.jsonl  sse2 radial 16 d17 r0.001                 Z SAME
+d2237.jsonl  sse2 radial 16 d17 r0.002                 Z SAME
+d2237.jsonl  sse2 radial 16 d6 r0.001                  Z SAME
+d2237.jsonl  sse2 radial 32 d17 r0.001                 Z SAME
+d2237.jsonl  sse2 radial 8 d17 r0.001                  Z SAME
+d2237.jsonl  sse2 radial 8 d17 r0.002                  Z SAME
+d2237.jsonl  sse2 stub 16 d17 r0.001                   Z SAME
+d2237.jsonl  sse2 stub 8 d17 r0.001                    Z SAME
+avx2_radial32          calls 4498 counters SAME; misses 522563 hits 204 evictions 521548; fresh_peak 48.1 -> 16.0 MiB, dropped 448317 -> 450444, peak RSS 520 -> 488 MB
+avx2_repro_radial36    calls 6414 counters SAME; misses 628949 hits 409 evictions 627837; fresh_peak 64.1 -> 16.0 MiB, dropped 498207 -> 501975, peak RSS 587 -> 563 MB
+sse2_radial32          calls 4500 counters SAME; misses 522598 hits 204 evictions 521583; fresh_peak 48.1 -> 16.0 MiB, dropped 448313 -> 450444, peak RSS 517 -> 481 MB
+sse2_repro_radial36    calls 6415 counters SAME; misses 628881 hits 409 evictions 627769; fresh_peak 64.1 -> 16.0 MiB, dropped 498210 -> 501975, peak RSS 583 -> 551 MB
+0 differ
