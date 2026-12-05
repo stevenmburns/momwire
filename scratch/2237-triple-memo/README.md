@@ -222,3 +222,99 @@ Files: `step0_split.py` (the stage split above), `cmp.py` (gate 1 over two
 `matrix.sh`-shaped result dirs), `engines.py` / `engines.sh` (the engine
 byte gate), `sin_gate.py` (SinusoidalSolver, memo on against off),
 `timing.sh` (gate 3); results in `results/row-weights/`.
+
+## 2026-12-05: the keyed triples in one C++ pass (`TripleKeyMap`)
+
+Rocketlake, `OMP_NUM_THREADS=4`. The base is 45cfbe28 (the `_row_weights`
+memo, rebased on main 8484d13f), run from a worktree that uses the head's
+compiled extensions. The new kernel is a TU of its own, and the base code
+never calls it.
+
+### Measured first
+
+Each keyed `_tables` call does five things in turn:
+
+1. it dedups the asked triples (`_unique_rows`);
+2. it keys and looks up the distinct ones (`representatives`);
+3. it unpacks the representatives it found;
+4. it counts the merged rows;
+5. it dedups the representatives again (`_unique_tri`) before the memo.
+
+At 32 radials with the switch on, steps 2 to 5 (`representatives` plus the
+second dedup) took 0.65 s and `_unique_rows` took 0.25 s, so 0.91 s of a
+7.5 s fill. This was measured by wrapping the functions in `k1.py`, with no
+profiler running.
+
+A numpy rewrite could not have reached the 0.5 s bar: the row max, the
+rounding, the unpack and the merged count together come to about 0.45 s.
+
+The first C++ build replaced steps 2 to 5 (`assign`). It cost 0.22 s and
+saved only 0.43 s, which is under the bar. Folding the exact dedup into the
+same pass (`assign_asked`) brought the total to 0.44 s, still without a
+gain, because both hashes miss cache. Adding the factorize kernel's
+technique fixed that: hash a block of 32 points ahead and prefetch their
+table slots, in both tables. The fused pass now costs 0.28 s where the
+numpy route cost 0.91 s.
+
+### What it is
+
+`_accel_triple_keys.cpp`, class `TripleKeyMap`, used by `_TripleKeys` when
+the accelerator has it. It reproduces the numpy route to the bit:
+
+- **The key** is `_key_round`'s own spelling: `frexp`, `ldexp`,
+  `floor(|y| + 0.5)`, `copysign`, then `+ 0.0`. The GCC/clang builds use
+  `-ffp-contract=off`, and this TU switches MSVC's `/fp:fast` off.
+- **A found representative** comes back exactly as the numpy map packs it
+  into complex (`rho + 1j*z`, `z'`) and unpacks it. That round trip is not
+  the identity: a z of `-0.0` reads back `+0.0`, and an infinite z turns
+  rho into NaN. A representative made in the current call comes back raw.
+- **Equality** follows numpy's `!=`. `-0.0` is folded onto `0.0`. A NaN key
+  is a class of its own and is never stored, and a NaN representative is a
+  group of its own.
+- **Memory:** the class map is about 72 B a class, against about 146 B
+  before.
+
+### Gates
+
+- **Hard gate, all 10 decks of `decks.txt`** (`keygate.sh`, `kgcmp.py`).
+  All are SAME for the switched-on head against both the numpy route
+  (`_TRIPLE_KEYS_ACCEL=0`) and base 45cfbe28. The comparison covers:
+  - the buried-fill Z (sha1);
+  - Zin;
+  - every `_TRIPLE_KEY_STATS` counter;
+  - a hash chain of every representative block handed to `designed_rows`,
+    call by call, which fixes the representatives and their first-seen
+    order.
+
+  With the switch off, the head's Z is identical to base on all 10 decks.
+  Asymmetric 16 and radial 16 d6 still decline.
+- **Twin tests** (`tests/test_cross_triple_reuse_2237.py`):
+  - `assign` against the numpy route, call by call: representatives,
+    groups, inverse and counters, as raw bytes, with merge on and off. The
+    inputs are adversarial rows: twins a few ulps apart, repeats across
+    calls, signed zeros, NaN and infinite rows, an all-zero row, and
+    magnitudes 1e-6 to 1e5.
+  - `assign_asked` against `_unique_rows`, then `classify`, then
+    `rinv[inverse]`.
+  - The keyed fill through a spy: it counts `TripleKeyMap` calls equal to
+    the keyed calls, and checks Z and the counters equal to the numpy
+    route's.
+- **The sse2 build:** the twin tests pass with
+  `MOMWIRE_FORCE_VARIANT=sse2`, and a probe test in that run printed the
+  loaded module as `_accelerators_sse2`.
+- **Timing** (`timing2.sh`, `results/target2/timing2.jsonl`). Paired and
+  interleaved, 2 repeats, buried-fill wall time, base 45cfbe28 against the
+  head:
+
+| N | switch | base | head | x | peak RSS base -> head |
+|---|---|---|---|---|---|
+| 16 | off | 7.54 / 7.49 s | 7.54 / 7.48 s | 1.00 | 375 / 374 -> 373 / 349 MB |
+| 16 | on | 2.72 / 2.74 s | 2.60 / 2.58 s | 1.05 | 310 / 310 -> 314 / 314 MB |
+| 32 | off | 24.33 / 24.62 s | 24.41 / 24.26 s | 1.01 | 504 / 534 -> 509 / 508 MB |
+| 32 | on | 7.42 / 7.47 s | 6.82 / 6.81 s | 1.09 | 391 / 388 -> 399 / 387 MB |
+
+At 32 radials the switched-on fill drops by 0.63 s. With the switch off
+the fill does not change.
+
+Files: `k1.py` (the measurement split), `keygate.py`, `keygate.sh`,
+`kgcmp.py` and `timing2.sh`; results in `results/target2/`.
