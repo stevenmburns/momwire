@@ -29,6 +29,7 @@ bit gates.
 from __future__ import annotations
 
 import functools
+import sys
 import warnings
 
 import numpy as np
@@ -59,6 +60,12 @@ def test_the_lane_kernel_is_compiled_into_the_avx2_variant():
         "the .so predates momwire#1290: rebuild (`make build`)"
     )
     if _accel.VARIANT == "avx2":
+        assert acc.windowed_lanes_1290
+    # momwire#2256: and into the GCC/clang `_sse2` variant, on the lane
+    # layer's unfused baseline backend, where the bit gates here then compare
+    # two different loops instead of holding trivially. (MSVC's `_sse2` has
+    # no lane backend at all.)
+    if _accel.VARIANT == "sse2" and sys.platform != "win32":
         assert acc.windowed_lanes_1290
 
 

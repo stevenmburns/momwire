@@ -22,6 +22,7 @@ import numpy as np
 import pytest
 
 import momwire.bspline as bs
+from momwire import _accel
 from momwire.bspline import BSplineSolver
 
 from _reuse_seam import bs2
@@ -468,13 +469,15 @@ def test_the_tensor_route_is_the_gathered_tensor_to_the_bit(deck, ek, no_cap, ga
 def test_the_tensor_route_moves_z_by_its_sum_order_alone(no_cap, monkeypatch):
     """Against the gathered tensor through `assemble_Z` (the route it
     replaced) Z moves at the two assemblers' sum orders: last digits. Not
-    at all on this deck without the lane kernel (sse2, arm64), whose
-    windowed reference loop sums as `assemble_Z` does here."""
+    at all on this deck where the windowed assembler's multiply-adds are
+    unfused (the `_sse2` variant, whose lanes are its walk to the bit since
+    momwire#2256) or where it has no lanes (arm64): there it sums as
+    `assemble_Z` does here."""
     Z = _fill(_yagi(swept_mem_mb=256))
     monkeypatch.setattr(bs, "_HAVE_BSPLINE_WINDOWED_ASSEMBLE_ACCEL", False)
     s = _yagi(swept_mem_mb=256)
     ref = _fill(s)
     assert s.pair_reuse_served["route"] == "tensor"
     assert _moved(Z, ref) <= Z_DRIFT
-    if LANES:
+    if LANES and _accel.VARIANT != "sse2":
         assert _moved(Z, ref) > 0.0

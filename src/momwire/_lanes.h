@@ -76,8 +76,9 @@
 #elif defined(MW_LANES_BASELINE_UNFUSED) && defined(__GNUC__) && \
     defined(__SSE2__) && !defined(__FMA__) && !defined(__ARM_FEATURE_FMA)
 // The x86-64 baseline (`_sse2`) build, for a TU that opts in by defining
-// MW_LANES_BASELINE_UNFUSED before its first include of this header (today
-// only the near-interface sheet, _near_interface_core.cpp). The portable
+// MW_LANES_BASELINE_UNFUSED before its first include of this header (the
+// near-interface sheet, _near_interface_core.cpp, and since momwire#2256 the
+// bspline windowed assembler, _bspline_core.cpp). The portable
 // backend at W = 4 -- GCC's SLP turns each lane map into two SSE2 ops --
 // with `fmadd` UNFUSED, a*b + c per lane: in this build that is exactly what
 // the scalar `mw_fma::fma` is, so a lane still computes its walk's bits and
