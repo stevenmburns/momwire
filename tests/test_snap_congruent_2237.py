@@ -4,7 +4,7 @@ before anything reads the geometry (`_snap_congruent`).
 
 A radial field printed as EZNEC prints it (7 significant figures, %G) is
 congruent only to that rounding, so the bs2 buried fill's keyed cross
-triples (`cross_triple_reuse`, 2^-40) merge nothing and decline. Snapped,
+triples (`pair_reuse`'s, 2^-40) merge nothing and decline. Snapped,
 the same deck keys as one written to full precision. Pinned here, on
 invented decks:
 
@@ -40,7 +40,7 @@ from momwire.deck._nec5 import parse_nec5
 from momwire.dropin.nec5._serve import serve
 
 ENV = "MOMWIRE_X_SNAP_CONGRUENT"
-ENV_REUSE = "MOMWIRE_X_CROSS_TRIPLE_REUSE"
+ENV_REUSE = "MOMWIRE_X_PAIR_REUSE"
 
 
 def _g7(v):
