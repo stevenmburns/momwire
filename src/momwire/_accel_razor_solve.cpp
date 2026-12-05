@@ -1541,6 +1541,30 @@ py::dict bspline_two_radius_routes(bool reset) {
     return d;
 }
 
+// TEST HOOK (momwire#2237 step 6): the C++ crossing serve's keyed main
+// sandwiches (`cross_triple_reuse`), per process: `_crossing_fill._ROUTES`'
+// keyed_main_splits / keyed_declined / far_aca_blocks / far_dense_blocks and
+// `_TRIPLE_KEY_STATS`' counters (bar peak_classes); `reset` zeroes them after
+// reading.
+py::dict bspline_cross_triple_routes(bool reset) {
+    const mw::bspline::CrossTripleRoutes r = mw::bspline::cross_triple_routes();
+    if (reset) mw::bspline::reset_cross_triple_routes();
+    py::dict d;
+    d["keyed_main_splits"] = r.keyed_main_splits;
+    d["keyed_declined"] = r.keyed_declined;
+    d["far_aca_blocks"] = r.far_aca_blocks;
+    d["far_dense_blocks"] = r.far_dense_blocks;
+    d["calls"] = r.calls;
+    d["asked"] = r.asked;
+    d["distinct"] = r.distinct;
+    d["classes"] = r.classes;
+    d["merged"] = r.merged;
+    d["evaluated"] = r.evaluated;
+    d["sample_rows"] = r.sample_rows;
+    d["sample_classes"] = r.sample_classes;
+    return d;
+}
+
 // TEST HOOK (momwire#2237 step 1b): `_SHARE_TWO_RADIUS_MAIN`'s twin for the
 // C++ crossing serve; returns the previous setting.
 bool bspline_share_two_radius_main(bool on) { return mw::bspline::set_share_two_radius_main(on); }
@@ -2014,6 +2038,9 @@ void register_razor_solve(py::module_ &m) {
           "TEST HOOK (momwire#1898): the C++ solve's kcl_nullspace routes, per process.");
     m.def("bspline_two_radius_routes", &bspline_two_radius_routes, py::arg("reset") = false,
           "TEST HOOK (momwire#2237 step 1b): the C++ crossing serve's two-radius routes, per process.");
+    m.def("bspline_cross_triple_routes", &bspline_cross_triple_routes, py::arg("reset") = false,
+          "TEST HOOK (momwire#2237 step 6): the C++ crossing serve's keyed main sandwiches and their "
+          "counters, per process.");
     m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
           "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
           "returns the previous setting.");

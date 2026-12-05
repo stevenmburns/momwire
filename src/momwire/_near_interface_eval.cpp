@@ -1048,6 +1048,7 @@ bool *feature_slot(Features &f, const std::string &name) {
     if (name == "crossing_table") return &f.crossing_table;
     if (name == "crossing_above_rule") return &f.crossing_above_rule;
     if (name == "crossing_sheet_retune") return &f.crossing_sheet_retune;
+    if (name == "cross_triple_reuse") return &f.cross_triple_reuse;
     if (name == "kcl_nullspace") return &f.kcl_nullspace;
     if (name == "exact_kernel_series") return &f.exact_kernel_series;
     if (name == "crossing_anchors") return &f.crossing_anchors;
@@ -1087,6 +1088,7 @@ std::string requested_stamp() {
     if (f.crossing_table) s += "+crossing_table";
     if (f.crossing_above_rule) s += "+crossing_above_rule";
     if (f.crossing_sheet_retune) s += "+crossing_sheet_retune";
+    if (f.cross_triple_reuse) s += "+cross_triple_reuse";
     if (f.kcl_nullspace) s += "+kcl_nullspace";
     if (f.exact_kernel_series) s += "+exact_kernel_series";
     if (f.crossing_anchors) s += "+crossing_anchors";

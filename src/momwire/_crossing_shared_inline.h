@@ -10,6 +10,7 @@
 #include "_fma_inline.h"
 #include "_libm_complex_inline.h"  // `MW_NUMPY_CONTRACTS`
 #include "_near_interface_eval.h"
+#include "_triple_keys_core.h"  // momwire#2237 step 6: `cross_triple_reuse`
 
 #include <algorithm>
 #include <array>
@@ -207,10 +208,22 @@ std::array<CSR, 4> row_weights(const Axis &ax, const std::vector<int64_t> &rows)
     return out;
 }
 
-// One block's memo and evaluator.
+// What a keyed main sandwich's tables did (`_crossing_fill._TRIPLE_KEY_STATS`'
+// calls, asked, distinct, classes, merged, evaluated).
+struct KeyedTally {
+    int64_t calls = 0, asked = 0, distinct = 0, classes = 0, merged = 0, evaluated = 0;
+};
+
+// One block's memo and evaluator. `keys` (momwire#2237 step 6, the opt-in
+// `cross_triple_reuse`): the fill's class map while a keyed `main_split`
+// runs, else null. While it is set, `tables` and `table_index` ask every
+// triple by its class representative (`_crossing_fill._tables_keyed`), and
+// `tally` counts what they did; the ends, after the main, ask exactly.
 struct BlockEval {
     ni_eval::Evaluator ev;
     ni_eval::Memo memo;
+    triple_keys::TripleKeyMap *keys = nullptr;
+    KeyedTally tally;
 };
 
 // The OpenMP team for the block's own loops: the evaluator's cap, held to
@@ -228,22 +241,66 @@ int team(const BlockEval &be, size_t work) {
 #endif
 }
 
-// `_tables(ctx_r, eps_t, k_p, rho, z, zp, rtol, memo, group_labels)` over n
-// asked points: rho folded with the radius.
+// `_tables_keyed` (momwire#2237 step 6) over n asked points (rho already
+// folded): the exact dedup, the classification and the representatives'
+// groups in one pass (`TripleKeyMap::assign_asked`, as `_TripleKeys.
+// classify_asked`), then the representatives' distinct rows through the
+// block's memo (`designed_rows`, whose dedup is the identity on them: this
+// is `designed_index` over rows that are already distinct, in the same
+// order), each point answered as its representative's memo index.
+void keyed_index(BlockEval &be, const double *re, const double *z, const double *zp, size_t n,
+                 const std::vector<int64_t> *labels, uint32_t *idx) {
+    if (labels != nullptr) throw std::invalid_argument("keyed triples take no group_labels");
+    std::vector<double> urep;
+    std::vector<int64_t> group(n);
+    int64_t n_distinct = 0;
+    const triple_keys::Counts c = be.keys->assign_asked(re, z, zp, n, urep, group.data(), &n_distinct);
+    const size_t m = urep.size() / 3;
+    std::vector<double> ur(m), uz(m), uzp(m);
+    for (size_t j = 0; j < m; j++) {
+        ur[j] = urep[3 * j];
+        uz[j] = urep[3 * j + 1];
+        uzp[j] = urep[3 * j + 2];
+    }
+    std::vector<uint32_t> uidx(m);
+    const size_t before = be.memo.size();
+    if (m) ni_eval::designed_index(be.ev, be.memo, ur.data(), uz.data(), uzp.data(), m, nullptr, uidx.data(), team(be, m));
+    for (size_t i = 0; i < n; i++) idx[i] = uidx[static_cast<size_t>(group[i])];
+    KeyedTally &t = be.tally;
+    t.calls++;
+    t.asked += static_cast<int64_t>(n);
+    t.distinct += n_distinct;
+    t.classes += c.n_new;
+    t.merged += c.merged;
+    t.evaluated += static_cast<int64_t>(be.memo.size() - before);
+}
+
+// `_tables(ctx_r, eps_t, k_p, rho, z, zp, rtol, memo, group_labels, keys)`
+// over n asked points: rho folded with the radius; keyed when `be.keys` is.
 void tables(BlockEval &be, double a_wire, const std::vector<double> &rho, const std::vector<double> &z,
             const std::vector<double> &zp, const std::vector<int64_t> *labels, std::vector<Six> &out) {
     std::vector<double> re(rho.size());
     for (size_t i = 0; i < rho.size(); i++) re[i] = std::hypot(rho[i], a_wire);
     out.resize(rho.size());
+    if (be.keys != nullptr) {
+        std::vector<uint32_t> idx(rho.size());
+        keyed_index(be, re.data(), z.data(), zp.data(), rho.size(), labels, idx.data());
+        for (size_t i = 0; i < idx.size(); i++) out[i] = be.memo.at(idx[i]);
+        return;
+    }
     ni_eval::designed_tables(be.ev, &be.memo, re.data(), z.data(), zp.data(), rho.size(),
                              labels ? labels->data() : nullptr, out.data());
 }
 
 // The same, each point answered as its value's index in the block's memo
-// (`rho` already folded with the radius).
+// (`rho` already folded with the radius); keyed when `be.keys` is.
 void table_index(BlockEval &be, const std::vector<double> &re, const std::vector<double> &z,
                  const std::vector<double> &zp, const std::vector<int64_t> *labels, std::vector<uint32_t> &idx) {
     idx.resize(re.size());
+    if (be.keys != nullptr) {
+        keyed_index(be, re.data(), z.data(), zp.data(), re.size(), labels, idx.data());
+        return;
+    }
     ni_eval::designed_index(be.ev, be.memo, re.data(), z.data(), zp.data(), re.size(),
                             labels ? labels->data() : nullptr, idx.data(), team(be, re.size()));
 }

@@ -3,6 +3,7 @@
 // function it replays.
 #include "_bspline_crossing_core.h"
 
+#include "_bspline_pair_reuse_core.h"  // `reuse::KEY_BITS`: the triple key's bits (momwire#2237)
 #include "_cpu_count.h"
 #include "_crossing_shared_inline.h"
 #include "_crossing_split_inline.h"
@@ -38,6 +39,13 @@ namespace {
 // evaluations, which the bit-identity gate compares against.
 std::atomic<int64_t> g_main_shared{0}, g_main_twice{0}, g_rows_held{0};
 std::atomic<bool> g_share_two_radius_main{true};
+
+// momwire#2237 step 6 (`_crossing_fill._ROUTES`' keyed_main_splits /
+// keyed_declined / far_aca_blocks / far_dense_blocks and
+// `_TRIPLE_KEY_STATS`): what the keyed main sandwiches did, per process.
+std::atomic<int64_t> g_keyed{0}, g_declined{0}, g_far_aca{0}, g_far_dense{0};
+std::atomic<int64_t> g_k_calls{0}, g_k_asked{0}, g_k_distinct{0}, g_k_classes{0}, g_k_merged{0},
+    g_k_evaluated{0}, g_k_sample_rows{0}, g_k_sample_classes{0};
 
 namespace cx = mw::crossing;
 using cd = std::complex<double>;
@@ -378,8 +386,58 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
                     const std::vector<int64_t> &cols) {
     const std::vector<Cluster> TA = segment_tree(g, a_idx), TB = segment_tree(g, b_idx);
     std::vector<Spec> direct, far_aca;
-    cx::split_specs(TA, TB, A, B, Ac, Bc, a_idx, b_idx, a_wire, direct, far_aca);
-    cx::plan_sheets(be, direct, A, B, Ac, Bc, gz, k_p, a_wire);
+    // Under `cross_triple_reuse` (momwire#2237 step 6, `_main_split`): decided
+    // on the near specs before any far block is routed (`_keyed_pays`; a
+    // declined fill is the exact one, bit for bit), then one class map for
+    // this call, the far blocks routed on keyed rho, the direct groups and
+    // the ACA samples asked by representative (`be.keys`), and no sheets.
+    const bool keyed_on = ni_eval::active_features().cross_triple_reuse;
+    std::unique_ptr<triple_keys::TripleKeyMap> keys;
+    cx::split_specs(TA, TB, A, B, Ac, Bc, a_idx, b_idx, a_wire, direct, far_aca,
+                    [&](const std::vector<Spec> &near) {
+                        if (!keyed_on) return 0;
+                        int64_t rows_s = 0, classes_s = 0;
+                        const bool pays =
+                            cx::keyed_pays(near, A, B, gz, a_wire, reuse::KEY_BITS, &rows_s, &classes_s);
+                        g_k_sample_rows += rows_s;
+                        g_k_sample_classes += classes_s;
+                        if (!pays) {
+                            g_declined++;
+                            return 0;
+                        }
+                        keys.reset(new triple_keys::TripleKeyMap(reuse::KEY_BITS));
+                        g_keyed++;
+                        return reuse::KEY_BITS;
+                    });
+    for (const Spec &sp : direct)
+        if (sp.coarse) g_far_dense++;
+    g_far_aca += static_cast<int64_t>(far_aca.size());
+    if (keys) {
+        // A keyed fill plans no sheets (`_main_split`): the empty plan, the
+        // one `MOMWIRE_NEAR_INTERFACE_SHEET=0` gives, so the representatives
+        // take the all-exact reference's route -- and so do the ends after
+        // this, through the same memo.
+        be.memo.plan = ni_eval::SheetPlan();
+        be.memo.have_plan = true;
+    } else {
+        cx::plan_sheets(be, direct, A, B, Ac, Bc, gz, k_p, a_wire);
+    }
+    // The class map serves this call's tables only; the ends ask exactly.
+    struct Unkey {
+        cx::BlockEval &be;
+        ~Unkey() {
+            be.keys = nullptr;
+            const cx::KeyedTally t = be.tally;
+            be.tally = cx::KeyedTally();
+            g_k_calls += t.calls;
+            g_k_asked += t.asked;
+            g_k_distinct += t.distinct;
+            g_k_classes += t.classes;
+            g_k_merged += t.merged;
+            g_k_evaluated += t.evaluated;
+        }
+    } unkey{be};
+    be.keys = keys.get();
     cx::Held t(rows, cols, A.n_basis, B.n_basis);
     const double k2sq = k_p * k_p;
     cx::direct_groups(be, direct, A, B, Ac, Bc, gz, a_wire, PAIR_GROUP_BUDGET,
@@ -653,6 +711,30 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
         stages->completions = only;
     }
     self_completions(Z, n, 1, B, A, bm, a_wire, gz, omega, eps, np);
+}
+
+CrossTripleRoutes cross_triple_routes() {
+    CrossTripleRoutes r;
+    r.keyed_main_splits = g_keyed.load();
+    r.keyed_declined = g_declined.load();
+    r.far_aca_blocks = g_far_aca.load();
+    r.far_dense_blocks = g_far_dense.load();
+    r.calls = g_k_calls.load();
+    r.asked = g_k_asked.load();
+    r.distinct = g_k_distinct.load();
+    r.classes = g_k_classes.load();
+    r.merged = g_k_merged.load();
+    r.evaluated = g_k_evaluated.load();
+    r.sample_rows = g_k_sample_rows.load();
+    r.sample_classes = g_k_sample_classes.load();
+    return r;
+}
+
+void reset_cross_triple_routes() {
+    for (std::atomic<int64_t> *a : {&g_keyed, &g_declined, &g_far_aca, &g_far_dense, &g_k_calls, &g_k_asked,
+                                    &g_k_distinct, &g_k_classes, &g_k_merged, &g_k_evaluated, &g_k_sample_rows,
+                                    &g_k_sample_classes})
+        *a = 0;
 }
 
 TwoRadiusRoutes two_radius_routes() { return {g_main_shared.load(), g_main_twice.load(), g_rows_held.load()}; }
