@@ -8,10 +8,15 @@ the Python route, on the decks `exe_decks.py` writes (invented decks only).
 `run` (GATE_TIMES=1: MOMWIRE_TIMES too, whose stage lines the printout
 then carries, so a timing run is never a byte gate) answers each deck with the executable in a private short working
 directory (`/tmp/mwrt-XXXX`), MW_EXE_ARRAYS set, MOMWIRE_SOMM_CACHE=0, the
-switch MOMWIRE_X_CROSS_TRIPLE_REUSE set to 1 (on) or removed (off): the
+switch set to 1 (on) or removed (off) -- MOMWIRE_X_PAIR_REUSE since the fold
+(2026-12-05), or GATE_ENV's variable (MOMWIRE_X_CROSS_TRIPLE_REUSE for a
+checkout before it): the
 printout, the run's arrays, the exit status, stderr and the wall time
 (RESULTS/TAG/MODE/). `py` is `printout_compare.python_printout` (what the
 `momwire-nec5-bs2` launcher writes) with its arrays, one process per deck.
+`py` also writes the Python fill's keyed counters (`_crossing_fill._ROUTES`'
+keyed_main_splits / keyed_declined) to RESULTS/python/MODE/counters.jsonl;
+`run` keeps the executable's MW_EXE_TIMES lines in its stderr record.
 `cmp` holds two of them to each other: the printout bytes (line 2 apart with
 `--skip-line2`, the switch's stamp) and every array's bytes, and reports
 |dZin| / |Zin| per deck, Zin = v_applied[0] / i_source[0] of each run.
@@ -32,7 +37,10 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ENV = "MOMWIRE_X_CROSS_TRIPLE_REUSE"
+ENV = os.environ.get("GATE_ENV", "MOMWIRE_X_PAIR_REUSE")
+# GATE_PY_TAG: the python results' directory name (python by default; e.g.
+# pysse2 for a run under MOMWIRE_FORCE_VARIANT=sse2)
+PY_TAG = os.environ.get("GATE_PY_TAG", "python")
 ARRAYS = ("y", "coeffs", "v_applied", "v_gap", "i_port", "i_source")
 
 
@@ -92,7 +100,7 @@ def cmd_run(results, tag, exe, mode, decks):
 
 
 def cmd_py(results, mode, decks):
-    out = Path(results) / "python" / mode
+    out = Path(results) / PY_TAG / mode
     out.mkdir(parents=True, exist_ok=True)
     for deck in map(Path, decks):
         arrays = out / deck.stem
@@ -106,7 +114,12 @@ def cmd_py(results, mode, decks):
             "text = Path(sys.argv[1]).read_bytes().decode('latin-1');"
             "Path(sys.argv[2] + '.out').write_bytes(pc.python_printout(text, basis='bs2', runs=runs));"
             "[Path(sys.argv[2], f'{k}_{n}.bin').write_bytes(np.ascontiguousarray(v, dtype=np.complex128).tobytes())"
-            " for k, run in enumerate(runs) for n, v in run.items()]"
+            " for k, run in enumerate(runs) for n, v in run.items()];"
+            "from momwire import _crossing_fill as cf, _accel;"
+            "import json;"
+            "print(json.dumps(dict(deck=Path(sys.argv[1]).stem, variant=_accel.VARIANT,"
+            " keyed=cf._ROUTES['keyed_main_splits'], declined=cf._ROUTES['keyed_declined'])),"
+            " file=open(Path(sys.argv[2]).parent / 'counters.jsonl', 'a'))"
         )
         t0 = time.perf_counter()
         r = subprocess.run(
