@@ -387,17 +387,12 @@ static void bessel_j0_many(Scratch &s) {
 // through rho and the extents ALONE -- not on s_min, which reaches them only
 // through a_head and lam_top -- which is what lets `near_interface_six_columns`
 // share them between columns of one rho (`ColumnCache`).
-static void column_head_mid(double rho, double k_p, const cd &k_m,
-                            double a_head, double lam_top, int p, double detour,
-                            const double *gx, const double *gw, int ng,
-                            Scratch &s) {
-    // --- head: `_head`'s detour, H rule and seeded edges (2 endpoints, 6
-    // sevenths, 5 seeds per mark), then sub-seeded. H depends on rho alone,
-    // so it is column-shared exactly. The Python side builds a SET and sorts
-    // it; sort + exact-equality unique is the same thing, and it matters —
-    // a duplicate edge would be a zero-width panel.
-    double H = std::min(0.35 * a_head, detour / std::max(rho, 1e-12));
-    H = std::max(H, 1e-6 * a_head);
+// The head's seeded edges into s.seeded: `_head`'s edges (2 endpoints, 6
+// sevenths, 5 seeds per mark), then sub-seeded. The Python side builds a SET
+// and sorts it; sort + exact-equality unique is the same thing, and it
+// matters -- a duplicate edge would be a zero-width panel.
+static void head_seeded(double rho, double k_p, const cd &k_m, double a_head,
+                        Scratch &s) {
     s.edges.clear();
     s.edges.push_back(0.0);
     s.edges.push_back(a_head);
@@ -413,6 +408,41 @@ static void column_head_mid(double rho, double k_p, const cd &k_m,
     std::sort(s.edges.begin(), s.edges.end());
     s.edges.erase(std::unique(s.edges.begin(), s.edges.end()), s.edges.end());
     sub_seed(s.edges, rho, s.seeded);
+}
+
+// The mid's seeded edges into s.seeded: [a_head, lam_top], which `six_point`
+// hands to one adaptive segment, so `sub_seed` supplies all of its seeding.
+static void mid_seeded(double rho, double a_head, double lam_top, Scratch &s) {
+    s.edges.clear();
+    s.edges.push_back(a_head);
+    s.edges.push_back(lam_top);
+    sub_seed(s.edges, rho, s.seeded);
+}
+
+// The node count `column_head_mid` appends, without building a node:
+// `fixed_gauss` lays 2^p panels of ng nodes on each seeded interval. What
+// `six_columns` sizes a head + mid entry by before it is built (`HeadMid::
+// bytes`), so the two must count from the same edges, which they do.
+static size_t head_mid_nodes(double rho, double k_p, const cd &k_m, double a_head,
+                             double lam_top, int p, int ng, Scratch &s) {
+    head_seeded(rho, k_p, k_m, a_head, s);
+    size_t n = s.seeded.size() - 1;
+    if (lam_top > a_head) {
+        mid_seeded(rho, a_head, lam_top, s);
+        n += s.seeded.size() - 1;
+    }
+    return n * (size_t(1) << p) * static_cast<size_t>(ng);
+}
+
+static void column_head_mid(double rho, double k_p, const cd &k_m,
+                            double a_head, double lam_top, int p, double detour,
+                            const double *gx, const double *gw, int ng,
+                            Scratch &s) {
+    // --- head: `_head`'s detour, H rule and seeded edges (`head_seeded`).
+    // H depends on rho alone, so it is column-shared exactly.
+    double H = std::min(0.35 * a_head, detour / std::max(rho, 1e-12));
+    H = std::max(H, 1e-6 * a_head);
+    head_seeded(rho, k_p, k_m, a_head, s);
     fixed_gauss(s.seeded, p, gx, gw, ng, s.t, s.wt);
     if (s.lanes) {
         const size_t n = s.t.size();
@@ -439,15 +469,10 @@ static void column_head_mid(double rho, double k_p, const cd &k_m,
         }
     }
 
-    // --- mid: the real axis [a_head, lam_top], same J0 factor. `six_point`
-    // hands the WHOLE range to one adaptive segment, so unlike the head it
-    // carries no seeding of its own and `sub_seed` supplies all of it.
-    // Empty where the rays start at a_head (MW_RAYS_FROM_HEAD).
+    // --- mid: the real axis [a_head, lam_top], same J0 factor
+    // (`mid_seeded`). Empty where the rays start at a_head (MW_RAYS_FROM_HEAD).
     if (!(lam_top > a_head)) return;
-    s.edges.clear();
-    s.edges.push_back(a_head);
-    s.edges.push_back(lam_top);
-    sub_seed(s.edges, rho, s.seeded);
+    mid_seeded(rho, a_head, lam_top, s);
     fixed_gauss(s.seeded, p, gx, gw, ng, s.t, s.wt);
     if (s.lanes) {
         const size_t n = s.t.size();
@@ -685,9 +710,12 @@ struct NoFillAlloc : std::allocator<T> {
 };
 
 struct HeadMid {
+    using value_type = double;
+    // gpr, gpi, gmr, gmi: K each; fr, fi: 6 K each.
+    static constexpr size_t PLANES = 4 + 12;
     size_t K = 0;
     std::vector<double, NoFillAlloc<double>> gpr, gpi, gmr, gmi, fr, fi;
-    size_t bytes() const { return (4 + 12) * K * sizeof(double); }
+    size_t bytes() const { return PLANES * K * sizeof(value_type); }
 };
 
 static void head_mid_factors(const cd &k_p, const cd &k_m, const Scratch &s,
