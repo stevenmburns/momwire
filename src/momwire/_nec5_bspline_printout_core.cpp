@@ -11,6 +11,7 @@
 #include "_somm_grid_core.h"
 #include "_near_interface_eval.h"  // the requested fill-reuse features
 #include "_served_note.h"
+#include "_bspline_crossing_core.h"  // the keyed cross family's counters (momwire#2237)
 
 #include <algorithm>
 #include <cstdint>
@@ -87,15 +88,29 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
         (void)sweep_shared;
     }
     if (fr.buried) {
-        if (fp.pair_reuse) served::pair_reuse(false, "the buried fill does not read the hint");
         // the buried fill reads no `pair_reuse` plan (`_decline_unread_plan`);
-        // the switch reads its same-edge blocks in their Toeplitz form
+        // the switch reads its same-edge blocks in their Toeplitz form, and
+        // keys the crossing serve's cross family (momwire#2237 step 6)
         // `BURIED_N_QP_PAIR` / `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2)
         fp.n_qp_pair = 128;
         fp.ladder = {{0.1, 32}, {1.5, 16}, {2.0, 8}, {4.0, 4}};
+        // the served note's outcome for this solve, as
+        // `BSplineSolver._compute_Z_operator_buried` decides it: keyed, else
+        // declined by a main sandwich, else the buried fill's reason
+        // (`bspline.BURIED_REUSE_UNREAD` / `BURIED_CROSS_DECLINED`)
+        const bspline::CrossTripleRoutes before = bspline::cross_triple_routes();
         try {
             Z = bspline::fill_buried(fr.geom, fr.basis, fr.radii, fp, fr.omega, BSPLINE_EPS, BSPLINE_MU, fr.ground_z,
                                      fr.ground_eps_r, fr.ground_sigma, 3, 256, np);
+            if (fp.pair_reuse) {
+                const bspline::CrossTripleRoutes after = bspline::cross_triple_routes();
+                if (after.keyed_main_splits > before.keyed_main_splits)
+                    served::pair_reuse(true, "", served::CROSS_KEYED);
+                else if (after.keyed_declined > before.keyed_declined)
+                    served::pair_reuse(false, "the buried cross family repeats too little to key");
+                else
+                    served::pair_reuse(false, "the buried fill does not read the hint");
+            }
         } catch (const bspline::FrontNotPorted &e) {
             throw PrintoutDecline{std::string("bspline: ") + e.what()};
         } catch (const bspline::FrontValueError &e) {

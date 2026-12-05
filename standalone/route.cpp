@@ -76,6 +76,8 @@ std::string reuse_outcome() { return std::string(); }
 
 void kcl_routes(long long &reduced, long long &schur) { reduced = schur = 0; }
 
+void cross_keyed(long long &keyed, long long &declined) { keyed = declined = 0; }
+
 void configure_grid_cache(const std::string &tag) {
     somm_core::configure_disk_cache(tag);
     // The below/below table (momwire#1512 B5): filled here, kept in the same

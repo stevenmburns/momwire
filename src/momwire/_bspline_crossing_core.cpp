@@ -46,6 +46,9 @@ std::atomic<bool> g_share_two_radius_main{true};
 std::atomic<int64_t> g_keyed{0}, g_declined{0}, g_far_aca{0}, g_far_dense{0};
 std::atomic<int64_t> g_k_calls{0}, g_k_asked{0}, g_k_distinct{0}, g_k_classes{0}, g_k_merged{0},
     g_k_evaluated{0}, g_k_sample_rows{0}, g_k_sample_classes{0};
+// TEST-ONLY false: a `pair_reuse` fill without the keyed cross family, every
+// `main_split` exact (`_crossing_fill._KEYED_CROSS`).
+std::atomic<bool> g_keyed_cross{true};
 
 namespace cx = mw::crossing;
 using cd = std::complex<double>;
@@ -386,12 +389,14 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
                     const std::vector<int64_t> &cols) {
     const std::vector<Cluster> TA = segment_tree(g, a_idx), TB = segment_tree(g, b_idx);
     std::vector<Spec> direct, far_aca;
-    // Under `cross_triple_reuse` (momwire#2237 step 6, `_main_split`): decided
+    // Under `pair_reuse` (momwire#2237 step 6, `_main_split` under
+    // `CrossingContext.cross_keyed`), read from the fill's active features:
+    // decided
     // on the near specs before any far block is routed (`_keyed_pays`; a
     // declined fill is the exact one, bit for bit), then one class map for
     // this call, the far blocks routed on keyed rho, the direct groups and
     // the ACA samples asked by representative (`be.keys`), and no sheets.
-    const bool keyed_on = ni_eval::active_features().cross_triple_reuse;
+    const bool keyed_on = ni_eval::active_features().pair_reuse && g_keyed_cross.load();
     std::unique_ptr<triple_keys::TripleKeyMap> keys;
     cx::split_specs(TA, TB, A, B, Ac, Bc, a_idx, b_idx, a_wire, direct, far_aca,
                     [&](const std::vector<Spec> &near) {
@@ -746,6 +751,8 @@ void reset_two_radius_routes() {
 }
 
 bool set_share_two_radius_main(bool on) { return g_share_two_radius_main.exchange(on); }
+
+bool set_keyed_cross(bool on) { return g_keyed_cross.exchange(on); }
 
 }  // namespace bspline
 }  // namespace mw

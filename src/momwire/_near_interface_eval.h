@@ -206,13 +206,6 @@ struct Features {
     bool crossing_table = false;      // L5: the crossing rows from one table
     bool crossing_above_rule = false;  // B1: bspline's above x above rule
     bool crossing_sheet_retune = false;  // momwire#1956: the sheets' build weights retuned
-    // momwire#2237 step 6: bs2's cross family keyed on the node-pair triple
-    // (`_crossing_fill._TripleKeys`), read by the bs2 crossing serve's
-    // `main_split` from the active features, as `_main_split` reads
-    // `_near_interface._CROSS_TRIPLE_REUSE`. Reach 1: no executable carries
-    // it (no EXE_FEATURES row); a certification build runs it
-    // (EXE_CERTIFYING, momwire#1911), and the in-process hooks request it.
-    bool cross_triple_reuse = false;
     // momwire#1898: bspline's junction rows eliminated before the factor.
     // Not a fill lever: `bspline::solve_ports` reads it from the REQUESTED
     // set at solve time, as `BSplineSolver` reads its flag at construction.
@@ -236,9 +229,14 @@ struct Features {
     // momwire#1911), bs2's census and same-edge Toeplitz form
     // (`_nec5_bspline_printout_core.cpp`, momwire#2063, #1809), and razor2p's
     // fill-pair reuse (the razor seam's `FrontInputs::pair_reuse`,
-    // momwire#1971). The executables request it with MOMWIRE_X_PAIR_REUSE
-    // (standalone/momwire_razor2p.cpp); the in-process hook
-    // (`sinusoidal_nec4_printout(features=)`) requests it too.
+    // momwire#1971). bs2's crossing serve also reads it from the ACTIVE set
+    // (`main_split`, under the fill's `FeatureFill`): it keys the buried cross
+    // family on the node-pair triple (momwire#2237 step 6,
+    // `_crossing_fill._TripleKeys`), as `_main_split` does under
+    // `CrossingContext.cross_keyed`. The executables request it with
+    // MOMWIRE_X_PAIR_REUSE (standalone/momwire_razor2p.cpp); the in-process
+    // hooks (`sinusoidal_nec4_printout(features=)`, `bspline_buried_stages`)
+    // request it too.
     bool pair_reuse = false;
     // momwire#1847: the transmitted grid blended from frequency anchors
     // (`somm_trans::anchored_grid_reading`). Not a near-interface lever

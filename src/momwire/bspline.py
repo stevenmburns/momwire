@@ -194,6 +194,19 @@ DEFAULT_PAIR_ORDER_LADDER = ((16.0, 4),)
 # (the bulk of their fill) drop from 64 to 16 kernel reads.
 BURIED_PAIR_ORDER_LADDER = _buried_quadrature.BSPLINE.ladder
 
+# The buried fill's `pair_reuse` outcome (momwire#2237 step 6), in the fill
+# report, the decline advisory and the printout's served note; the
+# executables' bs2 route (`_nec5_bspline_printout_core.cpp`) spells the same
+# reasons. Keyed, the note reads "pair_reuse used (buried cross family keyed)"
+# (`_served.CROSS_KEYED`). Not keyed: the reason is the decline's when a
+# crossing main sandwich declined the key, else the buried fill's, which
+# reads no segment-pair plan.
+BURIED_REUSE_UNREAD = "the buried fill does not read the hint"
+BURIED_CROSS_DECLINED = "the buried cross family repeats too little to key"
+BURIED_CROSS_NO_WIRE_MAP = (
+    "the buried cross family is keyed on node-pair triples, not wire pairs"
+)
+
 _HAVE_BSPLINE_ASSEMBLE_ACCEL = _acc is not None and hasattr(_acc, "assemble_Z_bspline")
 _HAVE_BSPLINE_ASSEMBLE_W_ACCEL = _acc is not None and hasattr(
     _acc, "assemble_Z_bspline_weighted"
@@ -1927,7 +1940,6 @@ class BSplineSolver(
         crossing_sheet_retune=None,
         crossing_above_rule=None,
         kcl_nullspace=None,
-        cross_triple_reuse=None,
         snap_congruent=None,
         cancel=None,
         wire_labels=None,
@@ -1994,7 +2006,6 @@ class BSplineSolver(
             crossing_sheet_retune=crossing_sheet_retune,
             crossing_above_rule=crossing_above_rule,
             kcl_nullspace=kcl_nullspace,
-            cross_triple_reuse=cross_triple_reuse,
             snap_congruent=snap_congruent,
             mixed_lu=mixed_lu,
             rotational_symmetry=(
@@ -2055,11 +2066,6 @@ class BSplineSolver(
         # defers to MOMWIRE_X_CROSSING_SHEET_RETUNE (`_features`, reach 1,
         # python); off is the shipped census, bit for bit.
         self._crossing_sheet_retune = bound["crossing_sheet_retune"]
-        # momwire#2237 step 6: the buried fill's cross family keyed on its
-        # node-pair triples at the pair_reuse rounding. None defers to
-        # MOMWIRE_X_CROSS_TRIPLE_REUSE (`_features`, reach 1, python); off is
-        # the exact-triple memo, bit for bit.
-        self._cross_triple_reuse = bound["cross_triple_reuse"]
         # momwire#2237: rotated copies that agree only to the deck's print
         # precision snapped onto exact copies before anything reads the
         # geometry (`_snap_congruent`). None defers to
@@ -3307,6 +3313,10 @@ class BSplineSolver(
                 for j_idx, _v in self.junction_ports
                 for w, e in self.junctions[j_idx]
             ),
+            # momwire#2237 step 6: `pair_reuse` keys the buried fill's cross
+            # family on its node-pair triples (`_crossing_fill._main_split`);
+            # off, the exact-triple memo, bit for bit.
+            cross_keyed=self._reuse_on,
         )
 
     def _grounded_junctions(self):
@@ -5380,6 +5390,7 @@ class BSplineSolver(
 
     def _fill_report_begin(self):
         self._fill_ground_notes = {}
+        self._fill_cross_keyed = None
         return self.__dict__.get("_fill_served")
 
     def _note_ground_fill(
@@ -5465,6 +5476,22 @@ class BSplineSolver(
         )
         if not self._fill_reuse_asked:
             ledger.reuse = None
+            return
+        keyed = self.__dict__.get("_fill_cross_keyed")
+        if keyed is not None:
+            # The buried fill keyed its cross family (momwire#2237 step 6):
+            # counted in its own unit, the distinct exact node-pair triples
+            # the keyed main sandwiches asked, those evaluated, and those
+            # that took another triple's values. The buried fill reads no
+            # segment-pair plan, so this is the fill's only family.
+            distinct, evaluated = keyed["distinct"], keyed["evaluated"]
+            ledger.reuse = _fill_report.reuse_entry(
+                "served",
+                families={
+                    "cross": _fill_report.family(distinct, evaluated, 0, evaluated)
+                },
+            )
+            ledger.last = {"cross_keyed": True}
             return
         detail = self.__dict__.get("_fill_served")
         reused = 0
@@ -5553,6 +5580,8 @@ class BSplineSolver(
         detail = ledger.last
         if detail is None:
             return {"unavailable": _fill_report.PLAN_GONE}
+        if detail.get("cross_keyed"):
+            return {"unavailable": BURIED_CROSS_NO_WIRE_MAP}
         geom = self._build_geometry()
         seg_off = np.asarray(geom["seg_offsets"], dtype=np.int64)
         sizes = np.diff(seg_off)
@@ -9276,11 +9305,37 @@ class BSplineSolver(
     ):
         """`_compute_Z_operator_buried_scoped` under this solver's
         near-interface levers (`_near_interface.under_levers`: momwire#1860,
-        #1956, set in one place since #1980)."""
-        self._decline_unread_plan("the buried fill does not read the hint")
-        return self._compute_Z_operator_buried_scoped(
+        #1956, set in one place since #1980).
+
+        Under `pair_reuse` the crossing fill keys its cross family
+        (momwire#2237 step 6, `CrossingContext.cross_keyed`); what that did
+        is this fill's reuse outcome (`_fill_report_end`): keyed, or declined
+        by every main sandwich (`_crossing_fill._keyed_pays`), or no crossing
+        main sandwich at all."""
+        self._decline_unread_plan(BURIED_REUSE_UNREAD)
+        routes, stats = _crossing_fill._ROUTES, _crossing_fill._TRIPLE_KEY_STATS
+        before = (
+            routes["keyed_main_splits"],
+            routes["keyed_declined"],
+            stats["distinct"],
+            stats["evaluated"],
+        )
+        out = self._compute_Z_operator_buried_scoped(
             geom, supp_seg, polys, rows=rows, compact=compact
         )
+        if self._reuse_on:
+            routes, stats = _crossing_fill._ROUTES, _crossing_fill._TRIPLE_KEY_STATS
+            keyed = routes["keyed_main_splits"] - before[0]
+            if keyed > 0:
+                self._fill_cross_keyed = {
+                    "keyed": keyed,
+                    "distinct": stats["distinct"] - before[2],
+                    "evaluated": stats["evaluated"] - before[3],
+                }
+                self.pair_reuse_declined = None
+            elif routes["keyed_declined"] - before[1] > 0:
+                self.pair_reuse_declined = BURIED_CROSS_DECLINED
+        return out
 
     def _compute_Z_operator_buried_scoped(
         self, geom, supp_seg, polys, rows=None, compact=False

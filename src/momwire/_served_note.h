@@ -31,10 +31,14 @@ constexpr std::size_t WIDTH = 132;
 constexpr const char *PREFIX = " momwire: ";
 constexpr const char *NO_REASON = "no reason given";
 constexpr const char *NO_PLAN_READ = "this fill's route reads no reuse plan";
+// `_served.CROSS_KEYED`: bs2's buried fill keyed its cross family
+// (momwire#2237 step 6), "pair_reuse used (buried cross family keyed)"
+constexpr const char *CROSS_KEYED = "buried cross family keyed";
 
 struct Outcome {
     bool used;
     std::string reason;  // why not, when not used
+    std::string detail;  // what it served, when used ("" for nothing to say)
 };
 
 struct Ledger {
@@ -91,34 +95,38 @@ inline std::string reason_words(const std::string &raw) {
 }
 
 // One solve's `pair_reuse` outcome: `why` is the declined reason (raw), ""
-// when the solve took the plan.
-inline void pair_reuse(bool used, const std::string &why) {
+// when the solve took the plan; `detail` what a used one served, "" for
+// nothing to say (`_served.Outcome.detail`).
+inline void pair_reuse(bool used, const std::string &why, const std::string &detail = std::string()) {
     Ledger &l = ledger();
     if (l.armed == 0) return;
-    l.pair_reuse.push_back({used, used ? std::string() : reason_words(why)});
+    l.pair_reuse.push_back({used, used ? std::string() : reason_words(why), used ? detail : std::string()});
 }
 
-// `_served.note`, for a feature with no detail.
+// `_served.note`: the first used solve's detail, if any, in brackets.
 inline std::string note(const std::string &name, const std::vector<Outcome> &solves) {
     const std::size_t n = solves.size();
     std::size_t k = 0;
-    std::string reason;
+    std::string reason, detail;
     for (const Outcome &s : solves) {
-        if (s.used)
+        if (s.used) {
             k++;
-        else if (reason.empty() && !s.reason.empty())
+            if (detail.empty() && !s.detail.empty()) detail = s.detail;
+        } else if (reason.empty() && !s.reason.empty()) {
             reason = s.reason;
+        }
     }
     if (reason.empty()) reason = NO_REASON;
+    const std::string tail = detail.empty() ? std::string() : " (" + detail + ")";
     std::string text;
     if (k == n)
-        text = name + " used" + (n == 1 ? std::string() : " at all " + std::to_string(n) + " solves");
+        text = name + " used" + (n == 1 ? std::string() : " at all " + std::to_string(n) + " solves") + tail;
     else if (k == 0)
         text = name + " not used" + (n == 1 ? std::string() : " at any of " + std::to_string(n) + " solves") +
                " - " + reason;
     else
-        text = name + " used at " + std::to_string(k) + " of " + std::to_string(n) +
-               " solves; not used at the rest - " + reason;
+        text = name + " used at " + std::to_string(k) + " of " + std::to_string(n) + " solves" + tail +
+               "; not used at the rest - " + reason;
     std::string line = PREFIX + text;
     if (line.size() > WIDTH) line = line.substr(0, WIDTH - 3) + "...";
     return line;

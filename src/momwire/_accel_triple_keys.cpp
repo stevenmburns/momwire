@@ -1,5 +1,5 @@
 // momwire#2237: the binding of the cross family's keyed triples
-// (`_crossing_fill._TripleKeys`, the opt-in `cross_triple_reuse`). The class
+// (`_crossing_fill._TripleKeys`, bs2 `pair_reuse`). The class
 // itself is `_triple_keys_core.h`, which the bs2 executables' crossing serve
 // includes too, so the two key the same triples the same way; this TU only
 // moves arrays in and out, with the GIL released for the pass.

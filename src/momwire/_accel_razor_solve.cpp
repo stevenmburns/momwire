@@ -1542,7 +1542,7 @@ py::dict bspline_two_radius_routes(bool reset) {
 }
 
 // TEST HOOK (momwire#2237 step 6): the C++ crossing serve's keyed main
-// sandwiches (`cross_triple_reuse`), per process: `_crossing_fill._ROUTES`'
+// sandwiches (`pair_reuse`'s keyed cross family), per process: `_crossing_fill._ROUTES`'
 // keyed_main_splits / keyed_declined / far_aca_blocks / far_dense_blocks and
 // `_TRIPLE_KEY_STATS`' counters (bar peak_classes); `reset` zeroes them after
 // reading.
@@ -1568,6 +1568,11 @@ py::dict bspline_cross_triple_routes(bool reset) {
 // TEST HOOK (momwire#2237 step 1b): `_SHARE_TWO_RADIUS_MAIN`'s twin for the
 // C++ crossing serve; returns the previous setting.
 bool bspline_share_two_radius_main(bool on) { return mw::bspline::set_share_two_radius_main(on); }
+
+// TEST HOOK (momwire#2237 step 6): `_crossing_fill._KEYED_CROSS`'s twin for
+// the C++ crossing serve (false: `pair_reuse` without the keyed cross
+// family); returns the previous setting.
+bool bspline_keyed_cross(bool on) { return mw::bspline::set_keyed_cross(on); }
 
 // TEST HOOK (momwire#1517 step 3c): per bspline Sommerfeld preparation, the
 // raised pairs and their graded / base-order moments in C++.
@@ -1666,6 +1671,11 @@ py::list bspline_buried_stages(py::bytes latin1, std::vector<uintptr_t> blas, bo
         fp.ladder = {{0.1, 32}, {1.5, 16}, {2.0, 8}, {4.0, 4}};
         fp.n_qp_same_edge = 4;
         fp.extended_kernel = fr.extended_kernel;
+        // `pair_reuse` as the printout's buried fill takes it
+        // (`_nec5_bspline_printout_core.cpp`): the same-edge Toeplitz form,
+        // and the crossing serve's keyed cross family (momwire#2237 step 6)
+        fp.pair_reuse = ni_eval::requested_features().pair_reuse;
+        fp.offset_reuse = fp.pair_reuse;
         try {
             py::gil_scoped_release release;
             mw::bspline::CrossingStages st;
@@ -2043,6 +2053,9 @@ void register_razor_solve(py::module_ &m) {
           "counters, per process.");
     m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
           "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
+          "returns the previous setting.");
+    m.def("bspline_keyed_cross", &bspline_keyed_cross, py::arg("on"),
+          "TEST HOOK (momwire#2237 step 6): key pair_reuse's buried cross family (TEST-ONLY off); "
           "returns the previous setting.");
     m.def("bspline_buried_stages", &bspline_buried_stages, py::arg("latin1"),
           py::arg("blas") = std::vector<uintptr_t>(), py::arg("cross") = false,

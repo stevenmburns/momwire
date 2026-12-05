@@ -70,6 +70,11 @@ PREFIX = " momwire: "
 #: The reason given when a solve declined and named none.
 NO_REASON = "no reason given"
 
+#: `pair_reuse`'s detail when bs2's buried fill keyed its cross family
+#: (momwire#2237 step 6; `bspline.BURIED_CROSS_KEYED`, and the executables'
+#: `_served_note.h`): ``pair_reuse used (buried cross family keyed)``.
+CROSS_KEYED = "buried cross family keyed"
+
 # How `_rotational_symmetry`'s decline sentences open.
 _ROTATIONAL_PREFIX = "rotational symmetry: "
 
@@ -140,10 +145,13 @@ def record_fill(solver, ledger) -> None:
     reuse = ledger.reuse
     if reuse is not None:
         used = reuse["state"] != "declined"
+        # bs2's buried fill serves its cross family keyed (momwire#2237 step
+        # 6), its only family: the note says which reuse that was.
+        detail = CROSS_KEYED if used and "cross" in reuse["families"] else None
         _merge(
             entry,
             "pair_reuse",
-            Outcome(used, None if used else _reason(reuse["declined"])),
+            Outcome(used, None if used else _reason(reuse["declined"]), detail),
         )
     sector_of = getattr(solver, "_fill_report_sector", None)
     sector = None if sector_of is None else sector_of(ledger)
