@@ -8,8 +8,8 @@ here, on invented decks a few seconds each:
 * a buried fill hits the memo (the counters say so), and with the memo off
   (`_ROW_WEIGHTS_MEMO`, the negative control) it counts nothing -- so the
   count fails if the memo is ever bypassed;
-* the fill's Z is the memo-less fill's to the bit, with the
-  `cross_triple_reuse` switch off and on;
+* the fill's Z is the memo-less fill's to the bit, with `pair_reuse` (and
+  so the keyed cross family, momwire#2237 step 6) off and on;
 * a hit is the miss's answer, keyed on the points and rows by content, with
   read-only buffers, and the memo lives on the axis, not in module state.
 """
@@ -27,7 +27,7 @@ from momwire import _crossing_fill as cf
 from momwire.deck._nec5 import parse_nec5
 from momwire.dropin.nec5._serve import serve
 
-ENV = "MOMWIRE_X_CROSS_TRIPLE_REUSE"
+ENV = "MOMWIRE_X_PAIR_REUSE"
 
 
 def _deck(n=4):
