@@ -152,16 +152,72 @@ EK ek_cut(const EK &ek, const std::vector<size_t> *rows, const std::vector<size_
 
 using Block = CArray;  // (nd, nd, Ni, Nj) C order
 
+// Where the pieces of a split off-edge block land (momwire#2256). A block
+// whose rows carry more than one radius, whose columns carry more than one
+// source-tube radius, or whose ladder needs the phase split is evaluated as
+// sub-blocks, one kernel call each. Each sub-block used to be returned as its
+// own tensor and copied into a zero-filled parent, level by level: on the
+// stepped-taper Yagi of #2256 (1,440 segments, a radius run per section,
+// four source radii) that was two serial zero-fills and two serial copies of
+// the whole (nd, nd, N, N) tensor, 90 of the fill's 420 ms on four threads
+// (an instrumented build), with the workers idle: the libgomp spin of #2256
+// and #2231. It was nearly all of what the radius steps added to bs2's fill:
+// the kernel calls took 230 ms with the steps and 230 ms without them.
+//
+// Now the outermost split allocates the block once, unfilled, and every
+// leaf scatters its kernel output straight to its final place, in parallel.
+// `rows` / `cols` map this call's row i / column j to the outermost block's;
+// a nested split composes them (`sub`), so a leaf element lands where the
+// two copies used to put it: out[R[ri[a]]][C[cj[b]]].
+//
+// The unfilled block is safe because every split covers its block exactly
+// once: the radius runs partition the rows; the source-radius runs the
+// columns; the phase split's ok / no lists partition rows and columns, and
+// it visits all four products, skipping only an empty one, which holds no
+// element. The values are the kernel's, called with the same arguments as
+// before, and a copy moves bits, never rounds them, in any order: the block
+// is bit for bit what it was.
+struct Dst {
+    Block *out = nullptr;
+    size_t Ni = 0, Nj = 0;           // the outermost block's (Ni, Nj)
+    std::vector<size_t> rows, cols;  // this call's row / column -> out's
+    Dst sub(const std::vector<size_t> &ri, const std::vector<size_t> &cj) const {
+        Dst o;
+        o.out = out;
+        o.Ni = Ni;
+        o.Nj = Nj;
+        o.rows.reserve(ri.size());
+        for (size_t i : ri) o.rows.push_back(rows[i]);
+        o.cols.reserve(cj.size());
+        for (size_t j : cj) o.cols.push_back(cols[j]);
+        return o;
+    }
+};
+
 template <class K>
 Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows, K k, int d, int64_t n_qp,
-              const EK &ek, const Ladder &ladder_in);
+              const EK &ek, const Ladder &ladder_in, const Dst *dst = nullptr);
+
+// One kernel call: the block of a single observer radius `a` and a single
+// source-tube radius (or none), on the ladder `lad` already trimmed for it.
+template <class K>
+Block offedge_leaf(const Segs &si, const Segs &sj, double a, K k, int d, int64_t n_qp, const EK &ek,
+                   const Ladder &lad);
 
 // `abs(k)`: a real k's magnitude, or CPython's complex abs (hypot) of the
 // lower medium's
 inline double kmag(double k) { return std::fabs(k); }
 inline double kmag(cdouble k) { return std::hypot(k.real(), k.imag()); }
 
-// Scatter `sub` (nd, nd, |ri|, |cj|) into `out` (nd, nd, Ni, Nj).
+// Below this many elements (512 KiB) a scatter runs on the calling thread:
+// a team's start costs more than the copy.
+constexpr size_t PLACE_PARALLEL_MIN = size_t(1) << 15;
+
+// Scatter `sub` (nd, nd, |ri|, |cj|) into `out` (nd, nd, Ni, Nj). Rows
+// (p, q, a) are split across the threads: they write disjoint rows of `out`
+// (the ri are distinct), and a copy is exact in any order. A scatter is also
+// the first touch of an unfilled block's pages (`Dst`), so the page faults
+// are spread over the threads too.
 void place(Block &out, size_t Ni, size_t Nj, const Block &sub, const std::vector<size_t> &ri,
            const std::vector<size_t> &cj, int nd) {
     // the column list as runs of consecutive indices, each copied whole
@@ -172,13 +228,33 @@ void place(Block &out, size_t Ni, size_t Nj, const Block &sub, const std::vector
         runs.push_back({b, e - b});
         b = e;
     }
-    for (int p = 0; p < nd; p++)
-        for (int q = 0; q < nd; q++)
-            for (size_t a = 0; a < ri.size(); a++) {
-                cdouble *dst = &out[((static_cast<size_t>(p) * nd + q) * Ni + ri[a]) * Nj];
-                const cdouble *src = &sub[((static_cast<size_t>(p) * nd + q) * ri.size() + a) * cj.size()];
-                for (const auto &rn : runs) std::copy(src + rn.first, src + rn.first + rn.second, dst + cj[rn.first]);
-            }
+    const size_t m = ri.size(), n = cj.size();
+    const std::ptrdiff_t n_rows = static_cast<std::ptrdiff_t>(static_cast<size_t>(nd * nd) * m);
+    cdouble *const o = out.data();
+    const cdouble *const s = sub.data();
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static) if (static_cast<size_t>(n_rows) * n >= PLACE_PARALLEL_MIN)
+#endif
+    for (std::ptrdiff_t x = 0; x < n_rows; x++) {
+        const size_t pq = static_cast<size_t>(x) / m, a = static_cast<size_t>(x) % m;
+        cdouble *dst = o + (pq * Ni + ri[a]) * Nj;
+        const cdouble *src = s + (pq * m + a) * n;
+        for (const auto &rn : runs) std::copy(src + rn.first, src + rn.first + rn.second, dst + cj[rn.first]);
+    }
+}
+
+// The destination of a split: the caller's, or (outermost) a new block,
+// unfilled because the split covers it (`Dst`), with identity maps.
+Dst split_dst(const Dst *dst, Block &out, int nd, size_t Ni, size_t Nj) {
+    if (dst != nullptr) return *dst;
+    out = Block(static_cast<size_t>(nd * nd) * Ni * Nj, false);
+    Dst o;
+    o.out = &out;
+    o.Ni = Ni;
+    o.Nj = Nj;
+    for (size_t i = 0; i < Ni; i++) o.rows.push_back(i);
+    for (size_t j = 0; j < Nj; j++) o.cols.push_back(j);
+    return o;
 }
 
 // the kernel's output as it is (no copy)
@@ -189,9 +265,13 @@ Block from_nd(const nd::array_t<std::complex<double>> &a) {
 // `_seg_seg_full_moments_offedge`: a real k, or a complex one (the lower
 // medium's, momwire#778: the plain kernel's COMPLEX_K instantiation, no
 // extended kernel).
+//
+// With `dst`, the block is scattered into dst->out (`Dst`) and an empty
+// Block is returned; without it, the block is returned: the kernel's own
+// output when no split is needed (no copy), else a block of its own.
 template <class K>
 Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows, K k, int d, int64_t n_qp,
-              const EK &ek, const Ladder &ladder) {
+              const EK &ek, const Ladder &ladder, const Dst *dst) {
     constexpr bool CPLX = std::is_same<K, cdouble>::value;
     if (CPLX && ek.on) throw FrontNotPorted("the extended kernel at a complex k");
     const int nd = d + 1;
@@ -210,16 +290,16 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
         const bool all_ok = no_i.empty() && no_j.empty();
         const bool any_ok = !ok_i.empty() && !ok_j.empty();
         if (!(all_ok || !any_ok)) {
-            Block out(static_cast<size_t>(nd * nd) * Ni * Nj);
+            Block out;
+            const Dst to = split_dst(dst, out, nd, Ni, Nj);
             for (const auto *ri : {&ok_i, &no_i}) {
                 if (ri->empty()) continue;
                 for (const auto *cj : {&ok_j, &no_j}) {
                     if (cj->empty()) continue;
                     std::vector<double> a_sub;
                     for (size_t i : *ri) a_sub.push_back(a_rows[i]);
-                    place(out, Ni, Nj,
-                          offedge(si.take(*ri), sj.take(*cj), a_sub, k, d, n_qp, ek_cut(ek, ri, cj), ladder),
-                          *ri, *cj, nd);
+                    const Dst sub = to.sub(*ri, *cj);
+                    offedge(si.take(*ri), sj.take(*cj), a_sub, k, d, n_qp, ek_cut(ek, ri, cj), ladder, &sub);
                 }
             }
             return out;
@@ -244,7 +324,8 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
     if (d > BSPLINE_ACCEL_MAX_D) throw FrontNotPorted("degree beyond the C++ kernels");
     // radius runs
     if (!uniform) {
-        Block out(static_cast<size_t>(nd * nd) * Ni * Nj);
+        Block out;
+        const Dst to = split_dst(dst, out, nd, Ni, Nj);
         size_t s = 0;
         while (s < Ni) {
             size_t e = s + 1;
@@ -254,8 +335,8 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
             std::vector<size_t> cols;
             for (size_t j = 0; j < Nj; j++) cols.push_back(j);
             std::vector<double> a_sub(e - s, a_rows[s]);
-            place(out, Ni, Nj, offedge(si.take(rows), sj, a_sub, k, d, n_qp, ek_cut(ek, &rows, nullptr), lad),
-                  rows, cols, nd);
+            const Dst sub = to.sub(rows, cols);
+            offedge(si.take(rows), sj, a_sub, k, d, n_qp, ek_cut(ek, &rows, nullptr), lad, &sub);
             s = e;
         }
         return out;
@@ -265,7 +346,8 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
     if (ek.on && ek.b_kind == EK::per_col) {
         std::map<double, std::vector<size_t>> runs;  // np.unique: ascending
         for (size_t j = 0; j < Nj; j++) runs[ek.b_j[j]].push_back(j);
-        Block out(static_cast<size_t>(nd * nd) * Ni * Nj);
+        Block out;
+        const Dst to = split_dst(dst, out, nd, Ni, Nj);
         std::vector<size_t> rows;
         for (size_t i = 0; i < Ni; i++) rows.push_back(i);
         for (const auto &kv : runs) {
@@ -273,11 +355,22 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
             sub.b_kind = EK::scalar;
             sub.b = kv.first;
             sub.b_j.clear();
-            place(out, Ni, Nj, offedge(si, sj.take(kv.second), a_rows, k, d, n_qp, sub, lad), rows,
-                  kv.second, nd);
+            const Dst sd = to.sub(rows, kv.second);
+            offedge(si, sj.take(kv.second), a_rows, k, d, n_qp, sub, lad, &sd);
         }
         return out;
     }
+    Block J = offedge_leaf(si, sj, a, k, d, n_qp, ek, lad);
+    if (dst == nullptr) return J;
+    place(*dst->out, dst->Ni, dst->Nj, J, dst->rows, dst->cols, nd);
+    return Block();
+}
+
+template <class K>
+Block offedge_leaf(const Segs &si, const Segs &sj, double a, K k, int d, int64_t n_qp, const EK &ek,
+                   const Ladder &lad) {
+    constexpr bool CPLX = std::is_same<K, cdouble>::value;
+    const size_t Ni = si.n(), Nj = sj.n();
     const CF li = borrow(si.l, {static_cast<nd::ssize_t>(Ni), 3}),
              ri = borrow(si.r, {static_cast<nd::ssize_t>(Ni), 3}),
              lj = borrow(sj.l, {static_cast<nd::ssize_t>(Nj), 3}),
