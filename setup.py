@@ -604,6 +604,10 @@ _ACCEL_SOURCES = [
     # momwire#1224: exact-equality grouping by hashing (the crossing fill's
     # dedups). No floating-point arithmetic, and its own TU regardless.
     "src/momwire/_accel_factorize.cpp",
+    # momwire#2237: the cross family's keyed triples in one pass (the key,
+    # the class map, the representatives and their groups). Its own TU: its
+    # float arithmetic is `_key_round`'s numpy order, nothing else.
+    "src/momwire/_accel_triple_keys.cpp",
     # momwire#1224: the crossing main sandwich's left products read straight
     # from the product tiles. Its own TU: it does float arithmetic whose
     # order is the numpy route's, and nothing else may move its codegen.
