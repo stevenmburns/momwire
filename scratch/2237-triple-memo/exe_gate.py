@@ -175,7 +175,12 @@ def cmd_cmp(results, a, b, skip_line2):
             f"{'SAME' if same_arr else 'DIFF'} ({len(names)})  |dZin|/|Zin| {dzin:.3g}"
             f"   line2[{a}]: {line2.strip()}"
         )
-    print(f"{a} vs {b}: {bad} differ; worst |dZin|/|Zin| {worst:.3g}")
+    n = len(list(da.glob("*.out")))
+    if n == 0:
+        # An empty side compares nothing: say so, never "0 differ".
+        print(f"{a} vs {b}: NO PRINTOUTS under {da}")
+        return 2
+    print(f"{a} vs {b}: {n} decks, {bad} differ; worst |dZin|/|Zin| {worst:.3g}")
     return 1 if bad else 0
 
 
