@@ -1849,7 +1849,15 @@ class SinusoidalSolver(
                 "matrix. Drop rotational_symmetry=True to solve this deck "
                 "densely."
             )
-        return RS.sector_map(self)
+        smap = RS.sector_map(self)
+        if smap.split is not None:
+            # momwire#2238 step 2 is bs2 first: no point-matched split yet.
+            raise RS.RotationalSymmetryRefused(
+                "rotational symmetry: sub-structure split: the split is not "
+                f"served on {type(self).__name__} yet (bs2 only). Drop "
+                "rotational_symmetry=True to solve this deck densely."
+            )
+        return smap
 
     def _rotational_segments(self, geom):
         """`(sectors, axial, rows, row_of, D)`: the route's segment groups,
