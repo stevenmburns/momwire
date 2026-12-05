@@ -61,7 +61,10 @@ def _clean(monkeypatch):
     acc.bspline_reuse_set_same_edge_near_lengths(-1)
     acc.bspline_reuse_set_small_deck_segs(-1)
     acc.pair_reuse_cap_compression(-1)
+    # the plan's mechanics on decks too small to repay it (momwire#2249)
+    acc.bspline_reuse_set_cost_rule(False)
     yield
+    acc.bspline_reuse_set_cost_rule(True)
     acc.bspline_reuse_set_routine_probe(0)
     acc.bspline_reuse_set_same_edge_near_lengths(-1)
     acc.bspline_reuse_set_small_deck_segs(-1)

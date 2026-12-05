@@ -49,7 +49,10 @@ def _fresh():
     acc.bspline_reuse_cache_clear()
     acc.bspline_reuse_set_small_deck_segs(0)
     acc.bspline_reuse_set_window_probe(0)
+    # the plan's mechanics on decks too small to repay it (momwire#2249)
+    acc.bspline_reuse_set_cost_rule(False)
     yield
+    acc.bspline_reuse_set_cost_rule(True)
     acc.bspline_reuse_set_window_probe(0)
     acc.bspline_reuse_set_small_deck_segs(-1)
     acc.bspline_reuse_cache_clear()
