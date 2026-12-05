@@ -36,7 +36,7 @@ using I8 = py::array_t<int8_t, py::array::c_style | py::array::forcecast>;
 
 PlanHandle reuse_plan(F64 seg_l, F64 seg_r, F64 a, I32 edge, py::object group_i, py::object group_j,
                       py::object b_src, std::vector<double> thresholds, int degree, py::object img_l,
-                      py::object img_r, py::object img_mode, py::object edge_h) {
+                      py::object img_r, py::object img_mode, py::object edge_h, std::vector<int64_t> orders) {
     const int64_t n = static_cast<int64_t>(a.size());
     if (seg_l.ndim() != 2 || seg_l.shape(0) != n || seg_l.shape(1) != 3 || seg_r.ndim() != 2 ||
         seg_r.shape(0) != n || seg_r.shape(1) != 3 || edge.size() != n)
@@ -66,6 +66,9 @@ PlanHandle reuse_plan(F64 seg_l, F64 seg_r, F64 a, I32 edge, py::object group_i,
         g.b_src = bs.data();
     }
     g.thresholds = std::move(thresholds);
+    if (!orders.empty() && orders.size() != g.thresholds.size() + 1)
+        throw std::invalid_argument("bspline pair_reuse: the ladder's orders, the base order first");
+    g.orders = std::move(orders);
     g.degree = degree;
     F64 il, ir;
     I8 im;
@@ -412,6 +415,24 @@ void register_bspline_pair_reuse(py::module_ &m) {
                                "The kept plan's bytes: its maps and groups, and one wavenumber's values.")
         .def_property_readonly("census_peak_bytes", [](const PlanHandle &h) { return h.plan->census_peak_bytes; })
         .def("stats", &stats)
+        .def("fill_cost", [](const PlanHandle &h) -> py::object {
+            const br::FillCost c = br::fill_cost(*h.plan);
+            if (!c.counted) return py::none();
+            py::dict d;
+            d["pairs"] = c.pairs;
+            d["kernel_all"] = c.kernel_all;
+            d["kernel_off"] = c.kernel_off;
+            d["kernel_reps"] = c.kernel_reps;
+            d["edges"] = c.edges;
+            d["edge_kinds"] = c.edge_kinds;
+            return py::object(std::move(d));
+        }, "THE COST RULE's counts (momwire#2249), node pairs, or None when the census took none.")
+        .def("repay_reason", [](const PlanHandle &h, bool tensor, bool off_edge_only) -> py::object {
+            const std::string why = br::repay_reason(*h.plan, tensor, off_edge_only);
+            if (why.empty()) return py::none();
+            return py::str(why);
+        }, py::arg("tensor"), py::arg("off_edge_only"),
+           "Why the plan does not repay on this route (momwire#2249), or None.")
         .def("groups", &groups,
              "The representatives' evaluation groups: (observer rows, sources, classes, at), "
              "class cls[q]'s value at entry at[q] = row * |sources| + column of the group's call.")
@@ -469,6 +490,7 @@ void register_bspline_pair_reuse(py::module_ &m) {
           py::arg("edge"), py::arg("group_i"), py::arg("group_j"), py::arg("b_src"), py::arg("thresholds"),
           py::arg("degree"), py::arg("img_l") = py::none(), py::arg("img_r") = py::none(),
           py::arg("img_mode") = py::none(), py::arg("edge_h") = py::none(),
+          py::arg("orders") = std::vector<int64_t>(),
           "The reuse plan for this geometry, from the process's cache or built; with the mirrored end "
           "points and each segment's own-image mode, its image block too (momwire#2063 step 2a).");
     m.def("bspline_reuse_remainder_plan", &remainder_plan, py::arg("seg_l"), py::arg("seg_r"), py::arg("h"),
@@ -530,5 +552,9 @@ void register_bspline_pair_reuse(py::module_ &m) {
           "entry, code and list entries.");
     m.attr("bspline_reuse_key_bits") = br::KEY_BITS;
     m.attr("bspline_reuse_near_lengths") = br::NEAR_LENGTHS;
+    m.def("bspline_reuse_set_cost_rule", &br::set_cost_rule, py::arg("on"),
+          "TEST HOOK (momwire#2249): False serves every plan THE COST RULE would decline; True restores.");
+    m.attr("bspline_reuse_copy_node_pairs") = br::COPY_NODE_PAIRS;
+    m.attr("bspline_reuse_edge_node_pairs") = br::EDGE_NODE_PAIRS;
     m.attr("bspline_pair_reuse_2063") = true;
 }

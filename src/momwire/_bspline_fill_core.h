@@ -90,6 +90,9 @@ struct FillParams {
     // a deck the buried fill takes.
     bool image = false;
     double image_gz = 0.0;
+    // `swept_mem_mb`: the tensor route's budget (`dense_tensor_fits`), which
+    // THE COST RULE reads to know the route (momwire#2249).
+    int64_t swept_mem_mb = 256;
     // The class values the direct fill evaluated, held for the image fill
     // of the same k (`_held_reuse_values`); null holds nothing.
     struct HeldValues {

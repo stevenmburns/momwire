@@ -13,7 +13,9 @@
 #include <limits>
 #include <algorithm>
 #include <map>
+#include <set>
 #include <string>
+#include <tuple>
 
 namespace mw {
 namespace bspline {
@@ -37,6 +39,7 @@ std::atomic<int> g_length_bits{LENGTH_BITS};
 std::atomic<int> g_image_key_probe{0};
 std::atomic<int> g_routine_probe{0};
 std::atomic<double> g_same_edge_near{NEAR_LENGTHS};
+std::atomic<bool> g_cost_rule{true};
 // The routine bit: w[0]'s top bit, which no general key sets (its exponent,
 // eligibility and two 25-bit types fill bits 0..62).
 constexpr uint64_t ROUTINE_BIT = uint64_t(1) << 63;
@@ -58,6 +61,7 @@ constexpr int LEVEL_HEIGHT_BITS = 44;
 struct Bands {
     std::vector<int64_t> lo, hi;
     int64_t image_edge_pairs = 0;
+    FillCost cost;  // THE COST RULE's counts
 };
 
 bool bit(const std::vector<uint64_t> &b, int64_t c) {
@@ -99,6 +103,57 @@ std::pair<uint64_t, uint64_t> length_type(double h) {
     double inv;
     quantum(h, lb, e, inv);
     return {static_cast<uint64_t>(std::llround(h * inv)), static_cast<uint64_t>(e + 2200) | (uint64_t(1) << 32)};
+}
+
+// THE COST RULE's counts (the header's): each pair's order by the ladder's
+// selector on the census's own lengths and centres, summed in integers so
+// the counts are the same however the rows are shared out.
+FillCost count_cost(const Geometry &g, const std::vector<double> &len, const std::vector<double> &mid,
+                    const FamilyPlan &f) {
+    FillCost c;
+    const int64_t n = g.n;
+    const size_t nt = g.thresholds.size();
+    auto node_pairs = [&](int64_t o, int64_t s) -> int64_t {
+        const double *a = &mid[3 * static_cast<size_t>(o)], *b = &mid[3 * static_cast<size_t>(s)];
+        const double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        const double ratio = std::sqrt(dx * dx + dy * dy + dz * dz) /
+                             std::max(len[static_cast<size_t>(o)], len[static_cast<size_t>(s)]);
+        int64_t q = g.orders[0];
+        for (size_t t = 0; t < nt; t++)
+            if (ratio >= g.thresholds[t]) q = g.orders[t + 1];
+        return q * q;
+    };
+    int64_t all = 0, off = 0;
+#pragma omp parallel for reduction(+ : all, off) schedule(static)
+    for (int64_t o = 0; o < n; o++)
+        for (int64_t s = 0; s < n; s++) {
+            const int64_t q2 = node_pairs(o, s);
+            all += q2;
+            if (g.edge[o] != g.edge[s]) off += q2;
+        }
+    int64_t reps = 0;
+    const int64_t ng = static_cast<int64_t>(f.groups.size());
+#pragma omp parallel for reduction(+ : reps) schedule(dynamic)
+    for (int64_t gi = 0; gi < ng; gi++) {
+        const pair_reuse::Group &G = f.groups[static_cast<size_t>(gi)];
+        for (int32_t o : G.obs)
+            for (int32_t s : G.src) reps += node_pairs(o, s);
+    }
+    std::set<std::tuple<int64_t, uint64_t, uint64_t>> kinds;
+    for (int64_t e0 = 0; e0 < n;) {
+        int64_t e1 = e0;
+        while (e1 < n && g.edge[e1] == g.edge[e0]) e1++;
+        kinds.insert({e1 - e0, bits(g.edge_h[e0]), bits(g.a[e0])});
+        c.edges++;
+        e0 = e1;
+    }
+    c.counted = true;
+    c.pairs = n * n;
+    c.kernel_all = all;
+    c.kernel_off = off;
+    c.kernel_reps = reps;
+    c.edge_kinds = static_cast<int64_t>(kinds.size());
+    return c;
 }
 
 void build(const Geometry &g, Plan &plan_ref) {
@@ -332,6 +387,7 @@ void build(const Geometry &g, Plan &plan_ref) {
         e0 = e1;
     }
     bands->image_edge_pairs = level_pairs;
+    if (!image && g.orders.size() == g.thresholds.size() + 1) bands->cost = count_cost(g, len, mid, f);
     plan->ext_bytes = 16 * static_cast<size_t>(n);
     plan->ext = bands;
     plan->budget_bytes = pair_reuse::held_bytes(*plan);
@@ -356,6 +412,8 @@ std::string fingerprint_of(const Geometry &g) {
     put(s, pair_reuse::cap_key());
     put(s, static_cast<int64_t>(g.thresholds.size()));
     for (double t : g.thresholds) put(s, t);
+    put(s, static_cast<int64_t>(g.orders.size()));
+    for (int64_t q : g.orders) put(s, q);
     put(s, g.group_i != nullptr);
     put(s, g.b_src != nullptr);
     s.append(reinterpret_cast<const char *>(g.seg_l), static_cast<size_t>(3 * g.n) * sizeof(double));
@@ -457,6 +515,27 @@ std::shared_ptr<const Plan> plan_of_classes(const int32_t *cls, int64_t n) {
     }
     pair_reuse::detail::finish(f, reps, 0, POLICY);
     return plan;
+}
+
+void set_cost_rule(bool on) { g_cost_rule.store(on); }
+bool cost_rule() { return g_cost_rule.load(); }
+
+FillCost fill_cost(const Plan &p) {
+    const Bands *b = static_cast<const Bands *>(p.ext.get());
+    return b == nullptr ? FillCost() : b->cost;
+}
+
+std::string repay_reason(const Plan &p, bool tensor, bool off_edge_only) {
+    const FillCost c = fill_cost(p);
+    if (!c.counted || !g_cost_rule.load()) return std::string();
+    const double served = static_cast<double>(c.kernel_reps) + COPY_NODE_PAIRS * static_cast<double>(c.pairs) +
+                          EDGE_NODE_PAIRS * static_cast<double>(c.edges);
+    const double declined = static_cast<double>(tensor && off_edge_only ? c.kernel_off : c.kernel_all) +
+                            EDGE_NODE_PAIRS * static_cast<double>(tensor ? c.edge_kinds : c.edges);
+    if (served < declined) return std::string();
+    char buf[96];
+    std::snprintf(buf, sizeof buf, "the plan would cost more than it saves (est. %.2fx the fill)", served / declined);
+    return buf;
 }
 
 int64_t same_edge_pairs(const Plan &p) { return p.fam.empty() ? 0 : p.fam[0].apart_pairs; }
