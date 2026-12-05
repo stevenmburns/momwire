@@ -775,6 +775,61 @@ FEATURES: dict[str, Feature] = {
             drift=3e-10,
             offer=False,
         ),
+        # Rotated copies snapped onto exact copies (momwire#2237): wires
+        # that a rotation by 2*pi/N about a vertical axis of the deck maps
+        # onto each other to within 2e-6 of the deck's extent -- a radial
+        # field printed by EZNEC, at seven significant figures -- become N
+        # exact copies at exactly 2*pi*s/N, before anything reads the
+        # geometry (`_snap_congruent`). It CHANGES THE DECK, by its print
+        # rounding: the answer is the structure's the deck describes, not the
+        # rounded copy's. A set that does not map within the bar, a deck
+        # already exact, and a snap that would change a junction or a ground
+        # contact are left as written. Each copy's profile is the mean of
+        # the N, also made mirror-symmetric where one vertical plane maps the
+        # orbit onto itself (a radial's), so the keyed fill's mirror pairs
+        # merge too. With `cross_triple_reuse` the keyed
+        # fill then merges as on a full-precision deck; the two switches are
+        # independent. Python only, bs2 only: a geometry pre-pass in
+        # the bs2 solver's constructor (the executables read the deck
+        # themselves and do not run it). Not offered.
+        Feature(
+            name="snap_congruent",
+            reach=1,
+            env="MOMWIRE_X_SNAP_CONGRUENT",
+            solvers=("bspline",),
+            kind="python",
+            issue=2237,
+            since="2026-12-05",
+            kwarg="snap_congruent",
+            paths=(
+                "src/momwire/_snap_congruent.py",
+                "tests/test_snap_congruent_2237.py",
+            ),
+            label="snap rotated copies",
+            summary=(
+                "Treat radials that are rotated copies to within the deck's "
+                "print precision as exact copies. Moves the deck by its "
+                "rounding; with buried radial field reuse, a deck EZNEC wrote "
+                "then solves as fast as one written to full precision."
+            ),
+            # |dZin|/|Zin|, snapped against the deck as written, the bs2
+            # NEC-5 drop-in (Rocketlake, invented decks printed as EZNEC
+            # prints them and to 6 decimals, scratch/2237-triple-memo step
+            # 8): at most 6.5e-11 (32 sloped radials, 7 figures), 3.8e-11
+            # with a C2 head, 1.2e-12 on momwire#2192's stub shape; 0 where
+            # nothing snaps. Tiny against the moves (up to 4.4e-6 m) because
+            # the snapped profile is the MEAN of the copies, and a
+            # rotationally symmetric structure's Zin reads the copies only
+            # through their mean to first order: what is left is second
+            # order in the move. It does not bring the answer nearer a
+            # full-precision deck's either (Zin stays its print rounding,
+            # 3e-9 to 7e-8, away from it). 3e-10 is the worst with ~4.6x
+            # margin; a deck rounded right at the 2e-6 bar would move ~10x
+            # more, and the second-order term ~100x, which is still far
+            # under DEFAULT_DRIFT_MAX.
+            drift=3e-10,
+            offer=False,
+        ),
         # BSplineSolver's junction constraints eliminated before the factor
         # (momwire#1898): Z reduced to the constraint null space in place,
         # where the Schur route back-substitutes n_c extra right-hand sides.

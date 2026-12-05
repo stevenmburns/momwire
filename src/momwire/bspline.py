@@ -1930,6 +1930,7 @@ class BSplineSolver(
         crossing_above_rule=None,
         kcl_nullspace=None,
         cross_triple_reuse=None,
+        snap_congruent=None,
         cancel=None,
         wire_labels=None,
     ):
@@ -1994,6 +1995,7 @@ class BSplineSolver(
             crossing_above_rule=crossing_above_rule,
             kcl_nullspace=kcl_nullspace,
             cross_triple_reuse=cross_triple_reuse,
+            snap_congruent=snap_congruent,
             mixed_lu=mixed_lu,
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
@@ -2058,6 +2060,12 @@ class BSplineSolver(
         # MOMWIRE_X_CROSS_TRIPLE_REUSE (`_features`, reach 1, python); off is
         # the exact-triple memo, bit for bit.
         self._cross_triple_reuse = bound["cross_triple_reuse"]
+        # momwire#2237: rotated copies that agree only to the deck's print
+        # precision snapped onto exact copies before anything reads the
+        # geometry (`_snap_congruent`). None defers to
+        # MOMWIRE_X_SNAP_CONGRUENT (`_features`, reach 1, python); off, the
+        # deck as written, bit for bit.
+        self._snap_congruent = bound["snap_congruent"]
         # momwire#1860 B1: a crossing deck's above/above remainder at the
         # above-ground rule. None defers to MOMWIRE_X_CROSSING_ABOVE_RULE
         # (`_features`, reach 1, python); off is the cross block's order,
@@ -2229,6 +2237,22 @@ class BSplineSolver(
         for i, pl in enumerate(self.wires_polylines):
             if pl.ndim != 2 or pl.shape[0] < 2 or pl.shape[1] != 3:
                 raise ValueError(f"wire {i}: polyline must be (M, 3) with M >= 2")
+        # momwire#2237 (`snap_congruent`): rotated copies that agree only to
+        # the deck's print precision become exact copies, HERE, before the
+        # ground contact, the junctions or any fill reads a coordinate. The
+        # snap never changes the junction rule's grouping or the ground
+        # contact (`_snap_congruent.snap` leaves such an axis as written).
+        # `snapped_congruent` is the snap (None when the switch is off).
+        self.snapped_congruent = None
+        if self._snap_congruent:
+            from . import _snap_congruent
+
+            self.snapped_congruent = _snap_congruent.snap(
+                self.wires_polylines, self.ground_z
+            )
+            self.wires_polylines = [
+                np.asarray(w, dtype=float) for w in self.snapped_congruent.polylines
+            ]
 
         # momwire#282 stage 1: ground CONTACT under the reflection-
         # coefficient ground is refused, at construction, before any
