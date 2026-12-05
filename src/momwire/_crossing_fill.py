@@ -7578,7 +7578,62 @@ def cross_complete_block_reversed(
     return ends.finish(None if t_ba is None else t_ba.T)
 
 
+# The `_row_weights` memo (momwire#2237): one axis's answers, keyed on the
+# other two inputs by content. A main sandwich asks the same (axis, points,
+# rows) many times over -- every direct block whose cluster pairs with
+# several others, and both orientations of a block -- and each ask builds
+# five small CSRs: 4,300 asks for 686 distinct answers in the switched-on
+# buried fill of 32 sloped radials, 0.95 s of its 8.3 s, nearly all of it
+# scipy's per-matrix construction.
+#
+# The memo lives ON THE AXIS (`ax["_row_weights_memo"]`, as `_fdw_csr` is
+# cached there), so it lives exactly as long as the axis -- one cross block
+# of one fill -- and no module state holds anything between solves. The
+# axis is therefore keyed by identity, which its own dict makes exact; what
+# `_row_weights` reads from it (`t`, `w`, `F_csr`, `Fd_csr`) is set once by
+# `axis_data` and never reassigned or written in place. `ii` and `rows` are
+# caller arrays and keyed by content (dtype, shape and bytes). A hit returns
+# the very CSRs the miss built, with their buffers made read-only, so a
+# caller that wrote into one would raise rather than corrupt a later hit.
+#
+# `_ROW_WEIGHTS_STATS` counts hits and misses since a test last reset it.
+# `_ROW_WEIGHTS_MEMO = False` is the TEST-ONLY negative control: every ask
+# builds afresh, the code before the memo.
+_ROW_WEIGHTS_MEMO = True
+_ROW_WEIGHTS_STATS = {"hits": 0, "misses": 0}
+
+
+def _content_key(a):
+    a = np.ascontiguousarray(a)
+    return (a.dtype.str, a.shape, a.tobytes())
+
+
+def _frozen_csr(M):
+    for buf in (M.data, M.indices, M.indptr):
+        buf.flags.writeable = False
+    return M
+
+
 def _row_weights(ax, ii, rows=None):
+    """`_row_weights_built`, served from the axis's memo: see there for the
+    answer, and the comment above for the memo."""
+    if not _ROW_WEIGHTS_MEMO:
+        return _row_weights_built(ax, ii, rows)
+    memo = ax.get("_row_weights_memo")
+    if memo is None:
+        memo = ax["_row_weights_memo"] = {}
+    key = (_content_key(ii), None if rows is None else _content_key(rows))
+    got = memo.get(key)
+    if got is not None:
+        _ROW_WEIGHTS_STATS["hits"] += 1
+        return got
+    _ROW_WEIGHTS_STATS["misses"] += 1
+    got = tuple(_frozen_csr(M) for M in _row_weights_built(ax, ii, rows))
+    memo[key] = got
+    return got
+
+
+def _row_weights_built(ax, ii, rows=None):
     """The four per-basis row-weight matrices of one axis, restricted to
     the point subset `ii` — and, when `rows` is given, to those basis rows
     as well: (F·w·t̂x, F·w·t̂y, F·w·t̂z, F′·w), each a CSR sub-block.
