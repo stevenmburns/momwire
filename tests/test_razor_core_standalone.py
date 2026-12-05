@@ -43,6 +43,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PKG = ROOT / "src" / "momwire"
 SPLIT = ROOT / "scripts" / "core_split"
 FIXTURE = ROOT / "tests" / "fixtures" / "razor_window_n12.npz"
+
+
+def _pragma_free(path: pathlib.Path) -> bool:
+    """Whether a fixture deck carries no `CM momwire: <name>` card. The
+    printout drivers here answer a deck as its text, with no feature asked:
+    a deck's pragma is read by an executable's entry (`DeckPragmas`,
+    standalone/momwire_razor2p.cpp) and by the launcher's, not by the
+    driver, so a pragma deck (tests/fixtures/bs2_buried_cross_reuse_2237,
+    momwire#2237) is held to the launcher by the executables' gates instead
+    (exe_compare.py, tests/test_standalone_nopython.py)."""
+    from momwire import _features
+
+    text = path.read_bytes().decode("latin-1")
+    return not _features.deck_pragmas(text)
+
+
 # `_razor_solve_core.cpp` is the whole-solve prototype's driver of the other
 # two, and `_razor_front_core.cpp` its front half (construction, geometry,
 # the prepared tables, the port columns); both are compiled and linked here
@@ -1306,7 +1322,7 @@ def test_deck_text_to_printout_in_cxx_alone_is_the_launchers(driver, tmp_path):
     decks = [
         p
         for p in sorted((ROOT / "tests" / "fixtures").rglob("*"))
-        if p.is_file() and p.suffix in (".nec", ".deck")
+        if p.is_file() and p.suffix in (".nec", ".deck") and _pragma_free(p)
     ]
     saved = {k: os.environ.get(k) for k in _ONE_THREAD}
     os.environ.update(_ONE_THREAD)
@@ -2064,6 +2080,7 @@ def test_deck_text_to_printout_in_cxx_alone_is_bsplines(driver, tmp_path):
         if p.is_file()
         and p.suffix in (".nec", ".deck")
         and BSPLINE_BURIED_DECKS not in p.parents
+        and _pragma_free(p)
     ]
     counts, reasons = _bspline_printouts(driver, decks, tmp_path)
     # Not vacuous: results, refusals and the INTERNAL ERROR frame all print.
