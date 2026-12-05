@@ -1,0 +1,34 @@
+radial 8 17 0.001 0 off reuse snapreuse
+radial 8 g7 0.001 0 off reuse snapreuse noang ref
+radial 8 6 0.001 0 off reuse snapreuse noang ref
+radial 16 17 0.001 0 off reuse snapreuse
+radial 16 g7 0.001 0 off reuse snapreuse noang ref nomirror
+radial 16 6 0.001 0 off reuse snapreuse noang ref
+radial 32 17 0.001 0 off reuse snapreuse
+radial 32 g7 0.001 0 off reuse snapreuse noang ref nomirror
+radial 32 6 0.001 0 off reuse snapreuse noang ref
+radial 16 17 0.002 0 off reuse snapreuse
+radial 16 g7 0.002 0 off reuse snapreuse noang ref
+radial 16 6 0.002 0 off reuse snapreuse noang ref
+radial 8 17 0.002 0 off reuse snapreuse
+radial 8 g7 0.002 0 off reuse snapreuse
+radial 8 6 0.002 0 off reuse snapreuse
+asym 16 g7 0.001 0 off snap snapreuse
+asym 16 17 0.001 0 off snap snapreuse
+offby 16 g7 0.001 0 off snap snapreuse
+offby 16 17 0.001 0 off snap snapreuse
+flat 16 g7 0.001 0 off reuse snap snapreuse
+flat 16 17 0.001 0 off snap snapreuse
+stub 8 g7 0.001 0 off reuse snap snapreuse
+stub 8 17 0.001 0 off reuse snapreuse
+stub 16 g7 0.001 0 off reuse snap snapreuse
+radial 16 17 0.001 7 off reuse snapreuse
+radial 16 g7 0.001 7 off reuse snapreuse ref nomirror
+radial 16 6 0.001 7 off reuse snapreuse ref nomirror
+radial 32 17 0.001 7 off reuse snapreuse
+radial 32 g7 0.001 7 off reuse snapreuse ref nomirror
+radial 32 6 0.001 7 off reuse snapreuse ref nomirror
+radial 16 17 0.002 7 off reuse snapreuse
+radial 16 g7 0.002 7 off reuse snapreuse
+flat 16 g7 0.001 7 off snap snapreuse
+flat 16 17 0.001 7 off reuse snapreuse

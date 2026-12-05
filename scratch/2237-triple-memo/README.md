@@ -430,3 +430,274 @@ The sse2 build is the one an sse2-only PC picks. Peak RSS was not measured here.
 
 Files: `exe_decks.py`, `exe_gate.py`, `exe_timing.sh`; results in
 `results/exe/` (comparisons, the shipped build's refusal, timing).
+
+## 2026-12-05: risk 7, a coarse key for 7-figure decks: step 0 says no
+
+Steve asked for the keyed cross triples to work on decks whose coordinates
+EZNEC printed, at least optionally. EZNEC writes GW coordinates to about 7
+significant figures (%G: `10.48226`, `.0127`), so a rotated radial is
+congruent only to about 5e-7 relative a coordinate, and the 2^-40 key merges
+nothing (such a fill declines). The plan was a separate opt-in switch,
+`cross_triple_coarse`, keying the same fill at coarser bits. Its acceptance
+condition: the coarse key's drift against the switch-off fill of the SAME deck
+at least 3x below the deck's own print rounding (Zin of the printed deck
+against the full-precision deck, both off) and below `LAST_DIGITS_DRIFT`
+(1e-6), at bits that still recover most of the full-precision class count.
+
+**No bits value meets it, so the switch was not built.**
+
+Rocketlake, `OMP_NUM_THREADS=4`, main 902b1035. `run.py --digits g7` is the
+EZNEC printer (7 significant figures, %G, trailing zeros and a leading zero
+dropped); `--digits 6` six decimals; `17` full precision. `S7_BITS`
+(measure-only, in `run.py`) keys the exact switch's fill at 2^-S7_BITS: the
+key, the decline's sample and the far blocks' keyed rho all move together,
+as the coarse switch would have. Every figure is |dZin|/|Zin| against the
+switch-off fill (sheets as default) of the same deck; "classes" is against the
+full-precision deck's at 2^-40 (16 radials 94,221, 32 radials 168,242:
+fills 2.59 s and 6.88 s against 7.54 s and 24.24 s off). Buried-fill wall
+time in seconds. Full table: `results/risk7/step0_table.md`.
+
+| deck | print rounding | off | 2^-24 | 2^-22 | 2^-20 | 2^-18 | 2^-16 |
+|---|---|---|---|---|---|---|---|
+| g7 radial 8 | 6.9e-8 | 2.57 s | | 1.22x, 1.36 s, 7.7e-9 | 1.06x, 1.24 s, 1.1e-8 | 1.01x, 1.27 s, 1.1e-8 | 1.00x, 1.19 s, 1.2e-8 |
+| g7 radial 16 | 6.9e-8 | 8.40 s | 2.96x, 5.69 s, 8.0e-10 | 2.19x, 4.60 s, 4.6e-9 | 1.38x, 3.56 s, **3.2e-8** | 1.09x, 2.91 s, **4.6e-8** | 1.02x, 2.80 s, **4.9e-8** |
+| g7 radial 16 r0.002 | 6.6e-8 | 15.62 s | | 2.18x, 8.14 s, 4.4e-9 | 1.38x, 6.04 s, **3.3e-8** | 1.09x, 4.92 s, **4.9e-8** | 1.02x, 4.67 s, **5.0e-8** |
+| g7 radial 32 | 3.3e-8 | 23.40 s | 4.08x, 17.17 s, 1.5e-9 | 2.42x, 12.67 s, **6.0e-8** | 1.39x, 11.85 s, **3.9e-8** | 1.10x, 8.00 s, **5.4e-8** | 1.02x, 7.46 s, **6.4e-8** |
+| d6 radial 16 | 1.9e-8 | 7.00 s | declines | 1.45x, 3.69 s, **1.2e-7** | 1.11x, 3.15 s, **1.3e-7** | 1.03x, 2.97 s, **1.5e-8** | 1.00x, 2.77 s, **1.8e-8** |
+| d6 radial 32 | 3.0e-9 | 22.61 s | declines | 1.53x, 10.15 s, **1.4e-8** | 1.14x, 8.61 s, **9.0e-9** | 1.03x, 8.13 s, **7.5e-7** | 1.00x, 7.68 s, **9.2e-9** |
+
+Bold: not 3x below the deck's print rounding. The only bits under the bar on
+every 7-figure deck is 2^-24, where the classes are 3.0x (16 radials) and
+4.1x (32) the full-precision count and the fill gains 1.5x and 1.4x, against
+2.9x and 3.5x on a full-precision deck. On 6-decimal decks no bits is under
+it: 2^-24 declines (sample fractions 0.83 and 0.80), and every coarser key
+drifts above the print rounding, up to 7.5e-7 (32 radials at 2^-18), within
+a factor of 1.3 of `LAST_DIGITS_DRIFT`.
+
+Why, from the split (`step7_0dec.sh`, `results/risk7/decompose_table.md`:
+no sheets, the far blocks routed on exact rho against on keyed rho):
+
+- **The key alone moves Zin by about the print rounding.** A member takes
+  its representative's exact values, and the twins of a printed deck differ
+  by the print rounding, so each merge substitutes a geometry perturbed by
+  that much: 3.2e-8 (16 radials, 2^-20) and 5.1e-8 (32) on g7 with the route
+  held exact. That is the same order as the print rounding by construction,
+  never 3x below it, whatever the bits.
+- **The keyed-rho route adds erratic jumps.** A partly merged fill feeds far
+  blocks samples from mixed geometries: g7 32 at 2^-22 goes from 6.3e-9 (key
+  alone) to 6.0e-8, with max|dZ| 2.8e-9 of max|Z| on entries ~1e-9 of it;
+  d6 16 at 2^-20 from 1.4e-8 to 1.3e-7. So the drift is not monotone in the
+  bits.
+- **Coarse keys merge genuinely distinct triples.** On full-precision decks
+  2^-20 and finer keep the exact key's classes (to 0.12 %) and Zin (within
+  1.1e-12), but 2^-18 moves 32 radials 9.6e-9 (the exact key: 7.0e-11), and on
+  d6 32 radials the key alone at 2^-18 moves Zin 7.4e-7.
+
+The decline at the coarse bits still declines the asymmetric control: asym
+16 samples 0.99-1.00 at every bits, g7 and full precision, byte-identical to
+off.
+
+Not built, and why it is a decision rather than a tuning: any key that merges
+a printed deck's twins substitutes one radial's geometry for another's, which
+is the print rounding itself. A route that meets "well below the print
+rounding" has to remove the rounding before the fill, not merge across it:
+for example a pre-pass that recognises wires congruent under a rotation to
+within the print tolerance and snaps them to exact copies, after which the
+2^-40 key merges as on a full-precision deck. That changes the answer by the
+print rounding (to the design the user meant), which is Steve's call.
+
+Files: `run.py` (`--digits g7`, `S7_BITS`), `step7_0.sh` + `step7_0.plan`
+and `step7_0cmp.py` (the table), `step7_0dec.sh` + `step7_0dec.plan` and
+`step7_0deccmp.py` (the split); results in `results/risk7/` (the Z `.npy`
+files are not committed).
+
+## 2026-12-05: step 8, snap rotated copies (`snap_congruent`)
+
+Steve chose option 1 of the risk-7 report: make a printed deck's rotated
+copies exact before the fill, opt-in. The keyed fill is untouched; the snap
+is a geometry pre-pass, `src/momwire/_snap_congruent.py`, run in
+BSplineSolver's constructor right after the polylines are read and before
+the ground contact, the junctions or any fill reads a coordinate.
+
+**The switch.** `snap_congruent` (`MOMWIRE_X_SNAP_CONGRUENT`, the keyword
+`snap_congruent`): reach 1, python, bs2 only, not offered, not default,
+drift 3e-10. It is independent of `cross_triple_reuse`: snap alone only
+changes the geometry; with both on, the keyed fill sees exact copies and
+merges as on a full-precision deck.
+
+**What it snaps.** About each vertical axis (a vertical line a wire of the
+deck stands on), the other wires are grouped by profile (vertex count, and
+per vertex the distance from the axis and the height, within the bar). A
+group that a rotation by 2*pi/N maps onto itself within the bar
+(`_rotational_symmetry._try_partition`, the sector route's matcher) is
+snapped: each orbit's profile is the MEAN of its N members rotated back,
+then made mirror-symmetric where one vertical plane maps the orbit onto
+itself (the radials of a field each lie in one), and the N copies are that
+profile turned by exactly 2*pi*s/N (exact at multiples of pi/2). Orbits that
+share a wire end off the axis take one mirror plane, so the end stays one
+point. The rotations are applied element by element, so two wires that share
+an end compute the same bits for it.
+
+**What it leaves alone, byte for byte:** a group no rotation maps within the
+bar (one radial 10x the bar out leaves its whole group as written), the axis
+wires, an orbit already exact to 1e-9 of the extent (a deck written at full
+precision, or the C2 head printed exactly, next to radials that do snap),
+and a deck with no vertical wire. An axis is also left as written, and
+counted (`SNAP_STATS["refused"]`), when the snap would move a vertex past
+the bar, change which wire ends momwire's junction rule (1e-9 m) joins, or
+move a vertex across the ground contact band. A feed is a wire index and a
+position along it, so it rides with its wire.
+
+**The bar: 2e-6 of the deck's extent** (its largest coordinate magnitude, as
+the sector route reads it). A coordinate printed to 7 significant figures is
+off by at most 5e-7 of its own magnitude, so by at most 5e-7 of the extent;
+x and y together by 7.1e-7; two copies' rotated vertices by at most 1.41e-6
+of the extent. 2e-6 holds that worst case with 1.4x margin; the sector
+route's 1e-6 does not. Six decimals are off by 5e-7 m a coordinate, inside
+2e-6 of any extent past 0.71 m. Measured moves: 2.4e-6 to 4.4e-6 m on the
+7-figure decks (12 m extent, bar 2.4e-5 m), 4.7e-7 to 7.3e-7 m at 6
+decimals. The asymmetric control's 1 % is 5,000x the bar.
+
+**Visibility.** `SNAP_STATS` (decks read and snapped, orbits read about a
+snapped axis, wires moved, axes refused, largest vertex move) and the
+solver's `snapped_congruent` (a `Snap`: polylines, wires moved, orbits,
+largest move, refusal). Line 2 of a printout names the switch when it is on
+(the registry's stamp), but there is no served note: `_served.NOTED` holds
+two names because the NEC-4.2 and NEC-2D headers have exactly two blank lines
+for notes (`tests/test_served_notes_2186.py`), so a third note is a header
+format decision, not this change's.
+
+### Measurements
+
+Rocketlake, `OMP_NUM_THREADS=4`; `step8.sh` + `step8.plan`, `step8cmp.py`,
+results in `results/step8/` (Z `.npy` not committed). `run.py --phase P`
+turns the radial field by P degrees: at phase 0 radial 0 prints exactly
+(`6 0`, `12 0`) and the copies' rounding is mirror-symmetric, which flatters
+two of the alternatives below, so the gates also run at 7 degrees.
+
+**Gate 2, snapped decks with `cross_triple_reuse` on** (classes and fill
+against the full-precision deck at the same phase; |dZin|/|Zin|):
+
+| deck | moved | classes (d17) | fill s unsnapped -> snapped (d17) | snap's dZin | vs d17: unsnapped / snapped | print rounding |
+|---|---|---|---|---|---|---|
+| g7 radial 8 | 16 | 55,430 (57,160) 0.970 | 2.57 -> 1.22 (1.10) 1.11 | 1.3e-13 | 6.862e-8 / 6.862e-8 | 6.9e-8 |
+| d6 radial 8 | 16 | 55,431 0.970 | 2.03 -> 1.23 1.12 | 2.1e-11 | 6.864e-8 / 6.862e-8 | 6.9e-8 |
+| g7 radial 16 | 32 | 94,231 (94,221) 1.000 | 8.35 -> 2.84 (2.59) 1.10 | 1.3e-11 | 6.901e-8 / 6.902e-8 | 6.9e-8 |
+| d6 radial 16 | 32 | 94,227 1.000 | 6.58 -> 2.84 1.10 | 1.8e-11 | 1.855e-8 / 1.857e-8 | 1.9e-8 |
+| g7 radial 32 | 64 | 168,256 (168,242) 1.000 | 23.41 -> 7.21 (6.85) 1.05 | 6.5e-11 | 3.326e-8 / 3.321e-8 | 3.3e-8 |
+| d6 radial 32 | 64 | 168,257 1.000 | 20.77 -> 7.18 1.05 | 5.1e-11 | 3.003e-9 / 2.967e-9 | 3.0e-9 |
+| g7 radial 16 r0.002 | 32 | 187,235 (187,222) 1.000 | 15.67 -> 4.68 (4.36) 1.07 | 1.5e-11 | 6.621e-8 / 6.622e-8 | 6.6e-8 |
+| d6 radial 16 r0.002 | 32 | 187,253 1.000 | 12.24 -> 4.71 1.08 | 1.2e-11 | 1.814e-8 / 1.815e-8 | 1.8e-8 |
+| g7 radial 8 r0.002 | 16 | 109,102 (112,286) 0.972 | 4.75 -> 2.13 (1.90) 1.12 | 1.2e-11 | 7.035e-8 / 7.034e-8 | 7.0e-8 |
+| d6 radial 8 r0.002 | 16 | 109,004 0.971 | 3.77 -> 2.12 1.12 | 2.5e-11 | 7.036e-8 / 7.034e-8 | 7.0e-8 |
+| g7 radial 16, 7 deg | 32 | 94,219 (94,226) 1.000 | 10.07 -> 2.80 (2.68) 1.05 | 9.0e-12 | 1.858e-8 / 1.858e-8 | 1.9e-8 |
+| d6 radial 16, 7 deg | 32 | 94,236 1.000 | 9.91 -> 2.81 1.05 | 9.4e-12 | 1.391e-8 / 1.390e-8 | 1.4e-8 |
+| g7 radial 32, 7 deg | 64 | 168,312 (168,327) 1.000 | 30.38 -> 7.09 (6.96) 1.02 | 4.6e-11 | 1.420e-8 / 1.417e-8 | 1.4e-8 |
+| d6 radial 32, 7 deg | 64 | 168,309 1.000 | 30.27 -> 7.12 1.02 | 4.5e-11 | 6.838e-9 / 6.804e-9 | 6.8e-9 |
+| g7 radial 16 r0.002, 7 deg | 32 | 187,010 (187,025) 1.000 | 18.87 -> 4.63 (4.49) 1.03 | 9.9e-12 | 2.005e-8 / 2.005e-8 | 2.0e-8 |
+
+- **Classes** are the full-precision deck's to 0.02 % at 16 and 32 radials,
+  and 3 % FEWER at 8 (not investigated; a guess is the exact quarter turns,
+  whose twins the full-precision deck's cos/sin rounding can split). The
+  keyed fill is 1.02-1.12x the full-precision deck's time, and 1.7-4.3x
+  faster than the unsnapped deck, which declines (2.9-4.3x at 16 and 32
+  radials).
+- **The snap moves Zin by at most 6.5e-11**, 3 to 4 decades under the print
+  rounding. That is the mean's doing: a rotationally symmetric structure's
+  Zin reads its N copies, to first order, only through their mean, so
+  replacing each copy by the mean changes Zin at second order in the move.
+  It follows that the snap does not bring Zin nearer the full-precision
+  deck's either: the snapped deck sits at the unsnapped deck's distance
+  from it, the print rounding, to within 3.6e-11. **Against the brief's
+  "at least as close" that is a tie, not a pass:** snapped is closer on 8
+  decks, equal to four digits on 3, and FARTHER on 4, by at most 2e-11
+  (radial 16 at 6 decimals: 1.855e-8 against 1.857e-8). A snap cannot move Zin toward the
+  design by more than its own second-order drift; a real improvement would
+  need the true coordinates, which the deck does not carry.
+- **The choices, measured** (both switches on, `noang` / `ref` / `nomirror`):
+  - Angles each member's own (`_SNAP_ANGLES=0`) instead of exactly 2*pi*s/N:
+    at 16 and 32 radials the snap refuses itself (a radial's two legs read
+    different angles, so their shared end would part), the deck runs as
+    written and nothing merges; at 8 radials it snaps and merges 57,156
+    classes against 55,430. Exact angles are needed.
+  - Sector 0's profile (`_SNAP_PROFILE=reference`) instead of the mean: at
+    phase 0 it looks best (Zin within 1e-11 of the full-precision deck),
+    but only because radial 0 prints exactly there. Turned 7 deg it moves
+    Zin 1.15e-7 (16 radials) and 7.0e-8 (32) from the full-precision deck,
+    5-6x the print rounding, because one copy's rounding is copied into all
+    N coherently.
+  - No mirror step (`_SNAP_MIRROR=0`): equal at phase 0, but turned 7 deg
+    158,257 classes against 94,226 (16 radials) and 303,678 against 168,327
+    (32), the fill 4.1 and 10.0 s: the mean leans each radial off its
+    vertical plane by ~1e-7 rad, so mirror-image pairs, which the key merges
+    on a full-precision deck, stay apart.
+
+**Gate 1, off.** With the snap off (variable unset), the buried fill's Z
+(sha1 of dtype, shape and bytes) and Zin are the same as main 902b1035's on
+all 10 `decks.txt` decks, default and with `cross_triple_reuse` on: 20/20,
+`snap` counters all 0 (`shacmp.py`).
+
+**Gate 3, controls** (Z sha against the switch-off fill):
+
+| deck | snap | snap + reuse |
+|---|---|---|
+| asym 16 (g7, d17) | 0 wires, Z identical | 0 wires, declines, Z identical |
+| one radial 10x the bar out (`offby`, g7, d17) | 0 wires, Z identical | 0 wires; g7 declines, Z identical |
+| flat 16 d17 (C2 head, radials exact) | 0 wires, Z identical | 0 wires |
+| flat 16 g7 | 32 wires (the radials; the head stays as written), Zin 3.8e-11 | 192,082 classes (d17 192,146) |
+| flat 16 g7, 7 deg | 32 wires, Zin 3.4e-12 | 268,196 classes (d17 268,205) |
+| stub 8 / 16 g7 (#2192's shape) | 8 / 16 wires, Zin 1.1e-12 / 1.2e-12 | 12,384 classes (d17 12,384) |
+
+**Gate 4, timing** (`step8_timing.plan`: paired, interleaved, 2 repeats, g7,
+the buried fill's wall; load 5.5 before the set from killed runs settling,
+3.0 after):
+
+| N | off | reuse only | snap only | snap + reuse | peak RSS off / reuse / snap / both |
+|---|---|---|---|---|---|
+| 16 | 8.44 / 8.37 s | 8.43 / 8.39 s | 8.79 / 8.78 s | 2.82 / 2.83 s | 397 / 389-400 / 372 / 317 MB |
+| 32 | 23.35 / 23.41 s | 23.34 / 23.26 s | 28.58 / 28.43 s | 7.26 / 7.22 s | 530-543 / 523-550 / 524-542 / 385-398 MB |
+
+Reuse alone declines the printed deck (= off). Snap alone is SLOWER, +4 %
+and +22 %: the exact copies make the sheet planner plan plane sheets
+(32 radials: 20 planes, 1,764 sheets built against 26), which on this
+machine cost more than they serve; the full-precision deck does the same
+(its off fill builds 1,118). That is the planner's behaviour on any exactly
+symmetric deck, not the snap's cost; the keyed fill skips the sheets. The
+snap itself takes 3.6 ms (16 radials) and 7.8 ms (32).
+
+**Gate 5, tests:** `tests/test_snap_congruent_2237.py` (12): the binding and
+registry row; a 7-figure field snapped to exact rotations with the crossing
+ends shared to the bit and the junction partition unchanged; the turned
+field made mirror-symmetric (and not, with the mirror step off); asymmetric,
+one-radial-off and full-precision fields byte for byte unmoved; the exact C2
+head unmoved beside radials that snap; a snap that would part a junction
+refused and counted; through the drop-in, off runs no snap, on the counters
+say it ran and the keyed classes halve, and turned the classes are the
+full-precision deck's within 1 %; the asymmetric deck snapped is its Z to the
+bit. With `snap` stubbed to the identity, the four count-based tests fail
+(checked).
+
+**Gate 6, suites** (Rocketlake, `-n 4`, the feature commit): default
+16,168 passed, 1,391 skipped, 4 xfailed (main's 16,156 plus the 12 new);
+`-m integration` 3,949 passed, 1 skipped, 2 xfailed; `-m slow` 975 passed,
+44 skipped; ruff 0.16.5 `check` and `format --check` clean. The first default
+run failed three tests, all the registry's own bookkeeping: the support
+matrix wants a feature's `paths` tracked by git (they were, once committed),
+and the old-basis-name census counts the new row's `solvers=("bspline",)`,
+so its allowance for `_features.py` (the solver family `bspline`) went from
+21 to 22.
+
+**The executables.** They read the deck themselves and never run this
+Python, so the nec5-bs2 and nec42-bs2 exes need their own copy of the
+pre-pass, on their wire list before geometry, for the C++ keyed fill to
+merge printed decks: the vertical-seed axes, the profile grouping, the
+rotation match (the sector route's `_try_partition`, a k-d tree or an
+O(n^2) scan), the mean and mirror step with the same element-by-element
+turns, and the junction-rule and ground-contact checks. Bit-equal to Python
+needs the same cos/sin (glibc on Linux; MSVC's differ, so Windows would hold
+a tolerance, as momwire's win32 gates do). Until then the switch is reach 1.
+
+Files: `src/momwire/_snap_congruent.py`; `bspline.py` (the keyword and the
+call); `_features.py` (the row); `tests/test_snap_congruent_2237.py`;
+`run.py` (`--phase`, the `offby` deck, `S8_KNOBS`, the snap counters);
+`step8.sh`, `step8.plan`, `step8_timing.plan`, `step8cmp.py`, `shacmp.py`.

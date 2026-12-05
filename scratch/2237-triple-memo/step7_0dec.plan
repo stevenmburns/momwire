@@ -1,0 +1,6 @@
+radial 16 g7 0.001 nosheet k20 r20 k22 r22
+radial 32 g7 0.001 nosheet k20 r20 k22 r22 k24 r24
+radial 16 17 0.001 nosheet k16 r16
+radial 32 17 0.001 nosheet k18 r18
+radial 16 6 0.001 nosheet k20 r20
+radial 32 6 0.001 nosheet k18 r18 k20 r20
