@@ -823,11 +823,13 @@ FEATURES: dict[str, Feature] = {
             # through their mean to first order: what is left is second
             # order in the move. It does not bring the answer nearer a
             # full-precision deck's either (Zin stays its print rounding,
-            # 3e-9 to 7e-8, away from it). 3e-10 is the worst with ~4.6x
-            # margin; a deck rounded right at the 2e-6 bar would move ~10x
-            # more, and the second-order term ~100x, which is still far
+            # 3e-9 to 7e-8, away from it). A user's EZNEC-written buried deck
+            # (117 wires, 64 of them snapped by at most 5.6e-7 m, a field
+            # that is not one clean radial set: kept private; Haswell,
+            # 2026-12-05) moved 1.0e-9, so the bound is 3e-9, ~3x that; a
+            # deck rounded right at the 2e-6 bar would move more, still far
             # under DEFAULT_DRIFT_MAX.
-            drift=3e-10,
+            drift=3e-9,
             offer=False,
         ),
         # BSplineSolver's junction constraints eliminated before the factor
