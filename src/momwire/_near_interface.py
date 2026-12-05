@@ -353,9 +353,32 @@ def crossing_sheet_retune_scope(on):
         _CROSSING_SHEET_RETUNE.reset(token)
 
 
-# momwire#1980: the four scopes above, set in ONE place for every buried
-# route. A solver's fill entry is decorated with `under_levers`, which opens
-# all four around it at the solver's own choices (`solver_levers`): a lever
+# momwire#2237 step 6, the opt-in feature `cross_triple_reuse` (`_features`,
+# reach 1, python): the crossing fill's main sandwich keys its node-pair
+# triples on bs2's pair_reuse rounding, a member taking its representative's
+# values (`_crossing_fill._TripleKeys`). A solver asked for it sets this
+# around its fill; off, the default, the main sandwich asks the exact-triple
+# memo as before, bit for bit.
+_CROSS_TRIPLE_REUSE: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "momwire_cross_triple_reuse", default=False
+)
+
+
+@contextlib.contextmanager
+def cross_triple_reuse_scope(on):
+    """Run the body with the keyed cross-family triples on (`on` truthy) or
+    off."""
+    token = _CROSS_TRIPLE_REUSE.set(bool(on))
+    try:
+        yield
+    finally:
+        _CROSS_TRIPLE_REUSE.reset(token)
+
+
+# momwire#1980: the scopes above (five since momwire#2237), set in ONE place
+# for every buried route. A solver's fill entry is decorated with
+# `under_levers`, which opens all of them around it at the solver's own
+# choices (`solver_levers`): a lever
 # is on only where the solver's family honours it in the feature registry
 # (`_features.Feature.solvers`) AND the solver resolved it on
 # (`self._<name>`, `_features.bind`). The sinusoidal and sinusoidal-Galerkin
@@ -369,6 +392,7 @@ LEVERS = (
     "height_sheet_recal",
     "crossing_table",
     "crossing_sheet_retune",
+    "cross_triple_reuse",
 )
 
 
@@ -399,6 +423,7 @@ def levers_scope(levers):
         height_sheet_recal_scope(levers["height_sheet_recal"]),
         crossing_table_scope(levers["crossing_table"]),
         crossing_sheet_retune_scope(levers["crossing_sheet_retune"]),
+        cross_triple_reuse_scope(levers["cross_triple_reuse"]),
     ):
         yield
 

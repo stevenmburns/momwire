@@ -1929,6 +1929,7 @@ class BSplineSolver(
         crossing_sheet_retune=None,
         crossing_above_rule=None,
         kcl_nullspace=None,
+        cross_triple_reuse=None,
         cancel=None,
         wire_labels=None,
     ):
@@ -1992,6 +1993,7 @@ class BSplineSolver(
             crossing_sheet_retune=crossing_sheet_retune,
             crossing_above_rule=crossing_above_rule,
             kcl_nullspace=kcl_nullspace,
+            cross_triple_reuse=cross_triple_reuse,
             mixed_lu=mixed_lu,
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
@@ -2051,6 +2053,11 @@ class BSplineSolver(
         # defers to MOMWIRE_X_CROSSING_SHEET_RETUNE (`_features`, reach 1,
         # python); off is the shipped census, bit for bit.
         self._crossing_sheet_retune = bound["crossing_sheet_retune"]
+        # momwire#2237 step 6: the buried fill's cross family keyed on its
+        # node-pair triples at the pair_reuse rounding. None defers to
+        # MOMWIRE_X_CROSS_TRIPLE_REUSE (`_features`, reach 1, python); off is
+        # the exact-triple memo, bit for bit.
+        self._cross_triple_reuse = bound["cross_triple_reuse"]
         # momwire#1860 B1: a crossing deck's above/above remainder at the
         # above-ground rule. None defers to MOMWIRE_X_CROSSING_ABOVE_RULE
         # (`_features`, reach 1, python); off is the cross block's order,

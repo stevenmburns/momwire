@@ -1193,12 +1193,30 @@ def _on_plane_side(zrel, side, what):
 
 
 @_cancelable  # razor's crossing-node charges call it outside any fill entry
-def _tables(ctx, eps_t, k_p, rho, z, zp, rtol, memo=None, group_labels=None, keep=None):
+def _tables(
+    ctx,
+    eps_t,
+    k_p,
+    rho,
+    z,
+    zp,
+    rtol,
+    memo=None,
+    group_labels=None,
+    keep=None,
+    keys=None,
+):
     """Designed tables with the deck's wire radius folded in, z relative
     to the interface. `memo` extends the exact-triple dedup across calls
     (one fill = one memo; ε̃, k₂, rtol fixed for its lifetime);
     `group_labels` lets one call stand in for several (`_end_tables`);
-    `keep` limits what `memo` retains (`designed_tables`, `_main_split`)."""
+    `keep` limits what `memo` retains (`designed_tables`, `_main_split`).
+    `keys` (a `_TripleKeys`, momwire#2237 step 6) asks every triple by its
+    class representative (`_tables_keyed`); None, the default, is exact."""
+    if keys is not None:
+        if group_labels is not None:
+            raise ValueError("keyed triples take no group_labels")
+        return _tables_keyed(ctx, eps_t, k_p, rho, z, zp, rtol, memo, keys, keep)
     a_wire = float(ctx.a_wire)
     return _near_interface.radius_tables(
         eps_t,
@@ -1212,6 +1230,237 @@ def _tables(ctx, eps_t, k_p, rho, z, zp, rtol, memo=None, group_labels=None, kee
         group_labels=group_labels,
         keep=keep,
     )
+
+
+# momwire#2237 step 6, the opt-in `cross_triple_reuse`: the main sandwich's
+# node-pair triples keyed on bs2's pair_reuse rounding. The census (step 6a,
+# scratch/2237-cross-census on the study branch) found the triple
+# (rho_eff, z, z') to be the cross family's whole ground-group invariant --
+# no Gram key and no symmetry detection -- and a radial field's rotated twins
+# to differ from each other only in their last bits, which the exact memo
+# cannot see: 27x fewer triples at 16 radials, 58x at 32.
+#
+# The quantum is `quantum` / `qword` of the common reuse core
+# (`_pair_reuse_core.h`): a step of 2^(ilogb(D) - KEY_BITS), D the triple's
+# largest magnitude, KEY_BITS bs2's (`bspline_reuse_key_bits`, 40), the
+# quotient rounded half away from zero. There is no Python copy of that
+# function to call, so this is its numpy spelling, the bits read from the
+# binding; a test holds the two equal.
+_TRIPLE_KEY_BITS_DEFAULT = 40
+
+# What the keyed triples did since the counters were last reset (a test or a
+# study resets them): rows asked, their distinct exact triples (summed per
+# call), the classes made, the distinct triples that took ANOTHER triple's
+# values, and the representatives the memo had to evaluate (its misses).
+_TRIPLE_KEY_STATS = dict.fromkeys(
+    (
+        "calls",
+        "asked",
+        "distinct",
+        "classes",
+        "merged",
+        "evaluated",
+        "peak_classes",
+        "sample_rows",
+        "sample_classes",
+    ),
+    0,
+)
+
+# TEST-ONLY negative control: False makes every triple its own
+# representative, which is the exact memo again under the keyed plumbing, so
+# a test can show the gain is the merge and not the plumbing.
+_KEYED_MERGE = True
+
+# MEASURE-ONLY: True keeps the sheet plan a keyed fill skips (`_main_split`):
+# the census over the exact direct pairs, as the exact fill plans it.
+_KEYED_SHEETS = False
+
+# MEASURE-ONLY: False decides the far blocks' dense-or-ACA route on exact rho
+# in a keyed fill, so the key's own drift can be measured apart from the
+# route flips (`_dense_beats_aca`'s `keyed`).
+_KEYED_ROUTE = True
+
+# A keyed fill DECLINES -- runs the exact fill, bit for bit as with the switch
+# off -- when the key would merge too little to pay for itself
+# (`_keyed_pays`): an asymmetric field, or a deck printed to a few decimals,
+# whose rotated radials are congruent only to its print rounding (the 6a
+# census's risk 7, where 2^-40 finds 1.00x). Keyed with nothing to merge, such
+# a fill still loses its sheet plan and holds a class map as large as its memo
+# (16 asymmetric radials: 31 -> 37 s, +250 MB). The test is the classes of a
+# sample of the near pairs -- the first `_KEYED_SAMPLE_PAIRS` of the direct
+# batch, which `_main_split` evaluates first -- against their distinct exact
+# triples: keyed only at or below this fraction. Measured on the sample
+# (invented decks, scratch/2237-triple-memo): 8, 16 and 32 full-precision
+# sloped radials 0.50, 0.25 and 0.17, 16 with a C2v head 0.28, 16 printed to
+# 6 decimals 1.00, the asymmetric control 1.00.
+_KEYED_MAX_CLASS_FRACTION = 0.8
+_KEYED_SAMPLE_PAIRS = 600_000
+
+
+def _triple_key_bits():
+    acc = getattr(_accel, "acc", None)
+    return int(getattr(acc, "bspline_reuse_key_bits", _TRIPLE_KEY_BITS_DEFAULT))
+
+
+def _key_round(x, scale, bits):
+    """`x` rounded on the quantum of `scale` (broadcast), as floats: the
+    common reuse core's `quantum` (step 2^(ilogb(scale) - bits)) and `qword`
+    (`llround`, half away from zero). Every step is exact in binary: the
+    quantum is a power of two and the rounded quotient has at most bits + 2
+    significant bits. Below 1 the `floor(|y| + 0.5)` spelling can round a
+    quotient a hair under one half up where `llround` rounds it down; that
+    splits or merges a class at a step boundary, which a key may do."""
+    _m, e = np.frexp(scale)
+    inv = np.ldexp(1.0, bits - (e - 1))
+    y = x * inv
+    return np.copysign(np.floor(np.abs(y) + 0.5), y) / inv
+
+
+def _pack_reps(rep, store):
+    """(m, 3) representatives as the class map's values: two complex a row,
+    (rho_eff + i z, z' + 0i), or the six of a fallback `TripleMemo`."""
+    width = 2 if not isinstance(store, _near_interface.TripleMemo) else None
+    if width is None:
+        vals = np.zeros((rep.shape[0], _near_interface.N_KEYS), dtype=complex)
+        vals[:, :3] = rep
+        return vals
+    vals = np.empty((rep.shape[0], 2), dtype=complex)
+    vals[:, 0] = rep[:, 0] + 1j * rep[:, 1]
+    vals[:, 1] = rep[:, 2]
+    return vals
+
+
+def _unpack_reps(block):
+    """`_pack_reps` inverted, either width."""
+    if block.shape[1] == 2:
+        return np.column_stack([block[:, 0].real, block[:, 0].imag, block[:, 1].real])
+    return block[:, :3].real
+
+
+def _keyed_pays(ctx, specs, gz):
+    """Whether keying the triples of `_main_split`'s direct batch `specs`
+    pays (`_KEYED_MAX_CLASS_FRACTION`): its classes, over the first
+    `_KEYED_SAMPLE_PAIRS` pairs in batch order, are at most that fraction of
+    the sample's distinct exact triples. Reads geometry only and evaluates
+    nothing."""
+    sample, n = [], 0
+    for spec in specs:
+        sample.append(spec)
+        n += spec[2].size * spec[3].size
+        if n >= _KEYED_SAMPLE_PAIRS:
+            break
+    if not sample:
+        return False
+    rho, zAs, zBs, shapes = _direct_coords(sample, gz)
+    z = np.concatenate([np.repeat(zA, shp[1]) for zA, shp in zip(zAs, shapes)])
+    zp = np.concatenate([np.tile(zB, shp[0]) for zB, shp in zip(zBs, shapes)])
+    rho_eff = _near_interface.radius_fold(rho, float(ctx.a_wire))
+    rows, _inv = _near_interface._unique_rows(rho_eff, z, zp)
+    del rho, rho_eff, z, zp, _inv
+    key = _key_round(rows, np.max(np.abs(rows), axis=1)[:, None], _triple_key_bits())
+    n_cls = _near_interface._unique_tri(np.ascontiguousarray(key + 0.0))[0].shape[0]
+    _TRIPLE_KEY_STATS["sample_rows"] += int(rows.shape[0])
+    _TRIPLE_KEY_STATS["sample_classes"] += int(n_cls)
+    return n_cls <= _KEYED_MAX_CLASS_FRACTION * rows.shape[0]
+
+
+class _TripleKeys:
+    """One fill's class map of cross triples (momwire#2237 step 6).
+
+    A triple's KEY is the triple rounded on one quantum, that of its largest
+    magnitude (`_key_round`, bs2's pair_reuse rounding); its REPRESENTATIVE
+    is the first triple of the fill with that key, exactly as it was asked.
+    `representatives` replaces each triple by its representative, so the
+    exact-triple memo and the column grouping downstream only ever see
+    representatives, and a member reads its representative's six
+    values -- the very floats -- wherever it is asked: a direct group, an ACA
+    sample, a later group.
+
+    It holds the map in the memo's hash kernel (`TripleTable`) keyed on the
+    rounded triple, the representative packed into two complex values
+    (`_pack_reps`), beside a memo that then holds representatives only, where
+    the exact fill held every distinct triple.
+
+    One per memo: a representative must be a row that memo was asked."""
+
+    def __init__(self):
+        ni = _near_interface
+        if ni._HASH_MEMO and ni._FACTORIZE and ni._HAVE_FACTORIZE_ACCEL:
+            # The hash kernel at two values a class, the representative in
+            # three of their four floats: ~146 B a class measured, its slot
+            # included.
+            self._map = _accel.acc.TripleTable(2)
+        else:
+            self._map = ni.TripleMemo()
+        self._bits = _triple_key_bits()
+        self._n = 0
+        _ROUTES["keyed_main_splits"] += 1
+
+    def __len__(self):
+        return self._n
+
+    def representatives(self, rows):
+        """(m, 3) distinct triples -> each one's representative, (m, 3)."""
+        rows = np.asarray(rows, dtype=float)
+        if rows.shape[0] == 0:
+            return rows
+        key = _key_round(rows, np.max(np.abs(rows), axis=1)[:, None], self._bits)
+        key += 0.0
+        hit, block = self._map.lookup(key)
+        out = np.empty_like(rows)
+        out[hit] = _unpack_reps(block[hit])
+        miss = np.flatnonzero(~hit)
+        if miss.size:
+            ukey, inv = _near_interface._unique_tri(np.ascontiguousarray(key[miss]))
+            # Classes are numbered in first-appearance order, so a class's
+            # first member is where the running max of `inv` steps up.
+            prev = np.maximum.accumulate(np.concatenate(([-1], inv[:-1])))
+            rep = rows[miss[np.flatnonzero(inv > prev)]]
+            out[miss] = rep[inv]
+            self._map.insert(ukey, _pack_reps(rep, self._map))
+            self._n += ukey.shape[0]
+            _TRIPLE_KEY_STATS["classes"] += ukey.shape[0]
+            _TRIPLE_KEY_STATS["peak_classes"] = max(
+                _TRIPLE_KEY_STATS["peak_classes"], self._n
+            )
+        if not _KEYED_MERGE:
+            return rows
+        # A NaN triple keys to NaN, which no lookup finds: it is its own
+        # representative, so it refuses exactly as the exact route does.
+        _TRIPLE_KEY_STATS["merged"] += int(np.count_nonzero((out != rows).any(axis=1)))
+        return out
+
+
+def _tables_keyed(ctx, eps_t, k_p, rho, z, zp, rtol, memo, keys, keep=None):
+    """`_tables` with every triple asked by its class representative
+    (`_TripleKeys`): the same fold, the exact dedup of the asked triples,
+    then their representatives' distinct rows through the memo
+    (`designed_rows`, `keep` as there) and the scatter back."""
+    rho_eff = _near_interface.radius_fold(rho, float(ctx.a_wire))
+    rho_b, z_b, zp_b = np.broadcast_arrays(
+        rho_eff, np.asarray(z, float), np.asarray(zp, float)
+    )
+    rows, inverse = _near_interface._unique_rows(rho_b, z_b, zp_b)
+    reps = keys.representatives(rows)
+    urep, rinv = _near_interface._unique_tri(np.ascontiguousarray(reps))
+    del reps
+    before = memo.stats["hits"]
+    block = _near_interface.designed_rows(
+        eps_t, k_p, urep, rtol=rtol, memo=memo, keep=keep
+    )
+    st = _TRIPLE_KEY_STATS
+    st["calls"] += 1
+    st["asked"] += int(rho_b.size)
+    st["distinct"] += int(rows.shape[0])
+    st["evaluated"] += int(urep.shape[0] - (memo.stats["hits"] - before))
+    idx = rinv[inverse]
+    del rinv, inverse
+    out = np.empty((_near_interface.N_KEYS, idx.size), dtype=np.complex128)
+    for i in range(_near_interface.N_KEYS):
+        np.take(block[:, i], idx, out=out[i])
+    out = out.reshape((_near_interface.N_KEYS,) + rho_b.shape)
+    return dict(zip(_near_interface.KEYS, out))
 
 
 # The end loops' kernel tables (momwire#1168 U4) are evaluated for a SPAN of
@@ -2026,6 +2275,13 @@ _ROUTES = dict.fromkeys(
         # block's main sandwich, and those that evaluated it again.
         "two_radius_main_shared",
         "two_radius_main_twice",
+        # momwire#2237 step 6: the split route's large far blocks, by the
+        # route `_dense_beats_aca` chose (both switch states), and the
+        # `_main_split` calls that keyed their triples (`_TripleKeys`).
+        "far_aca_blocks",
+        "far_dense_blocks",
+        "keyed_main_splits",
+        "keyed_declined",
     ),
     0,
 )
@@ -8507,6 +8763,7 @@ def _direct_group(
     rows,
     keep=None,
     support=None,
+    keys=None,
 ):
     """One GROUP of direct blocks: fill the coordinate buffers, evaluate the
     tables once for the group, and sandwich each block out of the result.
@@ -8536,7 +8793,8 @@ def _direct_group(
     file already declares ("read to scale, never to the bit").
 
     `keep` (momwire#1860 B2, `_main_split`) is what the memo retains of the
-    group's fresh rows; None retains them all. `support` is `_main_split`'s.
+    group's fresh rows; None retains them all. `support` and `keys` are
+    `_main_split`'s.
     """
     # One buffer per column, filled block by block in place (momwire#914):
     # ρ by `_direct_coords`, z and z′ broadcast from its per-spec columns.
@@ -8559,6 +8817,7 @@ def _direct_group(
         _CROSS_RTOL,
         memo=memo,
         keep=keep,
+        keys=keys,
     )
     off = 0
     for (AX, BX, iA, iB), shp in zip(direct, shapes):
@@ -8579,7 +8838,7 @@ def _direct_group(
         )
 
 
-def _dense_beats_aca(Ac, Bc, iA, iB, a_wire):
+def _dense_beats_aca(Ac, Bc, iA, iB, a_wire, keyed=False):
     """Whether a far block that passed `_ACA_COST_GUARD` is still cheaper
     dense, once the column twin's rule sharing is counted (momwire#1595).
 
@@ -8603,7 +8862,15 @@ def _dense_beats_aca(Ac, Bc, iA, iB, a_wire):
     that is 9,888 one-member columns, 37 % of the solve.
 
     The answer's arithmetic is the C++ twin's (`dense_beats_aca`) term for
-    term, ρ by the same two hypots and n_ρ by value."""
+    term, ρ by the same two hypots and n_ρ by value.
+
+    `keyed` (momwire#2237 step 6, a keyed fill): n_ρ counts the distinct
+    ρ_eff ROUNDED on the triple key's quantum of their own magnitude
+    (`_key_round`), not the exact values. The exact count flips with
+    last-bit geometry, so a radial field's rotated twin blocks could take
+    different routes, which differ at ACA's tolerance; keyed, they take one.
+    The C++ twin has no keyed count (the executables do not run the
+    switch)."""
     m, n = iA.size, iB.size
     if m * n > _DENSE_FAR_MAX_PAIRS:
         return False
@@ -8612,7 +8879,10 @@ def _dense_beats_aca(Ac, Bc, iA, iB, a_wire):
         pa[:, 0][:, None] - pb[:, 0][None, :],
         pa[:, 1][:, None] - pb[:, 1][None, :],
     )
-    n_rho = float(np.unique(np.hypot(rho, a_wire)).size)
+    rho_eff = np.hypot(rho, a_wire)
+    if keyed:
+        rho_eff = _key_round(rho_eff, rho_eff, _triple_key_bits())
+    n_rho = float(np.unique(rho_eff).size)
     c, g = _ACA_RULE_COST, _ACA_COST_GUARD
     dense = float(m * n) + c * n_rho
     aca = g * ((n + c * min(float(n), n_rho)) + (m + c * min(float(m), n_rho)))
@@ -8664,10 +8934,21 @@ def _main_split(
     `support` (a `_Support`, whole-block answers only — `_live_support`,
     momwire#1941) holds the block on its (rows, cols) alone: every write
     below goes through `_put`, so each entry sees the writes it saw in the
-    full block (`_Support`)."""
+    full block (`_Support`).
+
+    Under `cross_triple_reuse` (momwire#2237 step 6) every triple this asks
+    -- the direct groups and the ACA samples -- is asked by its class
+    representative (`_TripleKeys`, one map per call, and so per memo), the
+    far blocks' dense-or-ACA choice counts keyed ρ (`_dense_beats_aca`), and
+    the fill plans no sheets: the representatives are evaluated exactly. The
+    ends and the corner, after this returns, still ask the memo exactly. A
+    fill the key would not pay for declines (`_keyed_pays`) and runs the
+    exact fill, bit for bit."""
     if support is not None and rows is not None:
         raise ValueError("support= and rows= are two answers; ask for one")
     k2sq = k_p * k_p
+    keyed = _near_interface._CROSS_TRIPLE_REUSE.get()
+    keys = None
 
     tree_a, seg_a = _axis_segment_tree(ctx.geom, a_idx, _CLUSTER_LEAF_SEGS)
     tree_b, seg_b = _axis_segment_tree(ctx.geom, b_idx, _CLUSTER_LEAF_SEGS)
@@ -8710,6 +8991,13 @@ def _main_split(
         iB = _nodes_of(B, seg_b[ct.indices])
         if iA.size and iB.size:
             direct.append((A, B, iA, iB))
+    if keyed:
+        # Decided on the near pairs, before any route or plan reads it: a
+        # declined fill is the exact one (`_keyed_pays`).
+        if _keyed_pays(ctx, direct, gz):
+            keys = _TripleKeys()
+        else:
+            _ROUTES["keyed_declined"] += 1
     for cs, ct in far:
         iA = _nodes_of(Ac, seg_a[cs.indices])
         iB = _nodes_of(Bc, seg_b[ct.indices])
@@ -8717,14 +9005,27 @@ def _main_split(
             continue
         if iA.size * iB.size > _ACA_COST_GUARD * (
             iA.size + iB.size
-        ) and not _dense_beats_aca(Ac, Bc, iA, iB, float(ctx.a_wire)):
+        ) and not _dense_beats_aca(
+            Ac, Bc, iA, iB, float(ctx.a_wire), keyed=keys is not None and _KEYED_ROUTE
+        ):
             far_aca.append((iA, iB))
+            _ROUTES["far_aca_blocks"] += 1
         else:
             direct.append((Ac, Bc, iA, iB))
+            _ROUTES["far_dense_blocks"] += 1
 
     # The fill's plane sheets, from the rows it knows before it evaluates
     # any: the direct batch (the ACA samples are not known until they are
     # asked, and they read the same plan).
+    if keys is not None and not _KEYED_SHEETS and memo.sheet_plan is None:
+        # A keyed fill plans no sheets (momwire#2237 step 6, risk 4 of the
+        # 6a census): the plan is keyed on exact heights over every node
+        # pair, so it would cost its census (5.2 s at 32 radials) to serve
+        # rows of which only the representatives are ever evaluated. Planning
+        # over representatives is step 7. The empty plan is the one
+        # `MOMWIRE_NEAR_INTERFACE_SHEET=0` gives, column cache included, so
+        # the representatives take the all-exact reference's route.
+        memo.sheet_plan = _near_interface.SheetPlan()
     _plan_sheets(ctx, eps_t, k_p, gz, memo, direct)
     if direct:
         # Grouped by a budget on PAIRS, not one global batch (momwire#1126).
@@ -8747,6 +9048,7 @@ def _main_split(
                 rows,
                 keep=last_keep if gi == len(groups) - 1 else None,
                 support=support,
+                keys=keys,
             )
 
     # ---- large far blocks: coarse axes, low-rank ACA per kernel. The
@@ -8778,6 +9080,7 @@ def _main_split(
                     zB,
                     _CROSS_RTOL,
                     memo=memo,
+                    keys=keys,
                 )
                 row_s[i] = np.stack([te[kk] for kk in _CROSS_KEYS])
             return row_s[i]
@@ -8793,6 +9096,7 @@ def _main_split(
                     np.full(m, zB[j]),
                     _CROSS_RTOL,
                     memo=memo,
+                    keys=keys,
                 )
                 col_s[j] = np.stack([te[kk] for kk in _CROSS_KEYS])
             return col_s[j]
