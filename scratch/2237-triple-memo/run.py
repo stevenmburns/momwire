@@ -5,7 +5,12 @@ peak RSS and the cross-family counters. Invented decks only.
 usage: run.py KIND N [--digits 17|6|g7] [--r-soil 0.001] [--save Z.npy] [--tag t]
 `--digits g7` prints the coordinates as EZNEC does: 7 significant figures,
 %G style, trailing zeros and a leading zero dropped (`10.48226`, `.0127`).
-KIND: radial | asym | flat | gr | stub (momwire#2192's shape)
+KIND: radial | asym | flat | gr | stub (momwire#2192's shape) | offby (radial,
+radial 1 scaled by 1 + 2e-5: 10x the snap's bar of 2e-6 of the extent at its
+outer end)
+MOMWIRE_X_SNAP_CONGRUENT in the environment snaps rotated copies first
+(`_snap_congruent`); its counters are recorded. S8_KNOBS, "name=value,...",
+sets its measure-only switches (`_SNAP_ANGLES=0`, `_SNAP_PROFILE=reference`).
 The switch is MOMWIRE_X_CROSS_TRIPLE_REUSE in the environment (and the coarse
 key's, MOMWIRE_X_CROSS_TRIPLE_COARSE). S7_BITS (measure-only, step 7's step
 0) keys the keyed fill at 2^-S7_BITS instead of the exact key. S6_KNOBS,
@@ -33,6 +38,7 @@ from momwire.deck._nec5 import parse_nec5
 from momwire.dropin.nec5._serve import serve
 
 DIGITS = 17
+PHASE = 0.0  # degrees: the radial field turned, so no radial lies on an axis
 
 
 def fx(v):
@@ -75,7 +81,7 @@ def deck_radial(
     t = 2
     for i in range(N):
         f = 1.0 if scale is None else scale(i)
-        ph = 2 * math.pi * i / N
+        ph = 2 * math.pi * i / N + math.radians(PHASE)
         c, s = math.cos(ph), math.sin(ph)
         L.append(
             f"GW {t} {nair} 0 0 {hub} {fx(cross * f * c)} {fx(cross * f * s)} 0 0.001"
@@ -167,6 +173,8 @@ def make(kind, N, r_soil):
         return deck_radial(N, r_soil=r_soil, scale=lambda i: 1.0 + 0.01 * i)
     if kind == "flat":
         return deck_radial(N, r_soil=r_soil, head=flat_head())
+    if kind == "offby":
+        return deck_radial(N, r_soil=r_soil, scale=lambda i: 1.0 + 2e-5 * (i == 1))
     if kind == "gr":
         return deck_gr(N, r_soil=r_soil)
     if kind == "stub":
@@ -185,16 +193,18 @@ def _sha(x):
 
 
 def main():
-    global DIGITS
+    global DIGITS, PHASE
     ap = argparse.ArgumentParser()
     ap.add_argument("kind")
     ap.add_argument("N", type=int)
     ap.add_argument("--digits", default="17")
     ap.add_argument("--r-soil", type=float, default=0.001)
+    ap.add_argument("--phase", type=float, default=0.0)
     ap.add_argument("--save")
     ap.add_argument("--tag", default="")
     args = ap.parse_args()
     DIGITS = args.digits
+    PHASE = args.phase
     rec = {"fill_s": 0.0, "Z": [], "Zarr": []}
     orig = bi.compute_Z_operator_buried
 
@@ -223,6 +233,16 @@ def main():
     for k in cf._ROUTES:
         cf._ROUTES[k] = 0
     stats = getattr(cf, "_TRIPLE_KEY_STATS", None)
+    try:
+        from momwire import _snap_congruent as sc
+    except ImportError:
+        sc = None
+    for kv in filter(None, os.environ.get("S8_KNOBS", "").split(",")):
+        name, val = kv.split("=")
+        setattr(sc, name, {"0": False, "1": True}.get(val, val))
+    if sc is not None:
+        for k in sc.SNAP_STATS:
+            sc.SNAP_STATS[k] = 0
     t = time.perf_counter()
     rd = serve(parse_nec5(make(args.kind, args.N, args.r_soil)), basis="bspline")
     total = time.perf_counter() - t
@@ -241,6 +261,7 @@ def main():
         kind=args.kind,
         N=args.N,
         digits=args.digits,
+        phase=args.phase,
         r_soil=args.r_soil,
         flag=os.environ.get("MOMWIRE_X_CROSS_TRIPLE_REUSE", ""),
         coarse=os.environ.get("MOMWIRE_X_CROSS_TRIPLE_COARSE", ""),
@@ -253,6 +274,8 @@ def main():
         routes=routes,
         sheet={k: v for k, v in ni._SHEET_STATS.items() if v},
         keyed=None if stats is None else dict(stats),
+        snap_env=os.environ.get("MOMWIRE_X_SNAP_CONGRUENT", ""),
+        snap=None if sc is None else dict(sc.SNAP_STATS),
     )
     print(json.dumps(out), flush=True)
 
