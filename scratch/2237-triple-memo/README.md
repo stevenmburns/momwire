@@ -126,3 +126,99 @@ measured (168,242 classes at 32 radials, ~24 MB; 94,221 at 16, ~14 MB), and
 the memo beside it holds representatives only. Per node pair of the cross
 family (9.8 M at 32 radials) that is 2.5 B; per Z entry (2.13 M) 11 B. The
 fill's peak RSS falls 120 MB at 32 radials.
+
+## 2026-12-04: step 6b (keyed ends) measured and declined; the `_row_weights` memo instead
+
+### Step 0: the end tables are 10 % of the switched-on fill, so keying them was not built
+
+Before step 6b (the cross family's END tables keyed under the same switch)
+was built, the switched-on fill was split by stage. The numbers are wall
+times from wrappers, with no profiler running. Rocketlake, `OMP_NUM_THREADS=4`,
+on the step-6 head 5583a58f:
+
+| | 16 on | 32 on | 32 off |
+|---|---|---|---|
+| buried fill | 3.07 s | 8.30 s | 25.16 s |
+| `_main_split` | 2.31 | 5.81 | 22.37 |
+| ends + corner | 0.38 | 1.03 | 1.34 |
+| end tables (`radius_tables`, exact) | 0.32 | **0.84** | 1.14 |
+| `_sandwich_dense` | 0.56 | 1.22 | |
+| of which `_row_weights` | 0.43 | 0.95 | |
+| `_TripleKeys.representatives` | 0.12 | 0.57 | |
+| `_unique_tri` + `_unique_rows` | 0.14 | 0.54 | |
+
+The end triples under the step-6 key were 18,956 distinct to 4,392 classes
+at 16 radials and 49,142 to 10,134 at 32. None of those classes is already
+in the main split's class map. At 32 radials the end tables cost 0.84 s in
+total, which is 10 % of the fill. Even if they cost nothing the fill would
+be 10 % faster. A realistic best case (the 4.85x fewer evaluations) saves
+about 0.65 s, or 8 %. That is below the 15 % bar the step was set, so step
+6b was not built.
+
+`_row_weights` turned out to be the better target. At 32 radials it is
+asked 4,300 times for 686 distinct answers.
+
+### The `_row_weights` memo (default on, exact)
+
+`_row_weights(ax, ii, rows)` reads `ax["t"]`, `ax["w"]`, `ax["F_csr"]`
+and `ax["Fd_csr"]`, plus the two caller arrays `ii` and `rows`.
+
+- **Where the memo lives.** It is stored on the axis dict
+  (`ax["_row_weights_memo"]`), the same way `_fdw_csr` is cached there. It
+  therefore lives exactly as long as the axis: one cross block of one fill.
+- **The key.** The axis is keyed by identity, which is exact here because
+  the memo is the axis's own. `axis_data` sets those four entries once, and
+  nothing reassigns them or writes into them. `ii` and `rows` are keyed by
+  content: dtype, shape and bytes.
+- **What a hit returns.** It returns the very CSRs the miss built, with
+  read-only buffers, so a caller that writes into one raises an error.
+- **Instrumentation and control.** `_ROW_WEIGHTS_STATS` counts hits and
+  misses. `_ROW_WEIGHTS_MEMO = False` is the test-only negative control.
+
+The callers are `_sandwich_dense` (reached from `_direct_group` in
+`_main_split`, and from `_main_sandwich` on the whole-axis and two-radius
+routes) and `_main_split`'s far ACA blocks. Per engine:
+
+- bs2, bs1 and sg reach `_row_weights` through `cross_complete_block_split`
+  and `cross_complete_blocks_two_radius`.
+- razor2p reaches it through its `support=` blocks.
+- SinusoidalSolver's crossing route (the point observer) never calls it.
+  This was confirmed with a counter on the #1223 rod and lean decks, which
+  are bit-identical with the memo on and off.
+
+**Gate 1: bytes.** The buried fill's Z was compared, head against base
+5583a58f, by sha1, `np.array_equal`, raw bytes and Zin. All 20 runs (the 10
+decks of `decks.txt`, each with the switch off and on) are SAME.
+
+The solved currents and Zin were also hashed, head against base, on radial
+8, radial 8 r0.002 (two radii) and stub 8 for bs2, bs1, sg and razor2p, for
+bs2 with `MOMWIRE_CROSSING_FORCE_DENSE=1` (`_main_sandwich`), and for bs2
+with the switch on. All 18 runs are SAME. Memo counters on radial 8, bs2:
+478 asks, 330 hits.
+
+**Gate 2: tests.** `tests/test_row_weights_memo_2237.py`:
+
+- The fill hits the memo, and the memo-off control counts nothing. With the
+  callers pointed at `_row_weights_built`, the count test fails (checked).
+- Z is the memo-off Z to the bit, with the switch off and on.
+- A hit is the miss's answer, keyed by content, with read-only buffers.
+
+**Gate 3: timing.** Paired and interleaved, 2 repeats, buried-fill wall
+time, base 5583a58f against head. Peak RSS is the process's.
+
+| N | switch | base | memo | x | peak RSS base -> memo |
+|---|---|---|---|---|---|
+| 16 | off | 7.88 / 7.96 s | 7.53 / 7.52 s | 1.05 | 372 / 364 -> 372 / 375 MB |
+| 16 | on | 3.11 / 3.10 s | 2.72 / 2.72 s | 1.14 | 310 / 305 -> 306 / 310 MB |
+| 32 | off | 25.10 / 25.15 s | 24.44 / 24.33 s | 1.03 | 505 / 504 -> 508 / 507 MB |
+| 32 | on | 8.29 / 8.30 s | 7.41 / 7.43 s | 1.12 | 389 / 385 -> 402 / 398 MB |
+
+The memo saves about 0.35 s (16 radials) to 0.75-0.87 s (32 radials) in
+both modes. The step-0 estimate was 0.8 s at 32. The memo holds every
+distinct answer for the life of its axis, which costs at most 13 MB of peak
+at 32 radials, switch on.
+
+Files: `step0_split.py` (the stage split above), `cmp.py` (gate 1 over two
+`matrix.sh`-shaped result dirs), `engines.py` / `engines.sh` (the engine
+byte gate), `sin_gate.py` (SinusoidalSolver, memo on against off),
+`timing.sh` (gate 3); results in `results/row-weights/`.
