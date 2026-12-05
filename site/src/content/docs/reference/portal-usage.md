@@ -461,7 +461,11 @@ standalone executable, and each turns on its own engine's reuse. It is
   among them (one class per segment offset), and over a ground its image
   term and Sommerfeld remainder too. On any deck it also fills a uniform
   wire's own regularised moments once per segment offset. It moves Z by at
-  most about 2e-9 relative.
+  most about 2e-9 relative. In free space it also weighs what the classes
+  save against what copying them costs, and runs the ordinary fill where
+  the copies would cost more: a deck with few repeats, such as a Yagi of
+  stepped-taper elements at uneven spacings meshed at several inches a
+  segment, where the classes cover a third of the pairs.
 
 `MOMWIRE_X_PAIR_REUSE=0` turns all of it off. The per-engine variables
 `MOMWIRE_X_RAZOR_PAIR_REUSE` and `MOMWIRE_X_OFFSET_REUSE` were removed in
@@ -479,7 +483,9 @@ same line.
 `PairReuseDeclined` line on stderr: under the segment floor (N below 200 on
 `bs2`, 400 on `sinusoidal` and `razor2p`), the NEC-4.2 junction of three or
 more wires above ground, a census with no repeats worth the plan or one past
-the memory allowance, and so on. A deck reuse serves prints none. Line 2 is
+the memory allowance, a `bs2` plan in free space that would cost more than it
+saves (`the plan would cost more than it saves (est. 1.25x the fill)`, the
+estimate against the ordinary fill), and so on. A deck reuse serves prints none. Line 2 is
 unchanged either way.
 
 The printout says whether it was used, on the line under line 2, which is
