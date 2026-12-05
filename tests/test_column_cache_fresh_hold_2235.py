@@ -15,7 +15,10 @@ The gates:
 * the cache after a call is the reference FIFO's, entry for entry: the same
   byte count, entries, evictions and survivors as inserting every fresh
   entry in column order would leave, shared keys (a duplicate skipped while
-  its twin is held) included.
+  its twin is held) included;
+* a call whose keys are ALL shared -- the (label, rho) columns of a labelled
+  end span -- holds only what the cache keeps (momwire#2253: the #2235 rule
+  held every such entry, 958 MiB for 20,000 columns over 10,000 rho).
 """
 
 from __future__ import annotations
@@ -140,3 +143,22 @@ def test_the_cache_after_a_call_is_the_reference_fifo(seed):
     )
     _call(rest, cache)
     assert cache.hits == keep.size
+
+
+def test_a_call_of_shared_keys_holds_only_what_the_cache_keeps():
+    base = _rho(3, 300, 0)
+    rho = np.tile(base, 3)  # every key shared three ways, as L labels lay them
+    size = _entry_bytes(base)
+    budget = 30 * int(np.median(list(size.values()))) + 1
+    cache = nia.ColumnCache(budget)
+    got = _call(rho, cache)
+    assert np.array_equal(_bits(got), _bits(_call(rho)))
+    every = sum(size[r] for r in rho.tolist())
+    assert every > 25 * budget
+    # the survivors (under the budget) and one entry in flight per thread
+    assert cache.fresh_peak <= budget + 4 * max(size.values())
+    want, held, evictions, skipped = _reference_fifo(rho, size, budget)
+    assert skipped == 0  # each copy comes back after its twin was evicted
+    assert cache.phantoms_left == 0
+    assert (cache.entries, cache.bytes, cache.evictions) == (len(want), held, evictions)
+    assert cache.misses == rho.size and cache.hits == 0
