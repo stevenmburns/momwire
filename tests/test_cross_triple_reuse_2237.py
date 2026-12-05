@@ -1,0 +1,259 @@
+"""momwire#2237 step 6: the opt-in `cross_triple_reuse` keys the bs2 buried
+fill's cross family on its node-pair triples.
+
+The crossing fill's main sandwich asks the designed tables for (rho_eff, z,
+z') triples. A radial field's rotated twins ask triples that differ only in
+their last bits, which the exact-triple memo cannot see. Under the switch,
+each triple is asked by its class representative: the first triple of the
+fill whose key -- the triple rounded on bs2's pair_reuse quantum, 2^-40 of
+its largest magnitude -- it shares (`_crossing_fill._TripleKeys`).
+
+Pinned here, on invented decks a few seconds each:
+
+* the key is bs2's (the binding's KEY_BITS) and rounds on one step a triple;
+* off, nothing keyed runs (the stable-path tripwire holds the bytes);
+* on, a sloped-radial field merges triples and evaluates fewer, with the
+  route counter and the class counters saying the keyed path ran, and Z
+  within the declared drift of the all-exact fill; with the merge disabled
+  (`_KEYED_MERGE`, the negative control) the same counters fail;
+* an asymmetric field (each radial 1 % longer than the last) merges nothing,
+  and a fill whose sample would merge too little declines to the exact
+  bytes;
+* the dense-or-ACA choice counts keyed rho, so a ring scattered in its last
+  bits is one rho;
+* the solver binds the switch from its keyword and its variable.
+"""
+
+from __future__ import annotations
+
+import math
+import warnings
+
+import numpy as np
+import pytest
+
+from momwire import _accel
+from momwire import _below_interface as bi
+from momwire import _crossing_fill as cf
+from momwire import _features as F
+from momwire import _near_interface as ni
+from momwire.bspline import BSplineSolver
+from momwire.deck._nec5 import parse_nec5
+from momwire.dropin.nec5._serve import serve
+
+ENV = "MOMWIRE_X_CROSS_TRIPLE_REUSE"
+
+
+def _deck(n=4, r_soil=0.001, stretch=0.0):
+    """An invented vertical over `n` radials sloping from 0.25 m into the soil
+    at 6 m and on to 0.2 m deep at 12 m (coarse), coordinates written at full
+    precision so rotated radials are congruent to their last bits. Radial i
+    is stretched by (1 + stretch * i): the asymmetric control."""
+    lines = ["CM invented: vertical over sloped radials entering soil", "CE"]
+    lines.append("GW 1 10 0 0 0.25 0 0 10 0.02")
+    tag = 2
+    for i in range(n):
+        f = 1.0 + stretch * i
+        c, s = math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)
+        x6, y6, x12, y12 = (
+            repr(v) for v in (6 * f * c, 6 * f * s, 12 * f * c, 12 * f * s)
+        )
+        lines.append(f"GW {tag} 6 0 0 0.25 {x6} {y6} 0 0.001")
+        lines.append(f"GW {tag + 1} 10 {x6} {y6} 0 {x12} {y12} -0.2 {r_soil}")
+        tag += 2
+    lines += ["GE -1", "GN 2 0 0 0 13 0.005", "FR 0 1 0 0 7.1 0", "EX 0 1 1 0 1 0"]
+    return "\n".join([*lines, "XQ 0", "EN"]) + "\n"
+
+
+def _serve(deck, monkeypatch, on, *, sheets=True):
+    """Serve `deck` with the switch `on` or off: (Z, impedance, routes,
+    keyed counters). `sheets=False` is MOMWIRE_NEAR_INTERFACE_SHEET=0, the
+    all-exact reference."""
+    if on:
+        monkeypatch.setenv(ENV, "1")
+    else:
+        monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setattr(ni, "_SHEET", sheets)
+    monkeypatch.setattr(cf, "_ROUTES", dict.fromkeys(cf._ROUTES, 0))
+    monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
+    got = []
+    fill = bi.compute_Z_operator_buried
+
+    def spy(*a, **k):
+        out = fill(*a, **k)
+        got.append(out)
+        return out
+
+    monkeypatch.setattr(bi, "compute_Z_operator_buried", spy)
+    with warnings.catch_warnings():
+        # The deck's advisories are not this test's subject.
+        warnings.simplefilter("ignore")
+        rd = serve(parse_nec5(deck), basis="bspline")
+    monkeypatch.setattr(bi, "compute_Z_operator_buried", fill)
+    (Z,) = got
+    Z = Z[0] if isinstance(Z, tuple) else Z
+    return (
+        np.array(Z),
+        complex(rd.sources[0].impedance),
+        dict(cf._ROUTES),
+        dict(cf._TRIPLE_KEY_STATS),
+    )
+
+
+def test_the_key_is_bs2s_pair_reuse_key():
+    acc = getattr(_accel, "acc", None)
+    if acc is None or not hasattr(acc, "bspline_reuse_key_bits"):
+        pytest.skip("no accelerator binding")
+    assert cf._triple_key_bits() == int(acc.bspline_reuse_key_bits) == 40
+
+
+def test_a_triple_rounds_on_one_step():
+    bits = 40
+    rows = np.array(
+        [
+            [1.0, 0.25, -0.1],
+            [1.0 + 2.0**-50, 0.25, -0.1 - 2.0**-55],  # inside the step of 1.0
+            [1.0 + 2.0**-30, 0.25, -0.1],  # a step and more away
+            [3.0, 0.25, -0.1],  # scale 2: the heights' step doubles
+        ]
+    )
+    key = cf._key_round(rows, np.max(np.abs(rows), axis=1)[:, None], bits)
+    assert (key[0] == key[1]).all()
+    assert not (key[0] == key[2]).all()
+    q = np.array([2.0**-bits, 2.0**-bits, 2.0**-bits, 2.0 ** (1 - bits)])
+    # every key is a whole number of its row's steps, within half a step
+    assert (np.abs(key - rows) <= 0.5 * q[:, None]).all()
+    assert (np.mod(key / q[:, None], 1.0) == 0.0).all()
+
+
+def test_representatives_are_first_seen_and_exact():
+    keys = cf._TripleKeys()
+    a = np.array([[2.0, 0.5, -0.25], [2.0 + 2.0**-48, 0.5, -0.25]])
+    reps = keys.representatives(a)
+    assert (reps == a[0]).all() and len(keys) == 1
+    # a later call: its twin takes the first representative, a NaN keys alone
+    b = np.array([[2.0 - 2.0**-49, 0.5, -0.25], [np.nan, 0.5, -0.25]])
+    reps = keys.representatives(b)
+    assert (reps[0] == a[0]).all()
+    assert np.isnan(reps[1, 0]) and len(keys) == 2
+
+
+def test_off_runs_nothing_keyed(monkeypatch):
+    _Z, _zin, routes, stats = _serve(_deck(), monkeypatch, False)
+    assert routes["keyed_main_splits"] == 0
+    assert not any(stats.values())
+
+
+def _drift(Z, Zref, zin, zin_ref):
+    return (
+        float(np.max(np.abs(Z - Zref)) / np.max(np.abs(Zref))),
+        abs(zin - zin_ref) / abs(zin_ref),
+    )
+
+
+def test_a_radial_field_merges_twins_within_the_drift(monkeypatch):
+    """On: the keyed path ran (one class map per `_main_split`), rotated
+    twins merged, and the memo evaluated one row per class -- fewer than the
+    distinct triples asked. Against the all-exact fill (no sheets, flag off)
+    Z moves within the census's risk-1 drift."""
+    deck = _deck(n=8)
+    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, False, sheets=False)
+    Z1, zin1, routes, st = _serve(deck, monkeypatch, True)
+    assert routes["keyed_main_splits"] >= 1
+    assert st["merged"] > 0
+    assert st["classes"] < st["distinct"]
+    assert st["evaluated"] <= st["classes"]
+    dz, dzin = _drift(Z1, Z0, zin1, zin0)
+    assert dz <= 5e-12, dz
+    assert dzin <= 1e-10, dzin
+
+
+def test_the_merge_is_what_saves(monkeypatch):
+    """The negative control: with every triple its own representative the
+    keyed plumbing still runs, but nothing merges, and the memo evaluates
+    every distinct exact triple, as the exact fill does -- the assertions the
+    test above makes then fail."""
+    monkeypatch.setattr(cf, "_KEYED_MERGE", False)
+    _Z, _zin, routes, st = _serve(_deck(n=8), monkeypatch, True)
+    assert routes["keyed_main_splits"] >= 1
+    assert st["merged"] == 0
+    assert st["evaluated"] > st["classes"]
+
+
+def test_the_asymmetric_control_merges_nothing(monkeypatch):
+    """Each radial 1 % longer than the last: no two triples are congruent.
+    Keyed regardless (the decline off), the key merges none of them."""
+    monkeypatch.setattr(cf, "_KEYED_MAX_CLASS_FRACTION", 1.01)
+    _Z, _zin, routes, st = _serve(_deck(n=4, stretch=0.01), monkeypatch, True)
+    assert routes["keyed_main_splits"] >= 1
+    assert st["distinct"] > 0
+    assert st["merged"] == 0
+
+
+def test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes(monkeypatch):
+    """With the decline as shipped, the same deck's sample finds no class
+    smaller than its distinct triples, so every `_main_split` declines and
+    the fill is the switch-off fill, byte for byte."""
+    deck = _deck(n=4, stretch=0.01)
+    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, False)
+    Z1, zin1, routes, st = _serve(deck, monkeypatch, True)
+    assert routes["keyed_declined"] >= 1
+    assert routes["keyed_main_splits"] == 0
+    assert st["sample_rows"] > 0 and st["sample_classes"] == st["sample_rows"]
+    assert Z1.tobytes() == Z0.tobytes()
+    assert zin1 == zin0
+
+
+def test_two_radii_and_the_buried_side_key_too(monkeypatch):
+    """r_soil 0.002: the two-radius pair evaluates its main per radius, each
+    `_main_split` with its own class map."""
+    deck = _deck(n=8, r_soil=0.002)
+    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, False, sheets=False)
+    Z1, zin1, routes, st = _serve(deck, monkeypatch, True)
+    assert routes["two_radius_main_twice"] == 1
+    assert routes["keyed_main_splits"] == 2
+    assert st["merged"] > 0
+    dz, dzin = _drift(Z1, Z0, zin1, zin0)
+    assert dz <= 5e-12, dz
+    assert dzin <= 1e-10, dzin
+
+
+def test_keyed_rho_counts_a_scattered_ring_once():
+    """`_dense_beats_aca(keyed=True)`: an above column over a ring of below
+    nodes whose radius is scattered in its last bits, as rotated twins'
+    world-frame rho are (~5e-13 relative, the census's risk 5). The exact
+    count sees 40 rho, a rule each, so dense wins; keyed it is one rho (two
+    at most, should the scatter straddle a step), so ACA does."""
+    m = n = 200
+    pa = np.column_stack([np.zeros(m), np.zeros(m), np.linspace(0.1, 5.0, m)])
+    th = np.linspace(0.0, 2.0 * math.pi, n, endpoint=False)
+    r = 6.0 * (1.0 + (np.arange(n) % 40) * 2.0**-50)
+    pb = np.column_stack([r * np.cos(th), r * np.sin(th), np.full(n, -0.1)])
+    A, B = {"nodes": pa}, {"nodes": pb}
+    iA, iB = np.arange(m), np.arange(n)
+    assert cf._dense_beats_aca(A, B, iA, iB, 0.001)
+    assert not cf._dense_beats_aca(A, B, iA, iB, 0.001, keyed=True)
+    # The same block turned about the vertical: the keyed choice holds.
+    c, s = math.cos(0.3), math.sin(0.3)
+    pb2 = pb @ np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+    assert not cf._dense_beats_aca(A, {"nodes": pb2}, iA, iB, 0.001, keyed=True)
+
+
+def test_the_solver_binds_the_switch(monkeypatch):
+    monkeypatch.delenv(ENV, raising=False)
+
+    def make(**kw):
+        wire = [[[0.0, -2.5, 10.0], [0.0, 2.5, 10.0]]]
+        return BSplineSolver(
+            wires=wire, n_per_edge_per_wire=[[21]], wire_radius=1e-3, **kw
+        )
+
+    assert not make()._cross_triple_reuse
+    assert make(cross_triple_reuse=True)._cross_triple_reuse
+    monkeypatch.setenv(ENV, "1")
+    on = make()
+    assert on._cross_triple_reuse
+    assert ni.solver_levers(on)["cross_triple_reuse"]
+    assert not make(cross_triple_reuse=False)._cross_triple_reuse
+    f = F.FEATURES["cross_triple_reuse"]
+    assert f.reach == 1 and f.kind == "python" and f.solvers == ("bspline",)

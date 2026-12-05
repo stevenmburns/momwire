@@ -711,6 +711,54 @@ FEATURES: dict[str, Feature] = {
             drift=6e-11,
             offer=False,
         ),
+        # The bs2 buried fill's CROSS family (above x below) keyed on its own
+        # evaluation unit, the node-pair triple (rho_eff, z, z') rounded on
+        # bs2's pair_reuse key (2^-KEY_BITS of the triple's largest
+        # magnitude): a triple whose rounded key an earlier one of the same
+        # fill holds takes that representative's six values (momwire#2237
+        # step 6). A radial field's rotated twins are then one evaluation,
+        # which the exact-triple memo missed (it catches mirror images
+        # only). The shipped kernels on fewer rows; the far blocks' dense or
+        # ACA route and their ACA samples read the keyed values, so twin
+        # blocks take one route and the same pivots.
+        #
+        # Its own switch, not `pair_reuse`: bs2's `pair_reuse` row is
+        # certified through the nec5-bs2 and nec42-bs2 executables (reach 9)
+        # at the launcher's bytes, and their C++ buried fill has no keyed
+        # cross memo yet, so under that switch an executable and Python
+        # would answer a buried deck differently. Reach 1, Linux Python,
+        # until the C++ twin carries it; then it can fold into `pair_reuse`
+        # (#2237's "one switch" target). Not offered.
+        Feature(
+            name="cross_triple_reuse",
+            reach=1,
+            env="MOMWIRE_X_CROSS_TRIPLE_REUSE",
+            solvers=("bspline",),
+            kind="python",
+            issue=2237,
+            since="2026-12-04",
+            kwarg="cross_triple_reuse",
+            paths=("tests/test_cross_triple_reuse_2237.py",),
+            label="buried radial field reuse",
+            summary=(
+                "Over a field of buried radials, compute each repeated pose of "
+                "the entries between the wires above and below the ground once "
+                "and copy it to the rest."
+            ),
+            # |dZin|/|Zin| against the switch off, the buried fill through
+            # the NEC-5 drop-in (Rocketlake, invented decks,
+            # scratch/2237-triple-memo): 8.5e-11 on 16 sloped radials with a
+            # C2v head, 7.0e-11 on 32 radials, 1.4e-11 on 16 (one and two
+            # radii), 1.6e-11 / 7.0e-12 on 8, 3.7e-16 on momwire#2192's stub
+            # shape; 0 where the fill declines (an asymmetric field, a deck
+            # printed to 6 decimals). Nearly all of it is far blocks moving
+            # from ACA to dense when rho is counted keyed: the key alone moves
+            # Zin <= 3.8e-14 on the radial fields (3.5e-11 on the head), and
+            # flag on sits closer to the all-dense fill than flag off does.
+            # 3e-10 is the worst with ~3.5x margin.
+            drift=3e-10,
+            offer=False,
+        ),
         # BSplineSolver's junction constraints eliminated before the factor
         # (momwire#1898): Z reduced to the constraint null space in place,
         # where the Schur route back-substitutes n_c extra right-hand sides.
