@@ -756,7 +756,11 @@ std::shared_ptr<const reuse::Plan> reuse_plan(const Geometry &g, const std::vect
         rg.group_j = ek.group_j.data();
         if (ek.b_kind == EK::per_col) rg.b_src = ek.b_j.data();
     }
-    for (const auto &t : fp.ladder) rg.thresholds.push_back(t.first);
+    rg.orders.push_back(fp.n_qp_pair);
+    for (const auto &t : fp.ladder) {
+        rg.thresholds.push_back(t.first);
+        rg.orders.push_back(t.second);
+    }
     rg.degree = fp.degree;
     if (fp.image) {
         // `_reuse_image_args`: the mirrored end points and each segment's
@@ -776,9 +780,17 @@ std::shared_ptr<const reuse::Plan> reuse_plan(const Geometry &g, const std::vect
         if (p->declined.empty()) return p;
     }
     std::shared_ptr<const reuse::Plan> p = reuse::plan_for(rg);
-    if (p->declined.empty()) return p;
-    reason = p->declined;
-    return nullptr;
+    if (!p->declined.empty()) {
+        reason = p->declined;
+        return nullptr;
+    }
+    // THE COST RULE (momwire#2249), free space only: `_reuse_cost_refusal`
+    if (!fp.image) {
+        const bool tensor = dense_tensor_fits(fp.degree, N, fp.swept_mem_mb);
+        reason = reuse::repay_reason(*p, tensor, static_cast<size_t>(e) <= OFFEDGE_SPLIT_MAX_EDGES);
+        if (!reason.empty()) return nullptr;
+    }
+    return p;
 }
 
 std::vector<std::pair<double, int64_t>> default_ladder(int64_t n_qp_pair) {

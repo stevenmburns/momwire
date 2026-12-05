@@ -103,7 +103,7 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
             // run half refuses it by name, `_refuse_if_grazing`)
             throw PrintoutRaise{"ValueError", e.what()};
         }
-    } else if (bspline::dense_tensor_fits(fp.degree, fr.geom.n_segs_total, 256)) {
+    } else if (bspline::dense_tensor_fits(fp.degree, fr.geom.n_segs_total, fp.swept_mem_mb)) {
         // the tensor route (`_compute_Z_operator`); under a plan its Z is
         // assembled from the class values, the tensor never written
         // (`_tensor_reuse_Z`, momwire#2063)

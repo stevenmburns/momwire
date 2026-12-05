@@ -5643,22 +5643,43 @@ class BSplineSolver(
             [float(r) for r, _n in ladder],
             int(self.degree),
         )
+        # THE COST RULE's orders (momwire#2249): the base order, then each tier's
+        orders = [int(self.n_qp_pair), *(int(n) for _r, n in ladder)]
         self._reuse_image_declined = None
         image = self._reuse_image_args(geom, ek, ladder)
         if isinstance(image, str):
             self._reuse_image_declined = image
         elif image is not None:
-            handle = _acc.bspline_reuse_plan(*args, *image, edge_h=edge_h)
+            handle = _acc.bspline_reuse_plan(
+                *args, *image, edge_h=edge_h, orders=orders
+            )
             if handle.declined is None:
                 return handle
             # The image block's census declined: the direct plan alone, as
             # before the image had one.
             self._reuse_image_declined = handle.declined
-        handle = _acc.bspline_reuse_plan(*args, edge_h=edge_h)
+        handle = _acc.bspline_reuse_plan(*args, edge_h=edge_h, orders=orders)
         if handle.declined is not None:
             self.pair_reuse_declined = handle.declined
             return None
+        why = self._reuse_cost_refusal(handle, geom)
+        if why is not None:
+            self.pair_reuse_declined = why
+            return None
         return handle
+
+    def _reuse_cost_refusal(self, handle, geom):
+        """Why a free-space plan would not repay its fill, or None: THE COST
+        RULE (momwire#2249, `repay_reason` in `_bspline_pair_reuse_core.h`),
+        its route the one `_compute_Z_operator_filled` takes here, the tensor
+        one within `swept_mem_mb`, which splits its rows by edge at most
+        `_OFFEDGE_SPLIT_MAX_EDGES` edges (`_build_J_blocks`). Over a ground the
+        plan also serves terms the rule does not count, and it serves."""
+        if self.ground_z is not None:
+            return None
+        tensor = bool(self._dense_tensor_fits_budget(geom["n_segs_total"]))
+        off_edge_only = len(self._same_edge_slices(geom)) <= _OFFEDGE_SPLIT_MAX_EDGES
+        return handle.repay_reason(tensor, off_edge_only)
 
     def _image_near_starts(self, geom):
         """The starts of the edges whose own image block the near-image
