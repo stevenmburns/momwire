@@ -1,0 +1,2 @@
+ 07:54:46 up 1 day, 22:06, 13 users,  load average: 5.46, 5.25, 4.10
+ 07:58:34 up 1 day, 22:09, 14 users,  load average: 2.95, 3.95, 3.81

@@ -1,0 +1,4 @@
+radial 16 g7 0.001 0 off reuse snap snapreuse
+radial 32 g7 0.001 0 off reuse snap snapreuse
+radial 16 g7 0.001 0 snapreuse snap reuse off
+radial 32 g7 0.001 0 snapreuse snap reuse off
