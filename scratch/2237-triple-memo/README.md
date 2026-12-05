@@ -430,3 +430,83 @@ The sse2 build is the one an sse2-only PC picks. Peak RSS was not measured here.
 
 Files: `exe_decks.py`, `exe_gate.py`, `exe_timing.sh`; results in
 `results/exe/` (comparisons, the shipped build's refusal, timing).
+
+## 2026-12-05: risk 7, a coarse key for 7-figure decks: step 0 says no
+
+Steve asked for the keyed cross triples to work on decks whose coordinates
+EZNEC printed, at least optionally. EZNEC writes GW coordinates to about 7
+significant figures (%G: `10.48226`, `.0127`), so a rotated radial is
+congruent only to about 5e-7 relative a coordinate, and the 2^-40 key merges
+nothing (such a fill declines). The plan was a separate opt-in switch,
+`cross_triple_coarse`, keying the same fill at coarser bits. Its acceptance
+condition: the coarse key's drift against the switch-off fill of the SAME deck
+at least 3x below the deck's own print rounding (Zin of the printed deck
+against the full-precision deck, both off) and below `LAST_DIGITS_DRIFT`
+(1e-6), at bits that still recover most of the full-precision class count.
+
+**No bits value meets it, so the switch was not built.**
+
+Rocketlake, `OMP_NUM_THREADS=4`, main 902b1035. `run.py --digits g7` is the
+EZNEC printer (7 significant figures, %G, trailing zeros and a leading zero
+dropped); `--digits 6` six decimals; `17` full precision. `S7_BITS`
+(measure-only, in `run.py`) keys the exact switch's fill at 2^-S7_BITS: the
+key, the decline's sample and the far blocks' keyed rho all move together,
+as the coarse switch would have. Every figure is |dZin|/|Zin| against the
+switch-off fill (sheets as default) of the same deck; "classes" is against the
+full-precision deck's at 2^-40 (16 radials 94,221, 32 radials 168,242:
+fills 2.59 s and 6.88 s against 7.54 s and 24.24 s off). Buried-fill wall
+time in seconds. Full table: `results/risk7/step0_table.md`.
+
+| deck | print rounding | off | 2^-24 | 2^-22 | 2^-20 | 2^-18 | 2^-16 |
+|---|---|---|---|---|---|---|---|
+| g7 radial 8 | 6.9e-8 | 2.57 s | | 1.22x, 1.36 s, 7.7e-9 | 1.06x, 1.24 s, 1.1e-8 | 1.01x, 1.27 s, 1.1e-8 | 1.00x, 1.19 s, 1.2e-8 |
+| g7 radial 16 | 6.9e-8 | 8.40 s | 2.96x, 5.69 s, 8.0e-10 | 2.19x, 4.60 s, 4.6e-9 | 1.38x, 3.56 s, **3.2e-8** | 1.09x, 2.91 s, **4.6e-8** | 1.02x, 2.80 s, **4.9e-8** |
+| g7 radial 16 r0.002 | 6.6e-8 | 15.62 s | | 2.18x, 8.14 s, 4.4e-9 | 1.38x, 6.04 s, **3.3e-8** | 1.09x, 4.92 s, **4.9e-8** | 1.02x, 4.67 s, **5.0e-8** |
+| g7 radial 32 | 3.3e-8 | 23.40 s | 4.08x, 17.17 s, 1.5e-9 | 2.42x, 12.67 s, **6.0e-8** | 1.39x, 11.85 s, **3.9e-8** | 1.10x, 8.00 s, **5.4e-8** | 1.02x, 7.46 s, **6.4e-8** |
+| d6 radial 16 | 1.9e-8 | 7.00 s | declines | 1.45x, 3.69 s, **1.2e-7** | 1.11x, 3.15 s, **1.3e-7** | 1.03x, 2.97 s, **1.5e-8** | 1.00x, 2.77 s, **1.8e-8** |
+| d6 radial 32 | 3.0e-9 | 22.61 s | declines | 1.53x, 10.15 s, **1.4e-8** | 1.14x, 8.61 s, **9.0e-9** | 1.03x, 8.13 s, **7.5e-7** | 1.00x, 7.68 s, **9.2e-9** |
+
+Bold: not 3x below the deck's print rounding. The only bits under the bar on
+every 7-figure deck is 2^-24, where the classes are 3.0x (16 radials) and
+4.1x (32) the full-precision count and the fill gains 1.5x and 1.4x, against
+2.9x and 3.5x on a full-precision deck. On 6-decimal decks no bits is under
+it: 2^-24 declines (sample fractions 0.83 and 0.80), and every coarser key
+drifts above the print rounding, up to 7.5e-7 (32 radials at 2^-18), within
+a factor of 1.3 of `LAST_DIGITS_DRIFT`.
+
+Why, from the split (`step7_0dec.sh`, `results/risk7/decompose_table.md`:
+no sheets, the far blocks routed on exact rho against on keyed rho):
+
+- **The key alone moves Zin by about the print rounding.** A member takes
+  its representative's exact values, and the twins of a printed deck differ
+  by the print rounding, so each merge substitutes a geometry perturbed by
+  that much: 3.2e-8 (16 radials, 2^-20) and 5.1e-8 (32) on g7 with the route
+  held exact. That is the same order as the print rounding by construction,
+  never 3x below it, whatever the bits.
+- **The keyed-rho route adds erratic jumps.** A partly merged fill feeds far
+  blocks samples from mixed geometries: g7 32 at 2^-22 goes from 6.3e-9 (key
+  alone) to 6.0e-8, with max|dZ| 2.8e-9 of max|Z| on entries ~1e-9 of it;
+  d6 16 at 2^-20 from 1.4e-8 to 1.3e-7. So the drift is not monotone in the
+  bits.
+- **Coarse keys merge genuinely distinct triples.** On full-precision decks
+  2^-20 and finer keep the exact key's classes (to 0.12 %) and Zin (within
+  1.1e-12), but 2^-18 moves 32 radials 9.6e-9 (the exact key: 7.0e-11), and on
+  d6 32 radials the key alone at 2^-18 moves Zin 7.4e-7.
+
+The decline at the coarse bits still declines the asymmetric control: asym
+16 samples 0.99-1.00 at every bits, g7 and full precision, byte-identical to
+off.
+
+Not built, and why it is a decision rather than a tuning: any key that merges
+a printed deck's twins substitutes one radial's geometry for another's, which
+is the print rounding itself. A route that meets "well below the print
+rounding" has to remove the rounding before the fill, not merge across it:
+for example a pre-pass that recognises wires congruent under a rotation to
+within the print tolerance and snaps them to exact copies, after which the
+2^-40 key merges as on a full-precision deck. That changes the answer by the
+print rounding (to the design the user meant), which is Steve's call.
+
+Files: `run.py` (`--digits g7`, `S7_BITS`), `step7_0.sh` + `step7_0.plan`
+and `step7_0cmp.py` (the table), `step7_0dec.sh` + `step7_0dec.plan` and
+`step7_0deccmp.py` (the split); results in `results/risk7/` (the Z `.npy`
+files are not committed).
