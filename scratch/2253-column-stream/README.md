@@ -1,16 +1,25 @@
-# momwire#2253: the column rule is not oversized; the reproducer does not reproduce
+# momwire#2253: the column rule is not oversized; FreshHold over-holds shared keys
 
-Rocketlake (i7-11700K, 8 cores / 16 threads), idle apart from these runs.
-Base: origin/main a3877ee8, `make build`. Decks are invented. No source
-change was made: the issue's diagnosis did not hold, so the asked change
-(streaming the column rule) would not move the peak. This README records why.
+Rocketlake (i7-11700K, 8 cores / 16 threads). Base: origin/main a3877ee8,
+`make build`. Decks are invented. Sections 1-3 are the diagnosis: the
+issue's reading (one ~1.16 M-node rule per thread) did not hold, so the
+change it asked for (streaming the column rule) would not move the peak.
+On the private deck HeadMid at the high-water mark is 1.03 GB in ~146,000
+live allocations of 3-18 kB (measured elsewhere, by the coordinator): many
+held entries, not one long rule, which is section 3's mechanism. Section 4
+is the fix.
 
 Files: `repro.py` (the decks; `run` serves one through the bs2 NEC-5 drop-in
 and prints the buried Z's sha1, Zin, fill time and peak RSS), `census.py`
 (K for every column `near_interface_six_columns` is handed, plus the column
 caches' counters), `hwm.py` (a memray capture's high-water mark by site,
 through `memray.FileReader`), `shared_keys_probe.py` (one twin call whose
-columns share cache keys).
+columns share cache keys), `deck_probe.py` (every cached twin call of any
+deck, counted: `python deck_probe.py DECK.nec`). Gate scripts: `swap.sh`
+(put base or head extensions in place), `zgate.sh` + `zcmp.py`,
+`build_exes.sh` + `exegate.sh`, `timing.sh`, `cpu_timing.sh` +
+`cpu_bench.py`; their outputs are under `results/` (the large per-run
+arrays and probe lines are not committed).
 
 ## 1. K per column: at most 936 nodes
 
@@ -96,3 +105,81 @@ under 100 MiB here. A deck whose end spans repeat most rho values would hold
 the whole call. This is a hypothesis for the private deck, not a measurement
 of it; note that it does NOT scale with threads, while the issue reports the
 peak scaling with the thread count.
+
+## 4. The fix: plan the insert loop, hold only its survivors
+
+`ColumnCacheImpl::insert` reads keys and byte counts alone, and both are
+known before any column is built: the key is (rho, a_head, lam_top), and the
+entry's K_hm is `head_mid_nodes`, a count over the same seeded edges
+`column_head_mid` builds from. `six_columns` now walks the insert loop once
+up front (`ColumnCacheImpl::survivors`), and a miss keeps its fresh entry only
+if the loop leaves it in the cache; the rest are dropped as each is built and
+inserted as phantoms of the same bytes, as #2235 already did. A built entry
+whose size is not its planned size refuses the call (never seen).
+
+### Gates (head = this branch, base = a3877ee8)
+
+**Z, Python route** (`zgate.sh`, `results/zgate_cmp.txt`): the buried Z's
+sha1 and Zin equal base and head on all 28 deck x variant pairs: the four
+reproducer decks (radial N 36, radial at 4 digits, comb N 48, hub N 116) and
+the ten #2237 decks, avx2 and sse2 (`MOMWIRE_FORCE_VARIANT`), 8 threads.
+
+**Cache counters** (`deck_probe.py`, base and head, every cached call): the
+columns, keys, misses, hits, evictions, entries and bytes are equal call for
+call on the radial N 36 reproducer (6,414 calls avx2 / 6,415 sse2) and #2237
+radial 32 (4,498 / 4,500):
+
+| deck, variant | misses | hits | evictions | fresh_peak base -> head | peak RSS base -> head |
+|---|---|---|---|---|---|
+| radial N 36, avx2 | 628,949 | 409 | 627,837 | 64.1 -> 16.0 MiB | 587 -> 563 MB |
+| radial N 36, sse2 | 628,881 | 409 | 627,769 | 64.1 -> 16.0 MiB | 583 -> 551 MB |
+| #2237 radial 32, avx2 | 522,563 | 204 | 521,548 | 48.1 -> 16.0 MiB | 520 -> 488 MB |
+| #2237 radial 32, sse2 | 522,598 | 204 | 521,583 | 48.1 -> 16.0 MiB | 517 -> 481 MB |
+
+(`dropped` moves by design, and on base it varied with the schedule, 498,207
+to 498,210; head's is fixed by the plan. The avx2 / sse2 call counts differ
+by one on both builds.)
+
+**Executables** (`exegate.sh`, #2237's `exe_gate.py`, switch off, the ten
+#2237 decks and the radial N 36 reproducer; built with CMake,
+`MW_EXE_BASIS=bspline_nec5`, OpenBLAS from `standalone/build_openblas.sh`):
+base and head are byte-identical, printout and all six arrays, 11 of 11 decks
+on avx2 and on sse2. Against the Python route both builds read the same:
+every printout SAME, arrays SAME on stub 8 / 16 and last-bit different on the
+other nine (|dZin|/|Zin| <= 3.5e-16 avx2, <= 5.0e-16 sse2), with the same
+figure per deck for base and head, so the change moves nothing there. (The
+#2237 Haswell record had arrays SAME on all but radial 32. This box's
+difference predates this change; not chased.)
+
+**shared_keys_probe.py** (one call, 20,000 columns):
+
+| columns | build | fresh_peak | dropped | peak RSS |
+|---|---|---|---|---|
+| 10,000 rho x 2, 1 / 8 threads | base | 958.4 MiB | 0 | 1,047 MB |
+| | head | 16.0 MiB | 19,659 | 99 MB |
+| 5,000 rho x 4, 8 threads | base | 958.4 MiB | 0 | 1,047 MB |
+| | head | 16.0 MiB | 19,659 | 99 MB |
+| 20,000 distinct, 8 threads | base | 32.0 MiB | 19,391 | 118 MB |
+| | head | 16.0 MiB | 19,659 | 99 MB |
+
+`tests/test_column_cache_fresh_hold_2235.py` gains the all-shared case: red
+on base (fresh_peak 44.9 MB against a 1.7 MB bound), green on head.
+
+**Timing.** The box was NOT quiet: another builder's executable gate ran
+throughout (load 2.4-9.2). Wall-clock pairs at 8 threads
+(`results/timing.jsonl`, 5 pairs) are noise (radial N 36 fill 28-46 s either
+build, paired head/base 0.63-1.31). Process CPU time at one thread, base and
+head alternated (`cpu_timing.sh`, 5 pairs), moves much less under contention:
+
+| case | base CPU s | head CPU s | paired head/base, median |
+|---|---|---|---|
+| one twin call, 20,000 distinct-rho misses (the plan's worst case) | 1.283-1.339 | 1.259-1.268 | 0.985 |
+| #2237 radial 16 through `serve` | 22.53-23.51 | 22.37-23.44 | 0.994 |
+
+No regression; head is ~1 % cheaper (it keeps fewer entries alive). The
+plan's own cost (one seeded-edge count and one queue step per miss) is inside
+that.
+
+**Suites** (head, Rocketlake, once): default `pytest -n 4` 16,158 passed /
+1,391 skipped / 4 xfailed; `-m integration` 3,949 passed / 1 skipped /
+2 xfailed; `-m slow` 980 passed / 44 skipped. All exit 0.
