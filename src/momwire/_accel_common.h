@@ -42,6 +42,7 @@ void register_mw568(py::module_ &m);
 void register_razor(py::module_ &m);
 void register_somm_pairs(py::module_ &m);
 void register_factorize(py::module_ &m);
+void register_triple_keys(py::module_ &m);
 void register_left_gather(py::module_ &m);
 void register_razor_t2(py::module_ &m);
 void register_row_scatter(py::module_ &m);

@@ -1272,6 +1272,11 @@ _TRIPLE_KEY_STATS = dict.fromkeys(
 # a test can show the gain is the merge and not the plumbing.
 _KEYED_MERGE = True
 
+# TEST-ONLY: False keeps the class map in numpy and the memo's hash kernel
+# (`TripleTable`), the route before `TripleKeyMap` (`_TripleKeys`); the
+# twin tests hold the two equal.
+_TRIPLE_KEYS_ACCEL = True
+
 # MEASURE-ONLY: True keeps the sheet plan a keyed fill skips (`_main_split`):
 # the census over the exact direct pairs, as the exact fill plans it.
 _KEYED_SHEETS = False
@@ -1382,11 +1387,24 @@ class _TripleKeys:
     (`_pack_reps`), beside a memo that then holds representatives only, where
     the exact fill held every distinct triple.
 
-    One per memo: a representative must be a row that memo was asked."""
+    One per memo: a representative must be a row that memo was asked.
+
+    With the accelerator (`_TRIPLE_KEYS_ACCEL`) the map is `TripleKeyMap`,
+    which does a call's whole classification in one pass -- the key, the
+    lookup, the new classes, the representatives as the numpy map reads them
+    back, and the representatives' own first-appearance groups (`classify`)
+    -- the numpy route's answer to the bit, at about 72 B a class (three key
+    words, three floats, two table slots). The numpy route is kept as the
+    twin and for a build without the kernel."""
 
     def __init__(self):
         ni = _near_interface
-        if ni._HASH_MEMO and ni._FACTORIZE and ni._HAVE_FACTORIZE_ACCEL:
+        self._fast = None
+        acc = getattr(_accel, "acc", None)
+        if _TRIPLE_KEYS_ACCEL and hasattr(acc, "TripleKeyMap"):
+            self._fast = acc.TripleKeyMap(_triple_key_bits())
+            self._map = None
+        elif ni._HASH_MEMO and ni._FACTORIZE and ni._HAVE_FACTORIZE_ACCEL:
             # The hash kernel at two values a class, the representative in
             # three of their four floats: ~146 B a class measured, its slot
             # included.
@@ -1400,11 +1418,50 @@ class _TripleKeys:
     def __len__(self):
         return self._n
 
+    def classify(self, rows):
+        """(m, 3) distinct triples -> `(reps, urep, rinv)`: each one's
+        representative (`representatives`), and the representatives'
+        distinct rows and inverse (`_near_interface._unique_tri(reps)`)."""
+        rows = np.asarray(rows, dtype=float)
+        if self._fast is None or rows.shape[0] == 0:
+            reps = self.representatives(rows)
+            urep, rinv = _near_interface._unique_tri(np.ascontiguousarray(reps))
+            return reps, urep, rinv
+        out, first, rinv, n_new, merged = self._fast.assign(np.ascontiguousarray(rows))
+        self._count_new(n_new)
+        if not _KEYED_MERGE:
+            urep, rinv = _near_interface._unique_tri(np.ascontiguousarray(rows))
+            return rows, urep, rinv
+        _TRIPLE_KEY_STATS["merged"] += int(merged)
+        return out, out[first], rinv
+
+    def classify_asked(self, rho, z, zp):
+        """`classify` of `_near_interface._unique_rows(rho, z, zp)`, fused
+        (`TripleKeyMap.assign_asked`, accelerator only): `(urep, idx,
+        n_distinct)`, idx each asked point's row of urep (`rinv[inverse]`)."""
+        urep, idx, n_distinct, n_new, merged = self._fast.assign_asked(
+            np.ascontiguousarray(np.ravel(rho), dtype=float),
+            np.ascontiguousarray(np.ravel(z), dtype=float),
+            np.ascontiguousarray(np.ravel(zp), dtype=float),
+        )
+        self._count_new(n_new)
+        _TRIPLE_KEY_STATS["merged"] += int(merged)
+        return urep, idx, n_distinct
+
+    def _count_new(self, n_new):
+        self._n += int(n_new)
+        _TRIPLE_KEY_STATS["classes"] += int(n_new)
+        _TRIPLE_KEY_STATS["peak_classes"] = max(
+            _TRIPLE_KEY_STATS["peak_classes"], self._n
+        )
+
     def representatives(self, rows):
         """(m, 3) distinct triples -> each one's representative, (m, 3)."""
         rows = np.asarray(rows, dtype=float)
         if rows.shape[0] == 0:
             return rows
+        if self._fast is not None:
+            return self.classify(rows)[0]
         key = _key_round(rows, np.max(np.abs(rows), axis=1)[:, None], self._bits)
         key += 0.0
         hit, block = self._map.lookup(key)
@@ -1419,11 +1476,7 @@ class _TripleKeys:
             rep = rows[miss[np.flatnonzero(inv > prev)]]
             out[miss] = rep[inv]
             self._map.insert(ukey, _pack_reps(rep, self._map))
-            self._n += ukey.shape[0]
-            _TRIPLE_KEY_STATS["classes"] += ukey.shape[0]
-            _TRIPLE_KEY_STATS["peak_classes"] = max(
-                _TRIPLE_KEY_STATS["peak_classes"], self._n
-            )
+            self._count_new(ukey.shape[0])
         if not _KEYED_MERGE:
             return rows
         # A NaN triple keys to NaN, which no lookup finds: it is its own
@@ -1441,10 +1494,19 @@ def _tables_keyed(ctx, eps_t, k_p, rho, z, zp, rtol, memo, keys, keep=None):
     rho_b, z_b, zp_b = np.broadcast_arrays(
         rho_eff, np.asarray(z, float), np.asarray(zp, float)
     )
-    rows, inverse = _near_interface._unique_rows(rho_b, z_b, zp_b)
-    reps = keys.representatives(rows)
-    urep, rinv = _near_interface._unique_tri(np.ascontiguousarray(reps))
-    del reps
+    if keys._fast is not None and _KEYED_MERGE:
+        # The exact dedup, the classification and the representatives'
+        # groups in one pass (`TripleKeyMap.assign_asked`): the same urep
+        # and `rinv[inverse]` as the spelling below, without the stacked
+        # (n, 3) copy or the distinct rows as arrays.
+        urep, idx, n_distinct = keys.classify_asked(rho_b, z_b, zp_b)
+    else:
+        rows, inverse = _near_interface._unique_rows(rho_b, z_b, zp_b)
+        n_distinct = rows.shape[0]
+        _reps, urep, rinv = keys.classify(rows)
+        del _reps, rows
+        idx = rinv[inverse]
+        del rinv, inverse
     before = memo.stats["hits"]
     block = _near_interface.designed_rows(
         eps_t, k_p, urep, rtol=rtol, memo=memo, keep=keep
@@ -1452,10 +1514,8 @@ def _tables_keyed(ctx, eps_t, k_p, rho, z, zp, rtol, memo, keys, keep=None):
     st = _TRIPLE_KEY_STATS
     st["calls"] += 1
     st["asked"] += int(rho_b.size)
-    st["distinct"] += int(rows.shape[0])
+    st["distinct"] += int(n_distinct)
     st["evaluated"] += int(urep.shape[0] - (memo.stats["hits"] - before))
-    idx = rinv[inverse]
-    del rinv, inverse
     out = np.empty((_near_interface.N_KEYS, idx.size), dtype=np.complex128)
     for i in range(_near_interface.N_KEYS):
         np.take(block[:, i], idx, out=out[i])

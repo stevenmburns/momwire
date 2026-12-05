@@ -257,3 +257,155 @@ def test_the_solver_binds_the_switch(monkeypatch):
     assert not make(cross_triple_reuse=False)._cross_triple_reuse
     f = F.FEATURES["cross_triple_reuse"]
     assert f.reach == 1 and f.kind == "python" and f.solvers == ("bspline",)
+
+
+# ---- momwire#2237 target 2: `TripleKeyMap`, the class map in one C++ pass.
+
+
+def _twin_calls(seed=7):
+    """Calls of distinct triples that exercise every branch of the keyed
+    classification: rotated twins a few ulps apart (merge), exact repeats
+    across calls (a hit read back from the map), signed zeros (which the
+    numpy map's complex packing does not keep), NaN and infinite rows, an
+    all-zero row, and magnitudes far apart (the quantum follows the scale)."""
+    rng = np.random.default_rng(seed)
+    base = rng.uniform(-3.0, 3.0, size=(400, 3))
+    base[:, 0] = np.abs(base[:, 0]) + 1e-3
+    base[::7] *= 1e-6
+    base[::11] *= 1e5
+    calls = []
+    for c in range(5):
+        rows = base.copy()
+        jitter = rng.integers(-3, 4, size=rows.shape)
+        rows = rows + jitter * np.spacing(rows) * (c % 2)
+        rows = rows[rng.permutation(rows.shape[0])][: 300 + 20 * c]
+        calls.append(rows)
+    special = np.array(
+        [
+            [1.0, -0.0, 0.5],
+            [1.0, 0.0, 0.5],
+            [-0.0, 2.0, 0.25],
+            [0.0, -0.0, -0.0],
+            [np.nan, 0.5, 0.25],
+            [np.nan, 0.5, 0.25],
+            [1.0, np.inf, 0.5],
+            [np.inf, 1.0, 0.5],
+            [2.0, -np.inf, -1.0],
+            [3.0, 0.5, np.nan],
+        ]
+    )
+    calls.append(special)
+    calls.append(special[[1, 0, 2, 3, 6, 7, 8, 4]])
+    calls.append(np.concatenate([special, calls[0][:50]]))
+    out = []
+    for rows in calls:
+        u, _ = ni._unique_tri(np.ascontiguousarray(rows))
+        out.append(u)
+    return out
+
+
+def _run_twin(monkeypatch, accel, merge=True):
+    monkeypatch.setattr(cf, "_TRIPLE_KEYS_ACCEL", accel)
+    monkeypatch.setattr(cf, "_KEYED_MERGE", merge)
+    monkeypatch.setattr(cf, "_ROUTES", dict.fromkeys(cf._ROUTES, 0))
+    monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
+    keys = cf._TripleKeys()
+    assert (keys._fast is not None) == accel
+    got = []
+    for rows in _twin_calls():
+        reps, urep, rinv = keys.classify(rows)
+        got.append(
+            (reps.tobytes(), urep.tobytes(), np.asarray(rinv, np.int64).tobytes())
+        )
+    return got, len(keys), dict(cf._TRIPLE_KEY_STATS)
+
+
+@pytest.mark.parametrize("merge", [True, False], ids=["merge", "no_merge"])
+def test_the_triple_key_map_is_the_numpy_route_to_the_bit(monkeypatch, merge):
+    acc = getattr(_accel, "acc", None)
+    if acc is None or not hasattr(acc, "TripleKeyMap"):
+        pytest.skip("no accelerator binding")
+    fast, n_fast, st_fast = _run_twin(monkeypatch, True, merge)
+    slow, n_slow, st_slow = _run_twin(monkeypatch, False, merge)
+    assert n_fast == n_slow
+    assert st_fast == st_slow
+    # Every call's representatives, their distinct rows and inverse, raw
+    # bytes: signed zeros and NaN rows included.
+    for f, s in zip(fast, slow):
+        assert f == s
+    # The calls really do merge, read back across calls, and see the edges.
+    if merge:
+        assert st_fast["merged"] > 0
+    assert st_fast["classes"] == n_fast > 0
+
+
+def test_the_keyed_fill_takes_the_triple_key_map(monkeypatch):
+    acc = getattr(_accel, "acc", None)
+    if acc is None or not hasattr(acc, "TripleKeyMap"):
+        pytest.skip("no accelerator binding")
+    seen = []
+    orig = acc.TripleKeyMap
+
+    class Spy:
+        def __init__(self, bits):
+            self._m = orig(bits)
+            self.calls = 0
+            seen.append(self)
+
+        def assign(self, rows):
+            self.calls += 1
+            return self._m.assign(rows)
+
+        def assign_asked(self, *cols):
+            self.calls += 1
+            return self._m.assign_asked(*cols)
+
+        def __len__(self):
+            return len(self._m)
+
+    monkeypatch.setattr(acc, "TripleKeyMap", Spy, raising=False)
+    Z, _zin, _routes, stats = _serve(_deck(8), monkeypatch, True)
+    assert seen and sum(s.calls for s in seen) == stats["calls"] > 0
+    monkeypatch.setattr(acc, "TripleKeyMap", orig, raising=False)
+    monkeypatch.setattr(cf, "_TRIPLE_KEYS_ACCEL", False)
+    Z0, _zin0, _routes0, stats0 = _serve(_deck(8), monkeypatch, True)
+    assert stats == stats0
+    assert Z.tobytes() == Z0.tobytes()
+
+
+def test_the_fused_asked_pass_is_the_dedup_then_the_map(monkeypatch):
+    """`classify_asked` (`TripleKeyMap.assign_asked`) is `_unique_rows`
+    then `classify` then `rinv[inverse]`, to the bit, over asked points that
+    repeat -- signed zeros and NaN rows included."""
+    acc = getattr(_accel, "acc", None)
+    if acc is None or not hasattr(acc, "TripleKeyMap"):
+        pytest.skip("no accelerator binding")
+    rng = np.random.default_rng(3)
+    calls = []
+    for rows in _twin_calls():
+        pick = rng.integers(0, rows.shape[0], size=3 * rows.shape[0])
+        calls.append(rows[pick])
+    monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
+    fused = cf._TripleKeys()
+    got = []
+    for asked in calls:
+        urep, idx, n_distinct = fused.classify_asked(
+            asked[:, 0], asked[:, 1], asked[:, 2]
+        )
+        got.append((urep.tobytes(), np.asarray(idx, np.int64).tobytes(), n_distinct))
+    st_fused = dict(cf._TRIPLE_KEY_STATS)
+    monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
+    monkeypatch.setattr(cf, "_TRIPLE_KEYS_ACCEL", False)
+    split = cf._TripleKeys()
+    assert split._fast is None
+    for asked, g in zip(calls, got):
+        rows, inverse = ni._unique_rows(asked[:, 0], asked[:, 1], asked[:, 2])
+        _reps, urep, rinv = split.classify(rows)
+        want = (
+            urep.tobytes(),
+            np.asarray(rinv[inverse], np.int64).tobytes(),
+            rows.shape[0],
+        )
+        assert g == want
+    assert st_fused == dict(cf._TRIPLE_KEY_STATS)
+    assert len(fused) == len(split)
