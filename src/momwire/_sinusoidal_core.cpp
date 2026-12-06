@@ -611,7 +611,8 @@ sinusoidal_field_tensor_impl(
     py::array_t<double, py::array::c_style | py::array::forcecast> tm_p,
     py::array_t<double, py::array::c_style | py::array::forcecast> tn_p,
     std::complex<double> eps_t,
-    uintptr_t cancel_flag = 0
+    uintptr_t cancel_flag = 0,
+    const double *a_rows = nullptr
 ) {
     auto oc = obs_centers.unchecked<2>();
     auto ot = obs_tangents.unchecked<2>();
@@ -718,9 +719,12 @@ sinusoidal_field_tensor_impl(
             const double cmx = oc(m, 0), cmy = oc(m, 1), cmz = oc(m, 2);
             const double tmx = ot(m, 0), tmy = ot(m, 1), tmz = ot(m, 2);
             const size_t mN = m * N;
+            // The observer's radius: one scalar for every row, or row m's own
+            // (`a_rows`, momwire#1905 item 2), squared as the scalar is.
+            const double a_sq_m = a_rows ? a_rows[m] * a_rows[m] : a_sq;
             for (size_t n0 = 0; n0 < N; n0 += T) {
                 const size_t n1 = std::min(N, n0 + T);
-                sin_row_tile<REFL>(K, a_sq, cmx, cmy, cmz, tmx, tmy, tmz, R, n0, n1, s,
+                sin_row_tile<REFL>(K, a_sq_m, cmx, cmy, cmz, tmx, tmy, tmz, R, n0, n1, s,
                                    pc + mN + n0, ps + mN + n0, pco + mN + n0);
             }
         }
@@ -744,7 +748,8 @@ sinusoidal_field_tensor(
     double a, double k, double eta,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    uintptr_t cancel_flag = 0
+    uintptr_t cancel_flag = 0,
+    const double *a_rows = nullptr
 ) {
     // Declared with the parameters' own flags (c_style | forcecast): pybind11
     // converted the extension's plain `array_t<double>` at the call, mw::nd
@@ -755,7 +760,7 @@ sinusoidal_field_tensor(
         obs_centers, obs_tangents, src_centers, src_tangents, seg_h,
         a, k, eta, gl_t, gl_w,
         empty, empty, empty, empty, empty,
-        std::complex<double>(0.0, 0.0), cancel_flag);
+        std::complex<double>(0.0, 0.0), cancel_flag, a_rows);
 }
 
 static std::tuple<py::array_t<std::complex<double>>,
@@ -776,12 +781,13 @@ sinusoidal_field_tensor_refl(
     py::array_t<double, py::array::c_style | py::array::forcecast> tm_p,
     py::array_t<double, py::array::c_style | py::array::forcecast> tn_p,
     std::complex<double> eps_t,
-    uintptr_t cancel_flag = 0
+    uintptr_t cancel_flag = 0,
+    const double *a_rows = nullptr
 ) {
     return sinusoidal_field_tensor_impl<true>(
         obs_centers, obs_tangents, src_centers, src_tangents, seg_h,
         a, k, eta, gl_t, gl_w,
-        cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag);
+        cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag, a_rows);
 }
 
 
@@ -1209,7 +1215,8 @@ sinusoidal_field_tensor_ek_impl(
     py::array_t<double, py::array::c_style | py::array::forcecast> tm_p,
     py::array_t<double, py::array::c_style | py::array::forcecast> tn_p,
     std::complex<double> eps_t,
-    uintptr_t cancel_flag = 0
+    uintptr_t cancel_flag = 0,
+    const double *a_rows = nullptr
 ) {
     auto oc = obs_centers.unchecked<2>();
     auto ot = obs_tangents.unchecked<2>();
@@ -1319,9 +1326,12 @@ sinusoidal_field_tensor_ek_impl(
             const double cmx = oc(m, 0), cmy = oc(m, 1), cmz = oc(m, 2);
             const double tmx = ot(m, 0), tmy = ot(m, 1), tmz = ot(m, 2);
             const size_t mN = m * N;
+            // The observer's radius: one scalar for every row, or row m's own
+            // (`a_rows`, momwire#1905 item 2), squared as the scalar is.
+            const double a_sq_m = a_rows ? a_rows[m] * a_rows[m] : a_sq;
             for (size_t n0 = 0; n0 < N; n0 += T) {
                 const size_t n1 = std::min(N, n0 + T);
-                ek_row_tile<REFL>(K, a_sq, cmx, cmy, cmz, tmx, tmy, tmz, R, n0, n1, s,
+                ek_row_tile<REFL>(K, a_sq_m, cmx, cmy, cmz, tmx, tmy, tmz, R, n0, n1, s,
                                   pc + mN + n0, ps + mN + n0, pco + mN + n0);
             }
         }
@@ -1350,7 +1360,8 @@ sinusoidal_field_tensor_ek(
     py::array_t<double, py::array::c_style | py::array::forcecast> src_a,
     py::array_t<int8_t, py::array::c_style | py::array::forcecast> ind1,
     py::array_t<int8_t, py::array::c_style | py::array::forcecast> ind2,
-    uintptr_t cancel_flag = 0
+    uintptr_t cancel_flag = 0,
+    const double *a_rows = nullptr
 ) {
     // Declared with the parameters' own flags (c_style | forcecast): pybind11
     // converted the extension's plain `array_t<double>` at the call, mw::nd
@@ -1361,7 +1372,7 @@ sinusoidal_field_tensor_ek(
         obs_centers, obs_tangents, src_centers, src_tangents, seg_h,
         a, k, eta, gl_t, gl_w, src_a, ind1, ind2,
         empty, empty, empty, empty, empty,
-        std::complex<double>(0.0, 0.0), cancel_flag);
+        std::complex<double>(0.0, 0.0), cancel_flag, a_rows);
 }
 
 static std::tuple<py::array_t<std::complex<double>>,
@@ -1385,12 +1396,13 @@ sinusoidal_field_tensor_ek_refl(
     py::array_t<double, py::array::c_style | py::array::forcecast> tm_p,
     py::array_t<double, py::array::c_style | py::array::forcecast> tn_p,
     std::complex<double> eps_t,
-    uintptr_t cancel_flag = 0
+    uintptr_t cancel_flag = 0,
+    const double *a_rows = nullptr
 ) {
     return sinusoidal_field_tensor_ek_impl<true>(
         obs_centers, obs_tangents, src_centers, src_tangents, seg_h,
         a, k, eta, gl_t, gl_w, src_a, ind1, ind2,
-        cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag);
+        cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag, a_rows);
 }
 
 // `cexp_i`: the point-matched complex twin's exp(j z), in its scalar
@@ -1680,8 +1692,9 @@ sinusoidal_field_tensor(
     double eta,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    uintptr_t cancel_flag) {
-    return ::sinusoidal_field_tensor(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, cancel_flag);
+    uintptr_t cancel_flag,
+    const double *a_rows) {
+    return ::sinusoidal_field_tensor(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, cancel_flag, a_rows);
 }
 
 std::tuple<py::array_t<std::complex<double>>, py::array_t<std::complex<double>>, py::array_t<std::complex<double>>>
@@ -1702,8 +1715,9 @@ sinusoidal_field_tensor_refl(
     py::array_t<double, py::array::c_style | py::array::forcecast> tm_p,
     py::array_t<double, py::array::c_style | py::array::forcecast> tn_p,
     std::complex<double> eps_t,
-    uintptr_t cancel_flag) {
-    return ::sinusoidal_field_tensor_refl(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag);
+    uintptr_t cancel_flag,
+    const double *a_rows) {
+    return ::sinusoidal_field_tensor_refl(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag, a_rows);
 }
 
 std::tuple<py::array_t<std::complex<double>>, py::array_t<std::complex<double>>, py::array_t<std::complex<double>>>
@@ -1721,8 +1735,9 @@ sinusoidal_field_tensor_ek(
     py::array_t<double, py::array::c_style | py::array::forcecast> src_a,
     py::array_t<int8_t, py::array::c_style | py::array::forcecast> ind1,
     py::array_t<int8_t, py::array::c_style | py::array::forcecast> ind2,
-    uintptr_t cancel_flag) {
-    return ::sinusoidal_field_tensor_ek(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, src_a, ind1, ind2, cancel_flag);
+    uintptr_t cancel_flag,
+    const double *a_rows) {
+    return ::sinusoidal_field_tensor_ek(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, src_a, ind1, ind2, cancel_flag, a_rows);
 }
 
 std::tuple<py::array_t<std::complex<double>>, py::array_t<std::complex<double>>, py::array_t<std::complex<double>>>
@@ -1746,8 +1761,9 @@ sinusoidal_field_tensor_ek_refl(
     py::array_t<double, py::array::c_style | py::array::forcecast> tm_p,
     py::array_t<double, py::array::c_style | py::array::forcecast> tn_p,
     std::complex<double> eps_t,
-    uintptr_t cancel_flag) {
-    return ::sinusoidal_field_tensor_ek_refl(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, src_a, ind1, ind2, cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag);
+    uintptr_t cancel_flag,
+    const double *a_rows) {
+    return ::sinusoidal_field_tensor_ek_refl(obs_centers, obs_tangents, src_centers, src_tangents, seg_h, a, k, eta, gl_t, gl_w, src_a, ind1, ind2, cos_th, px, py_, tm_p, tn_p, eps_t, cancel_flag, a_rows);
 }
 
 std::tuple<py::array_t<std::complex<double>>, py::array_t<std::complex<double>>, py::array_t<std::complex<double>>>
