@@ -336,6 +336,7 @@ def counts():
 seen = {}
 real = _serve._port_solution
 def spy(solver, shared):
+    import scipy.linalg  # no longer loaded by import momwire (#1494)
     source = next(i["filepath"] for i in threadpool_info()
                   if i["user_api"] == "blas" and "openblas64" not in i["filepath"])
     copy = os.path.join(tempfile.mkdtemp(), "libscipy_openblas-latecopy.so")
