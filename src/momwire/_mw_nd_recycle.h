@@ -23,7 +23,8 @@
 // beside it, would see the peak rise. The peak RSS is gated (momwire#2256
 // item 4's study note: within 1.3 % on the audit decks).
 //
-// What it hands out. A reused block is ZEROED before it is returned. A
+// What it hands out. A reused block is ZEROED before it is returned
+// (unless the caller has opened a `WrittenWhole` scope, below). A
 // fresh allocation above glibc's mmap ceiling is a new mapping and reads as
 // zeros, and a consumer may have come to rely on that without saying so
 // (the trap of momwire#2260: a byte gate cannot see an element nobody
@@ -53,6 +54,28 @@
 
 namespace mw {
 namespace nd {
+
+// A scope on this thread whose large host arrays are each written whole
+// before any element is read, so a reused block handed out inside it need
+// not be zeroed. A caller opens one only around code whose coverage it has
+// argued path by path, where the code is (the bs2 chunked fill's off-edge
+// kernels, `compute_Z_chunked`). On the 1,440-segment Yagi the zeroing it
+// saves is a 268 MB memset a frequency, 2.2-2.8 % of the fill (paired,
+// 4 threads, 15 frequencies). It changes nothing under any other host.
+class WrittenWhole {
+  public:
+    WrittenWhole() { depth()++; }
+    ~WrittenWhole() { depth()--; }
+    WrittenWhole(const WrittenWhole &) = delete;
+    WrittenWhole &operator=(const WrittenWhole &) = delete;
+    static bool active() { return depth() > 0; }
+
+  private:
+    static int &depth() {
+        static thread_local int d = 0;
+        return d;
+    }
+};
 
 class RecyclingHost final : public Host {
   public:
@@ -87,7 +110,7 @@ class RecyclingHost final : public Host {
             st_->held = Held();
         }
         if (h.owner && h.capacity >= bytes) {
-            zero(h.ptr, bytes);
+            if (!WrittenWhole::active()) zero(h.ptr, bytes);
             return wrap(layout(itemsize, ndim, shape, h.ptr), std::move(h));
         }
         h = Held();  // drop the one that does not fit before allocating
