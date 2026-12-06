@@ -1711,6 +1711,7 @@ def compute_Z_operator_buried(
     chunked,
     rows=None,
     compact=False,
+    wire_labels=None,
 ):
     """The mixed-medium dense Z: per-segment media, three pair classes,
     one matrix (momwire#553 U5).
@@ -2156,7 +2157,8 @@ def compute_Z_operator_buried(
         # actually engages: the plan site above asks the same question
         # before the deck is committed to the crossing path.
         _crossing_fill.warn_coarse_node(
-            crossing_node_members_fn(crossing, f.wire_media())
+            crossing_node_members_fn(crossing, f.wire_media()),
+            wire_labels=wire_labels,
         )
         # The crossing serve (momwire#524 phase 2): the cross pair is
         # the COMPLETE designed mixed-potential spelling on graded

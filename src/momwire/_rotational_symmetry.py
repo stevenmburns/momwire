@@ -63,7 +63,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 from ._identity_memo import frozen_tuple
 from ._vec3 import norm3
-from . import _fill_report, _kcl_nullspace, _lapack
+from . import _fill_report, _kcl_nullspace, _lapack, _wire_spec
 from ._near_interface import _table_threads
 
 # The bar a deck is READ at (§3.1): 1e-6 of its largest extent (Steve,
@@ -201,21 +201,7 @@ def _adopt(solver, smap):
     return smap
 
 
-def _wire_name(labels, w):
-    """How a message names solver wire `w` (momwire#2111): the deck's own
-    tag(s) when `labels` (`_SectorInputs.wire_labels`) carries them -- one
-    tag, or every tag of a chain the importer merged into one solver wire --
-    else the zero-based index a Python caller built, called that."""
-    if labels is not None and labels[w] is not None and len(labels[w]) > 0:
-        tags = [int(t) for t in labels[w]]
-        if len(tags) == 1:
-            return f"wire {tags[0]}"
-        return (
-            "wires "
-            + " and ".join([", ".join(str(t) for t in tags[:-1]), str(tags[-1])])
-            + " (chained into one)"
-        )
-    return f"wire index {int(w)}"
+_wire_name = _wire_spec.wire_name
 
 
 class SectorMap(NamedTuple):

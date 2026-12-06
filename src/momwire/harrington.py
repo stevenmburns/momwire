@@ -259,7 +259,7 @@ class HarringtonSolver(PulseSolver):
         },
     )
 
-    def __init__(self, **kwargs):
+    def __init__(self, *, wire_labels=None, **kwargs):
         # momwire#590 step 3b. This used to refuse `junctions=` on the grounds
         # that coincident ends are found from the geometry "so there is
         # nothing to declare". True of AGREEING with the geometry, false of
@@ -270,17 +270,21 @@ class HarringtonSolver(PulseSolver):
         # `junctions=` for a different and still-valid reason -- its basis has
         # no junction unknown to constrain at all.
         junctions = kwargs.pop("junctions", None)
-        super().__init__(**kwargs)
+        # momwire#2111: `momwire.deck` offers the deck's tags to a class whose
+        # signature NAMES `wire_labels`, so it is named here and handed on.
+        super().__init__(wire_labels=wire_labels, **kwargs)
         if junctions is not None and self._wire_dedup is not None:
             # The parent dropped a wire listed twice (momwire#1042) before it
             # could see this spec, which still counts the copy.
             r, twin, _rev = self._wire_dedup.removed[0]
+            labels = wire_labels
             raise ValueError(
-                f"HarringtonSolver: wires {twin} and {r} are the same wire "
+                f"HarringtonSolver: {_wire_spec.pair_subject(labels, twin, r)} "
+                "the same wire "
                 "listed twice, and an explicit junctions= spec is not "
                 "remapped on this family, so they cannot be merged into one "
-                f"conductor. Delete wire {r}, or let the junctions be "
-                "inferred - momwire#1042"
+                f"conductor. Delete {_wire_spec.copy_name(labels, twin, r)}, "
+                "or let the junctions be inferred - momwire#1042"
             )
         self._declared_junctions = (
             None if junctions is None else [list(g) for g in junctions]

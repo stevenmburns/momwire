@@ -519,8 +519,12 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
         feeds=None,
         n_qp_source=12,
         cancel=None,
+        wire_labels=None,
         **unsupported,
     ):
+        # momwire#2111: `wire_labels` is, per INPUT wire, the deck's own GW
+        # tags (`momwire.deck` passes them), which the wire-listed-twice
+        # messages name; None through the Python API, which names indices.
         # momwire#1042: a wire listed twice is solved once. Dropped here,
         # before anything reads a wire index, and every wire-indexed argument
         # remapped; the per-wire readouts re-expand through `_wire_dedup`.
@@ -542,6 +546,7 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
             },
             junctions=None,
             junction_refs=(),
+            wire_labels=wire_labels,
         )
         wire_radius = _per_wire["wire_radius"]
         feeds = _sites["feeds"]

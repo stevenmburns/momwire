@@ -1600,6 +1600,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
                 self.junctions,
                 len(self.wires_polylines),
                 junction_ports=[j for j, _v in self.junction_ports],
+                wire_labels=self._wire_labels,
             )
             member_pos = {
                 (w, e): (j, m)
@@ -1616,7 +1617,8 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
                 pos = member_pos.get((int(w_i), end_i))
                 if pos is None:
                     raise ValueError(
-                        f"node_gaps[{i}]: wire {w_i} {end_i!r} is not a member "
+                        f"node_gaps[{i}]: {_wire_spec.wire_name(self._wire_labels, w_i, bare=True)} "
+                        f"{end_i!r} is not a member "
                         "of any junction group — a series node gap lives at a "
                         "junction; for a feed inside a wire use feeds="
                     )

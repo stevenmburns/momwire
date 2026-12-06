@@ -101,7 +101,15 @@ from typing import NamedTuple, Protocol
 
 import numpy as np
 
-from . import _accel, _aca, _cancel, _ground_refl, _near_interface, _sommerfeld_below
+from . import (
+    _accel,
+    _aca,
+    _cancel,
+    _ground_refl,
+    _near_interface,
+    _sommerfeld_below,
+    _wire_spec,
+)
 from ._quadrature import leggauss as _leggauss_shared
 from ._bspline_kernels import _upow
 from ._sommerfeld_transmitted import _c1_moment
@@ -521,7 +529,7 @@ _BSPLINE_NODE_WORTH = (
 )
 
 
-def warn_coarse_node(arms, *, worth=None, levers=None):
+def warn_coarse_node(arms, *, worth=None, levers=None, wire_labels=None):
     """Warn when a crossing junction's node region is unresolved.
 
     `arms` is an iterable of `NodeArm`. Returns the worst arm by
@@ -533,6 +541,9 @@ def warn_coarse_node(arms, *, worth=None, levers=None):
     rather than to the geometry: what the unresolved node costs, and what
     to do past grading. None keeps BSplineSolver's text byte for byte;
     `RazorSolver` passes its own (momwire#1149 U2b).
+
+    `wire_labels` (momwire#2111): per solver wire, the deck's own GW tags
+    (None through the Python API, which names the wire index).
 
     ADVISORY ONLY. It never remeshes and never refuses: the deck is the
     deck (banked prints, adjudication culture), and a coarse node is a
@@ -590,7 +601,8 @@ def warn_coarse_node(arms, *, worth=None, levers=None):
         panel = f"~{NODE_TARGET_PANEL * 1000:.0f} mm at the node growing"
         cannot = ""
     warnings.warn(
-        f"crossing node: wire {worst.wire}'s {worst.end} is the {worst.side} "
+        f"crossing node: {_wire_spec.wire_name(wire_labels, worst.wire)}'s "
+        f"{worst.end} is the {worst.side} "
         f"member, and the finest mesh within {NODE_REACH * 1000:.0f} mm of "
         f"the node is {worst.h_resolved * 1000:.1f} mm, above the "
         f"{NODE_H_BAR * 1000:.0f} mm bar{gap}. "
