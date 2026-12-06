@@ -1036,12 +1036,15 @@ _IDENTITY_CASES: tuple[dict[str, str], ...] = (
         "MOMWIRE_THREADS": "4",
         "OPENBLAS_NUM_THREADS": "1",
     },
+    # The AVX-512 pin's state (momwire#1536).
+    {"OPENBLAS_CORETYPE": "Haswell"},
+    {"npy_disable_cpu_features": "AVX512F"},
 )
 
 _PY_IDENTITY = (
     "import sys, momwire_serve_client as m;"
     "sys.stdout.write('\\0'.join(m.junction_rule_identity() + m.feature_identity()"
-    " + m.thread_identity()))"
+    " + m.thread_identity() + m.cpu_pin_identity()))"
 )
 
 
@@ -1049,7 +1052,8 @@ def _gate_identity(exe: Path, env: dict[str, str]) -> int:
     """Gate 13 -- the server key carries the environment a server inherits
     (momwire#1979): for each case, the launcher's ``-key-elements`` are its
     elements with nothing set plus exactly what the Python client appends
-    for the same environment (junction rule, features, threads)."""
+    for the same environment (junction rule, features, threads, the AVX-512
+    pin)."""
     import momwire_serve_client as m
 
     def identity_var(name: str) -> bool:
@@ -1059,6 +1063,7 @@ def _gate_identity(exe: Path, env: dict[str, str]) -> int:
             or upper.startswith(m.FEATURE_ENV_PREFIX)
             or upper in m.FEATURE_ALIASES
             or upper in m.THREAD_ENVS
+            or upper in m.CPU_PIN_ENVS
         )
 
     clean = {k: v for k, v in env.items() if not identity_var(k)}

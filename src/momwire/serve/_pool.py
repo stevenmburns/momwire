@@ -58,6 +58,13 @@ Sizing
   cannot be read the logical count stands in (:func:`physical_cores`).
   ``MOMWIRE_SERVE_WORKERS=N`` overrides it; ``MOMWIRE_SERVE_WORKERS=0`` turns
   the pool off and answers in-process under the old lock.
+* **A thread count the user set bounds the cap** (momwire#1447). A worker
+  inherits ``OMP_NUM_THREADS`` / ``MOMWIRE_THREADS`` / ``OPENBLAS_NUM_THREADS``
+  and runs each pool at that count, so the automatic cap is also held to
+  ``physical cores // that count``: workers times the threads each was told
+  to run never exceed the cores, and the share below never has to cut a
+  count the user chose. ``OMP_NUM_THREADS=1`` (or nothing set) leaves the cap
+  as it was; ``OMP_NUM_THREADS=4`` on 16 cores is 4 workers.
 * **Threads are divided.** A frame is solved with its OpenMP pool limited to
   ``physical cores // live workers`` and its BLAS pool to the same share but never
   below two; a lone worker is not limited at all, so a single caller keeps
@@ -91,6 +98,8 @@ import time
 from dataclasses import replace
 
 import momwire_serve_client as _mech
+
+from .._thread_policy import BLAS_ENV, FORCE_ENV, OPENMP_ENV, env_count
 
 # The pool's size override: unset = the automatic cap, ``0`` = no pool (the
 # in-process, one-lock server), ``N`` = at most N workers.
@@ -337,12 +346,56 @@ def default_max_workers(cores: int | None = None, memory: int | None = None) -> 
     return max(1, int(cap))
 
 
+def worker_threads(environ=None) -> tuple[int, str]:
+    """The most threads one worker was told to run, and the variable that
+    said so; ``(0, "")`` when no variable sets a count.
+
+    Each pool as `momwire._thread_policy` reads it: OpenMP from
+    ``OMP_NUM_THREADS``, else ``MOMWIRE_THREADS``; OpenBLAS from
+    ``OPENBLAS_NUM_THREADS``, else ``MOMWIRE_THREADS``, else what OpenBLAS
+    itself falls back to. A Windows engine's one-thread OpenBLAS start
+    (``momwire_serve_client.pin_blas_pool``) is not a count anybody chose.
+    """
+    environ = os.environ if environ is None else environ
+    blas = (
+        (BLAS_ENV,) if environ.get(_mech.BLAS_POOL_ENV) != _mech.BLAS_POOL_SMALL else ()
+    )
+    best, named = 0, ""
+    for chain in (
+        (OPENMP_ENV, FORCE_ENV),
+        (*blas, FORCE_ENV, "GOTO_NUM_THREADS", OPENMP_ENV),
+    ):
+        for name in chain:
+            count = env_count(name, environ)
+            if count:
+                if count > best:
+                    best, named = count, name
+                break
+    return best, named
+
+
+def _automatic(environ) -> tuple[int, str]:
+    """The automatic cap: cores and memory, then the thread count."""
+    auto = default_max_workers()
+    cores = physical_cores()
+    why = f"automatic: {cores} physical cores, {WORKER_MB} MB per worker"
+    threads, name = worker_threads(environ)
+    if threads > 1:
+        fit = max(1, cores // threads)
+        if fit < auto:
+            auto = fit
+            why += f"; {name}={threads} threads per worker fits {fit}"
+    return auto, why
+
+
 def configured_max_workers(environ=None) -> tuple[int, str]:
     """The cap this server runs with, and the sentence its log says it in.
 
     ``0`` means no pool. A value that is not a non-negative integer is
     reported and ignored rather than refused: a typo in an environment
-    variable must not cost the user their engine.
+    variable must not cost the user their engine. An explicit count is taken
+    as given; the automatic one is held to the thread count a worker
+    inherits (:func:`worker_threads`, momwire#1447).
     """
     environ = os.environ if environ is None else environ
     raw = environ.get(WORKERS_ENV, "").strip()
@@ -353,12 +406,9 @@ def configured_max_workers(environ=None) -> tuple[int, str]:
             value = -1
         if value >= 0:
             return value, f"{WORKERS_ENV}={value}"
-        auto = default_max_workers()
+        auto, _why = _automatic(environ)
         return auto, f"{WORKERS_ENV}={raw!r} is not a count; using {auto}"
-    auto = default_max_workers()
-    return auto, (
-        f"automatic: {physical_cores()} physical cores, {WORKER_MB} MB per worker"
-    )
+    return _automatic(environ)
 
 
 def worker_command() -> list[str]:

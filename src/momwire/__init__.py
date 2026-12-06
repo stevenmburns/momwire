@@ -27,6 +27,20 @@ for _k, _v in (
     _os.environ.setdefault(_k, _v)
 del _os, _k, _v
 
+# AVX-512 off for `python -m momwire...` (momwire#1536): `-m` imports this
+# package before the module it names, so this is the first momwire code such a
+# run executes, and the last moment before NumPy loads. CPython sets argv[0] to
+# "-m" while it locates the module, so a plain `import momwire` pays one list
+# compare and pins nothing; `pin_module_run` then checks the module is ours.
+import sys as _sys
+
+if _sys.argv[:1] == ["-m"]:
+    import momwire_serve_client as _mech
+
+    _mech.pin_module_run()
+    del _mech
+del _sys
+
 from ._accel import LOADED as accelerated
 from ._accel import VARIANT as accelerator_variant
 from ._cancel import CancelToken, SolveAborted

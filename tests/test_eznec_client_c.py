@@ -34,6 +34,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -170,19 +171,24 @@ def _room() -> Path:
 
 def _is_identity_var(name: str) -> bool:
     """A variable the server key reads from the environment (momwire#1979):
-    a junction rule, a feature (or an alias of one), a thread count."""
+    a junction rule, a feature (or an alias of one), a thread count, an
+    AVX-512 pin (momwire#1536)."""
     return (
         name == mech.JUNCTION_RULE_ENV
         or name.startswith(mech.FEATURE_ENV_PREFIX)
         or name in mech.FEATURE_ALIASES
         or name in mech.THREAD_ENVS
+        or name in mech.CPU_PIN_ENVS
     )
 
 
 def _python_env_elements() -> list[str]:
     """What the Python client appends to its key for `os.environ`."""
     return (
-        mech.junction_rule_identity() + mech.feature_identity() + mech.thread_identity()
+        mech.junction_rule_identity()
+        + mech.feature_identity()
+        + mech.thread_identity()
+        + mech.cpu_pin_identity()
     )
 
 
@@ -1138,6 +1144,8 @@ def test_the_c_identity_tables_are_the_python_ones():
     assert all(v == v.lower() for v in on)
     # Order is part of the key: threads are appended in THREAD_ENVS order.
     assert tuple(_c_list("THREAD_ENVS")) == mech.THREAD_ENVS
+    # ... and the AVX-512 pin in CPU_PIN_ENVS order (momwire#1536).
+    assert tuple(_c_list("CPU_PIN_ENVS")) == mech.CPU_PIN_ENVS
 
 
 def _identity_cases() -> list:
@@ -1196,6 +1204,21 @@ def _identity_cases() -> list:
             cases.append((f"pragma-{name}-{value!r}", {var: value}))
     for var in mech.THREAD_ENVS:
         cases.append((f"threads-{var}", {var: "3"}))
+    # The AVX-512 pin (momwire#1536): verbatim, an empty opt-out included.
+    for var in mech.CPU_PIN_ENVS:
+        cases.append((f"cpu-{var}", {var: "Haswell"}))
+        cases.append((f"cpu-{var}-empty", {var: ""}))
+        cases.append((f"cpu-{var}-spaced", {var: " AVX512F AVX512CD "}))
+    cases.append(
+        (
+            "cpu-all-and-threads",
+            {
+                "OMP_NUM_THREADS": "2",
+                mech.NPY_DISABLE_ENV: "X86_V4",
+                mech.OPENBLAS_CORETYPE_ENV: "Haswell",
+            },
+        )
+    )
     return [pytest.param(env, id=case) for case, env in cases]
 
 
@@ -1289,6 +1312,7 @@ def test_a_warm_server_never_answers_a_call_under_another_feature(client_exe, tm
     plain: dict[str, str] = {}
     featured = {"MOMWIRE_X_CROSSING_TABLE": "1"}
     threaded = {"OMP_NUM_THREADS": "1"}
+    pinned = {mech.OPENBLAS_CORETYPE_ENV: "Haswell"}
     suffix = mech.address_suffix(mech.TCP if os.name == "nt" else mech.UNIX)
 
     def call(index: int, identity: dict[str, str]) -> None:
@@ -1308,7 +1332,12 @@ def test_a_warm_server_never_answers_a_call_under_another_feature(client_exe, tm
         assert len(_listening(room)) == 2, _listening(room)
         call(4, threaded)
         assert len(_listening(room)) == 3, _listening(room)
-        assert len(sorted(room.glob(f"*{suffix}"))) == 3
+        # momwire#1536: the pin state keys its own server too.
+        call(5, pinned)
+        assert len(_listening(room)) == 4, _listening(room)
+        call(6, pinned)
+        assert len(_listening(room)) == 4, _listening(room)
+        assert len(sorted(room.glob(f"*{suffix}"))) == 4
     finally:
         _stop(room)
         shutil.rmtree(bundle, ignore_errors=True)
@@ -1521,3 +1550,302 @@ def test_a_served_deck_carries_its_advisories_to_the_c_clients_stderr(
         _stop(room)
         shutil.rmtree(bundle, ignore_errors=True)
     assert shown == [0, 1, 1, 0, 0, 1]
+
+
+# --------------------------------------------------------------------------
+# MOMWIRE_TIMES through the launcher (momwire#2168, #2035, #1591)
+# --------------------------------------------------------------------------
+
+
+def test_the_c_times_constants_are_the_python_ones():
+    """The C launcher's copies of the timing wire and the `times:` line's
+    shape, held to `momwire_serve_client`'s."""
+    assert _c_string("TIMES_ENV") == mech.TIMES_ENV
+    assert _c_bytes("TIMES_REQUEST") == mech.TIMES_REQUEST
+    assert _c_bytes("TIMES_FRAME_START") == mech.TIMES_FRAME_START
+    assert _c_bytes("TIMES_FRAME_END") == mech.TIMES_FRAME_END
+    # Order is the line's order.
+    assert tuple(_c_list("TIMES_CELLS")) == mech.TIMES_CELLS
+    off = _c_list("TIMES_OFF")
+    assert all(w == w.lower() for w in off)
+    for word in off:
+        assert not mech.times_requested({mech.TIMES_ENV: word}), word
+    for word in ("1", "on", "yes", "true", "anything"):
+        assert mech.times_requested({mech.TIMES_ENV: word}), word
+    assert len(off) == len(set(off)) == 5
+    line = mech.times_line("x", {}, total_ms=0.0, threads=0, runs=0, counts={})
+    grounds = [
+        k[len("ground_") :]
+        for k in mech.parse_times_line(line)
+        if k.startswith("ground_") and not k.endswith("_ms")
+    ]
+    assert _c_list("TIMES_GROUND") == grounds
+
+
+# What the engine answers in its times frame: every cell a distinct value, so
+# a launcher that dropped or moved one cannot pass.
+_SERVED_TIMES = (
+    b"times: route=py threads=3 runs=1 start_ms=0.125 load_ms=0.250 "
+    b"seam_ms=1.250 ground_ms=2.500 fill_ms=12.500 factor_ms=3.125 rp_ms=0.375 "
+    b"near_ms=0.625 run_ms=0.500 printout_ms=0.750 write_ms=0.875 "
+    b"other_ms=0.100 total_ms=23.000 ground_built=1 ground_disk=2 ground_blended=4"
+)
+
+# The canned engine's answer rule, run by the stand-in daemon for the C
+# launcher and in this process for the Python one, so both meet one server.
+_TIMED_ANSWER = """
+def answer_for(body, served, advisory):
+    import momwire_serve_client as mech
+
+    answer = b" canned printout\\r\\n"
+    rest = body
+    if rest.startswith(mech.TIMES_REQUEST):
+        rest = rest[len(mech.TIMES_REQUEST) :]
+    if rest.startswith(mech.ADVISORIES_REQUEST):
+        answer = (
+            mech.ADVISORIES_FRAME_START + advisory + mech.ADVISORIES_FRAME_END + answer
+        )
+    if body.startswith(mech.TIMES_REQUEST):
+        answer = mech.TIMES_FRAME_START + served + mech.TIMES_FRAME_END + answer
+    return answer
+"""
+_answer_rule: dict = {}
+exec(_TIMED_ANSWER, _answer_rule)
+
+_TIMING_DAEMON = """
+import sys
+import momwire_serve_client as mech
+from momwire.serve._server import serve_forever, take_value
+
+argv = [a for a in sys.argv[1:] if a != "--serve"]
+path, argv = take_value(argv, "--socket")
+log_path, argv = take_value(argv, "--log")
+record = {record!r}
+{rule}
+
+def connection(conn, number, log, solve_lock, pool=None):
+    reader = conn.makefile("rb")
+    body = mech.read_deck_frame(reader)
+    reader.close()
+    with open(record, "ab") as handle:
+        handle.write(len(body).to_bytes(8, "big") + body)
+    conn.sendall(answer_for(body, {served!r}, {advisory!r}))
+
+sys.exit(serve_forever(path, "60", log_path, connection))
+"""
+
+# The cells a launcher measures itself: they differ run to run.
+_OWN_CELLS = re.compile(r"\b(write|other|total)_ms=[0-9.]+")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("advised", [None, "deck"])
+def test_the_c_and_python_launchers_report_the_same_times(
+    client_exe, tmp_path, monkeypatch, capsys, advised
+):
+    """momwire#2168: for every MOMWIRE_TIMES spelling, the C launcher sends
+    the Python one's request bytes and writes the Python one's stderr -- one
+    `times:` line, route `resident`, the engine's cells passed through, and
+    nothing at all when timing is off. Only the cells the launcher measures
+    itself (write, other, total) may differ, and they are well-formed."""
+    import momwire_eznec_client as eznec_client
+
+    record = tmp_path / "c-requests.bin"
+    daemon = tmp_path / "timing_daemon.py"
+    daemon.write_text(
+        _TIMING_DAEMON.format(
+            record=str(record),
+            rule=_TIMED_ANSWER,
+            served=_SERVED_TIMES,
+            advisory=_CANNED_ADVISORY,
+        )
+    )
+    shim = f'#!/bin/sh\nexec "{sys.executable}" "{daemon}" "$@"\n'
+    bundle = _bundle(client_exe, shim, names=(NEC5_NAME,))
+    room = _room()
+    deck = tmp_path / "d.nec"
+    deck.write_bytes(_DUP_DECK.read_bytes())
+    py_sent: list[bytes] = []
+
+    def served(deck_bytes, _basis, _idle, _dialect="nec5"):
+        py_sent.append(deck_bytes)
+        return _answer_rule["answer_for"](deck_bytes, _SERVED_TIMES, _CANNED_ADVISORY)
+
+    monkeypatch.setattr(eznec_client, "_served_bytes", served)
+    monkeypatch.delenv("PYTHONWARNINGS", raising=False)
+    if advised is None:
+        monkeypatch.delenv("MOMWIRE_ADVISORIES", raising=False)
+    else:
+        monkeypatch.setenv("MOMWIRE_ADVISORIES", advised)
+    settings = (None, "", "0", " OFF ", "no", "false", "1", "yes", " On ", "anything")
+    try:
+        for setting in settings:
+            if setting is None:
+                monkeypatch.delenv(mech.TIMES_ENV, raising=False)
+            else:
+                monkeypatch.setenv(mech.TIMES_ENV, setting)
+            out = tmp_path / "c.out"
+            proc = _run(bundle, NEC5_NAME, [str(deck), str(out)], room)
+            assert proc.returncode == 0, proc.stderr
+            assert out.read_bytes() == b" canned printout\r\n"
+            capsys.readouterr()
+            py_out = tmp_path / "py.out"
+            monkeypatch.setattr("sys.argv", [NEC5_NAME, str(deck), str(py_out)])
+            assert eznec_client.main(None) == 0
+            py_err = capsys.readouterr().err
+            assert py_out.read_bytes() == b" canned printout\r\n"
+            assert _recorded(record)[-1] == py_sent[-1], setting
+            lines = [x for x in proc.stderr.splitlines() if x.startswith("times:")]
+            timed = mech.times_requested({mech.TIMES_ENV: setting or ""})
+            assert len(lines) == (1 if timed else 0), (setting, proc.stderr)
+            assert _OWN_CELLS.sub("", proc.stderr) == _OWN_CELLS.sub("", py_err)
+            if timed:
+                c_cells = mech.parse_times_line(lines[0])
+                (py_line,) = [x for x in py_err.splitlines() if x.startswith("times:")]
+                py_cells = mech.parse_times_line(py_line)
+                assert list(c_cells) == list(py_cells)
+                assert c_cells["route"] == "resident"
+                engine = mech.parse_times_line(_SERVED_TIMES.decode())
+                for key in ("threads", "runs", "fill_ms", "ground_disk"):
+                    assert c_cells[key] == engine[key], key
+                assert c_cells["write_ms"] >= engine["write_ms"]
+                assert c_cells["total_ms"] >= 0.0 and c_cells["other_ms"] >= 0.0
+        assert len(_listening(room)) == 1
+    finally:
+        _stop(room)
+        shutil.rmtree(bundle, ignore_errors=True)
+
+
+@pytest.mark.integration
+def test_momwire_times_through_the_c_launcher_times_a_warm_answer(
+    client_exe, tmp_path, monkeypatch
+):
+    """The fault momwire#2168 names, against the real warm server: with
+    MOMWIRE_TIMES=1 the launcher's stderr carries one `times:` line naming
+    the resident route and a measured run. The request reaches the engine:
+    its printout gains the MOMWIRE_TIMES block and stage lines (what
+    momwire#2035 saw missing) and otherwise reads as the untimed one, line
+    for line, apart from the clocks every printout carries."""
+    bundle = _bundle(client_exe, _ENGINE_SHIM, names=(NEC5_NAME,))
+    room = _room()
+    deck = _deck(BASIS_DECK)
+    printouts = []
+    try:
+        for index, setting in enumerate((None, "1", "0", "1")):
+            if setting is None:
+                monkeypatch.delenv(mech.TIMES_ENV, raising=False)
+            else:
+                monkeypatch.setenv(mech.TIMES_ENV, setting)
+            out = tmp_path / f"timed-{index}.out"
+            proc = _run(bundle, NEC5_NAME, [str(deck), str(out)], room)
+            assert proc.returncode == 0, proc.stderr
+            assert len(_listening(room)) == 1, "the deck was not served warm"
+            lines = [x for x in proc.stderr.splitlines() if x.startswith("times:")]
+            if setting == "1":
+                assert len(lines) == 1, proc.stderr
+                cells = mech.parse_times_line(lines[0])
+                assert cells["route"] == "resident"
+                assert cells["run_ms"] > 0.0 and cells["total_ms"] > 0.0
+                assert cells["runs"] >= 1
+            else:
+                assert lines == [], proc.stderr
+            # Timed, RUN TIME also names its clock ("SEC. (WALL CLOCK)").
+            unclocked = _unclocked(out.read_bytes())
+            printouts.append(
+                re.sub(rb"RUN TIME = -[^\r\n]*", b"RUN TIME = -", unclocked)
+            )
+    finally:
+        _stop(room)
+        shutil.rmtree(bundle, ignore_errors=True)
+    plain, timed, plain_again, timed_again = printouts
+    assert b"ANTENNA INPUT PARAMETERS" in plain
+    assert plain_again == plain and timed_again.count(b"\n") == timed.count(b"\n")
+    assert b"MOMWIRE_TIMES ENVIRONMENT" in timed
+    assert b"MOMWIRE_TIMES ENVIRONMENT" not in plain
+    extra = timed.splitlines()
+    for line in plain.splitlines():  # every untimed line, in order
+        while extra and extra[0] != line:
+            extra.pop(0)
+        assert extra, f"the timed printout lost {line!r}"
+        extra.pop(0)
+
+
+# --------------------------------------------------------------------------
+# a bounded wait for the answer (momwire#1822)
+# --------------------------------------------------------------------------
+
+
+def test_the_c_recv_bound_is_the_python_one():
+    assert _c_string("RECV_TIMEOUT_ENV") == mech.RECV_TIMEOUT_ENV
+    bound = re.search(r"#define RECV_TIMEOUT ([0-9.]+)\n", SOURCE.read_text())
+    assert bound is not None and float(bound[1]) == mech.RECV_TIMEOUT
+
+
+# An engine whose server takes the deck and never answers -- the lost reply
+# momwire#1822 captured -- and whose one-shot writes a canned printout.
+_SILENT_ENGINE = """
+import sys
+import time
+
+args = sys.argv[1:]
+if "--serve" in args:
+    import momwire_serve_client as mech
+    from momwire.serve._server import serve_forever, take_value
+
+    argv = [a for a in args if a != "--serve"]
+    path, argv = take_value(argv, "--socket")
+    log_path, argv = take_value(argv, "--log")
+
+    def connection(conn, number, log, solve_lock, pool=None):
+        reader = conn.makefile("rb")
+        mech.read_deck_frame(reader)
+        time.sleep(600)
+
+    sys.exit(serve_forever(path, "60", log_path, connection))
+with open(args[-1], "wb") as handle:
+    handle.write(b" one-shot printout\\r\\n")
+"""
+
+
+@pytest.mark.integration
+def test_a_silent_server_costs_the_c_launcher_its_bound_not_forever(
+    client_exe, tmp_path
+):
+    """momwire#1822's first to-do: the launcher's wait for an answer is
+    bounded. A server that took the deck and will never answer is given up
+    on after MOMWIRE_SERVE_RECV_TIMEOUT, and the ladder's one-shot answers."""
+    daemon = tmp_path / "silent_engine.py"
+    daemon.write_text(_SILENT_ENGINE)
+    shim = f'#!/bin/sh\nexec "{sys.executable}" "{daemon}" "$@"\n'
+    bundle = _bundle(client_exe, shim, names=(NEC5_NAME,))
+    room = _room()
+    out = tmp_path / "silent.out"
+    env = {
+        **os.environ,
+        "MOMWIRE_PORTAL_RUNTIME_DIR": str(room),
+        "MOMWIRE_SERVE_RECV_TIMEOUT": "2",
+    }
+    env.pop(mech.TRANSPORT_ENV, None)
+    started = time.monotonic()
+    try:
+        try:
+            proc = subprocess.run(
+                [str(bundle / NEC5_NAME), str(_deck(BASIS_DECK)), str(out)],
+                capture_output=True,
+                timeout=90,
+                env=env,
+                stdin=subprocess.DEVNULL,
+            )
+        except subprocess.TimeoutExpired:
+            pytest.fail(
+                "the launcher is still waiting on a server that will never "
+                "answer (momwire#1822)"
+            )
+        elapsed = time.monotonic() - started
+        assert proc.returncode == 0, proc.stderr
+        assert len(_listening(room)) == 1, "the served path was never tried"
+        assert out.read_bytes() == b" one-shot printout\r\n"
+        assert 2.0 <= elapsed < 60.0, elapsed
+    finally:
+        _stop(room)
+        shutil.rmtree(bundle, ignore_errors=True)

@@ -453,23 +453,29 @@ bulk of it). So `momwire_serve_client.pin_cpu_env` sets
 (nothing on any other) in the thin clients, the plain `momwire-nec2c*`
 console scripts (their entry is `momwire_serve_client.stock_main`, which pins
 and then runs the portal: an entry that imports `momwire` first has already
-read numpy in), the frozen `entry.py`, the pool's
-worker env, the standalone exe's embedded Python, and the gates:
+read numpy in), `python -m momwire...` (the package's first lines pin when
+the module run is momwire's own, momwire#1536), the frozen `entry.py`, the
+pool's worker env, the standalone exe's embedded Python, and the gates:
 `tests/conftest.py`, `scripts/golden_printouts.py`, `scripts/eznec_freeze/smoke.py`
 and `scripts/core_split/printout_compare.py` (so `exe_compare`/`stream_compare`); `standalone/build_openblas.sh` leaves SKYLAKEX out of
 `DYNAMIC_LIST`. With all of that, Rocketlake moves 1 of 108 (the
 `synthetic_ld5_virtual` bspline cancellation crumb).
 
+The pin state is part of every resident server's key
+(`cpu_pin_identity`, momwire#1536): a server keeps the kernels it loaded, so a
+call under a different pin, or a user's opt-out, gets a server of its own.
+
 GitHub's runners are NOT all free of AVX-512: the Windows runner and some
 Linux ones have it (both found on PR #1533's dispatches). A gate that compares
-a pinned entry point against an in-process or `python -m momwire...`
-reference has to pin its own process too, or it fails on those runners only.
+a pinned entry point against an in-process reference has to pin its own
+process too, or it fails on those runners only.
 
 The trap: a scratch script that imports numpy itself is NOT pinned, so a
 Rocketlake measurement taken with one moves against a Haswell or Skylake one
 for a reason that is not the change under test. Put
 `import momwire_serve_client; momwire_serve_client.pin_cpu_env()` above the
-numpy import, or export the two variables. A `momwire` import does not pin.
+numpy import, or export the two variables. A plain `import momwire` does not
+pin.
 
 ## Quadrature: `n_qp_pair` is not a converged default
 
