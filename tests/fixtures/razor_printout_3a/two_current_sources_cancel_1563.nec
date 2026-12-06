@@ -1,0 +1,14 @@
+CM momwire#1563: two real EX 4 current sources, one on a stub off the
+CM centre of a dipole; the stub's first current has an imaginary part that
+CM cancels to ~1e-17. Two ports make `coeffs @ w` a two-term sum, whose
+CM rounding follows the BLAS call numpy picks for column-major coeffs.
+CE
+GW 1,7,0.,-.2,0.,0.,.2,0.,.0006
+GW 2,3,0,0,0,.6,0,0,.04
+GE 0
+EX 4,2,1,0,1,0
+FR 0,1,0,0,260.
+EX 4,1,4,0,.8,0.
+PQ 0
+RP 0,1,73,1000,90.,0.,0.,5.,0.
+EN
