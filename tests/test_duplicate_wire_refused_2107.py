@@ -16,9 +16,9 @@ and prints. The Python slot and the C++ run half say the same sentence.
 
 The slot's other bases: pulse refuses the copy in its own words; hmatrix and
 arrayblock were pinned as printing and are refused since 12-06 (Steve),
-because measured on the duplicate decks they print the same residue as bs2.
-sg is not widened: its residue is smaller (61.2 against 65.1 ohm on the
-parasite deck) and the call is Steve's.
+because measured on the duplicate decks they print the same residue as bs2;
+and sg since 12-06 ("sg should do what bs2 does"): 61.2 against 65.1 ohm on the
+parasite deck, 780.7 against 793.4 on the tee arm.
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ def _render(text: str, basis: str) -> str:
 
 
 # the bases the slot refuses a duplicate on (`_nec4._REFUSES_DUPLICATES`),
-# each by its canonical name and, for bs2 and bs1, its long spelling
+# each by its canonical name and, for bs2, bs1 and sg, its long spelling
 REFUSING = [
     "sinusoidal",
     "bs2",
@@ -107,6 +107,8 @@ REFUSING = [
     "bspline-d1",
     "hmatrix",
     "arrayblock",
+    "sg",
+    "sinusoidal-galerkin",
 ]
 
 
