@@ -48,6 +48,82 @@ namespace py = mw::nd;
 #include "_stable_inline.h"
 #include "_sinusoidal_series_inline.h"
 
+// ---------------------------------------------------------------------------
+// The sources' per-segment tables (momwire#2122), ONE out-of-line definition
+// per kernel family, called by every route that claims another's bits.
+//
+// WHY OUT OF LINE. A loop of std::sin / std::cos is the vectorizer's to take:
+// this TU's flags (-fno-math-errno, -fopenmp-simd, `_mw_core.h`'s `omp declare
+// simd` set) let GCC call libmvec's vector sin / cos on whole vectors and
+// libm's scalar ones on the last (N mod VF), and the two differ in the last
+// bit. Whether a loop vectorizes, and how, is decided per INLINED COPY, from
+// what the caller around it lets the optimizer prove. The same loop inlined
+// into two callers can therefore compile two ways, and a pair of routes
+// whose bits are claimed equal (the two-pass tensors and the fused fill,
+// momwire#2069; the two-pass and fused `nec2_far_approx` routes, momwire#2082)
+// then rests on an optimizer decision that no test names. #2082 measured it
+// happening: its fused route's cos(kH) moved one ulp on a stepped-length deck
+// until the far core took its table from one function. Here each table is
+// one function, compiled once (noinline; external, so another TU cannot
+// inline it either), and every caller's sin(kH_n) is then the same double.
+//
+// WHAT EACH COPY IS, read off the avx2 object before this change (GCC 13,
+// objdump at c8a874fc): the reduced kernel's loop was vectorized in all
+// three of its inlined copies (`sinusoidal_field_tensor`,
+// `_refl` and the fused fill's reduced branch: one _ZGVdN4v_sin / cos each),
+// and the extended kernel's, which also loads the source radius and the end
+// codes, was scalar in all three (`_ek`, `_ek_refl`, the fused fill's EK
+// branch). These two functions keep exactly that: the reduced loop is the
+// same loop, and the EK loop calls scalar libm through `ek_sin` / `ek_cos`,
+// which no vectorizer can turn into a vector clone. So no caller moves a bit;
+// the change is that the agreement no longer depends on the optimizer.
+//
+// The two families do NOT share one table: that would move one of them by
+// the libmvec/libm difference (the EK decks, were the shared loop the
+// vectorized one), which is a numerical change, not this refactor.
+#if defined(_MSC_VER)
+#define MW_SIN_TABLES_NOINLINE __declspec(noinline)
+#else
+#define MW_SIN_TABLES_NOINLINE __attribute__((noinline))
+#endif
+
+namespace {
+MW_SIN_TABLES_NOINLINE double ek_sin(double x) { return std::sin(x); }
+MW_SIN_TABLES_NOINLINE double ek_cos(double x) { return std::cos(x); }
+}  // namespace
+
+namespace mw {
+namespace sinusoidal {
+
+MW_SIN_TABLES_NOINLINE void sin_source_tables(size_t N, const double *seg_h, double k,
+                                              double *H_n, double *sin_kH,
+                                              double *cos_kH) {
+    for (size_t n = 0; n < N; n++) {
+        H_n[n] = 0.5 * seg_h[n];
+        sin_kH[n] = std::sin(k * H_n[n]);
+        cos_kH[n] = std::cos(k * H_n[n]);
+    }
+}
+
+// NEC's SS/CS at f.3183-3184, with EKSCX's per-source radius and end gates.
+MW_SIN_TABLES_NOINLINE void ek_source_tables(size_t N, const double *seg_h,
+                                             const double *src_a, const int8_t *ind1,
+                                             const int8_t *ind2, double k, double *H_n,
+                                             double *sin_kH, double *cos_kH, double *sa,
+                                             unsigned char *ext1, unsigned char *ext2) {
+    for (size_t n = 0; n < N; n++) {
+        H_n[n] = 0.5 * seg_h[n];
+        sin_kH[n] = ek_sin(k * H_n[n]);
+        cos_kH[n] = ek_cos(k * H_n[n]);
+        sa[n] = src_a[n];
+        ext1[n] = (ind1[n] != 2) ? 1 : 0;
+        ext2[n] = (ind2[n] != 2) ? 1 : 0;
+    }
+}
+
+}  // namespace sinusoidal
+}  // namespace mw
+
 
 // ---------------------------------------------------------------------------
 // Fresnel field-dyad projection tail — the reflection-coefficient finite
@@ -591,13 +667,11 @@ sinusoidal_field_tensor_impl(
     // Phase 0: release the GIL for the heavy compute region below.
     py::gil_scoped_release release;
 
-    // Per-source-segment precompute: H_n = h_n/2, sin(kH_n), cos(kH_n).
+    // Per-source-segment precompute: H_n = h_n/2, sin(kH_n), cos(kH_n), the
+    // one compiled table every reduced-kernel route takes (momwire#2122).
     std::vector<double> H_n(N), sin_kH(N), cos_kH(N);
-    for (size_t n = 0; n < N; n++) {
-        H_n[n] = 0.5 * sh(n);
-        sin_kH[n] = std::sin(k * H_n[n]);
-        cos_kH[n] = std::cos(k * H_n[n]);
-    }
+    mw::sinusoidal::sin_source_tables(N, seg_h.data(), k, H_n.data(), sin_kH.data(),
+                                      cos_kH.data());
 
     // Cache GL nodes/weights in std::vector so the per-pair loops avoid
     // bouncing through the pybind11 unchecked accessor in the inner loop.
@@ -1200,16 +1274,13 @@ sinusoidal_field_tensor_ek_impl(
 
     // Per-source-segment precompute: H_n = h_n/2, sin(kH_n), cos(kH_n) — NEC's
     // SS/CS at f.3183-3184.
+    // The extended kernel's one compiled table (momwire#2122).
     std::vector<double> H_n(N), sin_kH(N), cos_kH(N), sa_v(N);
     std::vector<unsigned char> ext1_v(N), ext2_v(N);
-    for (size_t n = 0; n < N; n++) {
-        H_n[n] = 0.5 * sh(n);
-        sin_kH[n] = std::sin(k * H_n[n]);
-        cos_kH[n] = std::cos(k * H_n[n]);
-        sa_v[n] = sa(n);
-        ext1_v[n] = (i1(n) != 2) ? 1 : 0;
-        ext2_v[n] = (i2(n) != 2) ? 1 : 0;
-    }
+    mw::sinusoidal::ek_source_tables(N, seg_h.data(), src_a.data(), ind1.data(),
+                                     ind2.data(), k, H_n.data(), sin_kH.data(),
+                                     cos_kH.data(), sa_v.data(), ext1_v.data(),
+                                     ext2_v.data());
 
     std::vector<double> glt_v(n_qp), glw_v(n_qp);
     for (size_t q = 0; q < n_qp; q++) {
@@ -1730,25 +1801,16 @@ void sinusoidal_fill_rows(const FillRowsArgs &A) {
     const double k = A.k, eta = A.eta;
     const bool image = A.img_c != nullptr;
 
-    // Per-source-segment precompute, the tensor entry points' loops verbatim.
+    // Per-source-segment precompute: the tensor entry points' own tables, the
+    // same compiled functions (momwire#2122), so the bits cannot part.
     std::vector<double> H_n(N), sin_kH(N), cos_kH(N), sa_v(A.ek ? N : 0);
     std::vector<unsigned char> ext1_v(A.ek ? N : 0), ext2_v(A.ek ? N : 0);
-    if (A.ek) {
-        for (size_t n = 0; n < N; n++) {
-            H_n[n] = 0.5 * A.seg_h[n];
-            sin_kH[n] = std::sin(k * H_n[n]);
-            cos_kH[n] = std::cos(k * H_n[n]);
-            sa_v[n] = A.src_a[n];
-            ext1_v[n] = (A.ind1[n] != 2) ? 1 : 0;
-            ext2_v[n] = (A.ind2[n] != 2) ? 1 : 0;
-        }
-    } else {
-        for (size_t n = 0; n < N; n++) {
-            H_n[n] = 0.5 * A.seg_h[n];
-            sin_kH[n] = std::sin(k * H_n[n]);
-            cos_kH[n] = std::cos(k * H_n[n]);
-        }
-    }
+    if (A.ek)
+        ek_source_tables(N, A.seg_h, A.src_a, A.ind1, A.ind2, k, H_n.data(),
+                         sin_kH.data(), cos_kH.data(), sa_v.data(), ext1_v.data(),
+                         ext2_v.data());
+    else
+        sin_source_tables(N, A.seg_h, k, H_n.data(), sin_kH.data(), cos_kH.data());
     std::vector<double> glt_v(n_qp), glw_v(n_qp);
     for (size_t q = 0; q < n_qp; q++) {
         glt_v[q] = A.gl_t[q];

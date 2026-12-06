@@ -152,5 +152,18 @@ struct FillRowsArgs {
 // the two-pass fill's bits with no Φ band. The caller holds no GIL here.
 void sinusoidal_fill_rows(const FillRowsArgs &A);
 
+// momwire#2122: the sources' per-segment tables, each in ONE compiled copy
+// for every caller (`_sinusoidal_core.cpp` says why). The reduced kernel's,
+// H_n = seg_h/2, sin(kH_n), cos(kH_n), serves the two-pass tensors, the
+// fused fill and the `nec2_far_approx` kernels; the extended kernel's adds
+// the source radius and the two end gates (ind != 2), and takes libm's
+// scalar sin / cos.
+void sin_source_tables(size_t N, const double *seg_h, double k, double *H_n,
+                       double *sin_kH, double *cos_kH);
+void ek_source_tables(size_t N, const double *seg_h, const double *src_a,
+                      const int8_t *ind1, const int8_t *ind2, double k, double *H_n,
+                      double *sin_kH, double *cos_kH, double *sa,
+                      unsigned char *ext1, unsigned char *ext2);
+
 }  // namespace sinusoidal
 }  // namespace mw
