@@ -5,7 +5,7 @@ print precision, onto exact copies (momwire#2237, the opt-in
 A deck printed by EZNEC carries about seven significant figures a
 coordinate, so the radials of a radial field are rotated copies only to
 that rounding, about 5e-7 of a coordinate. Every engine solves such a deck
-as written. The bs2 buried fill's keyed cross triples (`cross_triple_reuse`)
+as written. The bs2 buried fill's keyed cross triples (under `pair_reuse`)
 then merge nothing, because its 2^-40 key sees every radial as different
 (scratch/2237-triple-memo, step 7). This pre-pass makes the copies exact
 BEFORE anything reads the geometry, so the key merges as on a deck written

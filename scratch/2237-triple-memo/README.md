@@ -1,5 +1,10 @@
 # momwire#2237 step 6: the cross family's keyed triple memo (`cross_triple_reuse`)
 
+**Since 2026-12-05 there is no `cross_triple_reuse` switch: the keyed cross
+family is part of `pair_reuse`** (Steve: "Fold cross triple into pair
+reuse"). The sections below keep the names they were written with; the last
+one records the fold and its gates.
+
 The build the step-6a census recommended (its record is on the unpushed study
 branch `study/cross-census-2237`, `scratch/2237-cross-census/`). Under the
 opt-in switch `cross_triple_reuse` (reach 1, python, bs2 only),
@@ -701,3 +706,113 @@ Files: `src/momwire/_snap_congruent.py`; `bspline.py` (the keyword and the
 call); `_features.py` (the row); `tests/test_snap_congruent_2237.py`;
 `run.py` (`--phase`, the `offby` deck, `S8_KNOBS`, the snap counters);
 `step8.sh`, `step8.plan`, `step8_timing.plan`, `step8cmp.py`, `shacmp.py`.
+
+## 2026-12-05: folded into `pair_reuse`
+
+Steve: "Fold cross triple into pair reuse". The keyed cross family is now
+part of `pair_reuse`; there is no separate switch.
+
+### What changed
+
+- **One switch.** `pair_reuse` on (the keyword, `MOMWIRE_X_PAIR_REUSE=1`, or
+  a `CM momwire: pair_reuse` card) keys the buried cross family in Python and
+  in the nec5-bs2 and nec42-bs2 executables. The `cross_triple_reuse` row,
+  keyword, contextvar (`_near_interface._CROSS_TRIPLE_REUSE`), lever and
+  certification branch (CMake `MW_EXE_CERTIFY=cross_triple_reuse`) are gone.
+  Python: `BSplineSolver._crossing_context` hands the fill
+  `CrossingContext.cross_keyed = self._reuse_on` (razor2p's context leaves it
+  False). C++: `main_split` reads `ni_eval::active_features().pair_reuse`.
+- **TEST-ONLY escapes**: `_crossing_fill._KEYED_CROSS` and its C++ twin
+  `bspline::set_keyed_cross` (the extension's `bspline_keyed_cross`) run
+  `pair_reuse` with the family exact.
+- **The removed variable.** `MOMWIRE_X_CROSS_TRIPLE_REUSE` joins
+  `_features.REMOVED_ENV`, as 0.100.0's per-family spellings did; the table
+  now names each variable's release (0.102.0 here, the next minor; it never
+  shipped in a release) and the executables' copy has three columns. Set,
+  it is ignored, with "MOMWIRE_X_CROSS_TRIPLE_REUSE was removed in 0.102.0
+  and is ignored; use MOMWIRE_X_PAIR_REUSE" (a FutureWarning in Python, one
+  stderr line from an executable).
+  *Addendum 2026-12-06:* Steve chose "never released" over a deprecation
+  release, since no release had the switch. A table row whose release is ""
+  prints "MOMWIRE_X_CROSS_TRIPLE_REUSE was never released and is ignored;
+  use MOMWIRE_X_PAIR_REUSE" instead (`_features.removed_env_note`, and the
+  executables' second sentence).
+- **Served note and fill report.** A buried fill that keyed reports
+  `pair_reuse` served with one family, `cross` (distinct exact triples
+  asked, evaluated, reused), and the note reads
+  ` momwire: pair_reuse used (buried cross family keyed)` in its one line.
+  Every main sandwich declining reads `not used - the buried cross family
+  repeats too little to key`; no crossing main sandwich, the old `the buried
+  fill does not read the hint`. Same bytes from the executables
+  (`_served_note.h` now carries a detail), and MW_EXE_TIMES prints
+  `cxx: cross family keyed K, declined D`.
+- **Drift.** pair_reuse's bspline family stays at 2e-9; on against off, the
+  keyed family included, the ten decks measure at most 8.5e-11 (below).
+
+### Gates (Haswell i7-4770K, 2026-12-05)
+
+Base: main a3877ee8 (worktree `~/mw-fold-base`, its own `make build`, run
+through `PYTHONPATH`). Head: this branch. Executables: shipped nec5-bs2
+builds (no certification flag), avx2 and sse2, `~/ob-2237cpp`'s OpenBLAS.
+`fold_gates.sh` runs `exe_gate.py` (now `GATE_ENV`, default
+MOMWIRE_X_PAIR_REUSE, and Python's keyed counters); comparisons in
+`results/fold/`. Buried decks: `decks.txt`'s ten (`exe_decks.py`). Free-space
+decks: the existing reuse test decks (tests/test_standalone_nopython.py's
+`_BS2_REUSE_DECKS` and `_BS2_IMAGE_DECK` over PEC and Sommerfeld, and
+tests/test_served_notes_2186.py's `pair(2)`), seven.
+
+After the rebase onto main ca6cbe3f (momwire#2251, `snap_congruent`:
+Python only, off by default), the head Python route was re-run on radial 8,
+radial 8 r0.002, asym 16 and stub 8, pair_reuse on and off: printouts and
+arrays byte-identical to the pre-rebase head's. No C++ changed in that range.
+
+| gate | result |
+|---|---|
+| pair_reuse off, buried, exe base vs head, avx2 / sse2 | 10/10 printouts and arrays byte-identical |
+| pair_reuse off, buried, Python base vs head, avx2 / sse2 | 10/10 byte-identical |
+| pair_reuse off, free-space, exe and Python base vs head, avx2 / sse2 | 7/7 byte-identical each |
+| pair_reuse on, free-space, exe and Python base vs head, avx2 / sse2 | 7/7 byte-identical each |
+| pair_reuse on, buried, shipped exe vs Python (head), avx2 / sse2 | 10/10 printouts byte-identical, line 2 and the note included; arrays identical but radial 32's last bits (4.3e-16 avx2 / 2.1e-17 sse2), which main's off route shows too (1.5e-16 / 3.3e-16) |
+
+The keyed path RAN: per deck, the executable's MW_EXE_TIMES count and
+Python's `_ROUTES` agree, keyed / declined: radial 8, 16, 32 and flat 16
+1 / 0; the two-radius decks 2 / 0; the stubs 2 / 1 (keyed: their note reads
+used); asym 16 and radial 16 d6 0 / 1, so both decline in both routes and
+print `not used - the buried cross family repeats too little to key`.
+
+Drift, Python pair_reuse on vs off (avx2; sse2 the same to two digits):
+flat 16 8.53e-11, radial 32 6.95e-11, radial 8 1.57e-11, radial 16 r0.002
+1.44e-11, radial 16 1.35e-11, radial 8 r0.002 6.97e-12, stubs 3.8e-14, and
+2.8e-15 on the two declining decks (the same-edge Toeplitz form alone).
+Every printout but flat 16's is off's from line 4 on; flat 16 moves one
+current's last digit, as the certification gate measured.
+
+### Timing: pair_reuse on, main vs this branch, shipped sse2 nec5-bs2
+
+`fold_timing.sh`: paired, interleaved (base first on odd repeats, head first
+on even), 3 repeats, the executable's default 4 threads, the Sommerfeld
+store off, MOMWIRE_TIMES's fill line and the wall time. Load 0.09 before,
+3.8 after (the runs' own).
+
+| deck | fill main | fill head | x | wall main -> head |
+|---|---|---|---|---|
+| radial 16 | 14.33 / 14.31 / 14.31 s | 4.89 / 4.90 / 4.92 s | 2.92 | 14.4 -> 5.0 s |
+| radial 32 | 29.09 / 29.12 / 29.10 s | 12.03 / 12.05 / 12.15 s | 2.41 | 29.5 -> 12.4 s |
+
+### CI: where the keyed family is certified
+
+`tests/fixtures/bs2_buried_cross_reuse_2237/radial8_pair_reuse.nec`: an
+invented vertical over 8 radials sloping into the soil (204 segments, full
+precision), carrying `CM momwire: pair_reuse`. Every fixture gate that walks
+tests/fixtures answers it with pair_reuse on, executable against launcher:
+standalone.yml's Linux bs2 (avx2 and sse2) and razor2p jobs, linux-nec42-bs
+(nec42-bs2 avx2 and sse2), windows-nopython (MSVC, avx2 and sse2, held to
+PRINTOUT_RTOL_WIN32), windows-single (MinGW single file, not on PRs),
+macos-nopython (PRINTOUT_RTOL_MACOS), windows-static.yml's gates, and the
+arm64 dispatch. `tests/test_standalone_nopython.py::
+test_bs2_pair_reuse_keys_the_buried_cross_family` (the bs2 contract tests:
+Linux avx2, Windows MSVC and MinGW, macOS, windows-static) asserts the keyed
+count, the note, and that MOMWIRE_X_PAIR_REUSE=0 beats the card. The Skylake
+nightly's corpus lists the directory (exe == Python, nec5-bs2 and
+nec42-bs2). On Haswell, one thread, the Python launcher answers it in about
+8 s.

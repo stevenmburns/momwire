@@ -1,0 +1,10 @@
+{"deck": "asym16", "variant": "avx2", "keyed": 0, "declined": 1}
+{"deck": "flat16", "variant": "avx2", "keyed": 1, "declined": 0}
+{"deck": "radial16_d6", "variant": "avx2", "keyed": 0, "declined": 1}
+{"deck": "radial16", "variant": "avx2", "keyed": 1, "declined": 0}
+{"deck": "radial16_r0.002", "variant": "avx2", "keyed": 2, "declined": 0}
+{"deck": "radial32", "variant": "avx2", "keyed": 1, "declined": 0}
+{"deck": "radial8", "variant": "avx2", "keyed": 1, "declined": 0}
+{"deck": "radial8_r0.002", "variant": "avx2", "keyed": 2, "declined": 0}
+{"deck": "stub16", "variant": "avx2", "keyed": 2, "declined": 1}
+{"deck": "stub8", "variant": "avx2", "keyed": 2, "declined": 1}

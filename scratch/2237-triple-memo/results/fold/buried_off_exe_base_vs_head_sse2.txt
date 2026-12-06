@@ -1,0 +1,11 @@
+asym16                 printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+flat16                 printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+radial16               printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+radial16_d6            printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+radial16_r0.002        printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+radial32               printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+radial8                printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+radial8_r0.002         printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+stub16                 printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+stub8                  printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[base-sse2/off]: momwire 0.101.1 bs2 sse2
+base-sse2/off vs head-sse2/off: 10 decks, 0 differ; worst |dZin|/|Zin| 0

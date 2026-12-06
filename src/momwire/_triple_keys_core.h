@@ -1,5 +1,5 @@
 // momwire#2237: the cross family's keyed triples (`_crossing_fill.
-// _TripleKeys`, the opt-in `cross_triple_reuse`) in one pass, shared by the
+// _TripleKeys`, bs2 `pair_reuse`) in one pass, shared by the
 // Python extension's `TripleKeyMap` (`_accel_triple_keys.cpp`, the binding)
 // and the C++ crossing serve the bs2 executables run
 // (`_crossing_split_inline.h`, `_bspline_crossing_core.cpp`). One class, so

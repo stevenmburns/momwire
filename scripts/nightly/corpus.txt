@@ -10,6 +10,7 @@ nec5,nec42 scripts/core_split/bs2_stream_decks
 nec5,nec42 scripts/core_split/bspline_chunked_decks
 nec5,nec42 scripts/core_split/bspline_exact_decks
 nec5,nec42 scripts/core_split/nx_decks
+nec5,nec42 tests/fixtures/bs2_buried_cross_reuse_2237
 nec5,nec42 tests/fixtures/bspline_printout_buried
 nec5,nec42 tests/fixtures/bspline_printout_crossing
 nec5,nec42 tests/fixtures/bspline_printout_ek

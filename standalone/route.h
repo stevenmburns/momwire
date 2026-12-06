@@ -79,6 +79,12 @@ std::string reuse_outcome();
 // MW_EXE_TIMES gate line's, so a test can tell the reduction ran on the bs2
 // routes; 0 and 0 on the others, which solve no junction rows.
 void kcl_routes(long long &reduced, long long &schur);
+// The buried fill's crossing main sandwiches this copy keyed under
+// `pair_reuse` and those that declined the key (momwire#2237 step 6,
+// `bspline::cross_triple_routes`), process totals: the MW_EXE_TIMES gate
+// line's, so a test can tell the keyed cross family ran on the bs2 routes;
+// 0 and 0 on the others, which have no bs2 crossing serve.
+void cross_keyed(long long &keyed, long long &declined);
 
 // The NEC-2 portal (momwire#2065; route_sin.cpp, MW_ROUTE_NEC2 only): one
 // deck body's frame as `render_deck(body)` writes it (`_nec2_printout_core.h`),

@@ -1,9 +1,10 @@
-"""momwire#2237 step 6: the opt-in `cross_triple_reuse` keys the bs2 buried
-fill's cross family on its node-pair triples.
+"""momwire#2237 step 6: `pair_reuse` keys the bs2 buried fill's cross family
+on its node-pair triples (its own opt-in switch, `cross_triple_reuse`, until
+Steve's 2026-12-05 "Fold cross triple into pair reuse").
 
 The crossing fill's main sandwich asks the designed tables for (rho_eff, z,
 z') triples. A radial field's rotated twins ask triples that differ only in
-their last bits, which the exact-triple memo cannot see. Under the switch,
+their last bits, which the exact-triple memo cannot see. Under `pair_reuse`,
 each triple is asked by its class representative: the first triple of the
 fill whose key -- the triple rounded on bs2's pair_reuse quantum, 2^-40 of
 its largest magnitude -- it shares (`_crossing_fill._TripleKeys`).
@@ -14,14 +15,21 @@ Pinned here, on invented decks a few seconds each:
 * off, nothing keyed runs (the stable-path tripwire holds the bytes);
 * on, a sloped-radial field merges triples and evaluates fewer, with the
   route counter and the class counters saying the keyed path ran, and Z
-  within the declared drift of the all-exact fill; with the merge disabled
-  (`_KEYED_MERGE`, the negative control) the same counters fail;
+  within the declared drift of the all-exact fill (`pair_reuse` on with the
+  keyed family held off, `_KEYED_CROSS`, the test-only escape); with the
+  merge disabled (`_KEYED_MERGE`, the negative control) the same counters
+  fail;
 * an asymmetric field (each radial 1 % longer than the last) merges nothing,
   and a fill whose sample would merge too little declines to the exact
   bytes;
 * the dense-or-ACA choice counts keyed rho, so a ring scattered in its last
   bits is one rho;
-* the solver binds the switch from its keyword and its variable.
+* the solver hands the crossing fill `pair_reuse` as `cross_keyed`, from its
+  keyword, its variable and a deck's pragma, and nothing else turns it on:
+  MOMWIRE_X_CROSS_TRIPLE_REUSE is a removed variable, named in a warning and
+  ignored;
+* the printout's served note and the fill report say the cross family was
+  keyed, or why it was not.
 """
 
 from __future__ import annotations
@@ -37,11 +45,14 @@ from momwire import _below_interface as bi
 from momwire import _crossing_fill as cf
 from momwire import _features as F
 from momwire import _near_interface as ni
+from momwire import bspline as bspline_mod
 from momwire.bspline import BSplineSolver
 from momwire.deck._nec5 import parse_nec5
+from momwire.dropin.nec5 import _shell
 from momwire.dropin.nec5._serve import serve
 
-ENV = "MOMWIRE_X_CROSS_TRIPLE_REUSE"
+ENV = "MOMWIRE_X_PAIR_REUSE"
+REMOVED = "MOMWIRE_X_CROSS_TRIPLE_REUSE"
 
 
 def _deck(n=4, r_soil=0.001, stretch=0.0):
@@ -65,15 +76,18 @@ def _deck(n=4, r_soil=0.001, stretch=0.0):
     return "\n".join([*lines, "XQ 0", "EN"]) + "\n"
 
 
-def _serve(deck, monkeypatch, on, *, sheets=True):
-    """Serve `deck` with the switch `on` or off: (Z, impedance, routes,
-    keyed counters). `sheets=False` is MOMWIRE_NEAR_INTERFACE_SHEET=0, the
-    all-exact reference."""
+def _serve(deck, monkeypatch, on, *, sheets=True, keyed=True):
+    """Serve `deck` with `pair_reuse` `on` or off: (Z, impedance, routes,
+    keyed counters). `sheets=False` is MOMWIRE_NEAR_INTERFACE_SHEET=0, and
+    `keyed=False` the test-only escape (`_KEYED_CROSS`): `pair_reuse` on with
+    the cross family exact. Both together are the all-exact reference."""
     if on:
         monkeypatch.setenv(ENV, "1")
     else:
         monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.delenv(REMOVED, raising=False)
     monkeypatch.setattr(ni, "_SHEET", sheets)
+    monkeypatch.setattr(cf, "_KEYED_CROSS", keyed)
     monkeypatch.setattr(cf, "_ROUTES", dict.fromkeys(cf._ROUTES, 0))
     monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
     got = []
@@ -154,10 +168,11 @@ def _drift(Z, Zref, zin, zin_ref):
 def test_a_radial_field_merges_twins_within_the_drift(monkeypatch):
     """On: the keyed path ran (one class map per `_main_split`), rotated
     twins merged, and the memo evaluated one row per class -- fewer than the
-    distinct triples asked. Against the all-exact fill (no sheets, flag off)
-    Z moves within the census's risk-1 drift."""
+    distinct triples asked. Against the all-exact fill (no sheets, the
+    family exact) Z moves within the census's risk-1 drift."""
     deck = _deck(n=8)
-    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, False, sheets=False)
+    Z0, zin0, r0, _s0 = _serve(deck, monkeypatch, True, sheets=False, keyed=False)
+    assert r0["keyed_main_splits"] == r0["keyed_declined"] == 0
     Z1, zin1, routes, st = _serve(deck, monkeypatch, True)
     assert routes["keyed_main_splits"] >= 1
     assert st["merged"] > 0
@@ -193,9 +208,9 @@ def test_the_asymmetric_control_merges_nothing(monkeypatch):
 def test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes(monkeypatch):
     """With the decline as shipped, the same deck's sample finds no class
     smaller than its distinct triples, so every `_main_split` declines and
-    the fill is the switch-off fill, byte for byte."""
+    the fill is `pair_reuse`'s with the family exact, byte for byte."""
     deck = _deck(n=4, stretch=0.01)
-    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, False)
+    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, True, keyed=False)
     Z1, zin1, routes, st = _serve(deck, monkeypatch, True)
     assert routes["keyed_declined"] >= 1
     assert routes["keyed_main_splits"] == 0
@@ -208,7 +223,7 @@ def test_two_radii_and_the_buried_side_key_too(monkeypatch):
     """r_soil 0.002: the two-radius pair evaluates its main per radius, each
     `_main_split` with its own class map."""
     deck = _deck(n=8, r_soil=0.002)
-    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, False, sheets=False)
+    Z0, zin0, _r0, _s0 = _serve(deck, monkeypatch, True, sheets=False, keyed=False)
     Z1, zin1, routes, st = _serve(deck, monkeypatch, True)
     assert routes["two_radius_main_twice"] == 1
     assert routes["keyed_main_splits"] == 2
@@ -239,8 +254,47 @@ def test_keyed_rho_counts_a_scattered_ring_once():
     assert not cf._dense_beats_aca(A, {"nodes": pb2}, iA, iB, 0.001, keyed=True)
 
 
-def test_the_solver_binds_the_switch(monkeypatch):
-    monkeypatch.delenv(ENV, raising=False)
+def _keyed_contexts(monkeypatch, deck, **env):
+    """`cross_keyed` of every `_main_split` a buried serve of `deck` ran,
+    with exactly the `MOMWIRE_X_` variables `env` set, under the deck's
+    pragmas (`_features.pragma_scope`, as the drop-ins' entries take them)."""
+    import os
+
+    for key in list(os.environ):
+        if key.startswith(F.ENV_PREFIX):
+            monkeypatch.delenv(key)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    seen = []
+    orig = cf._main_split
+
+    def spy(ctx, *a, **k):
+        seen.append(ctx.cross_keyed)
+        return orig(ctx, *a, **k)
+
+    monkeypatch.setattr(cf, "_main_split", spy)
+    with warnings.catch_warnings(), F.pragma_scope(deck):
+        warnings.simplefilter("ignore")
+        serve(parse_nec5(deck), basis="bspline")
+    monkeypatch.setattr(cf, "_main_split", orig)
+    assert seen
+    return seen
+
+
+def test_pair_reuse_is_the_switch(monkeypatch):
+    """The keyed cross family is `pair_reuse`'s: the variable, a deck's
+    pragma and the keyword turn it on, and there is no switch of its own --
+    no registry row, no lever, no keyword."""
+    assert "cross_triple_reuse" not in F.FEATURES
+    assert "cross_triple_reuse" not in ni.LEVERS
+    assert not hasattr(ni, "_CROSS_TRIPLE_REUSE")
+    assert F.honours("pair_reuse", "bspline")
+    deck = _deck(n=4)
+    assert not any(_keyed_contexts(monkeypatch, deck))
+    assert all(_keyed_contexts(monkeypatch, deck, **{ENV: "1"}))
+    pragma = deck.replace("CE\n", "CM momwire: pair_reuse\nCE\n", 1)
+    assert all(_keyed_contexts(monkeypatch, pragma))
+    assert not any(_keyed_contexts(monkeypatch, pragma, **{ENV: "0"}))
 
     def make(**kw):
         wire = [[[0.0, -2.5, 10.0], [0.0, 2.5, 10.0]]]
@@ -248,15 +302,108 @@ def test_the_solver_binds_the_switch(monkeypatch):
             wires=wire, n_per_edge_per_wire=[[21]], wire_radius=1e-3, **kw
         )
 
-    assert not make()._cross_triple_reuse
-    assert make(cross_triple_reuse=True)._cross_triple_reuse
+    assert make(pair_reuse=True)._reuse_on
+    assert not make(pair_reuse=False)._reuse_on
+    with pytest.raises(TypeError):
+        make(cross_triple_reuse=True)
+
+
+def test_the_removed_variable_warns_and_does_nothing(monkeypatch):
+    """MOMWIRE_X_CROSS_TRIPLE_REUSE set: a FutureWarning naming
+    MOMWIRE_X_PAIR_REUSE, once per process, and the fill is the one with
+    every feature off -- nothing keyed, the same bytes."""
+    monkeypatch.setattr(F, "_removed_env_warned", False)
+    monkeypatch.setenv(REMOVED, "1")
+    with pytest.warns(FutureWarning, match=REMOVED + " was never released") as rec:
+        assert F.active() == []
+    assert any(ENV in str(w.message) for w in rec)
+    assert F.REMOVED_ENV[REMOVED] == (ENV, "")
+    assert not any(_keyed_contexts(monkeypatch, _deck(n=6), **{REMOVED: "1"}))
+    Z0, zin0, _r0, _s0 = _serve(_deck(n=6), monkeypatch, False)
+    monkeypatch.setenv(REMOVED, "1")
+    monkeypatch.setattr(ni, "_SHEET", True)
+    monkeypatch.setattr(cf, "_ROUTES", dict.fromkeys(cf._ROUTES, 0))
+    monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
+    got = []
+    fill = bi.compute_Z_operator_buried
+
+    def spy(*a, **k):
+        out = fill(*a, **k)
+        got.append(out)
+        return out
+
+    monkeypatch.setattr(bi, "compute_Z_operator_buried", spy)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        serve(parse_nec5(_deck(n=6)), basis="bspline")
+    (Z1,) = got
+    Z1 = Z1[0] if isinstance(Z1, tuple) else Z1
+    assert cf._ROUTES["keyed_main_splits"] == cf._ROUTES["keyed_declined"] == 0
+    assert np.asarray(Z1).tobytes() == Z0.tobytes()
+
+
+@pytest.mark.parametrize("dialect", ["nec5", "nec4"])
+def test_the_served_note_says_the_cross_family_was_keyed(monkeypatch, dialect):
+    """Line 3 of the printout (momwire#2186): keyed, `pair_reuse` was used,
+    and the note says which reuse inside its one line; declined, it names
+    the decline. The line count and every byte from line 4 on are the
+    printout without the switch's."""
+    import os
+
+    for key in list(os.environ):
+        if key.startswith(F.ENV_PREFIX):
+            monkeypatch.delenv(key)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        off = _shell.render(_deck(n=6), basis="bs2", dialect=dialect)
+        monkeypatch.setenv(ENV, "1")
+        on = _shell.render(_deck(n=6), basis="bs2", dialect=dialect)
+        asym = _shell.render(_deck(n=4, stretch=0.01), basis="bs2", dialect=dialect)
+    lon, loff = on.split("\n"), off.split("\n")
+    assert lon[1].rstrip().endswith("+pair_reuse"), lon[1]
+    assert lon[2] == " momwire: pair_reuse used (buried cross family keyed)"
+    assert loff[2] == ""
+    assert len(lon) == len(loff)
+    assert asym.split("\n")[2] == (
+        " momwire: pair_reuse not used - the buried cross family repeats too"
+        " little to key"
+    )
+
+
+def test_the_fill_report_counts_the_keyed_triples(monkeypatch):
+    """`fill_report()` of a keyed buried fill: served, one family, `cross`,
+    in its own unit (distinct exact triples asked, evaluated, the rest
+    reused), and no wire map; the decline advisory stays quiet."""
+    import os
+
+    for key in list(os.environ):
+        if key.startswith(F.ENV_PREFIX):
+            monkeypatch.delenv(key)
+    monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
+    from momwire._fill_report import PairReuseDeclined
+
+    solvers = []
+    orig = BSplineSolver._compute_Z_operator_buried
+
+    def spy(self, *a, **k):
+        solvers.append(self)
+        return orig(self, *a, **k)
+
+    monkeypatch.setattr(BSplineSolver, "_compute_Z_operator_buried", spy)
     monkeypatch.setenv(ENV, "1")
-    on = make()
-    assert on._cross_triple_reuse
-    assert ni.solver_levers(on)["cross_triple_reuse"]
-    assert not make(cross_triple_reuse=False)._cross_triple_reuse
-    f = F.FEATURES["cross_triple_reuse"]
-    assert f.reach == 1 and f.kind == "python" and f.solvers == ("bspline",)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        warnings.simplefilter("error", PairReuseDeclined)
+        serve(parse_nec5(_deck(n=6)), basis="bspline")
+    rep = solvers[-1].fill_report()["reuse"]
+    assert rep["state"] == "served" and rep["declined"] is None
+    assert list(rep["families"]) == ["cross"]
+    cross = rep["families"]["cross"]
+    assert cross["pairs"] == cf._TRIPLE_KEY_STATS["distinct"] > 0
+    assert cross["computed"] == cf._TRIPLE_KEY_STATS["evaluated"]
+    assert cross["reused"] > 0 and cross["near"] == 0
+    assert rep["wires"] == {"unavailable": bspline_mod.BURIED_CROSS_NO_WIRE_MAP}
+    assert solvers[-1].pair_reuse_declined is None
 
 
 # ---- momwire#2237 target 2: `TripleKeyMap`, the class map in one C++ pass.

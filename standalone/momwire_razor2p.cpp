@@ -120,6 +120,7 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
 }
 inline std::string reuse_outcome() { return MW_PICK(mws, mwas, reuse_outcome()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mws, mwas, kcl_routes(reduced, schur)); }
+inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mws, mwas, cross_keyed(keyed, declined)); }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -157,6 +158,7 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
 }
 inline std::string reuse_outcome() { return MW_PICK(mw, mwa, reuse_outcome()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mw, mwa, kcl_routes(reduced, schur)); }
+inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mw, mwa, cross_keyed(keyed, declined)); }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -193,6 +195,14 @@ static void reuse_line() {
     rt_threads::kcl_routes(reduced_t, schur_t);
     std::fprintf(stderr, "cxx: kcl routes reduced %lld, schur %lld\n", reduced_s + reduced_t,
                  schur_s + schur_t);
+    // bs2's buried cross family under `pair_reuse` (momwire#2237 step 6): the
+    // crossing main sandwiches keyed and those that declined the key, process
+    // totals of both copies
+    long long keyed_s = 0, cdeclined_s = 0, keyed_t = 0, cdeclined_t = 0;
+    rt_serial::cross_keyed(keyed_s, cdeclined_s);
+    rt_threads::cross_keyed(keyed_t, cdeclined_t);
+    std::fprintf(stderr, "cxx: cross family keyed %lld, declined %lld\n", keyed_s + keyed_t,
+                 cdeclined_s + cdeclined_t);
 }
 
 #if !MW_EXE_NO_PYTHON
@@ -441,14 +451,17 @@ const char *const FEATURE_ALIASES[][2] = {
     {"MOMWIRE_RAZOR_CXX", "razor_cxx"},
 };
 
-// The per-family spellings of `pair_reuse`, removed in 0.100.0 (momwire#2063
-// step 4): {variable, the one that replaces it}. Never read as a feature;
-// one set non-blank is named on stderr before the deck is read
-// (`removed_env_note`). `_features.REMOVED_ENV` is the original;
-// tests/test_features_registry.py holds the two equal.
-const char *const REMOVED_ENV[][2] = {
-    {"MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_PAIR_REUSE"},
-    {"MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_PAIR_REUSE"},
+// The variables folded into `pair_reuse`: its per-family spellings, removed in
+// 0.100.0 (momwire#2063 step 4), and bs2's keyed buried cross family, whose
+// switch was folded before any release had it (momwire#2237): {variable, the
+// one that replaces it, the release that removed it or "" if none had it}. Never read as a feature; one set non-blank is named on
+// stderr before the deck is read (`removed_env_note`).
+// `_features.REMOVED_ENV` is the original; tests/test_features_registry.py
+// holds the two equal.
+const char *const REMOVED_ENV[][3] = {
+    {"MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.100.0"},
+    {"MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.100.0"},
+    {"MOMWIRE_X_CROSS_TRIPLE_REUSE", "MOMWIRE_X_PAIR_REUSE", ""},
 };
 
 struct ExeFeature {
@@ -548,11 +561,16 @@ bool is_removed_env(const std::string &var) {
 }
 
 // One stderr line for each removed variable that is set, the sentence of
-// `_features.REMOVED_ENV_NOTE`.
+// `_features.REMOVED_ENV_NOTE`, or of `NEVER_RELEASED_ENV_NOTE` for one no
+// release had.
 void removed_env_note() {
-    for (const auto &r : REMOVED_ENV)
-        if (env_set(r[0]))
-            std::fprintf(stderr, "%s was removed in 0.100.0 and is ignored; use %s\n", r[0], r[1]);
+    for (const auto &r : REMOVED_ENV) {
+        if (!env_set(r[0])) continue;
+        if (r[2][0])
+            std::fprintf(stderr, "%s was removed in %s and is ignored; use %s\n", r[0], r[2], r[1]);
+        else
+            std::fprintf(stderr, "%s was never released and is ignored; use %s\n", r[0], r[1]);
+    }
 }
 
 // The features the environment turns on, by registry name, in the
@@ -584,16 +602,9 @@ std::vector<std::string> features_requested() {
 // {name, basis}, each also run here, past its reach, on the basis whose C++
 // route carries it, and named on line 2 as Python names it. That is how the
 // executable's own bytes are gated against Python's before its reach is
-// raised. No release build defines these: shipped, a feature without an
-// EXE_FEATURES row is refused. `cross_triple_reuse` (momwire#2237 step 6,
-// reach 1) is bs2's: the nec5-bs2 and nec42-bs2 executables' buried fill
-// keys its cross family as `_crossing_fill._main_split` does
-// (`_bspline_crossing_core.cpp`), and line 2 names it as the drop-in's does,
-// "+cross_triple_reuse uncertified on this platform".
+// raised. No release build defines these, and today none does: shipped, a
+// feature without an EXE_FEATURES row is refused.
 const char *const EXE_CERTIFYING[][2] = {
-#if MW_EXE_CERTIFY_CROSS_TRIPLE_REUSE
-    {"cross_triple_reuse", "bs2"},
-#endif
     {nullptr, nullptr},
 };
 

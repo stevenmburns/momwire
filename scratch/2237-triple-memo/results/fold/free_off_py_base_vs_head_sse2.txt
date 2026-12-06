@@ -1,0 +1,8 @@
+image_pec              printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+image_sommerfeld       printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+pair2                  printout SAME  arrays SAME (12)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+reuse_free             printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+reuse_free_chunked     printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+reuse_pec              printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+reuse_sommerfeld       printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[pybase-sse2/off]: momwire 0.101.1 bs2 sse2
+pybase-sse2/off vs pyhead-sse2/off: 7 decks, 0 differ; worst |dZin|/|Zin| 0

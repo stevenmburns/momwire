@@ -1,0 +1,12 @@
+base r1 radial16 14.330 14.447
+base r2 radial16 14.306 14.422
+base r3 radial16 14.307 14.422
+base r1 radial32 29.086 29.452
+base r2 radial32 29.118 29.483
+base r3 radial32 29.104 29.477
+head r1 radial16 4.890 5.007
+head r2 radial16 4.901 5.016
+head r3 radial16 4.917 5.032
+head r1 radial32 12.028 12.393
+head r2 radial32 12.049 12.413
+head r3 radial32 12.151 12.521

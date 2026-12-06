@@ -1,6 +1,7 @@
-"""momwire#2237 step 6 in C++: the opt-in `cross_triple_reuse` in the bs2
+"""momwire#2237 step 6 in C++: `pair_reuse`'s keyed cross family in the bs2
 crossing serve the executables run (`_bspline_crossing_core.cpp`), the twin of
-`tests/test_cross_triple_reuse_2237.py`.
+`tests/test_cross_triple_reuse_2237.py`. (Its own switch, `cross_triple_reuse`,
+until 2026-12-05; folded into `pair_reuse` since.)
 
 The class map is one header (`_triple_keys_core.h`) that the Python route's
 `TripleKeyMap` binding and the C++ crossing serve both include, so the two key
@@ -8,19 +9,24 @@ the same triples the same way; the C++ `main_split` then declines, routes, and
 asks its tables as `_crossing_fill._main_split` does.
 
 Pinned here, through the extension's buried stages hook (`features=` requests
-the switch for the call, as an executable's environment would):
+`pair_reuse` for the call, as an executable's environment would; the hook then
+fills as the printout's buried fill does, the same-edge Toeplitz form
+included):
 
 * the one-value key the C++ dense-or-ACA count reads (`key_round_one`) is
   `_key_round`'s numpy spelling to the bit, on adversarial values;
-* switch on, the whole buried Z is Python's switched-on
+* `pair_reuse` on, the whole buried Z is Python's `pair_reuse=True`
   `compute_Z_operator_buried` to the bit (one radius, two radii, momwire#2192's
   stub with its per-radius groups), and every counter the Python fill keeps
   (`_ROUTES`' keyed / declined / far-block routes, `_TRIPLE_KEY_STATS`' calls,
   asked, distinct, classes, merged, evaluated and the decline's sample) is the
   C++ fill's, so the keyed path is shown to have run in both, the same way;
 * the asymmetric control declines in both, and its Z is the switch-off Z;
-* switch off, nothing keyed runs and Z is the switch-off Python Z; on, Z
-  moves (the negative control).
+* off, nothing keyed runs and Z is the switched-off Python Z; on, Z
+  moves (the negative control);
+* the test-only escapes (`_crossing_fill._KEYED_CROSS`,
+  `bspline_keyed_cross`) hold `pair_reuse` on without the keyed family in
+  both routes: nothing keyed runs, and the two Z are one.
 
 Each fill is a few seconds in each route, so every test but the key's is in
 the slow lane.
@@ -47,11 +53,12 @@ acc = _accel.acc
 pytestmark = pytest.mark.skipif(
     acc is None
     or not hasattr(acc, "bspline_cross_triple_routes")
+    or not hasattr(acc, "bspline_keyed_cross")
     or not hasattr(acc, "TripleKeyMap"),
     reason="needs the extension's crossing serve hooks and TripleKeyMap",
 )
 
-FEATURE = "cross_triple_reuse"
+FEATURE = "pair_reuse"
 
 # `_ROUTES`' keyed counters and `_TRIPLE_KEY_STATS`' (bar peak_classes, which
 # the C++ map does not keep) that the C++ serve reports under the same names.
@@ -98,7 +105,7 @@ def _blas():
 
 
 def _cxx(deck, on):
-    """The C++ buried Z (the crossing serve included), the switch `on` or
+    """The C++ buried Z (the crossing serve included), `pair_reuse` `on` or
     off for this call, and the serve's keyed counters: (entry, Z, counters)."""
     raw = deck.encode("latin-1")
     acc.bspline_cross_triple_routes(reset=True)
@@ -115,7 +122,7 @@ def _cxx(deck, on):
 
 def _python(entry, n, on, monkeypatch):
     """`compute_Z_operator_buried` with the loading off, as the stages hook
-    answers, the switch `on` or off by the solver's keyword, and the Python
+    answers, `pair_reuse` `on` or off by the solver's keyword, and the Python
     fill's counters."""
     monkeypatch.setattr(cf, "_ROUTES", dict.fromkeys(cf._ROUTES, 0))
     monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
@@ -123,7 +130,7 @@ def _python(entry, n, on, monkeypatch):
         # The deck's advisories (near-surface wire, coarse crossing node) are
         # not this test's subject.
         warnings.simplefilter("ignore")
-        s = BSplineSolver(**{**entry["kwargs"], "cross_triple_reuse": on})
+        s = BSplineSolver(**{**entry["kwargs"], "pair_reuse": on})
         s._apply_loading = lambda Z, **_k: Z
         g = s._build_geometry()
         supp, polys, *_ = s._build_basis_polynomials(g)
@@ -225,4 +232,22 @@ def test_the_asymmetric_control_declines_in_both(monkeypatch):
     assert {k: c_c[k] for k in (*ROUTE_KEYS, *STAT_KEYS)} == c_p
     _e, z_off, _c = _cxx(deck, False)
     assert _same_bits(z_c, z_off)
+    assert _same_bits(z_c, z_p)
+
+
+@pytest.mark.slow
+def test_the_escape_holds_pair_reuse_on_without_the_keyed_family(monkeypatch):
+    """`pair_reuse` on with the test-only escapes set in both routes: no
+    main sandwich keys or declines, and the C++ Z is Python's to the bit --
+    the rest of `pair_reuse` in the buried fill (the same-edge Toeplitz
+    form) without the keyed family. The escape is restored after."""
+    monkeypatch.setattr(cf, "_KEYED_CROSS", False)
+    prev = acc.bspline_keyed_cross(False)
+    try:
+        z_c, c_c, z_p, c_p = _both(_deck(n=8), True, monkeypatch)
+    finally:
+        acc.bspline_keyed_cross(prev)
+    assert prev is True
+    assert c_c["keyed_main_splits"] == c_c["keyed_declined"] == c_c["calls"] == 0
+    assert {k: c_c[k] for k in (*ROUTE_KEYS, *STAT_KEYS)} == c_p
     assert _same_bits(z_c, z_p)
