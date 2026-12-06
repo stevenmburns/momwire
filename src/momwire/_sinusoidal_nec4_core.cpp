@@ -51,8 +51,24 @@ namespace {
 #define MW_NEC4_SCALAR __attribute__((noinline))
 #endif
 MW_NEC4_SCALAR double s_sin(double x) { return std::sin(x); }
-MW_NEC4_SCALAR double s_cos(double x) { return std::cos(x); }
 MW_NEC4_SCALAR double s_log(double x) { return std::log(x); }
+
+// sin(x) and cos(x) of ONE argument in one call (momwire#1905 3a): glibc's
+// sincos runs the same argument reduction and the same polynomials as its sin
+// and its cos (sysdeps/ieee754/dbl-64/s_sincos.c, with the same FMA ifunc
+// selection), so each output is bit for bit the separate call's -- measured
+// on this box over 4e7 arguments spanning the kernel's phases (scratch
+// 1905-sincos), not assumed -- while the reduction is paid once. Elsewhere
+// it is the two scalar calls, the same bits as before. Scalar and noinline
+// for the reason above.
+MW_NEC4_SCALAR void s_sincos(double x, double *s, double *c) {
+#if defined(__GLIBC__)
+    ::sincos(x, s, c);
+#else
+    *s = std::sin(x);
+    *c = std::cos(x);
+#endif
+}
 MW_NEC4_SCALAR double s_asinh(double x) { return std::asinh(x); }
 
 // `_sinusoidal_nec4._RHO_FLOOR`
@@ -105,8 +121,7 @@ sinusoidal_field_tensor_nec4(F64 obs_centers, F64 obs_tangents, F64 src_centers,
     std::vector<double> Hn(N), s2n(N), c2n(N), a2n(N), gx(nq), gw(nq);
     for (size_t n = 0; n < N; n++) {
         Hn[n] = 0.5 * sh(n);
-        s2n[n] = s_sin(k * Hn[n]);
-        c2n[n] = s_cos(k * Hn[n]);
+        s_sincos(k * Hn[n], &s2n[n], &c2n[n]);
         a2n[n] = sa(n) * sa(n);
     }
     for (size_t q = 0; q < nq; q++) {
@@ -136,8 +151,11 @@ sinusoidal_field_tensor_nec4(F64 obs_centers, F64 obs_tangents, F64 src_centers,
             const double b2 = rho2 + a2n[n];
             const double dz2 = z - H, dz1 = z + H;
             const double r2 = std::sqrt(b2 + dz2 * dz2), r1 = std::sqrt(b2 + dz1 * dz1);
-            const double e2r = s_cos(k * r2), e2i = -s_sin(k * r2);
-            const double e1r = s_cos(k * r1), e1i = -s_sin(k * r1);
+            double s2k, c2k, s1k, c1k;
+            s_sincos(k * r2, &s2k, &c2k);
+            s_sincos(k * r1, &s1k, &c1k);
+            const double e2r = c2k, e2i = -s2k;
+            const double e1r = c1k, e1i = -s1k;
             const double g2r = e2r / r2, g2i = e2i / r2, g1r = e1r / r1, g1i = e1i / r1;
 
             // int G dz' = int 1/R (closed form) + int (e^{-jkR} - 1)/R (rule)
@@ -146,7 +164,8 @@ sinusoidal_field_tensor_nec4(F64 obs_centers, F64 obs_tangents, F64 src_centers,
                 const double dzq = z - H * gx[q];
                 const double rq = std::sqrt(b2 + dzq * dzq);
                 const double half = -0.5 * k * rq;
-                const double hs = s_sin(half), hc = s_cos(half);
+                double hs, hc;
+                s_sincos(half, &hs, &hc);
                 rre += gw[q] * ((-2.0 * hs * hs) / rq);
                 rim += gw[q] * ((2.0 * hs * hc) / rq);
             }
@@ -221,7 +240,9 @@ py::array_t<cd> sinusoidal_cap_field(F64 obs_centers, F64 obs_tangents, F64 pos,
             const double br_re = dd / ra - w * em_re, br_im = -(w * em_im);
             const double sg = h > 0.0 ? 1.0 : (h < 0.0 ? -1.0 : 0.0);
             const double f = (2.0 / a2) * sg;
-            const double ph_re = s_cos(k * ah), ph_im = -s_sin(k * ah);
+            double sa_, ca_;
+            s_sincos(k * ah, &sa_, &ca_);
+            const double ph_re = ca_, ph_im = -sa_;
             const double eh_re = f * (ph_re * br_re - ph_im * br_im);
             const double eh_im = f * (ph_re * br_im + ph_im * br_re);
             e = cd(eh_re * tn, eh_im * tn);
@@ -241,7 +262,9 @@ py::array_t<cd> sinusoidal_cap_field(F64 obs_centers, F64 obs_tangents, F64 pos,
             const double pr_re = base + a2 * (3.0 * ar_ + 2.0 * k2r2 * brr);
             const double pr_im = base * kr + a2 * (3.0 * kr * ar_ - jk3 * p2);
             const double inv = 1.0 / (8.0 * r2 * r2 * r2 * r0);
-            const double gr = s_cos(kr) * inv, gi = -s_sin(kr) * inv;
+            double skr, ckr;
+            s_sincos(kr, &skr, &ckr);
+            const double gr = ckr * inv, gi = -skr * inv;
             // g (h p_h tn + p_r tr)
             const double s_re = h * ph_re * tn + pr_re * tr;
             const double s_im = h * ph_im * tn + pr_im * tr;
