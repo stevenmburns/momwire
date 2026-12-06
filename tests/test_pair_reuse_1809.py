@@ -217,6 +217,22 @@ def test_the_plan_is_the_processes():
     assert c1["found"] - c0["found"] >= 1
 
 
+def _census_state(s):
+    """What decided a plan, for a failure message (momwire#2184): the census
+    hooks that are process state, so an earlier test on the same worker can
+    have left them moved, and what the plan served or declined. The cap is
+    shared by every basis's census (`pair_reuse_cap_compression`)."""
+    acc = bs._acc
+    return (
+        f"cap_compression={acc.pair_reuse_cap_compression()!r} "
+        f"(compiled {acc.pair_reuse_class_cap_compression!r}), "
+        f"length_bits={acc.bspline_reuse_length_bits()!r}, "
+        f"small_deck_segs={acc.bspline_reuse_small_deck_segs()!r}, "
+        f"cache={acc.bspline_reuse_cache()!r}, "
+        f"served={s.pair_reuse_served!r}, declined={s.pair_reuse_declined!r}"
+    )
+
+
 def _random_wires(count=12, n=11):
     rng = np.random.default_rng(2063)
     wires = []
@@ -257,7 +273,7 @@ def test_reciprocity_needs_equal_radii():
     assert s.pair_reuse_declined == (
         f"more than {int(N * N / (4.0 / 3.0))} classes for {N * N} pairs "
         "(the cap is 1.333x compression)"
-    )
+    ), _census_state(s)
     assert np.array_equal(_bits(_z(_solver(0, False, **kw))), _bits(z1))
 
 
