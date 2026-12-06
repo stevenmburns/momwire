@@ -1,0 +1,11 @@
+CM refusal coverage (momwire#2057), synthetic: two buried wires meet at z = 0 with nothing above
+CE
+GW 1,11,-2.5,0.,3.,2.5,0.,3.,.001
+GW 2,5,0.,2.,0.,4.,2.,-.3,.001
+GW 3,5,0.,2.,0.,-4.,2.,-.3,.001
+GE -1
+FR 0,1,0,0,7.1
+GN 2,0,0,0,13.,.005
+EX 0,1,6,0,1.,0.
+RP 0,1,1,1000,90.,0.,0.,0.
+EN

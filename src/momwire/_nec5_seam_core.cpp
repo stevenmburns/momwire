@@ -733,6 +733,19 @@ bool names_a_grazing_floor(const std::string &message) {
     return false;
 }
 
+// `_medium_spec.is_ends_in_plane_refusal` (momwire#2057): "wire <index> ends
+// in the ground plane with no crossing junction there (", the solver's
+// sentence for a buried wire whose end stands in the plane with no junction
+// earning it, which `_prepare` refuses by name.
+bool names_an_end_in_the_plane(const std::string &message) {
+    static const char head[] = "wire ";
+    static const char tail[] = " ends in the ground plane with no crossing junction there (";
+    if (message.compare(0, sizeof head - 1, head) != 0) return false;
+    std::size_t i = sizeof head - 1, digits = 0;
+    while (i < message.size() && message[i] >= '0' && message[i] <= '9') ++i, ++digits;
+    return digits > 0 && message.compare(i, sizeof tail - 1, tail) == 0;
+}
+
 double np_pairwise_sum(const double *a, long long n) {
     if (n < 8) {
         double res = 0.0;
@@ -1686,7 +1699,8 @@ RunOutcome run_one(const Deck &d, const SeamEngine &engine, SeamResult &r,
         const SeamEngine::Built built = engine.build(p);
         if (built.kind == SeamEngine::Built::refused || built.kind == SeamEngine::Built::raised) {
             const bool refused = built.kind == SeamEngine::Built::refused ||
-                                 (built.error_kind == "ValueError" && names_a_grazing_floor(built.message));
+                                 (built.error_kind == "ValueError" &&
+                                  (names_an_end_in_the_plane(built.message) || names_a_grazing_floor(built.message)));
             o.kind = refused ? RunOutcome::refused : RunOutcome::raised;
             o.error_kind = built.error_kind;
             o.message = built.message;

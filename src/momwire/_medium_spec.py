@@ -47,6 +47,8 @@ carries ε̃ and therefore k_m, and that is the ground momwire#553 widens.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
 from . import _ground_spec
@@ -109,6 +111,12 @@ _REFUSE_ENDS_IN_PLANE = (
     "wire {w} ends in the ground plane with no crossing junction there "
     "(polyline z runs {zmin:.6g} to {zmax:.6g} to ground_z = {gz:g}): "
 ) + CROSSING_REFUSAL
+
+# `_REFUSE_ENDS_IN_PLANE` up to its first field's tail (the C++ seams match
+# the same head: `names_an_end_in_the_plane`).
+_ENDS_IN_PLANE_HEAD = re.compile(
+    r"wire \d+ ends in the ground plane with no crossing junction there \("
+)
 
 BURIED_PEC_REFUSAL = (
     "over a PERFECTLY CONDUCTING ground, which has no lower medium "
@@ -225,6 +233,14 @@ def crossing_refusal(w, zmin, zmax, ground_z, *, ends_in_plane=False):
     `ends_in_plane`, a wire that only ENDS in the plane (no junction)."""
     template = _REFUSE_ENDS_IN_PLANE if ends_in_plane else _REFUSE_CROSSING
     return template.format(w=w, zmin=zmin, zmax=zmax, gz=ground_z)
+
+
+def is_ends_in_plane_refusal(exc):
+    """Whether `exc` is :func:`crossing_refusal`'s ends-in-the-plane sentence
+    (momwire#2057): a buried wire whose end stands in the plane with no
+    crossing junction there. A statement about the deck's geometry, which the
+    deck seams refuse by name rather than as an INTERNAL ERROR frame."""
+    return _ENDS_IN_PLANE_HEAD.match(str(exc)) is not None
 
 
 def buried_no_medium_refusal(w, zmin, ground_z, *, pec):

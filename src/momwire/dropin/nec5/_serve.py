@@ -5360,6 +5360,7 @@ def _prepare(
                 f"delete the copy (tag {copy}), or make the two copies "
                 f"identical - momwire#1042"
             ) from None
+        _refuse_if_ends_in_plane(exc)
         _refuse_if_grazing(exc)
         raise
     _thread_policy.measured(*_solve_size(mesh, medium))
@@ -5388,6 +5389,7 @@ def _prepare(
         # executables print, not an INTERNAL ERROR frame.
         raise ServeRefusal(str(exc)) from None
     except ValueError as exc:
+        _refuse_if_ends_in_plane(exc)
         _refuse_if_grazing(exc)
         raise
     return _Prepared(
@@ -5435,6 +5437,22 @@ def _duplicate_tags(duplicate, mesh: _Mesh) -> tuple[str, int]:
     first = mesh.pieces[duplicate.twin].tag
     copy = mesh.pieces[duplicate.copy].tag
     return (f"tags {first} and {copy}" if first != copy else f"tag {first}"), copy
+
+
+def _refuse_if_ends_in_plane(exc: ValueError) -> None:
+    """:class:`ServeRefusal` for a buried wire that ends in the ground plane
+    with no crossing junction there (momwire#2057).
+
+    The solver's interface check says it in a sentence about the deck's
+    geometry (``_medium_spec._REFUSE_ENDS_IN_PLANE``), raised as ValueError
+    from the constructor, which this seam printed as an INTERNAL ERROR frame.
+    The shape that reaches it is a junction of buried wires whose ends meet at
+    z = 0 with nothing above it to cross to; a lone buried wire's free end in
+    the plane is read as ending in the soil and served (momwire#2222). Any
+    other ValueError passes.
+    """
+    if _medium_spec.is_ends_in_plane_refusal(exc):
+        raise ServeRefusal(str(exc)) from None
 
 
 def _refuse_if_grazing(exc: ValueError) -> None:

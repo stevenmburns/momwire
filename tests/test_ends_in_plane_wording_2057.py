@@ -36,7 +36,9 @@ def test_a_wire_ending_in_the_plane_is_not_said_to_cross_it():
     """bs2 says it in Python, razor2p in C++: one sentence."""
     said = {}
     for basis in ("bs2", "razor2p"):
-        with pytest.raises(ValueError) as exc:
+        # a refusal by name since the second half of momwire#2057: the seam
+        # no longer lets the solver's ValueError reach an INTERNAL ERROR frame
+        with pytest.raises(_serve.ServeRefusal) as exc:
             _serve.serve(parse_nec5(_ENDS), basis=basis)
         said[basis] = str(exc.value)
     assert said["bs2"] == said["razor2p"]
