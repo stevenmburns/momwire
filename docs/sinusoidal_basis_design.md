@@ -326,6 +326,17 @@ and pointing to `sinusoidal-galerkin` or `bspline` for the converged
 answer. A NEC-4.2-style step for the NEC-4 dialect is momwire#1644.
 Measurement script: antennaknobs `scratch/1632-nec2-step/step.py`.
 
+The extended kernel at a bend is the same story (momwire#1636). On a 19 mm
+L-wire, 5 m and 5.2 m from one point, the lane's EK stays within
+0.04-0.09 Ω of PyNEC's from 8 to 16 times the base mesh and sits 1.5 Ω from
+bs2's at 12 times (delta/a 0.73); an acute V and a 135° bend read alike. Below
+delta/a of about 2 at the bend NEC-2's EK leaves the converged answer, and so
+does this lane's. It follows NEC-2 there and says so: a `SinusoidalSolver`
+with `extended_kernel=True` and a bend (two wires of a two-member junction, or
+one wire's vertex, turning by 10° or more) whose segments are under two radii
+raises `ExtendedKernelBend`, beside `RadiusStepJunction`. A buried bend is
+deferred: NEC-2 has no buried wire to adjudicate it.
+
 ## The extended thin-wire kernel (Eqs 84–98)
 
 Everything above is NEC's *reduced* ("thin-wire") kernel: the source current

@@ -1176,6 +1176,157 @@ def advise_radius_step(
         )
 
 
+class ExtendedKernelBend(UserWarning):
+    """The extended kernel meets a bend whose segments are shorter than two
+    wire radii, on the point-matched `SinusoidalSolver` (momwire#1636). Raised
+    once per solver, at construction, beside `RadiusStepJunction`. Advisory
+    only: nothing is remeshed, refused or changed.
+
+    This lane's extended kernel at a free-space bend is NEC-2's. Below
+    delta/a of about 2 at the bend its answer leaves the converged one
+    (`SinusoidalGalerkinSolver`'s and `BSplineSolver`'s) as the mesh is
+    refined, and NEC-2's own extended kernel leaves it the same way. Measured
+    against PyNEC on #1636's L-wire (a 19 mm, 5 m vertical and a 5.2 m leg
+    from the same point, fed beside the bend, 14 MHz), this lane's extended
+    kernel is within 0.04 to 0.09 ohm of NEC-2's from 8 to 16 times the base
+    mesh, and 1.5 ohm (x12, delta/a 0.73) from BSplineSolver's; an acute V and
+    a 135 degree bend read alike. So the lane is NEC-2-faithful here, by the
+    decision #1632 made for the radius step, and says so.
+
+    A bend is two wires of a two-member junction, or one wire's own vertex,
+    that turn by at least `BEND_MIN_TURN_DEG`: a gentler turn is a curve, not
+    a corner (a tessellated arc has a vertex at every segment). The segments
+    tested are the ones beside it, against the wire's radius, under the same
+    floor as `ShortSegments`. Silent without `extended_kernel`, and on
+    `SinusoidalGalerkinSolver`, which never reaches the check.
+
+    A bend under the reduced kernel is not this advisory's: the reduced
+    kernel tracks NEC-2 there to 0.02-0.13 ohm. The check reads the geometry
+    and the mesh alone, not the ground: #1636 measured free space, and leaves
+    a buried bend deferred (NEC-2 has no buried wire to adjudicate it), so
+    on a buried deck the advisory is a hint, not a measurement."""
+
+
+# A turn gentler than this is a curve, not a corner. Judgement, not a
+# measurement: #1636 measured 30, 90 and 135 degree bends.
+BEND_MIN_TURN_DEG = 10.0
+_BEND_NAMED = 4
+
+
+def _away_direction(polyline, end):
+    """Unit vector along a wire's first (or last) edge, pointing away from
+    the node at that end."""
+    pl = np.asarray(polyline, dtype=float)
+    v = pl[1] - pl[0] if end == "start" else pl[-2] - pl[-1]
+    return v / float(np.linalg.norm(v))
+
+
+def _end_segment(polyline, npe, end):
+    """Length of the segment at a wire's first (or last) end."""
+    pl = np.asarray(polyline, dtype=float)
+    k = 0 if end == "start" else -1
+    edge = pl[k + 1] - pl[k] if end == "start" else pl[-1] - pl[-2]
+    return float(np.linalg.norm(edge)) / float(npe[0] if end == "start" else npe[-1])
+
+
+def extended_kernel_bends(polylines, n_per_edge_per_wire, radius_per_wire, junctions):
+    """``[(sorted wires, smallest delta/a at the bend)]`` for every bend (see
+    `ExtendedKernelBend`) whose segments beside it are under the
+    `ShortSegments` floor, in wire order."""
+    floor = _wire_spec.SHORT_SEGMENT_FLOOR * (1.0 - _wire_spec._SHORT_SEGMENT_SLACK)
+    cos_limit = np.cos(np.radians(BEND_MIN_TURN_DEG))
+    found = []
+    for w, (pl, npe) in enumerate(zip(polylines, n_per_edge_per_wire)):
+        pl = np.asarray(pl, dtype=float)
+        a = float(radius_per_wire[w])
+        if a <= 0.0:
+            continue
+        for v in range(1, pl.shape[0] - 1):
+            t0, t1 = pl[v] - pl[v - 1], pl[v + 1] - pl[v]
+            cos_turn = float(np.dot(t0, t1)) / float(
+                np.linalg.norm(t0) * np.linalg.norm(t1)
+            )
+            if cos_turn > cos_limit:
+                continue
+            ratio = (
+                min(
+                    float(np.linalg.norm(t0)) / float(npe[v - 1]),
+                    float(np.linalg.norm(t1)) / float(npe[v]),
+                )
+                / a
+            )
+            if ratio < floor:
+                found.append(([w], ratio))
+    for members in junctions:
+        if len(members) != 2:
+            continue
+        (w0, e0), (w1, e1) = ((int(w), end) for w, end in members)
+        if w0 == w1:
+            continue
+        u0 = _away_direction(polylines[w0], e0)
+        u1 = _away_direction(polylines[w1], e1)
+        # straight through is u0 = -u1; the turn is the angle off that
+        if float(np.dot(u0, -u1)) > cos_limit:
+            continue
+        ratio = min(
+            _end_segment(polylines[w0], n_per_edge_per_wire[w0], e0)
+            / float(radius_per_wire[w0]),
+            _end_segment(polylines[w1], n_per_edge_per_wire[w1], e1)
+            / float(radius_per_wire[w1]),
+        )
+        if ratio < floor:
+            found.append((sorted((w0, w1)), ratio))
+    found.sort(key=lambda f: f[0])
+    return found
+
+
+def extended_kernel_bend_message(family, found, wire_labels=None):
+    """The advisory sentence for `extended_kernel_bends`' result. Names the
+    deck's own tags with `wire_labels`, as `radius_step_message` does."""
+    named = []
+    for wires, ratio in found[:_BEND_NAMED]:
+        noun, names = _wire_spec.wires_phrase(wire_labels, wires)
+        who = " and ".join(str(n) for n in names)
+        named.append(f"{noun} {who} (delta/a {ratio:.2g})")
+    more = len(found) - _BEND_NAMED
+    if more > 0:
+        named.append(f"and {more} more")
+    return (
+        f"{family}: the extended kernel meets a bend with segments under two "
+        f"wire radii: {'; '.join(named)}. Below delta/a of about 2 at a bend "
+        "this basis follows NEC-2's own extended kernel, and its answer leaves "
+        "the converged one as the mesh is refined (about an ohm from "
+        "bspline's on a 19 mm L-wire at delta/a 0.7); NEC-2 moves the same way, "
+        "to within 0.1 ohm. Basis sg or bspline gives the converged answer "
+        "(momwire#1636)."
+    )
+
+
+def advise_extended_kernel_bend(
+    family,
+    polylines,
+    n_per_edge_per_wire,
+    radius_per_wire,
+    junctions,
+    extended_kernel,
+    wire_labels=None,
+):
+    """Warn `ExtendedKernelBend` once when the extended kernel is on and a
+    bend's mesh is under delta/a of two. Called from the point-matched
+    constructor once the junctions are final."""
+    if not extended_kernel:
+        return
+    found = extended_kernel_bends(
+        polylines, n_per_edge_per_wire, radius_per_wire, junctions
+    )
+    if found:
+        warnings.warn(
+            extended_kernel_bend_message(family, found, wire_labels),
+            ExtendedKernelBend,
+            stacklevel=3,
+        )
+
+
 class SinusoidalSolver(
     _fill_report.FillReport, _ElementCurrents, _SweptPortSolutions, _Cancelable
 ):
@@ -1819,6 +1970,19 @@ class SinusoidalSolver(
             if self._wire_dedup is not None
             else list(wire_labels)
         )
+        if not hasattr(self, "_node_drive_declared"):
+            # momwire#1636: the extended kernel at a bend under delta/a = 2,
+            # beside the radius-step advisory above: the point-matched lane
+            # only, because it is this lane that follows NEC-2 there.
+            advise_extended_kernel_bend(
+                type(self).__name__,
+                self.wires_polylines,
+                self.n_per_edge_per_wire,
+                self._radius_per_wire,
+                self.junctions,
+                self.extended_kernel,
+                wire_labels=self._wire_labels,
+            )
         # momwire#1912: the opt-in sector (block-circulant) route, as on
         # `BSplineSolver` (momwire#1029). LAST, because the check reads the
         # normalized junctions, feeds and loading above, and it refuses AT
