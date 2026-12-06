@@ -170,19 +170,24 @@ def _room() -> Path:
 
 def _is_identity_var(name: str) -> bool:
     """A variable the server key reads from the environment (momwire#1979):
-    a junction rule, a feature (or an alias of one), a thread count."""
+    a junction rule, a feature (or an alias of one), a thread count, an
+    AVX-512 pin (momwire#1536)."""
     return (
         name == mech.JUNCTION_RULE_ENV
         or name.startswith(mech.FEATURE_ENV_PREFIX)
         or name in mech.FEATURE_ALIASES
         or name in mech.THREAD_ENVS
+        or name in mech.CPU_PIN_ENVS
     )
 
 
 def _python_env_elements() -> list[str]:
     """What the Python client appends to its key for `os.environ`."""
     return (
-        mech.junction_rule_identity() + mech.feature_identity() + mech.thread_identity()
+        mech.junction_rule_identity()
+        + mech.feature_identity()
+        + mech.thread_identity()
+        + mech.cpu_pin_identity()
     )
 
 
@@ -1138,6 +1143,8 @@ def test_the_c_identity_tables_are_the_python_ones():
     assert all(v == v.lower() for v in on)
     # Order is part of the key: threads are appended in THREAD_ENVS order.
     assert tuple(_c_list("THREAD_ENVS")) == mech.THREAD_ENVS
+    # ... and the AVX-512 pin in CPU_PIN_ENVS order (momwire#1536).
+    assert tuple(_c_list("CPU_PIN_ENVS")) == mech.CPU_PIN_ENVS
 
 
 def _identity_cases() -> list:
@@ -1196,6 +1203,21 @@ def _identity_cases() -> list:
             cases.append((f"pragma-{name}-{value!r}", {var: value}))
     for var in mech.THREAD_ENVS:
         cases.append((f"threads-{var}", {var: "3"}))
+    # The AVX-512 pin (momwire#1536): verbatim, an empty opt-out included.
+    for var in mech.CPU_PIN_ENVS:
+        cases.append((f"cpu-{var}", {var: "Haswell"}))
+        cases.append((f"cpu-{var}-empty", {var: ""}))
+        cases.append((f"cpu-{var}-spaced", {var: " AVX512F AVX512CD "}))
+    cases.append(
+        (
+            "cpu-all-and-threads",
+            {
+                "OMP_NUM_THREADS": "2",
+                mech.NPY_DISABLE_ENV: "X86_V4",
+                mech.OPENBLAS_CORETYPE_ENV: "Haswell",
+            },
+        )
+    )
     return [pytest.param(env, id=case) for case, env in cases]
 
 
@@ -1289,6 +1311,7 @@ def test_a_warm_server_never_answers_a_call_under_another_feature(client_exe, tm
     plain: dict[str, str] = {}
     featured = {"MOMWIRE_X_CROSSING_TABLE": "1"}
     threaded = {"OMP_NUM_THREADS": "1"}
+    pinned = {mech.OPENBLAS_CORETYPE_ENV: "Haswell"}
     suffix = mech.address_suffix(mech.TCP if os.name == "nt" else mech.UNIX)
 
     def call(index: int, identity: dict[str, str]) -> None:
@@ -1308,7 +1331,12 @@ def test_a_warm_server_never_answers_a_call_under_another_feature(client_exe, tm
         assert len(_listening(room)) == 2, _listening(room)
         call(4, threaded)
         assert len(_listening(room)) == 3, _listening(room)
-        assert len(sorted(room.glob(f"*{suffix}"))) == 3
+        # momwire#1536: the pin state keys its own server too.
+        call(5, pinned)
+        assert len(_listening(room)) == 4, _listening(room)
+        call(6, pinned)
+        assert len(_listening(room)) == 4, _listening(room)
+        assert len(sorted(room.glob(f"*{suffix}"))) == 4
     finally:
         _stop(room)
         shutil.rmtree(bundle, ignore_errors=True)

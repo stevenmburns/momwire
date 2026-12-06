@@ -120,6 +120,8 @@ def config_key(basis: str | None, idle_timeout: float, dialect: str = "nec5") ->
     elements += _mech.feature_identity()
     # The thread environment (momwire#1893): nothing when none is set.
     elements += _mech.thread_identity()
+    # The AVX-512 pin (momwire#1536): nothing on a box that pins nothing.
+    elements += _mech.cpu_pin_identity()
     return _mech.digest(elements)
 
 

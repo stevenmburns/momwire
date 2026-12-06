@@ -387,6 +387,8 @@ def config_key(engine: list[str], idle_timeout: float) -> str:
             *_mech.feature_identity(),
             *end_cap_identity(),
             *_mech.thread_identity(),
+            # The AVX-512 pin (momwire#1536): nothing where nothing is pinned.
+            *_mech.cpu_pin_identity(),
         ]
     )
 

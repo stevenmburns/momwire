@@ -370,6 +370,15 @@ static const char *const THREAD_ENVS[] = {
     "OMP_NUM_THREADS",
     "OPENBLAS_NUM_THREADS",
 };
+/* momwire#1536: the AVX-512 pin's variables, `momwire_serve_client
+ * .CPU_PIN_ENVS` -- identity as `cpu_pin_identity` spells it, verbatim and
+ * an empty value included.  This launcher pins nothing itself (the frozen
+ * engine pins in entry.py), so these are the user's own. */
+static const char *const CPU_PIN_ENVS[] = {
+    "NPY_DISABLE_CPU_FEATURES",
+    "NPY_ENABLE_CPU_FEATURES",
+    "OPENBLAS_CORETYPE",
+};
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
 /* The test-only probe: `<launcher> -key-elements` writes the elements the
@@ -1139,7 +1148,8 @@ static int cmp_str(const void *a, const void *b)
 }
 
 /* Python's `junction_rule_identity() + feature_identity() +
- * thread_identity()`, each element followed by NUL into `out`. */
+ * thread_identity() + cpu_pin_identity()`, each element followed by NUL into
+ * `out`. */
 static int env_elements(buf_t *out)
 {
     static const char nul = '\0';
@@ -1291,6 +1301,19 @@ static int env_elements(buf_t *out)
             buf_add(out, THREAD_ENVS[i], strlen(THREAD_ENVS[i])) != 0 ||
             buf_add(out, "=", 1) != 0 || buf_add(out, s, n) != 0 ||
             buf_add(out, &nul, 1) != 0) {
+            return -1;
+        }
+    }
+
+    for (i = 0; i < COUNT_OF(CPU_PIN_ENVS); i++) {
+        value = getenv(CPU_PIN_ENVS[i]);
+        if (value == NULL) {
+            continue;
+        }
+        if (buf_add(out, "cpu.", 4) != 0 ||
+            buf_add(out, CPU_PIN_ENVS[i], strlen(CPU_PIN_ENVS[i])) != 0 ||
+            buf_add(out, "=", 1) != 0 ||
+            buf_add(out, value, strlen(value) + 1) != 0) {
             return -1;
         }
     }

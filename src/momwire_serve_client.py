@@ -470,6 +470,16 @@ def feature_identity(environ=None) -> list[str]:
 THREAD_ENVS = ("MOMWIRE_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS")
 
 
+# The AVX-512 pin's variables (see "AVX-512 off" below): what
+# :func:`pin_cpu_env` sets, and what a user sets to opt out. Identity too
+# (:func:`cpu_pin_identity`, momwire#1536).
+NPY_DISABLE_ENV = "NPY_DISABLE_CPU_FEATURES"
+NPY_ENABLE_ENV = "NPY_ENABLE_CPU_FEATURES"
+OPENBLAS_CORETYPE_ENV = "OPENBLAS_CORETYPE"
+OPENBLAS_CORETYPE = "Haswell"
+CPU_PIN_ENVS = (NPY_DISABLE_ENV, NPY_ENABLE_ENV, OPENBLAS_CORETYPE_ENV)
+
+
 # OpenBLAS's Windows server cannot shrink its pool (momwire#2023). Lowering the
 # count only hands each parallel region fewer tasks, and every worker the pool
 # started waits on the one queue those tasks go to, so an LU spreads across all
@@ -513,6 +523,20 @@ def thread_identity(environ=None) -> list[str]:
     return [
         f"threads.{v}={env[v].strip()}" for v in THREAD_ENVS if env.get(v, "").strip()
     ]
+
+
+def cpu_pin_identity(environ=None) -> list[str]:
+    """``["cpu.<VAR>=<value>", ...]`` for each AVX-512 pin variable
+    (:data:`CPU_PIN_ENVS`) the environment holds, in that order, else
+    nothing -- so a key on a box where nothing is pinned is the key it was.
+
+    The pin state is identity (momwire#1536): a server inherits it from the
+    client that spawned it and keeps the kernels it loaded, so a warm server
+    started unpinned, or under a user's opt-out, must not answer a pinned
+    call. The value is kept verbatim, an empty one included: an empty
+    ``NPY_DISABLE_CPU_FEATURES`` is how a user asks for AVX-512 back."""
+    env = os.environ if environ is None else environ
+    return [f"cpu.{v}={env[v]}" for v in CPU_PIN_ENVS if v in env]
 
 
 def digest(parts: list[str]) -> str:
@@ -1583,10 +1607,6 @@ def obtain(path: str, server_command: list[str], log_path: str):
 # momwire has already chosen, and for them the code-level spellings (libm's
 # pow, float_power, ...) remain the guarantee.
 
-NPY_DISABLE_ENV = "NPY_DISABLE_CPU_FEATURES"
-NPY_ENABLE_ENV = "NPY_ENABLE_CPU_FEATURES"
-OPENBLAS_CORETYPE_ENV = "OPENBLAS_CORETYPE"
-OPENBLAS_CORETYPE = "Haswell"
 
 # numpy's AVX-512 dispatch targets, in the two vocabularies its releases have
 # used. A name the installed numpy does not dispatch earns an ImportWarning
@@ -1729,6 +1749,64 @@ def pin_cpu_env(environ=None) -> dict[str, str]:
     return added
 
 
+def module_run(orig_argv) -> str | None:
+    """The module a ``python [options] -m <module>`` command line runs, or
+    None for any other command line (a script, ``-c``, the REPL).
+
+    Read off ``sys.orig_argv`` the way CPython parses it: option letters may
+    be clustered (``-Im mod``, ``-mmod``), and ``-W`` / ``-X`` take a value,
+    attached or as the next argument."""
+    args = list(orig_argv[1:])
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--check-hash-based-pycs":
+            index += 2
+            continue
+        if not arg.startswith("-") or arg in ("-", "--"):
+            return None
+        if arg.startswith("--"):
+            index += 1
+            continue
+        for position in range(1, len(arg)):
+            letter = arg[position]
+            rest = arg[position + 1 :]
+            if letter == "c":
+                return None
+            if letter == "m":
+                if rest:
+                    return rest
+                return args[index + 1] if index + 1 < len(args) else None
+            if letter in "WX":
+                if not rest:
+                    index += 1
+                break
+        index += 1
+    return None
+
+
+def pin_module_run(orig_argv=None, modules=None) -> dict[str, str]:
+    """:func:`pin_cpu_env` for ``python -m momwire...`` (momwire#1536 item 1).
+
+    Run by the ``momwire`` package's first lines. ``python -m`` imports the
+    package before the module it names, so a pin inside that module comes
+    after NumPy is loaded; the package is the first momwire code to run. It
+    pins only when the module being run is momwire's own and NumPy is not
+    loaded yet: a library user's ``import momwire`` never pins (the rule
+    above), nor does another program's ``-m`` that imports momwire.
+    ``orig_argv`` and ``modules`` default to this process's."""
+    import sys
+
+    modules = sys.modules if modules is None else modules
+    if "numpy" in modules:
+        return {}
+    argv = getattr(sys, "orig_argv", []) if orig_argv is None else orig_argv
+    target = module_run(argv)
+    if target is None or target.split(".")[0] != "momwire":
+        return {}
+    return pin_cpu_env()
+
+
 def stock_main(argv=None) -> int:
     """The console-script entry of the plain ``momwire-nec2c*`` launchers
     (the ones that run the engine in their own process, with no thin client
@@ -1767,13 +1845,16 @@ __all__ = [
     "connect",
     "cpu_env",
     "cpu_has_avx512",
+    "cpu_pin_identity",
     "digest",
     "dist_version",
     "filename_basis",
+    "module_run",
     "momwire_version",
     "numpy_avx512_features",
     "obtain",
     "pin_cpu_env",
+    "pin_module_run",
     "publish_rendezvous",
     "read_rendezvous",
     "runtime_dir",
