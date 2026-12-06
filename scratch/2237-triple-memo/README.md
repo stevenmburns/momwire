@@ -732,6 +732,11 @@ part of `pair_reuse`; there is no separate switch.
   it is ignored, with "MOMWIRE_X_CROSS_TRIPLE_REUSE was removed in 0.102.0
   and is ignored; use MOMWIRE_X_PAIR_REUSE" (a FutureWarning in Python, one
   stderr line from an executable).
+  *Addendum 2026-12-06:* Steve chose "never released" over a deprecation
+  release, since no release had the switch. A table row whose release is ""
+  prints "MOMWIRE_X_CROSS_TRIPLE_REUSE was never released and is ignored;
+  use MOMWIRE_X_PAIR_REUSE" instead (`_features.removed_env_note`, and the
+  executables' second sentence).
 - **Served note and fill report.** A buried fill that keyed reports
   `pair_reuse` served with one family, `cross` (distinct exact triples
   asked, evaluated, reused), and the note reads

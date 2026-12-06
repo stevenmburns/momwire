@@ -452,16 +452,16 @@ const char *const FEATURE_ALIASES[][2] = {
 };
 
 // The variables folded into `pair_reuse`: its per-family spellings, removed in
-// 0.100.0 (momwire#2063 step 4), and bs2's keyed buried cross family, folded
-// in 0.102.0 (momwire#2237): {variable, the one that replaces it, the release
-// that removed it}. Never read as a feature; one set non-blank is named on
+// 0.100.0 (momwire#2063 step 4), and bs2's keyed buried cross family, whose
+// switch was folded before any release had it (momwire#2237): {variable, the
+// one that replaces it, the release that removed it or "" if none had it}. Never read as a feature; one set non-blank is named on
 // stderr before the deck is read (`removed_env_note`).
 // `_features.REMOVED_ENV` is the original; tests/test_features_registry.py
 // holds the two equal.
 const char *const REMOVED_ENV[][3] = {
     {"MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.100.0"},
     {"MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.100.0"},
-    {"MOMWIRE_X_CROSS_TRIPLE_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.102.0"},
+    {"MOMWIRE_X_CROSS_TRIPLE_REUSE", "MOMWIRE_X_PAIR_REUSE", ""},
 };
 
 struct ExeFeature {
@@ -561,11 +561,16 @@ bool is_removed_env(const std::string &var) {
 }
 
 // One stderr line for each removed variable that is set, the sentence of
-// `_features.REMOVED_ENV_NOTE`.
+// `_features.REMOVED_ENV_NOTE`, or of `NEVER_RELEASED_ENV_NOTE` for one no
+// release had.
 void removed_env_note() {
-    for (const auto &r : REMOVED_ENV)
-        if (env_set(r[0]))
+    for (const auto &r : REMOVED_ENV) {
+        if (!env_set(r[0])) continue;
+        if (r[2][0])
             std::fprintf(stderr, "%s was removed in %s and is ignored; use %s\n", r[0], r[2], r[1]);
+        else
+            std::fprintf(stderr, "%s was never released and is ignored; use %s\n", r[0], r[1]);
+    }
 }
 
 // The features the environment turns on, by registry name, in the

@@ -166,19 +166,31 @@ ENV_PREFIX = "MOMWIRE_X_"
 _ON = frozenset({"1", "true", "yes", "on"})
 
 # The variables folded into `pair_reuse`: variable -> (the one that replaces
-# it, the release that removed it). Its per-family spellings went in 0.100.0
-# (momwire#2063 step 4); bs2's keyed buried cross family, which had its own
-# opt-in switch on main and in no release, in 0.102.0 (momwire#2237, Steve
-# 2026-12-05: "Fold cross triple into pair reuse"). They are never read as a
-# feature: set non-blank they decide nothing, and are named once per process
-# (`_warn_removed_env`). standalone/momwire_razor2p.cpp copies this table
-# (REMOVED_ENV) and its sentence; tests/test_features_registry.py holds both.
+# it, the release that removed it, or "" for one that was never in a
+# release). Its per-family spellings went in 0.100.0 (momwire#2063 step 4).
+# bs2's keyed buried cross family had its own opt-in switch on main only, from
+# 2026-12-04 until the fold (momwire#2237, Steve 2026-12-05: "Fold cross
+# triple into pair reuse"; 12-06: say "never released" rather than deprecate
+# it for a release). They are never read as a feature: set non-blank they
+# decide nothing, and are named once per process (`_warn_removed_env`).
+# standalone/momwire_razor2p.cpp copies this table (REMOVED_ENV) and both
+# sentences; tests/test_features_registry.py holds them equal.
 REMOVED_ENV = {
     "MOMWIRE_X_OFFSET_REUSE": ("MOMWIRE_X_PAIR_REUSE", "0.100.0"),
     "MOMWIRE_X_RAZOR_PAIR_REUSE": ("MOMWIRE_X_PAIR_REUSE", "0.100.0"),
-    "MOMWIRE_X_CROSS_TRIPLE_REUSE": ("MOMWIRE_X_PAIR_REUSE", "0.102.0"),
+    "MOMWIRE_X_CROSS_TRIPLE_REUSE": ("MOMWIRE_X_PAIR_REUSE", ""),
 }
 REMOVED_ENV_NOTE = "{var} was removed in {since} and is ignored; use {new}"
+NEVER_RELEASED_ENV_NOTE = "{var} was never released and is ignored; use {new}"
+
+
+def removed_env_note(var: str) -> str:
+    """The one sentence naming removed variable `var` (:data:`REMOVED_ENV`)."""
+    new, since = REMOVED_ENV[var]
+    note = REMOVED_ENV_NOTE if since else NEVER_RELEASED_ENV_NOTE
+    return note.format(var=var, new=new, since=since)
+
+
 _removed_env_warned = False
 
 # The executables' refusal, word for word (`feature_refusal` in
@@ -1502,13 +1514,9 @@ def _warn_removed_env() -> None:
     if _removed_env_warned:
         return
     _removed_env_warned = True
-    for var, (new, since) in REMOVED_ENV.items():
+    for var in REMOVED_ENV:
         if _set(var) is not None:
-            warnings.warn(
-                REMOVED_ENV_NOTE.format(var=var, new=new, since=since),
-                FutureWarning,
-                stacklevel=4,
-            )
+            warnings.warn(removed_env_note(var), FutureWarning, stacklevel=4)
 
 
 def _env_value(feature: Feature) -> bool | None:
