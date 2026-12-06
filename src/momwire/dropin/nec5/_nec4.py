@@ -461,8 +461,10 @@ def _served_shape(text: str, deck, echo_at, further) -> list[tuple[int, object]]
 # bs2 and bs1 print the same residue), and hmatrix and arrayblock (Steve,
 # 12-06: measured on the duplicate decks, a parasite listed twice prints
 # 43.95 ohm on both where the deck without its copy prints
-# 65.22). The C++ run half serves sinusoidal and bs2 only; the other bases
-# build in Python and refuse here. The #1042
+# 65.22), and sg (Steve, 12-06: "sg should do what bs2 does"; 61.2 against
+# 65.1 ohm on the parasite deck, 780.7 against 793.4 on the tee arm). The C++
+# run half serves sinusoidal and bs2 only; the other bases build in Python
+# and refuse here, and the C++ seam, which also reads sg, refuses it too. The #1042
 # merge does not reach this route whole: the nec4 dialect's mesh cuts a wire
 # into pieces, so a copy merges piece by piece, and the pieces at its ends,
 # joined differently from their twins', stay in place; Z is singular and the
@@ -470,7 +472,9 @@ def _served_shape(text: str, deck, echo_at, further) -> list[tuple[int, object]]
 # at its geometry check (black box, 11-22: the 12 duplicate decks of
 # tests/test_nec4_run_core.py's CASES, and dup_reversed_rp_ne_pq). The C++
 # run half asks the same question (`nec4::duplicate_wire_refusal`).
-_REFUSES_DUPLICATES = frozenset({"sinusoidal", "bs2", "bs1", "hmatrix", "arrayblock"})
+_REFUSES_DUPLICATES = frozenset(
+    {"sinusoidal", "bs2", "bs1", "hmatrix", "arrayblock", "sg"}
+)
 
 
 def _tag_list(tags: list[int]) -> str:
