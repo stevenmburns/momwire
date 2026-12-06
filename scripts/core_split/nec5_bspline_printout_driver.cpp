@@ -4,8 +4,21 @@
 // also supplies `scipy_cblas_dsyrk64_` (the assembler's `tangents @
 // tangents.T`). `scripts/core_split/printout_compare.py --basis bs2`
 // requires every printed byte to be `_shell.render(text, basis="bs2")`'s.
+//
+// A deck's `CM momwire: <name>` cards (momwire#2237: the first fixture deck
+// to carry one is tests/fixtures/bs2_buried_cross_reuse_2237) are answered
+// as the nec5-bs2 executable answers them (`DeckPragmas` in
+// standalone/momwire_razor2p.cpp), with the same reader (`_deck_pragmas.h`):
+// `pair_reuse` is requested for that deck alone and named on line 2, its
+// served note recorded; any other name is one this executable does not
+// carry, so it is ignored and named in line 2's "(pragma ignored: ...)". The
+// driver reads no MOMWIRE_X_ variable, so no variable overrides a card here
+// (the gate that runs it sets none).
 #include "_nec5_bspline_printout_core.h"
 #include "_somm_below_fill_core.h"
+#include "_deck_pragmas.h"
+#include "_near_interface_eval.h"
+#include "_served_note.h"
 
 #include <dlfcn.h>
 
@@ -124,8 +137,30 @@ int main(int argc, char **argv) {
         std::ifstream f(argv[i], std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         std::vector<mw::nec5::RunArrays> arrays;
-        const mw::nec5::PrintoutResult r =
-            mw::nec5::bspline_printout(text, basis, stamp, lp, sym, np, dump ? &arrays : nullptr);
+        // the deck's pragma cards, for this deck alone (`DeckPragmas`)
+        bool reuse = false;
+        std::string ignored;
+        for (const std::string &name : mw::pragmas::deck_pragmas(text)) {
+            if (name == "pair_reuse")
+                reuse = true;
+            else
+                ignored += (ignored.empty() ? "" : ", ") + name;
+        }
+        if (reuse) ni_eval::request_feature("pair_reuse", true);
+        mw::nec5::EngineStamp deck_stamp = stamp;
+        // `_printout.engine_stamp`: the overlay marker, then the features
+        const std::string features = ni_eval::requested_stamp();
+        if (!features.empty())
+            deck_stamp.marker = deck_stamp.marker.empty() ? features : deck_stamp.marker + " " + features;
+        if (!ignored.empty()) deck_stamp.pragma_note = "(pragma ignored: " + ignored + ")";
+        mw::nec5::PrintoutResult r;
+        {
+            // the served notes under line 2, recorded as the executable's
+            // answer records them (`_served_note.h`)
+            const mw::served::Armed armed;
+            r = mw::nec5::bspline_printout(text, basis, deck_stamp, lp, sym, np, dump ? &arrays : nullptr);
+        }
+        if (reuse) ni_eval::reset_requested();
         const bool printed = r.route == mw::nec5::PrintoutResult::printed;
         std::printf("== %s\nroute %s\nseam %s\nraised %s\nreason %s\n", argv[i],
                     printed ? "printed" : "declined", seam[r.seam], r.raised_kind.c_str(),
