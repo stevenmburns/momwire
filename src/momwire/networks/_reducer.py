@@ -46,11 +46,14 @@ from .._constants import C_LIGHT
 from ._reduce import (
     Z_REF_DEFAULT,
     MNASystem,
+    SingularNetworkError,
     _Group2Element,
     _series_group2,
     _stamp_abcd,
     frequency_mhz,
+    is_singular_network_error,
     magnetizing_impedance,
+    s_to_abcd,
     tl_abcd,
 )
 from ._spec import (
@@ -373,6 +376,32 @@ class NetworkReducer:
             return None
         return active[0][0]
 
+    @staticmethod
+    def _touchstone_abcd_leg(br, f_hz, a, b, y_exc, elements, couplings):
+        """Stamp a `TouchstoneTwoPort` whose ``y_at`` raised, through its
+        chain matrix (momwire#585); return the power-probe leg.
+
+        Taken only when ``y_at`` raised a `SingularNetworkError` (by name: see
+        `is_singular_network_error`) AND the data can say what it measured —
+        ``s_at(f_hz)`` and a real reference ``z0``, which a Touchstone reader
+        has. Anything else re-raises ``y_exc`` untouched, so a data source
+        without S, an out-of-range frequency or a malformed file fails exactly
+        as it did before. An ``S21 = 0`` network has no chain matrix either;
+        that refusal chains the original one.
+        """
+        s_at = getattr(br.data, "s_at", None)
+        z0 = getattr(br.data, "z0", None)
+        if not (is_singular_network_error(y_exc) and callable(s_at) and z0 is not None):
+            raise y_exc
+        try:
+            abcd = s_to_abcd(s_at(f_hz), float(z0))
+        except SingularNetworkError as exc:
+            raise SingularNetworkError(
+                f"Touchstone {br.a!r}→{br.b!r} at {f_hz / 1e6:.6g} MHz has neither "
+                f"an admittance matrix ({y_exc}) nor a chain matrix ({exc})"
+            ) from y_exc
+        return _stamp_abcd(elements, couplings, [(a, 1.0 + 0j)], [(b, 1.0 + 0j)], abcd)
+
     def apply_branches(self, Y_real, wavelength, *, z_ref=0j):
         """Stamp the antenna Y and every network branch into one MNA system.
 
@@ -566,15 +595,33 @@ class NetworkReducer:
                 # (issue #593): [S](f)→[Y](f) interpolated from the file, stamped
                 # like TL's 2×2 — a characterized balun / coax / filter black box.
                 a, b = self.port_to_idx[br.a], self.port_to_idx[br.b]
-                yb = br.data.y_at(f_hz)
-                _stamp_block(G, [a, b], yb)
-                probes.append(
-                    probe(
-                        lab(f"Touchstone {_short(br.a)}→{_short(br.b)}"),
-                        "group1",
-                        ([a, b], yb),
+                try:
+                    yb = br.data.y_at(f_hz)
+                except ValueError as exc:
+                    # Y has a pole here (a half-wave coax .s2p: I + S = 0).
+                    # The chain matrix is finite wherever S21 ≠ 0, so stamp
+                    # that instead (momwire#585), exactly as TL does since
+                    # #746. ONLY on this path: wherever Y exists it stays the
+                    # stamp, so no deck that solved before moves a bit.
+                    leg = self._touchstone_abcd_leg(
+                        br, f_hz, a, b, exc, elements, couplings
                     )
-                )
+                    probes.append(
+                        probe(
+                            lab(f"Touchstone {_short(br.a)}→{_short(br.b)}"),
+                            "group2abcd",
+                            (leg,),
+                        )
+                    )
+                else:
+                    _stamp_block(G, [a, b], yb)
+                    probes.append(
+                        probe(
+                            lab(f"Touchstone {_short(br.a)}→{_short(br.b)}"),
+                            "group1",
+                            ([a, b], yb),
+                        )
+                    )
             elif isinstance(br, TwoPort):
                 a, b = self.port_to_idx[br.a], self.port_to_idx[br.b]
                 probes.append(

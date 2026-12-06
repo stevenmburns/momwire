@@ -758,7 +758,16 @@ class TouchstoneTwoPort:
 
     ``data`` is any 2-port `AdmittanceData` — in practice a
     :class:`~antennaknobs.touchstone.Touchstone` (see ``read_touchstone``).
-    Works on both engines (post-MoM reducer math)."""
+    Works on both engines (post-MoM reducer math).
+
+    Where ``[Y]`` does not exist (momwire#585) — a half-wave coax, whose
+    ``I + S`` is singular, makes ``y_at`` raise `SingularNetworkError` — the
+    branch is stamped through its chain matrix instead, converted from the
+    file's ``[S]`` (`s_to_abcd`; finite wherever ``S21 ≠ 0``), the way `TL`
+    has been since #746. That needs ``data`` to offer ``s_at(f_hz)`` and its
+    real reference ``z0`` beside ``y_at``, as a Touchstone reader does; a
+    source without them refuses as before. Wherever ``y_at`` answers, ``[Y]``
+    stays the stamp, so no solve that worked before changes."""
 
     a: str
     b: str

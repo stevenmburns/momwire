@@ -273,6 +273,56 @@ def tl_admittance_2x2(
     return scale * np.array([[ch, off], [off, ch]], dtype=np.complex128)
 
 
+def s_to_abcd(s, z0):
+    """Chain matrix ``(A, B, C, D)`` of a 2-port from its ``[S]`` (momwire#585).
+
+    ``z0`` is the real reference impedance both ports share (a Touchstone
+    file's ``R <z0>``). The conventions are `_stamp_abcd`'s: the port-2
+    current flows OUT of port 2, so ``v1 = A·v2 + B·i2`` and
+    ``i1 = C·v2 + D·i2``. With ``S21`` as the one denominator::
+
+        A = ((1 + S11)(1 − S22) + S12·S21) / (2·S21)
+        B = z0·((1 + S11)(1 + S22) − S12·S21) / (2·S21)
+        C = ((1 − S11)(1 − S22) − S12·S21) / (2·S21·z0)
+        D = ((1 − S11)(1 + S22) + S12·S21) / (2·S21)
+
+    S is bounded for a passive network, so this is finite wherever ``S21`` is
+    not 0 — including a half-wave line's ``I + S = 0``, where the admittance
+    has a pole (matched lossless: ``[[−1, 0], [0, −1]]``). ``|S21|`` below
+    `RCOND_SINGULAR` is a network that transmits nothing: no chain matrix
+    exists, and this raises `SingularNetworkError` rather than dividing.
+    """
+    s = np.asarray(s, dtype=np.complex128)
+    s11, s12, s21, s22 = s[0, 0], s[0, 1], s[1, 0], s[1, 1]
+    if not abs(s21) >= RCOND_SINGULAR:
+        raise SingularNetworkError(
+            f"S21 = {complex(s21):.3g} — a 2-port that transmits nothing has no "
+            "chain matrix"
+        )
+    den = 2.0 * s21
+    a = ((1.0 + s11) * (1.0 - s22) + s12 * s21) / den
+    b = z0 * ((1.0 + s11) * (1.0 + s22) - s12 * s21) / den
+    c = ((1.0 - s11) * (1.0 - s22) - s12 * s21) / (den * z0)
+    d = ((1.0 - s11) * (1.0 + s22) + s12 * s21) / den
+    return complex(a), complex(b), complex(c), complex(d)
+
+
+def is_singular_network_error(exc) -> bool:
+    """Whether ``exc`` is a `SingularNetworkError` — this package's, or a
+    consumer's own class of that name (momwire#585).
+
+    The `AdmittanceData` protocol is implemented outside this package (the
+    Touchstone reader lives in antennaknobs, which carries its own copy of the
+    network core and so its own `SingularNetworkError`), so an ``isinstance``
+    against this module's class alone would miss exactly the reader the ABCD
+    route exists for. The NAME is the contract: "this parameter set has a
+    pole here", as distinct from an out-of-range frequency or a bad file.
+    """
+    return isinstance(exc, SingularNetworkError) or any(
+        cls.__name__ == "SingularNetworkError" for cls in type(exc).__mro__
+    )
+
+
 # The pair incidence: a differential-mode current I into terminal 1 and −I out
 # of terminal 2, driven by the pair voltage v1 − v2. Tensoring the 2×2 TL
 # admittance with this rank-1 block expands each differential port to its two

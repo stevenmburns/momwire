@@ -43,6 +43,7 @@ from ._reduce import (
     balanced_admittance_4x4,
     magnetizing_impedance,
     poison_singular_sample,
+    s_to_abcd,
     tl_abcd,
     tl_admittance_2x2,
 )
@@ -89,6 +90,7 @@ __all__ = [
     "balanced_admittance_4x4",
     "magnetizing_impedance",
     "poison_singular_sample",
+    "s_to_abcd",
     "tl_abcd",
     "tl_admittance_2x2",
     "NetworkReducer",
