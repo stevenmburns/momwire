@@ -95,6 +95,59 @@ def _answers(address) -> bool:
         probe.close()
 
 
+def _stamp(path: str):
+    """What tells one rendezvous file from its replacement: ``os.replace``
+    puts a new file (a new inode, a new mtime) at the name."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    return info.st_ino, info.st_mtime_ns, info.st_size
+
+
+def sweep_rendezvous(directory: str, own: str | None = None) -> list[str]:
+    """Remove the rendezvous files in ``directory`` that no server answers.
+
+    momwire#1447: a server killed rather than idled out never unlinks its
+    ``.port`` file, so the runtime directory collects them, and a client that
+    later asks for that key pays a refused connect first -- 1-2 s on Windows,
+    where loopback retries a refused SYN -- and a stale port that some other
+    process has since bound is a connect to a service that is not ours. The
+    clients already remove the file of the key they want, under its lock;
+    this sweeps every OTHER key's, once per server start.
+
+    A file is removed only when it names a loopback port nothing accepts at
+    AND it is still the very file that was probed (:func:`_stamp`): a server
+    publishing over it in the meantime replaced it, and the replacement is
+    left alone. Files that do not parse, the server's own, and every other
+    suffix are never touched. A live peer sees the probe as one empty
+    connection, as it does the bind-time probe of its own key.
+    """
+    removed: list[str] = []
+    suffix = _mech.address_suffix(_mech.TCP)
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return removed
+    mine = os.path.abspath(own) if own else None
+    for name in names:
+        path = os.path.join(directory, name)
+        if not name.endswith(suffix) or os.path.abspath(path) == mine:
+            continue
+        before = _stamp(path)
+        published = _mech.read_rendezvous(path)
+        if before is None or published is None or _answers(published):
+            continue
+        if _stamp(path) != before:
+            continue
+        try:
+            os.unlink(path)
+        except OSError:
+            continue
+        removed.append(path)
+    return removed
+
+
 def take_value(argv: list[str], flag: str, default: str | None = None):
     """Pull ``--flag VALUE`` (or ``--flag=VALUE``) out of ``argv``."""
     rest: list[str] = []
@@ -252,6 +305,9 @@ class Server:
             return 0
         self.note(f"listening pid={os.getpid()} socket={self.path}")
         self.listening.set()
+        # Other keys' dead rendezvous files (momwire#1447), off the accept
+        # path: on Windows each refused probe takes a second or two.
+        threading.Thread(target=self._sweep, daemon=True).start()
         # Only the main thread may install handlers; embedded servers (the
         # in-process tests) rely on stop() instead, and a real daemon process
         # always runs this on its main thread.
@@ -291,6 +347,18 @@ class Server:
             listener.close()
         self.note(f"stopped after {self.served} connection(s)")
         return 0
+
+    def _sweep(self) -> None:
+        try:
+            removed = sweep_rendezvous(
+                os.path.dirname(os.path.abspath(self.path)), self.path
+            )
+        except Exception as exc:  # noqa: BLE001 - housekeeping must never cost the server
+            self.note(f"rendezvous sweep failed: {exc!r}")
+            return
+        if removed:
+            names = ", ".join(os.path.basename(p) for p in removed)
+            self.note(f"removed {len(removed)} stale rendezvous file(s): {names}")
 
     def _idle_expired(self) -> bool:
         with self.state:
