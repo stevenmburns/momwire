@@ -36,10 +36,15 @@ from test_sin_reduce_tiles_1290 import _free_array_deck
 from momwire import sinusoidal as sn
 from momwire.sinusoidal import SinusoidalSolver
 
-pytestmark = pytest.mark.skipif(
-    not (sn._HAVE_FILL_ROWS_FAR and sn._HAVE_PHI_REDUCE_ACCEL),
-    reason="the accelerator does not carry sinusoidal_fill_rows' far_r",
-)
+# `nec2_far_approx` is an experimental feature (`momwire._features`, reach 1,
+# native): outside its reach it refuses, so these tests run at level 1 only.
+pytestmark = [
+    pytest.mark.reach(1),
+    pytest.mark.skipif(
+        not (sn._HAVE_FILL_ROWS_FAR and sn._HAVE_PHI_REDUCE_ACCEL),
+        reason="the accelerator does not carry sinusoidal_fill_rows' far_r",
+    ),
+]
 
 EXACT = sys.platform != "win32"
 
