@@ -14,9 +14,11 @@ slot refuses it, before the build, in the deck's own GW tags: any count of
 copies, either direction. A GM that moves without copying is no duplicate
 and prints. The Python slot and the C++ run half say the same sentence.
 
-The slot's other bases are not widened here: pulse refuses the copy in
-its own words, and arrayblock / hmatrix are pinned as printing, so a
-widening is a deliberate edit.
+The slot's other bases: pulse refuses the copy in its own words; hmatrix and
+arrayblock were pinned as printing and are refused since 12-06 (Steve),
+because measured on the duplicate decks they print the same residue as bs2.
+sg is not widened: its residue is smaller (61.2 against 65.1 ohm on the
+parasite deck) and the call is Steve's.
 """
 
 from __future__ import annotations
@@ -97,7 +99,15 @@ def _render(text: str, basis: str) -> str:
 
 # the bases the slot refuses a duplicate on (`_nec4._REFUSES_DUPLICATES`),
 # each by its canonical name and, for bs2 and bs1, its long spelling
-REFUSING = ["sinusoidal", "bs2", "bspline", "bs1", "bspline-d1"]
+REFUSING = [
+    "sinusoidal",
+    "bs2",
+    "bspline",
+    "bs1",
+    "bspline-d1",
+    "hmatrix",
+    "arrayblock",
+]
 
 
 @pytest.mark.parametrize("basis", REFUSING)
@@ -113,14 +123,6 @@ def test_the_nec42_slot_refuses_a_wire_listed_twice(name, basis):
 def test_a_gm_that_copies_nothing_still_prints(basis):
     out = _render(BY_GM, basis)
     assert "NEC ERROR" not in out, out[-700:]
-    assert "ANTENNA INPUT PARAMETERS" in out
-
-
-@pytest.mark.parametrize("basis", ["arrayblock", "hmatrix"])
-def test_the_other_bases_are_not_widened(basis):
-    # Steve's 11-22 scope: sinusoidal, bs2 and bs1
-    out = _render(DUPLICATES["reversed"][0], basis)
-    assert "momwire#2107" not in out
     assert "ANTENNA INPUT PARAMETERS" in out
 
 
