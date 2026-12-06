@@ -3823,7 +3823,8 @@ PrintoutResult printout(const std::string &text, const std::string &basis,
                         // crossing serve's scope (NotImplementedError) or as
                         // a buried plan's grazing floor (`_refuse_if_grazing`)
                         if (raise.kind != "NotImplementedError" &&
-                            !(raise.kind == "ValueError" && names_a_grazing_floor(raise.message)))
+                            !(raise.kind == "ValueError" && (names_an_end_in_the_plane(raise.message) ||
+                                                             names_a_grazing_floor(raise.message))))
                             throw;
                         printed += render_refusal(&echo, raise.message, basis, stamp);
                         stopped = true;

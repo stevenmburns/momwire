@@ -2,6 +2,7 @@
 // numpy's operation as `bspline.py` spells it, one IEEE operation at a time.
 #include "_bspline_front_core.h"
 #include "_nec5_seam_core.h"
+#include "_crossing_refusal_text.h"
 #include "_soil_ends_inline.h"
 
 #if defined(_MSC_VER)
@@ -380,7 +381,25 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
                 if (pl[3 * i + 2] >= gz - t) ok = false;
             if (ts && !exempt.count({static_cast<int64_t>(w), true})) ok = false;
             if (te && !exempt.count({static_cast<int64_t>(w), false})) ok = false;
-            if (!ok) throw FrontNotPorted("buried-refusal-crossing");  // `crossing_refusal`
+            if (!ok) {
+                // `crossing_refusal(..., ends_in_plane=True)` (momwire#2057): a
+                // wire that only ENDS in the plane is refused in Python's own
+                // sentence (`_refuse_if_ends_in_plane`); a polyline that
+                // really crosses still declines
+                if (!(zmax[w] > gz + t) && (ts || te)) {
+                    const auto g = [](double x) {  // Python's `f"{x:.6g}"` / `:g`
+                        char buf[64];
+                        std::snprintf(buf, sizeof buf, "%.6g", x);
+                        return std::string(buf);
+                    };
+                    throw FrontNotPorted("wire " + std::to_string(w) +
+                                             " ends in the ground plane with no crossing junction there "
+                                             "(polyline z runs " + g(zmin[w]) + " to " + g(zmax[w]) +
+                                             " to ground_z = " + g(gz) + "): " + mw::kCrossingRefusalText,
+                                         true);
+                }
+                throw FrontNotPorted("buried-refusal-crossing");  // `crossing_refusal`
+            }
         }
         if (!lower_medium) throw FrontNotPorted("buried-refusal-medium");  // `buried_no_medium_refusal`
         below[w] = 1;

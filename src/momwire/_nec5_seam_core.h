@@ -341,5 +341,10 @@ std::string internal_error_reason(const std::string &error_kind, const std::stri
 // buried plan's grazing-floor refusal, which `_serve._prepare` refuses by name.
 bool names_a_grazing_floor(const std::string &message);
 
+// `_medium_spec.is_ends_in_plane_refusal` (momwire#2057): whether a
+// ValueError's message is the solver's ends-in-the-plane sentence, which
+// `_serve._prepare` refuses by name.
+bool names_an_end_in_the_plane(const std::string &message);
+
 }  // namespace nec5
 }  // namespace mw

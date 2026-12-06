@@ -12,6 +12,7 @@
 //   np.round(x, 9)                  -> rint(x * 1e9) / 1e9.
 #include "_razor_front_core.h"
 #include "_fma_inline.h"
+#include "_crossing_refusal_text.h"
 
 #include "_razor_buried_core.h"
 #include "_somm_below_grid_core.h"
@@ -466,23 +467,7 @@ namespace {
 
 // `_medium_spec` / `_below_interface` / razor's buried sentences, word for
 // word (momwire#1512 B1).
-const char *const CROSSING_REFUSAL_TEXT =
-    "momwire serves "
-    "wires wholly at or above the interface, wires strictly below it, and "
-    "current CROSSING it only through a crossing junction (momwire#524 "
-    "phase 2): split the wire AT the interface into a below wire whose end "
-    "stands in the plane and an above wire starting there, and declare the "
-    "junction between them - that deck is served, with continuity of "
-    "current and the interface slope condition emerging from the fill "
-    "itself. A single polyline with points on both sides is not split for "
-    "you here, because feeds, loads, junctions and per-wire results are "
-    "keyed on its wire index and a split would renumber them; the deck seams "
-    "split a card wire at the plane themselves and keep its addresses (the "
-    "NEC-2 portal since momwire#667, the EZNEC seam since momwire#1281). "
-    "Alternatively leave the "
-    "buried part DETACHED (a buried radial screen under a base-fed "
-    "vertical is served that way, momwire#553), or raise the whole wire "
-    "clear of the interface";
+const char *const CROSSING_REFUSAL_TEXT = mw::kCrossingRefusalText;
 const char *const BURIED_PEC_REFUSAL_TEXT =
     "over a PERFECTLY CONDUCTING ground, which has no lower medium "
     "to put it in: the field inside a perfect conductor is identically zero, "
