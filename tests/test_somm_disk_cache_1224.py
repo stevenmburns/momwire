@@ -481,3 +481,28 @@ def test_g3_the_session_store_is_off_and_private():
     assert not dc.enabled()
     d = Path(os.environ[dc.ENV_DIR])
     assert d.name.startswith("momwire-somm-cache-")
+
+
+_TAG_PROBE = textwrap.dedent(
+    """
+    import numpy as np
+    from momwire import _somm_disk_cache as dc, _sommerfeld as s
+    before = dc.state_tag()
+    s._bessel_j0_j1x(np.array([0.5, 2.0]))
+    print(before == dc.state_tag())
+    """
+)
+
+
+def test_the_state_tag_does_not_move_when_scipy_special_binds():
+    """momwire#1494: `_bessel_j0_j1x` binds scipy.special.jv on first use. A
+    module constant that holds it would change the key between a fresh process
+    and one that has solved (the racing-writers test saw exactly that)."""
+    done = subprocess.run(
+        [sys.executable, "-c", _TAG_PROBE],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == "True"
