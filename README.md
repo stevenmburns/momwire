@@ -170,7 +170,10 @@ Solvers — see [Solvers](#solvers) above for what distinguishes them:
 
 Results and control:
 
-- `PortSolution` — a solved port network's currents, voltages and Z.
+- `PortSolution` — a solved port network's currents, voltages and Z. A
+  sweep streams one per frequency through every solver's
+  `iter_port_solutions_swept(k_array)`, the generator
+  `compute_y_matrix_swept` reads (momwire#1882).
 - `PortSites` — the configured ports plus point ports that move along one
   wire against one factorisation, with ∂Y/∂x (`BSplineSolver.port_sites`,
   momwire#1915).
@@ -213,6 +216,12 @@ answer them differently:
 - `wire_to_element` — the geometry conversion the array-block path uses.
 - `SURFACE_HEIGHT_CLASS` — the low-stand-off class's measured conditioning,
   including the validity floor a consumer refuses against.
+- `eps_tilde` — a soil's complex relative permittivity at ω.
+- `k_medium`, `lambda_medium` — the wavenumber and wavelength in a medium, on
+  the branch of √ε̃ the buried fill takes (a far field that re-derives them
+  can land on the other branch).
+- `PAIR_REUSE_MIN_PAIRS_PER_MEMBER` — the copied pairs per hint member, per
+  fill thread, below which bspline declines a `pair_reuse` hint unread.
 
 Capability axes:
 
@@ -222,6 +231,16 @@ Capability axes:
   exists to prevent.
 - `AXIS_VALUES` — the declared vocabulary.
 - `DERIVED_AXES` — which axes are computed rather than declared.
+- `COUPLINGS` — the option couplings: each refusal's own prose and the
+  class that raises it (momwire#885).
+
+Opt-in features (momwire#1869):
+
+- `FEATURES` — the registry: each feature's name, reach, default and drift.
+- `feature_certified` — is a feature certified where this process runs
+  (`_features.certified`).
+- `deck_pragmas` — the feature names a deck's `CM momwire: <name>` cards ask
+  for.
 
 ## Install
 
