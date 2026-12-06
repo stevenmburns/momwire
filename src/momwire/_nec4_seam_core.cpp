@@ -312,8 +312,9 @@ std::string tag_list(const std::vector<Int> &tags) {
 
 // `_nec4.duplicate_wire_refusal(deck.structure)`: the sentence, or "" when
 // no two rows coincide. The search is `_wire_spec.find_duplicated_wires`'
-// over each row's two ends.
-std::string duplicate_wire_refusal(const Geometry &g) {
+// over each row's two ends. `portal`: the NEC-2 portal's sentence
+// (momwire#2115), `_nec4.duplicate_wire_refusal(..., portal=True)`.
+std::string duplicate_wire_refusal(const Geometry &g, bool portal = false) {
     const std::vector<GeometryWire> &wires = g.wires;
     if (wires.empty()) return "";
     double scale = 1.0;
@@ -367,6 +368,14 @@ std::string duplicate_wire_refusal(const Geometry &g) {
     std::string named;
     for (std::size_t k = 0; k < sets.size() && k < 6; k++) named += (k ? "; " : "") + tag_list(sets[k].second);
     if (sets.size() > 6) named += "; and " + std::to_string(sets.size() - 6) + " more sets";
+    if (portal)
+        return "the deck lists a wire more than once: the GW wires of " + named +
+               " coincide, end for end in either direction, so each set is one conductor written more than once "
+               "and the current has no unique split between the copies. This engine's NEC-2 portal meshes each "
+               "wire in pieces on this basis and cannot merge the copies whole, so it would print rounding "
+               "residue for the pieces left over: delete the " +
+               std::string(copies.size() == 1 ? "copy" : "copies") + " (" + tag_list(copies) +
+               ") and run the deck again - momwire#2115";
     return "the deck lists a wire more than once: the GW wires of " + named +
            " coincide, end for end in either direction, so each set is one conductor written more than once "
            "and the current has no unique split between the copies. This engine's NEC-4.2 slot does not "
@@ -655,6 +664,8 @@ void dump_structure_seam(Out &o, const std::string &p, const StructureSeam &s) {
 }
 
 }  // namespace
+
+std::string portal_duplicate_wire_refusal(const Geometry &g) { return duplicate_wire_refusal(g, true); }
 
 Seam seam(const std::string &text, const std::string &basis, bool refuse_duplicates) {
     if (basis != "sinusoidal" && basis != "bs2" && basis != "sg")

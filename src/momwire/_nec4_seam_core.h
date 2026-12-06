@@ -118,6 +118,10 @@ Seam seam(const std::string &latin1_text, const std::string &basis, bool refuse_
 // through it (momwire#2065).
 PortalDeck parse_portal_deck(const std::string &latin1_text, Dialect dialect);
 
+// `_nec4.duplicate_wire_refusal(structure, portal=True)`: the NEC-2 portal's
+// refusal of a wire listed twice (momwire#2115), or "" when no two rows coincide.
+std::string portal_duplicate_wire_refusal(const Geometry &g);
+
 // The comparison format (`scripts/core_split/nec4_seam_compare.py`).
 std::string dump_seam(const std::string &latin1_text, const std::string &basis);
 
