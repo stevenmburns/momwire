@@ -5,6 +5,7 @@
 #include "_bspline_crossing_core.h"
 
 #include "_bspline_core.h"
+#include "_mw_nd_recycle.h"  // nd::WrittenWhole (momwire#2256)
 #include "_exact_kernel_coaxial_core.h"
 #include "_razor_exact_core.h"
 #include "_somm_grid_core.h"
@@ -1372,8 +1373,29 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
         }
         const std::vector<size_t> rows = range(w0, w1);
         std::vector<double> a_sub(a_row.begin() + w0, a_row.begin() + w1);
-        const Block J_chunk = offedge(all.take(rows), all, a_sub, fp.k, d, fp.n_qp_pair,
-                                      ek_cut(ek, &rows, nullptr), fp.ladder);
+        // momwire#2256 item 4: the chunk's host arrays are written whole
+        // before they are read, so the standalone executable's recycling host
+        // (`_mw_nd_recycle.h`) hands them a reused block unzeroed. Path by
+        // path, in `offedge`:
+        //   * no split: the block is the kernel's output, and
+        //     `seg_seg_full_moments_bspline_kernel_impl` (every entry this
+        //     calls: plain, tiered, EK, EK tiered) assigns all (d+1)^2 moments
+        //     of every pair (i, j) exactly once: `pair_walk`, or a lane group
+        //     (`lane_group` / `lane_group_mixed`) whose LN lanes are pairs the
+        //     first pass's column groups (ceil(N_j / LN) of them, every column)
+        //     and the waiting lists hand out once each;
+        //   * a split (phase, radius runs, source-radius runs): `split_dst`'s
+        //     block, unfilled already on every host, which the leaves cover
+        //     exactly once (`Dst`, momwire#2260), each leaf a kernel output
+        //     as above, scattered whole by `place`.
+        // Nothing else in the call takes a host array. The plan path below
+        // stays outside the scope: its arrays are zeroed on reuse.
+        Block J_chunk;
+        {
+            const nd::WrittenWhole whole;
+            J_chunk = offedge(all.take(rows), all, a_sub, fp.k, d, fp.n_qp_pair, ek_cut(ek, &rows, nullptr),
+                              fp.ladder);
+        }
         accumulate(J_chunk, w0, w1, 0, N, touching(w0, w1), all_n);
     }
     if (plan != nullptr) {
