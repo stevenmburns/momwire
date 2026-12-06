@@ -177,6 +177,11 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
 }
 
 Solved BSplinePrintoutEngine::solve(const Prepared &p, const NumpyLinalg &np) {
+    // A binding's host stays in charge of its arrays (numpy's, which Python
+    // sees and drops); with none, the recycling host serves this solve.
+    if (nd::installed_host() != nullptr)
+        return bspline_solve_front(front_of(p), lapack_, sym_, np, nullptr, nullptr, p.sweep_shared);
+    const nd::HostScope scope(recycle_);
     return bspline_solve_front(front_of(p), lapack_, sym_, np, nullptr, nullptr, p.sweep_shared);
 }
 
