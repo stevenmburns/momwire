@@ -21,7 +21,7 @@
 // next frequency's smaller arrays) instead of being unmapped. That is a
 // peak argument, not a proof: a later phase that held more than the fill,
 // beside it, would see the peak rise. The peak RSS is gated (momwire#2256
-// item 4's study note: within 1.3 % on the audit decks).
+// item 4's study note: at most +1.6 % on its timing decks).
 //
 // What it hands out. A reused block is ZEROED before it is returned
 // (unless the caller has opened a `WrittenWhole` scope, below). A
