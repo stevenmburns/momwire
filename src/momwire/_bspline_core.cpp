@@ -3108,10 +3108,27 @@ assemble_Z_bspline_kernel(
 // (`assemble_Z_bspline_windowed_tiles`, momwire#2166) calls this per tile
 // from its own parallel region, and an `if(false)` region stays one thread
 // whatever the process's nesting levels.
+//
+// The tiles are handed out one at a time (momwire#2256). Their costs differ:
+// a column group that straddles a wire's end stages its lanes' J, a row
+// whose support leaves the window skips its (a, b), and a window's tile
+// count is rarely a multiple of the threads (a 52-row window of a 1,441-
+// segment Yagi is 1 x 91 tiles). Equal static chunks left the threads
+// waiting at the region's end for 15 % of its thread time on a quiet
+// Haswell at 4 threads (single wire per element, 1 in segments, one
+// frequency), and 30 % with two of the four cores shared with other work.
+// A tile is ~0.1 ms of work, so one handout per tile costs nothing
+// measurable.
+//
+// ORDER: each Z entry (m, n) belongs to exactly one tile -- mi and ni are
+// lists of distinct bases, and row_of is checked one-to-one
+// (`checked_row_of_1132`) -- and is summed inside that tile in its fixed
+// (a, b, p, q) order, then added to Z once. Which thread runs a tile, and
+// when, moves no bit. MSVC keeps its static outer loop (unmeasured there).
 #if defined(_MSC_VER)
 #define MW_WINDOWED_LANES_PAR_FOR(c) MW_PRAGMA_(omp parallel for schedule(static) if(c))
 #else
-#define MW_WINDOWED_LANES_PAR_FOR(c) MW_PRAGMA_(omp parallel for collapse(2) schedule(static) if(c))
+#define MW_WINDOWED_LANES_PAR_FOR(c) MW_PRAGMA_(omp parallel for collapse(2) schedule(dynamic, 1) if(c))
 #endif
 template<int D, bool COMPLEX_EPS, bool ROW_MAP, bool WEIGHTED, bool PAR = true, class ZV>
 static void
@@ -3708,7 +3725,16 @@ assemble_Z_bspline_windowed_tiles_lanes(
         std::vector<double> pl_l((TR + TC) * NP), td_l;
         std::vector<std::complex<double>> J, wa_l, wp_l;
         int64_t mine = 0;
-        MW_OMP_FOR_COLLAPSE2
+        // One tile at a time (momwire#2256): a tile's cost is its J fill
+        // (`source`: its pairs' class values, or the window's own moments on
+        // the near band) plus the lane kernel, and the fill varies tile to
+        // tile. Static chunks left the threads at this loop's closing
+        // barrier for 11 % of the region's thread time on a stepped-taper
+        // Yagi (1 in segments, 15 frequencies, quiet Haswell, 4 threads),
+        // the largest wait of that pair_reuse fill. ORDER: a tile writes
+        // only its own (m, n) entries, each once (the block comment above);
+        // `mine` is a count, whose sum is the same in any split.
+        #pragma omp for collapse(2) schedule(dynamic, 1)
         for (size_t rt = 0; rt < n_rt; rt++) {
             for (size_t ct = 0; ct < n_ct; ct++) {
                 MW_CANCEL_POLL();
