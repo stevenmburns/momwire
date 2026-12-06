@@ -155,6 +155,26 @@ def _take_pool_start() -> None:
         _started_small = True
 
 
+@contextlib.contextmanager
+def late_blas_start():
+    """Around the first import of a library that carries OpenBLAS, once an
+    answer has begun: a pool that started small starts this one small too.
+
+    :func:`_take_pool_start` removed the start pin when the answer began, which
+    was after every OpenBLAS had loaded while scipy loaded with ``import
+    momwire``. scipy.linalg now loads at its first use (momwire#1494), so the
+    pin is put back for that load alone and taken away again, and the
+    environment at rest is what it was."""
+    if not _started_small or BLAS_ENV in os.environ:
+        yield
+        return
+    os.environ[BLAS_ENV] = "1"
+    try:
+        yield
+    finally:
+        os.environ.pop(BLAS_ENV, None)
+
+
 def _pools():
     """The process's thread pools, rescanned once new modules have loaded (a
     first solve can bring in another native library)."""

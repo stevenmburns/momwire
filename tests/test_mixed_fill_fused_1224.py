@@ -37,6 +37,7 @@ from __future__ import annotations
 import tracemalloc
 
 import numpy as np
+import scipy.sparse
 import pytest
 from phi_reduce_drift import matches
 from test_crossing_serve_524 import hub_deck, invl_deck
@@ -99,7 +100,7 @@ def whole_phi_tables(s, geom):
             Ms.append(M)
     else:
         Ms = [
-            sn.scipy.sparse.csc_matrix((c, (n_idx, view["jbasis"])), shape=(N, N))
+            scipy.sparse.csc_matrix((c, (n_idx, view["jbasis"])), shape=(N, N))
             for c in coefs
         ]
     Phi = [np.zeros((N, N), dtype=np.complex128) for _ in range(3)]

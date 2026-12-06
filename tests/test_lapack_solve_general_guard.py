@@ -27,7 +27,7 @@ def _spy(monkeypatch):
         calls.append(1)
         return original(*a, **k)
 
-    monkeypatch.setattr(_lapack.scipy.linalg, "solve", counting)
+    monkeypatch.setattr(scipy.linalg, "solve", counting)
     return calls, original
 
 
