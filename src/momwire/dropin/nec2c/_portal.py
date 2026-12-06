@@ -4262,6 +4262,36 @@ def render_deck(body: str) -> tuple[list[str], list[str]]:
 _END_CAP_BASIS = "sinusoidal"
 
 
+# The bases on which this portal refuses a wire listed twice (momwire#2115)
+# rather than solving it: every basis it serves but `pulse`, which refuses the
+# copy in its own words. The portal's mesh cuts each wire into pieces, so
+# #1042's merge catches the copy piece by piece and the pieces at its ends,
+# joined differently from their twins', stay in place: Z is singular and the
+# printout reads rounding residue (measured 12-06: a parasite listed twice
+# prints 50.0 + 47.9j on bs2 where the deck without its copy prints
+# 43.5 + 65.6j, and a tee arm listed twice 1832 + 788j on sinusoidal against
+# 575 + 784j; bs1, hmatrix, arrayblock and sg read the same way). The
+# NEC-4.2 slot refuses the same decks on three of these bases (momwire#2107);
+# the NEC-5 slot, which does not cut a card into pieces, merges and answers
+# equal to the deck without its copy.
+_PORTAL_REFUSES_DUPLICATES = frozenset(NEC2_BASES) - {"pulse"}
+
+
+def _refuse_duplicate_wires(deck: PortalDeck) -> None:
+    """Refuse, in the deck's GW tags, a deck that lists a wire twice (see
+    `_PORTAL_REFUSES_DUPLICATES`).  A ``GM`` that moves without copying is no
+    duplicate and prints."""
+    if _active_basis_name not in _PORTAL_REFUSES_DUPLICATES:
+        return
+    # Imported on use: the refusal's sentence is the NEC-4.2 slot's, with the
+    # portal's middle clause, and one function builds both.
+    from ..nec5._nec4 import duplicate_wire_refusal
+
+    sentence = duplicate_wire_refusal(deck.structure, portal=True)
+    if sentence is not None:
+        raise PortalError(sentence)
+
+
 def _render_deck(body: str) -> tuple[list[str], list[str]]:
     """:func:`render_deck`'s body."""
     out: list[str] = ["", "", ""]
@@ -4283,6 +4313,7 @@ def _render_deck(body: str) -> tuple[list[str], list[str]]:
     out += ["", "", ""]
 
     try:
+        _refuse_duplicate_wires(deck)
         solver = _solver_for(deck)
     except PortalError as exc:
         _append_error(out, exc)

@@ -479,7 +479,7 @@ def _tag_list(tags: list[int]) -> str:
     return "tags " + ", ".join(shown[:-1]) + " and " + shown[-1]
 
 
-def duplicate_wire_refusal(structure) -> str | None:
+def duplicate_wire_refusal(structure, *, portal: bool = False) -> str | None:
     """The sentence refusing a deck that lists a wire twice, or ``None``.
 
     ``structure`` is the deck's :class:`~momwire.deck._nec2_geometry.
@@ -490,6 +490,13 @@ def duplicate_wire_refusal(structure) -> str | None:
     rounding of a transform), so a ``GM`` that moves without copying is not
     one. Each pair is named by the deck's own ``GW`` tags, and the copy (the
     later row of the pair) is the one the sentence says to delete.
+
+    ``portal`` is the NEC-2 portal's refusal of the same deck (momwire#2115):
+    the same set of tags and the same copy, and a middle sentence about what
+    that engine does, since licensed NEC-2 answers such a deck (the conductor
+    once) and the NEC-4.2 sentence's "refuses such a deck too" would be false
+    there.  The default is the NEC-4.2 slot's, whose C++ run half says it
+    word for word.
     """
     from ..._wire_spec import find_duplicated_wires
 
@@ -511,6 +518,17 @@ def duplicate_wire_refusal(structure) -> str | None:
     named = "; ".join(_tag_list(tags) for tags in list(sets.values())[:6])
     if len(sets) > 6:
         named += f"; and {len(sets) - 6} more sets"
+    if portal:
+        return (
+            f"the deck lists a wire more than once: the GW wires of {named} "
+            f"coincide, end for end in either direction, so each set is one "
+            f"conductor written more than once and the current has no unique "
+            f"split between the copies. This engine's NEC-2 portal meshes "
+            f"each wire in pieces on this basis and cannot merge the copies "
+            f"whole, so it would print rounding residue for the pieces left "
+            f"over: delete the {'copy' if len(copies) == 1 else 'copies'} "
+            f"({_tag_list(copies)}) and run the deck again - momwire#2115"
+        )
     return (
         f"the deck lists a wire more than once: the GW wires of {named} "
         f"coincide, end for end in either direction, so each set is one "
