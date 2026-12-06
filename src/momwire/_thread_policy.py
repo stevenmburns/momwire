@@ -150,29 +150,15 @@ def _take_pool_start() -> None:
     the printout's environment block says what the user set."""
     global _started_small
     if os.environ.get(_mech.BLAS_POOL_ENV) == _mech.BLAS_POOL_SMALL:
+        # scipy.linalg loads at first use (momwire#1494), and so do the
+        # packages that bring it in (special, fft, spatial). Load it HERE,
+        # while the start pin still stands, so its OpenBLAS starts small like
+        # numpy's and every later loader finds it already started.
+        import scipy.linalg  # noqa: F401
+
         del os.environ[_mech.BLAS_POOL_ENV]
         os.environ.pop(BLAS_ENV, None)
         _started_small = True
-
-
-@contextlib.contextmanager
-def late_blas_start():
-    """Around the first import of a library that carries OpenBLAS, once an
-    answer has begun: a pool that started small starts this one small too.
-
-    :func:`_take_pool_start` removed the start pin when the answer began, which
-    was after every OpenBLAS had loaded while scipy loaded with ``import
-    momwire``. scipy.linalg now loads at its first use (momwire#1494), so the
-    pin is put back for that load alone and taken away again, and the
-    environment at rest is what it was."""
-    if not _started_small or BLAS_ENV in os.environ:
-        yield
-        return
-    os.environ[BLAS_ENV] = "1"
-    try:
-        yield
-    finally:
-        os.environ.pop(BLAS_ENV, None)
 
 
 def _pools():
