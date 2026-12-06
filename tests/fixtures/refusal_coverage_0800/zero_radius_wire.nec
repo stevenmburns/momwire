@@ -1,0 +1,8 @@
+CM refusal coverage (momwire#2099), synthetic: a wire with a radius of zero
+CE
+GW 1,11,0.,0.,1.,0.,0.,11.,0.
+GE 0
+FR 0,1,0,0,7.
+EX 0,1,1,0,1.,0.
+RP 0,1,1,1000,90.,0.,0.,0.
+EN

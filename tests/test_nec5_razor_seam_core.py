@@ -357,10 +357,17 @@ CASES = {
         "raised",
         "only separators",
     ),
+    # A radius of zero used to stand here (the constructor's ValueError); the
+    # seam refuses it by name since momwire#2099 (a radius with no wire a
+    # solve can take is no longer an example of what escapes). What escapes
+    # now is razor's coincident-segment bundle: a wire laid over part of
+    # another, which the deck seam does not merge as a duplicate.
     "constructor_value_error": (
-        HEAD + "GW 1,11,0.,-2.5,5.,0.,2.5,5.,0.\n" + FREE_TAIL,
+        HEAD
+        + "GW 1,10,0.,0.,0.,0.,0.,10.,.001\nGW 2,2,0.,0.,2.,0.,0.,4.,.001\n"
+        + FREE_TAIL,
         "raised",
-        "wire_radius entries must be positive and finite, got [0]",
+        "run between the same two points",
     ),
     # --- declined by name -----------------------------------------------
     # TL / NT and phantom wires are the structure half's since the networks

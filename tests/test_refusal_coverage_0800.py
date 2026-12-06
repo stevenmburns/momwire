@@ -460,6 +460,7 @@ def test_the_relays_are_what_they_say():
                     "geometry",
                     "near",
                     "mixed",
+                    "shape",  # `_wire_shape_refusal`'s, in turn a `_REFUSE_*`
                 }, (name, v.id)
             else:
                 assert (
