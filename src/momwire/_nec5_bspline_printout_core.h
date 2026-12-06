@@ -20,6 +20,7 @@
 #pragma once
 
 #include "_bspline_fill_core.h"
+#include "_mw_nd_recycle.h"
 #include "_nec5_bspline_seam_core.h"
 #include "_nec5_printout_core.h"
 #include "_razor_solve_core.h"
@@ -69,6 +70,10 @@ class BSplinePrintoutEngine final : public PrintoutEngine {
     BSplineSeamEngine seam_;
     const razor::Lapack &lapack_;
     const bspline::SymLapack &sym_;
+    // The solves' large arrays, one frequency's memory handed to the next
+    // (momwire#2256 item 4, `_mw_nd_recycle.h`): installed around `solve`
+    // when no host is (the standalone executable).
+    nd::RecyclingHost recycle_;
 };
 
 PrintoutResult bspline_printout(const std::string &latin1_text, const std::string &basis,

@@ -475,6 +475,8 @@ _ACCEL_HEADERS = [
     # B-spline core's entry points (momwire#1517 step 0).
     "src/momwire/_mw_nd.h",
     "src/momwire/_mw_nd_binding.h",
+    # the executable fill host that recycles its large arrays (momwire#2256)
+    "src/momwire/_mw_nd_recycle.h",
     "src/momwire/_bspline_core.h",
     "src/momwire/_nec5_deck_core.h",
     "src/momwire/_nec4_deck_core.h",
