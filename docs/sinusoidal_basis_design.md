@@ -333,9 +333,26 @@ bs2's at 12 times (delta/a 0.73); an acute V and a 135° bend read alike. Below
 delta/a of about 2 at the bend NEC-2's EK leaves the converged answer, and so
 does this lane's. It follows NEC-2 there and says so: a `SinusoidalSolver`
 with `extended_kernel=True` and a bend (two wires of a two-member junction, or
-one wire's vertex, turning by 10° or more) whose segments are under two radii
+one wire's vertex, turning by 5° or more) whose segments are under two radii
 raises `ExtendedKernelBend`, beside `RadiusStepJunction`. A buried bend is
 deferred: NEC-2 has no buried wire to adjudicate it.
+
+The 5° cutoff is measured (12-06). The same L-wire, 5 m vertical and a 5.2 m
+leg turned by θ from the vertical's straight continuation, fed on segment 1,
+14 MHz, 30·m segments per 5 m, EK on, |Z(sin) − Z(bs2)| in Ω; `sg` stays
+within 0.04-0.59 Ω of bs2 throughout:
+
+| θ | ×4 (Δ/a 2.19) | ×8 (1.10) | ×12 (0.73) | ×16 (0.55) |
+|---|---|---|---|---|
+| 0° (straight) | 0.35 | 0.51 | 0.57 | 0.98 |
+| 5° | 0.30 | 0.32 | 0.70 | 3.11 |
+| 10° | 0.32 | 0.36 | 0.73 | 3.08 |
+| 20° | 0.46 | 0.52 | 0.83 | 2.98 |
+| 30° | 0.74 | 0.78 | 1.00 | 2.84 |
+
+A straight wire drifts under an ohm from bs2 at every rung; every turn from 5°
+up drifts about 3 Ω at ×16 (Δ/a 0.55), three times the straight wire's, and
+the drift at 5° is already the 30° drift. Below 5° nothing was measured.
 
 ## The extended thin-wire kernel (Eqs 84–98)
 

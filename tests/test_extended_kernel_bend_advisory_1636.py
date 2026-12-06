@@ -88,11 +88,13 @@ def test_a_straight_junction_is_not_a_bend():
 
 
 def test_a_gentle_turn_is_a_curve_not_a_bend():
-    # the leg runs away from the vertical's foot, 5 degrees off straight on
-    t = np.radians(5.0)
+    # the leg runs away from the vertical's foot, 2 degrees off straight on, under the
+    # 5 degree cutoff (unmeasured below it)
+    t = np.radians(2.0)
     gentle = np.array([(0.0, 0.0, 0.0), (5.2 * np.sin(t), 0.0, -5.2 * np.cos(t))])
     assert _advisories(SinusoidalSolver, [VERTICAL, gentle], [[200], [200]]) == []
-    t = np.radians(15.0)
+    # the cutoff is the smallest turn measured (5 degrees), and counts
+    t = np.radians(5.0)
     turn = np.array([(0.0, 0.0, 0.0), (5.2 * np.sin(t), 0.0, -5.2 * np.cos(t))])
     assert len(_advisories(SinusoidalSolver, [VERTICAL, turn], [[200], [200]])) == 1
 
