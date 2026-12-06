@@ -277,6 +277,57 @@ def _census_hooks_restored(request):
         )
 
 
+# The NEC-2 drop-in's engine globals (`_portal.engine_scope` saves the same
+# ones) and what a fresh import holds. `_active_basis` follows the name.
+_PORTAL_ENGINE = (
+    "_active_basis_name",
+    "_active_basis_spelled",
+    "_active_layout",
+    "_cache_serving",
+    "_cache_stats_path",
+    "_save_decks_dir",
+)
+_PORTAL_IMPORT_STATE = ("bs2", None, "nec2c", False, None, None)
+
+
+@_pytest.fixture(autouse=True)
+def _portal_engine_restored(request):
+    """The NEC-2 drop-in's `main()` selects its engine process-wide and
+    leaves it selected (its docstring; `engine_scope` is the remedy, #587).
+    A test that calls it bare hands every later in-process `deck_frame` /
+    `run_deck` on its worker the engine it chose: found 12-06 when
+    test_nec2_end_cap_2033's `main(prog="momwire-nec2c-sinusoidal")` left
+    the sinusoidal basis active and test_portal's IS-card gate, which reads
+    the default bs2, came back 0.36 % off on a serial run. Like the census
+    tripwire above, this fails the test that leaked and restores the engine.
+    A module first imported during the test is held to its import state."""
+    mod = sys.modules.get("momwire.dropin.nec2c._portal")
+    was = None if mod is None else tuple(getattr(mod, n) for n in _PORTAL_ENGINE)
+    yield
+    mod = sys.modules.get("momwire.dropin.nec2c._portal")
+    if mod is None:
+        return
+    want = _PORTAL_IMPORT_STATE if was is None else was
+    now = tuple(getattr(mod, n) for n in _PORTAL_ENGINE)
+    if now == want:
+        return
+    for name, value in zip(_PORTAL_ENGINE, want, strict=True):
+        setattr(mod, name, value)
+    mod._active_basis = mod._BASES[want[0]]
+    mod._reset_solver_cache()
+    moved = [
+        f"{n}: {w!r} -> {v!r}"
+        for n, w, v in zip(_PORTAL_ENGINE, want, now, strict=True)
+        if w != v
+    ]
+    _pytest.fail(
+        f"{request.node.nodeid} left the NEC-2 drop-in's engine selected "
+        "(wrap `main()` in `_portal.engine_scope()`), now restored: "
+        + "; ".join(moved),
+        pytrace=False,
+    )
+
+
 def pytest_unconfigure(config):
     import shutil
 

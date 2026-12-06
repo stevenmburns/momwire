@@ -196,10 +196,15 @@ def stock(decks: str, argv: list[str] | None = None) -> str:
     In-process rather than spawned: ``main`` takes its streams, and
     ``configure_engine`` resets the basis and the cache on entry, so one call
     is indistinguishable from one process — which is the whole reason the
-    oracle can afford to be all 45 decks.
+    oracle can afford to be all 45 decks. Inside `engine_scope`, because the
+    reset is on ENTRY only: a `--basis` this call chooses would otherwise stay
+    selected for every later in-process solve on the worker (momwire#2184's
+    class; tests/conftest.py's `_portal_engine_restored` names it).
     """
     out = io.StringIO()
-    assert portal_main(list(argv or []), io.StringIO(decks), out, io.StringIO()) == 0
+    with nec_portal.engine_scope():
+        rc = portal_main(list(argv or []), io.StringIO(decks), out, io.StringIO())
+    assert rc == 0
     return out.getvalue()
 
 
