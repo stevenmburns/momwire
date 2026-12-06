@@ -1530,6 +1530,7 @@ class SinusoidalSolver(
             junctions=junctions,
             junction_refs=tuple(junction_ports or ()),
             wire_labels=wire_labels,
+            tag_refusals=False,
             refuse_reason=(
                 "node_ports or node_gaps are declared"
                 if getattr(self, "_node_drive_declared", False)
@@ -2686,10 +2687,7 @@ class SinusoidalSolver(
             w_of = np.repeat(np.arange(edges_per_wire.size), edges_per_wire)
             w_idx = int(w_of[e])
             e_idx = e - int(np.sum(edges_per_wire[:w_idx]))
-            raise ValueError(
-                f"{_wire_spec.wire_name(self._wire_labels, w_idx, bare=True)} "
-                f"edge {e_idx} has zero length"
-            )
+            raise ValueError(f"wire {w_idx} edge {e_idx} has zero length")
         tan = vec / edge_len[:, None]
         h_e = edge_len / counts.astype(np.float64)
         n_segs = int(counts.sum())

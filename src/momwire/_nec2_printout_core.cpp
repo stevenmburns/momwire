@@ -1020,6 +1020,16 @@ bool render_deck(const std::string &body, const DeckOptions &options, nec4::Engi
         for (const std::string &c : deck.comments) out.push_back(kCommentIndent + c);
         out.insert(out.end(), 3, std::string());
 
+        // `_portal._refuse_duplicate_wires` (momwire#2115): this engine is the
+        // sinusoidal basis, which the portal refuses a wire listed twice on
+        {
+            const std::string dup = nec4::portal_duplicate_wire_refusal(deck.structure);
+            if (!dup.empty()) {
+                append_error(out, dup);
+                return true;
+            }
+        }
+
         ss.kind = nec4::StructureSeam::served;
         for (std::size_t g = 0; g < deck.group_ran.size(); g++)
             if (deck.group_ran[g]) ss.plan.push_back(static_cast<ll>(g));

@@ -728,6 +728,7 @@ def drop_duplicated_wires(
     refuse_reason=None,
     coincident_refusal=None,
     wire_labels=None,
+    tag_refusals=True,
 ):
     """Solve a wire listed twice ONCE (momwire#1042), or refuse by name.
 
@@ -766,6 +767,11 @@ def drop_duplicated_wires(
     sequence of ints, or None for a wire with none). With them the messages
     here name the deck's wires, which is what a reader can find; without,
     they name the caller's zero-based wire indices and say so.
+
+    `tag_refusals=False` keeps the REFUSALS in indices even with labels: a
+    family whose C++ front core says the same sentence (it has no labels to
+    read) passes it, so an executable and Python print one sentence on a deck.
+    The advisory, which only Python prints, names tags either way.
     """
     per_wire = dict(per_wire or {})
     sites = dict(sites or {})
@@ -773,12 +779,13 @@ def drop_duplicated_wires(
     if not dups:
         return wires, n_per_edge_per_wire, per_wire, sites, junctions, None
     n = len(wires)
+    refusal_labels = wire_labels if tag_refusals else None
 
     def refuse(r, twin, why):
         exc = ValueError(
-            f"{family}: {pair_subject(wire_labels, twin, r)} the same wire "
+            f"{family}: {pair_subject(refusal_labels, twin, r)} the same wire "
             f"listed twice, and {why}, so they cannot be merged into one "
-            f"conductor. Delete {copy_name(wire_labels, twin, r)}, or make "
+            f"conductor. Delete {copy_name(refusal_labels, twin, r)}, or make "
             f"the two copies identical - momwire#1042"
         )
         exc.duplicate = DuplicateWireRefusal(r, twin, why)
@@ -788,7 +795,7 @@ def drop_duplicated_wires(
     if kept_coincident and coincident_refusal:
         r, twin = kept_coincident[0]
         raise ValueError(
-            f"{family}: {pair_subject(wire_labels, twin, r, 'coincide')}, "
+            f"{family}: {pair_subject(refusal_labels, twin, r, 'coincide')}, "
             f"vertex for vertex, but are joined to different wires, so they are two conductors "
             f"written on one path rather than a wire listed twice, and "
             f"{coincident_refusal} - momwire#1333"
@@ -815,7 +822,7 @@ def drop_duplicated_wires(
                         r,
                         twin,
                         f"{name} places a site on "
-                        f"{wire_name(wire_labels, int(entry[0]), bare=True)}",
+                        f"{wire_name(refusal_labels, int(entry[0]), bare=True)}",
                     )
 
     # Explicit junctions: a merged copy's end stands beside its twin's
