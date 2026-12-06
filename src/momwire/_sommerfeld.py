@@ -42,7 +42,6 @@ import math
 import os
 
 import numpy as np
-from scipy.special import hankel2, jv, wofz
 
 from . import _somm_disk_cache, _times
 from ._accel import acc as _acc
@@ -274,6 +273,8 @@ def _d12(lam, k1, k2):
 
 def _bessel_j0_j1x(x):
     """(J₀(x), J₁(x)/x) with a series switch at small |x| (ρ → 0 safe)."""
+    from scipy.special import jv
+
     x = np.asarray(x, dtype=np.complex128)
     small = np.abs(x) < 1e-6
     xs = np.where(small, 1.0, x)
@@ -296,6 +297,8 @@ def _integrand_six(lam, rho, h, k1, k2, form):
     over the full fig-14 contour). Identity 0 + 3 + λ²·4 = 0 (Laplacian
     of J₀) holds pointwise and is unit-tested.
     """
+    from scipy.special import hankel2
+
     lam = np.asarray(lam, dtype=np.complex128)
     d1, d2, g2 = _d12(lam, k1, k2)
     e = np.exp(-g2 * h)
@@ -659,6 +662,8 @@ def greens_free_space_check(k2, rho, h, form, rtol=1e-9):
     regardless of the ρ < h/2 production rule, so both machines are
     testable on overlapping points. Returns (numeric, exact).
     """
+    from scipy.special import hankel2
+
     k2 = float(k2)
     rho = float(rho)
     h = float(h)
@@ -797,6 +802,8 @@ _FAR_BRACKET_SERIES = 10.0
 
 def _pole_bracket(s):
     """1/s + j sqrt(pi) w(s), w the Faddeeva function (vectorized)."""
+    from scipy.special import wofz
+
     s = np.asarray(s, dtype=np.complex128)
     out = np.empty_like(s)
     big = np.abs(s) > _FAR_BRACKET_SERIES

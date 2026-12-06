@@ -71,7 +71,6 @@ import os
 import threading
 
 import numpy as np
-from scipy.special import hankel1, hankel2, wofz
 from threadpoolctl import ThreadpoolController
 
 from . import _accel, _cancel, _features, _thread_policy
@@ -960,6 +959,8 @@ def six_point_served(eps_t, k2, rho, z, zp, rtol=1e-10, lam_mult=_LAM_MULT):
 def six_point(eps_t, k2, rho, z, zp, rtol=1e-10, lam_mult=_LAM_MULT):
     """The six designed integrals at ONE (ρ, z, z′), z ≥ 0 ≥ z′,
     R = hypot(ρ, z − z′) > 0. Returns (6,) complex."""
+    from scipy.special import hankel1, hankel2
+
     k_p = float(k2)
     k_m = k_medium(complex(eps_t), k_p)
     rho, z, zp = float(rho), float(z), float(zp)
@@ -1092,6 +1093,8 @@ def _column_rule(rho, k_p, k_m, s_min, lam_mult=_LAM_MULT, p=None):
     carry nodes past their own decay, where the integrand underflows to
     exact 0.0 — the tail being zero, the walk's own quiet rule.
     """
+    from scipy.special import hankel1, hankel2
+
     # `_COLUMN_P` is read at CALL time, like the two route switches: a
     # default argument would bind it at import and the resolution ladder
     # could not be driven from a test or a probe.
@@ -1223,6 +1226,8 @@ def _sdp_path(theta, s):
 def _sdp_factors(s, theta, rho, k_p, k_m):
     """`_column_factors` at path points s, with 1/2 H0^(2) and dlam/ds folded
     in and no quadrature weight: the integrand in s, its exponential apart."""
+    from scipy.special import hankel2
+
     w, dpsi = _sdp_path(theta, s)
     lam = k_p * np.sin(w)
     wn = 0.5 * hankel2(0, lam * rho) * (k_p * np.cos(w) * dpsi)
@@ -1302,6 +1307,8 @@ def _sdp_nodes(rho, k_p, k_m, theta, kr):
     """F (6, K) with weights folded and the two gamma (K,) for the whole
     far-column rule: the path's Gauss nodes, a pseudo-node carrying the
     subtracted pole's Faddeeva term, and the keyhole's two cut sides."""
+    from scipy.special import hankel2, wofz
+
     S = np.sqrt(_SDP_TAIL / kr)
     x, gw = leggauss(_SDP_N)
     s = S * x
@@ -1422,6 +1429,8 @@ def _sdp_point_factors(s, theta, rho, k_p, k_m):
     odd, and H1^(1)(-x) = +H1^(2)(x) where H0^(1)(-x) = -H0^(2)(x): both fold
     the half-line onto the whole real axis the same way, so one path and
     one rule serve both."""
+    from scipy.special import hankel2
+
     w, dpsi = _sdp_path(theta, s)
     lam = k_p * np.sin(w)
     d = k_p * np.cos(w) * dpsi
@@ -1433,6 +1442,8 @@ def _sdp_point_factors(s, theta, rho, k_p, k_m):
 def _sdp_point_nodes(rho, k_p, k_m, theta, kr):
     """`_sdp_nodes` for the point family: the same path rule, pole
     subtraction and keyhole, on its four rows (momwire#1653)."""
+    from scipy.special import hankel2, wofz
+
     S = np.sqrt(_SDP_TAIL / kr)
     x, gw = leggauss(_SDP_N)
     s = S * x
@@ -1588,6 +1599,8 @@ def point_keys_point(eps_t, k2, rho, z, zp, rtol=1e-10, lam_mult=_LAM_MULT):
     """The four point-observer integrals at ONE (ρ, z, z′), z ≥ 0 ≥ z′,
     R > 0: `six_point`'s walk, the J₁ rows riding it. Returns (4,) complex
     in POINT_KEYS order."""
+    from scipy.special import hankel1, hankel2
+
     k_p = float(k2)
     k_m = k_medium(complex(eps_t), k_p)
     rho, z, zp = float(rho), float(z), float(zp)
@@ -1661,6 +1674,8 @@ def _column_rule_j1(rho, k_p, k_m, s_min, lam_mult=_LAM_MULT, p=None):
     path and derivative times λρ·(J₁/λρ) in the head and mid and ½H₁ in the
     Hankel halves. The nodes are `_column_rule`'s own, so a column of the
     point family and a column of the six share them exactly."""
+    from scipy.special import hankel1, hankel2
+
     lam, w0 = _column_rule(rho, k_p, k_m, s_min, lam_mult=lam_mult, p=p)
     # Undo the J₀/H₀ factor node by node and apply the J₁/H₁ one: the
     # weights are path weight × derivative × Bessel, and only the last

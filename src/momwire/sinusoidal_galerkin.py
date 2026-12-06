@@ -356,9 +356,6 @@ import math
 import warnings
 
 import numpy as np
-import scipy.linalg
-import scipy.sparse
-import scipy.spatial.distance
 
 from . import _below_interface, _crossing_fill, _field_ground, _ground_mirror
 from . import _medium_spec, _schedule, _sinusoidal_mp, _sommerfeld, _sommerfeld_below
@@ -949,6 +946,8 @@ def _solve_constrained(G, rhs, C):
     the adjoint: the bilinear form is the un-conjugated one this family
     assembles G with.
     """
+    import scipy.linalg
+
     if C is None:
         return _solve_in_place(G, rhs)
     m, n = C.shape
@@ -1988,6 +1987,8 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         force a particular chunking (e.g. to exercise a partial tail chunk
         in tests).
         """
+        import scipy.spatial.distance
+
         c = geom["seg_centers"]
         t = geom["seg_tangents"]
         cs = c if src_c is None else src_c
@@ -5221,6 +5222,8 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         per entry and scattered through the source coefficients onto the
         class's columns — `_tested_sommerfeld_remainder`'s masked replay
         with G, not a triple, as the destination."""
+        import scipy.sparse
+
         nq = ctx["nq"]
         starts = np.asarray(ctx["starts"])
         w_entry = ctx["w_entry"]
@@ -5527,6 +5530,8 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         sparse product — the same csc construction, so the same stored order
         per column — each basis's LAST support entry, and the carry of T
         rows a basis has begun but not finished."""
+        import scipy.sparse
+
         N = int(ctx["N"])
         n_basis = N + self._n_extra_cols()
         mi = (ctx["m_of_entry"], ctx["i_of_entry"])
@@ -5864,6 +5869,8 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         which is a triple of exactly that shape, reaches G through the same
         product rather than a second spelling of it.
         """
+        import scipy.sparse
+
         N = ctx["N"]
         i_of_entry = ctx["i_of_entry"]
         m_of_entry = ctx["m_of_entry"]
@@ -6152,6 +6159,8 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         """`_bracket_coef_product`'s three sparse factors, as (cols.size,
         n_basis) csc matrices — the one construction both the whole product
         and the banded update (momwire#1224) multiply by."""
+        import scipy.sparse
+
         N = ctx["N"]
         n_basis = N + self._n_extra_cols()
         row = col_of[ctx["m_of_entry"]]

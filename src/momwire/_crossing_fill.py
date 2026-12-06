@@ -100,7 +100,6 @@ import warnings
 from typing import NamedTuple, Protocol
 
 import numpy as np
-import scipy.sparse as _sp
 
 from . import _accel, _aca, _cancel, _ground_refl, _near_interface, _sommerfeld_below
 from ._quadrature import leggauss as _leggauss_shared
@@ -967,6 +966,8 @@ def _basis_samples(supp_seg, polys, seg_runs, u_phys):
     node stays stored), which is what makes `_support_rows`' pattern reading
     an exact superset of the live rows and keeps a NaN-poisoned row in.
     """
+    import scipy.sparse as _sp
+
     n_basis, _n_wings, n_p = polys.shape
     n_nodes = u_phys.shape[0]
     live = np.any(polys != 0.0, axis=2)
@@ -1006,6 +1007,8 @@ def _basis_samples(supp_seg, polys, seg_runs, u_phys):
 
 def _as_csr(M):
     """The axis's F/Fd in the one spelling every consumer below reads."""
+    import scipy.sparse as _sp
+
     return M if _sp.issparse(M) else _sp.csr_array(np.asarray(M))
 
 
@@ -1088,6 +1091,8 @@ def path_test_axis(n_basis, rows):
     at the plane by the caller, one record per half with the node as the
     shared endpoint: the trunk's tables take an observer on one side only.
     """
+    import scipy.sparse as _sp
+
     nodes, tl, wl, f_rows, f_cols, segof, ends = [], [], [], [], [], [], []
     off = 0
     # Every row's one-hot is a read-only WINDOW of one shared buffer
@@ -6188,6 +6193,8 @@ _CLASSIFY_HIT_ROWS = 1 << 20
 def _csr_rows(M, rows):
     """`M[rows]` of a CSR, built from its own arrays: each selected row's
     stored entries, in their stored order, with their values."""
+    import scipy.sparse as _sp
+
     starts = M.indptr[rows]
     lens = M.indptr[rows + 1] - starts
     ip = np.zeros(rows.size + 1, dtype=np.int64)
@@ -6205,6 +6212,8 @@ def _csr_on_cols(M):
     is `M @ v` row for row: `csr_matvec` sums a row's stored entries in
     stored order from zero, the renaming is monotone and reads the same
     `v[j]`, and no other entry of `v` is ever read."""
+    import scipy.sparse as _sp
+
     need = np.unique(M.indices)
     idx = np.searchsorted(need, M.indices)
     return _sp.csr_array((M.data, idx, M.indptr), shape=(M.shape[0], need.size)), need
@@ -7852,6 +7861,8 @@ def _combine_serves(Ls, Qz):
 def _csr_args(Qs):
     """The four distinct matrices of a (Q1, Q2, Q3, Q4, Q3, Q4) list as
     `combine_rows`' (indptrs, indices, data)."""
+    import scipy.sparse as _sp
+
     Qs = [_sp.csr_array(q) if not isinstance(q, _sp.csr_array) else q for q in Qs[:4]]
     return (
         [np.asarray(q.indptr, dtype=np.int64) for q in Qs],
@@ -7965,6 +7976,8 @@ def _streamed_sandwich(
     finishes the block a unit at a time. It needs whole rows and a fresh
     block (each entry assigned once).
     """
+    import scipy.sparse as _sp
+
     if sink is not None and not (fresh and _STREAMED_WHOLE_ROWS):
         raise ValueError("a sink takes whole rows of a fresh block")
     Q1, Q2, Q3, Q4 = Qs4

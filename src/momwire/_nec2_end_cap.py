@@ -35,7 +35,6 @@ import contextlib
 import contextvars
 
 import numpy as np
-from scipy.special import j0, j1
 
 from . import _sinusoidal_nec4
 
@@ -99,6 +98,8 @@ def has_free_end(geom) -> bool:
 
 def end_x(geom, k, seg_radius):
     """NEC-2's X = J1(ka)/J0(ka) on every segment with a free end, else 0."""
+    from scipy.special import j0, j1
+
     free_m, free_p = _sinusoidal_nec4.free_ends(geom)
     ka = k * np.asarray(seg_radius, dtype=np.float64)
     return np.where(free_m | free_p, j1(ka) / j0(ka), 0.0)

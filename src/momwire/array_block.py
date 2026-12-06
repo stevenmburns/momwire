@@ -71,7 +71,6 @@ import itertools
 import warnings
 
 import numpy as np
-from scipy.fft import fftn, ifftn, next_fast_len
 
 from ._aca import aca_partial
 from . import _lapack
@@ -655,6 +654,8 @@ class LatticeArrayBlock(ArrayBlock):
         self.G = np.stack(groups)
 
     def _apply(self, X):
+        from scipy.fft import fftn, ifftn
+
         self._checkpoint()
         n_e = self.G.shape[1]
         nrhs = X.shape[1]
@@ -694,6 +695,8 @@ class LatticeArrayBlock(ArrayBlock):
     def to_dense(self):
         """Validation only (small grids): reconstruct dense Z from the
         spatial kernel recovered by inverse FFT of the stored spectrum."""
+        from scipy.fft import ifftn
+
         Kgrid = ifftn(self.k_hat, axes=self._axes, workers=-1)
         F = np.array(self.fft_shape)
         Z = np.zeros((self.n, self.n), dtype=np.complex128)
@@ -731,6 +734,8 @@ class _LatticeFloquetAugPrecond:
     """
 
     def __init__(self, H, kcl_A):
+        from scipy.fft import fftn, ifftn
+
         n = H.n
         nc = kcl_A.shape[0] if kcl_A is not None else 0
         self.n, self.nc = n, nc
@@ -794,6 +799,8 @@ class _LatticeFloquetAugPrecond:
         self.Minv = _lapack.inv_stacked(M.reshape((-1, d, d))).reshape(M.shape)
 
     def solve(self, R):
+        from scipy.fft import fftn, ifftn
+
         R = np.asarray(R)
         s = R.shape[1]
         n, n_e, d = self.n, self.n_e, self.d
@@ -1357,6 +1364,8 @@ class ArrayBlockSolver(HMatrixSolver):
         tests/test_extended_kernel_bspline.py: a COLLINEAR lattice, where
         cross-element pairs really are eligible, against the per-pair path).
         """
+        from scipy.fft import fftn, next_fast_len
+
         n = ctx["n_basis"]
         sizes = np.asarray(part.sizes)
         assert sizes.min() == sizes.max(), "single shape class ⇒ equal sizes"
