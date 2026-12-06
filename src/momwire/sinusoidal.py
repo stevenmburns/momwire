@@ -1207,9 +1207,13 @@ class ExtendedKernelBend(UserWarning):
     on a buried deck the advisory is a hint, not a measurement."""
 
 
-# A turn gentler than this is a curve, not a corner. Judgement, not a
-# measurement: #1636 measured 30, 90 and 135 degree bends.
-BEND_MIN_TURN_DEG = 10.0
+# A turn gentler than this is a curve, not a corner. Measured 12-06 on #1636's
+# L-wire at turns of 0 (a straight wire), 5, 10, 20 and 30 degrees: from bs2,
+# the lane's extended kernel drifts 0.35 to 0.98 ohm at delta/a 2.2 to 0.55
+# on a straight wire and 2.8 to 3.1 ohm at x16 (delta/a 0.55) on every turn
+# from 5 degrees up (docs/sinusoidal_basis_design.md has the table). 5 is the
+# smallest turn measured, so it is the cutoff; below it is unmeasured.
+BEND_MIN_TURN_DEG = 5.0
 _BEND_NAMED = 4
 
 
@@ -1234,7 +1238,8 @@ def extended_kernel_bends(polylines, n_per_edge_per_wire, radius_per_wire, junct
     `ExtendedKernelBend`) whose segments beside it are under the
     `ShortSegments` floor, in wire order."""
     floor = _wire_spec.SHORT_SEGMENT_FLOOR * (1.0 - _wire_spec._SHORT_SEGMENT_SLACK)
-    cos_limit = np.cos(np.radians(BEND_MIN_TURN_DEG))
+    # a hair of slack so a turn of exactly the cutoff is a bend
+    cos_limit = np.cos(np.radians(BEND_MIN_TURN_DEG)) + 1e-12
     found = []
     for w, (pl, npe) in enumerate(zip(polylines, n_per_edge_per_wire)):
         pl = np.asarray(pl, dtype=float)
