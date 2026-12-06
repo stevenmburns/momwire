@@ -34,6 +34,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -1767,3 +1768,84 @@ def test_momwire_times_through_the_c_launcher_times_a_warm_answer(
             extra.pop(0)
         assert extra, f"the timed printout lost {line!r}"
         extra.pop(0)
+
+
+# --------------------------------------------------------------------------
+# a bounded wait for the answer (momwire#1822)
+# --------------------------------------------------------------------------
+
+
+def test_the_c_recv_bound_is_the_python_one():
+    assert _c_string("RECV_TIMEOUT_ENV") == mech.RECV_TIMEOUT_ENV
+    bound = re.search(r"#define RECV_TIMEOUT ([0-9.]+)\n", SOURCE.read_text())
+    assert bound is not None and float(bound[1]) == mech.RECV_TIMEOUT
+
+
+# An engine whose server takes the deck and never answers -- the lost reply
+# momwire#1822 captured -- and whose one-shot writes a canned printout.
+_SILENT_ENGINE = """
+import sys
+import time
+
+args = sys.argv[1:]
+if "--serve" in args:
+    import momwire_serve_client as mech
+    from momwire.serve._server import serve_forever, take_value
+
+    argv = [a for a in args if a != "--serve"]
+    path, argv = take_value(argv, "--socket")
+    log_path, argv = take_value(argv, "--log")
+
+    def connection(conn, number, log, solve_lock, pool=None):
+        reader = conn.makefile("rb")
+        mech.read_deck_frame(reader)
+        time.sleep(600)
+
+    sys.exit(serve_forever(path, "60", log_path, connection))
+with open(args[-1], "wb") as handle:
+    handle.write(b" one-shot printout\\r\\n")
+"""
+
+
+@pytest.mark.integration
+def test_a_silent_server_costs_the_c_launcher_its_bound_not_forever(
+    client_exe, tmp_path
+):
+    """momwire#1822's first to-do: the launcher's wait for an answer is
+    bounded. A server that took the deck and will never answer is given up
+    on after MOMWIRE_SERVE_RECV_TIMEOUT, and the ladder's one-shot answers."""
+    daemon = tmp_path / "silent_engine.py"
+    daemon.write_text(_SILENT_ENGINE)
+    shim = f'#!/bin/sh\nexec "{sys.executable}" "{daemon}" "$@"\n'
+    bundle = _bundle(client_exe, shim, names=(NEC5_NAME,))
+    room = _room()
+    out = tmp_path / "silent.out"
+    env = {
+        **os.environ,
+        "MOMWIRE_PORTAL_RUNTIME_DIR": str(room),
+        "MOMWIRE_SERVE_RECV_TIMEOUT": "2",
+    }
+    env.pop(mech.TRANSPORT_ENV, None)
+    started = time.monotonic()
+    try:
+        try:
+            proc = subprocess.run(
+                [str(bundle / NEC5_NAME), str(_deck(BASIS_DECK)), str(out)],
+                capture_output=True,
+                timeout=90,
+                env=env,
+                stdin=subprocess.DEVNULL,
+            )
+        except subprocess.TimeoutExpired:
+            pytest.fail(
+                "the launcher is still waiting on a server that will never "
+                "answer (momwire#1822)"
+            )
+        elapsed = time.monotonic() - started
+        assert proc.returncode == 0, proc.stderr
+        assert len(_listening(room)) == 1, "the served path was never tried"
+        assert out.read_bytes() == b" one-shot printout\r\n"
+        assert 2.0 <= elapsed < 60.0, elapsed
+    finally:
+        _stop(room)
+        shutil.rmtree(bundle, ignore_errors=True)
