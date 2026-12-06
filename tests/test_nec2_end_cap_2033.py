@@ -86,11 +86,15 @@ LOOP = _deck(
 
 
 def _impedance(deck, prog="momwire-nec2c-sinusoidal"):
-    """Input impedance through the drop-in's own entry, as a front end asks."""
+    """Input impedance through the drop-in's own entry, as a front end asks.
+    In an engine scope, as `_printout` below: `main` leaves its basis
+    selected for the process, and test_portal's in-process `deck_frame`
+    answered under the sinusoidal one after these (momwire#2184's class)."""
     out = io.StringIO()
-    rc = _portal.main(
-        [], stdin=io.StringIO(deck), stdout=out, stderr=io.StringIO(), prog=prog
-    )
+    with _portal.engine_scope():
+        rc = _portal.main(
+            [], stdin=io.StringIO(deck), stdout=out, stderr=io.StringIO(), prog=prog
+        )
     text = out.getvalue()
     assert rc == 0, text
     lines = text.splitlines()
