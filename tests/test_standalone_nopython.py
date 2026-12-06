@@ -1397,8 +1397,8 @@ def test_razor_pair_reuse_unset_or_off_moves_no_byte(deck, tmp_path, monkeypatch
 )
 def test_a_removed_reuse_variable_is_ignored_with_a_note(var, tmp_path, monkeypatch):
     """MOMWIRE_X_RAZOR_PAIR_REUSE and MOMWIRE_X_OFFSET_REUSE (removed in
-    0.100.0) and MOMWIRE_X_CROSS_TRIPLE_REUSE (folded into pair_reuse in
-    0.102.0, momwire#2237), on every basis, are never read as a feature: set to 1 the
+    0.100.0) and MOMWIRE_X_CROSS_TRIPLE_REUSE (folded into pair_reuse before
+    any release, momwire#2237), on every basis, are never read as a feature: set to 1 the
     executable answers the deck with no +pair_reuse on line 2 and says so on
     stderr in one line, before the deck is read, and so does any other
     non-blank value, "0" included; and a deck's card still turns the reuse on, the old variable deciding
@@ -1406,9 +1406,9 @@ def test_a_removed_reuse_variable_is_ignored_with_a_note(var, tmp_path, monkeypa
     from momwire import _features
 
     monkeypatch.delenv("MOMWIRE_X_PAIR_REUSE", raising=False)
-    new, since = _features.REMOVED_ENV[var]
+    new, _since = _features.REMOVED_ENV[var]
     assert new == "MOMWIRE_X_PAIR_REUSE"
-    note = _features.REMOVED_ENV_NOTE.format(var=var, new=new, since=since) + "\n"
+    note = _features.removed_env_note(var) + "\n"
     shutil.copy(DIPOLE, tmp_path / DIPOLE.name)
     (tmp_path / "card.nec").write_text(_PRAGMA + _REUSE_DECKS_1971["free"], newline="")
 

@@ -475,9 +475,8 @@ standalone executable, and each turns on its own engine's reuse. It is
 
 `MOMWIRE_X_PAIR_REUSE=0` turns all of it off. The per-engine variables
 `MOMWIRE_X_RAZOR_PAIR_REUSE` and `MOMWIRE_X_OFFSET_REUSE` were removed in
-0.100.0, and `MOMWIRE_X_CROSS_TRIPLE_REUSE` (the buried radials' own switch
-while it was separate) in 0.102.0; if one is still set it is ignored, with a
-warning. Use `MOMWIRE_X_PAIR_REUSE`.
+0.100.0. `MOMWIRE_X_CROSS_TRIPLE_REUSE` was never in a release. If one is
+still set it is ignored, with a warning. Use `MOMWIRE_X_PAIR_REUSE`.
 
 Every one of these is far below the printed digits. It pays where one
 geometry is solved many times; if it is slower on your deck, turn it off.

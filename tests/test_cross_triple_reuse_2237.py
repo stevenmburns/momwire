@@ -314,10 +314,10 @@ def test_the_removed_variable_warns_and_does_nothing(monkeypatch):
     every feature off -- nothing keyed, the same bytes."""
     monkeypatch.setattr(F, "_removed_env_warned", False)
     monkeypatch.setenv(REMOVED, "1")
-    with pytest.warns(FutureWarning, match=REMOVED + " was removed in 0.102.0") as rec:
+    with pytest.warns(FutureWarning, match=REMOVED + " was never released") as rec:
         assert F.active() == []
     assert any(ENV in str(w.message) for w in rec)
-    assert F.REMOVED_ENV[REMOVED] == (ENV, "0.102.0")
+    assert F.REMOVED_ENV[REMOVED] == (ENV, "")
     assert not any(_keyed_contexts(monkeypatch, _deck(n=6), **{REMOVED: "1"}))
     Z0, zin0, _r0, _s0 = _serve(_deck(n=6), monkeypatch, False)
     monkeypatch.setenv(REMOVED, "1")

@@ -325,7 +325,7 @@ def test_an_alias_is_honoured_and_the_canonical_name_wins(no_features):
 
 def test_the_removed_reuse_variables_are_inert(no_features):
     """MOMWIRE_X_OFFSET_REUSE and MOMWIRE_X_RAZOR_PAIR_REUSE (removed in
-    0.100.0) and MOMWIRE_X_CROSS_TRIPLE_REUSE (folded in 0.102.0,
+    0.100.0) and MOMWIRE_X_CROSS_TRIPLE_REUSE (folded before any release,
     momwire#2237) decide nothing: the registry, a bs2 solver and line 2 read
     only MOMWIRE_X_PAIR_REUSE."""
     from momwire.bspline import BSplineSolver
@@ -639,15 +639,21 @@ def test_the_exe_refusal_sentence_and_aliases_match_the_registry():
     removed = re.search(r"REMOVED_ENV\[\]\[3\] = \{(.*?)\n\};", src, re.S)
     assert removed is not None
     rows = re.findall(
-        r'\{"(MOMWIRE_[A-Z0-9_]+)", "(MOMWIRE_[A-Z0-9_]+)", "([0-9.]+)"\}', removed[1]
+        r'\{"(MOMWIRE_[A-Z0-9_]+)", "(MOMWIRE_[A-Z0-9_]+)", "([0-9.]*)"\}', removed[1]
     )
     assert {var: (new, since) for var, new, since in rows} == F.REMOVED_ENV
     assert len(re.findall(r"\{\"MOMWIRE", removed[1])) == len(F.REMOVED_ENV)
-    # The exe passes (var, since, new) in that order to the one sentence.
+    # The exe passes (var, since, new) in that order to the released sentence,
+    # and (var, new) to the never-released one.
     assert (
         F.REMOVED_ENV_NOTE == "{var} was removed in {since} and is ignored; use {new}"
     )
     assert '"%s was removed in %s and is ignored; use %s\\n", r[0], r[2], r[1]' in src
+    assert (
+        F.NEVER_RELEASED_ENV_NOTE
+        == "{var} was never released and is ignored; use {new}"
+    )
+    assert '"%s was never released and is ignored; use %s\\n", r[0], r[1]' in src
     # Both entry points refuse before anything else runs.
     assert src.count("if (const int refused = feature_refusal()) return refused;") == 2
 
