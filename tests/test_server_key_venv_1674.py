@@ -81,6 +81,9 @@ def test_outside_a_venv_the_key_is_the_one_it_was(interpreter):
             # momwire#1893: nothing when no thread variable is set, but the
             # test run itself pins OMP_NUM_THREADS on every worker.
             *mech.thread_identity(),
+            # momwire#1536: nothing where nothing is pinned, but the test run
+            # pins itself on an AVX-512 CPU.
+            *mech.cpu_pin_identity(),
         ]
     )
 
