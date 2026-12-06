@@ -122,7 +122,6 @@ integral).
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.special import ive
 
 from . import _ground_refl, _medium_spec, _near_surface, _wire_spec
 
@@ -135,6 +134,8 @@ def wire_internal_impedance(omega, radius, sigma):
     Exact for all skin depths (DC through strong skin effect). `omega` may
     be a scalar or an array; the result broadcasts accordingly.
     """
+    from scipy.special import ive
+
     omega = np.asarray(omega, dtype=float)
     if radius <= 0.0:
         raise ValueError(f"wire radius must be > 0, got {radius}")

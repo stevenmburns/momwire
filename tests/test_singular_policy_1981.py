@@ -95,7 +95,7 @@ def test_no_condition_estimate_unless_asked(monkeypatch):
         seen.append(names)
         return real(names, *a, **k)
 
-    monkeypatch.setattr(_lapack.scipy.linalg, "get_lapack_funcs", spy)
+    monkeypatch.setattr(scipy.linalg, "get_lapack_funcs", spy)
     rng = np.random.default_rng(3)
     A = _rand(rng, 30)
     _lapack.lu_factor_strict(A)

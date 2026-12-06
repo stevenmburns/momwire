@@ -162,8 +162,6 @@ import warnings
 import math
 
 import numpy as np
-import scipy.linalg
-from scipy.linalg import LinAlgWarning
 
 from . import _thread_policy, _times
 
@@ -390,6 +388,9 @@ def _factor_stage(fn):
 @_factor_stage
 def lu_factor(a, overwrite_a=False, check_finite=True):
     """``scipy.linalg.lu_factor``, on the host's getrf when one is published."""
+    import scipy.linalg
+    from scipy.linalg import LinAlgWarning
+
     _thread_policy.hold()
     a1 = np.asarray(a)
     fns = _host_for(a1.dtype)
@@ -418,6 +419,8 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
 @_factor_stage
 def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
     """``scipy.linalg.lu_solve``, on the host's getrs when one is published."""
+    import scipy.linalg
+
     lu, piv = lu_and_piv
     lu = np.asarray(lu)
     b0 = np.asarray(b)
@@ -488,6 +491,9 @@ def lu_factor_strict(a, overwrite_a=False, check_finite=True):
     warning). On, the norm is taken before getrf can overwrite ``a`` and an
     rcond below machine epsilon warns as `solve` does.
     """
+    import scipy.linalg
+    from scipy.linalg import LinAlgWarning
+
     _thread_policy.hold()
     anorm = None
     if condition_check():
@@ -934,6 +940,8 @@ def _mixed_refine(a1, at32, trans, b2, anorm, norm="1"):
     the solve falls back. At most `_mixed_sweeps_cap` corrections.
     Memory: the complex64 factors (half of a1) and (n, k) vectors; the
     factors are dropped before returning, either way."""
+    import scipy.linalg
+
     n = a1.shape[0]
     record: dict = {
         "n": n,
@@ -1070,6 +1078,8 @@ def solve(a, b):
     Under :func:`mixed_lu_scope` a C-ordered complex128 system on the
     no-host route is first tried by :func:`_mixed_refine`; where that
     falls back, everything below runs as with the flag off."""
+    import scipy.linalg
+
     a1 = np.asarray(a)
     b0 = np.asarray(b)
     dtype = np.result_type(a1.dtype, b0.dtype)
@@ -1184,6 +1194,8 @@ def _finite_1norm_c(a1):
     without it, lange("I") of the F-ordered view ``a1.T`` sums the same
     column chains (zlange's infinity-norm loop: row i of ``a1.T`` is column
     i of ``a1``, accumulated in ascending column order of ``a1.T``)."""
+    import scipy.linalg
+
     dtype = a1.dtype
     if (
         _SOLVE_PREP_ACCEL
@@ -1246,6 +1258,8 @@ def solve_transposed(a, b):
     flag-off answer to the bit. The factor clock counts the whole call,
     refinement and any fallback included.
     """
+    import scipy.linalg
+
     a1 = np.asarray(a)
     b0 = np.asarray(b)
     dtype = np.result_type(a1.dtype, b0.dtype)
@@ -1355,6 +1369,8 @@ def _gecon_beside(gecon, lu, anorm, norm="1"):
 def _warn_ill(rcond, dtype, x):
     """`solve`'s ill-conditioning warning, as scipy.linalg.solve raises it
     (named at `solve`'s caller); returns `x`."""
+    from scipy.linalg import LinAlgWarning
+
     if rcond < np.finfo(dtype).eps:
         warnings.warn(
             f"An ill-conditioned matrix detected: rcond = {rcond:.6g}.",

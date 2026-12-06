@@ -42,7 +42,6 @@ import math
 import os
 
 import numpy as np
-from scipy.special import hankel2, jv, wofz
 
 from . import _somm_disk_cache, _times
 from ._accel import acc as _acc
@@ -272,8 +271,27 @@ def _d12(lam, k1, k2):
     return d1, d2, g2
 
 
+_jv_bound = None
+
+
+def _jv():
+    """scipy.special.jv, bound on first use (momwire#1494). `_bessel_j0_j1x`
+    runs ~16,000 times in a buried deck's Python-route solve, so it reads a
+    module global instead of paying an import statement on every call. The name
+    is lower case on purpose: `_somm_disk_cache.state_tag` hashes every UPPER
+    case constant of this module, and a binding that moves with call history
+    would move the cache key."""
+    global _jv_bound
+    if _jv_bound is None:
+        from scipy.special import jv
+
+        _jv_bound = jv
+    return _jv_bound
+
+
 def _bessel_j0_j1x(x):
     """(J₀(x), J₁(x)/x) with a series switch at small |x| (ρ → 0 safe)."""
+    jv = _jv_bound or _jv()
     x = np.asarray(x, dtype=np.complex128)
     small = np.abs(x) < 1e-6
     xs = np.where(small, 1.0, x)
@@ -296,6 +314,8 @@ def _integrand_six(lam, rho, h, k1, k2, form):
     over the full fig-14 contour). Identity 0 + 3 + λ²·4 = 0 (Laplacian
     of J₀) holds pointwise and is unit-tested.
     """
+    from scipy.special import hankel2
+
     lam = np.asarray(lam, dtype=np.complex128)
     d1, d2, g2 = _d12(lam, k1, k2)
     e = np.exp(-g2 * h)
@@ -659,6 +679,8 @@ def greens_free_space_check(k2, rho, h, form, rtol=1e-9):
     regardless of the ρ < h/2 production rule, so both machines are
     testable on overlapping points. Returns (numeric, exact).
     """
+    from scipy.special import hankel2
+
     k2 = float(k2)
     rho = float(rho)
     h = float(h)
@@ -797,6 +819,8 @@ _FAR_BRACKET_SERIES = 10.0
 
 def _pole_bracket(s):
     """1/s + j sqrt(pi) w(s), w the Faddeeva function (vectorized)."""
+    from scipy.special import wofz
+
     s = np.asarray(s, dtype=np.complex128)
     out = np.empty_like(s)
     big = np.abs(s) > _FAR_BRACKET_SERIES

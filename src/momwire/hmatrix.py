@@ -41,9 +41,6 @@ import math
 import warnings
 
 import numpy as np
-import scipy.sparse as sp
-from scipy.linalg import solve_triangular
-from scipy.sparse.linalg import splu
 
 from .bspline import BSplineSolver, _SplineBasis, _EK_SAME_EDGE, _ek_slice
 from ._port_solution import PortSolution, port_impedances, refuse_undriven
@@ -141,6 +138,9 @@ class _SparseAugPrecond:
     augmented block R (N, nrhs) via one SuperLU back-substitution."""
 
     def __init__(self, Zn, kcl_A):
+        import scipy.sparse as sp
+        from scipy.sparse.linalg import splu
+
         nc = kcl_A.shape[0] if kcl_A is not None else 0
         if nc > 0:
             A_sp = sp.csr_matrix(kcl_A.astype(np.complex128))
@@ -236,6 +236,8 @@ class _AugmentedFactoredSolve:
         stall territory and defeat the hint (a 100×100 lattice, N=1.4e5,
         stalled when an earlier 500 MB cap cut the depth to 223).
         """
+        from scipy.linalg import solve_triangular
+
         if restart is None:
             restart = getattr(self.H, "gmres_restart", 50)
             restart = max(50, min(restart, int(2e9 / (16 * self.N * Baug.shape[1]))))
@@ -2261,6 +2263,8 @@ class HMatrixSolver(BSplineSolver):
         plus the first-ring far blocks (H.precond_extra), the latter folded in
         as dense reconstructions of their low-rank factors to give a stronger
         preconditioner than the operator's own near band."""
+        import scipy.sparse as sp
+
         rows, cols, data = [], [], []
         for I, J, D in H.near + H.precond_extra:
             rr = np.repeat(I, J.size)

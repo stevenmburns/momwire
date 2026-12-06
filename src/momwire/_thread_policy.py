@@ -150,6 +150,12 @@ def _take_pool_start() -> None:
     the printout's environment block says what the user set."""
     global _started_small
     if os.environ.get(_mech.BLAS_POOL_ENV) == _mech.BLAS_POOL_SMALL:
+        # scipy.linalg loads at first use (momwire#1494), and so do the
+        # packages that bring it in (special, fft, spatial). Load it HERE,
+        # while the start pin still stands, so its OpenBLAS starts small like
+        # numpy's and every later loader finds it already started.
+        import scipy.linalg  # noqa: F401
+
         del os.environ[_mech.BLAS_POOL_ENV]
         os.environ.pop(BLAS_ENV, None)
         _started_small = True

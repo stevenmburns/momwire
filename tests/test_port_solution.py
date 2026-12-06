@@ -24,6 +24,7 @@ does.
 """
 
 import gc
+import importlib
 import weakref
 
 import numpy as np
@@ -428,9 +429,14 @@ def test_one_fill_and_one_factorisation_per_call(monkeypatch, cls, fixture, requ
     module = type(solver).__module__
     if cls in SEGMENT:
         where, entry = SEGMENT_FACTOR[cls]
-        ns = __import__(module, fromlist=["x"])
-        for part in where.split("."):
-            ns = getattr(ns, part)
+        if where.startswith("scipy"):
+            # the solver module no longer carries a scipy attribute
+            # (momwire#1494: scipy loads where its function runs)
+            ns = importlib.import_module(where)
+        else:
+            ns = __import__(module, fromlist=["x"])
+            for part in where.split("."):
+                ns = getattr(ns, part)
         solves = _count(monkeypatch, ns, entry)
     else:
         solves = _count(monkeypatch, solver, solve_name)

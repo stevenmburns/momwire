@@ -45,7 +45,6 @@ from dataclasses import dataclass
 
 
 import numpy as np
-import scipy.sparse
 
 from . import (
     _below_interface,
@@ -467,6 +466,8 @@ _HAVE_FILL_ROWS = _acc is not None and bool(getattr(_acc, "sin_fill_rows_2069", 
 def _phi_reduce_takes(Phi, Ms, out):
     """Whether `_acc.reduce_phi_band` can take this band: complex128 rows
     that are contiguous, CSC Ms with complex128 data whose shape matches."""
+    import scipy.sparse
+
     if not (_PHI_REDUCE_ACCEL and _HAVE_PHI_REDUCE_ACCEL):
         return False
     if out.ndim != 2 or out.dtype != np.complex128:
@@ -575,6 +576,8 @@ def _reduce_phi_band(Phi, Ms, out):
     whose k-blocking follows the operand shape, so it is reduced whole
     band, exactly as written above.
     """
+    import scipy.sparse
+
     if not scipy.sparse.issparse(Ms[0]):
         out[...] = Phi[0] @ Ms[0]
         out += Phi[1] @ Ms[1]
@@ -926,6 +929,8 @@ class SinusoidalBasisSampler:
         return f, fd
 
     def samples(self, seg_runs, u_phys):
+        import scipy.sparse
+
         n_nodes = u_phys.shape[0]
         shape = (self.n_basis, n_nodes)
         seg_rows: dict[int, np.ndarray] = {}
@@ -7107,6 +7112,8 @@ class SinusoidalSolver(
         5x, 8x and 11x Z. Peak is now Z plus one band, bounded by
         `swept_mem_mb`.
         """
+        import scipy.sparse
+
         # The operating point is (k, eta), both arguments (momwire#995).
         eta = self._fill_eta(k, eta)
         if self._nec2_far_approx and (
@@ -7396,6 +7403,8 @@ class SinusoidalSolver(
         row per thread is all the fusion changes: where Φ lives, not the
         order anything is summed in.
         """
+        import scipy.sparse
+
         if not (
             _FILL_ROWS_ACCEL
             and _HAVE_FILL_ROWS
@@ -8062,6 +8071,8 @@ class SinusoidalSolver(
         them only — every element still has its one writer, so a compact row
         is the square fill's row. None is the square fill, unchanged.
         """
+        import scipy.sparse
+
         below = self._below_segments(geom)
         medium = self._fill_medium(geom)
         _below_interface.refuse_out_of_scope(

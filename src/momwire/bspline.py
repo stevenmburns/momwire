@@ -58,8 +58,6 @@ import warnings
 from dataclasses import dataclass
 
 import numpy as np
-import scipy.linalg
-import scipy.sparse
 
 from . import _features
 from ._bspline_kernels import offset_reuse_scope
@@ -7367,6 +7365,8 @@ class BSplineSolver(
         """Dense loading sub-block L[I][:, J] for restricted evaluators
         (HMatrixSolver.zblock). The scaled CSR is cached per ω — the
         H-matrix fill calls zblock many times per k."""
+        import scipy.sparse
+
         rows, cols, vals, wire_ids = self._loading_gram()
         if omega is None:
             omega = self.omega
