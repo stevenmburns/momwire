@@ -33,6 +33,7 @@ import numpy as np
 import pytest
 from test_sin_reduce_tiles_1290 import _free_array_deck
 
+from momwire import _features
 from momwire import sinusoidal as sn
 from momwire.sinusoidal import SinusoidalSolver
 
@@ -43,6 +44,12 @@ pytestmark = [
     pytest.mark.skipif(
         not (sn._HAVE_FILL_ROWS_FAR and sn._HAVE_PHI_REDUCE_ACCEL),
         reason="the accelerator does not carry sinusoidal_fill_rows' far_r",
+    ),
+    # Native kind: below its reach (Linux sse2, Windows, macOS) the solver
+    # refuses with FeatureNotCertified, as in test_nec2_far_approx.
+    pytest.mark.skipif(
+        _features.current_level() > _features.FEATURES["nec2_far_approx"].reach,
+        reason="nec2_far_approx is native and not certified at this level",
     ),
 ]
 
