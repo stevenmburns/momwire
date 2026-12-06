@@ -124,6 +124,11 @@ RELAYS = {
     # a buried plan's grazing-floor ValueError (`_below_interface`'s two
     # templates, `RELAYED_SENTENCES`), from the constructor or the solve
     "_refuse_if_grazing: str(exc) #1": "grazing floor",
+    # a buried wire that ends in the plane with no crossing junction there
+    # (momwire#2057): the solver's `_medium_spec._REFUSE_ENDS_IN_PLANE`, from
+    # the constructor or the solve, printed by the razor seam and (as a
+    # Python sentence the front built) by the bspline seam
+    "_refuse_if_ends_in_plane: str(exc) #1": "ends in the plane",
 }
 
 # The solver sentences the `solver scope` and `grazing floor` relays print:
@@ -222,7 +227,7 @@ def relayed_sentences() -> dict[str, str]:
     print: each ``raise NotImplementedError(<literal or f-string>)``, and the
     :data:`RELAYED_TEMPLATES` (read off the module: one of their literals is
     an f-string filled at import)."""
-    from momwire import _below_interface
+    from momwire import _below_interface, _medium_spec
 
     tree = ast.parse(RELAYED_SOURCE.read_text(encoding="utf-8"))
     out = {}
@@ -238,6 +243,9 @@ def relayed_sentences() -> dict[str, str]:
             out[f"NotImplementedError: {_key(parts)}"] = _regex(parts)
     for name in RELAYED_TEMPLATES:
         out[name] = _regex(_format_parts(getattr(_below_interface, name)))
+    out["_REFUSE_ENDS_IN_PLANE"] = _regex(
+        _format_parts(_medium_spec._REFUSE_ENDS_IN_PLANE)
+    )
     return out
 
 
@@ -452,6 +460,7 @@ def test_the_relays_are_what_they_say():
                     "geometry",
                     "near",
                     "mixed",
+                    "shape",  # `_wire_shape_refusal`'s, in turn a `_REFUSE_*`
                 }, (name, v.id)
             else:
                 assert (
