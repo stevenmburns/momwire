@@ -1,0 +1,11 @@
+CM B12 timing deck: an invented tapered whip, three radii, over a reflection-coefficient ground
+CE
+GW 1 1464 0 0 0.3 0 0 12.3 0.002
+GW 2 1464 0 0 12.3 0 0 24.3 0.0015
+GW 3 1464 0 0 24.3 0 0 36.3 0.001
+GE 1
+GN 0 0 0 0 13 0.005
+EX 0 1 1 0 1 0
+FR 0 1 0 0 14.0 0
+XQ
+EN
