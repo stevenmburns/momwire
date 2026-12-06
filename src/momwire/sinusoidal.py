@@ -144,6 +144,15 @@ _HAVE_FIELD_TENSOR_EK_REFL = (
     and hasattr(_acc, "sinusoidal_field_tensor_ek_refl")
     and _EK_IRA_PER_PAIR
 )
+# momwire#1905 item 2: the four real-k tensors above take `a_rows`, one
+# observer radius per row, so mixed per-wire radii are one call instead of
+# one per constant-radius run (`_radius_runs`) and a concatenate of the
+# parts. Row m is the scalar call's arithmetic at a = a_rows[m], to the bit:
+# the kernels read the radius only as its square, per row, and the runs'
+# scalar is the same double (`float(a_seg[s])`).
+_HAVE_A_ROWS = _acc is not None and bool(
+    getattr(_acc, "sin_field_tensor_a_rows_1905", False)
+)
 
 _EULER_GAMMA = 0.5772156649015329
 
@@ -3591,7 +3600,7 @@ class SinusoidalSolver(
             ind1, ind2 = self._ek_gating(geom)
             src_a = np.ascontiguousarray(self._seg_radius(geom), dtype=np.float64)
 
-            def _call_ek(rows, a):
+            def _call_ek(rows, a, **a_rows):
                 return _acc.sinusoidal_field_tensor_ek(
                     np.ascontiguousarray(seg_c[rows], dtype=np.float64),
                     np.ascontiguousarray(seg_t[rows], dtype=np.float64),
@@ -3607,14 +3616,17 @@ class SinusoidalSolver(
                     np.ascontiguousarray(ind1, dtype=np.int8),
                     np.ascontiguousarray(ind2, dtype=np.int8),
                     self._cancel_flag,
+                    **a_rows,
                 )
 
-            # The observer radius is still one scalar per call (EFLD's `ai`),
-            # so mixed radii still split into constant-radius observer-row
-            # runs. Spelled out rather than shared with the EK-OFF block
-            # below so that block's diff stays empty.
+            # The observer radius is EFLD's `ai`, the observer segment's:
+            # one scalar for a uniform deck; mixed radii take it per row
+            # (`a_rows`), or, from an older accelerator, one call per
+            # constant-radius run of observer rows.
             if self._uniform_radius is not None:
                 return _call_ek(win, self._uniform_radius)
+            if _HAVE_A_ROWS:
+                return _call_ek(win, 0.0, **self._a_rows_kw(geom, win))
             parts = [
                 _call_ek(slice(s, e), a)
                 for s, e, a in self._radius_runs(geom, obs_rows)
@@ -3635,7 +3647,7 @@ class SinusoidalSolver(
         ):
             gx, gw = self._leggauss_cached(self.n_qp_const)
 
-            def _call(rows, a):
+            def _call(rows, a, **a_rows):
                 return _acc.sinusoidal_field_tensor(
                     np.ascontiguousarray(seg_c[rows], dtype=np.float64),
                     np.ascontiguousarray(seg_t[rows], dtype=np.float64),
@@ -3648,15 +3660,19 @@ class SinusoidalSolver(
                     np.ascontiguousarray(gx, dtype=np.float64),
                     np.ascontiguousarray(gw, dtype=np.float64),
                     self._cancel_flag,
+                    **a_rows,
                 )
 
             if self._uniform_radius is not None:
                 return _call(win, self._uniform_radius)
-            # Mixed per-wire radii: the radius is the OBSERVER segment's
-            # (necpp EFLD convention) and the C++ kernel takes one scalar,
-            # so dispatch one call per contiguous constant-radius run of
-            # observer rows and stitch — segments are wire-contiguous, so
-            # runs are few (same pattern as the bspline kernels, #147).
+            # Mixed radii, one call: row m at its own radius (`a_rows`).
+            if _HAVE_A_ROWS:
+                return _call(win, 0.0, **self._a_rows_kw(geom, win))
+            # An older accelerator takes one scalar radius (the OBSERVER
+            # segment's, necpp's EFLD convention), so dispatch one call per
+            # contiguous constant-radius run of observer rows and stitch —
+            # segments are wire-contiguous, so runs are few (same pattern as
+            # the bspline kernels, #147).
             parts = [
                 _call(slice(s, e), a) for s, e, a in self._radius_runs(geom, obs_rows)
             ]
@@ -5613,7 +5629,7 @@ class SinusoidalSolver(
             ind1, ind2 = self._ek_gating(geom)
             src_a = np.ascontiguousarray(self._seg_radius(geom), dtype=np.float64)
 
-            def _call_ek_refl(rel_rows, a):
+            def _call_ek_refl(rel_rows, a, **a_rows):
                 # `rel_rows` indexes the shared band-relative space (0 ..
                 # band size) that `obs_c`/`obs_t` and the `_image_refl_band`
                 # tables above are already built in — one slice serves both.
@@ -5638,14 +5654,15 @@ class SinusoidalSolver(
                     np.ascontiguousarray(tn_p[rel_rows], dtype=np.float64),
                     complex(eps_t),
                     self._cancel_flag,
+                    **a_rows,
                 )
 
-            # Observer radius is still one scalar per call (EFLD's `ai`), so
-            # mixed radii still split into constant-radius observer-row runs.
-            # Spelled out rather than shared with the EK-OFF block below so
-            # that block's diff stays empty (same reason as `_field_tensor`).
+            # The observer radius as `_field_tensor` passes it: a scalar, per
+            # row (`a_rows`), or per constant-radius run from an older build.
             if self._uniform_radius is not None:
                 return _call_ek_refl(slice(None), self._uniform_radius)
+            if _HAVE_A_ROWS:
+                return _call_ek_refl(slice(None), 0.0, **self._a_rows_kw(geom, win))
             parts = [
                 _call_ek_refl(slice(s - i0, e - i0), a)
                 for s, e, a in self._radius_runs(geom, obs_rows)
@@ -5673,7 +5690,7 @@ class SinusoidalSolver(
             seg_h = geom["seg_h"]
             gx, gw = self._leggauss_cached(self.n_qp_const)
 
-            def _call(rel_rows, a):
+            def _call(rel_rows, a, **a_rows):
                 # `rel_rows` indexes the shared band-relative space (0 ..
                 # band size) that `obs_c`/`obs_t` and the `_image_refl_band`
                 # tables above are already built in — one slice serves both.
@@ -5695,12 +5712,16 @@ class SinusoidalSolver(
                     np.ascontiguousarray(tn_p[rel_rows], dtype=np.float64),
                     complex(eps_t),
                     self._cancel_flag,
+                    **a_rows,
                 )
 
             if self._uniform_radius is not None:
                 return _call(slice(None), self._uniform_radius)
-            # Mixed per-wire radii: one call per constant-radius run of
+            # Mixed per-wire radii: row m at its own radius (`a_rows`), or
+            # from an older build one call per constant-radius run of
             # observer rows (see `_field_tensor` / `_radius_runs`).
+            if _HAVE_A_ROWS:
+                return _call(slice(None), 0.0, **self._a_rows_kw(geom, win))
             parts = [
                 _call(slice(s - i0, e - i0), a)
                 for s, e, a in self._radius_runs(geom, obs_rows)
@@ -8470,6 +8491,17 @@ class SinusoidalSolver(
                 if self._uniform_radius is not None
                 else self._seg_radius(geom)[win][:, None]
             ),
+        }
+
+    def _a_rows_kw(self, geom, win):
+        """`{"a_rows": ...}`, the observer radius of each row in `win` for the
+        tensors' per-row radius (momwire#1905 item 2): the values
+        `_radius_runs` hands out one run at a time, so a row's radius is the
+        same double either way. The scalar `a` beside it is then unread."""
+        return {
+            "a_rows": np.ascontiguousarray(
+                self._seg_radius(geom)[win], dtype=np.float64
+            )
         }
 
     def _radius_runs(self, geom, obs_rows=None):
