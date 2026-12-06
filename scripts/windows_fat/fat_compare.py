@@ -15,8 +15,12 @@ counts; exits 1 on any mismatch, or when nothing was compared.
 --by-name: FAT is a copy under a deprecated variant name
 (`momwire-nec5-razor2p-sse2.exe`, momwire#2090) and picks the variant that
 name asks for (no MOMWIRE_FORCE_VARIANT); every printout it writes must
-carry line 2's "(renamed from <its file stem>)" note, which is the one
-difference allowed and is removed before the bytes are compared.
+end line 2 with the rename note, which is the one difference allowed and is
+removed before the bytes are compared. The note is in the form line 2's
+79-column rule leaves it (`_printout.compose_stamp`, momwire#2201): "(renamed
+from <its file stem>)" where it fits, "(renamed from -<variant>)" where it
+does not (a deck whose `CM momwire: pair_reuse` card adds "+pair_reuse" to a
+razor2p line 2), "(renamed)" last (`rename_notes`).
 --sde/--cpu: both run under Intel SDE emulating CPU (`wsm`, `snb`, `hsw`),
 which faults on any instruction that CPU lacks. Both, not FAT alone: the
 DLLs beside them (OpenBLAS, the UCRT's math, the VC++ runtime) pick their
@@ -37,6 +41,36 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TIMEOUT = 900
+
+
+def rename_notes(stem: str) -> list[bytes]:
+    """The rename note's forms, longest first, each with the blank that joins
+    it to line 2: the whole old name, then what follows the basis name in it
+    (`_printout._short_rename`), then the bare note."""
+    forms = [f"(renamed from {stem})"]
+    for basis in ("razor2p", "bs2"):
+        at = stem.find(basis)
+        if at >= 0 and stem[at + len(basis) :]:
+            forms.append(f"(renamed from {stem[at + len(basis) :]})")
+            break
+    forms.append("(renamed)")
+    return [f" {form}".encode() for form in forms]
+
+
+def strip_rename(body: bytes, notes: list[bytes]) -> tuple[bytes, bool]:
+    """`body` with the rename note cut from the end of line 2 (its CR kept),
+    and whether one was there."""
+    lines = body.split(b"\n")
+    if len(lines) < 2:
+        return body, False
+    line2 = lines[1]
+    cr = line2.endswith(b"\r")
+    core = line2[:-1] if cr else line2
+    for note in notes:
+        if core.endswith(note):
+            lines[1] = core[: -len(note)] + (b"\r" if cr else b"")
+            return b"\n".join(lines), True
+    return body, False
 
 
 def run(
@@ -100,8 +134,10 @@ def main(argv: list[str]) -> int:
     )
     decks = sorted(set().union(*decks))
     copies = a.copies.split(",")
-    # line 2's tail, after the blank that joins it (exe_name.h)
-    note = f" (renamed from {Path(a.fat).stem})".encode()
+    # line 2's tail, after the blank that joins it (exe_name.h), in each
+    # form the 79-column rule may leave it
+    notes = rename_notes(Path(a.fat).stem)
+    note = notes[0]
     work = Path(tempfile.mkdtemp())
     jobs = [(i, deck, copy) for i, deck in enumerate(decks) for copy in copies]
 
@@ -126,8 +162,8 @@ def main(argv: list[str]) -> int:
         y = run(one_cmd, deck, out, env)
         noted = None
         if a.by_name and x[0] >= 0:
-            noted = note in x[2]
-            x = (x[0], x[1], x[2].replace(note, b""))
+            body, noted = strip_rename(x[2], notes)
+            x = (x[0], x[1], body)
         return deck, copy, x, y, noted
 
     same = differ = refused = faulted = nonzero = unnoted = 0
@@ -138,7 +174,10 @@ def main(argv: list[str]) -> int:
                 continue
             if noted is False:
                 unnoted += 1
-                print(f"NO NOTE {copy} {deck}: line 2 lacks {note!r}", flush=True)
+                print(
+                    f"NO NOTE {copy} {deck}: line 2 lacks {note!r} in any form",
+                    flush=True,
+                )
             if x[0] != 0 or y[0] != 0:
                 nonzero += 1
             if x == y:
