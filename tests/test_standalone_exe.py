@@ -227,7 +227,10 @@ def test_momwire_times_on_both_routes(route, tmp_path):
     (line,) = tc.times_lines(run.stderr)
     assert line["route"] == route and line["runs"] == 1 and line["fill_ms"] > 0.0
     if route == "fallback":
-        assert line["load_ms"] > line["fill_ms"]  # CPython and momwire's import
+        # CPython and momwire's import. Not compared with fill_ms: since
+        # momwire#1494 scipy loads inside the solve, not at import, so the
+        # fill can now outlast the load.
+        assert line["load_ms"] > 0.0
     ((fill, factor),), (run_time,) = tc.printout_timing(on)
     assert fill + factor <= run_time + 1e-3
     assert tc.timed_extras(on)[1:] == (5, 1)
