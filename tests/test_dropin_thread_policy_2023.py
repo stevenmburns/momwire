@@ -48,6 +48,17 @@ def _deck(wires: int, segments: int) -> str:
     return "\n".join(cards) + "\n"
 
 
+def _ground_deck(segments: int) -> str:
+    """A horizontal half-wave copper dipole 10 m over Sommerfeld ground (GN 2,
+    LD 5): the wire loading calls scipy.special before the first factor."""
+    return (
+        "CM thread policy over ground\nCE\n"
+        f"GW 1,{segments},-5.,0.,10.,5.,0.,10.,1E-3\n"
+        "GE 1\nGN 2,0,0,0,13.,0.005\nLD 5,1,0,0,5.8E7\nFR 0,1,0,0,14.\n"
+        f"EX 0,1,{segments // 2 + 1},0,1.,0.\nXQ\nEN\n"
+    )
+
+
 SMALL = _deck(1, 21)  # 21 segments: one thread
 MIDDLE = _deck(10, 20)  # 200 segments: four threads, or every core below that
 
@@ -493,6 +504,17 @@ def test_a_pool_started_small_grows_to_the_decks_count(deck, want):
     assert seen["left"] == [1]
     # The variables were the start's, not the user's.
     assert seen["env"] == {"OPENBLAS_NUM_THREADS": None, _mech.BLAS_POOL_ENV: None}
+
+
+def test_a_loaded_wire_over_ground_still_starts_its_scipy_pool_small():
+    """momwire#1494: scipy.linalg loads at first use, and scipy.special (the
+    wire loading, before any factor) brings it in as a side effect. Its
+    OpenBLAS must start at one thread like numpy's, not at every core."""
+    seen = _small(_ground_deck(21))
+    if not seen["loaded"]:
+        pytest.skip("no OpenBLAS loaded to ask")
+    assert seen["fill"] == [min(2, _cpus())]
+    assert seen["left"] == [1]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="counts /proc/self/task")

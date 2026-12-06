@@ -380,22 +380,6 @@ def _factor_stage(fn):
     return timed
 
 
-def _scipy_linalg():
-    """Load ``scipy.linalg`` the first time a solve needs it (momwire#1494).
-
-    It used to load with ``import momwire``, before an answer began. Now it
-    loads inside the answer, after the thread policy took the engine's start
-    pin away, so on a pool that started small its OpenBLAS would start at every
-    core. :func:`momwire._thread_policy.late_blas_start` gives that one load
-    the pin back."""
-    if "scipy.linalg" in sys.modules:
-        return
-    from . import _thread_policy
-
-    with _thread_policy.late_blas_start():
-        import scipy.linalg  # noqa: F401
-
-
 # ---------------------------------------------------------------------------
 # scipy.linalg.lu_factor / lu_solve
 # ---------------------------------------------------------------------------
@@ -404,7 +388,6 @@ def _scipy_linalg():
 @_factor_stage
 def lu_factor(a, overwrite_a=False, check_finite=True):
     """``scipy.linalg.lu_factor``, on the host's getrf when one is published."""
-    _scipy_linalg()
     import scipy.linalg
     from scipy.linalg import LinAlgWarning
 
@@ -436,7 +419,6 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
 @_factor_stage
 def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
     """``scipy.linalg.lu_solve``, on the host's getrs when one is published."""
-    _scipy_linalg()
     import scipy.linalg
 
     lu, piv = lu_and_piv
@@ -509,7 +491,6 @@ def lu_factor_strict(a, overwrite_a=False, check_finite=True):
     warning). On, the norm is taken before getrf can overwrite ``a`` and an
     rcond below machine epsilon warns as `solve` does.
     """
-    _scipy_linalg()
     import scipy.linalg
     from scipy.linalg import LinAlgWarning
 
@@ -959,7 +940,6 @@ def _mixed_refine(a1, at32, trans, b2, anorm, norm="1"):
     the solve falls back. At most `_mixed_sweeps_cap` corrections.
     Memory: the complex64 factors (half of a1) and (n, k) vectors; the
     factors are dropped before returning, either way."""
-    _scipy_linalg()
     import scipy.linalg
 
     n = a1.shape[0]
@@ -1098,7 +1078,6 @@ def solve(a, b):
     Under :func:`mixed_lu_scope` a C-ordered complex128 system on the
     no-host route is first tried by :func:`_mixed_refine`; where that
     falls back, everything below runs as with the flag off."""
-    _scipy_linalg()
     import scipy.linalg
 
     a1 = np.asarray(a)
@@ -1215,7 +1194,6 @@ def _finite_1norm_c(a1):
     without it, lange("I") of the F-ordered view ``a1.T`` sums the same
     column chains (zlange's infinity-norm loop: row i of ``a1.T`` is column
     i of ``a1``, accumulated in ascending column order of ``a1.T``)."""
-    _scipy_linalg()
     import scipy.linalg
 
     dtype = a1.dtype
@@ -1280,7 +1258,6 @@ def solve_transposed(a, b):
     flag-off answer to the bit. The factor clock counts the whole call,
     refinement and any fallback included.
     """
-    _scipy_linalg()
     import scipy.linalg
 
     a1 = np.asarray(a)
