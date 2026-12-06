@@ -178,21 +178,13 @@ static void check_far_r(double far_r) {
     }
 }
 
-// The sources' per-segment precompute, H = seg_h / 2 and sin(kH), cos(kH):
-// ONE out-of-line function for both routes. Its loop is a candidate for the
-// compiler's vectorizer, whose libmvec sin/cos can differ from libm's in the
-// last bit; inlined into two callers it was compiled two ways (measured: the
-// fused route's cos(kH) moved one ulp on a stepped-length deck, its Phi_cos by
-// 2e-16), so the far route and the fused route take it from here.
-__attribute__((noinline)) static void far_source_tables(size_t N, const double *seg_h,
-                                                        double k, double *H_n,
-                                                        double *sin_kH, double *cos_kH) {
-    for (size_t n = 0; n < N; n++) {
-        H_n[n] = 0.5 * seg_h[n];
-        sin_kH[n] = std::sin(k * H_n[n]);
-        cos_kH[n] = std::cos(k * H_n[n]);
-    }
-}
+// The sources' per-segment precompute, H = seg_h / 2 and sin(kH), cos(kH),
+// is `mw::sinusoidal::sin_source_tables` (`_sinusoidal_core.cpp`), the one
+// compiled table of every reduced-kernel route (momwire#2122). Inlined into
+// two callers, a loop like it compiled two ways (measured at #2082: the
+// fused route's cos(kH) one ulp off the two-pass one's on a stepped-length
+// deck, its Phi_cos by 2e-16), so the far routes, the fused one and the
+// shipped two-pass tensors all take it from there.
 
 // A far-aware row's per-call constants, read-only and shared by the threads:
 // the sources' per-segment precompute, the rule and the prefactors, each as
@@ -548,7 +540,8 @@ far_impl(F64 obs_centers, F64 obs_tangents, F64 src_centers, F64 src_tangents,
     py::gil_scoped_release release;
 
     std::vector<double> H_n(N), sin_kH(N), cos_kH(N);
-    far_source_tables(N, seg_h.data(), k, H_n.data(), sin_kH.data(), cos_kH.data());
+    mw::sinusoidal::sin_source_tables(N, seg_h.data(), k, H_n.data(), sin_kH.data(),
+                                      cos_kH.data());
     std::vector<double> glt_v(n_qp), glw_v(n_qp);
     for (size_t q = 0; q < n_qp; q++) {
         glt_v[q] = glt(q);
@@ -655,7 +648,6 @@ overlay_impl(C128 base_const, C128 base_sin, C128 base_cos, F64 obs_centers,
     auto ot = obs_tangents.unchecked<2>();
     auto sc = src_centers.unchecked<2>();
     auto st = src_tangents.unchecked<2>();
-    auto sh = seg_h.unchecked<1>();
     size_t M = oc.shape(0);
     size_t N = sc.shape(0);
     for (const auto *b : {&base_const, &base_sin, &base_cos}) {
@@ -693,11 +685,11 @@ overlay_impl(C128 base_const, C128 base_sin, C128 base_cos, F64 obs_centers,
 
     py::gil_scoped_release release;
 
-    std::vector<double> H_n(N), sin_kH(N);
-    for (size_t n = 0; n < N; n++) {
-        H_n[n] = 0.5 * sh(n);
-        sin_kH[n] = std::sin(k * H_n[n]);
-    }
+    // The same table as every other reduced-kernel route (momwire#2122); the
+    // lumped field reads sin(kH) only.
+    std::vector<double> H_n(N), sin_kH(N), cos_kH(N);
+    mw::sinusoidal::sin_source_tables(N, seg_h.data(), k, H_n.data(), sin_kH.data(),
+                                      cos_kH.data());
     const double a_sq = a * a;
     const double far_r2 = far_r * far_r;
 
@@ -907,7 +899,7 @@ void sinusoidal_fill_rows_far(const FillRowsArgs &A, double far_r) {
 
     // Per-source-segment precompute, `far_impl`'s own function.
     std::vector<double> H_n(N), sin_kH(N), cos_kH(N);
-    far_source_tables(N, A.seg_h, k, H_n.data(), sin_kH.data(), cos_kH.data());
+    sin_source_tables(N, A.seg_h, k, H_n.data(), sin_kH.data(), cos_kH.data());
     std::vector<double> glt_v(n_qp), glw_v(n_qp);
     for (size_t q = 0; q < n_qp; q++) {
         glt_v[q] = A.gl_t[q];
