@@ -88,7 +88,7 @@ def test_the_copy_is_solved_once_and_said_so(cls):
     s, found = _build(cls, **_corner())
     assert len(found) == 1
     msg = str(found[0].message)
-    assert "1 wire(s) listed twice" in msg and "wires 2 and 3." in msg
+    assert "1 wire(s) listed twice" in msg and "wire indices 2 and 3." in msg
     assert "solved ONCE" in msg and "momwire#1042" in msg
     ref, none = _build(cls, **_corner(dup=False))
     assert none == []

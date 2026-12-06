@@ -319,7 +319,9 @@ def _normalize_junctions(junctions, wires_polylines, n_per_edge_per_wire):
     return out
 
 
-def normalize_node_gaps(node_gaps, junctions, n_wires, *, junction_ports=()):
+def normalize_node_gaps(
+    node_gaps, junctions, n_wires, *, junction_ports=(), wire_labels=None
+):
     """The `node_gaps=` spec → a validated `[(wire, "start"|"end", volts)]`.
 
     A series EMF at a node, addressed by ONE member of the junction group it
@@ -380,7 +382,8 @@ def normalize_node_gaps(node_gaps, junctions, n_wires, *, junction_ports=()):
         j_idx = end_to_junction.get(member)
         if j_idx is None:
             raise ValueError(
-                f"node_gaps[{i}]: the {end} of wire {wire} is not a member "
+                f"node_gaps[{i}]: the {end} of "
+                f"{wire_name(wire_labels, wire, bare=True)} is not a member "
                 "of any junction group — a series node gap lives at a "
                 "junction; for a feed inside a wire use feeds="
             )
@@ -395,7 +398,8 @@ def normalize_node_gaps(node_gaps, junctions, n_wires, *, junction_ports=()):
             )
         if member in seen_members:
             raise ValueError(
-                f"node_gaps[{i}]: the {end} of wire {wire} is listed twice"
+                f"node_gaps[{i}]: the {end} of "
+                f"{wire_name(wire_labels, wire, bare=True)} is listed twice"
             )
         if j_idx in seen_junctions and len(junctions[j_idx]) == 2:
             raise ValueError(
@@ -419,6 +423,50 @@ def normalize_node_gaps(node_gaps, junctions, n_wires, *, junction_ports=()):
 # --------------------------------------------------------------------------
 # A wire listed twice (momwire#1042)
 # --------------------------------------------------------------------------
+
+
+def wire_name(labels, w, *, bare=False):
+    """How a message names solver wire `w` (momwire#2111): the deck's own
+    tag(s) when `labels` (one tuple of GW tags per solver wire, or None for
+    a caller with none) carries them -- one tag, or every tag of a chain the
+    importer merged into one solver wire -- else the zero-based index a
+    Python caller built, called that.
+
+    `bare`: a message the C++ front cores say too, which have no labels to
+    read, keeps its old words for a caller with none (``wire 1``, no
+    "index"), so the two stay one sentence."""
+    if labels is not None and labels[w] is not None and len(labels[w]) > 0:
+        tags = [int(t) for t in labels[w]]
+        if len(tags) == 1:
+            return f"wire {tags[0]}"
+        return (
+            "wires "
+            + " and ".join([", ".join(str(t) for t in tags[:-1]), str(tags[-1])])
+            + " (chained into one)"
+        )
+    return f"wire {int(w)}" if bare else f"wire index {int(w)}"
+
+
+def wires_phrase(labels, ws):
+    """``(noun, names)`` for the wires `ws`, in the order given: the deck's
+    own tags (each once) when every wire has them, else the solver's wire
+    indices, called that (momwire#2111).  `labels` is as for `wire_name`."""
+    if labels is not None and all(labels[w] for w in ws):
+        names: list[int] = []
+        for w in ws:
+            for t in labels[w]:
+                if int(t) not in names:
+                    names.append(int(t))
+        return ("wire" if len(names) == 1 else "wires"), names
+    return ("wire index" if len(ws) == 1 else "wire indices"), [int(w) for w in ws]
+
+
+def _and_list(names):
+    """``3``, ``3 and 12``, ``3, 7 and 12``."""
+    shown = [str(n) for n in names]
+    if len(shown) == 1:
+        return shown[0]
+    return ", ".join(shown[:-1]) + " and " + shown[-1]
 
 
 class DuplicateWire(UserWarning):
@@ -648,6 +696,26 @@ def _merge_connected_alike(wires, dups, junctions):
     return removed, kept_coincident
 
 
+def pair_subject(labels, twin, r, verb="are"):
+    """``wires 3 and 12 are`` (or `verb`) for a twin and its copy, in the
+    deck's tags when `labels` has them (momwire#2111); two cards of one tag
+    read ``wire 2 and its copy``."""
+    if labels is None:
+        return f"wires {twin} and {r} {verb}"
+    noun, names = wires_phrase(labels, [twin, r])
+    if len(names) == 1 and noun == "wire":
+        return f"wire {names[0]} and its copy {verb}"
+    return f"{noun} {_and_list(names)} {verb}"
+
+
+def copy_name(labels, twin, r):
+    """What a refusal tells the caller to delete: the copy, by tag."""
+    noun, names = wires_phrase(labels, [twin, r])
+    if len(names) == 1 and noun == "wire":
+        return f"the second copy of wire {names[0]}"
+    return wire_name(labels, r, bare=True)
+
+
 def drop_duplicated_wires(
     family,
     wires,
@@ -659,6 +727,7 @@ def drop_duplicated_wires(
     junction_refs=(),
     refuse_reason=None,
     coincident_refusal=None,
+    wire_labels=None,
 ):
     """Solve a wire listed twice ONCE (momwire#1042), or refuse by name.
 
@@ -692,6 +761,11 @@ def drop_duplicated_wires(
     list of tuples whose first entry is a wire index. Returns
     ``(wires, n_per_edge_per_wire, per_wire, sites, junctions, dedup)`` with
     ``dedup`` None and everything returned unchanged when there is no copy.
+
+    `wire_labels` (momwire#2111): per INPUT wire, the deck's own GW tags (a
+    sequence of ints, or None for a wire with none). With them the messages
+    here name the deck's wires, which is what a reader can find; without,
+    they name the caller's zero-based wire indices and say so.
     """
     per_wire = dict(per_wire or {})
     sites = dict(sites or {})
@@ -702,9 +776,10 @@ def drop_duplicated_wires(
 
     def refuse(r, twin, why):
         exc = ValueError(
-            f"{family}: wires {twin} and {r} are the same wire listed twice, "
-            f"and {why}, so they cannot be merged into one conductor. Delete "
-            f"wire {r}, or make the two copies identical - momwire#1042"
+            f"{family}: {pair_subject(wire_labels, twin, r)} the same wire "
+            f"listed twice, and {why}, so they cannot be merged into one "
+            f"conductor. Delete {copy_name(wire_labels, twin, r)}, or make "
+            f"the two copies identical - momwire#1042"
         )
         exc.duplicate = DuplicateWireRefusal(r, twin, why)
         raise exc
@@ -713,8 +788,8 @@ def drop_duplicated_wires(
     if kept_coincident and coincident_refusal:
         r, twin = kept_coincident[0]
         raise ValueError(
-            f"{family}: wires {twin} and {r} coincide, vertex for vertex, but "
-            f"are joined to different wires, so they are two conductors "
+            f"{family}: {pair_subject(wire_labels, twin, r, 'coincide')}, "
+            f"vertex for vertex, but are joined to different wires, so they are two conductors "
             f"written on one path rather than a wire listed twice, and "
             f"{coincident_refusal} - momwire#1333"
         )
@@ -736,7 +811,12 @@ def drop_duplicated_wires(
                 # On the twin as much as on the copy: a gap or load on one
                 # of two coincident conductors is bridged by the other.
                 if int(entry[0]) in (r, twin):
-                    refuse(r, twin, f"{name} places a site on wire {int(entry[0])}")
+                    refuse(
+                        r,
+                        twin,
+                        f"{name} places a site on "
+                        f"{wire_name(wire_labels, int(entry[0]), bare=True)}",
+                    )
 
     # Explicit junctions: a merged copy's end stands beside its twin's
     # coincident end (`_merge_connected_alike` merges nothing else), so
@@ -804,13 +884,26 @@ def drop_duplicated_wires(
 
     # ONE advisory per construction, however many copies: a GM-built wire
     # grid can repeat hundreds (cebik 6-6-nec4.nec: 1372).
-    pairs = [f"{twin} and {r}" for r, twin, _rev in dedup.removed]
+    # momwire#2111: the deck's own tags when the caller has them (a card the
+    # importer cut into pieces repeats one pair of tags once per piece, so a
+    # repeat is said once), else the solver's wire indices, called that.
+    pairs = []
+    for r, twin, _rev in dedup.removed:
+        _noun, names = wires_phrase(wire_labels, [twin, r])
+        text = _and_list(names) if len(names) > 1 else f"{names[0]} (twice)"
+        if text not in pairs:
+            pairs.append(text)
+    noun = (
+        "wires"
+        if wire_labels is not None and all(wire_labels[w] for w in range(n))
+        else "wire indices"
+    )
     named = "; ".join(pairs[:6]) + (
         f"; and {len(pairs) - 6} more pairs" if len(pairs) > 6 else ""
     )
     warnings.warn(
         f"{family}: {len(pairs)} wire(s) listed twice (their vertices "
-        f"coincide), each solved ONCE as the first of its pair: wires "
+        f"coincide), each solved ONCE as the first of its pair: {noun} "
         f"{named}. Two coincident copies have no answer of their own - the "
         f"split of current between them is undetermined - and the conductor "
         f"present once is what NEC-2 returns for such a deck. Each later "

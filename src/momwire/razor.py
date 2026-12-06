@@ -2073,6 +2073,7 @@ class RazorSolver(
         crossing_anchors=None,
         mixed_lu=None,
         cancel=None,
+        wire_labels=None,
         **unsupported,
     ):
         wires = list(wires) if wires is not None else []
@@ -2128,6 +2129,16 @@ class RazorSolver(
             },
             junctions=junctions,
             junction_refs=(),
+            wire_labels=wire_labels,
+        )
+        # momwire#2111: per SOLVED wire, the deck's own GW tags (None through
+        # the Python API, which names indices), for the messages below.
+        solved_labels = (
+            None
+            if wire_labels is None
+            else self._wire_dedup.to_solved(wire_labels)
+            if self._wire_dedup is not None
+            else list(wire_labels)
         )
         wire_radius = _per_wire["wire_radius"]
         wire_conductivity = _per_wire["wire_conductivity"]
@@ -2506,7 +2517,10 @@ class RazorSolver(
             )
 
         self.node_gaps = _wire_spec.normalize_node_gaps(
-            node_gaps, [list(g["ends"]) for g in groups], len(self.wires_polylines)
+            node_gaps,
+            [list(g["ends"]) for g in groups],
+            len(self.wires_polylines),
+            wire_labels=solved_labels,
         )
         grounded_members = {end for g in groups if g["grounded"] for end in g["ends"]}
         crossing = self._node_gap_crossing_groups(groups, grounded_members)

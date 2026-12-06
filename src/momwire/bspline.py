@@ -1963,6 +1963,7 @@ class BSplineSolver(
             },
             junctions=junctions,
             junction_refs=tuple(junction_ports or ()),
+            wire_labels=wire_labels,
         )
         wire_radius = _per_wire["wire_radius"]
         wire_conductivity = _per_wire["wire_conductivity"]
@@ -2502,6 +2503,13 @@ class BSplineSolver(
             self.junctions,
             n_w,
             junction_ports=[j for j, _v in self.junction_ports],
+            wire_labels=(
+                None
+                if wire_labels is None
+                else self._wire_dedup.to_solved(wire_labels)
+                if self._wire_dedup is not None
+                else list(wire_labels)
+            ),
         )
 
         # `compute_impedance(...)` and `currents_at_knots(coeffs)` both call
@@ -2739,7 +2747,10 @@ class BSplineSolver(
                 edge_vec = p1 - p0
                 edge_len = float(norm3(edge_vec))
                 if edge_len < 1e-15:
-                    raise ValueError(f"wire {w_idx} edge {e_idx} has zero length")
+                    raise ValueError(
+                        f"{_wire_spec.wire_name(self._wire_labels, w_idx, bare=True)} "
+                        f"edge {e_idx} has zero length"
+                    )
                 tan = edge_vec / edge_len
                 n_e = npe_list[e_idx]
                 h_e = edge_len / n_e
@@ -9338,6 +9349,7 @@ class BSplineSolver(
             serve_plan_fn=self._buried_serve_plan,
             somm_grid_fn=self._somm_grid,
             crossing_node_members_fn=self._crossing_node_members,
+            wire_labels=self._wire_labels,
             ground_z=self.ground_z,
             eps=self.eps,
             omega=self.omega,
