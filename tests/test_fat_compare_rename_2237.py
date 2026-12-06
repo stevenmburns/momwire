@@ -67,3 +67,18 @@ def test_a_missing_note_or_one_elsewhere_is_not_stripped():
     assert fc.strip_rename(plain, notes) == (plain, False)
     elsewhere = b"1\r\n momwire 0.101.1 razor2p sse2\r\n (renamed from -sse2)\r\n"
     assert fc.strip_rename(elsewhere, notes) == (elsewhere, False)
+
+
+def test_every_header_of_a_chained_deck_is_stripped():
+    """A chained (NX) or streamed deck writes one header per structure: the
+    note comes off each line 2, and one header without it fails the gate."""
+    fc = _fat_compare()
+    notes = fc.rename_notes("momwire-nec5-bs2-sse2")
+    head = b" momwire 0.101.1 bs2 sse2"
+    noted = head + b" (renamed from momwire-nec5-bs2-sse2)"
+    served = b" momwire: pair_reuse used"
+    body = b"\r\n".join([b"1", noted, served, b" x", b"1", noted, b"", b" y", b""])
+    want = b"\r\n".join([b"1", head, served, b" x", b"1", head, b"", b" y", b""])
+    assert fc.strip_rename(body, notes) == (want, True)
+    half = b"\r\n".join([b"1", noted, b" x", b"1", head, b" y", b""])
+    assert fc.strip_rename(half, notes)[1] is False

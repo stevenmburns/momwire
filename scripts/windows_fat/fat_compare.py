@@ -58,19 +58,25 @@ def rename_notes(stem: str) -> list[bytes]:
 
 
 def strip_rename(body: bytes, notes: list[bytes]) -> tuple[bytes, bool]:
-    """`body` with the rename note cut from the end of line 2 (its CR kept),
-    and whether one was there."""
+    """`body` with the rename note cut from the end of every header's line 2
+    (`" momwire <version> <basis> <variant>..."`; a chained or streamed deck
+    writes one header per structure), each line's CR kept, and whether every
+    such line carried one. The served notes under line 2 (`" momwire: "`)
+    are not line 2s."""
     lines = body.split(b"\n")
-    if len(lines) < 2:
-        return body, False
-    line2 = lines[1]
-    cr = line2.endswith(b"\r")
-    core = line2[:-1] if cr else line2
-    for note in notes:
-        if core.endswith(note):
-            lines[1] = core[: -len(note)] + (b"\r" if cr else b"")
-            return b"\n".join(lines), True
-    return body, False
+    seen = noted = 0
+    for k, line in enumerate(lines):
+        if not line.startswith(b" momwire ") or k == 0:
+            continue
+        seen += 1
+        cr = line.endswith(b"\r")
+        core = line[:-1] if cr else line
+        for note in notes:
+            if core.endswith(note):
+                lines[k] = core[: -len(note)] + (b"\r" if cr else b"")
+                noted += 1
+                break
+    return b"\n".join(lines), seen > 0 and noted == seen
 
 
 def run(
