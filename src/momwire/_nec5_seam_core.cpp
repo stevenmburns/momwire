@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -617,11 +618,50 @@ const char *const REFUSE_BURIED_WITH_CONTACT_TAIL =
     "above-ground wire clear of z = 0 (an elevated feed over a buried "
     "counterpoise is served), or model the buried structure alone";
 
+// `_wire_shape_refusal` (momwire#2099): the first wire whose radius is not
+// above zero, or whose ends (a bent wire's edges, one by one) coincide to
+// within the solver's own 1e-15 floor, in Python's words.
+std::string wire_shape_refusal(const Deck &d) {
+    for (const Wire &w : d.wires) {
+        if (!(w.radius > 0.0)) {
+            char buf[64];
+            std::snprintf(buf, sizeof buf, "%g", w.radius);
+            return "wire " + w.tag.str() +
+                   " has no radius to speak of: a wire's radius (GW field 8) must be greater than "
+                   "zero, and this deck writes " +
+                   (w.radius == 0.0 ? std::string("0") : std::string(buf));
+        }
+        std::vector<std::array<double, 3>> pts;
+        if (w.path.empty()) {
+            pts.push_back({w.end1[0], w.end1[1], w.end1[2]});
+            pts.push_back({w.end2[0], w.end2[1], w.end2[2]});
+        } else {
+            pts = w.path;
+        }
+        for (std::size_t i = 0; i + 1 < pts.size(); i++) {
+            double s = 0.0;
+            for (int k = 0; k < 3; k++) {
+                const double q = pts[i + 1][k] - pts[i][k];
+                s += q * q;
+            }
+            if (std::sqrt(s) < 1e-15)
+                return "wire " + w.tag.str() +
+                       " has zero length: its two ends are the same point, so there is no conductor "
+                       "to mesh - give the GW card two different end points, or delete the wire";
+        }
+    }
+    return "";
+}
+
 // `_geometry_refusal`, over the spans: the first span refusing (buried with
 // no lower medium under GN 1 / GD, or in the plane), then over GN 0 / GN 2 a
 // buried span on a deck that also stands an above span's END in the plane
 // that is not a crossing node.
 std::string geometry_refusal(const Deck &d) {
+    {
+        const std::string shape = wire_shape_refusal(d);
+        if (!shape.empty()) return shape;
+    }
     if (!has_interface(d)) return "";
     for (const Wire &w : d.wires) {
         if (w.path.empty()) continue;

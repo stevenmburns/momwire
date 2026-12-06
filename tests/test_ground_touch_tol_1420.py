@@ -280,6 +280,13 @@ def _check(name, deck):
     assert S._crossing_nodes(deck) == _ref_crossing_nodes(deck), name
     assert S._has_buried_wire(deck) == _ref_has_buried_wire(deck), name
     refusal = S._geometry_refusal(deck)
+    shape = S._wire_shape_refusal(deck)
+    if shape is not None:
+        # momwire#2099's rung sits above the rules this file holds, as the GE
+        # one below does: the walks know no wire shape, so a deck it refuses
+        # is held by `test_refusals_by_name_b02` instead.
+        assert refusal == shape, name
+        return
     if refusal is not None and "GE card says" in refusal:
         # momwire#2210 sits above the rules this file holds: the walks know
         # no GE flag, so they are compared on the decks it does not refuse.

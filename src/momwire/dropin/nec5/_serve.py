@@ -1396,6 +1396,42 @@ _REFUSE_BENT_BELOW = (
 )
 
 
+# momwire#2099 (RD_gw_zero_length, RD_gw_zero_radius): a wire the mesh cannot
+# be built on. NEC-5 stops on both; here each used to reach the solver and
+# print as an INTERNAL ERROR frame naming the interpreter's ValueError. Over
+# any ground or none, so they are asked before the ground rungs.
+_ZERO_LENGTH_EDGE = 1e-15  # the solver's own floor (`BSplineSolver._build_geometry`)
+_REFUSE_ZERO_LENGTH_WIRE = (
+    "wire {tag} has zero length: its two ends are the same point, so there "
+    "is no conductor to mesh - give the GW card two different end points, or "
+    "delete the wire"
+)
+_REFUSE_ZERO_RADIUS_WIRE = (
+    "wire {tag} has no radius to speak of: a wire's radius (GW field 8) must "
+    "be greater than zero, and this deck writes {radius}"
+)
+
+
+def _wire_shape_refusal(deck: Nec5Deck) -> str | None:
+    """The sentence for the first wire whose radius is not above zero or
+    whose ends coincide, or ``None``. The radius is asked first, then the
+    length; a bent wire (GA / GH) is asked edge by edge, as the solver walks
+    it."""
+    for wire in deck.wires:
+        if not wire.radius > 0.0:
+            return _REFUSE_ZERO_RADIUS_WIRE.format(
+                tag=wire.tag, radius="0" if wire.radius == 0.0 else f"{wire.radius:g}"
+            )
+        points = wire.path if wire.path else (wire.end1, wire.end2)
+        for a, b in zip(points, points[1:]):
+            if (
+                math.sqrt(sum((q - p) * (q - p) for p, q in zip(a, b)))
+                < _ZERO_LENGTH_EDGE
+            ):
+                return _REFUSE_ZERO_LENGTH_WIRE.format(tag=wire.tag)
+    return None
+
+
 def _geometry_refusal(deck: Nec5Deck) -> str | None:
     """``None`` when every wire can stand over this deck's ground, the
     sentence when one cannot.
@@ -1426,6 +1462,9 @@ def _geometry_refusal(deck: Nec5Deck) -> str | None:
     and in particular the seam and the solver agree wire for wire about which
     side of the line "an end in the plane" falls on.
     """
+    shape = _wire_shape_refusal(deck)
+    if shape is not None:
+        return shape
     if not _has_interface(deck):
         return None
     for wire in deck.wires:
