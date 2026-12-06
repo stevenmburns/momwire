@@ -61,7 +61,6 @@ from collections import Counter
 from typing import NamedTuple
 
 import numpy as np
-import scipy.sparse as sp
 
 from . import _fill_report, _lapack
 
@@ -542,6 +541,8 @@ class Adapted(NamedTuple):
 def adapted_basis(group, act, filled):
     """`Adapted` for `act`, each orbit's representative taken among the
     `filled` dofs (a bool mask: the rows the fill computes)."""
+    import scipy.sparse as sp
+
     G, n = act.perm.shape
     big = np.int64(n)
     key = np.where(filled[act.perm], act.perm, big)
