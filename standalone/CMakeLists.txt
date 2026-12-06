@@ -434,6 +434,12 @@ if(MW_EXE_BASIS STREQUAL "bspline_nec42")
 elseif(MW_EXE_BASIS STREQUAL "nec2c_sin")
   # route_sin.cpp answers for the NEC-2 portal too (both copies)
   set(MW_ROUTE_DEFS MW_ROUTE_NEC2=1)
+elseif(MW_EXE_BASIS STREQUAL "razor2p" AND MW_EXE_NO_PYTHON)
+  # route.cpp makes numpy's calls, the launcher's, where the hybrid build
+  # makes its embedded fallback's host-table ones (momwire#1563). Set here,
+  # not on the executable: route.cpp is compiled in these object libraries,
+  # which never see the executable's MW_EXE_NO_PYTHON.
+  set(MW_ROUTE_DEFS MW_ROUTE_NUMPY_CALLS=1)
 endif()
 target_compile_definitions(mw_core PRIVATE ${MW_ROUTE_DEFS})
 add_library(mw_core_serial OBJECT ${MW_CORE_SOURCES} ${MW_ROUTE})

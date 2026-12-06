@@ -1401,12 +1401,15 @@ def test_the_printout_decks_take_the_paths_they_name(driver, tmp_path):
     written for -- a dense node-gap column through zgemm, numpy's zgesv
     under two set currents, a complex EX 4 scale, three complex volts over a
     GD, an NX chain ending on a refusal, a three-run deck sharing one
-    preparation, the echo's two raises -- is compared above, not skipped."""
+    preparation, the echo's two raises, two real current sources whose
+    `coeffs @ w` cancels to ~1e-17 in one entry (momwire#1563: the no-Python
+    exe printed it from another BLAS call) -- is compared above, not
+    skipped."""
     pc = _printout_compare_module()
     if pc.scipy_openblas() is None or pc.numpy_openblas() is None:
         pytest.skip("no bundled OpenBLAS beside SciPy / numpy (not a wheel install)")
     decks = sorted(PRINTOUT_DECKS.glob("*.nec"))
-    assert len(decks) == 7
+    assert len(decks) == 8
     answers = pc.run_driver(driver[0]["nec5_razor_printout_driver"], decks, tmp_path)
     routes = {
         p.stem: (a["route"], a["seam"], a["raised"])
@@ -1420,6 +1423,7 @@ def test_the_printout_decks_take_the_paths_they_name(driver, tmp_path):
         "node_gap_ex4_complex": ("printed", "served", ""),
         "node_gap_two_sources": ("printed", "served", ""),
         "three_voltages_gd": ("printed", "served", ""),
+        "two_current_sources_cancel_1563": ("printed", "served", ""),
     }, routes
     chain = answers[0]["printout"]
     assert chain.count(b"- - - ANTENNA INPUT PARAMETERS - - -") == 2
