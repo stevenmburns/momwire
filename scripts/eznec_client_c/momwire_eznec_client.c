@@ -286,6 +286,49 @@ static const char *const ADVISORIES_DECK[] = {
 static const char *const ADVISORIES_ALL[] = {
     "all",
 };
+/* MOMWIRE_TIMES, the per-stage timing switch (momwire#2168, momwire#1591):
+ * `momwire_serve_client`'s TIMES_* constants.  Set to anything but the
+ * TIMES_OFF words (stripped, any case), the request rides ahead of
+ * everything else, the ADVISORIES request included; the engine answers its
+ * `times:` line in a frame ahead of everything else in the answer, and this
+ * launcher writes that line to stderr as `momwire_eznec_client._report_times`
+ * does -- route `resident`, the engine's cells, `write` grown by this
+ * launcher's own printout write, `total` its whole wall time.  Keep the
+ * brace-per-line shapes: the test reads them. */
+#define TIMES_ENV "MOMWIRE_TIMES"
+#define TIMES_ROUTE "resident"
+static const char TIMES_REQUEST[] = "\0TIMES\n";
+#define TIMES_REQUEST_LEN (sizeof TIMES_REQUEST - 1)
+static const char TIMES_FRAME_START[] = "\0TIMES\r\n";
+#define TIMES_FRAME_START_LEN (sizeof TIMES_FRAME_START - 1)
+static const char TIMES_FRAME_END[] = "\0\r\n";
+#define TIMES_FRAME_END_LEN (sizeof TIMES_FRAME_END - 1)
+static const char *const TIMES_OFF[] = {
+    "",
+    "0",
+    "false",
+    "no",
+    "off",
+};
+static const char *const TIMES_CELLS[] = {
+    "start",
+    "load",
+    "seam",
+    "ground",
+    "fill",
+    "factor",
+    "rp",
+    "near",
+    "run",
+    "printout",
+    "write",
+};
+static const char *const TIMES_GROUND[] = {
+    "built",
+    "disk",
+    "blended",
+};
+#define TIMES_LINE_CAP 4096
 
 #define TRANSPORT_ENV "MOMWIRE_SERVE_TRANSPORT"
 #define UNIX_SUFFIX ".sock"
@@ -564,6 +607,24 @@ static double now_seconds(void)
         return 0.0;
     }
     return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+#endif
+}
+
+/* The clock a `times:` line is measured on.  GetTickCount64 steps in ~16 ms,
+ * coarser than the cells it would time, so Windows reads the performance
+ * counter (Python's perf_counter there); CLOCK_MONOTONIC is already fine. */
+static double precise_seconds(void)
+{
+#ifdef _WIN32
+    LARGE_INTEGER frequency;
+    LARGE_INTEGER count;
+    if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart == 0 ||
+        !QueryPerformanceCounter(&count)) {
+        return now_seconds();
+    }
+    return (double)count.QuadPart / (double)frequency.QuadPart;
+#else
+    return now_seconds();
 #endif
 }
 
@@ -1062,6 +1123,14 @@ static const char *advisories_mode(void)
         return "all";
     }
     return "off";
+}
+
+/* `momwire_serve_client.times_requested`: MOMWIRE_TIMES set to anything but
+ * a TIMES_OFF word. */
+static int times_requested(void)
+{
+    const char *value = getenv(TIMES_ENV);
+    return value != NULL && !is_one_of(value, TIMES_OFF, COUNT_OF(TIMES_OFF));
 }
 
 static int cmp_str(const void *a, const void *b)
@@ -2252,6 +2321,143 @@ static sock_t obtain(const setup_t *setup)
     }
 }
 
+/* The times frame at the head of `*data`, when there is one
+ * (`momwire_serve_client.split_times`): `*line` is its body, and `*data` /
+ * `*len` step past it.  A frame that never closes is not an answer this
+ * engine writes. */
+static int split_times(const char **data, size_t *len, const char **line,
+                       size_t *line_len)
+{
+    size_t i;
+
+    *line = NULL;
+    *line_len = 0;
+    if (*len < TIMES_FRAME_START_LEN ||
+        memcmp(*data, TIMES_FRAME_START, TIMES_FRAME_START_LEN) != 0) {
+        return 0;
+    }
+    for (i = TIMES_FRAME_START_LEN; i + TIMES_FRAME_END_LEN <= *len; i++) {
+        if (memcmp(*data + i, TIMES_FRAME_END, TIMES_FRAME_END_LEN) == 0) {
+            break;
+        }
+    }
+    if (i + TIMES_FRAME_END_LEN > *len) {
+        note("the resident engine's times frame never closed");
+        return -1;
+    }
+    *line = *data + TIMES_FRAME_START_LEN;
+    *line_len = i - TIMES_FRAME_START_LEN;
+    *data += i + TIMES_FRAME_END_LEN;
+    *len -= i + TIMES_FRAME_END_LEN;
+    return 0;
+}
+
+/* `momwire_eznec_client._report_times`: the engine's `times:` line read
+ * back into its cells (`parse_times_line`), this launcher's printout write
+ * added to `write`, and the line written whole on stderr as `times_line`
+ * spells it -- every cell, then `other` (what no cell claimed, never below
+ * zero) and `total`, then the three ground counts.  No line, or one that is
+ * not a `times:` line, contributes nothing. */
+static void report_times(const char *line, size_t line_len, double started,
+                         double wrote)
+{
+    double cells[COUNT_OF(TIMES_CELLS)];
+    long ground[COUNT_OF(TIMES_GROUND)];
+    long threads = 0;
+    long runs = 0;
+    char text[TIMES_LINE_CAP];
+    char *cursor;
+    double done;
+    double claimed = 0.0;
+    double total;
+    double other;
+    size_t i;
+
+    for (i = 0; i < COUNT_OF(TIMES_CELLS); i++) {
+        cells[i] = 0.0;
+    }
+    for (i = 0; i < COUNT_OF(TIMES_GROUND); i++) {
+        ground[i] = 0;
+    }
+    if (line != NULL && line_len < sizeof text) {
+        memcpy(text, line, line_len);
+        text[line_len] = '\0';
+        cursor = text;
+        while (*cursor != '\0' && py_space(*cursor)) {
+            cursor++;
+        }
+        if (strncmp(cursor, "times:", 6) == 0 &&
+            (cursor[6] == '\0' || py_space(cursor[6]))) {
+            cursor += 6;
+            for (;;) {
+                char *item;
+                char *eq;
+                size_t key_len;
+                while (*cursor != '\0' && py_space(*cursor)) {
+                    cursor++;
+                }
+                if (*cursor == '\0') {
+                    break;
+                }
+                item = cursor;
+                while (*cursor != '\0' && !py_space(*cursor)) {
+                    cursor++;
+                }
+                if (*cursor != '\0') {
+                    *cursor++ = '\0';
+                }
+                eq = strchr(item, '=');
+                if (eq == NULL) {
+                    continue;
+                }
+                *eq = '\0';
+                key_len = strlen(item);
+                if (key_len > 3 && strcmp(item + key_len - 3, "_ms") == 0) {
+                    item[key_len - 3] = '\0';
+                    for (i = 0; i < COUNT_OF(TIMES_CELLS); i++) {
+                        if (strcmp(item, TIMES_CELLS[i]) == 0) {
+                            cells[i] = strtod(eq + 1, NULL);
+                        }
+                    }
+                } else if (strncmp(item, "ground_", 7) == 0) {
+                    for (i = 0; i < COUNT_OF(TIMES_GROUND); i++) {
+                        if (strcmp(item + 7, TIMES_GROUND[i]) == 0) {
+                            ground[i] = strtol(eq + 1, NULL, 10);
+                        }
+                    }
+                } else if (strcmp(item, "threads") == 0) {
+                    threads = strtol(eq + 1, NULL, 10);
+                } else if (strcmp(item, "runs") == 0) {
+                    runs = strtol(eq + 1, NULL, 10);
+                }
+            }
+        }
+    }
+
+    done = precise_seconds();
+    for (i = 0; i < COUNT_OF(TIMES_CELLS); i++) {
+        if (strcmp(TIMES_CELLS[i], "write") == 0) {
+            cells[i] = cells[i] + (done - wrote) * 1e3;
+        }
+    }
+    total = (done - started) * 1e3;
+    fprintf(stderr, "times: route=%s threads=%ld runs=%ld", TIMES_ROUTE, threads, runs);
+    for (i = 0; i < COUNT_OF(TIMES_CELLS); i++) {
+        claimed += cells[i];
+        fprintf(stderr, " %s_ms=%.3f", TIMES_CELLS[i], cells[i]);
+    }
+    other = total - claimed;
+    if (other < 0.0) {
+        other = 0.0;
+    }
+    fprintf(stderr, " other_ms=%.3f total_ms=%.3f", other, total);
+    for (i = 0; i < COUNT_OF(TIMES_GROUND); i++) {
+        fprintf(stderr, " ground_%s=%ld", TIMES_GROUND[i], ground[i]);
+    }
+    fputc('\n', stderr);
+    fflush(stderr);
+}
+
 /* The advisories frame at the head of `*data`, when there is one: its body
  * (CRLF to LF, which a text-mode stderr turns back on Windows) goes to
  * stderr after the printout is written, and `*data` / `*len` step past it.
@@ -2356,7 +2562,16 @@ static int served(const setup_t *setup, const char *deck_path,
     sock_t sock;
     int status = -1;
     const char *mode = advisories_mode();
+    int timed = times_requested();
+    double started = precise_seconds();
 
+    /* The order `momwire_eznec_client.main` builds: TIMES_REQUEST, then the
+     * advisories request, then EN_OPTIONAL_REQUEST, then the deck. */
+    if (timed && buf_add(&deck, TIMES_REQUEST, TIMES_REQUEST_LEN) != 0) {
+        note("out of memory reading %s", deck_path);
+        buf_free(&deck);
+        return -1;
+    }
     if (strcmp(mode, "off") != 0 &&
         (buf_add(&deck, ADVISORIES_REQUEST, ADVISORIES_REQUEST_LEN) != 0 ||
          buf_add(&deck, mode, strlen(mode)) != 0 || buf_add(&deck, "\n", 1) != 0)) {
@@ -2419,18 +2634,28 @@ static int served(const setup_t *setup, const char *deck_path,
     {
         const char *rest = answer.data;
         size_t rest_len = answer.len;
-        const char *shown;
-        size_t shown_len;
-        status = split_advisories(&rest, &rest_len, &shown, &shown_len);
+        const char *shown = NULL;
+        size_t shown_len = 0;
+        const char *times = NULL;
+        size_t times_len = 0;
+        double wrote = 0.0;
+        status = split_times(&rest, &rest_len, &times, &times_len);
+        if (status == 0) {
+            status = split_advisories(&rest, &rest_len, &shown, &shown_len);
+        }
         if (status == 0 && rest_len == 0) {
-            note("the resident engine answered advisories and no printout");
+            note("the resident engine answered no printout");
             status = -1;
         }
         if (status == 0) {
+            wrote = precise_seconds();
             status = write_answer(printout_path, rest, rest_len);
         }
         if (status == 0 && shown != NULL) {
             write_advisories(shown, shown_len, deck_path);
+        }
+        if (status == 0 && timed) {
+            report_times(times, times_len, started, wrote);
         }
     }
     buf_free(&answer);
