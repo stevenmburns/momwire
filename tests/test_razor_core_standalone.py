@@ -47,12 +47,14 @@ FIXTURE = ROOT / "tests" / "fixtures" / "razor_window_n12.npz"
 
 def _pragma_free(path: pathlib.Path) -> bool:
     """Whether a fixture deck carries no `CM momwire: <name>` card. The
-    printout drivers here answer a deck as its text, with no feature asked:
-    a deck's pragma is read by an executable's entry (`DeckPragmas`,
-    standalone/momwire_razor2p.cpp) and by the launcher's, not by the
-    driver, so a pragma deck (tests/fixtures/bs2_buried_cross_reuse_2237,
-    momwire#2237) is held to the launcher by the executables' gates instead
-    (exe_compare.py, tests/test_standalone_nopython.py)."""
+    razor2p printout driver answers a deck as its text, with no feature
+    asked: a deck's pragma is read by an executable's entry (`DeckPragmas`,
+    standalone/momwire_razor2p.cpp) and by the launcher's, not by that
+    driver, so its test holds a pragma deck
+    (tests/fixtures/bs2_buried_cross_reuse_2237, momwire#2237) to the
+    launcher through the executables' gates instead (exe_compare.py,
+    tests/test_standalone_nopython.py). bs2's driver reads the cards as the
+    executable does (`_deck_pragmas.h`), so bs2's test keeps every deck."""
     from momwire import _features
 
     text = path.read_bytes().decode("latin-1")
@@ -2076,7 +2078,6 @@ def test_deck_text_to_printout_in_cxx_alone_is_bsplines(driver, tmp_path):
         if p.is_file()
         and p.suffix in (".nec", ".deck")
         and BSPLINE_BURIED_DECKS not in p.parents
-        and _pragma_free(p)
     ]
     counts, reasons = _bspline_printouts(driver, decks, tmp_path)
     # Not vacuous: results, refusals and the INTERNAL ERROR frame all print.
