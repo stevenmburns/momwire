@@ -313,6 +313,22 @@ jobs:
             exit 1
           fi
           python -m pytest -p no:cacheprovider -q -rs $FILES
+      # momwire's side of the same contract (#1882 items 1-2): the public
+      # aliases of the names antennaknobs' layer imports privately ARE those
+      # objects, and the published swept PortSolution stream is the one the
+      # swept entry points read. Run against the installed momwire, like the
+      # files above; addopts is cleared because xdist is not installed here.
+      - name: Run momwire's published-names contract
+        if: needs.changes.outputs.code == 'true'
+        run: |
+          FILES="tests/test_public_ak_names_1882.py"
+          N=$(python -m pytest -p no:cacheprovider -o addopts="" -q --collect-only $FILES | grep -c '::' || true)
+          echo "collected $N published-names tests"
+          if [ "$N" -eq 0 ]; then
+            echo "::error::no published-names tests collected; the job must fail, not skip"
+            exit 1
+          fi
+          python -m pytest -p no:cacheprovider -o addopts="" -q -rs $FILES
 
   test-macos:
     needs: changes

@@ -118,6 +118,30 @@ from ._medium_spec import grounded_crossing_exemption
 from ._capabilities import AXIS_VALUES, DERIVED_AXES, axes_for
 from ._surface_height import SURFACE_HEIGHT_CLASS
 
+# The names antennaknobs' momwire layer (`antennaknobs.mw._private`, AK#2219)
+# still reached privately, published on the same precedent (#1882 item 1):
+# aliases of the private objects, never second copies, and the private
+# spellings keep working. `test_public_ak_names_1882` pins the identities.
+#
+#   * the soil's complex permittivity and the medium wavenumber/wavelength on
+#     the branch of √ε̃ the buried fill takes — re-deriving those on the
+#     consumer side is the drift that lets a far field and a fill disagree;
+#   * the option couplings (#885) and the feature registry (#1869), whose
+#     prose and reach a consumer must quote rather than restate;
+#   * the floor below which bspline declines a ``pair_reuse`` hint (#1854).
+#
+# `feature_certified` is `_features.certified` under a name that says what it
+# certifies, since a bare `momwire.certified` would read as the whole build.
+# The pair-reuse floor is a float constant: the alias holds the same value as
+# `bspline._PAIR_REUSE_MIN_PAIRS_PER_MEMBER`, which stays the one the solver
+# reads.
+from ._ground_refl import eps_tilde
+from ._sommerfeld_below import k_medium, lambda_medium
+from ._couplings import COUPLINGS
+from ._features import FEATURES, deck_pragmas
+from ._features import certified as feature_certified
+from .bspline import _PAIR_REUSE_MIN_PAIRS_PER_MEMBER as PAIR_REUSE_MIN_PAIRS_PER_MEMBER
+
 # `accelerated` is True iff the optional C++ accelerator loaded; consumers can
 # assert it to guard against a silent fall-back to the slow pure-Python path.
 from ._fill_report import refused_report as refused_fill_report
@@ -154,4 +178,12 @@ __all__ = [
     "DERIVED_AXES",
     "equivalent_radius",
     "SURFACE_HEIGHT_CLASS",
+    "eps_tilde",
+    "k_medium",
+    "lambda_medium",
+    "COUPLINGS",
+    "FEATURES",
+    "deck_pragmas",
+    "feature_certified",
+    "PAIR_REUSE_MIN_PAIRS_PER_MEMBER",
 ]

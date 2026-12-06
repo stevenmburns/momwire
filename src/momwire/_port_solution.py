@@ -197,6 +197,33 @@ class _SweptPortSolutions:
         finally:
             self.k, self.wavelength, self.omega = saved
 
+    def iter_port_solutions_swept(self, k_array):
+        """Stream one `PortSolution` per wavenumber, in `k_array` order (#1882).
+
+        The public form of the stream `compute_y_matrix_swept` reads: the
+        same generator, handed back unconsumed, so a caller that wants the
+        port columns of a long sweep without holding all of them at once
+        takes each entry and lets it go. Its contract, beside #252's:
+
+        * the ``i``-th entry is what `compute_port_solution()` returns at
+          ``k_array[i]`` — same port order, same column conventions, same
+          opaque-``basis`` rules (each handle belongs to its own entry). A
+          family with a batched sweep core computes it in that core, so an
+          entry can differ from a single-point solve in the last digits
+          (evaluation order, ~1e-14 relative), exactly as
+          `compute_y_matrix_swept` does; it is bit-identical to
+          `compute_port_solution_swept`'s entry and to
+          `compute_y_matrix_swept`'s block, which read this same stream;
+        * ``entry.y`` is ``(n_ports, n_ports)``, ``n_ports`` the count
+          `compute_port_solution` would give;
+        * the solver's frequency is put back when the stream ends, is closed,
+          or raises. Consuming two streams of one solver interleaved is not
+          supported: each moves the solver's frequency as it goes.
+
+        Lazy: nothing is solved until the first entry is asked for.
+        """
+        return self._port_solutions_swept(np.asarray(k_array, dtype=float))
+
     def compute_port_solution_swept(self, k_array):
         """One `PortSolution` per wavenumber, in `k_array` order (#252).
 
