@@ -107,6 +107,7 @@ typedef HANDLE lock_t;
 #include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -222,6 +223,17 @@ typedef int lock_t;
 
 /* Rung 3 is a whole cold solve, not a launch. */
 #define ONE_SHOT_TIMEOUT 600.0
+
+/* momwire#1822: how long a warm answer may stay silent before the launcher
+ * gives up on it -- a reply lost between server and client must not hang
+ * EZNEC or SimNEC forever.  The server writes the answer when the solve is
+ * done, so this bounds a served solve: three times the bound rung 3 already
+ * puts on a cold one, so it never cuts a solve the fallback could finish.
+ * On expiry the ladder goes on to rung 3.  MOMWIRE_SERVE_RECV_TIMEOUT
+ * (seconds, above zero) moves it; `momwire_serve_client.recv_timeout` is
+ * the same rule. */
+#define RECV_TIMEOUT 1800.0
+#define RECV_TIMEOUT_ENV "MOMWIRE_SERVE_RECV_TIMEOUT"
 
 #define RECV_CHUNK 65536
 #define PATH_CAP 4096
@@ -2081,16 +2093,70 @@ static int send_all(sock_t sock, const char *data, size_t len)
     return 0;
 }
 
+/* RECV_TIMEOUT, or the environment's positive number of seconds. */
+static double recv_timeout(void)
+{
+    const char *value = getenv(RECV_TIMEOUT_ENV);
+    char *end = NULL;
+    double seconds;
+    if (value == NULL || value[0] == '\0' || strchr(value, 'x') != NULL ||
+        strchr(value, 'X') != NULL) {
+        return RECV_TIMEOUT; /* no hex: Python's float() reads none */
+    }
+    seconds = strtod(value, &end);
+    while (end != NULL && *end != '\0' && py_space(*end)) {
+        end++;
+    }
+    if (end == value || end == NULL || *end != '\0' || !(seconds > 0.0) ||
+        seconds > 1e6) {
+        return RECV_TIMEOUT;
+    }
+    return seconds;
+}
+
+/* A bound on each recv(): SO_RCVTIMEO is a DWORD of milliseconds on Windows
+ * and a timeval elsewhere -- one property, two spellings. */
+static int set_recv_timeout(sock_t sock, double seconds)
+{
+#ifdef _WIN32
+    DWORD ms = (DWORD)(seconds * 1000.0);
+    if (ms == 0) {
+        ms = 1;
+    }
+    return setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&ms,
+                      (int)sizeof ms) == 0
+               ? 0
+               : -1;
+#else
+    struct timeval bound;
+    bound.tv_sec = (time_t)seconds;
+    bound.tv_usec = (long)((seconds - (double)bound.tv_sec) * 1e6);
+    if (bound.tv_sec == 0 && bound.tv_usec == 0) {
+        bound.tv_usec = 1000;
+    }
+    return setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &bound, sizeof bound) == 0 ? 0
+                                                                                  : -1;
+#endif
+}
+
+/* 0 at the server's close, -1 on a socket error, -2 when the bound set by
+ * set_recv_timeout passed with nothing arriving. */
 static int recv_to_eof(sock_t sock, buf_t *out)
 {
     char chunk[RECV_CHUNK];
     for (;;) {
 #ifdef _WIN32
         int got = recv(sock, chunk, (int)sizeof chunk, 0);
+        if (got < 0 && WSAGetLastError() == WSAETIMEDOUT) {
+            return -2;
+        }
 #else
         ssize_t got = recv(sock, chunk, sizeof chunk, 0);
         if (got < 0 && errno == EINTR) {
             continue;
+        }
+        if (got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            return -2;
         }
 #endif
         if (got < 0) {
@@ -2631,10 +2697,20 @@ static int served(const setup_t *setup, const char *deck_path,
     }
     if (send_all(sock, wire.data, wire.len) == 0) {
         /* The length is the frame, so nothing is half-closed: the server
-         * answers once and closes, and its close is the answer's frame. */
-        status = recv_to_eof(sock, &answer);
-        if (status != 0) {
-            note("the resident engine closed mid-answer");
+         * answers once and closes, and its close is the answer's frame.
+         * The wait for it is bounded (momwire#1822). */
+        double bound = recv_timeout();
+        if (set_recv_timeout(sock, bound) != 0) {
+            note("cannot bound the wait for the resident engine: %s", os_error());
+            status = -1;
+        } else {
+            status = recv_to_eof(sock, &answer);
+            if (status == -2) {
+                note("the resident engine sent no answer in %gs (%s)", bound,
+                     RECV_TIMEOUT_ENV);
+            } else if (status != 0) {
+                note("the resident engine closed mid-answer");
+            }
         }
     } else {
         note("the resident engine closed while the deck was being sent");

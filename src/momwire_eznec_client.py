@@ -166,13 +166,22 @@ def _served_bytes(
         _server_command(path, basis, idle_timeout, log_path, dialect),
         log_path,
     )
+    bound = _mech.recv_timeout()
     try:
         # The deck's length is its frame, and the write side stays open: the
-        # EOF of a half-close is what macOS can lose (momwire#1822).
+        # EOF of a half-close is what macOS can lose (momwire#1822). The wait
+        # for the answer is bounded, so a lost reply reaches the one-shot.
+        conn.settimeout(bound)
         conn.sendall(_mech.deck_frame(deck_bytes))
         chunks: list[bytes] = []
         while True:
-            chunk = conn.recv(_RECV_CHUNK)
+            try:
+                chunk = conn.recv(_RECV_CHUNK)
+            except TimeoutError as exc:
+                raise TimeoutError(
+                    f"the resident engine sent no answer in {bound:g}s "
+                    f"({_mech.RECV_TIMEOUT_ENV})"
+                ) from exc
             if not chunk:
                 break
             chunks.append(chunk)

@@ -51,6 +51,34 @@ _ADDRESS_SUFFIX = {UNIX: ".sock", TCP: ".port"}
 # does not is a loud failure at connect/bind, never a silent fallback.
 TRANSPORT_ENV = "MOMWIRE_SERVE_TRANSPORT"
 
+# momwire#1822: how long a warm answer may stay silent before a launcher gives
+# up on it and falls back to the one-shot, so a reply lost between server and
+# client cannot hang EZNEC or SimNEC forever. The server writes its answer
+# when the solve is done, so this bounds a served solve: three times the 600 s
+# the launchers allow a cold one-shot, so it never cuts a solve the fallback
+# could finish. `MOMWIRE_SERVE_RECV_TIMEOUT` (seconds, above zero) moves it;
+# the C launcher reads it by the same rule (`recv_timeout` there).
+RECV_TIMEOUT = 1800.0
+RECV_TIMEOUT_ENV = "MOMWIRE_SERVE_RECV_TIMEOUT"
+
+
+def recv_timeout(environ=None) -> float:
+    """:data:`RECV_TIMEOUT`, or the environment's number of seconds when it
+    is a plain decimal above zero and at most 1e6; anything else is the
+    default, never a refusal."""
+    env = os.environ if environ is None else environ
+    text = env.get(RECV_TIMEOUT_ENV, "").strip()
+    if not text or "_" in text or "x" in text.lower():
+        return RECV_TIMEOUT
+    try:
+        seconds = float(text)
+    except ValueError:
+        return RECV_TIMEOUT
+    if not 0.0 < seconds <= 1e6:
+        return RECV_TIMEOUT
+    return seconds
+
+
 # Loopback, and only loopback: the rendezvous is a substitute for a filesystem
 # path, not a network service, and a server reachable off-box would be an
 # unauthenticated solver on the LAN.
@@ -1857,6 +1885,7 @@ __all__ = [
     "pin_module_run",
     "publish_rendezvous",
     "read_rendezvous",
+    "recv_timeout",
     "runtime_dir",
     "socket_path",
     "stock_main",
