@@ -185,6 +185,98 @@ def _fresh_below_sweep_state():
     yield
 
 
+def _census_hooks(acc):
+    """The pair-reuse census hooks an accelerator module can READ back, as
+    (name, read, write, reset). Each is process state that outlives a test.
+    The class cap is shared by every basis's census (bs2, razor2p,
+    sinusoidal), so a test of one basis that lifts it moves another basis's
+    plans. Each reset is the hook's own restore spelling (a negative), which
+    two of them need because their 0 only READS (`pair_reuse_cap_compression`,
+    `bspline_reuse_length_bits`)."""
+    hooks = []
+    if hasattr(acc, "pair_reuse_cap_compression"):
+        f = acc.pair_reuse_cap_compression
+        hooks.append(("pair_reuse_cap_compression", lambda: f(0), f, lambda: f(-1)))
+    if hasattr(acc, "bspline_reuse_length_bits"):
+        g = acc.bspline_reuse_length_bits
+        hooks.append(("bspline_reuse_length_bits", lambda: g(0), g, lambda: g(-1)))
+    if hasattr(acc, "bspline_reuse_small_deck_segs"):
+        s = acc.bspline_reuse_set_small_deck_segs
+        hooks.append(
+            (
+                "bspline_reuse_small_deck_segs",
+                acc.bspline_reuse_small_deck_segs,
+                s,
+                lambda: s(-1),
+            )
+        )
+    if hasattr(acc, "razor_reuse_small_deck_segs"):
+        r = acc.razor_reuse_set_small_deck_segs
+        hooks.append(
+            (
+                "razor_reuse_small_deck_segs",
+                lambda: tuple(
+                    acc.razor_reuse_small_deck_segs(f) for f in (False, True)
+                ),
+                lambda v: r(*v),
+                lambda: r(-1, -1),
+            )
+        )
+    return hooks
+
+
+def _loaded_accelerators():
+    """The compiled modules this process has imported (the avx2 and sse2
+    builds are separate modules, each with its own hook state). One never
+    imported has nothing to leak, and is not imported for this."""
+    return {
+        name: m
+        for name, m in list(sys.modules.items())
+        if name.startswith("momwire._accelerators") and m is not None
+    }
+
+
+@_pytest.fixture(autouse=True)
+def _census_hooks_restored(request):
+    """momwire#2184: a census hook a test moves and does not put back reaches
+    every later test on its xdist worker, so a gate fails or passes by which
+    tests ran before it. `test_bs2_fused_assembly_2166`'s `no_cap` restored
+    the cap with 0, which only reads it, and the bs2 reciprocity gate in
+    `test_pair_reuse_1809` then served a deck it must decline whenever xdist
+    put the two on one worker. This tripwire fails the test that LEAKED a
+    readable hook, rather than whichever test meets it later, and puts the
+    hook back so the leak stops there.
+
+    The baseline is the hook's value before the test; for a module first
+    imported during the test it is the compiled default, which is what a
+    fresh import holds (the hook is reset, then read)."""
+    before = {
+        name: {h[0]: h[1]() for h in _census_hooks(acc)}
+        for name, acc in _loaded_accelerators().items()
+    }
+    yield
+    leaked = []
+    for name, acc in _loaded_accelerators().items():
+        was = before.get(name)
+        for hook, read, write, reset in _census_hooks(acc):
+            now = read()
+            if was is not None and hook in was:
+                want = was[hook]
+                if now != want:
+                    write(want)
+            else:
+                reset()
+                want = read()
+            if now != want:
+                leaked.append(f"{name}.{hook}: {want!r} -> {now!r}")
+    if leaked:
+        _pytest.fail(
+            f"{request.node.nodeid} left census hooks moved (momwire#2184), "
+            "now restored: " + "; ".join(leaked),
+            pytrace=False,
+        )
+
+
 def pytest_unconfigure(config):
     import shutil
 

@@ -408,10 +408,16 @@ _TENSOR_DECKS = {
 
 @pytest.fixture
 def no_cap():
-    """The census's compression rule lifted (the hairpin's classes)."""
+    """The census's compression rule lifted (the hairpin's classes).
+
+    The cap is process state shared by every basis's census, and the hook's
+    0 only READS it (momwire#2184): restoring with 0 left the cap lifted for
+    every later test on the worker, and a bs2 gate that needs the 4/3x cap to
+    decline (test_pair_reuse_1809's reciprocity gate) then served. Negative
+    restores the compiled 4/3."""
     bs._acc.pair_reuse_cap_compression(1)
     yield
-    bs._acc.pair_reuse_cap_compression(-1)  # < 0 restores 4/3; 0 only reads (#2184)
+    bs._acc.pair_reuse_cap_compression(-1)
 
 
 class _NoGather:
