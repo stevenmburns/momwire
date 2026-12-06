@@ -411,7 +411,7 @@ def no_cap():
     """The census's compression rule lifted (the hairpin's classes)."""
     bs._acc.pair_reuse_cap_compression(1)
     yield
-    bs._acc.pair_reuse_cap_compression(0)
+    bs._acc.pair_reuse_cap_compression(-1)  # < 0 restores 4/3; 0 only reads (#2184)
 
 
 class _NoGather:
