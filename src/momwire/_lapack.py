@@ -330,6 +330,43 @@ def _square(a):
     return a.ndim == 2 and a.shape[0] == a.shape[1] and a.shape[0] > 0
 
 
+#: Elements per slab of `_all_finite`'s scan: 2**20 of them, a 1 MiB boolean
+#: temporary (16 MiB of complex128 read per slab).
+_FINITE_SLAB = 1 << 20
+
+
+def _all_finite(a):
+    """``np.isfinite(a).all()``, the same verdict, without its full-size
+    boolean temporary (momwire#1130, #1173 U4). On a contiguous 2-D array
+    the test runs over slabs of whole columns (F order) or whole rows
+    (C order), each a contiguous view, so the scan holds one slab's booleans
+    and never an n-by-n bool matrix beside the n-by-n Z it is about to
+    factor in place: 1/16 of Z (complex128), the dense factor's last
+    N-squared excess, ~30 MB at n = 5,400. Any other array takes the
+    one-shot test. Only a verdict is computed; no value is touched."""
+    if a.ndim != 2 or a.size <= _FINITE_SLAB:
+        return bool(np.isfinite(a).all())
+    if a.flags.f_contiguous:
+        lines, per = a.shape[1], a.shape[0]
+
+        def slab(i, j):
+            return a[:, i:j]
+
+    elif a.flags.c_contiguous:
+        lines, per = a.shape[0], a.shape[1]
+
+        def slab(i, j):
+            return a[i:j]
+
+    else:
+        return bool(np.isfinite(a).all())
+    step = max(1, _FINITE_SLAB // per)
+    for i in range(0, lines, step):
+        if not np.isfinite(slab(i, i + step)).all():
+            return False
+    return True
+
+
 # Wall seconds this thread has spent in the factor stage, always counted
 # (two clock reads per LU call): a printout's MATRIX TIMING reads the
 # difference around a solve so FACTOR= is the O(N^3) LU and FILL= the
@@ -395,10 +432,17 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
     a1 = np.asarray(a)
     fns = _host_for(a1.dtype)
     if fns is None or not _square(a1):
+        # scipy's own check (`asarray_chkfinite`) is `np.isfinite(a).all()`,
+        # an n-by-n bool beside Z; the same verdict by slabs, then scipy
+        # without it (momwire#1130). Same error text as scipy's.
+        if check_finite and _square(a1) and a1.dtype.kind in "fc":
+            if not _all_finite(a1):
+                raise ValueError("array must not contain infs or NaNs")
+            check_finite = False
         return scipy.linalg.lu_factor(
             a, overwrite_a=overwrite_a, check_finite=check_finite
         )
-    if check_finite and not np.isfinite(a1).all():
+    if check_finite and not _all_finite(a1):
         raise ValueError("array must not contain infs or NaNs")
     if not (overwrite_a and a1.flags.f_contiguous and a1.flags.writeable):
         a1 = _fortran_copy(a1, a1.dtype)
