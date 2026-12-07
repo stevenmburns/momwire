@@ -1,0 +1,73 @@
+diff --git a/src/momwire/_bspline_fill_core.cpp b/src/momwire/_bspline_fill_core.cpp
+index 9ec98e68..c5017ac0 100644
+--- a/src/momwire/_bspline_fill_core.cpp
++++ b/src/momwire/_bspline_fill_core.cpp
+@@ -2,6 +2,10 @@
+ // `_bspline_kernels.py` / `bspline.py` as written; the kernels are the
+ // extension's own (`mw::bspline::*`, the default host).
+ #include "_bspline_fill_core.h"
++#include <chrono>
++#include <cstdio>
++namespace { struct SeTim { double t[8] = {}; long n = 0; ~SeTim() { std::fprintf(stderr, "setim calls=%ld setup=%.3f groups=%.3f arcs=%.3f same_edge=%.3f held=%.3f ret=%.3f\n", n, t[0], t[1], t[2], t[3], t[4], t[5]); } } se_tim;
++double se_now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); } }
+ #include "_bspline_crossing_core.h"
+ 
+ #include "_bspline_core.h"
+@@ -678,9 +682,12 @@ std::vector<SameEdgeArc> same_edge_arcs(const Geometry &g, const std::vector<dou
+ // same-edge class's by the same-edge routine (`same_edge_class_values`).
+ std::vector<cdouble> reuse_values(const reuse::Plan &plan, const Geometry &g, const std::vector<double> &seg_a,
+                                   const FillParams &fp, const EK &ek) {
++    double tt = se_now(); se_tim.n++;
+     const pair_reuse::FamilyPlan &f = plan.fam.at(0);
+     const size_t dd = static_cast<size_t>((fp.degree + 1) * (fp.degree + 1));
+     std::vector<cdouble> values(static_cast<size_t>(f.classes) * dd, cdouble(0.0, 0.0));
++    { double t2 = se_now(); se_tim.t[5] += t2 - tt; }
++    static thread_local int once = 0; if (!once++) std::fprintf(stderr, "classes=%lld image=%d nseg=%lld\n", (long long)f.classes, (int)reuse::has_image(plan), (long long)g.n_segs_total);
+     Segs s;
+     s.l = g.seg_l;
+     s.r = g.seg_r;
+@@ -718,6 +725,7 @@ std::vector<cdouble> reuse_values(const reuse::Plan &plan, const Geometry &g, co
+     const std::ptrdiff_t n_groups = static_cast<std::ptrdiff_t>(f.groups.size());
+     std::exception_ptr err = nullptr;
+     std::ptrdiff_t err_at = n_groups;
++    { double t2 = se_now(); se_tim.t[0] += t2 - tt; tt = t2; }
+ #if defined(_OPENMP)
+     #pragma omp parallel for schedule(dynamic, 1) if (n_groups > 1)
+ #endif
+@@ -748,12 +756,17 @@ std::vector<cdouble> reuse_values(const reuse::Plan &plan, const Geometry &g, co
+         }
+     }
+     if (err) std::rethrow_exception(err);
+-    same_edge_class_values(plan, same_edge_arcs(g, seg_a), g.n_segs_total, fp.degree, fp.k, fp.n_qp_same_edge,
++    { double t2 = se_now(); se_tim.t[1] += t2 - tt; tt = t2; }
++    const auto arcs_ = same_edge_arcs(g, seg_a);
++    { double t2 = se_now(); se_tim.t[2] += t2 - tt; tt = t2; }
++    same_edge_class_values(plan, arcs_, g.n_segs_total, fp.degree, fp.k, fp.n_qp_same_edge,
+                            fp.extended_kernel, values.data());
++    { double t2 = se_now(); se_tim.t[3] += t2 - tt; tt = t2; }
+     if (image && fp.held) {
+         fp.held->plan = &plan;
+         fp.held->values = values;
+     }
++    { double t2 = se_now(); se_tim.t[4] += t2 - tt; tt = t2; }
+     return values;
+ }
+ 
+@@ -819,7 +832,9 @@ int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEd
+     if (f.apart_cls.empty()) return 0;
+     const int d = degree, nd = d + 1;
+     const size_t dd = static_cast<size_t>(nd * nd);
++    double tw = se_now();
+     const std::vector<SameEdgeWindow> wins = same_edge_windows(plan, edges, N);
++    se_tim.t[6] += se_now() - tw;
+     // The edges the windows read, in order (`used`), and each window's.
+     std::vector<size_t> used, slot(wins.size());
+     for (size_t w = 0; w < wins.size(); w++) {
+@@ -937,6 +952,7 @@ int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEd
+         }
+         if (win_err[w]) std::rethrow_exception(win_err[w]);
+     }
++    std::fprintf(stderr, "sewin n_used=%zu n_wins=%zu enum_ms_total=%.3f\n", used.size(), wins.size(), se_tim.t[6]);
+     int64_t total = 0;
+     for (int64_t v : formed) total += v;
+     return total;
