@@ -91,6 +91,10 @@ description = "the nec5-bs2 and nec5-razor2p executables on Linux and macOS"
 jobs = [
     "standalone.yml:linux",
     "standalone.yml:macos-nopython",
+    # the four Linux fat programs (momwire#2228), nec42's two included,
+    # against their one-variant builds: placed at the shallowest level it
+    # gates, so every pull request that needs a Linux exe job needs it
+    "standalone.yml:linux-fat",
 ]
 
 [[level]]
@@ -130,6 +134,7 @@ jobs = [
 "eznec-dropin.yml:changes" = "path filter"
 "eznec-dropin.yml:release" = "attaches the drop-in to a release"
 "standalone.yml:linux-artifact" = "builds every Linux executable (all four bases); the exe levels' jobs test what it builds"
+"standalone.yml:linux-reference" = "builds the one-variant Linux references (all four bases) that linux-fat compares the fat programs with; never released"
 "standalone.yml:release-linux" = "attaches the Linux executables to a release"
 "standalone.yml:release-windows" = "attaches the Windows executables to a release"
 "standalone.yml:release-windows-single" = "attaches the single-file MinGW-w64 Windows preview to a release"

@@ -28,12 +28,23 @@ own kernels by CPUID too, so only the same emulated CPU makes the same bytes.
 --sde-extra: more SDE options, comma-separated (`-chip_check_exe_only`: fault
 only on the executable's own instructions, not the DLLs').
 --coretype: OPENBLAS_CORETYPE for both.
+--mask-times: the measured-time lines (the NEC-4.2 slot's FILL= and MATRIX
+... TIME, RUN TIME) read as `<t>` on both sides before the bytes are
+compared, as standalone.yml's linux-nec42 jobs mask them.
+--arrays: each run writes its arrays (MW_EXE_ARRAYS, the C++ route's
+finished runs) to a directory of its own, and the two directories must hold
+the same files, byte for byte.
+
+The Linux fat programs (momwire#2228, scripts/linux_fat/) are gated with this
+script too: it names no platform, only the two executables.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,7 +59,7 @@ def rename_notes(stem: str) -> list[bytes]:
     it to line 2: the whole old name, then what follows the basis name in it
     (`_printout._short_rename`), then the bare note."""
     forms = [f"(renamed from {stem})"]
-    for basis in ("razor2p", "bs2"):
+    for basis in ("razor2p", "bs2", "sinusoidal"):
         at = stem.find(basis)
         if at >= 0 and stem[at + len(basis) :]:
             forms.append(f"(renamed from {stem[at + len(basis) :]})")
@@ -77,6 +88,24 @@ def strip_rename(body: bytes, notes: list[bytes]) -> tuple[bytes, bool]:
                 noted += 1
                 break
     return b"\n".join(lines), seen > 0 and noted == seen
+
+
+# the measured-time lines (standalone.yml linux-nec42's `mask`)
+TIME_LINES = re.compile(
+    rb"^(?P<k>( +FILL=| RUN TIME =| +MATRIX [^\r\n]*TIME))[^\r\n]*", re.M
+)
+
+
+def mask_times(body: bytes) -> bytes:
+    return TIME_LINES.sub(rb"\g<k><t>", body)
+
+
+def arrays_of(d: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(d)): p.read_bytes()
+        for p in sorted(d.rglob("*"))
+        if p.is_file()
+    }
 
 
 def run(
@@ -130,6 +159,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--coretype")
     ap.add_argument("--copies", default="policy,threads")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--mask-times", action="store_true")
+    ap.add_argument("--arrays", action="store_true")
     a = ap.parse_args(argv)
     extra = [x for x in a.sde_extra.split(",") if x]
     wrap = [a.sde, f"-{a.cpu}", *extra, "--"] if a.sde else []
@@ -164,15 +195,32 @@ def main(argv: list[str]) -> int:
             fat_env.pop("MOMWIRE_FORCE_VARIANT", None)
         # the same printout path for both, in case a printout names it
         out = work / f"{i}-{copy}.out"
+        arrays = []
+        if a.arrays:
+            for who, e in (("fat", fat_env), ("one", env)):
+                d = work / f"{i}-{copy}-{who}.arrays"
+                d.mkdir()
+                e["MW_EXE_ARRAYS"] = str(d)
+                arrays.append(d)
         x = run(fat_cmd, deck, out, fat_env)
         y = run(one_cmd, deck, out, env)
+        if a.mask_times:
+            x = (x[0], x[1], mask_times(x[2]))
+            y = (y[0], y[1], mask_times(y[2]))
+        if arrays:
+            fa, oa = (arrays_of(d) for d in arrays)
+            for d in arrays:
+                shutil.rmtree(d, ignore_errors=True)
+            # the arrays ride with the printout: a difference in either is one
+            x = (x[0], x[1], x[2], fa)
+            y = (y[0], y[1], y[2], oa)
         noted = None
         if a.by_name and x[0] >= 0:
             body, noted = strip_rename(x[2], notes)
-            x = (x[0], x[1], body)
+            x = (x[0], x[1], body, *x[3:])
         return deck, copy, x, y, noted
 
-    same = differ = refused = faulted = nonzero = unnoted = 0
+    same = differ = refused = faulted = nonzero = unnoted = n_arrays = 0
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         for deck, copy, x, y, noted in pool.map(one, jobs):
             if -998 in (x[0], y[0]):
@@ -188,6 +236,8 @@ def main(argv: list[str]) -> int:
                 nonzero += 1
             if x == y:
                 same += 1
+                if a.arrays:
+                    n_arrays += len(x[3])
                 if b"not served by this build" in x[2]:
                     refused += 1
             else:
@@ -202,6 +252,8 @@ def main(argv: list[str]) -> int:
                     else "stdout"
                     if x[1] != y[1]
                     else "printout"
+                    if x[2] != y[2]
+                    else "arrays"
                 )
                 print(
                     f"DIFFER {what} {copy} {deck} (exit fat {x[0] & 0xFFFFFFFF:#x},"
@@ -221,6 +273,8 @@ def main(argv: list[str]) -> int:
         f" {differ} different, {faulted} SDE faults, {nonzero} with a nonzero exit,"
         f" {len(decks)} decks x {len(copies)} copies"
         + (f", {unnoted} without the rename note" if a.by_name else "")
+        + (f", {n_arrays} array files identical" if a.arrays else "")
+        + (", time lines masked" if a.mask_times else "")
     )
     return 1 if differ or faulted or unnoted or not same else 0
 
