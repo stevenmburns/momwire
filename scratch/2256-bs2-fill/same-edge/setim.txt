@@ -1,0 +1,4 @@
+# setim.diff build (sse2), private tapered Yagi, reuse on, 15 frequencies, per-process totals (ms)
+# classes=551235 image=0 nseg=1436; per call: 36 edges with apart classes, 111 same-edge windows
+T=4: setup=80.127 (of which the values vector alloc+zero fill 80.019) groups=931.605 arcs=0.037 same_edge=56.662 held=0.001 window-enum=0.10
+T=8: setup=81.518 groups=507.783 arcs=0.047 same_edge=32.769 held=0.001 window-enum=0.11

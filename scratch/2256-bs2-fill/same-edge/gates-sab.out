@@ -1,0 +1,7 @@
+exe base sse2 t1 on cached
+exe sab sse2 t1 on rc=0
+CMP sab sse2 t1 on rc=1 /home/smburns/rv2256-work/se/gate/base-sse2-t1-on vs /home/smburns/rv2256-work/se/gate/sab-sse2-t1-on: 24 decks, 17 diff
+exe base sse2 t4 on cached
+exe sab sse2 t4 on rc=0
+CMP sab sse2 t4 on rc=1 /home/smburns/rv2256-work/se/gate/base-sse2-t4-on vs /home/smburns/rv2256-work/se/gate/sab-sse2-t4-on: 24 decks, 17 diff
+ALLDONE
