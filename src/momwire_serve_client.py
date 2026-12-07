@@ -1434,6 +1434,33 @@ def connect(path: str):
     return conn
 
 
+# momwire#1480: a server that solves in its own process (the nec2c daemon, or
+# any daemon with its pool off) solves on a connection thread, and glibc
+# gives a new thread its own arena, whose heap it caps at 64 MiB -- so a large
+# block there is mapped afresh at every frequency whatever the threshold
+# ``momwire.serve._heap`` sets. One arena must be asked for before the
+# process's first thread allocates, which only the environment can do. A pool
+# worker inherits it and solves on its main thread anyway (measured no
+# different). Linux only: no other platform's allocator reads it. The keep
+# switch's off, or the user's own arena setting, leaves the environment alone.
+ARENA_ENV = "MALLOC_ARENA_MAX"
+
+
+def server_env(environ=None) -> dict[str, str] | None:
+    """The spawned server's environment, or None to inherit this one."""
+    import sys
+
+    env = os.environ if environ is None else environ
+    if (
+        not sys.platform.startswith("linux")
+        or env.get("MOMWIRE_SERVE_KEEP_HEAP", "").strip() == "0"
+        or env.get(ARENA_ENV)
+        or "glibc.malloc.arena" in env.get("GLIBC_TUNABLES", "")
+    ):
+        return None
+    return {**env, ARENA_ENV: "1"}
+
+
 def spawn_server(command: list[str], log_path: str):
     """Start the server detached: it must outlive the client that started it.
 
@@ -1473,6 +1500,7 @@ def spawn_server(command: list[str], log_path: str):
             stdout=log,
             stderr=subprocess.STDOUT,
             close_fds=True,
+            env=server_env(),
             **detach,
         )
     finally:
@@ -1887,6 +1915,7 @@ __all__ = [
     "read_rendezvous",
     "recv_timeout",
     "runtime_dir",
+    "server_env",
     "socket_path",
     "stock_main",
     "spawn_server",
