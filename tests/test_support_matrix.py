@@ -31,6 +31,8 @@ STANDALONE_LANES = {
     "standalone.yml:linux",
     "standalone.yml:linux-nec42",
     "standalone.yml:linux-nec42-bs",
+    "standalone.yml:linux-reference",  # momwire#2228: linux-fat's references
+    "standalone.yml:linux-fat",
     "standalone.yml:windows",
     "standalone.yml:windows-nopython",
     "standalone.yml:macos-nopython",
@@ -77,13 +79,15 @@ def test_a_feature_only_diff_selects_its_levels_pr_jobs_only():
     # A deeper reach pulls in the deeper levels' PR jobs that run.
     deeper = _with_reach("exact_kernel_series", 8)
     sel = _select(["src/momwire/_accel_exact_kernel_series.cpp"], deeper)
-    # Levels 5-8: test-macos and the bs2/razor exe lanes, not the nec42
-    # ones (levels 9, 10), nor linux-artifact (a build, no level), nor the
-    # MinGW preview's job (level 7), which never runs on a pull request.
+    # Levels 5-8: test-macos and the bs2/razor exe lanes (linux-fat
+    # included, placed at level 8), not the nec42 ones (levels 9, 10), nor
+    # linux-artifact or linux-reference (builds, no level), nor the MinGW
+    # preview's job (level 7), which never runs on a pull request.
     assert set(sel.required) == ALWAYS | {"ci.yml:test-macos"} | (
         STANDALONE_LANES
         - {
             "standalone.yml:linux-artifact",
+            "standalone.yml:linux-reference",
             "standalone.yml:linux-nec42",
             "standalone.yml:linux-nec42-bs",
         }

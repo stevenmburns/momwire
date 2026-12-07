@@ -3,16 +3,29 @@
 #
 # `linux-artifact`: the Linux release artifact (momwire#1512),
 # momwire-nec5-linux-x86_64.tar.gz -- the no-Python build
-# (MW_EXE_NO_PYTHON) in avx2 and sse2 against the two static OpenBLAS
+# (MW_EXE_NO_PYTHON) against the two static OpenBLAS
 # archives pinned to numpy's and SciPy's builds (standalone/build_openblas.sh,
-# momwire#1751), and the script that picks one
-# by CPU -- built in the manylinux_2_28 image the wheels are built in
+# momwire#1751), ONE fat program per engine carrying the avx2 and the sse2
+# cores and picking one at start by CPU (MW_EXE_VARIANT=fat, momwire#2228),
+# with the names up to 0.101.1 (`-avx2`, `-sse2`) as hard links to it for the
+# deprecation window -- built in the manylinux_2_28 image the wheels are built in
 # (standalone/build_release_linux.sh: glibc 2.28 floor, libstdc++, libgcc and
 # libgomp linked in), run once on AlmaLinux 8 (glibc 2.28), and uploaded as a
 # workflow artifact on every run: the dry run of what a tag attaches
 # (`release-linux`, pushed v* tags only). Since 0.83.0 the tarball also
 # carries the NEC-4.2 slot's `momwire-nec42-sinusoidal` the same way, as a
 # PREVIEW (momwire#1607), gated by `linux-nec42`.
+#
+# `linux-reference` / `linux-fat` (momwire#2228): the one-variant avx2 and
+# sse2 builds of the same four engines, from the same image and sources,
+# as a workflow artifact only; and the fat gates against them, one engine per
+# leg, as windows-nopython gates the Windows pair: the link
+# (scripts/linux_fat/check_link.py, run by build_release_linux.sh before it
+# stages a program), the tarball's tree, the pick (each name, each forced
+# path), fat == one-variant byte for byte on every fixture deck with each
+# path forced, printouts and arrays (scripts/windows_fat/fat_compare.py), the
+# old names answering as the variant they name, and the pick by CPU under
+# Intel SDE (Westmere and Sandy Bridge sse2, Haswell avx2).
 #
 # `linux`: those same bytes, gated. REQUIRED gates run on the runner: the launcher-layer contract tests
 # (tests/test_standalone_nopython.py) and every fixture deck answered byte for
@@ -121,6 +134,7 @@ on:
       - "scripts/core_split/bspline_exact_decks/**"
       - "scripts/core_split/bs2_stream_decks/**"
       - "scripts/windows_fat/**"
+      - "scripts/linux_fat/**"
       - "tests/test_standalone_*.py"
       - "tests/fixtures/**"
       - "setup.py"
@@ -142,6 +156,7 @@ on:
       - "scripts/core_split/bspline_exact_decks/**"
       - "scripts/core_split/bs2_stream_decks/**"
       - "scripts/windows_fat/**"
+      - "scripts/linux_fat/**"
       - "tests/test_standalone_*.py"
       - "tests/fixtures/**"
       - "setup.py"
@@ -185,8 +200,12 @@ jobs:
             -v "$PWD:/io" -v "$HOME/mwx-openblas-manylinux:/ob" -w /io \
             quay.io/pypa/manylinux_2_28_x86_64 \
             standalone/build_release_linux.sh /ob /io/dist
-      # The floor, run rather than read: both builds and the picking script
-      # answer a deck and a stream on glibc 2.28.
+      # Gate: exactly the four fat programs, each old name a hard link to
+      # its program, and README.txt (scripts/linux_fat/check_tarball.py).
+      - name: the tarball's tree
+        run: python3 scripts/linux_fat/check_tarball.py dist/momwire-nec5-linux-x86_64.tar.gz
+      # The floor, run rather than read: each fat program, on both paths,
+      # answers a deck and a stream on glibc 2.28.
       - name: run on glibc 2.28 (AlmaLinux 8)
         run: |
           docker run --rm -v "$PWD:/io:ro" -w /tmp almalinux:8 sh -ec '
@@ -252,6 +271,37 @@ jobs:
           path: dist/momwire-nec5-linux-x86_64.tar.gz
           if-no-files-found: error
 
+  # The one-variant avx2 and sse2 builds of the tarball's four engines
+  # (momwire#2228): `linux-fat`'s reference, from the same image, compiler,
+  # OpenBLAS and sources as linux-artifact's fat programs, in parallel with
+  # it. A workflow artifact only, never attached to a release.
+  linux-reference:
+    if: ${{ inputs.linux_arm64 != 'only' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: static OpenBLAS, manylinux_2_28 (cached)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/mwx-openblas-manylinux/libmwxp.a
+            ~/mwx-openblas-manylinux/libmwnp.a
+          key: mwx-openblas-manylinux_2_28-${{ hashFiles('standalone/build_openblas.sh') }}
+      - name: build the one-variant references (manylinux_2_28)
+        run: |
+          mkdir -p ~/mwx-openblas-manylinux dist
+          docker run --rm -e MW_GLIBC_FLOOR=2.28 -e MW_LINUX_BUILD=reference \
+            -v "$PWD:/io" -v "$HOME/mwx-openblas-manylinux:/ob" -w /io \
+            quay.io/pypa/manylinux_2_28_x86_64 \
+            standalone/build_release_linux.sh /ob /io/dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: momwire-nec5-linux-x86_64-reference
+          path: dist/momwire-nec5-linux-x86_64-reference.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   # A pushed tag only: a workflow_dispatch with a tag picked in the ref
   # dropdown also has a refs/tags/ ref, and must not replace a published
   # asset (eznec-dropin.yml's #711 guard). No release notes here: wheels.yml
@@ -259,8 +309,9 @@ jobs:
   release-linux:
     name: attach the Linux executable to the release
     # every executable in the tarball gated: razor2p and bs2 by `linux`,
-    # the NEC-4.2 sinusoidal preview by `linux-nec42`
-    needs: [linux-artifact, linux, linux-nec42, linux-nec42-bs]
+    # the NEC-4.2 sinusoidal preview by `linux-nec42`, and all four fat
+    # programs against their one-variant builds by `linux-fat`
+    needs: [linux-artifact, linux, linux-nec42, linux-nec42-bs, linux-fat]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:
@@ -302,42 +353,33 @@ jobs:
         env:
           CC: ${{ steps.ccache.outcome == 'success' && 'ccache gcc' || 'gcc' }}
           CXX: ${{ steps.ccache.outcome == 'success' && 'ccache g++' || 'g++' }}
-      # The release artifact's two builds, at the paths the gates below name:
-      # every gate is of the bytes a tag ships.
+      # The release artifact's fat programs (momwire#2228), at the paths the
+      # gates below name: every gate is of the bytes a tag ships. build-avx2
+      # and build-sse2 hold the same fat program under its new name, so it
+      # picks by CPU (this runner: avx2) and every sse2 step below forces
+      # sse2 with MOMWIRE_FORCE_VARIANT, as the launcher's own sse2 runs do.
       - uses: actions/download-artifact@v8
         with:
           name: momwire-nec5-linux-x86_64
-      - name: the release build (avx2 and sse2)
+      - name: the release build (the fat programs)
         run: |
           tar -xzf momwire-nec5-linux-x86_64.tar.gz
           R=momwire-nec5-linux-x86_64
           for v in avx2 sse2; do
             mkdir -p build-$v
-            cp $R/momwire-nec5-razor2p-linux-$v build-$v/momwire-nec5-razor2p-standalone
-            cp $R/momwire-nec5-bs2-linux-$v build-$v/momwire-nec5-bs2-standalone
+            cp $R/momwire-nec5-razor2p-linux build-$v/momwire-nec5-razor2p-standalone
+            cp $R/momwire-nec5-bs2-linux build-$v/momwire-nec5-bs2-standalone
           done
           ldd build-avx2/momwire-nec5-razor2p-standalone
-      # The picking script: the build this runner's CPU runs (avx2), and the
-      # forced sse2, each the very binary's bytes.
-      - name: the picking script
+      # The pick (scripts/linux_fat/check_pick.sh): each name, each forced
+      # path, line 2's variant and rename note. What each path computes
+      # against the one-variant builds is `linux-fat`'s.
+      - name: the fat programs' pick
         run: |
           R=momwire-nec5-linux-x86_64
           D=tests/fixtures/razor_printout_3a/node_gap_two_sources.nec
-          test "$($R/momwire-nec5-razor2p-linux -version)" = "$(build-avx2/momwire-nec5-razor2p-standalone -version)"
-          $R/momwire-nec5-razor2p-linux $D via-script.out
-          build-avx2/momwire-nec5-razor2p-standalone $D direct.out
-          cmp via-script.out direct.out
-          MOMWIRE_FORCE_VARIANT=sse2 $R/momwire-nec5-razor2p-linux $D via-script-sse2.out
-          build-sse2/momwire-nec5-razor2p-standalone $D direct-sse2.out
-          cmp via-script-sse2.out direct-sse2.out
-          for f in via-script.out via-script-sse2.out; do sed -n 2p $f; done
-          # bs2's picking script (momwire#1517)
-          $R/momwire-nec5-bs2-linux $D bs2-via-script.out
-          build-avx2/momwire-nec5-bs2-standalone $D bs2-direct.out
-          cmp bs2-via-script.out bs2-direct.out
-          MOMWIRE_FORCE_VARIANT=sse2 $R/momwire-nec5-bs2-linux $D bs2-via-script-sse2.out
-          build-sse2/momwire-nec5-bs2-standalone $D bs2-direct-sse2.out
-          cmp bs2-via-script-sse2.out bs2-direct-sse2.out
+          bash scripts/linux_fat/check_pick.sh $R momwire-nec5-razor2p-linux $D
+          bash scripts/linux_fat/check_pick.sh $R momwire-nec5-bs2-linux $D
       - name: contract tests
         run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
         env:
@@ -460,11 +502,12 @@ jobs:
 
   # `linux-nec42` (momwire#1607 B4b): the NEC-4.2 slot's
   # `momwire-nec42-sinusoidal`, shipped in the tarball as a PREVIEW. The
-  # no-Python builds gated are the release artifact's own bytes (the
-  # tarball's momwire-nec42-sinusoidal-linux-avx2 / -sse2, built in
-  # manylinux_2_28 by linux-artifact), against this environment's launcher
-  # (tests/test_standalone_nec42.py: every fixture deck and the launcher
-  # layer, the measured-time lines masked), and the picking script. The
+  # no-Python build gated is the release artifact's own bytes (the
+  # tarball's fat momwire-nec42-sinusoidal-linux, built in manylinux_2_28 by
+  # linux-artifact, each path: avx2 by CPU, sse2 forced), against this
+  # environment's launcher (tests/test_standalone_nec42.py: every fixture
+  # deck and the launcher layer, the measured-time lines masked), and its
+  # pick. The
   # hybrid (its C++ route and its embedded launcher for a deck the C++
   # declines) is built on the runner against the static OpenBLAS
   # linux-artifact cached, and is not shipped. `release-linux` needs this
@@ -505,39 +548,27 @@ jobs:
             ~/mwx-openblas-manylinux/libmwnp.a
           key: mwx-openblas-manylinux_2_28-${{ hashFiles('standalone/build_openblas.sh') }}
           fail-on-cache-miss: true
-      # The release artifact's two no-Python builds, at the paths the gates
-      # below name: every no-Python gate here is of the bytes a tag ships.
+      # The release artifact's fat program (momwire#2228), at the paths the
+      # gates below name: every no-Python gate here is of the bytes a tag
+      # ships. Both directories hold it under its new name: by CPU it runs
+      # avx2 here, and the sse2 step forces sse2 (MOMWIRE_FORCE_VARIANT).
       - uses: actions/download-artifact@v8
         with:
           name: momwire-nec5-linux-x86_64
-      - name: the release build (avx2 and sse2)
+      - name: the release build (the fat program)
         run: |
           tar -xzf momwire-nec5-linux-x86_64.tar.gz
           R=momwire-nec5-linux-x86_64
           for v in avx2 sse2; do
             mkdir -p build-nec42-$v
-            cp $R/momwire-nec42-sinusoidal-linux-$v \
+            cp $R/momwire-nec42-sinusoidal-linux \
               build-nec42-$v/momwire-nec42-sinusoidal-standalone
           done
           ldd build-nec42-avx2/momwire-nec42-sinusoidal-standalone
-      # The picking script: the build this runner's CPU runs (avx2), and the
-      # forced sse2, each the very binary's bytes (the time lines masked).
-      - name: the picking script
+      - name: the fat program's pick
         run: |
-          R=momwire-nec42-sinusoidal-linux
-          P=momwire-nec5-linux-x86_64/$R
-          B=momwire-nec42-sinusoidal-standalone
-          D=tests/fixtures/eznec_nec42/0224_dipole-ex0.nec
-          test "$($P -version)" = "$(build-nec42-avx2/$B -version)"
-          mask() { sed -E 's/^( +FILL=).*$/\1<t>/; s/^( RUN TIME =).*$/\1<t>/' "$1"; }
-          for v in avx2 sse2; do
-            MOMWIRE_FORCE_VARIANT=$v $P $D via-script-$v.out
-            build-nec42-$v/$B $D direct-$v.out
-            cmp <(mask via-script-$v.out) <(mask direct-$v.out)
-            sed -n 2p via-script-$v.out
-          done
-          $P $D via-script.out
-          cmp <(mask via-script.out) <(mask via-script-avx2.out)
+          bash scripts/linux_fat/check_pick.sh momwire-nec5-linux-x86_64 momwire-nec42-sinusoidal-linux \
+            tests/fixtures/eznec_nec42/0224_dipole-ex0.nec
         env:
           MOMWIRE_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
@@ -656,11 +687,11 @@ jobs:
 
   # `linux-nec42-bs` (momwire#1607 Phase C): the NEC-4.2 slot's default
   # `momwire-nec42` (bs2) as one no-Python executable
-  # (MW_EXE_BASIS=bspline_nec42), shipped in the tarball as a PREVIEW. The builds
-  # gated are the release artifact's own bytes (linux-artifact's
-  # manylinux_2_28 build), held to the launcher by
+  # (MW_EXE_BASIS=bspline_nec42), shipped in the tarball as a PREVIEW. The
+  # build gated is the release artifact's own bytes (linux-artifact's
+  # manylinux_2_28 fat program, each path), held to the launcher by
   # tests/test_standalone_nec42.py (every fixture deck, the launcher layer,
-  # the streaming call), and the picking script. `release-linux` needs this
+  # the streaming call), and its pick. `release-linux` needs this
   # job, so a tag never attaches a build no gate ran.
   linux-nec42-bs:
     needs: linux-artifact
@@ -690,37 +721,26 @@ jobs:
         env:
           CC: ${{ steps.ccache.outcome == 'success' && 'ccache gcc' || 'gcc' }}
           CXX: ${{ steps.ccache.outcome == 'success' && 'ccache g++' || 'g++' }}
-      # The release artifact's two no-Python builds, at the paths the gates
-      # below name: every no-Python gate here is of the bytes a tag ships.
+      # The release artifact's fat program (momwire#2228), at the paths the
+      # gates below name: every no-Python gate here is of the bytes a tag
+      # ships. Both directories hold it under its new name: by CPU it runs
+      # avx2 here, and the sse2 step forces sse2 (MOMWIRE_FORCE_VARIANT).
       - uses: actions/download-artifact@v8
         with:
           name: momwire-nec5-linux-x86_64
-      - name: the release build (avx2 and sse2)
+      - name: the release build (the fat program)
         run: |
           tar -xzf momwire-nec5-linux-x86_64.tar.gz
           R=momwire-nec5-linux-x86_64
           for v in avx2 sse2; do
             mkdir -p build-nec42-bs-$v
-            cp $R/momwire-nec42-linux-$v build-nec42-bs-$v/momwire-nec42-bs2-standalone
+            cp $R/momwire-nec42-linux build-nec42-bs-$v/momwire-nec42-bs2-standalone
           done
           ldd build-nec42-bs-avx2/momwire-nec42-bs2-standalone
-      # The picking script: the build this runner's CPU runs (avx2), and the
-      # forced sse2, each the very binary's bytes (the time lines masked).
-      - name: the picking script
+      - name: the fat program's pick
         run: |
-          P=momwire-nec5-linux-x86_64/momwire-nec42-linux
-          B=momwire-nec42-bs2-standalone
-          D=tests/fixtures/eznec_nec42/0224_dipole-ex0.nec
-          test "$($P -version)" = "$(build-nec42-bs-avx2/$B -version)"
-          mask() { sed -E 's/^( +FILL=).*$/\1<t>/; s/^( RUN TIME =).*$/\1<t>/; s/^( +MATRIX .*TIME).*$/\1<t>/' "$1"; }
-          for v in avx2 sse2; do
-            MOMWIRE_FORCE_VARIANT=$v $P $D via-script-$v.out
-            build-nec42-bs-$v/$B $D direct-$v.out
-            cmp <(mask via-script-$v.out) <(mask direct-$v.out)
-            sed -n 2p via-script-$v.out
-          done
-          $P $D via-script.out
-          cmp <(mask via-script.out) <(mask via-script-avx2.out)
+          bash scripts/linux_fat/check_pick.sh momwire-nec5-linux-x86_64 momwire-nec42-linux \
+            tests/fixtures/eznec_nec42/0224_dipole-ex0.nec
         env:
           MOMWIRE_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
@@ -740,6 +760,139 @@ jobs:
           OMP_NUM_THREADS: "1"
 
 
+  # `linux-fat` (momwire#2228): the tarball's fat programs against the
+  # one-variant builds of the same engines (`linux-reference`: same image,
+  # compiler, OpenBLAS and sources), one engine per leg, as windows-nopython
+  # gates the Windows pair. The link itself (no start-up entry and no shared
+  # symbol in the avx2 copy, no AVX instruction in the sse2 one) is checked
+  # by build_release_linux.sh before a program is staged
+  # (scripts/linux_fat/check_link.py), where the objects and the map file
+  # are. Here, byte for byte (scripts/windows_fat/fat_compare.py, printouts
+  # and each run's arrays; the NEC-4.2 slot's measured-time lines masked):
+  #   - each path forced, every fixture deck and NX chain, the serial and
+  #     the threaded copies;
+  #   - each old name (`-avx2`, `-sse2`), picked by its name, against the
+  #     build it names, line 2's rename note aside;
+  #   - the pick by CPU under Intel SDE (Westmere and Sandy Bridge sse2,
+  #     Haswell avx2), which faults on any instruction the CPU lacks, the
+  #     start-up included; and an old -avx2 name on Westmere refusing by
+  #     name rather than faulting.
+  linux-fat:
+    name: linux-fat (${{ matrix.program }})
+    needs: [linux-artifact, linux-reference]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - program: momwire-nec5-razor2p-linux
+            mask: ""
+            decks: >-
+              tests/fixtures/razor_printout_3a/node_gap_two_sources.nec
+              tests/fixtures/bspline_printout_buried/ab_hub16.nec
+              tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec
+          - program: momwire-nec5-bs2-linux
+            mask: ""
+            decks: >-
+              tests/fixtures/razor_printout_3a/node_gap_two_sources.nec
+              tests/fixtures/bspline_printout_buried/ab_hub16.nec
+              tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec
+          - program: momwire-nec42-sinusoidal-linux
+            mask: --mask-times
+            decks: >-
+              tests/fixtures/eznec_nec42/0224_dipole-ex0.nec
+              tests/fixtures/eznec_nec42/0223_dipole-ex6.nec
+          - program: momwire-nec42-linux
+            mask: --mask-times
+            decks: >-
+              tests/fixtures/eznec_nec42/0224_dipole-ex0.nec
+              tests/fixtures/eznec_nec42/0223_dipole-ex6.nec
+    env:
+      P: ${{ matrix.program }}
+      R: momwire-nec5-linux-x86_64
+      REF: momwire-nec5-linux-x86_64-reference
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: momwire-nec5-linux-x86_64
+      - uses: actions/download-artifact@v8
+        with:
+          name: momwire-nec5-linux-x86_64-reference
+      - name: unpack (the fat program and its one-variant references)
+        run: |
+          tar -xzf $R.tar.gz
+          tar -xzf $REF.tar.gz
+          ls -la $R/$P* $REF/$P-*
+      - name: the pick
+        run: |
+          set -- ${{ matrix.decks }}
+          bash scripts/linux_fat/check_pick.sh $R $P $1
+      - name: fat == one-variant, every fixture deck and NX chain (avx2 and sse2 forced)
+        run: |
+          fail=0
+          for v in avx2 sse2; do
+            echo "=== $P $v"
+            python scripts/windows_fat/fat_compare.py $R/$P $v $REF/$P-$v tests/fixtures \
+              scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks --arrays ${{ matrix.mask }} || fail=1
+          done
+          exit $fail
+      # Each old name, picked by its NAME on this avx2 runner (no
+      # MOMWIRE_FORCE_VARIANT), answers as the one-variant build it names,
+      # line 2's rename note in every printout and removed before the bytes
+      # are compared (fat_compare.py --by-name).
+      - name: the old names, picked by name (every fixture deck)
+        run: |
+          fail=0
+          for v in avx2 sse2; do
+            echo "=== $P-$v"
+            python scripts/windows_fat/fat_compare.py $R/$P-$v $v $REF/$P-$v tests/fixtures \
+              scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks --by-name --copies policy \
+              --arrays ${{ matrix.mask }} || fail=1
+          done
+          exit $fail
+      - uses: petarpetrovt/setup-sde@v6.0
+        with:
+          environmentVariableName: SDE_PATH
+          sdeVersion: 10.13.1
+      # Both sides under the same emulated CPU: glibc's libm and OpenBLAS
+      # pick their own kernels by CPUID too. No -chip_check_exe_only: the
+      # program links everything but glibc, and glibc picks by the emulated
+      # CPUID, so every instruction is checked.
+      - name: SDE (wsm, snb -> sse2; hsw -> avx2), the picked path and the decks
+        run: |
+          SDE=$SDE_PATH/sde64
+          unset MOMWIRE_FORCE_VARIANT
+          fail=0
+          for cpu in wsm snb hsw; do
+            want=sse2; [ $cpu = hsw ] && want=avx2
+            v=$(MW_EXE_TIMES=1 $SDE -$cpu -- $R/$P -version 2>&1) || { echo "$v"; fail=1; continue; }
+            echo "$P under -$cpu: $(echo "$v" | tr '\n' '|')"
+            case "$v" in *"-standalone-$want "*"simd $want"* | *"simd $want"*"-standalone-$want "*) ;; *) echo "::error::$P -$cpu picked wrong"; fail=1 ;; esac
+            case "$want:$v" in sse2:*"avx2 initializers"*) echo "::error::$P -$cpu ran avx2 initializers"; fail=1 ;; esac
+            case "$want:$v" in avx2:*"avx2 initializers"*) ;; avx2:*) echo "::error::$P -$cpu ran no avx2 initializers"; fail=1 ;; esac
+            python scripts/windows_fat/fat_compare.py $R/$P $want $REF/$P-$want ${{ matrix.decks }} \
+              --auto --sde $SDE --cpu $cpu --arrays ${{ matrix.mask }} || fail=1
+          done
+          # an old -avx2 name on a CPU without AVX2: no fault, the avx2
+          # build's refusal in the printout, with the rename note
+          set -- ${{ matrix.decks }}
+          o=$($SDE -wsm -- $R/$P-avx2 $1 wsm-avx2.out 2>&1) || { echo "$o"; fail=1; }
+          echo "$P-avx2 under -wsm: $o"
+          line2=$(sed -n 2p wsm-avx2.out)
+          echo "$line2"
+          if [[ "$o" == *SDE-ERROR* ]] || ! grep -q 'lacks AVX2 and FMA' wsm-avx2.out ||
+             [[ "$line2" != *"(renamed"* ]]; then
+            echo "::error::$P-avx2 under -wsm did not refuse cleanly"; fail=1
+          fi
+          exit $fail
+
   # `linux-arm64-artifact` / `linux-arm64` (Steve, 2026-11-29: a one-off,
   # "artifact is fine for now"): razor2p's and bs2's no-Python executables for
   # Linux aarch64, on GitHub's native arm64 runner. DISPATCH ONLY (the
@@ -752,7 +905,7 @@ jobs:
   # in quay.io/pypa/manylinux_2_28_aarch64, the image the aarch64 wheels are
   # built in, against the two static OpenBLAS archives, here at the wheels'
   # aarch64 flags), but ONE build per engine, the `legacy` variant setup.py's
-  # non-x86 Linux branch builds: no AVX2 to pick on, so no picking script.
+  # non-x86 Linux branch builds: no AVX2 to pick on, so no fat program.
   # Run once on AlmaLinux 8 aarch64 (glibc 2.28). Then gated as `linux`
   # gates x86-64 and macos-nopython gates arm64: the contract tests and
   # every fixture deck and NX chain against this runner's launcher (an

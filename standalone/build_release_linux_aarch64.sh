@@ -15,8 +15,8 @@
 #   momwire-nec5-bs2-linux       bs2 (`momwire-nec5-bs2`)
 #   README.txt
 #
-# ONE build per engine, where x86-64 has two and a picking script
-# (build_release_linux.sh): there is no AVX2 to pick on. Each is the
+# ONE build per engine, where x86-64 has one fat program carrying two
+# (build_release_linux.sh, momwire#2228): there is no AVX2 to pick on. Each is the
 # `legacy` variant, what setup.py's non-x86 Linux branch builds (the x86
 # flags minus -mavx2 -mfma, no libmvec) and the name `momwire._accel` loads
 # it under, so the -version line and printout line 2 say

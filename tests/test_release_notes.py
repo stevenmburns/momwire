@@ -95,7 +95,6 @@ def test_the_nec42_sinusoidal_exe_ships_in_the_linux_tarball_as_a_preview():
     root = WORKFLOWS.parent.parent
     script = (root / "standalone" / "build_release_linux.sh").read_text()
     assert "momwire-nec42-sinusoidal-linux sin42" in script
-    assert (root / "standalone" / "release" / "momwire-nec42-sinusoidal-linux").exists()
     workflow = (WORKFLOWS / "standalone.yml").read_text()
     assert "needs: [linux-artifact, linux, linux-nec42" in workflow
     readme_txt = (root / "standalone" / "release" / "README.txt").read_text()
@@ -140,9 +139,8 @@ def test_the_nec42_default_exe_ships_in_the_linux_tarball_as_a_preview():
     readme_txt = (root / "standalone" / "release" / "README.txt").read_text()
     readme = (root / "README.md").read_text(encoding="utf-8")
     assert "momwire-nec42-linux bspline_nec42 momwire-nec42-bs2-standalone" in script
-    assert (root / "standalone" / "release" / "momwire-nec42-linux").exists()
-    assert "momwire-nec5-linux-x86_64/momwire-nec42-linux" in workflow
-    assert "linux-nec42, linux-nec42-bs]" in workflow
+    assert "momwire-nec5-linux-x86_64 momwire-nec42-linux" in workflow
+    assert "linux-nec42, linux-nec42-bs, linux-fat]" in workflow
     assert "PREVIEW: momwire-nec42-linux" in readme_txt
     assert "an insulated wire (an IS card)" in readme_txt
     assert "default engine on Linux, without Python (preview)" in readme
