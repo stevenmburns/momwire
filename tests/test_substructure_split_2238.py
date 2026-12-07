@@ -3,7 +3,7 @@
 `_substructure` splits a deck into R, its cheapest C_N-invariant
 sub-structure about a vertical axis, and T, the rest, and solves R by
 harmonic block factorisation and T through a Schur complement. Free space,
-bs2.
+bs2 (over a ground and buried since step 3: `test_symmetry_ground_2238.py`).
 
 The decks are invented (`scratch/2238-substructure/decks.py` holds the same
 families at measuring size): a mast over N radials under (a) a flat zig-zag
@@ -223,11 +223,22 @@ def test_refused_when_t_is_larger_than_r():
         build((wires, npe, feeds))
 
 
-def test_refused_over_a_ground():
+def test_served_over_a_pec_ground_since_step_3():
+    """Step 2 refused every ground; step 3 (`SPLIT_GROUNDS`) serves PEC,
+    and the answer is the dense solve's. The other grounds and buried decks
+    are `test_symmetry_ground_2238.py`'s."""
     wires, npe, feeds = counterpoise(8)
-    wires = [w + np.array([0.0, 0.0, 0.5]) for w in wires]
-    with pytest.raises(RotationalSymmetryRefused, match="over a pec ground"):
-        build((wires, npe, feeds), ground_z=0.0)
+    deck = ([w + np.array([0.0, 0.0, 0.5]) for w in wires], npe, feeds)
+    s = build(deck, ground_z=0.0)
+    assert s._rotational_map.split is not None
+    d = build(deck, rot=False, ground_z=0.0)
+    before = ss.RUNS["bs2"]
+    z, c = s.compute_impedance()
+    assert ss.RUNS["bs2"] == before + 1
+    zd, cd = d.compute_impedance()
+    assert ss.RUNS["bs2"] == before + 1
+    assert rel(z, zd) <= TOL
+    assert rel(c, cd) <= TOL
 
 
 def test_refused_when_a_sector_of_r_is_meshed_differently():

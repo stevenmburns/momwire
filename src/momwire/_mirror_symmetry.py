@@ -42,8 +42,8 @@ existing tests pin refusals of decks this route would serve:
   exactly as before -- the same maps, bytes and refusals.
 * "fallback": tried only when the rotation reading cannot partition the
   deck's wires at all (a deck whose wires ARE N sectors but which fails a
-  later condition keeps that refusal), over free space or PEC
-  (`MIRROR_GROUNDS`). The headed vertical of momwire#2238 is served.
+  later condition keeps that refusal). The headed vertical of momwire#2238
+  is served.
 * "prefer": a deck with a mirror group goes through it even when the
   rotation reading serves it (a C_Nv radial screen then solves A1, half
   of the harmonic route's harmonic-0 block).
@@ -51,6 +51,25 @@ existing tests pin refusals of decks this route would serve:
 "fallback" by default changes six pinned refusals: each of those decks is
 one element moved off a C_N deck that keeps a mirror, and the route would
 solve it, correctly, at C_s. Which default to ship is Steve's call.
+
+OVER A GROUND (momwire#2238 step 3). A horizontal ground is carried onto
+itself by every rotation about a vertical axis and every reflection in a
+vertical plane, wherever the axis stands, so each such element of the deck's
+group is an element of the ground's, and Z (image, Sommerfeld remainder and,
+on a buried deck, the cross-medium family) commutes with R(g) exactly as in
+free space. Those are the only elements `find_group` ever tries: a deck
+whose free-space symmetry is a horizontal or tilted mirror has none of them,
+and the route declines it. The grounds served are `MIRROR_GROUNDS`; any
+other name a solver gives its ground is refused by name. The fill is the
+same row-compact call (`_compute_Z_operator(rows=..., compact=True)`), and
+over a ground that call restricts every family to the representative wires'
+rows: the direct and image windows, the remainder's observer set, and on a
+buried deck both slices of the cross family out of one evaluation of its
+tables. That evaluation is NOT reduced: its kernel tables are keyed on
+distinct (rho, z, z') triples, and the rows of one fundamental domain
+against every source meet every triple the whole matrix does, so on a buried
+deck the route saves the assembly and the factor, not the tables
+(`scratch/2238-ground/README.md`).
 """
 
 from __future__ import annotations
@@ -67,11 +86,13 @@ from . import _fill_report, _lapack
 # "off", "fallback" or "prefer": see the module docstring (momwire#2238).
 MIRRORS = "off"
 
-# The grounds the mirror route serves in step 1 of momwire#2238. Every
-# vertical mirror is a symmetry of each ground the harmonic route serves, so
-# the algebra is not what stops Sommerfeld; step 3 is where the over-ground
-# and buried fills are certified on this route.
-MIRROR_GROUNDS = ("free", "pec")
+# The grounds the mirror route serves: every ground the harmonic route
+# serves (`_rotational_symmetry.AXISYMMETRIC_GROUNDS`), a buried deck
+# included (its ground is "sommerfeld"). Every vertical mirror and every
+# rotation about a vertical axis is a symmetry of each of them; step 3 of
+# momwire#2238 certified the over-ground and buried fills against the dense
+# solve (`scratch/2238-ground/`).
+MIRROR_GROUNDS = ("free", "pec", "refl-coef", "sommerfeld")
 
 # Solves taken through this route, by basis ("bs2", "sinusoidal"), so a
 # gate can prove the mirror route ran rather than the harmonic or dense one.
@@ -399,14 +420,25 @@ def _wire_length(pl):
 def read(solver, tol_rel):
     """`SectorMap` with a `MirrorGroup`, or None when the deck has no group
     with a mirror or a rotation to use, or raises the refusal naming the
-    first condition the group breaks. `solver` is a `_SectorInputs`."""
+    first condition the group breaks. `solver` is a `_SectorInputs`.
+
+    A ground the route does not know to be invariant under vertical mirrors
+    and rotations (a name outside `MIRROR_GROUNDS`: a solver family's
+    terrain or two-media ground) is refused by name before any group is
+    read."""
     from ._rotational_symmetry import EXACT_REL, SectorMap, _refuse
 
     polylines = [np.asarray(p, dtype=float) for p in solver.wires_polylines]
     extent = max(float(np.max(np.abs(p))) for p in polylines)
     kind = solver._rotational_ground_kind()
     if kind not in MIRROR_GROUNDS:
-        return None
+        raise _refuse(
+            f"the mirror route: the deck is over a {kind!r} ground, which is "
+            f"not known to be invariant under reflection in a vertical plane "
+            f"and rotation about a vertical axis. Free space, PEC, a "
+            f"reflection-coefficient ground and a Sommerfeld ground (a buried "
+            f"deck included) are."
+        )
     group = find_group(polylines, EXACT_REL * extent)
     if group is None:
         loose = find_group(polylines, tol_rel * extent) if tol_rel > EXACT_REL else None

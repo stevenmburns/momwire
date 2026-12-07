@@ -54,9 +54,22 @@ decks this route would serve.
 * "prefer": read first; a deck the harmonic route serves whole is then
   solved with T = its axial group, all harmonics, as a gate only.
 
-Free space only (`SPLIT_GROUNDS`): over a ground Z_RR stays block-circulant
-(the ground is axisymmetric), but the image, remainder and cross fills on
-this route are step 3's.
+OVER A GROUND AND BURIED (momwire#2238 step 3, `SPLIT_GROUNDS`). A
+horizontal ground is carried onto itself by a rotation about ANY vertical
+axis, so Z_RR stays block-circulant about R's own axis even where that is
+not the deck's centroid, and the algebra above is unchanged. The fill is the
+same row-compact call, which over a ground restricts every family to sector
+0's and T's rows: the direct and image windows, the Sommerfeld remainder's
+observer set, and on a buried deck both slices of the cross-medium family,
+out of one evaluation of its tables. That evaluation is NOT reduced: its
+kernel tables are keyed on distinct (rho, z, z') triples, and the rows of
+one fundamental domain against every source meet every triple the whole
+matrix does, so on a buried deck the route saves the assembly and the
+factor, not the tables (`scratch/2238-ground/README.md`). The transpose read
+stands on the ground operator's reciprocity, which the fills keep to the
+bit: the image and remainder blocks are Galerkin-symmetric, and the cross
+family is written as `Z -= t; Z -= t.T` from one block (`_below_interface`).
+`stats["transpose_spread"]` measures it on every solve over a ground too.
 """
 
 from __future__ import annotations
@@ -75,8 +88,11 @@ from . import _fill_report, _lapack
 # "off", "fallback" or "prefer": see the module docstring (momwire#2238).
 SUBSTRUCTURE = "off"
 
-# The grounds the split serves in step 2 of momwire#2238.
-SPLIT_GROUNDS = ("free",)
+# The grounds the split serves: every ground the harmonic route serves
+# (`_rotational_symmetry.AXISYMMETRIC_GROUNDS`), a buried deck included (its
+# ground is "sommerfeld"). Step 3 of momwire#2238 certified the over-ground
+# and buried fills against the dense solve (`scratch/2238-ground/`).
+SPLIT_GROUNDS = ("free", "pec", "refl-coef", "sommerfeld")
 
 # Solves taken through this route, by basis, so a gate can prove the split
 # ran (and that a dense comparison did not).
@@ -284,8 +300,10 @@ def read(inputs, tol_rel):
     kind = inputs._rotational_ground_kind()
     if kind not in SPLIT_GROUNDS:
         raise _refuse(
-            f"the deck is over a {kind} ground, and the split serves free "
-            f"space only (momwire#2238 step 3 is over ground and buried)."
+            f"the deck is over a {kind!r} ground, which is not known to be "
+            f"invariant under rotation about a vertical axis. Free space, "
+            f"PEC, a reflection-coefficient ground and a Sommerfeld ground (a "
+            f"buried deck included) are."
         )
     polylines = [np.asarray(p, dtype=float) for p in inputs.wires_polylines]
     extent = max(float(np.max(np.abs(p))) for p in polylines)
