@@ -676,11 +676,22 @@ std::vector<SameEdgeArc> same_edge_arcs(const Geometry &g, const std::vector<dou
 // the union of its representatives' sources; an image group's (momwire#2063
 // step 2a) against the mirrored sources, as the image fill forms them; a
 // same-edge class's by the same-edge routine (`same_edge_class_values`).
-std::vector<cdouble> reuse_values(const reuse::Plan &plan, const Geometry &g, const std::vector<double> &seg_a,
-                                  const FillParams &fp, const EK &ek) {
+std::shared_ptr<const ClassValues> reuse_values(const reuse::Plan &plan, const Geometry &g,
+                                                const std::vector<double> &seg_a, const FillParams &fp,
+                                                const EK &ek) {
     const pair_reuse::FamilyPlan &f = plan.fam.at(0);
     const size_t dd = static_cast<size_t>((fp.degree + 1) * (fp.degree + 1));
-    std::vector<cdouble> values(static_cast<size_t>(f.classes) * dd, cdouble(0.0, 0.0));
+    // Not zeroed (momwire#2256): every element is written below, by exactly
+    // one group or one same-edge window, before anyone reads it. The groups
+    // hold every non-apart class (`build_groups`, which bs2's census always
+    // runs: `REP_ROWS` > 0), the windows every apart one
+    // (`same_edge_windows`); `test_reuse_values_groups_2256.py` and
+    // `test_same_edge_windows_2256.py` pin the two halves. Python's route
+    // takes `np.empty` on the same argument. The zero-fill was up to ~80 MB
+    // a frequency written on the calling thread ahead of the parallel
+    // writers (a fresh mapping, so its page faults came with it).
+    auto out = std::make_shared<ClassValues>(static_cast<size_t>(f.classes) * dd);
+    ClassValues &values = *out;
     Segs s;
     s.l = g.seg_l;
     s.r = g.seg_r;
@@ -750,11 +761,13 @@ std::vector<cdouble> reuse_values(const reuse::Plan &plan, const Geometry &g, co
     if (err) std::rethrow_exception(err);
     same_edge_class_values(plan, same_edge_arcs(g, seg_a), g.n_segs_total, fp.degree, fp.k, fp.n_qp_same_edge,
                            fp.extended_kernel, values.data());
+    // Held for the image fill of this k by reference, never copied: the
+    // direct fill and the image fill only read it.
     if (image && fp.held) {
         fp.held->plan = &plan;
-        fp.held->values = values;
+        fp.held->values = out;
     }
-    return values;
+    return out;
 }
 
 }  // namespace
@@ -1053,9 +1066,9 @@ CArray build_J_blocks(const Geometry &g, const std::vector<double> &radius_per_w
         // class evaluated once, by the off-edge fill or (a same-edge class,
         // step 3) the same-edge routine: no overwrite follows. The tensor
         // route's Z takes `compute_Z_tensor_reuse` instead, never this tensor
-        const std::vector<cdouble> values = reuse_values(*fp.plan, g, seg_a, fp, whole_ek(fp, seg_a));
+        const std::shared_ptr<const ClassValues> values = reuse_values(*fp.plan, g, seg_a, fp, whole_ek(fp, seg_a));
         J = Block(static_cast<size_t>(nd * nd) * N * N, false);
-        reuse::gather(*fp.plan, 0, static_cast<int64_t>(N), values.data(), nd, J.data());
+        reuse::gather(*fp.plan, 0, static_cast<int64_t>(N), values->data(), nd, J.data());
         return J;
     } else if (slices.size() == 1 && slices[0].first == 0 && slices[0].second == N) {
         J = Block(static_cast<size_t>(nd * nd) * N * N);
@@ -1435,7 +1448,7 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
     // singles are the sweep's own moments and the fixup's correction, as
     // without reuse (`_near_own`, `_near_same_edge_fixup`)
     const reuse::Plan *plan = fp.plan.get();
-    std::vector<cdouble> values;
+    std::shared_ptr<const ClassValues> values;
     std::vector<int64_t> band_lo(static_cast<size_t>(N), 0), band_hi(static_cast<size_t>(N), 0);
     std::vector<std::pair<int64_t, int64_t>> pieces;
     if (plan != nullptr) {
@@ -1464,7 +1477,7 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
             // its near same-edge singles the sweep's own moments (`_near_own`)
             reuse::Window win;
             win.plan = plan;
-            win.values = values.data();
+            win.values = values->data();
             win.d1 = nd;
             Block own;
             std::vector<int64_t> lo(band_lo.begin() + w0, band_lo.begin() + w1),
@@ -1751,7 +1764,7 @@ std::vector<cdouble> compute_Z_tensor_reuse(const Geometry &g, const Basis &b,
     std::vector<double> seg_a;  // `_seg_radius`
     for (size_t w = 0; w < g.per_wire.size(); w++)
         for (int64_t s = 0; s < g.per_wire[w].n_total; s++) seg_a.push_back(radius_per_wire[w]);
-    const std::vector<cdouble> values = reuse_values(*fp.plan, g, seg_a, fp, whole_ek(fp, seg_a));
+    const std::shared_ptr<const ClassValues> values = reuse_values(*fp.plan, g, seg_a, fp, whole_ek(fp, seg_a));
     std::vector<cdouble> Z(static_cast<size_t>(n_basis * n_basis), cdouble(0.0, 0.0));
     nd::array_t<std::complex<double>> Za = borrow_mut(Z, {static_cast<nd::ssize_t>(n_basis),
                                                           static_cast<nd::ssize_t>(n_basis)});
@@ -1765,7 +1778,7 @@ std::vector<cdouble> compute_Z_tensor_reuse(const Geometry &g, const Basis &b,
     // value, a near same-edge single included (no own band)
     reuse::Window win;
     win.plan = fp.plan.get();
-    win.values = values.data();
+    win.values = values->data();
     win.d1 = nd;
     reuse::check_window(win);
     assemble_Z_bspline_windowed_tiles(
@@ -3352,7 +3365,7 @@ void accumulate_image(std::vector<cdouble> &Z, const Geometry &g, const Basis &b
                 out[static_cast<size_t>(i * (c1 - c0) + (j - c0))] = W[static_cast<size_t>(i * N + j)];
         return out;
     };
-    std::vector<cdouble> values;
+    std::shared_ptr<const ClassValues> values;
     reuse::ImageWindow iw;
     if (plan != nullptr) {
         // the direct fill's values of this plan and k, or this fill's own
@@ -3362,7 +3375,7 @@ void accumulate_image(std::vector<cdouble> &Z, const Geometry &g, const Basis &b
             values = reuse_values(*plan, g, a_row, fp, ek);
         if (fp.held) *fp.held = FillParams::HeldValues();
         iw.plan = plan;
-        iw.values = values.data();
+        iw.values = values->data();
         iw.d1 = nd;
         reuse::check_image_window(iw);
     }
@@ -3394,7 +3407,7 @@ void accumulate_image(std::vector<cdouble> &Z, const Geometry &g, const Basis &b
         weights(i0, i1, wA, wP);
         assemble(J, wA, wP, touching(i0, i1), all_n, i0, i1, 0, N);
     }
-    std::vector<cdouble>().swap(values);
+    values.reset();
     // the near-image fixup (`_near_image_edge_blocks`), wire order
     std::vector<double> t01, w01;
     gl01(fp.n_qp_same_edge, t01, w01);

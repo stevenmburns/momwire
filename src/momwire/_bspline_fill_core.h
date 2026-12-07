@@ -17,8 +17,10 @@
 
 #include <algorithm>
 #include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <new>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,6 +29,36 @@ namespace mw {
 namespace bspline {
 
 using cdouble = std::complex<double>;
+
+// An allocator whose value-less `construct` leaves the element as the
+// allocation left it (momwire#2256): a `std::vector` of it sizes without
+// writing, where `std::vector<cdouble>(n)` writes every element to zero on
+// the calling thread. Only for a buffer every element of which is written
+// before it is read; any other construct is the ordinary one.
+template <class T>
+struct UninitAlloc {
+    using value_type = T;
+    UninitAlloc() = default;
+    template <class U>
+    UninitAlloc(const UninitAlloc<U> &) noexcept {}
+    T *allocate(std::size_t n) { return std::allocator<T>().allocate(n); }
+    void deallocate(T *p, std::size_t n) noexcept { std::allocator<T>().deallocate(p, n); }
+    template <class U>
+    void construct(U *) noexcept {}
+    template <class U, class... A>
+    void construct(U *p, A &&...a) {
+        ::new (static_cast<void *>(p)) U(std::forward<A>(a)...);
+    }
+    template <class U>
+    bool operator==(const UninitAlloc<U> &) const noexcept { return true; }
+    template <class U>
+    bool operator!=(const UninitAlloc<U> &) const noexcept { return false; }
+};
+
+// The reuse plan's class values, (classes, d + 1, d + 1) (`reuse_values`):
+// every element written by exactly one group or same-edge window before any
+// reader sees it, so the buffer is not zeroed first.
+using ClassValues = std::vector<cdouble, UninitAlloc<cdouble>>;
 
 // complex128 storage, C order, for the moment tensors: allocated through
 // the nd host (large ones on huge pages, `_mw_nd.h`) or a kernel's own
@@ -95,9 +127,11 @@ struct FillParams {
     int64_t swept_mem_mb = 256;
     // The class values the direct fill evaluated, held for the image fill
     // of the same k (`_held_reuse_values`); null holds nothing.
+    // Shared with the direct fill, never copied (momwire#2256): neither
+    // writes it after `reuse_values` returns it.
     struct HeldValues {
         const reuse::Plan *plan = nullptr;
-        std::vector<cdouble> values;
+        std::shared_ptr<const ClassValues> values;
     };
     std::shared_ptr<HeldValues> held;
 };
