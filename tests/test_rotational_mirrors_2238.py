@@ -452,12 +452,22 @@ def test_a_deck_with_no_group_keeps_the_rotation_readings_refusal():
         )
 
 
-def test_over_sommerfeld_the_headed_deck_stays_refused():
-    """Step 1 serves free space and PEC (`MIRROR_GROUNDS`); over Sommerfeld
-    the deck keeps the rotation reading's refusal, as today."""
+@pytest.mark.parametrize("cls", FAMILIES)
+def test_over_sommerfeld_the_headed_deck_is_served_since_step_3(cls):
+    """Step 1 served free space and PEC only; step 3 (`MIRROR_GROUNDS`)
+    serves the Sommerfeld ground too, and the answer is the dense solve's.
+    Buried decks and the other grounds are `test_symmetry_ground_2238.py`'s."""
     wires, npe, feeds = headed(z0=0.3)
-    with pytest.raises(RotationalSymmetryRefused, match="rotational symmetry: "):
-        build(BSplineSolver, wires, npe, feeds, extra=SOMM)
+    s = build(cls, wires, npe, feeds, extra=SOMM)
+    assert s._rotational_map.group.name == "C2v"
+    d = build(cls, wires, npe, feeds, rot=False, extra=SOMM)
+    before = ms.RUNS[_family(cls)]
+    z, c = s.compute_impedance()
+    assert ms.RUNS[_family(cls)] == before + 1
+    zd, cd = d.compute_impedance()
+    assert ms.RUNS[_family(cls)] == before + 1
+    assert rel(z, zd) <= Z_TOL
+    assert rel(c, cd) <= C_TOL
 
 
 @pytest.mark.parametrize("cls", FAMILIES)
