@@ -69,8 +69,9 @@ Publishing). Every step below was learned the hard way; do them in order.
    (PR titles become the release notes, so they were written accordingly).
 5. Watch it to completion (~25 min since momwire#2227 split the wheel
    builds into one job per Python; the windows cp312 leg sets it):
-   `gh run watch <run-id> --exit-status`. The release job and the PyPI job
-   each refuse a `dist/` whose wheel count is not the matrix's (18 today).
+   `gh run watch <run-id> --exit-status`. The release and PyPI jobs wait
+   on `every built wheel is collected`, which refuses any wheel count but
+   the matrix's (18 today).
 6. Verify PyPI actually serves it:
    ```bash
    curl -s https://pypi.org/pypi/momwire/json | python3 -c "import json,sys; print(json.load(sys.stdin)['info']['version'])"
