@@ -164,7 +164,13 @@ def test_a_registry_only_edit_touches_that_feature():
 def test_nothing_selected_is_push_only():
     widest = ["src/momwire/x.cpp", "setup.py", "site/a", "standalone/a"]
     running = SM.running_jobs(WORKFLOWS, widest)
-    for wf in ("wheels.yml", "eznec-dropin.yml", "nightly.yml", "deploy-docs.yml"):
+    for wf in (
+        "wheels.yml",
+        "eznec-dropin.yml",
+        "nightly.yml",
+        "deploy-docs.yml",
+        "sign-rehearsal.yml",
+    ):
         assert not any(j.startswith(wf + ":") for j in running), wf
     for job in (
         "ci.yml:test-slow",
