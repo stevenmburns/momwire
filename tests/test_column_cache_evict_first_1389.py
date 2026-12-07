@@ -20,6 +20,8 @@ Held here:
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 import pytest
 
@@ -175,3 +177,37 @@ def test_a_cancelled_call_leaves_no_phantom():
     assert np.array_equal(_bits(got), _bits(_call(other)))
     assert cache.entries == before[0] + other.size
     assert cache.phantoms_left == 0
+
+
+def test_two_threads_sharing_one_cache_serve_exactly():
+    """Nothing in the tree shares one cache between concurrent calls (each
+    fill owns its plan's cache, and every caller drives it from one thread),
+    but the binding releases the GIL and takes any cache, so two threads can.
+    The calls must then not see each other's phantoms: every value is the
+    uncached one, nothing is refused, and no phantom is left."""
+    rng = np.random.default_rng(2026)
+    pool = rng.uniform(0.05, 12.0, 400)
+    jobs = [rng.choice(pool, 150) for _ in range(16)]
+    want = [_bits(_call(r)) for r in jobs]
+    size = _entry_bytes(pool)
+    cache = nia.ColumnCache(30 * int(np.median(list(size.values()))))
+    got, errors = [None] * len(jobs), []
+
+    def worker(ids):
+        try:
+            for i in ids:
+                got[i] = _bits(_call(jobs[i], cache))
+        except Exception as e:  # noqa: BLE001 - reported by the assert below
+            errors.append(repr(e))
+
+    threads = [
+        threading.Thread(target=worker, args=(range(k, len(jobs), 2),)) for k in (0, 1)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert all(np.array_equal(g, w) for g, w in zip(got, want))
+    assert cache.phantoms_left == 0
+    assert cache.misses + cache.hits == sum(r.size for r in jobs)
