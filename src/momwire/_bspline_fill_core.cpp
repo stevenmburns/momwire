@@ -686,19 +686,68 @@ std::vector<cdouble> reuse_values(const reuse::Plan &plan, const Geometry &g, co
     s.r = g.seg_r;
     const bool image = reuse::has_image(plan);
     const Segs img = image ? mirrored(g, fp.image_gz) : Segs();
-    for (const pair_reuse::Group &G : f.groups) {
-        const std::vector<size_t> obs(G.obs.begin(), G.obs.end()), src(G.src.begin(), G.src.end());
-        std::vector<double> a_obs;
-        for (size_t i : obs) a_obs.push_back(seg_a[i]);
-        const Segs &from = G.block ? img : s;
-        const Block blk = offedge(s.take(obs), from.take(src), a_obs, fp.k, fp.degree, fp.n_qp_pair,
-                                  ek_cut(ek, &obs, &src), fp.ladder);
-        const size_t M = obs.size() * src.size();
-        for (size_t t = 0; t < G.cls.size(); t++) {
-            const size_t c = static_cast<size_t>(G.cls[t]), at = static_cast<size_t>(G.at[t]);
-            for (size_t pq = 0; pq < dd; pq++) values[c * dd + pq] = blk[pq * M + at];
+    // The off-edge groups side by side (momwire#2256). One group at a time,
+    // each a few rows against its sources, was 350-620 ms of the tapered
+    // Yagi's 4.3 s fill (reuse on) outside any parallel region: each group's
+    // kernel call is too small to keep a team busy.
+    //
+    // Why the values are the serial loop's to the bit:
+    //  * Each class is written by exactly one group. `build_groups`
+    //    (`_pair_reuse_core.cpp`) lists every non-apart class once, under
+    //    its representative's observer row, and puts each row in exactly one
+    //    group; apart classes are in no group (`same_edge_class_values`
+    //    writes them, below, after this loop, as before). So the groups'
+    //    writes `values[c * dd + pq]` are disjoint, and no write is
+    //    overwritten: the order the groups finish in cannot reach a value.
+    //  * A group's value is a function of that group's inputs only: its own
+    //    rows, sources, radii, EK cut and ladder (`offedge` trims the ladder
+    //    per block from the block's own lengths). Nothing is shared between
+    //    groups but const inputs, and the kernels keep per-thread scratch.
+    //  * Within a group nothing is reordered. `offedge`'s kernels compute
+    //    each pair's moments on one thread, in its own quadrature order, at
+    //    any team size (their loops split pairs, never one pair's sums); the
+    //    scatter `place` copies. Nested in this region they run on their
+    //    thread alone (an inactive nested team), as the remainder runs do
+    //    (`remainder_pair_correction`'s loop).
+    //  * Allocation is thread-safe: `installed_host()` is thread_local, so a
+    //    worker allocates from the default host, the calling thread from its
+    //    own (the exe's `RecyclingHost` locks; the Python binding's fill
+    //    calls run with no host installed and the GIL released).
+    // A failure is the lowest-numbered failing group's, the serial loop's
+    // first; later groups still run, which writes nothing anyone reads.
+    const std::ptrdiff_t n_groups = static_cast<std::ptrdiff_t>(f.groups.size());
+    std::exception_ptr err = nullptr;
+    std::ptrdiff_t err_at = n_groups;
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic, 1) if (n_groups > 1)
+#endif
+    for (std::ptrdiff_t u = 0; u < n_groups; u++) {
+        try {
+            const pair_reuse::Group &G = f.groups[static_cast<size_t>(u)];
+            const std::vector<size_t> obs(G.obs.begin(), G.obs.end()), src(G.src.begin(), G.src.end());
+            std::vector<double> a_obs;
+            for (size_t i : obs) a_obs.push_back(seg_a[i]);
+            const Segs &from = G.block ? img : s;
+            const Block blk = offedge(s.take(obs), from.take(src), a_obs, fp.k, fp.degree, fp.n_qp_pair,
+                                      ek_cut(ek, &obs, &src), fp.ladder);
+            const size_t M = obs.size() * src.size();
+            for (size_t t = 0; t < G.cls.size(); t++) {
+                const size_t c = static_cast<size_t>(G.cls[t]), at = static_cast<size_t>(G.at[t]);
+                for (size_t pq = 0; pq < dd; pq++) values[c * dd + pq] = blk[pq * M + at];
+            }
+        } catch (...) {
+#if defined(_OPENMP)
+            #pragma omp critical(mw_reuse_values_err)
+#endif
+            {
+                if (u < err_at) {
+                    err_at = u;
+                    err = std::current_exception();
+                }
+            }
         }
     }
+    if (err) std::rethrow_exception(err);
     same_edge_class_values(plan, same_edge_arcs(g, seg_a), g.n_segs_total, fp.degree, fp.k, fp.n_qp_same_edge,
                            fp.extended_kernel, values.data());
     if (image && fp.held) {
