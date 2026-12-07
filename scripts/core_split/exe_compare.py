@@ -16,7 +16,7 @@ Every deck is answered four ways:
 * ``launcher`` -- the real `momwire-nec5-razor2p` (its own resident server,
                   started fresh in a private runtime directory with this
                   process's environment, so at T threads; the server divides
-                  the cores among its live workers, so an auto-mode gate runs
+                  the cores among its busy workers, so an auto-mode gate runs
                   with --workers 1, a lone caller, as EZNEC is);
 * ``python``   -- `printout_compare.python_printout` in this process: what the
                   launcher writes, on numpy's and scipy's own libraries.
@@ -267,7 +267,7 @@ def main(argv=None):
     if threads is None:
         threads = "auto"
     if threads != "auto":
-        # The resident launcher gives each live worker `cores // workers`
+        # The resident launcher gives each busy worker `cores // busy`
         # threads, never more than it started with: more concurrent callers
         # than that would answer below T (two network decks move).
         workers = max(1, min(workers, (os.cpu_count() or 1) // int(threads)))
