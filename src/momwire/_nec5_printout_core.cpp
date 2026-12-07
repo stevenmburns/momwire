@@ -1063,25 +1063,75 @@ PortState port_state(const Deck &deck, const Prepared &p, const Solved &s, const
         for (std::size_t k = 0; k < driven.size(); k++) row_of[driven[k]] = static_cast<int64_t>(k);
         std::vector<cd> spec(driven.size(), cd(0.0, 0.0));
         std::map<int64_t, bool> current_kind;
+        std::set<int64_t> endpoints;
+        for (const SeamCard &c : p.cards) {
+            endpoints.insert(c.site_a);
+            endpoints.insert(c.site_b);
+        }
+        // site -> the later cards' volts of a repeated EX 0 at a connection
+        // point: the series EMF inside its gap (`_multi_drive_state`, momwire#2095)
+        std::map<int64_t, cd> emf;
         for (const Source &src : deck.sources) {
             int64_t index = -1;
             for (const SeamSite &site : p.mesh.sites)
                 if (same_node(site.at, src.at)) index = site.index;
-            cd &slot = spec[static_cast<std::size_t>(row_of[index])];
-            // A repeated address is every card an EX 0 (`drive_refusal`):
-            // generators in series, the gap driven by their sum. The first
-            // card is written, not added to a zero (`_multi_drive_state`).
-            if (current_kind.count(index) != 0)
-                slot = slot + cd(src.drive_re, src.drive_im);
-            else
-                slot = cd(src.drive_re, src.drive_im);
+            const cd drive(src.drive_re, src.drive_im);
+            if (current_kind.count(index) != 0 && endpoints.count(index) != 0) {
+                const auto e = emf.find(index);
+                if (e != emf.end())
+                    e->second = e->second + drive;
+                else
+                    emf[index] = drive;
+            } else {
+                cd &slot = spec[static_cast<std::size_t>(row_of[index])];
+                // A repeated address is every card an EX 0 (`drive_refusal`):
+                // generators in series, the gap driven by their sum. The first
+                // card is written, not added to a zero (`_multi_drive_state`).
+                if (current_kind.count(index) != 0)
+                    slot = slot + drive;
+                else
+                    slot = drive;
+            }
             current_kind[index] = !src.kind.is_zero();
         }
+        // The split (`_multi_drive_state`): each such site's network ends move
+        // to a new port past the mesh, with no antenna admittance, held at the
+        // first card's volts; the antenna side keeps the site, held at the sum.
+        std::vector<SeamCard> cards_x = p.cards;
+        std::map<int64_t, int64_t> split;
+        int64_t nx = n;
+        CMat widened;
+        if (!emf.empty()) {
+            int64_t j = 0;
+            for (const auto &kv : emf) split[kv.first] = n + j++;
+            for (SeamCard &c : cards_x) {
+                const auto fa = split.find(c.site_a), fb = split.find(c.site_b);
+                if (fa != split.end()) c.site_a = fa->second;
+                if (fb != split.end()) c.site_b = fb->second;
+            }
+            nx = n + static_cast<int64_t>(split.size());
+            widened = CMat(nx, nx);
+            for (int64_t i = 0; i < n; i++)
+                for (int64_t k = 0; k < n; k++) widened.at(i, k) = y_eff_at(i, k);
+            for (const auto &kv : split) {
+                row_of[kv.second] = static_cast<int64_t>(driven.size());
+                driven.push_back(kv.second);
+                current_kind[kv.second] = false;
+                spec.push_back(spec[static_cast<std::size_t>(row_of[kv.first])]);
+                cd &slot = spec[static_cast<std::size_t>(row_of[kv.first])];
+                slot = slot + emf[kv.first];
+            }
+        }
+        const bool widen = !split.empty();
+        const Op yx_op = widen ? widened.op() : yeff_op;
+        const std::function<cd(int64_t, int64_t)> yx_at = [&](int64_t i, int64_t k) {
+            return widen ? widened.at(i, k) : y_eff_at(i, k);
+        };
         std::vector<int64_t> i_sites, v_sites, i_rows, v_rows;
         for (int64_t index : driven) (current_kind[index] ? i_sites : v_sites).push_back(index);
         for (int64_t index : i_sites) i_rows.push_back(row_of[index]);
         for (int64_t index : v_sites) v_rows.push_back(row_of[index]);
-        std::vector<cd> volts(static_cast<std::size_t>(n), cd(0.0, 0.0));
+        std::vector<cd> volts(static_cast<std::size_t>(nx), cd(0.0, 0.0));
         for (std::size_t k = 0; k < v_sites.size(); k++)
             volts[static_cast<std::size_t>(v_sites[k])] = spec[static_cast<std::size_t>(v_rows[k])];
         if (!i_sites.empty()) {
@@ -1093,10 +1143,10 @@ PortState port_state(const Deck &deck, const Prepared &p, const Solved &s, const
             } else {
                 // the map measured a column at a time through the SAME reducer
                 for (int64_t column = 0; column < nd; column++) {
-                    std::vector<cd> probe(static_cast<std::size_t>(n), cd(0.0, 0.0));
+                    std::vector<cd> probe(static_cast<std::size_t>(nx), cd(0.0, 0.0));
                     probe[static_cast<std::size_t>(driven[column])] = cd(1.0, 0.0);
-                    const NetSolve r = reduced_state(p.cards, n, probe, seam_held(p.cards, n, driven, y_eff_at),
-                                                     driven, yeff_op, y_eff_at, p.wavelength, np);
+                    const NetSolve r = reduced_state(cards_x, nx, probe, seam_held(cards_x, nx, driven, yx_at),
+                                                     driven, yx_op, yx_at, p.wavelength, np);
                     for (int64_t i = 0; i < nd; i++)
                         m.at(i, column) = r.i_source[static_cast<std::size_t>(driven[i])];
                 }
@@ -1125,8 +1175,8 @@ PortState port_state(const Deck &deck, const Prepared &p, const Solved &s, const
             st.i_port = mv(np, yeff_op, st.v_applied);
             st.i_source = st.i_port;
         } else {
-            const NetSolve r = reduced_state(p.cards, n, volts, seam_held(p.cards, n, driven, y_eff_at), driven,
-                                             yeff_op, y_eff_at, p.wavelength, np);
+            const NetSolve r = reduced_state(cards_x, nx, volts, seam_held(cards_x, nx, driven, yx_at), driven,
+                                             yx_op, yx_at, p.wavelength, np);
             st.v_applied = r.v_applied;
             st.i_port = r.i_port;
             st.i_source = r.i_source;
@@ -1141,6 +1191,19 @@ PortState port_state(const Deck &deck, const Prepared &p, const Solved &s, const
         st.v_gap.resize(static_cast<std::size_t>(n));
         for (int64_t k = 0; k < n; k++)
             st.v_gap[k] = st.v_applied[k] - np_cmul(z_series[k], st.i_port[k]);
+        if (widen) {
+            // back onto the mesh: the held sum drove the gap (above), the
+            // network port's held volts are what the site prints, and both
+            // terminations' currents are the one current its cards share
+            for (const auto &kv : split) {
+                const std::size_t k = static_cast<std::size_t>(kv.first), q = static_cast<std::size_t>(kv.second);
+                st.v_applied[k] = st.v_applied[q];
+                st.i_source[k] = st.i_source[k] + st.i_source[q];
+            }
+            st.v_applied.resize(static_cast<std::size_t>(n));
+            st.i_port.resize(static_cast<std::size_t>(n));
+            st.i_source.resize(static_cast<std::size_t>(n));
+        }
         return st;
     }
     const Source &source = deck.sources[0];

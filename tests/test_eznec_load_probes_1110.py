@@ -12,8 +12,8 @@ is a terminated folded dipole whose drive reaches the structure through an
 ``NT``, 0193-0196 are one 11-segment dipole carrying each of the four shapes
 EZNEC's RLC load window can write, and 0183 is that same dipole with no load
 and no probe - the LOADLESS CONTROL, which is where the tolerance below comes
-from.  M_0120 is capture 0120 with a probe hand-placed at a ``TL`` end, and it
-is here to stay REFUSED.
+from.  M_0120 is capture 0120 with a probe hand-placed at a ``TL`` end: refused
+here until momwire#2097, served since, and held to the oracle below.
 
 Gates:
 
@@ -27,8 +27,10 @@ Gates:
 4. the drive row's Z and the probe row's current agree with NEC-5's to the
    basis tolerance stated below, and the probe row's own arithmetic closes;
 5. the loading table is unmoved by the probe;
-6. the two refusals that stay, by name: a probe at a network connection point,
-   and a genuine mixed drive.
+6. a probe at a network connection point (M_0120, momwire#2097) is served:
+   NEC-5 holds the line's end at the probe's volts, the drive rows move by
+   ohms, and razor2p lands on them;
+7. the refusal that stays, by name: a genuine mixed drive.
 
 **The tolerance.**  bspline and NEC-5 solve these decks to different digits by
 design, and on EZNEC's 11-segment mesh NEC-5 is itself under-converged, so the
@@ -265,19 +267,49 @@ def test_the_parallel_lc_and_its_equivalent_reactance_answer_alike():
     )
 
 
-def test_a_probe_at_a_network_connection_point_refuses_by_name():
-    """The shape the serve is NOT: capture 0120 with a probe at a TL end.
+@pytest.mark.parametrize("basis", ["razor2p", "bs2"])
+def test_a_probe_at_a_network_connection_point_moves_the_drive_rows(basis):
+    """Capture 0120 with a probe at ``1,-1``, a ``TL`` end (momwire#2097).
 
-    NEC-5 answers it, and answers it differently - the two drive rows move
-    from 0.22391 + 48.345j and 49.710 - 4.6729j ohms to 8.7300 + 58.204j and
-    59.304 - 5.8734j, about 10 ohms each.  A 1e-10 V source cannot do that to
-    a passive port, so the card is a port-voltage constraint there and not a
-    probe, and the seam rule says refuse rather than reproduce a wrong answer.
+    NEC-5 answers it with the two drive rows moved from 0.22391 + 48.345j and
+    49.710 - 4.6729j ohms to 8.7300 + 58.204j and 59.304 - 5.8734j: at a
+    connection point the probe holds the line's end at its own near-zero volts
+    with the ``LD`` in series in the wire, which is not negligible.  Both
+    bases serve it with the oracle's rows in the oracle's order, both move the
+    drive rows by ohms against the unprobed deck, and razor2p, NEC-5's
+    formulation twin, lands on every row of both excitation tables to 1e-4
+    (held at 1e-3).
     """
-    reason = _refusal(deck("M_0120_ex4_plus_probe"))
-    assert reason.startswith("the EX 0 at 1,-1 is one of EZNEC's 1e-10 V load probes")
-    assert "the TL card between 3,1 and 1,-1" in reason
-    assert "port-voltage constraint" in reason
+    text = deck("M_0120_ex4_plus_probe")
+    printout = render(text, basis=basis).splitlines()
+    assert not any("NEC ERROR" in line for line in printout)
+    rows, licensed = _rows(printout), _rows(oracle("M_0120_ex4_plus_probe"))
+    assert [r[:12] for r in rows] == [r[:12] for r in licensed]
+    unprobed = _rows(render(without_probes(text), basis=basis).splitlines())
+    for probed, bare in zip(rows[:2], unprobed, strict=True):
+        z, z0 = _cells(probed), _cells(bare)
+        assert abs(complex(z[4], z[5]) - complex(z0[4], z0[5])) > 5.0
+    if basis != "razor2p":
+        return
+    for title in ("ANTENNA INPUT PARAMETERS", "STRUCTURE EXCITATION DATA AT NETWORK"):
+        mine = _table(printout, title)
+        theirs = _table(oracle("M_0120_ex4_plus_probe"), title)
+        assert [r[:12] for r in mine] == [r[:12] for r in theirs]
+        for a, b in zip(mine, theirs, strict=True):
+            ca, cb = _cells(a), _cells(b)
+            for k in (2, 4):  # current, impedance
+                x, y = complex(ca[k], ca[k + 1]), complex(cb[k], cb[k + 1])
+                assert abs(x - y) <= 1e-3 * abs(y), (a, b)
+
+
+def _table(lines: list[str], title: str) -> list[str]:
+    start = next(i for i, line in enumerate(lines) if title in line) + 4
+    out = []
+    for line in lines[start:]:
+        if not line.strip():
+            break
+        out.append(line)
+    return out
 
 
 def test_a_genuine_mixed_drive_refuses_by_name():

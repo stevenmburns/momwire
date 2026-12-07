@@ -726,17 +726,6 @@ _REFUSE_MIXED_DRIVE_KINDS = (
     "mixed drive - a real generator voltage beside a set current - has no "
     "printed row anywhere to be gated against"
 )
-_REFUSE_PROBE_AT_NETWORK_POINT = (
-    "the EX 0 at {at} is one of EZNEC's 1e-10 V load probes beside an EX 4, "
-    "but that node is also an end of {card}, so it is a network CONNECTION "
-    "POINT - and a set voltage there is not a passive probe: NEC-5 applies it "
-    "as a port-voltage constraint, which moves the drive rows by ohms rather "
-    "than by nothing (adding one to capture 0120 moves both of its rows by "
-    "about 10 ohms). A probe OFF the network is served (momwire#1110) because "
-    "there the printout cannot tell it from a deck without it - move the EX 0 "
-    "to the load's own node, or drop it and read the load current out of the "
-    "CURRENTS table"
-)
 _REFUSE_UNPINNED_PHANTOM = (
     "{card} ends at {at} on GW {tag}, EZNEC's parked circuit wire, and no LD "
     "card pins that node; a deck EZNEC writes for an engine run pins a parked "
@@ -754,19 +743,20 @@ _REFUSE_DUPLICATE_EX = (
     "source on one segment, and this seam will not decide how two set currents "
     "share one path"
 )
-_REFUSE_SERIES_EX_AT_NETWORK_POINT = (
-    "two EX 0 cards address {at}, which is also an end of {card}, so it is a "
-    "network CONNECTION POINT - and there NEC-5 does not answer repeated set "
-    "voltages as generators in series: two 0.5 V cards print a different "
-    "current from one 1 V card, and not half of it either. Off the network the "
-    "repeat is served as the sum of its volts; here, write the one EX 0 with "
-    "the summed voltage"
-)
 _REFUSE_TWO_DRIVES_ONE_PORT = (
     "{first} and {second} are the two sides of ONE cut and an EX card drives "
-    "each; the antenna presents a single port to both, so the two set currents "
-    "are one boundary condition written twice - no captured deck writes that, "
-    "and this seam will not decide which of them wins"
+    "each; the antenna presents a single port to both, and set voltages there "
+    "are served as generators in series across it, as NEC-5 answers them - "
+    "but {why}"
+)
+_TWO_DRIVES_WITH_A_CURRENT = (
+    "an EX 4 among them makes the set currents one boundary condition written "
+    "twice, and this seam will not decide which of them wins (NEC-5 prints NaN "
+    "for two EX 4 there)"
+)
+_TWO_DRIVES_AT_A_NETWORK = (
+    "{at} is also an end of {card}, so it is a network CONNECTION POINT, and "
+    "no printout says how a series pair across one cut meets a network there"
 )
 # The near-field refusal names the POINT.  Every ground carries a near field
 # since momwire#545; what does not is one CELL of one grid — an observation
@@ -1627,30 +1617,29 @@ def _load_probe_refusal(deck: Nec5Deck) -> str | None:
     reads the load current back out of that row of ``ANTENNA INPUT
     PARAMETERS``.  momwire#1099 served that beside ANOTHER ``EX 0``; this
     serves it beside an ``EX 4``, which is what every terminated or
-    current-driven EZNEC model with a load writes.  Three conditions, and each
+    current-driven EZNEC model with a load writes.  Two conditions, and each
     one is the whole reason a different deck refuses:
 
     * **the volts** — ``|V| <= _PROBE_VOLTS``.  A probe is defined by being
       negligible, not by being labelled: 1e-10 V against the hundred-odd volts
       an ``EX 4`` of 1.414214 A puts across its own port is a relative 1e-12,
-      seven decades below the last of the five digits a row prints, which is
-      what makes the probed and unprobed printouts the same BYTES.  A real
+      seven decades below the last of the five digits a row prints.  A real
       generator voltage beside a set current is a different boundary-value
       problem and nothing has printed one.
     * **the load** — the node carries an ``LD`` card.  A probe with no load
       under it is reading nothing back, so whatever it is, it is not this.
-    * **the network** — the node is NOT a ``TL``/``NT`` endpoint.  This is the
-      condition that cost a fixture to find.  Capture 0120 with a probe hand-
-      placed at ``1,-1``, which is one of its ``TL`` ends, is ANSWERED by
-      NEC-5, and answered differently: its two drive rows move from
-      0.22391 + 48.345j and 49.710 - 4.6729j Ω to 8.7300 + 58.204j and
-      59.304 - 5.8734j, about 10 Ω on each.  A 1e-10 V source cannot do that
-      to a passive port, so the engine is not treating it as one — at a
-      connection point the card is a port-voltage constraint, and reproducing
-      it would mean reproducing a constraint this seam has one printout of.
-      So that shape stays refused BY NAME, which is the seam rule's other half
-      (``docs/design/seam-rule.md``): reproduce every byte the host reads, and
-      never reproduce a wrong answer.
+
+    A probe at a ``TL``/``NT`` end is served too (momwire#2097), and there it
+    is NOT negligible: at a connection point the card holds the network's end
+    at its own near-zero volts, with the ``LD`` in series in the wire, so the
+    drive rows move by ohms.  Capture 0120 with a probe at ``1,-1``, one of its
+    ``TL`` ends, moves its two drive rows from 0.22391 + 48.345j and
+    49.710 - 4.6729j Ω to 8.7300 + 58.204j and 59.304 - 5.8734j, and
+    :func:`_multi_drive_state` reproduces that with no change of its own: a
+    driven connection point is already a held port of the reducer, so the
+    probe is a V-set site whose termination carries antenna plus network
+    (``tests/fixtures/eznec_load_probes_1110/M_0120_ex4_plus_probe``,
+    ``tests/fixtures/nec5_network_sources_2099/``).
 
     Read off the CARDS, like every other sentence in this block, so
     :func:`refusal` stays the cheap answer.  Addresses compare as
@@ -1660,7 +1649,6 @@ def _load_probe_refusal(deck: Nec5Deck) -> str | None:
     point, and W7EL's own oracle triple is what says so.
     """
     loaded = {load.at for load in deck.loads}
-    network = _network_points(deck)
 
     kinds = [source.kind for source in deck.sources]
     voltages = kinds.count(0)
@@ -1684,8 +1672,6 @@ def _load_probe_refusal(deck: Nec5Deck) -> str | None:
                 at=at,
                 why=why,
             )
-        if source.at in network:
-            return _REFUSE_PROBE_AT_NETWORK_POINT.format(at=at, card=network[source.at])
     return None
 
 
@@ -1794,25 +1780,25 @@ def _drive_refusal(deck: Nec5Deck) -> str | None:
     # where on a mixed deck `_load_probe_refusal` above has already vetted
     # each of them).  `_multi_drive_state` adds the volts.
     #
-    # Two repeats stay refused.  Any card at the address an EX 4: NEC-5
+    # One repeat stays refused: any card at the address an EX 4.  NEC-5
     # itself refuses a voltage and a current source on one segment, and two
-    # set currents on one path are the existing sentence's case.  And a
-    # repeated EX 0 at a TL/NT CONNECTION POINT: there NEC-5 does NOT answer
-    # with the series sum (two 0.5 V cards print a different current from
-    # one 1 V card, and not half of it either), which is the port-voltage
-    # constraint `_REFUSE_PROBE_AT_NETWORK_POINT` describes, met again.
-    network = _network_points(deck)
+    # set currents on one path are the existing sentence's case.
+    #
+    # A repeated EX 0 at a TL/NT CONNECTION POINT is served (momwire#2095),
+    # and there the sum is not what the network sees.  Measured black box on
+    # tests/fixtures/nec5_series_ex/network_two_halves (two 0.5 V cards at a
+    # TL end) and the decks in tests/fixtures/nec5_network_sources_2099/: the
+    # network's end is held at the FIRST card's volts, the later cards are
+    # generators in series inside the wire's gap, so the structure is driven
+    # by the sum, and every card's row prints antenna current plus network
+    # current.  `_multi_drive_state` splits such a site in two to say so.
     seen: dict[Nec5Node, int] = {}
     for source in deck.sources:
         first = seen.get(source.at)
-        if first is not None:
-            at = f"{source.at.tag},{source.at.written}"
-            if not (first == 0 and source.kind == 0):
-                return _REFUSE_DUPLICATE_EX.format(at=at)
-            if source.at in network:
-                return _REFUSE_SERIES_EX_AT_NETWORK_POINT.format(
-                    at=at, card=network[source.at]
-                )
+        if first is not None and not (first == 0 and source.kind == 0):
+            return _REFUSE_DUPLICATE_EX.format(
+                at=f"{source.at.tag},{source.at.written}"
+            )
         seen.setdefault(source.at, source.kind)
     return None
 
@@ -3954,10 +3940,25 @@ def _multi_drive_state(
     deck that writes it is EZNEC's own: an ``EX 4`` drive beside the 1e-10 V
     probes EZNEC puts at lumped loads to read their currents back.
     ``_drive_refusal`` is what says which mixed decks arrive here — the
-    probes have to be probes, and off the network — so the V-set below is
-    always negligible against the I-set, which is why the same partition that
-    would be a genuine mixed-source solve is here a solve whose printout
-    cannot be told from the unprobed deck's.
+    probes have to be probes, at a load — so OFF the network the V-set below
+    is negligible against the I-set and the printout cannot be told from the
+    unprobed deck's.  AT a connection point (momwire#2097) the same 1e-10 V
+    holds the network's end at nearly zero volts, which is not negligible,
+    and the partition is then the genuine mixed solve it is written as.
+
+    A repeated ``EX 0`` at a connection point (momwire#2095) is the one
+    V-set site that is not one port.  The network's end is held at the FIRST
+    card's volts and the later cards are generators in series inside the
+    wire's gap, so the structure sees the sum while the network sees the
+    first card alone (licensed NEC-5, black box: on two 0.5 V cards at a
+    ``TL`` end this reading lands every row of both excitation tables within
+    2e-4, where driving both sides with the 1 V sum prints 3.7 times the
+    oracle's source current).  Such a
+    site is SPLIT: its network cards move to a new port with no antenna
+    admittance, held at the first card's volts, and the antenna side keeps
+    the site, held at the sum.  The reducer then solves the split system
+    exactly as any other, and the two termination currents add back to the
+    one current every card at the site prints.
 
     ``I_spec`` is in the DECK's convention, which is where every number in this
     module lives (module docstring, "Two conventions"): the current an ``EX 4``
@@ -4012,9 +4013,15 @@ def _multi_drive_state(
     row_of = {index: k for k, index in enumerate(driven)}
     spec = np.zeros(len(driven), dtype=np.complex128)
     kind_of: dict[int, int] = {}
+    endpoints = {site for card in cards for site in (card.site_a, card.site_b)}
+    # site -> the later cards' volts, for a repeated EX 0 at a connection
+    # point: the series EMF inside its gap (docstring, momwire#2095)
+    emf: dict[int, complex] = {}
     for source in deck.sources:
         index = site_of[source.at]
-        if index in kind_of:
+        if index in kind_of and index in endpoints:
+            emf[index] = emf[index] + source.drive if index in emf else source.drive
+        elif index in kind_of:
             # A repeated address reaches here only with an EX 0 on every card
             # at it (`_drive_refusal`): generators in series across one gap,
             # so the gap is driven by the SUM of their volts, which is what
@@ -4024,6 +4031,31 @@ def _multi_drive_state(
         else:
             spec[row_of[index]] = source.drive
         kind_of[index] = source.kind
+    split: dict[int, int] = {}
+    if emf:
+        # The split (docstring): `split[k]` is the new port that takes site
+        # k's network ends, appended past the mesh so every other index - and
+        # with it every other row of the map - keeps its place.
+        split = {k: n + j for j, k in enumerate(sorted(emf))}
+        cards = tuple(
+            replace(
+                card,
+                site_a=split.get(card.site_a, card.site_a),
+                site_b=split.get(card.site_b, card.site_b),
+            )
+            for card in cards
+        )
+        widened = np.zeros((n + len(split), n + len(split)), dtype=np.complex128)
+        widened[:n, :n] = y_eff
+        y_eff = widened
+        spec = np.concatenate([spec, np.zeros(len(split), dtype=np.complex128)])
+        for k, port in split.items():
+            row_of[port] = len(driven)
+            driven.append(port)
+            kind_of[port] = 0
+            spec[row_of[port]] = spec[row_of[k]]
+            spec[row_of[k]] = spec[row_of[k]] + emf[k]
+        n += len(split)
     # The partition, in two spellings each: SITE indices to write a vector
     # over the whole mesh with, ROW positions to cut the driven-by-driven map
     # with.  `driven` is in site order and so are both lists, which is what
@@ -4092,6 +4124,22 @@ def _multi_drive_state(
         # are the set quantity here (same U1 rule, on the other card), so they
         # are restored byte-exact rather than read back.
         v_applied[v_sites] = spec[v_rows]
+    if split:
+        # Back onto the mesh: the antenna side's held sum drives the gap, the
+        # network port's held volts are what the site prints, and the current
+        # the cards share is what both terminations delivered.
+        n -= len(split)
+        v_gap = v_applied[:n] - _cmul.cmul(z_series, i_port[:n])
+        for k, port in split.items():
+            v_applied[k] = v_applied[port]
+            i_source[k] = i_source[k] + i_source[port]
+        return _PortState(
+            v_applied=v_applied[:n],
+            v_gap=v_gap,
+            i_port=i_port[:n],
+            i_source=i_source[:n],
+            z_load=z_load,
+        )
     return _PortState(
         v_applied=v_applied,
         v_gap=v_applied - _cmul.cmul(z_series, i_port),
@@ -4374,39 +4422,63 @@ def _source_row(
 def _check_one_port_per_drive(
     deck: Nec5Deck, by_address: dict[Nec5Node, _Site]
 ) -> None:
-    """Two ``EX`` cards may not land on one solver column.
+    """Two ``EX`` cards on one solver column through two addresses.
 
-    :func:`_drive_refusal` already caught the two cards that write the SAME
-    address; this is the other way to reach one port, and only the mesh can see
-    it — ``2,3`` and ``3,-1`` are two addresses, two sites and one cut, sharing
-    a column by :func:`_assign_columns` because that is the rank-1 two-port
-    they really are.  One EX card there is a source in the gap; two are one
-    boundary condition written twice, with nothing to say which wins.
+    :func:`_drive_refusal` already judged the cards that write the SAME
+    address; this is the other way to reach one port, and only the mesh can
+    see it — ``2,3`` and ``3,-1`` are two addresses, two sites and one cut,
+    sharing a column by :func:`_assign_columns` because that is the rank-1
+    two-port they really are.
+
+    Set voltages there are SERVED (momwire#2096): generators in series across
+    the one port, each card's row under its own address and spelling, every
+    row the one current ``(V1 + V2)/Z``.  That is what the site algebra
+    already computes with no change — both sites are V-set sites, ``T`` maps
+    each one's volts onto the shared column with its own orientation, and
+    ``Y_eff·V`` reads the column's current back out at each — and it is what
+    licensed NEC-5 prints (black box, ``tests/fixtures/nec5_network_sources_2099/``).
+
+    Refused by name: an ``EX 4`` among the cards, which makes two set
+    currents (or a current and a voltage) one boundary condition on one port
+    (NEC-5 prints NaN for two ``EX 4`` there); and a network end on either
+    side, which no printout has shown.
 
     A VIRTUAL site is exempt, and by construction rather than by leniency: it
     reaches no momwire port, so it shares none, and two cards on one phantom
     node are two cards at one ADDRESS, which :func:`_drive_refusal` already
-    refuses.  Keying on its negative column instead would make every phantom
+    judged.  Keying on its negative column instead would make every phantom
     drive in a deck collide with every other — 0120 and 0121 drive a phantom
     node and a real one, and a second phantom drive is a shape EZNEC can write.
     """
-    seen: dict[int, Nec5Node] = {}
+    network = _network_points(deck)
+    on_column: dict[int, list[Nec5Source]] = {}
     for source in deck.sources:
         site = by_address[source.at]
-        if site.column < 0:
+        if site.column >= 0:
+            on_column.setdefault(site.column, []).append(source)
+    for sources in on_column.values():
+        addresses = list(dict.fromkeys(source.at for source in sources))
+        if len(addresses) < 2:
             continue
-        first = seen.get(site.column)
-        # The SAME address twice reaches here only as repeated set voltages
-        # off the network - generators in series, which :func:`_drive_refusal`
-        # serves; this check is for two different addresses on one cut.
-        if first is not None and first != source.at:
+        why = None
+        if any(source.kind != 0 for source in sources):
+            why = _TWO_DRIVES_WITH_A_CURRENT
+        else:
+            for at in addresses:
+                if at in network:
+                    why = _TWO_DRIVES_AT_A_NETWORK.format(
+                        at=f"{at.tag},{at.written}", card=network[at]
+                    )
+                    break
+        if why is not None:
+            first, second = addresses[:2]
             raise ServeRefusal(
                 _REFUSE_TWO_DRIVES_ONE_PORT.format(
                     first=f"{first.tag},{first.written}",
-                    second=f"{source.at.tag},{source.at.written}",
+                    second=f"{second.tag},{second.written}",
+                    why=why,
                 )
             )
-        seen[site.column] = source.at
 
 
 def _check_pinned_phantoms(deck: Nec5Deck, by_address: dict[Nec5Node, _Site]) -> None:

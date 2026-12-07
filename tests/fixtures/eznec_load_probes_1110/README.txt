@@ -41,19 +41,17 @@ stay untouched (tests/test_eznec_reproducibility.py).
                  on the probe row.
 
   M_0120_ex4_plus_probe.nec/.out
-                 The REFUSAL fixture, and the reason the "not at a connection
-                 point" condition exists. Capture 0120 (cardioid, two EX 4
-                 reaching the structure through a TL/TL/NT) with a probe hand
-                 placed at 1,-1, which IS a TL end. NEC-5 ANSWERS it - and
-                 answers it differently: the two drive rows move from
-                 0.22391 + 48.345j and 49.710 - 4.6729j ohms (the unprobed
-                 capture, tests/fixtures/eznec/printouts/0120_*.out) to
-                 8.7300 + 58.204j and 59.304 - 5.8734j, about 10 ohms each.
-                 A 1e-10 V source cannot do that to a passive port, so at a
-                 connection point the card is a port-voltage CONSTRAINT and
-                 not a probe. One printout is not a rule, so this shape stays
-                 refused by name (docs/design/seam-rule.md: reproduce every
-                 byte the host reads, never reproduce a wrong answer).
+                 Capture 0120 (cardioid, two EX 4 reaching the structure
+                 through a TL/TL/NT) with a probe hand placed at 1,-1, which
+                 IS a TL end. NEC-5 answers it differently from the unprobed
+                 capture: the two drive rows move from 0.22391 + 48.345j and
+                 49.710 - 4.6729j ohms (tests/fixtures/eznec/printouts/
+                 0120_*.out) to 8.7300 + 58.204j and 59.304 - 5.8734j, about
+                 10 ohms each, because at a connection point the probe holds
+                 the line's end at its own near-zero volts with the LD in
+                 series in the wire. Refused by name until momwire#2097,
+                 served since; razor2p lands on both excitation tables to
+                 1e-4.
                  Hand-edited from 0120, not an EZNEC session.
 
   M_0195_two_loads_one_node.nec/.out

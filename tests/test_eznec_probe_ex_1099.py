@@ -17,10 +17,10 @@ Gates, against our licensed NEC-5's printout for a deck of our own
 3. the probe row restores its written 1e-10 V, carries the current through
    the loaded node (within the basis tolerance of the oracle's), and prints
    Z = V/I and P = 0.5 Re(V I*) of its own numbers;
-4. the refusal that stays: a probe at a TL/NT connection point beside an EX 4
-   (momwire#1110 serves the mixed drive only OFF the network - at a connection
-   point NEC-5 applies the card as a port-voltage constraint and its answer
-   moves by ohms).
+4. a probe at a TL/NT connection point beside an EX 4 is served too
+   (momwire#2097): there NEC-5 holds the network's end at the probe's volts
+   and its answer moves by ohms, which tests/test_nec5_network_sources_2099.py
+   gates against the oracle.
 
 The mixed EX 4 + EX 0 drive itself is no longer refused: momwire#1110 serves
 it wherever every EX 0 is one of these probes, and gates it on five EZNEC
@@ -129,24 +129,22 @@ def test_the_loading_table_is_unmoved_by_the_probe():
     assert loading(render(PROBE).splitlines()) == loading(render(NOPROBE).splitlines())
 
 
-def test_a_probe_at_a_network_connection_point_still_refuses_by_name():
+def test_a_probe_at_a_network_connection_point_is_served():
     """This deck's own shape with the drive turned into an EX 4 is SERVED
-    since momwire#1110; hang a TL off the probe's node and it is not.
-
-    Kept here, where the mixed-drive refusal used to be, because this is the
-    line that moved rather than a line that vanished: what a probe beside an
-    EX 4 needs is to be OFF the network.
-    """
+    since momwire#1110; hang a TL off the probe's node and it is served too
+    since momwire#2097, the probe row still printing its written volts."""
     mixed = PROBE.replace("EX 0,1,11,0,1.414214,0.", "EX 4,1,11,0,1.414214,0.")
     assert "NEC ERROR" not in render(mixed)
     at_port = mixed.replace(
         "EX 0,1,5,0,1.E-10,0.\n",
         "EX 0,1,5,0,1.E-10,0.\nTL 1,5,1,19,50.,0.,0.,0.,0.,0.\n",
     )
-    reason = _refusal(at_port)
-    assert reason.startswith("the EX 0 at 1,5 is one of EZNEC's 1e-10 V load probes")
-    assert "the TL card between 1,5 and 1,19" in reason
-    assert "port-voltage constraint" in reason
+    printout = render(at_port)
+    assert "NEC ERROR" not in printout
+    rows = _rows(printout.splitlines())
+    assert [r[:12] for r in rows] == ["   1    11 1", "   1     5 1"]
+    assert rows[0][36:60] == "  1.4142E+00  0.0000E+00"
+    assert rows[1][12:36] == "  1.0000E-10  0.0000E+00"
 
 
 def test_several_voltages_through_a_network_are_served_now():
@@ -155,7 +153,7 @@ def test_several_voltages_through_a_network_are_served_now():
     Neither ``EX 0`` node is on the added ``TL`` here (the drive is at 1,11,
     the probe at 1,5, the line hangs off 1,3), so this is the plain
     all-voltage-through-a-network shape, not the network-connection-point one
-    :func:`test_a_probe_at_a_network_connection_point_still_refuses_by_name`
+    :func:`test_a_probe_at_a_network_connection_point_is_served`
     covers.  The dedicated fixture test
     (tests/test_eznec_multi_voltage_network_1105.py) is where that shape is
     gated against a licensed NEC-5 printout; this is the synthetic deck the

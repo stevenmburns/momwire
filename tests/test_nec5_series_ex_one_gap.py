@@ -14,9 +14,12 @@ there):
   its own voltage, that shared current, and its own V/I, I/V and power;
 * a voltage and a current source on one segment is an error in NEC-5, and two
   set currents stay refused here (the sentence names the EX 4);
-* at a TL/NT connection point NEC-5 does NOT answer the repeat as a series
-  sum (two 0.5 V cards print a different current from one 1 V card), so that
-  shape is refused by name.
+* at a TL/NT connection point the repeat is not the plain series sum (two
+  0.5 V cards print a different current from one 1 V card): the network's end
+  is held at the FIRST card's volts and only the wire's gap sees the sum
+  (momwire#2095). Served since then; its own decks and gates are
+  tests/test_nec5_network_sources_2099.py, and the two here are held to the
+  oracle's rows below.
 
 The tolerance against the oracle is each basis's own: razor2p is NEC-5's
 formulation twin (0.1 %, as tests/test_eznec_simnec_nec5_1230.py holds it);
@@ -191,16 +194,6 @@ def _refusal(text: str, basis: str) -> str:
 @pytest.mark.parametrize(
     ("name", "words"),
     [
-        (
-            "network_two_halves",
-            "two EX 0 cards address 1,11, which is also an end of the TL card "
-            "between 1,11 and 2,11, so it is a network CONNECTION POINT",
-        ),
-        (
-            "nt_two_halves",
-            "two EX 0 cards address 1,11, which is also an end of the NT card "
-            "between 1,11 and 2,11, so it is a network CONNECTION POINT",
-        ),
         # NEC-5 errors on this one; here the mixed-drive sentence comes first,
         # because a 1 V card beside an EX 4 is a generator, not a probe
         (
@@ -217,9 +210,9 @@ def test_the_repeats_that_stay_refused_say_why(name, words, basis):
     assert _refusal(deck(name), basis).startswith(words)
 
 
-def test_the_network_refusal_rests_on_the_oracle():
-    """What the network sentence quotes: at a TL end NEC-5's two 0.5 V cards
-    print neither the one 1 V card's current nor half of it."""
+def test_at_a_network_end_the_repeat_is_not_the_series_sum():
+    """Why the network end is its own reading: at a TL end NEC-5's two 0.5 V
+    cards print neither the one 1 V card's current nor half of it."""
     (two,) = _blocks(oracle("network_two_halves"))
     (one,) = _blocks(oracle("network_one_card"))
     i_two, i_one = _complex(two[0], 1), _complex(one[0], 1)
@@ -228,3 +221,15 @@ def test_the_network_refusal_rests_on_the_oracle():
     assert "both a voltage source and a current source" in "\n".join(
         oracle("voltage_and_current")
     )
+
+
+@pytest.mark.parametrize("name", ["network_two_halves", "nt_two_halves"])
+def test_razor_2p_lands_on_the_licensed_rows_at_a_network_end(name):
+    """momwire#2095: served, and every source row's current and impedance
+    within the twin's tolerance of the oracle's."""
+    ours = _blocks(render(deck(name), basis=TWIN).splitlines())
+    for mine, licensed in zip(ours, _blocks(oracle(name)), strict=True):
+        assert [a[:36] for a in mine] == [b[:36] for b in licensed]
+        for a, b in zip(mine, licensed, strict=True):
+            assert _rel(_complex(a, 1), _complex(b, 1)) < TWIN_TOLERANCE, (a, b)
+            assert _rel(_complex(a, 2), _complex(b, 2)) < TWIN_TOLERANCE, (a, b)
