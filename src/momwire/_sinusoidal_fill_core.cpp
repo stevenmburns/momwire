@@ -2635,8 +2635,56 @@ std::vector<cd> assemble_Z_filled(const Front &fr, const nec4::SolverArgs &args,
     for (int c = 0; c < 3; c++)
         Mc[c] = pr::Csc{reinterpret_cast<const int64_t *>(cptr.data()), reinterpret_cast<const int64_t *>(crow.data()),
                         reinterpret_cast<const double *>(cval[c].data())};
+    // momwire#2069 / #2047: the band's kernel and reduction in one pass
+    // (`_fused_fill_rows`), where Python's takes it: the real-k literal-cos
+    // kernel, reduced or extended, in free space or over the PEC image. The
+    // bits are the two-pass band's (each Z row reads only its own Φ row), so
+    // this moves where Φ lives, not a value; it halves the fill without the
+    // plan, which THE COST RULE's constants take as the fill.
+    const bool fused = !reuse && !cos1 && !fr.nec4 && !fr.buried && !finite && !refl;
+    std::vector<double> a_rows;
+    sinusoidal::FillRowsArgs fa;
+    if (fused) {
+        a_rows.assign(Nz, fr.uniform_radius ? fr.radius_per_wire[0] : 0.0);
+        if (!fr.uniform_radius)
+            for (const auto &run : K.runs)
+                for (ll i = run.first.first; i < run.first.second; i++) a_rows[static_cast<std::size_t>(i)] = run.second;
+        fa.N = Nz;
+        fa.n_qp = K.gx.size();
+        fa.cols = Nz;
+        fa.src_c = g.seg_centers[0].data();
+        fa.src_t = g.seg_tangents[0].data();
+        fa.img_c = pec ? img_c[0].data() : nullptr;
+        fa.img_t = pec ? img_t[0].data() : nullptr;
+        fa.seg_h = g.seg_h.data();
+        fa.k = fr.k;
+        fa.eta = fr.eta;
+        fa.gl_t = K.gx.data();
+        fa.gl_w = K.gw.data();
+        fa.ek = K.ek;
+        if (K.ek) {
+            fa.src_a = K.src_a.data();
+            fa.ind1 = K.ind1.data();
+            fa.ind2 = K.ind2.data();
+        }
+        for (int c = 0; c < 3; c++)
+            fa.csc[c] = sinusoidal::FillRowsCsc{reinterpret_cast<const int64_t *>(cptr.data()),
+                                                reinterpret_cast<const int64_t *>(crow.data()),
+                                                reinterpret_cast<const double *>(cval[c].data())};
+        fa.out_rs = static_cast<std::ptrdiff_t>(N);
+        fa.out_cs = 1;
+    }
     for (ll i0 = 0; i0 < N; i0 += chunk) {
         const ll i1 = std::min(i0 + chunk, N);
+        if (fused) {
+            fa.M = static_cast<std::size_t>(i1 - i0);
+            fa.obs_c = g.seg_centers[static_cast<std::size_t>(i0)].data();
+            fa.obs_t = g.seg_tangents[static_cast<std::size_t>(i0)].data();
+            fa.a_rows = a_rows.data() + i0;
+            fa.out = G.data() + i0 * N;
+            sinusoidal::sinusoidal_fill_rows(fa);
+            continue;
+        }
         if (reuse) {
             // momwire#1916: the classes gathered inside the reduction, the
             // bits of `scatter` then the band reduction below
