@@ -791,3 +791,15 @@ def test_the_keys_carry_the_source_length():
     assert apart["q_classes"] >= 2 * twin["q_classes"], (twin, apart)
     shared = [st["classes"] - st["near_pairs"] for st in (twin, apart)]
     assert shared[1] >= 2 * shared[0], (twin, apart)
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The plan's mechanics on decks too cheap to repay it: THE COST RULE
+    (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.razor_reuse_set_cost_rule(False)
+    yield
+    hooks.razor_reuse_set_cost_rule(True)

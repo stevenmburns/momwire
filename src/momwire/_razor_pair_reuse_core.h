@@ -234,7 +234,43 @@ struct Geometry {
     // real segments' own tangents.
     bool remainder = false;
     double ground_z = 0.0;
+    // THE COST RULE judges this plan (the caller's: a free-space fill, not
+    // `verify`).
+    bool cost_rule = false;
 };
+
+// THE COST RULE (momwire#2047, #2061; bs2's of momwire#2249 in shape). A
+// served plan swaps the fill's kernel call per pair for its groups' calls
+// and a gather per pair; the assembly from moments to Z is the same work
+// either way (momwire#2144) and cancels. In units of one pair the fill
+// without the plan sends through the kernel, net of the gather, per
+// frequency, for a direct family of P pairs whose B groups evaluate R pairs
+// (`rep_evals`, their rectangles),
+//
+//     served   = COST_REP_PAIR R + COST_GROUP B
+//     declined = P,
+//
+// and a plan whose served estimate is not below its declined one declines
+// (`repay_reason`). Measured on the Python route, Rocketlake, 8 threads, warm
+// fills, from the fill without and with the plan and the plan's class values
+// alone (scratch/b13-reuse-declines): the values 25 ns a rectangle pair and
+// 25 us a group (the 4,392-segment whip, 0.44 k groups; an invented
+// 930-segment LPDA, 61; a 410-segment Yagi, 27); the pair the plan saves,
+// kernel less gather, 17 to 22 ns. So R costs 1.25 pairs and a group 1,250.
+// Before the census, THE SAMPLE (`pair_reuse::sample`) bounds R from below
+// by the classes; a plan already priced past P there declines unpaid. FREE
+// SPACE only: over a plane the plan also serves the image block and the
+// remainder, which the rule does not count. `verify` never declines by cost.
+// Under the 4/3 class cap the rule's line sits close above the cap's: it
+// declines decks whose classes are 0.7 to 0.75 of their pairs.
+constexpr double COST_REP_PAIR = 1.25;
+constexpr double COST_GROUP = 1250.0;
+std::string repay_reason(double pairs, double rep_evals, double groups);
+std::string sampled_reason(const pair_reuse::Sample &s);
+// TEST HOOK: false serves every plan the rule would decline (and draws no
+// sample); true restores. Plans are keyed on it.
+void set_cost_rule(bool on);
+bool cost_rule();
 
 // razor's plan is the core's (`_pair_reuse_core.h`), with families
 // fam[DIRECT] (W = 4, one flip bit, blocks direct and, over PEC, image) and,

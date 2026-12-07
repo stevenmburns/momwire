@@ -653,3 +653,15 @@ def test_pair_reuse_rides_the_compact_fill(ground, monkeypatch):
     assert s.pair_reuse_declined is None and s.pair_reuse_census
     zd, cd = d.compute_impedance()
     assert rel(zs, zd) <= TOL and rel(cs, cd) <= TOL
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The sector route's reuse on decks too cheap to repay a plan: THE COST
+    RULE (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.sin_pair_reuse_set_cost_rule(False)
+    yield
+    hooks.sin_pair_reuse_set_cost_rule(True)

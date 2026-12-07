@@ -2180,7 +2180,8 @@ std::vector<cd> assemble_Z_crossing(const Front &fr, const nec4::SolverArgs &arg
 // classes). Declined, with `pair_reuse_declined`'s words, in its order: the
 // NEC-4 junction kernel, the folded cos-1 shapes, a fill inside a ground
 // medium, a deck below the small-deck threshold, a census or plan past the
-// budget. A crossing or mixed deck never reaches it (`_assemble_Z_mixed`
+// budget, and in free space a plan THE COST RULE prices past the fill
+// (`_sin_pair_reuse_core.h`, momwire#2047). A crossing or mixed deck never reaches it (`_assemble_Z_mixed`
 // takes no reuse). The kernels are this file's, called as `_field_tensor`
 // and the band compose them, so a value is the off fill's for the same pair.
 namespace pr = pair_reuse;
@@ -2336,6 +2337,8 @@ std::unique_ptr<Reuse> reuse_route(const Front &fr, const Kernel &K, bool cos1, 
         in.rows = census_rows;
         in.allowance = allowance;
         in.workers = workers;
+        // THE COST RULE (momwire#2047): a free-space plan, as Python's
+        in.cost_rule = !pec && !finite;
         if (reflected) {
             in.src_type = gt.src.data();
             in.obs_type = gt.obs.data();

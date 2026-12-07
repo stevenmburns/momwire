@@ -623,3 +623,17 @@ def test_the_factor_sink_follows_the_last_filler():
     before = ledger.factor_s
     _lapack.lu_factor(np.eye(3, dtype=np.complex128))
     assert ledger.factor_s == before
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The report's counts on decks too cheap to repay a plan: THE COST RULE
+    (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.sin_pair_reuse_set_cost_rule(False)
+    hooks.razor_reuse_set_cost_rule(False)
+    yield
+    hooks.sin_pair_reuse_set_cost_rule(True)
+    hooks.razor_reuse_set_cost_rule(True)

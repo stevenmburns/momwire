@@ -197,7 +197,7 @@ struct ReusePlanHandle {
     bool built = false;  // this call's census built the plan (momwire#2016)
     darr cent, b_obs, seg_h, a, p0[2], t[2], a_ek[2];
     iarr group_i, group_j[2];
-    bool has_image = false, remainder = false;
+    bool has_image = false, remainder = false, cost_rule = false;
     double ground_z = 0.0;
 
     mw::razor::reuse::Geometry geometry() const {
@@ -216,6 +216,7 @@ struct ReusePlanHandle {
         g.has_image = has_image;
         g.remainder = remainder;
         g.ground_z = ground_z;
+        g.cost_rule = cost_rule;
         return g;
     }
 };
@@ -223,8 +224,9 @@ struct ReusePlanHandle {
 using ReuseValues = mw::razor::reuse::Values;
 
 ReusePlanHandle reuse_plan(darr cent, iarr group_i, darr b_obs, darr seg_h, darr a, py::tuple real,
-                           py::object image, bool remainder, double ground_z) {
+                           py::object image, bool remainder, double ground_z, bool cost_rule) {
     ReusePlanHandle h;
+    h.cost_rule = cost_rule;
     h.cent = cent;
     h.group_i = group_i;
     h.b_obs = b_obs;
@@ -1968,8 +1970,14 @@ void register_razor_solve(py::module_ &m) {
              "T2's entries bit for bit.");
     m.def("razor_reuse_plan", &reuse_plan, py::arg("cent"), py::arg("group_i"), py::arg("b_obs"),
           py::arg("seg_h"), py::arg("a"), py::arg("real"), py::arg("image"), py::arg("remainder"),
-          py::arg("ground_z"),
-          "The reuse plan for this geometry, from the process's cache or built.");
+          py::arg("ground_z"), py::arg("cost_rule") = false,
+          "The reuse plan for this geometry, from the process's cache or built; `cost_rule` judges it "
+          "by THE COST RULE (momwire#2047, #2061: its sample before the census, its counts after).");
+    m.attr("razor_reuse_costs") =
+        py::make_tuple(mw::razor::reuse::COST_REP_PAIR, mw::razor::reuse::COST_GROUP);
+    m.def("razor_reuse_set_cost_rule", &mw::razor::reuse::set_cost_rule, py::arg("on"),
+          "TEST HOOK (momwire#2047): False serves every plan THE COST RULE would decline and draws no "
+          "sample; True restores. Plans are keyed on it.");
     m.def("razor_reuse_cache", []() {
         const auto c = mw::razor::reuse::cache_counters();
         py::dict d;

@@ -137,3 +137,15 @@ def _reuse_on_small_decks(monkeypatch):
     `test_sin_pair_reuse_small_deck_1969` holds it."""
     monkeypatch.setattr(pr, "SMALL_DECK_SEGS_FREE", 0)
     monkeypatch.setattr(pr, "SMALL_DECK_SEGS_GROUND", 0)
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The plan's mechanics on decks too cheap to repay it: THE COST RULE
+    (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.sin_pair_reuse_set_cost_rule(False)
+    yield
+    hooks.sin_pair_reuse_set_cost_rule(True)

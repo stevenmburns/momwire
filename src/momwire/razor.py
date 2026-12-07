@@ -5028,6 +5028,9 @@ class RazorSolver(
             None if image is None else source_set(image["t2_chunks"]),
             q,
             float(self.ground_z) if q else 0.0,
+            # THE COST RULE (momwire#2047, `_razor_pair_reuse_core.h`): a
+            # free-space plan, `verify` excepted.
+            self._pair_reuse != 2 and image is None,
         )
         _PAIR_REUSE_STATS[0] = plan.stats()
         self._fill_report_plan(

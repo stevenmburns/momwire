@@ -7734,7 +7734,11 @@ class SinusoidalSolver(
         serve anyway says why. A deck whose census passes the class cap (4/3x
         compression) or whose plan passes its allowance declines too
         (`_sin_pair_reuse.plan_allowance`, momwire#2123), under "verify" as
-        well: that bound is the process's memory, not a saving.
+        well: that bound is the process's memory, not a saving. In free
+        space, last, THE COST RULE (`_sin_pair_reuse_core.h`, momwire#2047,
+        #2061) declines a plan that would cost the fill more than it saves:
+        from its sample before the census, or from the census's counts;
+        "verify" is never declined by cost.
         """
         if not self._pair_reuse_on:
             return None
@@ -7878,6 +7882,10 @@ class SinusoidalSolver(
             # representative's.
             return kernel(origin, axis, src_c, src_t, seg_h[ns], ob_a[g_obs], ns)
 
+        # THE COST RULE (momwire#2047, `_sin_pair_reuse_core.h`) judges a
+        # free-space plan; over a ground the plan serves terms it does not
+        # count, and `verify` is asked for its plan whatever it costs.
+        judged = fg is None and not self._pair_reuse_verify
         # The census transient: ~20 float64/int64 per pair in a band.
         census_rows = _schedule.mb_rows(self.swept_mem_mb, 20 * 8 * N)
         blocks = {}
@@ -7928,6 +7936,7 @@ class SinusoidalSolver(
                 None if obs_rows is None else obs_rows.tobytes(),
                 _pr.CANONICAL,
                 _pr.ALLOWANCE_BYTES,
+                judged,
             )
             held = self._sin_reuse_plans.get(block)
             if held is not None and held[0] == key:
@@ -7954,7 +7963,9 @@ class SinusoidalSolver(
                     args = (ob_c, ob_t, src_c, src_t, seg_h, ob_a, src_type, ob_type)
                     revs = dict(src_rev=src_rev)
                 t0 = time.perf_counter()
-                plan, built = _pr.shared(block, *args, census_rows, keep=keep, **revs)
+                plan, built = _pr.shared(
+                    block, *args, census_rows, keep=keep, cost_rule=judged, **revs
+                )
                 if built:
                     _fill_report.ledger_of(self).census_s += time.perf_counter() - t0
                 self._sin_reuse_plans[block] = (key, plan)

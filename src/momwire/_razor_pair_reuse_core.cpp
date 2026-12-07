@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -154,11 +155,23 @@ void build(const Geometry &g, Plan &plan_ref) {
         return Key::Shared;
     };
     FamilyPlan &dfam = plan->fam[DIRECT];
+    // THE COST RULE (momwire#2047, #2061): its sample before the census, its
+    // counts after, free space only (the caller's `cost_rule`).
+    const bool judged = g.cost_rule && cost_rule() && !g.has_image && !g.remainder;
+    if (judged) {
+        const std::string r = sampled_reason(pair_reuse::sample<4>(dfam.spec, pair_reuse::SAMPLE_DRAWS, direct_key));
+        if (!r.empty()) return no(r);
+    }
     int64_t peak = 0;
     const Outcome d_out = pair_reuse::census<4>(dfam, POLICY, kUnbounded, peak, direct_key);
     plan->census_peak_bytes = maps_bytes + peak;
     if (d_out == Outcome::Poor) return no(capped(dfam));
     if (d_out != Outcome::Ok) return no("too many classes to code");
+    if (judged) {
+        const std::string r = repay_reason(static_cast<double>(dfam.pairs), static_cast<double>(dfam.rep_evals),
+                                           static_cast<double>(dfam.groups.size()));
+        if (!r.empty()) return no(r);
+    }
 
     if (g.remainder) {
         const double gz = g.ground_z;
@@ -237,6 +250,7 @@ std::string fingerprint_of(const Geometry &g) {
     put(s, pair_reuse::cap_key());
     put(s, g.has_image);
     put(s, g.remainder);
+    put(s, static_cast<bool>(g.cost_rule && cost_rule()));
     put(s, g.ground_z);
     put(s, g.group_i.size());
     put(s, g.b_obs.size());
@@ -287,6 +301,33 @@ std::shared_ptr<const Plan> plan_for(const Geometry &g, bool *built) {
 }
 
 void set_probe(int p) { g_probe.store(p); }
+
+namespace {
+std::atomic<bool> g_cost_rule{true};
+
+std::string cost_words(const char *how, double ratio) {
+    char buf[112];
+    std::snprintf(buf, sizeof buf, "the plan would cost more than it saves (%s %.2fx the fill)", how, ratio);
+    return buf;
+}
+}  // namespace
+
+void set_cost_rule(bool on) { g_cost_rule.store(on); }
+bool cost_rule() { return g_cost_rule.load(); }
+
+std::string repay_reason(double pairs, double rep_evals, double groups) {
+    const double served = COST_REP_PAIR * rep_evals + COST_GROUP * groups;
+    if (!(pairs > 0.0) || served < pairs) return std::string();
+    return cost_words("est.", served / pairs);
+}
+
+std::string sampled_reason(const pair_reuse::Sample &s) {
+    // The groups' rectangles hold at least the classes (the near pairs each
+    // their own), and the groups are not counted: a lower bound.
+    const double served = COST_REP_PAIR * (s.shared_floor + s.own_pairs);
+    if (!(s.pairs > 0.0) || s.shared < 2 || served < s.pairs) return std::string();
+    return cost_words("sampled: at least", served / s.pairs);
+}
 
 namespace {
 std::atomic<int64_t> g_small_free{SMALL_DECK_SEGS_FREE}, g_small_ground{SMALL_DECK_SEGS_GROUND};

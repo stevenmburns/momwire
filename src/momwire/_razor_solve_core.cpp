@@ -553,6 +553,9 @@ void SolveContext::reuse_begin(const SolveInputs &in) {
     }
     g.remainder = q;
     g.ground_z = q ? in.comp.ground_z : 0.0;
+    // THE COST RULE (momwire#2047): a free-space plan, not `verify`, as
+    // the Python route's `_pair_reuse_begin`
+    g.cost_rule = in.pair_reuse != 2 && !in.has_image;
     plan_ = reuse::plan_for(g, &last_plan_built_);
     last_plan_ = plan_;
     last_plan_q_ = q;

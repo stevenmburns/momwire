@@ -11,6 +11,7 @@
 #include "_int_groups_core.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -360,6 +361,19 @@ int64_t band_rows(int64_t rows, int64_t M, int64_t N, int64_t budget, int64_t pe
     return rows;
 }
 
+// An adapter key as the core's census and sample call it: the near pairs
+// under the sentinel, every other pair shared.
+template <int W, class Key>
+auto core_key(const Key &key) {
+    return [&key](int, int64_t o, int64_t s, uint64_t *w, uint8_t &code) {
+        int64_t k[W];
+        bool near = false;
+        code = static_cast<uint8_t>(key(o, s, k, near));
+        std::memcpy(w, k, sizeof k);
+        return near ? core::Key::Near : core::Key::Shared;
+    };
+}
+
 // One family's census (`W` key words) by `key`, into `plan->fam`; false
 // where it declines (the class cap, or past the int32 coding), `why` then
 // the reason.
@@ -390,16 +404,7 @@ bool census(const Key &key, const CensusInputs &in, bool coded, bool ground, int
                                      map_bytes + fold_table_bytes(0, false, W)),
                     map_bytes, W};
     int64_t unused = 0;
-    const core::Outcome out = core::census<W, GroupTable<W>>(
-        f, pol, 0, unused,
-        [&](int, int64_t o, int64_t s, uint64_t *w, uint8_t &code) {
-            int64_t k[W];
-            bool near = false;
-            code = static_cast<uint8_t>(key(o, s, k, near));
-            std::memcpy(w, k, sizeof k);
-            return near ? core::Key::Near : core::Key::Shared;
-        },
-        hook);
+    const core::Outcome out = core::census<W, GroupTable<W>>(f, pol, 0, unused, core_key<W>(key), hook);
     plan.census_peak_bytes = hook.bands.peak();
     if (out == core::Outcome::Poor) {
         why = core::cap_reason(M * N);
@@ -603,6 +608,34 @@ int workers() {
     return 1;
 #endif
 }
+namespace {
+std::atomic<bool> g_cost_rule{true};
+
+std::string cost_words(const char *how, double ratio) {
+    char buf[112];
+    std::snprintf(buf, sizeof buf, "the plan would cost more than it saves (%s %.2fx the fill)", how, ratio);
+    return buf;
+}
+}  // namespace
+
+void set_cost_rule(bool on) { g_cost_rule.store(on); }
+bool cost_rule() { return g_cost_rule.load(); }
+
+std::string repay_reason(double pairs, double far_classes, double near_rect, double near_blocks) {
+    const double served = COST_CLASS * far_classes + COST_NEAR_PAIR * near_rect + COST_NEAR_BLOCK * near_blocks +
+                          COST_GATHER * pairs;
+    if (!(pairs > 0.0) || served < pairs) return std::string();
+    return cost_words("est.", served / pairs);
+}
+
+std::string sampled_reason(const core::Sample &s) {
+    // The near pairs' rectangles hold at least the near pairs, and the near
+    // blocks are not counted: a lower bound on the served cost.
+    const double served = COST_CLASS * s.shared_floor + COST_NEAR_PAIR * s.own_pairs + COST_GATHER * s.pairs;
+    if (!(s.pairs > 0.0) || s.shared < 2 || served < s.pairs) return std::string();
+    return cost_words("sampled: at least", served / s.pairs);
+}
+
 void set_probe(int p) {
     std::lock_guard<std::mutex> lock(g_mu);
     g_probe = p;
@@ -695,6 +728,16 @@ std::shared_ptr<const Plan> build_plan(const CensusInputs &in, std::string *why)
     plan->N = N;
     plan->coded = coded;
     const DirectKey key{&in, n_obs_types, coded, ds.empty() ? nullptr : ds.data(), probe()};
+    // THE COST RULE's sample (momwire#2061): a plan it already prices past
+    // the fill declines before its census.
+    const bool judged = in.cost_rule && cost_rule();
+    if (judged) {
+        core::FamilySpec spec;
+        spec.rows = M;
+        spec.cols = N;
+        const std::string r = sampled_reason(core::sample<5>(spec, core::SAMPLE_DRAWS, core_key<5>(key)));
+        if (!r.empty()) return no(r);
+    }
     const int64_t per_pair = in.band_bytes_per_pair >= 0 ? in.band_bytes_per_pair : BAND_BYTES_PER_PAIR;
     if (!census<5>(key, in, coded, false, per_pair, "direct", *plan, reason)) return no(reason);
     trim_heap();
@@ -737,6 +780,17 @@ std::shared_ptr<const Plan> build_plan(const CensusInputs &in, std::string *why)
     plan->near_blocks = near_blocks(f.near_flat, N, M, in.a_obs, NEAR_ROWS);
     const int64_t held_to = allowance_of(in, false, plan->n_near());
     if (plan->fill_nbytes() > held_to) return no(core::allowance_reason(held_to));
+    if (judged) {
+        // THE COST RULE (momwire#2047) on the census's counts: the near
+        // pairs share one sentinel class, which holds no canonical value.
+        int64_t rect = 0;
+        for (const NearBlock &b : plan->near_blocks) rect += (b.m1 - b.m0) * static_cast<int64_t>(b.ns.size());
+        const int64_t far = plan->n_classes() - (plan->n_near() > 0 ? 1 : 0);
+        const std::string r = repay_reason(static_cast<double>(M * N), static_cast<double>(far),
+                                           static_cast<double>(rect),
+                                           static_cast<double>(plan->near_blocks.size()));
+        if (!r.empty()) return no(r);
+    }
     return plan;
 }
 
@@ -804,8 +858,8 @@ void append(std::string &key, const void *p, std::size_t n) {
 std::string plan_key(const CensusInputs &in, bool ground) {
     const std::size_t M = static_cast<std::size_t>(in.M), N = static_cast<std::size_t>(in.N);
     std::string key = ground ? "reflected|" : "direct|";
-    const int64_t head[7] = {in.M, in.N, in.rows, allowance_of(in, ground, 0), core::cap_key(),
-                             in.band_bytes_per_pair, probe()};
+    const int64_t head[8] = {in.M, in.N, in.rows, allowance_of(in, ground, 0), core::cap_key(),
+                             in.band_bytes_per_pair, probe(), !ground && in.cost_rule && cost_rule()};
     append(key, head, sizeof head);
     append(key, in.obs_c, 24 * M);
     append(key, in.obs_t, 24 * M);

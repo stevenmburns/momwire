@@ -278,6 +278,15 @@ CODE_SIGNS = np.array(
 #: The extension's C++ plan (momwire#2063): without it the reuse declines.
 HAVE_PLAN = _acc is not None and bool(getattr(_acc, "sin_pair_reuse_2063", False))
 
+#: THE COST RULE's constants (`_sin_pair_reuse_core.h`, momwire#2047): a
+#: class, a near-block rectangle pair, a near block and a gathered pair, each
+#: in pairs of the fill without the plan.
+COST_CLASS, COST_NEAR_PAIR, COST_NEAR_BLOCK, COST_GATHER = (
+    getattr(_acc, "sin_pair_reuse_costs", (None,) * 4)
+    if _acc is not None
+    else (None,) * 4
+)
+
 
 #: THE ALLOWANCE (momwire#2123, Steve 11-24), the common core's
 #: (`_pair_reuse_core.h`), the same on razor2p and in the C++ fill the
@@ -685,6 +694,7 @@ def _census(
     allowance,
     shared,
     keep=1,
+    cost_rule=False,
 ):
     f64 = functools.partial(np.ascontiguousarray, dtype=np.float64)
     i64 = functools.partial(np.ascontiguousarray, dtype=np.int64)
@@ -703,6 +713,7 @@ def _census(
         band_bytes=GROUND_BAND_BYTES_PER_PAIR if ground else BAND_BYTES_PER_PAIR,
         shared=shared,
         keep=keep,
+        cost_rule=bool(cost_rule) and not ground,
     )  # fmt: skip
     return _as_plan(handle, ground, why), built
 
@@ -783,11 +794,15 @@ def shared(
     ground_z=None,
     allowance=None,
     keep=1,
+    cost_rule=False,
 ):
     """`build_plan` (`block` "direct" or "image") or `build_ground_plan`
     ("reflected") through the process's plan cache: (plan or `Declined`,
     whether a census ran). `keep` 2 for a fill's second block keeps its
-    first in the cache beside it (`SHARED_PLAN_BYTES`).
+    first in the cache beside it (`SHARED_PLAN_BYTES`). `cost_rule` judges a
+    direct or image plan by THE COST RULE (`_sin_pair_reuse_core.h`,
+    momwire#2047 / #2061): it declines, unpaid where its sample already says
+    so, a plan that would cost the fill more than it saves.
 
     A plan holds no k, and its key is every array the census reads, so it
     outlives the solver that found it: the portal builds one solver per
@@ -799,7 +814,7 @@ def shared(
     not repeat it per frequency."""
     return _census(
         block == "reflected", obs_c, obs_t, src_c, src_t, seg_h, a_obs, src_type,
-        obs_type, rows, src_rev, obs_rev, ground_z, allowance, True, keep,
+        obs_type, rows, src_rev, obs_rev, ground_z, allowance, True, keep, cost_rule,
     )  # fmt: skip
 
 
