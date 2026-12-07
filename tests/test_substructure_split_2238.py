@@ -391,3 +391,66 @@ def test_mirrors_still_take_the_decks_they_serve(monkeypatch):
     s = build(headed(8))
     assert s._rotational_map.group is not None
     assert s._rotational_map.split is None
+
+
+# ----------------------------------------------------------------------
+# R and T must carry one radius and one jacket (the transpose read)
+# ----------------------------------------------------------------------
+
+
+def _mixed(deck, prop):
+    """`build` keywords giving T (the mast and the head) a property R (the
+    radials) does not have."""
+    wires, _npe, _feeds = deck
+    smap_t = {0, *range(len(wires) - 3, len(wires))}
+    nw = len(wires)
+    if prop == "radius":
+        return {"wire_radius": [0.003 if w in smap_t else 0.002 for w in range(nw)]}
+    if prop == "jacket":
+        return {
+            "insulation_radius": [0.006 if w in smap_t else None for w in range(nw)],
+            "insulation_eps_r": [2.3 if w in smap_t else None for w in range(nw)],
+        }
+    return {"wire_conductivity": [3.5e7 if w in smap_t else 5.8e7 for w in range(nw)]}
+
+
+@pytest.mark.parametrize(
+    ("prop", "words"),
+    [("radius", "conductor radius 3 mm against 2 mm"), ("jacket", "jacket radius")],
+)
+def test_refused_when_r_and_t_differ_in_radius_or_jacket(prop, words):
+    """The fill regularises each observer row with its own wire's radius
+    (and jacket), so Z(R, T) is not Z(T, R)^T across such a pair, and the
+    split reads it that way."""
+    d = headed(8)
+    with pytest.raises(RotationalSymmetryRefused, match=words) as exc:
+        build(d, **_mixed(d, prop))
+    assert "one radius and one jacket" in str(exc.value)
+
+
+def test_a_conductivity_difference_keeps_z_symmetric_and_is_served():
+    d = headed(8)
+    extra = _mixed(d, "conductivity")
+    s = build(d, **extra)
+    assert s._rotational_map.split is not None
+    before = ss.RUNS["bs2"]
+    zs, cs = s.compute_impedance()
+    assert ss.RUNS["bs2"] == before + 1
+    zd, cd = build(d, rot=False, **extra).compute_impedance()
+    assert rel(zs, zd) <= TOL
+    assert rel(cs, cd) <= TOL
+    assert s.rotational_symmetry_stats["transpose_spread"] < 1e-12
+
+
+def test_without_the_reciprocity_check_a_thicker_mast_misses_dense(monkeypatch):
+    """Negative control for the refusal: the split read anyway on a mast
+    1.5x the radials' radius misses the dense solve far outside the bar,
+    and its own transpose_spread says so."""
+    d = headed(8)
+    extra = _mixed(d, "radius")
+    zd, cd = build(d, rot=False, **extra).compute_impedance()
+    monkeypatch.setattr(ss, "_check_reciprocal", lambda *a: None)
+    s = build(d, **extra)
+    zs, cs = s.compute_impedance()
+    assert rel(zs, zd) > 1e-7
+    assert s.rotational_symmetry_stats["transpose_spread"] > 1e-6

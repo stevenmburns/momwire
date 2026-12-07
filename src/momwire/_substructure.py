@@ -38,6 +38,16 @@ same fill does compute, measures what the transpose costs on every solve
 through an identity the dense fill does not use; the harmonic route already
 reads Z(R_s, R_t) through the rotation in the same way.
 
+That identity holds only pair by pair. The fill regularises each OBSERVER
+row with its own wire's conductor radius, and a jacket enters per observer
+too, so Z(i, j) != Z(j, i) wherever wires i and j differ in either, and a
+mast thicker than its radials makes Z(R, T) a different matrix from
+Z(T, R)^T (momwire#2238: 1.2e-6 in Z_in at 1.5x, 1.4e-4 at 12.7x). The
+reading therefore refuses, by name, a deck whose R and T do not carry one
+radius and one jacket (`_check_reciprocal`); the harmonic and mirror routes
+read every block through a rotation or a reflection, which carries each
+wire's radius with it, and serve such a deck exactly.
+
 CONSTRAINTS. The junction rows are applied by the multiplier step of
 `_solve_with_kcl` on the split inverse: every harmonic is available, so a
 row need not be rotation-invariant (an off-axis junction of T, a hub shared
@@ -288,6 +298,65 @@ def _best(inputs, polylines, tol):
     return None if best is None else best[1]
 
 
+def _observer_spec(inputs, w):
+    """What the fill reads off an OBSERVER row's own wire, beyond the
+    geometry: its conductor radius (the a^2 regularisation, "Per-wire
+    radius" in `bspline.py`) and its jacket. Two wires that differ in any of
+    these give Z(i, j) != Z(j, i) for their pairs."""
+    out = [("conductor radius", float(inputs._conductor_radius_per_wire[w]))]
+    for name, arr in (
+        ("jacket radius", inputs.insulation_radius),
+        ("jacket eps_r", inputs.insulation_eps_r),
+        ("jacket loss tangent", inputs.insulation_loss_tangent),
+    ):
+        x = None if arr is None else float(arr[w])
+        out.append((name, None if x is None or math.isnan(x) else x))
+    return tuple(out)
+
+
+def _check_reciprocal(inputs, r_wires, t_wires):
+    """Refuse a split whose Z(R, T) block is not Z(T, R) transposed.
+
+    The split never fills Z(R_s, T) for s != 0: it reads Z(T, R_s)^T, which
+    is the same matrix only when every pair across R and T is reciprocal.
+    The fill regularises each observer row with its own wire's radius, and
+    a jacket enters per observer too, so a pair of wires that differ in
+    either is not (measured on invented decks, `scratch/2238-switch/`: a
+    mast 1.5x the radials' radius moves Z_in 1.2e-6 through that read, a
+    jacketed mast 2.2e-6, 12.7x 1.4e-4). A mesh or a conductivity difference
+    keeps Z symmetric and is not refused here."""
+    from ._rotational_symmetry import _wire_name
+
+    if not t_wires:
+        return
+    r0 = r_wires[0]
+    want = _observer_spec(inputs, r0)
+    for w in (*r_wires, *t_wires):
+        got = _observer_spec(inputs, w)
+        if got == want:
+            continue
+        for (name, x), (_n, y) in zip(got, want):
+            if x != y:
+                break
+        side = "T" if w in t_wires else "R"
+        raise _refuse(
+            f"{side}'s {_wire_name(inputs.wire_labels, w)} carries "
+            f"{name} {_fmt(name, x)} against {_fmt(name, y)} on R's "
+            f"{_wire_name(inputs.wire_labels, r0)}. The split reads Z(R, T) "
+            f"as Z(T, R) transposed, and the fill regularises each row with "
+            f"its own wire's radius and jacket, so it is only that matrix "
+            f"when R and T carry one radius and one jacket."
+        )
+
+
+def _fmt(name, x):
+    if x is None:
+        return "none"
+    if "radius" in name:
+        return f"{1e3 * x:.6g} mm"
+    return f"{x:.6g}"
+
+
 def read(inputs, tol_rel):
     """The split's `SectorMap` (`split` set, `axial` = T's wires), or the
     refusal naming why the deck has none. `inputs` is a `_SectorInputs`."""
@@ -333,6 +402,7 @@ def read(inputs, tol_rel):
             f"only when R carries most of the unknowns."
         )
     _check_mesh_and_material(inputs, sectors, polylines, axis, tol, rev)
+    _check_reciprocal(inputs, sorted(in_r), t_wires)
     return SectorMap(
         axis=axis,
         n_sectors=n,
