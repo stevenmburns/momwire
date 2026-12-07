@@ -32,6 +32,32 @@ died with every one-second engine process:
   lock because its ``--cache`` of whole solvers is the point of it, and N
   processes would be N caches.
 
+  Measured for momwire#1932, and the lock kept. Haswell i7-4770K, 4 cores,
+  invented decks, N clients at once, 5 interleaved repeats, medians; the two
+  shapes compared on ONE seam (the nec5 daemon, ``MOMWIRE_SERVE_WORKERS=0``
+  against its pool), and this server beside them. Seconds for all N decks;
+  peak resident set of the server and its workers. Every server keeps its
+  large blocks (``serve._heap``, momwire#1480).
+
+  =================  ===========  ===========  ==================
+  deck, clients      lock         pool         this server (lock)
+  =================  ===========  ===========  ==================
+  1,500 segs, 1      1.23 0.5 GB  1.22 1.0 GB  0.92 0.4 GB
+  1,500 segs, 2      2.43 0.5 GB  2.46 1.2 GB  1.80 0.4 GB
+  1,500 segs, 4      4.91 0.5 GB  4.27 2.0 GB  3.60 0.4 GB
+  1,500 segs, 8      9.83 0.5 GB  8.58 2.0 GB  7.18 0.4 GB
+  400 segs, 8        3.00 0.1 GB  2.17 0.6 GB  2.64 0.1 GB
+  21 segs, 8         0.27 0.1 GB  0.11 0.4 GB  0.19 0.1 GB
+  =================  ===========  ===========  ==================
+
+  A pool would buy this server about 15 % on a big deck under a crew of four
+  or more, and about twice the throughput on a small one, where a solve is
+  mostly serial Python that the lock cannot overlap -- a few milliseconds
+  per deck. It would cost four to five times the memory and split the one
+  cache N ways. The bigger loss was elsewhere: before the heap fix, the
+  1,500-segment crew of 8 took this server 12.8 s and 41 CPU-seconds in
+  the kernel, faulting pages in; one client took 1.63 s.
+
 Everything protocol-shaped is :func:`~momwire.dropin.nec2c._portal.resident_loop`,
 called once per connection with the socket's own file objects. That is not a
 convenience: the printout a client reads must be byte-identical to the stock
