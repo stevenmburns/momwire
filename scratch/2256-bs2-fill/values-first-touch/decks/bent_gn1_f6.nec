@@ -1,0 +1,10 @@
+CM invented: the same bent wire over a perfect ground, six frequencies (momwire#2256 timing)
+CE
+GW 1,900,0.,-30.,10.,0.,30.,10.,.001
+GW 2,600,0.,30.,10.,0.,30.,50.,.001
+GE 1
+GN 1
+FR 0,6,0,0,3.5,0.05
+EX 0,1,450,0,1.,0.
+XQ
+EN

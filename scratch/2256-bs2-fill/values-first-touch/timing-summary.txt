@@ -1,0 +1,5 @@
+per frequency, ms; medians over reps; d = median paired head-base
+bent_fs_f6   avx2 n=5 | rv_wall    23.4->   20.3 (  -3.0) | busy    73.9->   77.8 (  +4.1) | lost_thr    19.7->    3.6 ( -16.1) | serial     5.6->    0.1 (  -5.5) | fill    67.5->   64.3 (  -3.2)
+bent_fs_f6   sse2 n=5 | rv_wall    58.5->   54.3 (  -4.1) | busy   213.6->  213.5 (  +0.3) | lost_thr    20.3->    3.7 ( -16.5) | serial     5.6->    0.1 (  -5.5) | fill   119.4->  115.5 (  -4.1)
+bent_gn1_f6  avx2 n=5 | rv_wall    59.5->   35.4 ( -24.3) | busy   150.5->  138.7 ( -12.2) | lost_thr    87.7->    2.9 ( -84.9) | serial    28.4->    0.1 ( -28.3) | fill   172.4->  148.8 ( -19.4)
+bent_gn1_f6  sse2 n=5 | rv_wall   127.4->  101.8 ( -25.6) | busy   422.2->  404.3 ( -17.2) | lost_thr    87.8->    2.9 ( -85.0) | serial    28.5->    0.1 ( -28.3) | fill   271.9->  249.1 ( -22.0)

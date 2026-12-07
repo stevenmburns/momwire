@@ -1,0 +1,24 @@
+bent_wire_ne_1500.nec 1 calls;       1 RVCENSUS classes=557914 elems=5021226 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+two_dipoles_1402.nec 1 calls;       1 RVCENSUS classes=44254 elems=398286 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+fat_wire_1000.nec 1 calls;       1 RVCENSUS classes=10175 elems=91575 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+fat_wire_1500_chunked.nec 1 calls;       1 RVCENSUS classes=39814 elems=358326 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+fat_collinear_mixed.nec 1 calls;       1 RVCENSUS classes=20758 elems=186822 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+fat_collinear_pair.nec 1 calls;       1 RVCENSUS classes=3846 elems=34614 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+fat_dipole_301.nec 1 calls;       1 RVCENSUS classes=2991 elems=26919 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+fat_loop_ek.nec 1 calls;       1 RVCENSUS classes=11053 elems=99477 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+step_gather.nec 1 calls;       1 RVCENSUS classes=3864 elems=34776 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+WA7ARK-OCF-Load-Xfmr-TL.nec 1 calls;       1 RVCENSUS classes=24327 elems=218943 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+WA7ARK-OCF-LoadOnly.nec 1 calls;       1 RVCENSUS classes=24327 elems=218943 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+wl_ld5_tag0_nt_gyrator_free_0185.nec 0 calls;  rc=0
+wl_ld5_tag0_nt_pins_free_0215.nec 0 calls;  rc=0
+wl_ld5_tag0_three_tls_free_0208.nec 0 calls;  rc=0
+inv_array4_fs.nec 3 calls;       3 RVCENSUS classes=6187 elems=55683 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+inv_array4_gn1.nec 3 calls;       3 RVCENSUS classes=2385 elems=21465 image=1 unwritten_classes=0 unwritten_elems=0; rc=0
+inv_yagi3_fat_gn1.nec 5 calls;       5 RVCENSUS classes=10481 elems=94329 image=1 unwritten_classes=0 unwritten_elems=0; rc=0
+inv_yagi3_taper_fs.nec 7 calls;       7 RVCENSUS classes=17040 elems=153360 image=0 unwritten_classes=0 unwritten_elems=0; rc=0
+inv_yagi3_taper_gn1.nec 5 calls;       5 RVCENSUS classes=10481 elems=94329 image=1 unwritten_classes=0 unwritten_elems=0; rc=0
+inv_yagi3_taper_gn2.nec 5 calls;       5 RVCENSUS classes=10481 elems=94329 image=1 unwritten_classes=0 unwritten_elems=0; rc=0
+radial8_pair_reuse.nec 0 calls;  rc=0
+gn2_dipole41.nec 0 calls;  rc=0
+dipole_free_space.deck 0 calls;  rc=0
+dipole_pec_ground.deck 0 calls;  rc=0
