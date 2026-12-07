@@ -63,9 +63,10 @@ on:
     inputs:
       # The pre-merge dispatch builds cp312 only by default: the per-Python
       # smoke cells had zero failures in ~780 runs, and the full matrix made
-      # every C++ merge wait ~36 min (Windows builds the six Pythons one after
-      # another). Tick this on a release PR, or to chase a version-specific
-      # break; tags always build the full matrix.
+      # every C++ merge wait ~36 min (Windows built the six Pythons one after
+      # another; since momwire#2227 each Python is its own job, so the wait
+      # is one build's). Tick this on a release PR, or to chase a
+      # version-specific break; tags always build the full matrix.
       full_matrix:
         description: "Build and smoke every Python (cp310-cp315), as a tag does"
         type: boolean
@@ -146,19 +147,53 @@ jobs:
               - 'extern/**'
               - '.github/workflows/wheels.yml'
 
+  # ONE JOB PER PYTHON on Linux and Windows (momwire#2227, lever 2). A tag
+  # used to build cp310-cp315 one after another in a single job per OS:
+  # 72-101 min on ubuntu-24.04 and 110-113 min on windows-latest across the
+  # v0.100.0-v0.101.1 tags, almost all of it the C++ compile (~11 min a
+  # Python in the manylinux container, ~15-18 min under MSVC). Split, the
+  # wall time is the slowest single leg (windows cp312, which also runs the
+  # MSVC lane list: ~21 min). Billed minutes go UP slightly (each leg pays
+  # its own checkout and image pull), which is free on this public repo;
+  # the release's wall time is what was waiting.
+  #
+  # macOS stays ONE job building every Python in a row: its six builds take
+  # 13-21 min together, off the critical path, and six macOS legs would
+  # take most of the account's five concurrent macOS runners while
+  # standalone's macos-nopython runs beside them on a tag.
+  #
+  # The cells come from `smoke_pythons`, which reads the Python list from
+  # pyproject's [tool.cibuildwheel].build, so that list stays the one place
+  # the release's Pythons are named. A main push and a default dispatch
+  # still build cp312 alone (the compiler canary, #220).
+  #
+  # Lever 1 of #2227 (full tests on cp312 only, the rest a smoke) was
+  # measured and NOT taken: the premise was that every Python ran the
+  # 25-file list single-threaded, but only cp312-win_amd64 runs that list
+  # (pyproject's [[tool.cibuildwheel.overrides]]); every other Python runs
+  # the 4-file core list (~320 tests), and pyproject's addopts already put
+  # it on `-n auto` ("created: 4/4 workers" in the logs). That test step
+  # costs ~25 s on Linux and ~1 min on Windows per Python, and with one
+  # job per Python it is off the critical path, so cutting it would trade
+  # real per-Python coverage for no wall time.
+  #
+  # Lever 3 (standalone.yml: build the Windows executables once, fan the
+  # fixture passes out as parallel jobs) is the remaining long pole of a
+  # tag (windows-nopython ~126 min) and waits for backlog batch B16.
   build_wheels:
-    name: wheels ${{ matrix.os }}
-    needs: changes
+    name: wheels ${{ matrix.os }} ${{ matrix.py }}
+    needs: [changes, smoke_pythons]
     # `inputs.linux_arm64` is empty on a push, so only a dispatch asking for
     # the aarch64 wheels alone skips this matrix.
     if: needs.changes.outputs.code == 'true' && inputs.linux_arm64 != 'only'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        # macos-15 is the native Apple Silicon (arm64) runner. Intel macOS is
-        # intentionally out of scope for this first cut.
-        os: [ubuntu-24.04, windows-latest, macos-15]  # pinned: ubuntu-latest became 26.04 on 2026-10-28
+      # {os, py, build} cells: os is ubuntu-24.04 (pinned: ubuntu-latest
+      # became 26.04 on 2026-10-28), windows-latest, or macos-15 (the native
+      # Apple Silicon runner; Intel macOS is out of scope); build is the
+      # CIBW_BUILD selector for the leg.
+      matrix: ${{ fromJSON(needs.smoke_pythons.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
         # The extension builds from src/momwire only — no external sources. (The
@@ -184,23 +219,15 @@ jobs:
         run: |
           grep -Fxq "version = \"${TAG#v}\"" pyproject.toml || {
             echo "pyproject.toml version does not match tag ${TAG}"; exit 1; }
-      - name: Build wheels (full matrix — tags, and dispatches with full_matrix)
-        # Tags build the full cp310–cp314 matrix from pyproject's
-        # [tool.cibuildwheel].build. Two steps rather than a conditional
-        # CIBW_BUILD env: an empty env value would OVERRIDE pyproject's
-        # build spec instead of falling back to it.
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.full_matrix)
+      - name: Build and test the wheels (${{ matrix.build }})
+        # CIBW_BUILD is never empty: the cell always names its selector
+        # (one Python, or on macOS every Python of the run), and an empty
+        # value would OVERRIDE pyproject's build spec instead of falling back
+        # to it. A main push builds cp312 only, the post-merge compiler
+        # canary (all 3 red runs in 30 days were MSVC), not a release (#220).
         uses: pypa/cibuildwheel@v4.3.5
         env:
-          MOMWIRE_DURATIONS_OUT: ${{ github.workspace }}/durations/durations.jsonl
-      - name: Build wheels (single-Python canary — main pushes and default dispatches)
-        # Post-merge compiler canary (all 3 red runs in 30 days were MSVC),
-        # not a release: one Python per OS is enough signal at ~1/5 the
-        # work (#220).
-        if: "!(startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.full_matrix))"
-        uses: pypa/cibuildwheel@v4.3.5
-        env:
-          CIBW_BUILD: "cp312-*"
+          CIBW_BUILD: ${{ matrix.build }}
           MOMWIRE_DURATIONS_OUT: ${{ github.workspace }}/durations/durations.jsonl
       - name: Assert libomp is NOT vendored into the macOS wheel
         # Regression guard for the `delocate --exclude libomp` above: if a future
@@ -230,10 +257,15 @@ jobs:
             fi
           done
           echo "OK: no libgomp vendored in the Linux wheels."
+      # One artifact per leg, `wheels-<os>-<py>` (`-all` for the macOS job
+      # of a full run). Everything downstream reads them by pattern: the
+      # smoke and cross-engine jobs `wheels-<os>-*`, the release jobs
+      # `{wheels-*,sdist}`, which count what arrived.
       - uses: actions/upload-artifact@v7
         with:
-          name: wheels-${{ matrix.os }}
+          name: wheels-${{ matrix.os }}-${{ matrix.py }}
           path: ./wheelhouse/*.whl
+          if-no-files-found: error
       # Per-test call durations from cibuildwheel's test-command (tests/
       # time_budget.py appends one JSONL line per test, per interpreter; each
       # record names its Python). This is where the Windows numbers come from
@@ -246,7 +278,7 @@ jobs:
         if: always() && runner.os != 'Linux'
         uses: actions/upload-artifact@v7
         with:
-          name: durations-${{ github.job }}-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: durations-${{ github.job }}-${{ runner.os }}-${{ matrix.py }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: durations/
           retention-days: 90
           if-no-files-found: ignore
@@ -354,26 +386,63 @@ jobs:
         run: python scripts/smoke_linux_arm64.py
 
   smoke_pythons:
-    # Which interpreters the smoke matrix covers. Computed rather than written
-    # twice, because it has to track `build_wheels`' two modes: tags and manual
-    # runs build pyproject's full cp310-cp315 matrix, while a main push builds
-    # cp312 only as a compiler canary (#220). A fixed six-way matrix would fail
-    # five ways on every main push looking for wheels that were never built.
-    name: which pythons to smoke
+    # Which interpreters this run builds and smokes. Computed rather than
+    # written out, because it has to track `build_wheels`' two modes: tags
+    # and full_matrix dispatches build every Python in pyproject's
+    # [tool.cibuildwheel].build, while a main push builds cp312 only as a
+    # compiler canary (#220). A fixed six-way matrix would fail five ways on
+    # every main push looking for wheels that were never built.
+    #
+    # Outputs:
+    #   versions  the smoke matrices' interpreters, e.g. ["3.12"]
+    #   matrix    build_wheels' cells (one per Python on Linux and Windows,
+    #             one macOS cell building them all; momwire#2227)
+    #   n_wheels  how many wheels those cells build; the release jobs refuse
+    #             a dist/ holding any other number
+    name: which pythons to build and smoke
     needs: changes
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     outputs:
       versions: ${{ steps.pick.outputs.versions }}
+      matrix: ${{ steps.pick.outputs.matrix }}
+      n_wheels: ${{ steps.pick.outputs.n_wheels }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: pyproject.toml
+          sparse-checkout-cone-mode: false
       - id: pick
         shell: bash
+        env:
+          FULL: ${{ startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.full_matrix) }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full_matrix }}" = "true" ] || \
-             [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo 'versions=["3.10","3.11","3.12","3.13","3.14","3.15"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'versions=["3.12"]' >> "$GITHUB_OUTPUT"
-          fi
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re, tomllib
+          with open("pyproject.toml", "rb") as f:
+              spec = tomllib.load(f)["tool"]["cibuildwheel"]["build"].split()
+          tags = []
+          for sel in spec:
+              m = re.fullmatch(r"(cp3\d+)-\*", sel)
+              if not m:
+                  raise SystemExit(f"[tool.cibuildwheel].build: {sel!r} is not cp3XX-*")
+              tags.append(m[1])
+          if os.environ["FULL"] != "true":
+              tags = ["cp312"]
+          cells = [
+              {"os": os_, "py": t, "build": f"{t}-*"}
+              for os_ in ("ubuntu-24.04", "windows-latest")
+              for t in tags
+          ]
+          cells.append({
+              "os": "macos-15",
+              "py": "all" if len(tags) > 1 else tags[0],
+              "build": " ".join(f"{t}-*" for t in tags),
+          })
+          print("versions=" + json.dumps([f"{t[2]}.{t[3:]}" for t in tags]))
+          print("matrix=" + json.dumps({"include": cells}))
+          print(f"n_wheels={3 * len(tags)}")
+          PY
+          cat "$GITHUB_OUTPUT"
 
   wheel_smoke:
     # momwire#1014. `windows_cross_engine` installs and imports the cp312 wheel
@@ -429,7 +498,8 @@ jobs:
         run: brew install libomp
       - uses: actions/download-artifact@v8
         with:
-          name: wheels-${{ matrix.os }}
+          pattern: wheels-${{ matrix.os }}-*
+          merge-multiple: true
           path: wheelhouse
       - name: Install the built wheel for this interpreter
         # bash on Windows too, so the glob expands (pwsh passes it through).
@@ -479,7 +549,8 @@ jobs:
       - run: brew install libomp
       - uses: actions/download-artifact@v8
         with:
-          name: wheels-macos-15
+          pattern: wheels-macos-15-*
+          merge-multiple: true
           path: wheelhouse
       - run: pip install --upgrade pip
       # Install the BUILT momwire wheel (NOT source) + the test deps.
@@ -520,7 +591,8 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v8
         with:
-          name: wheels-windows-latest
+          pattern: wheels-windows-latest-*
+          merge-multiple: true
           path: wheelhouse
       # python -m pip: on Windows pip.exe refuses to replace itself in-place.
       - run: python -m pip install --upgrade pip
@@ -561,7 +633,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
       - uses: actions/download-artifact@v8
         with:
-          name: wheels-ubuntu-24.04
+          pattern: wheels-ubuntu-24.04-*
+          merge-multiple: true
           path: wheelhouse
       - run: pip install --upgrade pip
       # Install the BUILT momwire wheel (NOT source) + the test deps.
@@ -609,7 +682,7 @@ jobs:
     # event where #1014's user got hurt. `fail-fast: false` on the matrix means
     # every leg still reports before this blocks, so a failure names all the
     # broken interpreters rather than the first one.
-    needs: [build_wheels, make_sdist, wheel_smoke]
+    needs: [build_wheels, make_sdist, wheel_smoke, smoke_pythons]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:
@@ -623,6 +696,19 @@ jobs:
           pattern: "{wheels-*,sdist}"
           path: dist
           merge-multiple: true
+      - name: Every wheel the matrix built is in dist/
+        # One artifact per build leg since momwire#2227, so a leg whose
+        # artifact name slipped out of the pattern above would otherwise
+        # publish a release with a Python missing, and say nothing.
+        shell: bash
+        env:
+          WANT: ${{ needs.smoke_pythons.outputs.n_wheels }}
+        run: |
+          ls -1 dist
+          n=$(find dist -maxdepth 1 -name '*.whl' | wc -l)
+          [ "$n" -eq "$WANT" ] || { echo "::error::$n wheels in dist/, the matrix built $WANT"; exit 1; }
+          compgen -G 'dist/*.tar.gz' >/dev/null || { echo "::error::no sdist in dist/"; exit 1; }
+          echo "dist/: $n wheels and the sdist"
       - name: Attach wheels + sdist to the GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -663,7 +749,7 @@ jobs:
     # event where #1014's user got hurt. `fail-fast: false` on the matrix means
     # every leg still reports before this blocks, so a failure names all the
     # broken interpreters rather than the first one.
-    needs: [build_wheels, make_sdist, wheel_smoke]
+    needs: [build_wheels, make_sdist, wheel_smoke, smoke_pythons]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:
@@ -677,6 +763,19 @@ jobs:
           pattern: "{wheels-*,sdist}"
           path: dist
           merge-multiple: true
+      - name: Every wheel the matrix built is in dist/
+        # One artifact per build leg since momwire#2227, so a leg whose
+        # artifact name slipped out of the pattern above would otherwise
+        # publish a release with a Python missing, and say nothing.
+        shell: bash
+        env:
+          WANT: ${{ needs.smoke_pythons.outputs.n_wheels }}
+        run: |
+          ls -1 dist
+          n=$(find dist -maxdepth 1 -name '*.whl' | wc -l)
+          [ "$n" -eq "$WANT" ] || { echo "::error::$n wheels in dist/, the matrix built $WANT"; exit 1; }
+          compgen -G 'dist/*.tar.gz' >/dev/null || { echo "::error::no sdist in dist/"; exit 1; }
+          echo "dist/: $n wheels and the sdist"
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
