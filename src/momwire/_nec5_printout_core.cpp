@@ -2571,6 +2571,25 @@ RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const Nump
         network_powers.push_back(row.power);
         data.connections.push_back(row);
     }
+    // `_printed_connections` (momwire#2098): a point whose address carries an
+    // EX 0 prints after every point that does not, each group in discovery
+    // order, and no table prints when every point carries one. The budget
+    // below reads every point.
+    {
+        std::vector<PortRowC> plain, held;
+        for (std::size_t k = 0; k < points.size(); k++) {
+            const Node &at = p.mesh.sites[static_cast<std::size_t>(points[k])].at;
+            bool voltage = false;
+            for (const Source &src : deck.sources)
+                if (src.kind.is_zero() && same_node(src.at, at)) voltage = true;
+            (voltage ? held : plain).push_back(data.connections[k]);
+        }
+        data.connections.clear();
+        if (!plain.empty()) {
+            data.connections = plain;
+            data.connections.insert(data.connections.end(), held.begin(), held.end());
+        }
+    }
     // `p_network = -sum(row.power for row in connections)` (0 with none)
     const double p_network = network_powers.empty() ? 0.0 : -py_sum(network_powers);
     const double p_radiated = (p_in - p_network) - p_load;

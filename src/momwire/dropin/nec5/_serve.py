@@ -3593,6 +3593,33 @@ def _connection_points(cards: tuple[_Card, ...]) -> tuple[int, ...]:
     return tuple(seen)
 
 
+def _printed_connections(
+    deck: Nec5Deck,
+    mesh: _Mesh,
+    points: tuple[int, ...],
+    rows: tuple[PortRow, ...],
+) -> tuple[PortRow, ...]:
+    """The ``STRUCTURE EXCITATION DATA AT NETWORK CONNECTION POINTS`` rows in
+    the order NEC-5 prints them (momwire#2098).
+
+    A point whose address carries an ``EX 0`` prints AFTER every point that
+    does not, each group in :func:`_connection_points`' discovery order, and
+    when every point carries one the table is not printed at all.  Licensed
+    NEC-5, black box: 36 decks of the 2026-11-21 seam survey and capture 0120
+    with a probe at a ``TL`` end
+    (``tests/fixtures/eznec_load_probes_1110/M_0120_ex4_plus_probe``).  An
+    ``EX 4`` point does not move.  Only the PRINT moves: the budget's network
+    term reads every point (:func:`_finish_run`).
+    """
+    voltage_at = {source.at for source in deck.sources if source.kind == 0}
+    held = [mesh.sites[index].at in voltage_at for index in points]
+    if all(held):
+        return ()
+    return tuple(row for row, h in zip(rows, held, strict=True) if not h) + tuple(
+        row for row, h in zip(rows, held, strict=True) if h
+    )
+
+
 def _reducer_for(
     cards: tuple[_Card, ...],
     n_sites: int,
@@ -5703,6 +5730,7 @@ def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
         p_load += solver.wire_loss_power(coeffs, omega)[0]
     points = _connection_points(cards)
     connections = tuple(_port_row(structure, mesh, state, index) for index in points)
+    printed = _printed_connections(deck, mesh, points, connections)
     # The budget's own arithmetic (module docstring): RADIATED is INPUT plus
     # what the connection points delivered, less the load's watts, and the
     # NETWORK LOSS line is the negative of the first sum — printed only when
@@ -5742,7 +5770,7 @@ def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
         # `conductivities`) is what this table walks.
         loads=tuple(_loading_row(card) for card in deck.load_cards),
         networks=tuple(card.row for card in cards),
-        network_excitation=connections,
+        network_excitation=printed,
         sources=source_rows,
         currents=tuple(
             WireCurrentRow(
