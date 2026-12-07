@@ -13,6 +13,7 @@ Held:
 - the sample declines a deck before its census, in its own words;
 - the rule is free space only and steps aside for `verify`;
 - the test hook serves what the rule declines, and plans are keyed on it;
+- the reuse's worker pool is the solve's OpenMP width (momwire#2047 item 2);
 - a wire map read twice for one plan is the same map (momwire#2144).
 
 The executables make the same decision because the rule lives in the plan's
@@ -233,7 +234,20 @@ def test_razor_verify_and_the_hook_are_never_declined_by_cost():
     assert s.pair_reuse_declined is None
 
 
-# --- the wire map -----------------------------------------------------------
+# --- the worker pool and the wire map ---------------------------------------
+
+
+def test_the_pool_is_the_solves_openmp_width():
+    """momwire#2047 item 2: the reuse's workers follow the OpenMP team the
+    solve runs (the deck's thread rule sets it through threadpoolctl), not
+    the affinity mask."""
+    from threadpoolctl import threadpool_limits
+
+    with threadpool_limits(limits=3, user_api="openmp"):
+        assert pr._workers() == 3
+        assert pr._pool()._max_workers == 3
+    with threadpool_limits(limits=2, user_api="openmp"):
+        assert pr._workers() == 2
 
 
 def test_a_wire_map_read_again_is_the_same_map():

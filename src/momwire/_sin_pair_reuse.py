@@ -277,6 +277,7 @@ CODE_SIGNS = np.array(
 
 #: The extension's C++ plan (momwire#2063): without it the reuse declines.
 HAVE_PLAN = _acc is not None and bool(getattr(_acc, "sin_pair_reuse_2063", False))
+_HAVE_WORKERS = _acc is not None and hasattr(_acc, "sin_pair_reuse_workers")
 
 #: THE COST RULE's constants (`_sin_pair_reuse_core.h`, momwire#2047): a
 #: class, a near-block rectangle pair, a near block and a gathered pair, each
@@ -573,12 +574,9 @@ def _limit_openmp():
     ThreadpoolController().select(user_api="openmp").limit(limits=1)
 
 
-@functools.lru_cache(maxsize=1)
-def _pool():
-    """The evaluation's and the gather's pool, whose size is also the
-    census's worker count (its bands' budget): as many workers as this
-    process may run on, held to OMP_NUM_THREADS where the caller pinned
-    one."""
+def _allowed():
+    """The logical CPUs this process may run on, held to OMP_NUM_THREADS
+    where the caller pinned one (without the accelerator's count)."""
     try:
         n = len(os.sched_getaffinity(0))
     except AttributeError:
@@ -587,11 +585,31 @@ def _pool():
         n = min(n, int(os.environ.get("OMP_NUM_THREADS", "") or n))
     except ValueError:
         pass
-    return ThreadPoolExecutor(max_workers=max(1, n), initializer=_limit_openmp)
+    return max(1, n)
+
+
+@functools.lru_cache(maxsize=4)
+def _pool_of(n):
+    return ThreadPoolExecutor(max_workers=n, initializer=_limit_openmp)
+
+
+def _pool():
+    """The evaluation's and the gather's pool, `_workers()` wide."""
+    return _pool_of(_workers())
 
 
 def _workers():
-    return _pool()._max_workers
+    """The solve's thread width, which is also the census's worker count (its
+    bands' budget): the OpenMP team this thread's next region starts with
+    (`pair_reuse::workers`, the C++ fill's own), so OMP_NUM_THREADS, the
+    deck's thread rule and a resident worker's share (momwire#2023) size the
+    pool as they size the fill without it. Sized from the affinity mask
+    alone it ran past them: on a 16-thread Windows laptop, 11 reuse workers
+    beside a fill ruled to fewer (momwire#2047). Which worker takes an item
+    moves no value (`_run`)."""
+    if _HAVE_WORKERS:
+        return max(1, int(_acc.sin_pair_reuse_workers()))
+    return _allowed()
 
 
 #: Tasks per worker `_run` cuts a long item list into. One future per item
