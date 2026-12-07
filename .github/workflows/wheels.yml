@@ -674,6 +674,33 @@ jobs:
           name: sdist
           path: ./dist/*.tar.gz
 
+  wheel_count:
+    # One artifact per build leg since momwire#2227, so a leg whose artifact
+    # name slipped out of the release jobs' `wheels-*` pattern would publish
+    # a release with a Python missing, and say nothing. This reads the same
+    # pattern and refuses any count but the matrix's. Its own job rather
+    # than a step of the release jobs so that every run checks it (a main
+    # push counts 3, a full_matrix dispatch 18) and a tag never runs it for
+    # the first time; release and publish-pypi wait on it.
+    name: every built wheel is collected
+    needs: [build_wheels, smoke_pythons]
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "wheels-*"
+          path: collected
+          merge-multiple: true
+      - name: Count the wheels against the matrix
+        shell: bash
+        env:
+          WANT: ${{ needs.smoke_pythons.outputs.n_wheels }}
+        run: |
+          ls -1 collected
+          n=$(find collected -maxdepth 1 -name '*.whl' | wc -l)
+          [ "$n" -eq "$WANT" ] || { echo "::error::$n wheels collected, the matrix built $WANT"; exit 1; }
+          echo "all $n wheels collected"
+
   release:
     name: attach wheels + sdist to release
     # `wheel_smoke` is a GATE, not a report (momwire#1014). Without it here the
@@ -682,7 +709,7 @@ jobs:
     # event where #1014's user got hurt. `fail-fast: false` on the matrix means
     # every leg still reports before this blocks, so a failure names all the
     # broken interpreters rather than the first one.
-    needs: [build_wheels, make_sdist, wheel_smoke, smoke_pythons]
+    needs: [build_wheels, make_sdist, wheel_smoke, wheel_count]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:
@@ -696,19 +723,6 @@ jobs:
           pattern: "{wheels-*,sdist}"
           path: dist
           merge-multiple: true
-      - name: Every wheel the matrix built is in dist/
-        # One artifact per build leg since momwire#2227, so a leg whose
-        # artifact name slipped out of the pattern above would otherwise
-        # publish a release with a Python missing, and say nothing.
-        shell: bash
-        env:
-          WANT: ${{ needs.smoke_pythons.outputs.n_wheels }}
-        run: |
-          ls -1 dist
-          n=$(find dist -maxdepth 1 -name '*.whl' | wc -l)
-          [ "$n" -eq "$WANT" ] || { echo "::error::$n wheels in dist/, the matrix built $WANT"; exit 1; }
-          compgen -G 'dist/*.tar.gz' >/dev/null || { echo "::error::no sdist in dist/"; exit 1; }
-          echo "dist/: $n wheels and the sdist"
       - name: Attach wheels + sdist to the GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -749,7 +763,7 @@ jobs:
     # event where #1014's user got hurt. `fail-fast: false` on the matrix means
     # every leg still reports before this blocks, so a failure names all the
     # broken interpreters rather than the first one.
-    needs: [build_wheels, make_sdist, wheel_smoke, smoke_pythons]
+    needs: [build_wheels, make_sdist, wheel_smoke, wheel_count]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:
@@ -763,19 +777,6 @@ jobs:
           pattern: "{wheels-*,sdist}"
           path: dist
           merge-multiple: true
-      - name: Every wheel the matrix built is in dist/
-        # One artifact per build leg since momwire#2227, so a leg whose
-        # artifact name slipped out of the pattern above would otherwise
-        # publish a release with a Python missing, and say nothing.
-        shell: bash
-        env:
-          WANT: ${{ needs.smoke_pythons.outputs.n_wheels }}
-        run: |
-          ls -1 dist
-          n=$(find dist -maxdepth 1 -name '*.whl' | wc -l)
-          [ "$n" -eq "$WANT" ] || { echo "::error::$n wheels in dist/, the matrix built $WANT"; exit 1; }
-          compgen -G 'dist/*.tar.gz' >/dev/null || { echo "::error::no sdist in dist/"; exit 1; }
-          echo "dist/: $n wheels and the sdist"
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
