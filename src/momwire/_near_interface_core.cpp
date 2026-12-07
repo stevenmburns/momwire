@@ -291,6 +291,9 @@ struct ColumnCacheImpl {
         phantoms_left_ += phantoms;
     }
     size_t phantoms_left() const { return phantoms_left_; }
+    // Held by `six_columns` for a whole call on this cache: its lookups, the
+    // plan, the phantom insert loop, the build and the fill (momwire#1389).
+    std::mutex &call_mutex() { return call_mu_; }
 
   private:
     size_t max_bytes_;
@@ -305,6 +308,7 @@ struct ColumnCacheImpl {
     std::unordered_map<Key, Entry, KeyHash> map_;
     std::deque<Key> order_;
     std::mutex mu_;
+    std::mutex call_mu_;
 };
 
 }  // namespace
@@ -1039,6 +1043,20 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
     // its head + mid lookup, here with the GIL held and before any thread
     // starts; the misses' new entries go in after the parallel regions.
     ColumnCacheImpl *cc = cache ? cache->impl.get() : nullptr;
+    // One call at a time on a cache, from its lookups to its fill. The insert
+    // loop below runs BEFORE the build, so this call's phantoms sit in the
+    // cache for the whole build, and a second call on the same cache would
+    // evict them, sweep them or plan against a queue they changed. Nothing in
+    // the tree does that: every cache belongs to one fill (the Python
+    // SheetPlan's, `_near_interface._new_column_cache`; a C++ `ni_eval::Memo`,
+    // a local or one `BlockEval`'s), and each fill drives its calls one after
+    // another from one thread, the parallelism being INSIDE this function.
+    // But the binding releases the GIL and takes any cache, so two threads
+    // can share one; this lock makes that safe (it serialises them; their
+    // values are the uncached ones either way). Uncontended, it is one lock
+    // a call. Taken before `sweep` below, so it is released after it.
+    std::unique_lock<std::mutex> call_lock;
+    if (cc) call_lock = std::unique_lock<std::mutex>(cc->call_mutex());
     std::vector<double> c_ah, c_lt;
     std::vector<std::shared_ptr<const mw899::HeadMid>> c_hit, c_new;
     if (cc) {
