@@ -434,6 +434,32 @@ void image_tile(const ImageWindow &w, const int64_t *rows, size_t nr, const int6
 // each node pair's grid read once for both orders, so reciprocity alone is
 // no saving here, and a deck with nothing else to share declines.
 //
+// THE CAP IS THE COST RULE (momwire#2159, B20). Priced as #2249 prices the
+// direct plan, in the walk's unordered segment pairs U: declined = U, served
+// = 0.93 C + W + 0.09 n^2, C the shared classes (each evaluated once, at its
+// representative), W = (singles + n) / 2 the unordered pairs the walk still
+// forms, 0.09 a served ordered pair's copy. Fitted on Rocketlake, sse2, one
+// thread, invented Sommerfeld decks at base order 3, where a copy is dearest
+// against the kernel's q^2 node pairs (scratch/b20-remainder-cost): within
+// 3 % on the seven decks of 1.38-1.47x compression, ratios 0.79-0.83 (8
+// threads: 0.69 C + W + 0.16 n^2). Inside the cap, C + singles <= 3 U / 4,
+// so served <= 0.93 * 0.75 U + 0.18 U = 0.88 U: every plan the cap passes
+// repays its fill, and a plan the rule would decline is one the cap
+// declines. So the remainder has no rule of its own beyond the cap; what
+// #2272's rule adds is THE SAMPLE: a deck the cap declines pays a whole
+// census to learn it (the invented 1,241-segment sloped-wire deck: 45 ms,
+// 8.6 % of its first solve), and a fixed draw (`pair_reuse::sample`, the
+// census's own key) bounds the classes from below first. Where that bound
+// already passes the cap, the plan declines with the cap's own sentence
+// before any census: a lower bound, so only a plan the census would also
+// decline. The draw is 16 sqrt(n^2) pairs (at most SAMPLE_DRAWS), so a
+// deck whose only repeat is reciprocity still expects about 256 collisions;
+// it costs 0.8 ms at 753 segments and 2.3 ms at 2,461, at 8 threads, where
+// the census it skips costs 12 ms and 219 ms (that deck: 47 ms -> 1.2 ms).
+// It runs only from 480,000 pairs (n >= 693); below, the census is cheap and
+// runs as before. Under the cost rule's switch, as #2254's, and the plan is
+// keyed on it.
+//
 // THE GRID'S REGION BREAKS. The interpolant is continuous across a stencil
 // shift inside a region (a 4-point Lagrange rule through the node it
 // shifts at) and past the table's edge (the continuation is anchored on the
