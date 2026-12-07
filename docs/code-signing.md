@@ -27,6 +27,18 @@ edited predicates this replaces).
 | dispatch, `azure_sign=true` | azure | hard gate | `…-SIGNTEST.zip` | no |
 | dispatch **on a tag ref** | azure | hard gate | `…-SIGNTEST.zip` | **no** — the release job requires a push event, so a signing test can never replace a published asset |
 | anything else | rehearsal | waived | `…-SELFSIGNED-rehearsal.zip` | no |
+| `sign-rehearsal.yml` dispatch (momwire#2118) | azure | hard gate | `…-SIGNTEST.zip`, re-signed from main's `…-SELFSIGNED-rehearsal.zip` | **no** — dispatch-only, a read-only token, nothing that attaches |
+
+`sign-rehearsal.yml` builds nothing. It downloads the last green main
+push's self-signed bundles (eznec-dropin's standard zip, standalone's MSVC
+and single-file zips), re-signs every program in them with the real
+certificate through the same `sign.py` call a tag makes, and checks Windows
+reads each one as Valid. It takes minutes where an `azure_sign` dispatch
+spends an hour rebuilding, and it proves the certificate, the secret, the
+dlib pin, the metadata and the TSA. It does not prove the build-time order
+(sign before copy) or a changed list of launchers or programs: those need
+the full `azure_sign` dispatch, or the tag. The identity steps are copies of
+eznec-dropin.yml's; `tests/test_sign_rehearsal_2118.py` holds them equal.
 
 A tag build **hard-requires working Azure signing** — there is no unsigned
 fallback, deliberately: the failure mode (expired client secret, Azure or TSA
@@ -79,8 +91,8 @@ tags, expiry announces itself mid-release.
    like the other two credentials, which is why this is the usual mistake. The
    Value is masked permanently once you navigate away.
 4. Update the `AZURE_CLIENT_SECRET` repository secret in momwire.
-5. Prove it before relying on it:
-   `gh workflow run eznec-dropin.yml --ref main -f azure_sign=true`
+5. Prove it before relying on it (minutes; momwire#2118):
+   `gh workflow run sign-rehearsal.yml --ref main`
 6. Delete the superseded secret in Azure once the run is green.
 
 Do not route the value through a shell — `gh secret set --body` puts it in
@@ -164,7 +176,8 @@ no failure (run 33229631979); it wants an interactive installer context a
 hosted runner does not provide. The dlib comes from the
 `Microsoft.ArtifactSigning.Client` NuGet package — **version-pinned** in the
 workflow, because the install runs at tag time on the release critical path;
-bump the pin deliberately and re-prove with an `azure_sign` dispatch — and
+bump the pin deliberately and re-prove with a `sign-rehearsal.yml` dispatch
+on the branch that bumps it — and
 .NET 8 from `actions/setup-dotnet`, with a five-minute step timeout so the
 next thing that stalls fails fast.
 

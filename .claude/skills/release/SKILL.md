@@ -67,7 +67,10 @@ Publishing). Every step below was learned the hard way; do them in order.
    PyPI, **and auto-creates the GitHub release with generated notes**. Do NOT
    run `gh release create` — it already exists once the workflow finishes
    (PR titles become the release notes, so they were written accordingly).
-5. Watch it to completion (~8–9 min): `gh run watch <run-id> --exit-status`.
+5. Watch it to completion (~25 min since momwire#2227 split the wheel
+   builds into one job per Python; the windows cp312 leg sets it):
+   `gh run watch <run-id> --exit-status`. The release job and the PyPI job
+   each refuse a `dist/` whose wheel count is not the matrix's (18 today).
 6. Verify PyPI actually serves it:
    ```bash
    curl -s https://pypi.org/pypi/momwire/json | python3 -c "import json,sys; print(json.load(sys.stdin)['info']['version'])"
@@ -111,14 +114,44 @@ gh secret list --repo stevenmburns/momwire   # AZURE_CLIENT_SECRET present
 ```
 
 Presence is not freshness; if the release is near the secret's expiry date,
-rotate it first. Prove the whole path without cutting anything:
+rotate it first.
+
+**Rehearse only when the signing path changed** (momwire#2118, Steve
+11-22). Otherwise the tag build is the test: a signing failure on a tag is
+cheap to fix (fix the secret, re-run the one failed job on the tag), and
+PyPI is unaffected. The signing path is:
+
+- `scripts/eznec_freeze/sign.py` or `standalone/sign_windows.py`;
+- the signing steps in `eznec-dropin.yml` or `standalone.yml` (the mode,
+  .NET 8, the dlib pin, the metadata, the sign step);
+- a launcher or program name, which moves the count N below;
+- a secret near its expiry, or just rotated.
+
+For all but the names, the signing-only rehearsal, on the branch carrying
+the change (or `main` for a secret):
 
 ```bash
-gh workflow run eznec-dropin.yml --ref main -f azure_sign=true
+gh workflow run sign-rehearsal.yml --ref <branch-or-main>
 ```
 
-That signs with the real certificate and uploads a `-SIGNTEST` bundle. No
-tag, no GitHub release, repeatable.
+It re-signs the last green main push's self-signed bundles with the real
+certificate in a few minutes and uploads `windows-executables-SIGNTEST`
+(three `-SIGNTEST` zips). Its log must show, for each of
+`momwire-windows`, `momwire-nec5-windows-x64` and
+`momwire-nec5-windows-x64-single`, `chain verified` and
+`signature present on all N executables`. Read-only token, no tag, no
+release, repeatable. It finds no bundle when the workflow that builds it
+has not run green on main in the last 7 days: pass a run id
+(`-f dropin_run=<id>`, `-f standalone_run=<id>`) or let a main build run.
+
+When a launcher or program name changed, the bundles on main do not have
+the new name yet, so prove it with the full rebuild instead (about an hour
+for standalone):
+
+```bash
+gh workflow run eznec-dropin.yml --ref <branch> -f azure_sign=true
+gh workflow run standalone.yml --ref <branch> -f azure_sign=true
+```
 
 **After the tag build**, the freeze job's log must contain both of:
 
