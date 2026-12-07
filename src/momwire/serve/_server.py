@@ -37,6 +37,8 @@ import time
 
 import momwire_serve_client as _mech
 
+from ._heap import HeapKeeper
+
 # The accept() poll. Nothing waits on it — it only bounds how long after the
 # idle deadline the process actually goes away.
 _ACCEPT_POLL = 0.25
@@ -434,7 +436,13 @@ def serve_forever(
                 return code
         pool = pool_factory(log, idle_timeout) if pool_factory is not None else None
         if pool is None:
-            return Server(path, idle_timeout, log, connection).run()
+            # This process solves, under the one lock, so it keeps its large
+            # blocks while busy exactly as a pool worker does (momwire#1480).
+            heap = HeapKeeper(one_arena=True)
+            log.write(f"{heap.status}\n")
+            server = Server(path, idle_timeout, log, connection)
+            server.solve_lock = heap.guard(server.solve_lock)
+            return server.run()
         pool.start()
         try:
             return Server(

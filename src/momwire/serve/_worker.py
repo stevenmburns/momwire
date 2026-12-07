@@ -28,6 +28,7 @@ import sys
 import time
 
 from .._thread_policy import BLAS_FLOOR, frame_share
+from ._heap import HeapKeeper
 from ._pool import read_message, write_message
 
 
@@ -110,6 +111,11 @@ def worker_main(argv: list[str] | None = None) -> int:
     # own exit in its log.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     out = _claim_stdout()
+    # Before the seam is built, so every large block the solves allocate
+    # follows the kept policy (momwire#1480, ``_heap``). stderr is the log.
+    heap = HeapKeeper()
+    sys.stderr.write(f"worker pid={os.getpid()} {heap.status}\n")
+    sys.stderr.flush()
     stdin = sys.stdin.buffer
     spec = read_message(stdin)
     if spec is None:
@@ -129,6 +135,7 @@ def worker_main(argv: list[str] | None = None) -> int:
         frame = read_message(stdin)
         if frame is None:
             return 0
+        heap.busy()
         t0 = time.time()
         try:
             share = frame.get("threads")
@@ -139,6 +146,7 @@ def worker_main(argv: list[str] | None = None) -> int:
             reply = {"raised": type(exc).__name__, "message": str(exc)}
         reply.update(pid=pid, t0=t0, t1=time.time())
         write_message(out, reply)
+        heap.idle()
 
 
 if __name__ == "__main__":  # pragma: no cover - process entry point
