@@ -131,18 +131,15 @@ py::array_t<int32_t> classes_of(const PlanHandle &h, int block, I64 rows, I64 co
     return out;
 }
 
-// momwire#2063 step 3: the same-edge classes' values by the same-edge routine
-// (`mw::bspline::same_edge_class_values`, the exe's own), into `values`.
-int64_t same_edge_values(const PlanHandle &h, py::array_t<cd> values, I64 starts, I64 stops, py::list arcs, F64 radii,
-                         double k, int degree, int64_t n_qp, bool ek) {
-    const int64_t classes = h.plan->fam.at(0).classes, d1 = degree + 1;
-    if (values.ndim() != 3 || values.shape(0) != classes || values.shape(1) != d1 || values.shape(2) != d1 ||
-        !(values.flags() & py::array::c_style))
-        throw std::invalid_argument("bspline pair_reuse: values are C-contiguous (classes, d + 1, d + 1)");
+// The edges' segment ranges, arcs and radii as the fill core's
+// `SameEdgeArc`s; `keep` holds the arcs they point into.
+std::vector<mw::bspline::SameEdgeArc> same_edge_arcs(I64 starts, I64 stops, py::list arcs, F64 radii,
+                                                     std::vector<F64> &keep) {
     const py::ssize_t m = starts.size();
     if (stops.size() != m || radii.size() != m || static_cast<py::ssize_t>(arcs.size()) != m)
         throw std::invalid_argument("bspline pair_reuse: one start, stop, arc and radius per edge");
-    std::vector<F64> keep;
+    keep.clear();
+    keep.reserve(static_cast<size_t>(m));
     std::vector<mw::bspline::SameEdgeArc> edges(static_cast<size_t>(m));
     for (py::ssize_t e = 0; e < m; e++) {
         keep.push_back(arcs[static_cast<size_t>(e)].cast<F64>());
@@ -154,10 +151,38 @@ int64_t same_edge_values(const PlanHandle &h, py::array_t<cd> values, I64 starts
         ed.a_w = radii.data()[e];
         if (ed.n_arc != ed.s1 - ed.s0 + 1) throw std::invalid_argument("bspline pair_reuse: an edge's arcs are n + 1");
     }
+    return edges;
+}
+
+// momwire#2063 step 3: the same-edge classes' values by the same-edge routine
+// (`mw::bspline::same_edge_class_values`, the exe's own), into `values`.
+int64_t same_edge_values(const PlanHandle &h, py::array_t<cd> values, I64 starts, I64 stops, py::list arcs, F64 radii,
+                         double k, int degree, int64_t n_qp, bool ek) {
+    const int64_t classes = h.plan->fam.at(0).classes, d1 = degree + 1;
+    if (values.ndim() != 3 || values.shape(0) != classes || values.shape(1) != d1 || values.shape(2) != d1 ||
+        !(values.flags() & py::array::c_style))
+        throw std::invalid_argument("bspline pair_reuse: values are C-contiguous (classes, d + 1, d + 1)");
+    std::vector<F64> keep;
+    const std::vector<mw::bspline::SameEdgeArc> edges = same_edge_arcs(starts, stops, arcs, radii, keep);
     cd *v = values.mutable_data();
     ndb::NumpyHost host;
     mw::nd::HostScope scope(host);
     return mw::bspline::same_edge_class_values(*h.plan, edges, h.n(), degree, k, n_qp, ek, v);
+}
+
+// TEST HOOK (momwire#2256): the same-edge routine's windows, as
+// (edge, lo, hi, c0, c1, at) with `at` the windows' positions in `apart()`.
+py::list same_edge_windows(const PlanHandle &h, I64 starts, I64 stops, py::list arcs, F64 radii) {
+    std::vector<F64> keep;
+    const std::vector<mw::bspline::SameEdgeArc> edges = same_edge_arcs(starts, stops, arcs, radii, keep);
+    py::list out;
+    for (const mw::bspline::SameEdgeWindow &w : mw::bspline::same_edge_windows(*h.plan, edges, h.n())) {
+        py::array_t<int64_t> at(static_cast<py::ssize_t>(w.at.size()));
+        int64_t *p = at.mutable_data();
+        for (size_t i = 0; i < w.at.size(); i++) p[i] = static_cast<int64_t>(w.at[i]);
+        out.append(py::make_tuple(static_cast<int64_t>(w.edge), w.lo, w.hi, w.c0, w.c1, at));
+    }
+    return out;
 }
 
 // The apart classes (the same-edge routine's, momwire#2063 step 3) and their
@@ -441,6 +466,11 @@ void register_bspline_pair_reuse(py::module_ &m) {
              py::arg("arcs"), py::arg("radii"), py::arg("k"), py::arg("degree"), py::arg("n_qp"), py::arg("ek"),
              "momwire#2063 step 3: each same-edge class's moments at k by the same-edge routine (the exe's "
              "own code) into `values`, from each edge's segment range, arcs and radius; the pairs formed.")
+        .def("same_edge_windows", &same_edge_windows, py::arg("starts"), py::arg("stops"), py::arg("arcs"),
+             py::arg("radii"),
+             "TEST HOOK (momwire#2256): the same-edge routine's windows, in the order it lists them, as "
+             "(edge, lo, hi, c0, c1, at): rows [lo, hi) against columns [c0, c1) of that edge, edge-local, "
+             "for the apart classes at positions `at` of apart().")
         .def("apart", &apart,
              "The same-edge routine's classes (momwire#2063 step 3): (classes, their representatives' "
              "flat indices b * n * n + o * n + s), int64, in that flat order. In no group: the fill "
