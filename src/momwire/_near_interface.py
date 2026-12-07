@@ -3216,7 +3216,10 @@ _SHEET_MIN_ROWS = 512
 # plane z' = 0 is the corner itself, and below this distance a sheet is left
 # to the twin, which is designed for the corner.
 _SHEET_MIN_DEPTH = 1e-3
-# Sheets kept, most recent last. A sheet is a few hundred kB.
+# Sheets kept, most recent last. A sheet is a few hundred kB. Across fills
+# only: a fill's own sheets are also held by its plan (`SheetPlan.sheets`)
+# for as long as the plan lives, so this bound never evicts a sheet the fill
+# is still serving from (momwire#2252).
 _SHEET_CACHE_MAX = 32
 _SHEET_CACHE = collections.OrderedDict()
 _SHEET_LOCK = threading.Lock()
@@ -3305,6 +3308,7 @@ class SheetPlan:
         "cones",
         "fold",
         "column_cache",
+        "sheets",
         "lo",
         "hi",
     )
@@ -3343,6 +3347,14 @@ class SheetPlan:
         # it decides when a column's head + mid are computed, never what
         # they are, so it changes no row's value and no plan question.
         self.column_cache = _new_column_cache()
+        # The sheets this plan's fill has served from, by `_plane_sheet` /
+        # `_cone_sheet` key (momwire#2252). A plan of 17 planes and 26
+        # heights (32 exact radials) outgrew `_SHEET_CACHE_MAX`, and the
+        # LRU, cycled plane by plane each call, rebuilt 1,118 sheets where
+        # 43 serve: +27 % of the fill. Held here, a sheet lives as long as
+        # the fill. It changes no value: a node depends on its key and
+        # position alone, never on when or how far its sheet was grown.
+        self.sheets = {}
 
     def __bool__(self):
         return bool(self.planes.size or self.heights.size or self.cones)
@@ -3358,6 +3370,8 @@ class SheetPlan:
         out.cones = tuple((*c[:4], c[4].copy(), c[5]) for c in self.cones)
         out.fold = self.fold
         out.column_cache = _new_column_cache()
+        # The same sheets: shared, so the other fill finds them built.
+        out.sheets = self.sheets
         return out
 
     def __repr__(self):
@@ -4331,7 +4345,16 @@ class PlaneSheet:
 
 
 def _plane_sheet(
-    k_p, k_m, zp, lam_mult, rho_max, s_max, height=False, depth=None, family="six"
+    k_p,
+    k_m,
+    zp,
+    lam_mult,
+    rho_max,
+    s_max,
+    height=False,
+    depth=None,
+    family="six",
+    held=None,
 ):
     """The cached sheet of plane `zp` (or of height `zp` reaching `depth`,
     `height`), of kernel `family`, grown to cover rho <= `rho_max` and
@@ -4340,7 +4363,8 @@ def _plane_sheet(
     Keyed on everything a node's value depends on. Sheets are shared across
     calls and solves; that cannot move a bit, because a node's value depends
     only on its key and its fixed position (`PlaneSheet`), never on when or
-    how far the sheet was grown."""
+    how far the sheet was grown. `held` (a plan's `SheetPlan.sheets`) keeps
+    every sheet it is given past `_SHEET_CACHE_MAX` (`_held_sheet`)."""
     key = (
         "grid",
         family,
@@ -4357,17 +4381,39 @@ def _plane_sheet(
         _SHEET_DEAD,
     )
     with _SHEET_LOCK:
-        sheet = _SHEET_CACHE.pop(key, None)
-        if sheet is None:
-            sheet = PlaneSheet(
+        sheet = _held_sheet(
+            key,
+            held,
+            lambda: PlaneSheet(
                 k_p, k_m, zp, lam_mult, height=height, depth=depth, family=family
-            )
-            _SHEET_STATS[sheet._stat + "sheets_built"] += 1
-        _SHEET_CACHE[key] = sheet
-        while len(_SHEET_CACHE) > _SHEET_CACHE_MAX:
-            _SHEET_CACHE.popitem(last=False)
+            ),
+            None,
+        )
         sheet.cover(rho_max, s_max)
         return sheet
+
+
+def _held_sheet(key, held, make, stat):
+    """The sheet of `key`: the plan's own when `held` (its `SheetPlan.sheets`)
+    has it, else the process cache's, else `make()` (counted under `stat`, or
+    the sheet's own `_stat` + "sheets_built"). The process cache keeps the
+    `_SHEET_CACHE_MAX` most recent; `held` keeps every sheet its fill asked
+    for, so a plan with more sheets than the bound never rebuilds one
+    (momwire#2252). Called under `_SHEET_LOCK`."""
+    sheet = None if held is None else held.get(key)
+    if sheet is None:
+        sheet = _SHEET_CACHE.pop(key, None)
+        if sheet is None:
+            sheet = make()
+            _SHEET_STATS[stat or sheet._stat + "sheets_built"] += 1
+        if held is not None:
+            held[key] = sheet
+    else:
+        _SHEET_CACHE.pop(key, None)
+    _SHEET_CACHE[key] = sheet
+    while len(_SHEET_CACHE) > _SHEET_CACHE_MAX:
+        _SHEET_CACHE.popitem(last=False)
+    return sheet
 
 
 # --- Cone sheets: the sheets along a SLOPED wire (momwire#1595 option A) ---
@@ -4642,10 +4688,10 @@ class ConeSheet:
         )
 
 
-def _cone_sheet(k_p, k_m, d, zf, beta, a, zs, u_max, p=None):
+def _cone_sheet(k_p, k_m, d, zf, beta, a, zs, u_max, p=None, held=None):
     """The cached cone sheet of surface (zf, beta) folded at `a` at heights
     `zs`, `p` nodes a u cell (default `_CONE_P`), grown to `u_max`; keyed on
-    everything a node's value depends on (`_plane_sheet`)."""
+    everything a node's value depends on (`_plane_sheet`, `held` as there)."""
     p = _CONE_P if p is None else int(p)
     key = (
         "cone",
@@ -4665,13 +4711,12 @@ def _cone_sheet(k_p, k_m, d, zf, beta, a, zs, u_max, p=None):
         _CONE_SPLIT_U,
     )
     with _SHEET_LOCK:
-        sheet = _SHEET_CACHE.pop(key, None)
-        if sheet is None:
-            sheet = ConeSheet(k_p, k_m, d, zf, beta, a, zs, p)
-            _SHEET_STATS["cone_sheets_built"] += 1
-        _SHEET_CACHE[key] = sheet
-        while len(_SHEET_CACHE) > _SHEET_CACHE_MAX:
-            _SHEET_CACHE.popitem(last=False)
+        sheet = _held_sheet(
+            key,
+            held,
+            lambda: ConeSheet(k_p, k_m, d, zf, beta, a, zs, p),
+            "cone_sheets_built",
+        )
         sheet.cover(u_max)
         return sheet
 
@@ -4727,13 +4772,20 @@ def _serve_from_cones(k_p, k_m, sub, cone, plan, out):
         zi = np.searchsorted(zs, sub[idx, 1]).astype(np.int64)
         u_max = float(u.max())
         lo = np.empty((idx.size, N_KEYS), dtype=np.complex128)
-        _cone_sheet(k_p, k_m, d, zf, blo, a, zs, u_max).interpolate(u, zi, lo)
+        held = plan.sheets
+        _cone_sheet(k_p, k_m, d, zf, blo, a, zs, u_max, held=held).interpolate(
+            u, zi, lo
+        )
         if bhi != blo:
             q = p_fan
             clo = np.empty((idx.size, N_KEYS), dtype=np.complex128)
             chi = np.empty((idx.size, N_KEYS), dtype=np.complex128)
-            _cone_sheet(k_p, k_m, d, zf, blo, a, zs, u_max, q).interpolate(u, zi, clo)
-            _cone_sheet(k_p, k_m, d, zf, bhi, a, zs, u_max, q).interpolate(u, zi, chi)
+            _cone_sheet(k_p, k_m, d, zf, blo, a, zs, u_max, q, held).interpolate(
+                u, zi, clo
+            )
+            _cone_sheet(k_p, k_m, d, zf, bhi, a, zs, u_max, q, held).interpolate(
+                u, zi, chi
+            )
             t = ((sub[idx, 2] - zf) / u - blo) / (bhi - blo)
             tc = t[:, None]
             lo.real = lo.real + tc * (chi.real - clo.real)
@@ -5295,7 +5347,16 @@ def _serve_from_sheets(k_p, k_m, sub, lam_mult, take, plan, out, family):
             else:
                 s_max = float(np.max(sub[:, 1], where=sel, initial=-np.inf)) - v
             sheet = _plane_sheet(
-                k_p, k_m, v, lam_mult, rho_max, s_max, height, depth, family
+                k_p,
+                k_m,
+                v,
+                lam_mult,
+                rho_max,
+                s_max,
+                height,
+                depth,
+                family,
+                plan.sheets,
             )
             if height and plan.lo is not None and plan.lo[k] != plan.hi[k]:
                 # momwire#1860 L2: a snapped window's rows are read AT its
