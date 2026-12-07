@@ -696,6 +696,7 @@ std::string remainder_fingerprint(const RemainderPlanGeometry &g) {
     put(s, g_plan_allowance.load());
     put(s, g_remainder_key_probe.load());
     put(s, pair_reuse::cap_key());
+    put(s, static_cast<int32_t>(g_cost_rule.load()));  // the sample's switch
     put(s, g.ground_z);
     s.append(reinterpret_cast<const char *>(g.seg_l), static_cast<size_t>(3 * g.n) * sizeof(double));
     s.append(reinterpret_cast<const char *>(g.seg_r), static_cast<size_t>(3 * g.n) * sizeof(double));
@@ -720,6 +721,38 @@ std::string remainder_cap_reason(int64_t n) {
                   static_cast<long long>(pair_reuse::class_cap(pairs)), static_cast<long long>(pairs),
                   pair_reuse::cap_compression());
     return buf;
+}
+
+// THE SAMPLE (momwire#2159, B20; `remainder_plan_for`'s block comment): the
+// classes a fixed draw of the remainder's ordered pairs bounds from below, as
+// `pair_reuse::floor_of` does, every count taken SAMPLE_SIGMAS low: the own
+// pairs (each its own class), and the shared pairs' classes, the lesser of
+// their pairs and 1 / q, q the collision rate taken high. True when that
+// floor already passes the cap, so the census would decline too.
+constexpr int64_t REMAINDER_SAMPLE_MIN_PAIRS = 480000;
+// The draw's size: 16 sqrt(pairs), so that a deck whose only repeat is
+// reciprocity (classes of two ordered pairs) expects about 256 collisions,
+// enough for the floor, taken two sigma low, to pass the cap; at most the
+// shared SAMPLE_DRAWS. Its cost follows the draws (about 0.8 ms at 11,000).
+int64_t remainder_sample_draws(int64_t pairs) {
+    const double d = 16.0 * std::sqrt(static_cast<double>(pairs));
+    return std::min<int64_t>(pair_reuse::SAMPLE_DRAWS, static_cast<int64_t>(std::ceil(d)));
+}
+bool remainder_sampled_poor(const pair_reuse::Sample &s, int64_t cap_pairs) {
+    if (s.draws <= 0) return false;
+    const double sig = pair_reuse::SAMPLE_SIGMAS, draws = static_cast<double>(s.draws);
+    const auto low = [&](int64_t k) {
+        const double x = static_cast<double>(k);
+        return s.pairs * std::max(0.0, x - sig * std::sqrt(x)) / draws;
+    };
+    double floor = low(s.own);
+    if (s.shared >= 2) {
+        const double d = static_cast<double>(s.collisions);
+        const double draw_pairs = 0.5 * static_cast<double>(s.shared) * static_cast<double>(s.shared - 1);
+        const double q_hi = (d + sig * std::sqrt(d) + 1.0) / draw_pairs;
+        floor += std::min(low(s.shared), 1.0 / q_hi);
+    }
+    return floor > static_cast<double>(pair_reuse::class_cap(cap_pairs));
 }
 
 void build_remainder(const RemainderPlanGeometry &g, Plan &plan) {
@@ -812,6 +845,10 @@ void build_remainder(const RemainderPlanGeometry &g, Plan &plan) {
     pol.rep_rows = 0;  // the kernel evaluates the representatives
     pol.cap_pairs = remainder_cap_pairs(n);
     FamilyPlan &f = plan.fam[0];
+    // THE SAMPLE: a deck the cap would decline declines before its census.
+    if (g_cost_rule.load() && n * n >= REMAINDER_SAMPLE_MIN_PAIRS &&
+        remainder_sampled_poor(pair_reuse::sample<RW>(f.spec, remainder_sample_draws(n * n), key), pol.cap_pairs))
+        return no(remainder_cap_reason(n));
     int64_t peak = 0;
     const Outcome out = pair_reuse::census<RW>(f, pol, std::numeric_limits<int64_t>::max(), peak, key);
     plan.census_peak_bytes = maps_bytes + peak;

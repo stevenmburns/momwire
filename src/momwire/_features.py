@@ -306,7 +306,9 @@ FEATURES: dict[str, Feature] = {
         # than a long wire's lengths' rounding; its
         # Sommerfeld remainder has a plan of its own (step 2b), its segment
         # pairs keyed by the plane's invariants, each class evaluated once by
-        # the fused remainder kernel; a front end's edge-pair hint (PRs #1810,
+        # the fused remainder kernel, and a deck its cap would decline
+        # declines on a sample before its census (momwire#2159); a front
+        # end's edge-pair hint (PRs #1810,
         # #1811) is read as on. A bs2 frequency sweep with a served plan runs
         # per frequency to read it, the plan built once for the sweep: the
         # batched sweep reads none (momwire#2172). The same switch fills a
@@ -389,6 +391,7 @@ FEATURES: dict[str, Feature] = {
                 "tests/test_bs2_image_reuse_shared_2063.py",
                 "tests/test_bs2_image_edge_key_2180.py",
                 "tests/test_bs2_remainder_plane_reuse_2063.py",
+                "tests/test_bs2_remainder_sample_2159.py",
                 "tests/test_sin_pair_reuse_fold_census.py",
                 "tests/test_sin_pair_reuse_cxx_1911.py",
                 "tests/test_sin_pair_reuse_1916.py",
