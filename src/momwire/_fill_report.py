@@ -423,7 +423,8 @@ class FillReport:
                 wire_sector[int(w)] = s
         for w in smap.axial:
             wire_sector[int(w)] = -1
-        return {
+        split = getattr(smap, "split", None)
+        out = {
             "n_sectors": int(smap.n_sectors),
             "axial": len(smap.axial),
             "blocks": list(ledger.sector_blocks),
@@ -438,6 +439,11 @@ class FillReport:
             # the rows the fill computed; the rest follow by rotation.
             "wire_sector": [wire_sector[w] for w in sorted(wire_sector)],
         }
+        if split is not None:
+            # The sub-structure split (momwire#2238): -1 is T, the rest of
+            # the deck, whose rows the fill computed beside sector 0's.
+            out["split"] = {"r_segs": split.r_segs, "t_segs": split.t_segs}
+        return out
 
     def fill_report(self, wires=True):
         """What this solver's fill did: see :mod:`momwire._fill_report`.

@@ -1772,6 +1772,19 @@ class BSplineSolver(
         harmonic's m x m block as well. A deck that is not that shape is
         REFUSED AT CONSTRUCTION, naming the first condition of the rule it
         breaks (`_rotational_symmetry`), because no fill could rescue it.
+    partial_rotational_symmetry : the same route for a deck that is only
+        partly symmetric (momwire#2238), opt-in. None (the default) defers to
+        MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY, unset is False. On, the route
+        reads the deck three ways and takes the one whose fill is smallest:
+        N rotated sectors (as `rotational_symmetry`), the deck's group of
+        rotations and vertical mirrors (a flat head over a radial field),
+        or a sub-structure split (the radial field solved by harmonics and
+        the rest, a feed line or a wire off to one side, through a Schur
+        complement); a tie goes to the split. The variable solves a deck no
+        reading serves densely and says why; True refuses it, and asks for
+        the route even with `rotational_symmetry=False`. False is exactly
+        `rotational_symmetry`'s route alone. The split serves a deck whose
+        radial field and rest carry one radius and one jacket.
     """
 
     # momwire#927. Class-level so they exist before any solve and on a deck
@@ -1931,6 +1944,7 @@ class BSplineSolver(
         auto_tap_ratio_threshold=0.3,
         swept_mem_mb=256,
         rotational_symmetry=None,
+        partial_rotational_symmetry=None,
         pair_reuse=None,
         transmitted_anchors=None,
         mixed_lu=None,
@@ -2010,6 +2024,11 @@ class BSplineSolver(
             mixed_lu=mixed_lu,
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
+            ),
+            partial_rotational_symmetry=(
+                None
+                if partial_rotational_symmetry is None
+                else bool(partial_rotational_symmetry)
             ),
         )
         self._rotational_bound = bound["rotational_symmetry"]
@@ -2195,7 +2214,10 @@ class BSplineSolver(
         # this family's own are `_exact_kernel_family_refusals`.
         self._exact_kernel_init(
             exact_kernel,
-            _exact_kernel_refusals(use_singular_enrichment, rotational_symmetry),
+            _exact_kernel_refusals(
+                use_singular_enrichment,
+                rotational_symmetry or partial_rotational_symmetry,
+            ),
             # the seam's wire indices, onto the wires solved (a dropped copy
             # is not one)
             auto_skip=_solved_wires(exact_kernel_auto_skip, self._wire_dedup),
@@ -2574,6 +2596,13 @@ class BSplineSolver(
                 if self.exact_kernel_requested is True
                 else None
             ),
+            partial=(
+                None
+                if partial_rotational_symmetry is None
+                else bool(partial_rotational_symmetry)
+            ),
+            partial_bound=bound["partial_rotational_symmetry"],
+            readings=_rotational_symmetry.READINGS,
         )
         if self.exact_kernel_requested == "auto":
             self.exact_kernel = self._resolve_exact_kernel_auto()

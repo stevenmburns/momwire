@@ -124,8 +124,19 @@ class RotationalSymmetryDeclined(UserWarning):
 _DECLINED_TAIL = " " + _WAY_OUT
 
 
-def resolve(solver, kwarg_value, bound, check, extra_refusal=None):
-    """`(on, sector map)` for a constructor's `rotational_symmetry` (momwire#1338).
+def resolve(
+    solver,
+    kwarg_value,
+    bound,
+    check,
+    extra_refusal=None,
+    *,
+    partial=None,
+    partial_bound=False,
+    readings=None,
+):
+    """`(on, sector map)` for a constructor's `rotational_symmetry` and
+    `partial_rotational_symmetry` (momwire#1338, #2238).
 
     The keyword is the contract it always was: True takes the route and a
     deck it does not serve is REFUSED (`check` raises
@@ -137,9 +148,31 @@ def resolve(solver, kwarg_value, bound, check, extra_refusal=None):
     a sentence the caller computed -- is DECLINED instead: solved densely,
     the reason kept on `solver.rotational_symmetry_declined` and warned as
     :class:`RotationalSymmetryDeclined`. The variable asks for what this
-    solver can do here, as `pair_reuse`'s does; only the keyword insists."""
+    solver can do here, as `pair_reuse`'s does; only the keyword insists.
+
+    `partial_rotational_symmetry` (`partial`, its keyword; `partial_bound`,
+    its registry answer) asks for the same route with every reading of the
+    deck offered (`readings`, the family's: the harmonic reading, the mirror
+    group, the split), the cheapest taken (`select`). It is kept on the
+    solver as `_rotational_readings`, which `sector_map` reads, so it holds
+    for this solver's reading alone and never for another's. Its keyword
+    True insists as `rotational_symmetry=True` does, whatever that keyword
+    says; its variable tries the route unless `rotational_symmetry=False`
+    says no. Off, `readings` is None and everything below is the harmonic
+    route's, as before the switch existed."""
     solver.rotational_symmetry_declined = None
     solver.rotational_symmetry_idealised = None
+    on_partial = bool(partial_bound) and readings is not None
+    solver._rotational_readings = None
+    solver.partial_rotational_symmetry = False
+    variable = "MOMWIRE_X_ROTATIONAL_SYMMETRY"
+    if on_partial and (partial is True or kwarg_value is not False):
+        solver._rotational_readings = tuple(readings)
+        solver.partial_rotational_symmetry = True
+        if partial is True:
+            kwarg_value = True
+        variable = "MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY"
+        bound = True
     if kwarg_value is not None:
         if not kwarg_value:
             return False, None
@@ -165,7 +198,7 @@ def resolve(solver, kwarg_value, bound, check, extra_refusal=None):
         reason = reason[: -len(_DECLINED_TAIL)]
     solver.rotational_symmetry_declined = reason
     warnings.warn(
-        f"MOMWIRE_X_ROTATIONAL_SYMMETRY: solved densely; {reason}",
+        f"{variable}: solved densely; {reason}",
         RotationalSymmetryDeclined,
         stacklevel=3,
     )
@@ -788,9 +821,13 @@ _SECTOR_MAP_CACHE: OrderedDict = OrderedDict()
 _SECTOR_MAP_CACHE_SIZE = 4
 
 
-def _sector_map_key(inputs, tol_rel, held=None):
+def _sector_map_key(inputs, tol_rel, held=None, readings=None):
     """A digest of every field of `inputs` (pickled, so the floats and the
-    arrays enter bit for bit) and of `tol_rel`.
+    arrays enter bit for bit), of `tol_rel`, and of which readings decide
+    the map: the module switches, or with `readings` (a solver under
+    `partial_rotational_symmetry`) that tuple, the switches then unread. The
+    two never share a key, so a map read under one is never served under
+    the other.
 
     `held` is the polylines as a frozen tuple (`_identity_memo`), or None.
     When given they enter by IDENTITY (their ids) instead of by their bytes
@@ -805,10 +842,15 @@ def _sector_map_key(inputs, tol_rel, held=None):
         # `wires_polylines` is the first slot.
         fields = (("frozen", tuple(map(id, held))),) + fields[1:]
     # The route switches decide which reading a deck gets (momwire#2238).
-    fields = fields + (
-        ("mirrors", _mirror.MIRRORS, _mirror.MIRROR_GROUNDS),
-        ("split", _split.SUBSTRUCTURE, _split.SPLIT_GROUNDS),
-    )
+    if readings is None:
+        fields = fields + (
+            ("mirrors", _mirror.MIRRORS, _mirror.MIRROR_GROUNDS),
+            ("split", _split.SUBSTRUCTURE, _split.SPLIT_GROUNDS),
+        )
+    else:
+        fields = fields + (
+            ("readings", tuple(readings), _mirror.MIRROR_GROUNDS, _split.SPLIT_GROUNDS),
+        )
     h = hashlib.blake2b(digest_size=20)
     h.update(
         pickle.dumps(
@@ -829,10 +871,15 @@ def sector_map(solver, tol_rel=TOL_REL) -> SectorMap:
     them (`_SECTOR_MAP_CACHE`), so a solver per frequency of one structure
     reads it once. The map is immutable (tuples of ints and floats), which is
     what lets the solvers share one.
+
+    A solver under `partial_rotational_symmetry` carries the readings it
+    offers (`_rotational_readings`, set by `resolve`); its map is `select`'s.
+    Without it the map is the module switches' reading, as before.
     """
+    readings = getattr(solver, "_rotational_readings", None)
     inputs = _SectorInputs(solver)
     held = frozen_tuple(inputs.wires_polylines)
-    key = _sector_map_key(inputs, tol_rel, held)
+    key = _sector_map_key(inputs, tol_rel, held, readings)
     hit = _SECTOR_MAP_CACHE.get(key)
     if hit is not None and (
         held is None
@@ -844,7 +891,10 @@ def sector_map(solver, tol_rel=TOL_REL) -> SectorMap:
     ):
         _SECTOR_MAP_CACHE.move_to_end(key)
         return hit[0]
-    smap = _sector_map(inputs, tol_rel)
+    if readings is None:
+        smap = _sector_map(inputs, tol_rel)
+    else:
+        smap = select(inputs, tol_rel, readings)
     _SECTOR_MAP_CACHE[key] = (smap, held)
     while len(_SECTOR_MAP_CACHE) > _SECTOR_MAP_CACHE_SIZE:
         _SECTOR_MAP_CACHE.popitem(last=False)
@@ -901,6 +951,75 @@ def _sector_map(solver, tol_rel) -> SectorMap:
     if _split.SUBSTRUCTURE != "off":
         return _split.read(solver, tol_rel)
     raise refused
+
+
+# The readings `partial_rotational_symmetry` offers (momwire#2238), in the
+# order a tie in fill goes: the split, the harmonic reading, the mirror
+# group. A family offers the ones it serves (`resolve`'s `readings`).
+READINGS = ("split", "harmonic", "mirror")
+
+
+def fill_segments(inputs, smap):
+    """The observer segments `smap`'s fill computes, every one against every
+    source: a mirror group's orbit representatives, else sector 0's wires and
+    the axial group (T, for the split)."""
+    wires = (
+        smap.group.rep_wires()
+        if smap.group is not None
+        else (*smap.sectors[0], *smap.axial)
+    )
+    return sum(int(sum(int(x) for x in inputs.n_per_edge_per_wire[w])) for w in wires)
+
+
+def select(inputs, tol_rel, readings=READINGS):
+    """`partial_rotational_symmetry`'s map (momwire#2238): every reading the
+    deck admits among `readings`, the cheapest taken.
+
+    The readings: "harmonic" (`_rotation_map`, the C_N route, idealisation
+    included), "mirror" (`_mirror_symmetry.read`, the deck's group of
+    rotations and vertical mirrors) and "split" (`_substructure.read`, a
+    C_N sub-structure R and the rest T). Each fills its observer rows
+    against every source, so its cost is its fill, `fill_segments` x the
+    deck's segments, and the smallest fill is taken; a tie goes to the split,
+    then the harmonic reading, then the mirror group (`READINGS`). Each
+    reading checks its own conditions, so a deck whose rotation reading
+    fails a late condition (a lone off-axis port, a load on one sector) can
+    still be served by another that holds.
+
+    None admits the deck: the rotation reading's refusal where it
+    partitions the wires, else the mirror reading's, else the split's
+    unless the deck has no sub-structure at all, else the rotation
+    reading's."""
+    from . import _mirror_symmetry as _mirror
+    from . import _substructure as _split
+
+    found, refused = [], {}
+    for rank, name in enumerate(READINGS):
+        if name not in readings:
+            continue
+        try:
+            if name == "harmonic":
+                smap = _rotation_map(inputs, tol_rel)
+            elif name == "mirror":
+                smap = _mirror.read(inputs, tol_rel)
+            else:
+                smap = _split.read(inputs, tol_rel)
+        except RotationalSymmetryRefused as exc:
+            refused[name] = exc
+            continue
+        if smap is not None:
+            found.append((fill_segments(inputs, smap), rank, smap))
+    if found:
+        return min(found, key=lambda t: t[:2])[2]
+    if "harmonic" in refused and _rotation_partitions(inputs, tol_rel):
+        raise refused["harmonic"]
+    if isinstance(refused.get("split"), _split.NoSubstructure):
+        # no sub-structure at all: the split has nothing to add
+        del refused["split"]
+    for name in ("mirror", "split", "harmonic"):
+        if name in refused:
+            raise refused[name]
+    raise _refuse("no reading of the deck serves it.")
 
 
 def _rotation_partitions(solver, tol_rel):

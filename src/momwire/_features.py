@@ -1304,6 +1304,64 @@ FEATURES: dict[str, Feature] = {
             offer=False,
             pragma=True,
         ),
+        # The sector route for a deck that is only partly symmetric
+        # (momwire#2238): a radial field under a flat head, a feed line or a
+        # counterpoise off to one side, a far wire carrying a virtual source.
+        # On, the route reads the deck three ways -- N rotated sectors (as
+        # rotational_symmetry), the deck's group of rotations and vertical
+        # mirrors (`_mirror_symmetry`), and a sub-structure split, the
+        # C_N part solved by harmonics and the rest through a Schur complement
+        # (`_substructure`) -- and takes the one whose fill is smallest, a
+        # tie to the split (`_rotational_symmetry.select`). The keyword
+        # insists as rotational_symmetry's does; the variable tries, and a
+        # deck no reading serves is solved densely and says why. Off, the
+        # route is rotational_symmetry's alone, bit for bit; the readings are
+        # chosen per solver (`_rotational_readings`), never process-wide.
+        #
+        # bs2 / bs1 take all three readings; the point-matched sinusoidal
+        # solver the rotation and the mirror group (the split is bs2's
+        # alone). Reach 1, the hosted app: a new feature, and offering it
+        # further is the maintainer's call. Python-kind, so a drop-in runs it
+        # stamped uncertified; no executable carries it.
+        #
+        # `drift`: every served reading against the dense solve of the same
+        # deck, |dZin|/|Zin| (Rocketlake, avx2, 2026-12-07;
+        # scratch/2238-switch/agree.jsonl), on invented decks: free, PEC,
+        # reflection-coefficient, Sommerfeld over and buried; N = 8, 16 and
+        # 32; the headed, feed-line and far-wire variants, a mast and head
+        # 1.5x the radials' radius, and the adversarial 1 mm moves:
+        #   above the ground, every reading      2.4e-13 (sinusoidal 5.1e-13)
+        #   buried, the split                    3.0e-11
+        #   buried, the mirror group (mixed r)   1.1e-10
+        # The buried figures are the dense fill's own ACA floor, not the
+        # route: with it off (MOMWIRE_CROSSING_FORCE_DENSE=1) they are 8.9e-14
+        # and 2.3e-13. On momwire's nec_portal corpus (71 decks, 27 served)
+        # the port admittance moves 2.8e-12 (bs2) and 3.4e-11 (sinusoidal) at
+        # most. 1e-9 is the route's own bar, as rotational_symmetry's.
+        Feature(
+            name="partial_rotational_symmetry",
+            reach=1,
+            env="MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY",
+            solvers=("bspline", "sinusoidal"),
+            kind="python",
+            issue=2238,
+            since="2026-12-07",
+            kwarg="partial_rotational_symmetry",
+            paths=(
+                "src/momwire/_mirror_symmetry.py",
+                "src/momwire/_substructure.py",
+                "tests/test_partial_rotational_symmetry_2238.py",
+            ),
+            label="partial rotational symmetry (radials under a head)",
+            summary=(
+                "Solves a deck that is only partly symmetric, such as a radial "
+                "field under a flat top or beside a feed line, from the rows of "
+                "its symmetric part, instead of the whole matrix. A deck with no "
+                "symmetric part is solved as usual."
+            ),
+            drift=1e-9,
+            offer=False,
+        ),
     )
 }
 
