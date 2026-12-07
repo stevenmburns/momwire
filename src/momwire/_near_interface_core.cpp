@@ -162,6 +162,7 @@ struct ColumnCacheImpl {
             map_.clear();
             order_.clear();
             bytes_ = 0;
+            live_ = 0;
             context_.swap(c);
         }
     }
@@ -187,13 +188,36 @@ struct ColumnCacheImpl {
         while (bytes_ + b > max_bytes_ && !order_.empty()) {
             auto it = map_.find(order_.front());
             bytes_ -= it->second.b;
+            if (it->second.v) live_ -= it->second.b;
             map_.erase(it);
             order_.pop_front();
             ++evictions_;
         }
+        if (v) live_ += b;
         map_.emplace(k, Entry{std::move(v), b});
         order_.push_back(k);
         bytes_ += b;
+    }
+
+    // A phantom `insert` laid down for `k` (`six_columns` runs the insert
+    // loop before it builds anything, momwire#1389) takes its factors: the
+    // queue, the byte count and the counters are the ones `insert` left, and
+    // only the entry's `v` changes. False if `k` is not a phantom of `b`
+    // bytes, which the plan rules out (`six_columns` refuses the call).
+    bool fill(const Key &k, std::shared_ptr<const HeadMid> v, size_t b) {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = map_.find(k);
+        if (it == map_.end() || it->second.v || it->second.b != b || !v) return false;
+        it->second.v = std::move(v);
+        live_ += b;
+        return true;
+    }
+
+    // Bytes of the entries the cache holds with their factors (phantoms
+    // weigh nothing here).
+    size_t live() {
+        std::lock_guard<std::mutex> lk(mu_);
+        return live_;
     }
 
     // Which of the inserts `keys[i]` / `bytes[i]`, made in order by `insert`
@@ -256,11 +280,13 @@ struct ColumnCacheImpl {
     size_t bytes() const { return bytes_; }
     size_t max_bytes() const { return max_bytes_; }
     size_t fresh_peak() const { return fresh_peak_; }
+    size_t resident_peak() const { return resident_peak_; }
     size_t dropped() const { return dropped_; }
     // One call's tally (`FreshHold`), after its parallel regions.
-    void note_call(size_t peak, size_t dropped, size_t phantoms) {
+    void note_call(size_t peak, size_t resident, size_t dropped, size_t phantoms) {
         std::lock_guard<std::mutex> lk(mu_);
         fresh_peak_ = std::max(fresh_peak_, peak);
+        resident_peak_ = std::max(resident_peak_, resident);
         dropped_ += dropped;
         phantoms_left_ += phantoms;
     }
@@ -269,7 +295,8 @@ struct ColumnCacheImpl {
   private:
     size_t max_bytes_;
     size_t bytes_ = 0, hits_ = 0, misses_ = 0, evictions_ = 0;
-    size_t fresh_peak_ = 0, dropped_ = 0, phantoms_left_ = 0;
+    size_t fresh_peak_ = 0, resident_peak_ = 0, dropped_ = 0, phantoms_left_ = 0;
+    size_t live_ = 0;  // bytes of the entries held with factors
     std::vector<uint64_t> context_;
     struct Entry {
         std::shared_ptr<const HeadMid> v;
@@ -294,6 +321,7 @@ size_t ColumnCache::entries() const { return impl->entries(); }
 size_t ColumnCache::bytes() const { return impl->bytes(); }
 size_t ColumnCache::max_bytes() const { return impl->max_bytes(); }
 size_t ColumnCache::fresh_peak() const { return impl->fresh_peak(); }
+size_t ColumnCache::resident_peak() const { return impl->resident_peak(); }
 size_t ColumnCache::dropped() const { return impl->dropped(); }
 size_t ColumnCache::phantoms_left() const { return impl->phantoms_left(); }
 
@@ -866,8 +894,9 @@ class FreshHold {
     using Fresh = std::vector<std::shared_ptr<const mw899::HeadMid>>;
     // `bytes[c]`: column c's planned entry bytes (0: no fresh entry);
     // `keep[c]`: whether the insert loop leaves it in the cache.
-    FreshHold(Fresh &fresh, std::vector<size_t> bytes, std::vector<char> keep)
-        : fresh_(fresh), bytes_(std::move(bytes)), keep_(std::move(keep)) {}
+    FreshHold(Fresh &fresh, std::vector<size_t> bytes, std::vector<char> keep,
+              ColumnCacheImpl *cc)
+        : fresh_(fresh), bytes_(std::move(bytes)), keep_(std::move(keep)), cc_(cc) {}
 
     // Column c is built (its fresh entry, if a miss, in fresh[c]).
     void built(std::ptrdiff_t c) {
@@ -877,6 +906,7 @@ class FreshHold {
         if (b != bytes_[c]) ++mismatched_;
         held_ += b;
         peak_ = std::max(peak_, held_);
+        resident_ = std::max(resident_, held_ + cc_->live());
         if (!keep_[c]) {
             fresh_[c].reset();
             held_ -= b;
@@ -885,6 +915,11 @@ class FreshHold {
     }
     size_t size(std::ptrdiff_t c) const { return bytes_[c]; }
     size_t peak() const { return peak_; }
+    // The most bytes of head + mid entries alive at once on this call's
+    // account: the cache's entries with factors plus the fresh ones held
+    // (momwire#1389). Not counted: an entry this call hit, which its own
+    // reference keeps alive after the cache lets it go.
+    size_t resident() const { return resident_; }
     size_t dropped() const { return dropped_; }
     // Entries whose built size is not the planned one: 0, or the plan walked
     // a different loop than `insert` will (`six_columns` refuses the call).
@@ -894,7 +929,8 @@ class FreshHold {
     Fresh &fresh_;
     std::vector<size_t> bytes_;
     std::vector<char> keep_;
-    size_t held_ = 0, peak_ = 0, dropped_ = 0, mismatched_ = 0;
+    ColumnCacheImpl *cc_;
+    size_t held_ = 0, peak_ = 0, resident_ = 0, dropped_ = 0, mismatched_ = 0;
     std::mutex mu_;
 };
 }  // namespace
@@ -1040,8 +1076,29 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
         const std::vector<char> left = cc->survivors(keys, key_bytes);
         std::vector<char> keep(nc, 0);
         for (size_t i = 0; i < miss.size(); ++i) keep[miss[i]] = left[i];
-        hold.reset(new FreshHold(c_new, std::move(bytes), std::move(keep)));
+        hold.reset(new FreshHold(c_new, std::move(bytes), std::move(keep), cc));
+        // The insert loop itself, NOW, every miss in column order as a
+        // phantom of its planned bytes (momwire#1389). `insert` reads keys and
+        // byte counts alone, so the queue goes through the states it went
+        // through when this loop ran after the build, with the same skips,
+        // evictions and counters; the survivors' phantoms take their factors
+        // after the build (`fill`). What moves is only WHEN an evicted entry
+        // is released: before the build instead of after it, so the entries
+        // this call evicts and the fresh entries that replace them are never
+        // alive together. A hit keeps its own reference (`c_hit`), so an entry
+        // this call reads stays alive however early it leaves the cache. Every
+        // find of this call has already happened, above.
+        for (size_t i = 0; i < miss.size(); ++i) cc->insert(keys[i], nullptr, key_bytes[i]);
     }
+    // A call that does not finish (cancelled, or refused below) leaves no
+    // phantom behind for a later call to find.
+    struct PhantomSweep {
+        ColumnCacheImpl *cc;
+        bool armed;
+        ~PhantomSweep() {
+            if (armed && cc) cc->clear_phantoms();
+        }
+    } sweep{cc, cc != nullptr};
 
     {
         NI_CANCEL_SETUP(cancel_flag);
@@ -1147,13 +1204,15 @@ void six_columns(double k_p, std::complex<double> k_m, const double *rho,
         // would make the insert loop below a different one from the plan's.
         if (hold->mismatched())
             throw std::logic_error("column cache: an entry's size is not its planned size");
-        // Every miss in column order, a survivor with its factors and the
-        // rest as phantoms of the same bytes.
+        // The insert loop ran before the build; each survivor's phantom now
+        // takes the factors built for it.
         for (std::ptrdiff_t c = 0; c < nc; ++c)
-            if (hold->size(c))
-                cc->insert(ColumnCacheImpl::key(rho[c], c_ah[c], c_lt[c]),
-                           std::move(c_new[c]), hold->size(c));
-        cc->note_call(hold->peak(), hold->dropped(), cc->clear_phantoms());
+            if (c_new[c] &&
+                !cc->fill(ColumnCacheImpl::key(rho[c], c_ah[c], c_lt[c]),
+                          std::move(c_new[c]), hold->size(c)))
+                throw std::logic_error("column cache: a kept entry has no phantom to fill");
+        sweep.armed = false;
+        cc->note_call(hold->peak(), hold->resident(), hold->dropped(), cc->clear_phantoms());
     }
 }
 

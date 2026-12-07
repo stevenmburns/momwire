@@ -486,6 +486,7 @@ PYBIND11_MODULE(MOMWIRE_MODULE_NAME, m) {
         .def_property_readonly("bytes", &ni_core::ColumnCache::bytes)
         .def_property_readonly("max_bytes", &ni_core::ColumnCache::max_bytes)
         .def_property_readonly("fresh_peak", &ni_core::ColumnCache::fresh_peak)
+        .def_property_readonly("resident_peak", &ni_core::ColumnCache::resident_peak)
         .def_property_readonly("dropped", &ni_core::ColumnCache::dropped)
         .def_property_readonly("phantoms_left", &ni_core::ColumnCache::phantoms_left);
     m.def("near_interface_six_batch", &near_interface_six_batch,
