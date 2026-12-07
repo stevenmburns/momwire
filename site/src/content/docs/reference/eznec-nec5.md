@@ -538,6 +538,12 @@ A model whose rotated copies agree only to the digits they were typed with
 version, and the note says how far the model was moved, for example
 `rotational_symmetry used (32 sectors, deck snapped by up to 4.6e-07 m)`.
 
+`+partial_rotational_symmetry`, the same route for a model that is only
+partly symmetric (a radial field under a flat head, or beside a feed line),
+notes the reading it took: `partial_rotational_symmetry used (C2v group)`,
+`(split, 32 sectors)` or `(32 sectors)`. With both switches on, its note is
+the only one for the route.
+
 ### Advisories: on stderr, when you ask
 
 Besides refusals, momwire raises **advisories**: a warning about the mesh,

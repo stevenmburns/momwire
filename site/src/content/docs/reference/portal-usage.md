@@ -571,6 +571,48 @@ says which, under line 2, as it does for pair reuse:
 one line. With both switches on, the two notes take the first two of the
 blank lines. The standalone executables refuse it.
 
+### Partial rotational symmetry
+
+Many verticals are a symmetric radial field under something that is not: a
+flat top-loading head in one plane, a feed line or a counterpoise leg off to
+one side, a far wire that only carries a source. `rotational_symmetry` solves
+such a deck the ordinary way, because the deck as a whole is not N copies of
+one sector. `MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY=1` serves it too. It is
+**off by default**, and only this variable turns it on.
+
+On, the route reads the deck three ways and takes the one whose fill is
+smallest:
+
+- **N rotated sectors**, as `rotational_symmetry` does;
+- **the deck's mirror group**: its rotations about a vertical axis and its
+  mirrors in vertical planes (a flat head over a radial field is symmetric
+  under two such mirrors), solving only the parts of the problem the source
+  excites;
+- **a split**: the radial field is solved by harmonics, as a whole screen
+  would be, and the rest of the deck through a small coupled block.
+
+The fill is the rows of the matrix a reading computes, against every source.
+When two readings fill the same rows the split is taken, then the rotated
+sectors, then the mirror group. A deck no reading serves is solved the
+ordinary way, and the reason is given as for `rotational_symmetry`. The split
+needs the radial field and the rest of the deck to carry one wire radius and
+one insulation; a mast of another radius than its radials goes to one of the
+other two readings. Only the vertical mirrors and rotations a horizontal
+ground shares are used, so free space, a perfect ground and a finite ground
+all qualify, with the radials above the ground or buried, and a deck whose
+only symmetry is a horizontal or tilted mirror is solved the ordinary way.
+Each reading is exact: on the decks it was measured on, Z differed from the
+ordinary solve by at most about 1e-10 relative, far below the printed digits.
+
+It runs on `bs2` and `bs1` with all three readings, and on `sinusoidal`
+through the NEC-2 drop-in with the rotated sectors and the mirror group. It
+is certified for the hosted antennaknobs app; the drop-ins run the same code
+and name it on line 2 as `+partial_rotational_symmetry uncertified on this
+platform`. The note under line 2 says which reading served:
+` momwire: partial_rotational_symmetry used (C2v group)`,
+`(split, 32 sectors)` or `(32 sectors)`. With `rotational_symmetry` on as
+well, the one note is this one. The standalone executables refuse it.
+
 ### Turning a feature on in the deck
 
 A variable set with `setx` turns a feature on for every deck the engine
