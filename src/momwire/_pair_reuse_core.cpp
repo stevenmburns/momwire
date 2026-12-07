@@ -407,5 +407,28 @@ void wire_map(const FamilyPlan &f, const int32_t *wire_of_row, const int32_t *wi
     }
 }
 
+bool WireMemo::find(const std::shared_ptr<const void> &plan, const int32_t *row, int64_t n_row,
+                    const int32_t *col, int64_t n_col, int64_t n_wires, int64_t *out, int64_t n) {
+    std::lock_guard<std::mutex> lock(mu_);
+    const std::shared_ptr<const void> held = plan_.lock();
+    if (held == nullptr || held.owner_before(plan) || plan.owner_before(held)) return false;
+    if (n_wires != n_wires_ || n != static_cast<int64_t>(out_.size()) ||
+        n_row != static_cast<int64_t>(row_.size()) || n_col != static_cast<int64_t>(col_.size()) ||
+        !std::equal(row_.begin(), row_.end(), row) || !std::equal(col_.begin(), col_.end(), col))
+        return false;
+    std::copy(out_.begin(), out_.end(), out);
+    return true;
+}
+
+void WireMemo::keep(const std::shared_ptr<const void> &plan, const int32_t *row, int64_t n_row,
+                    const int32_t *col, int64_t n_col, int64_t n_wires, const int64_t *out, int64_t n) {
+    std::lock_guard<std::mutex> lock(mu_);
+    plan_ = plan;
+    row_.assign(row, row + n_row);
+    col_.assign(col, col + n_col);
+    n_wires_ = n_wires;
+    out_.assign(out, out + n);
+}
+
 }  // namespace pair_reuse
 }  // namespace mw

@@ -229,8 +229,13 @@ static py::object wire_map(const PlanRef &r, py::array_t<int32_t, py::array::c_s
     int64_t *o = out.mutable_data();
     {
         py::gil_scoped_release nogil;
-        std::fill(o, o + W * W * 3, int64_t(0));
-        core::wire_map(p->fam, row.data(), col.data(), n_wires, o);
+        // momwire#2144: a reader asking per solver of one sweep reads one plan
+        static core::WireMemo memo;
+        if (!memo.find(p, row.data(), p->M, col.data(), p->N, n_wires, o, W * W * 3)) {
+            std::fill(o, o + W * W * 3, int64_t(0));
+            core::wire_map(p->fam, row.data(), col.data(), n_wires, o);
+            memo.keep(p, row.data(), p->M, col.data(), p->N, n_wires, o, W * W * 3);
+        }
     }
     return out;
 }

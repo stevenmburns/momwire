@@ -55,6 +55,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -325,6 +326,29 @@ class BandBudget {
 // per class of scratch. Integers only.
 void wire_map(const FamilyPlan &f, const int32_t *wire_of_row, const int32_t *wire_of_col,
               int64_t n_wires, int64_t *out);
+
+// The last wire map a basis drew, kept with the plan it read (momwire#2144):
+// a plan never changes once built, so a reader that asks again for the same
+// plan and the same wires (a fill report per solver of one sweep, each
+// solver reading the one cached plan) is answered without the pass over its
+// class maps. The plan is held weakly and compared by owner, so a plan the
+// cache dropped, or a new one at its address, is never answered from here.
+class WireMemo {
+  public:
+    // Whether `plan` with these wires was the last drawn; then `out` (n) is
+    // its counts.
+    bool find(const std::shared_ptr<const void> &plan, const int32_t *row, int64_t n_row, const int32_t *col,
+              int64_t n_col, int64_t n_wires, int64_t *out, int64_t n);
+    void keep(const std::shared_ptr<const void> &plan, const int32_t *row, int64_t n_row, const int32_t *col,
+              int64_t n_col, int64_t n_wires, const int64_t *out, int64_t n);
+
+  private:
+    std::mutex mu_;
+    std::weak_ptr<const void> plan_;
+    std::vector<int32_t> row_, col_;
+    int64_t n_wires_ = 0;
+    std::vector<int64_t> out_;
+};
 
 // ---------------------------------------------------------------------------
 // The key's quantisation (each adapter's KEY_BITS and singular distance D).

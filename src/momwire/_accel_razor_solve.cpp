@@ -272,7 +272,13 @@ py::object reuse_wire_map(const ReusePlanRef &r, py::array_t<int32_t, py::array:
     int64_t *o = out.mutable_data();
     {
         py::gil_scoped_release release;
-        mw::razor::reuse::wire_map(*p, w, n_wires, o);
+        // momwire#2144: a reader asking per solver of one sweep reads one plan
+        static mw::pair_reuse::WireMemo memo;
+        const int64_t n_out = static_cast<int64_t>(out.size());
+        if (!memo.find(p, w, n_seg, w, n_seg, n_wires, o, n_out)) {
+            mw::razor::reuse::wire_map(*p, w, n_wires, o);
+            memo.keep(p, w, n_seg, w, n_seg, n_wires, o, n_out);
+        }
     }
     return out;
 }
