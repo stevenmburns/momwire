@@ -798,6 +798,7 @@ Sample sample(const FamilySpec &spec, int64_t draws, KeyFn key) {
     if (total <= 0 || draws <= 0) return floor_of(s, total);
     std::vector<uint64_t> words(static_cast<size_t>(draws) * W);
     std::vector<uint8_t> kind(static_cast<size_t>(draws));
+    std::vector<uint64_t> hashes(static_cast<size_t>(draws));
 #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < draws; i++) {
         const int64_t f = static_cast<int64_t>(detail::mix64(SAMPLE_SEED + static_cast<uint64_t>(i)) %
@@ -807,23 +808,39 @@ Sample sample(const FamilySpec &spec, int64_t draws, KeyFn key) {
         uint8_t code = 0;
         const Key k = key(b, r / spec.cols, r % spec.cols, &words[static_cast<size_t>(i) * W], code);
         kind[static_cast<size_t>(i)] = (k == Key::Own || k == Key::OwnApart || k == Key::Near) ? 1 : 0;
+        hashes[static_cast<size_t>(i)] = detail::hash_key<W>(&words[static_cast<size_t>(i) * W]);
     }
-    std::vector<int64_t> at;
+    // The shared draws by their keys' hash (`detail::hash_key`), so the sort
+    // compares one word, not W (momwire#2159: the W-word sort was most of
+    // the draw's time); equal keys hash alike, so each class's draws fall in
+    // one run of equal hashes, which is split by the words themselves only
+    // where two keys share a hash. The count is the W-word sort's.
+    std::vector<std::pair<uint64_t, int64_t>> at;
     for (int64_t i = 0; i < draws; i++)
         if (kind[static_cast<size_t>(i)]) s.own++;
-        else at.push_back(i);
+        else at.emplace_back(hashes[static_cast<size_t>(i)], i);
     s.draws = draws;
     s.shared = static_cast<int64_t>(at.size());
     auto w = [&](int64_t i) { return &words[static_cast<size_t>(i) * W]; };
-    std::sort(at.begin(), at.end(), [&](int64_t a, int64_t b) {
-        return std::lexicographical_compare(w(a), w(a) + W, w(b), w(b) + W) ||
-               (std::equal(w(a), w(a) + W, w(b)) && a < b);
-    });
+    std::sort(at.begin(), at.end());
+    auto by_words = [&](const std::pair<uint64_t, int64_t> &a, const std::pair<uint64_t, int64_t> &b) {
+        return std::lexicographical_compare(w(a.second), w(a.second) + W, w(b.second), w(b.second) + W);
+    };
     for (size_t i = 0; i < at.size();) {
         size_t j = i + 1;
-        while (j < at.size() && std::equal(w(at[i]), w(at[i]) + W, w(at[j]))) j++;
-        const int64_t run = static_cast<int64_t>(j - i);
-        s.collisions += run * (run - 1) / 2;
+        bool one = true;
+        while (j < at.size() && at[j].first == at[i].first) {
+            one = one && std::equal(w(at[i].second), w(at[i].second) + W, w(at[j].second));
+            j++;
+        }
+        if (!one) std::sort(at.begin() + static_cast<ptrdiff_t>(i), at.begin() + static_cast<ptrdiff_t>(j), by_words);
+        for (size_t a = i; a < j;) {
+            size_t b = a + 1;
+            while (b < j && std::equal(w(at[a].second), w(at[a].second) + W, w(at[b].second))) b++;
+            const int64_t run = static_cast<int64_t>(b - a);
+            s.collisions += run * (run - 1) / 2;
+            a = b;
+        }
         i = j;
     }
     return floor_of(s, total);
