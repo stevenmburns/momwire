@@ -280,9 +280,11 @@ cd momwire-nec5-linux-x86_64
 ```
 
 For SimNEC, point the NEC-5 engine setting at `momwire-nec5-razor2p-linux`
-or `momwire-nec5-bs2-linux` in that folder, and keep the folder together:
-each command runs its `-avx2` build on a processor with AVX2 and FMA, and its
-`-sse2` build on any other 64-bit x86 processor. They need 64-bit x86 Linux
+or `momwire-nec5-bs2-linux` in that folder. Each is one program carrying two
+builds: it runs the avx2 one on a processor with AVX2 and FMA, and the sse2
+one on any other 64-bit x86 processor (momwire#2228; up to 0.101.1 a picker
+script chose between `-avx2` and `-sse2` files, names that remain for now as
+hard links to the same program). They need 64-bit x86 Linux
 with glibc 2.28 or newer (RHEL/Alma 8, Debian 10, Ubuntu 18.10 and later);
 everything else is built in. A deck an engine does not serve yet is refused
 in the printout by name ("not served by this build: ..."), and the Python
@@ -294,7 +296,7 @@ command serves it. The other formulations stay Python. The existing Windows
 **Preview:** from 0.83.0 the same tarball also carries
 `momwire-nec42-sinusoidal-linux`, the native twin of the Python command
 `momwire-nec42-sinusoidal` for EZNEC's and SimNEC's NEC-4.2 slot, with the
-same `-avx2` / `-sse2` picking and the same three forms. Its printouts are
+same avx2 / sse2 picking and the same three forms. Its printouts are
 the Python command's byte for byte, apart from the two lines that report
 measured time (`FILL= ... SEC.` and `RUN TIME =`). It serves free space, a
 perfect ground (GN 1), a Sommerfeld ground (GN 2 / GN 3) with every wire
@@ -312,7 +314,7 @@ serves those decks.
 **Preview:** the same tarball also carries `momwire-nec42-linux`
 (momwire#1607 Phase C), the native twin of the Python command
 `momwire-nec42`, the NEC-4.2 slot's default (nec42-bs2, the B-spline basis), with
-the same `-avx2` / `-sse2` picking and the same three forms. Its printouts
+the same avx2 / sse2 picking and the same three forms. Its printouts
 are the Python command's byte for byte, apart from the two lines that report
 measured time. It serves free space, a perfect ground (GN 1), a Sommerfeld
 ground (GN 2 / GN 3), buried wires (wholly below it, joined to the wires

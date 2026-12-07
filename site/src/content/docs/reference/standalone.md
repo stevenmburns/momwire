@@ -47,12 +47,15 @@ All of them are assets on the latest
 | Windows 10/11, 64-bit x86, one file per engine | [`momwire-nec5-windows-x64-single.zip`](https://github.com/stevenmburns/momwire/releases/latest/download/momwire-nec5-windows-x64-single.zip) | preview, signed, on releases that list it |
 | macOS 14 or later, Apple silicon | [`momwire-nec5-macos-arm64.tar.gz`](https://github.com/stevenmburns/momwire/releases/latest/download/momwire-nec5-macos-arm64.tar.gz) | preview, unsigned |
 
-**Linux.** The tarball holds an avx2 and an sse2 build of each engine, and
-a small `sh` picker for each, `momwire-nec5-razor2p-linux` and
-`momwire-nec5-bs2-linux`, that runs the build this processor can run. Point
-SimNEC at the picker and keep the folder together. They need glibc 2.28 or
-newer (RHEL/Alma 8, Debian 10, Ubuntu 18.10 and later); everything else is
-built in.
+**Linux.** The tarball holds one program per engine,
+`momwire-nec5-razor2p-linux`, `momwire-nec5-bs2-linux` and the NEC-4.2 two
+below, each carrying an avx2 and an sse2 build that it picks between when it
+starts, by processor, as the Windows programs do. Point SimNEC at the
+program. Up to 0.101.1 each engine was a `sh` picker beside a `-linux-avx2`
+and a `-linux-sse2` build; those names remain for now as hard links to the
+same program, each running the build its name names and saying so on line 2
+of the printout. They need glibc 2.28 or newer (RHEL/Alma 8, Debian 10,
+Ubuntu 18.10 and later); everything else is built in.
 
 ```bash
 tar -xzf momwire-nec5-linux-x86_64.tar.gz
@@ -64,7 +67,7 @@ cd momwire-nec5-linux-x86_64
 **NEC-4.2, Linux (preview).** From 0.83.0 the Linux tarball also holds
 `momwire-nec42-sinusoidal-linux`, what the Python command
 `momwire-nec42-sinusoidal` answers for EZNEC's and SimNEC's NEC-4.2 slot,
-with its own avx2 and sse2 builds and picker. Point the NEC-4.2 engine
+carrying its avx2 and sse2 builds as the others do. Point the NEC-4.2 engine
 setting at it. Its printout is the Python command's byte for byte except
 the two measured-time lines (`FILL= ... SEC.` and `RUN TIME =`). It serves
 buried wires below a Sommerfeld ground (wholly below it, joined to the wires
@@ -76,7 +79,7 @@ and an insulated wire (IS); the Python command serves those decks.
 
 **NEC-4.2 default engine, Linux (preview).** The Linux tarball also holds
 `momwire-nec42-linux`, what the Python command `momwire-nec42` (the NEC-4.2
-slot's default, nec42-bs2) answers, with its own avx2 and sse2 builds and picker.
+slot's default, nec42-bs2) answers, carrying its avx2 and sse2 builds as the others do.
 Its printout is the Python command's byte for byte except the two
 measured-time lines. It does not serve a near field over a buried wire or
 at a point in the soil, and says so ("not served by this build"); the Python
@@ -131,10 +134,10 @@ xattr -dr com.apple.quarantine momwire-nec5-macos-arm64
 - **avx2 or sse2.** The avx2 build needs a processor with AVX2 and FMA
   (Intel from Haswell on, apart from some Celeron and Pentium models; AMD
   from Excavator on, and every Ryzen). The sse2 build runs on any 64-bit x86
-  processor, only more slowly. On Linux the picker chooses for you; on
-  Windows each program carries both builds and chooses for itself. A
-  deprecated `-avx2` Windows name on a processor without AVX2 does not
-  crash: it refuses each deck in the printout and says why.
+  processor, only more slowly. On Linux and Windows each program carries
+  both builds and chooses for itself. A deprecated `-avx2` name on a
+  processor without AVX2 does not crash: it refuses each deck in the
+  printout and says why.
 - **Windows 10/11 or Windows 7.** On Windows 10 or 11 use the programs at
   the top of the zip. On Windows 7 SP1 use the `win7` folder; it carries
   Microsoft's Universal C Runtime for Windows 7, and its programs also run
