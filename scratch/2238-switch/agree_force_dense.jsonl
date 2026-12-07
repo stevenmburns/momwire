@@ -1,0 +1,19 @@
+{"family": "bs2", "N": 8, "ground": "buried", "deck": "head", "outcome": "served", "reading": "split N=8", "fill_rows": 109, "n": 291, "dz": 6.244217521882236e-14, "dI": 5.46644425052038e-14}
+{"family": "bs2", "N": 8, "ground": "buried", "deck": "feed", "outcome": "served", "reading": "split N=8", "fill_rows": 130, "n": 312, "dz": 1.2689397843520065e-14, "dI": 4.99057080371799e-13}
+{"family": "bs2", "N": 8, "ground": "buried", "deck": "far", "outcome": "served", "reading": "split N=8", "fill_rows": 112, "n": 294, "dz": 5.135225057294695e-14, "dI": 5.165951377660401e-14}
+{"family": "bs2", "N": 8, "ground": "buried", "deck": "mixed", "outcome": "served", "reading": "mirror C2v", "fill_rows": 135, "n": 291, "dz": 1.8956055108207174e-13, "dI": 1.049480009085602e-13}
+{"family": "bs2", "N": 16, "ground": "buried", "deck": "head", "outcome": "served", "reading": "split N=16", "fill_rows": 109, "n": 499, "dz": 1.0943824731530262e-14, "dI": 2.0533259256034802e-14}
+{"family": "bs2", "N": 16, "ground": "buried", "deck": "feed", "outcome": "served", "reading": "split N=16", "fill_rows": 130, "n": 520, "dz": 2.3868195420981113e-14, "dI": 2.0113075538369123e-13}
+{"family": "bs2", "N": 16, "ground": "buried", "deck": "far", "outcome": "served", "reading": "split N=16", "fill_rows": 112, "n": 502, "dz": 6.164275326429615e-14, "dI": 4.753252708259353e-14}
+{"family": "bs2", "N": 16, "ground": "buried", "deck": "mixed", "outcome": "served", "reading": "mirror C2v", "fill_rows": 187, "n": 499, "dz": 1.4922204174167766e-13, "dI": 8.256755348961319e-14}
+{"family": "bs2", "N": 32, "ground": "buried", "deck": "head", "outcome": "served", "reading": "split N=32", "fill_rows": 109, "n": 915, "dz": 8.824678820870479e-14, "dI": 5.0351704479365804e-14}
+{"family": "bs2", "N": 32, "ground": "buried", "deck": "feed", "outcome": "served", "reading": "split N=32", "fill_rows": 130, "n": 936, "dz": 8.894850221368386e-14, "dI": 3.0974049203853845e-12}
+{"family": "bs2", "N": 32, "ground": "buried", "deck": "far", "outcome": "served", "reading": "split N=32", "fill_rows": 112, "n": 918, "dz": 4.442361937611952e-14, "dI": 3.6369911389995594e-14}
+{"family": "bs2", "N": 32, "ground": "buried", "deck": "mixed", "outcome": "served", "reading": "mirror C2v", "fill_rows": 291, "n": 915, "dz": 2.2526294377998868e-13, "dI": 1.2417585160357503e-13}
+{"probe": "radial 1 mm", "ground": "buried", "outcome": "served", "reading": "split N=2", "fill_rows": 179, "n": 291, "dz": 2.0535311920041856e-13, "dI": 1.4150911097342388e-13, "dense_moved_vs_symmetric": 3.8723922118098203e-07}
+{"probe": "head 1 mm", "ground": "buried", "outcome": "served", "reading": "split N=8", "fill_rows": 109, "n": 291, "dz": 3.758577262920969e-14, "dI": 5.091690540424554e-14, "dense_moved_vs_symmetric": 2.8909301251515238e-08}
+{"probe": "mirror tilted 0", "ground": "over", "outcome": "refused", "why": "rotational symmetry: no wire lies on a single vertical line, so the deck has no axial group and no axis. The route serves a radial screen about a vertical axis."}
+{"probe": "mirror tilted 0", "ground": "free", "outcome": "refused", "why": "rotational symmetry: no wire lies on a single vertical line, so the deck has no axial group and no axis. The route serves a radial screen about a vertical axis."}
+{"probe": "mirror tilted 30", "ground": "over", "outcome": "refused", "why": "rotational symmetry: no wire lies on a single vertical line, so the deck has no axial group and no axis. The route serves a radial screen about a vertical axis."}
+{"probe": "mirror tilted 30", "ground": "free", "outcome": "refused", "why": "rotational symmetry: no wire lies on a single vertical line, so the deck has no axial group and no axis. The route serves a radial screen about a vertical axis."}
+{"aca_off": true, "worst_dz": {"buried": 8.894850221368386e-14, "buried mixed": 2.2526294377998868e-13}}
