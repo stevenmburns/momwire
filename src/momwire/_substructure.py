@@ -94,6 +94,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from . import _fill_report, _lapack
+from ._rotational_symmetry import RotationalSymmetryRefused
 
 # "off", "fallback" or "prefer": see the module docstring (momwire#2238).
 SUBSTRUCTURE = "off"
@@ -109,6 +110,10 @@ SPLIT_GROUNDS = ("free", "pec", "refl-coef", "sommerfeld")
 RUNS: Counter = Counter()
 
 
+class NoSubstructure(RotationalSymmetryRefused):
+    """The split's refusal of a deck with no C_N sub-structure at all."""
+
+
 class Split(NamedTuple):
     """What the reading chose, carried on `SectorMap.split`: the segment
     counts of R and T and the fill rows that choice costs, in segments
@@ -117,6 +122,13 @@ class Split(NamedTuple):
     r_segs: int
     t_segs: int
     fill_segs: int
+
+
+def _NoR(exc):
+    """`exc` as `NoSubstructure`: the deck has no R at all, which
+    `_rotational_symmetry.select` reads as "the split has nothing to say"
+    and leaves the refusal to another reading."""
+    return NoSubstructure(str(exc))
 
 
 def _refuse(sentence):
@@ -386,9 +398,11 @@ def read(inputs, tol_rel):
                 f"it does not solve a symmetric idealisation the way the "
                 f"rotation route does."
             )
-        raise _refuse(
-            "no part of the deck is N >= 2 rotated copies of one sector about "
-            "a vertical axis, so R would have fewer than 2 sectors."
+        raise _NoR(
+            _refuse(
+                "no part of the deck is N >= 2 rotated copies of one sector "
+                "about a vertical axis, so R would have fewer than 2 sectors."
+            )
         )
     axis, n, sectors, rev, fill = found
     in_r = {w for sec in sectors for w in sec}

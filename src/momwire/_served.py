@@ -36,6 +36,11 @@ so an ``NX`` chain's structures each say their own:
 * some: ``used at <k> of <n> solves; not used at the rest - <reason>``.
 
 `rotational_symmetry` adds ``(<n> sectors)`` from its first served solve.
+`partial_rotational_symmetry` (momwire#2238) notes the same sector route
+under its own name, with the reading served: ``(<n> sectors)``, ``(<G>
+group)`` or ``(split, <n> sectors)``. A solver under it tried both, so when
+line 2 names both only the partial note is written: one note for the one
+route, and the notes never outnumber :data:`NOTED`.
 A feature line 2 names but no solve recorded (a deck refused before its
 fill) gets no note: there is nothing measured to say.
 
@@ -60,6 +65,10 @@ from typing import NamedTuple
 #: The features whose served notes a printout carries, in no order of their
 #: own (the notes follow line 2's).
 NOTED = ("pair_reuse", "rotational_symmetry")
+
+#: The sector route's other line-2 name (momwire#2238): its note reads the
+#: route's `rotational_symmetry` record.
+PARTIAL = "partial_rotational_symmetry"
 
 #: A note's columns, at most: the printout's other text lines run to 103 and
 #: a Fortran line printer's to 132.
@@ -157,11 +166,12 @@ def record_fill(solver, ledger) -> None:
     sector = None if sector_of is None else sector_of(ledger)
     if sector is not None:
         if sector["declined"] is None:
-            detail = (
-                f"{sector['group']} group"
-                if sector.get("group")
-                else f"{sector['n_sectors']} sectors"
-            )
+            if sector.get("group"):
+                detail = f"{sector['group']} group"
+            elif sector.get("split"):
+                detail = f"split, {sector['n_sectors']} sectors"
+            else:
+                detail = f"{sector['n_sectors']} sectors"
             # A deck read at the looser bar is solved as its symmetric
             # idealisation (`_rotational_symmetry._idealised`); the note says
             # by how much the deck was moved, since EZNEC shows no advisory.
@@ -231,8 +241,13 @@ def notes(names: list[str], spell=None) -> list[str]:
     solves = take()
     out = []
     for name in names:
-        if name in NOTED:
-            text = note(name, solves.get(name, []), spell)
+        key = name
+        if name == PARTIAL:
+            key = "rotational_symmetry"
+        elif name == "rotational_symmetry" and PARTIAL in names:
+            continue
+        if key in NOTED:
+            text = note(name, solves.get(key, []), spell)
             if text is not None:
                 out.append(text)
     return out

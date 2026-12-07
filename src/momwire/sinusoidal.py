@@ -1367,6 +1367,18 @@ class SinusoidalSolver(
         `compute_port_solution` / `compute_y_matrix` and their swept forms,
         in free space or one ground medium. A deck that is not that shape is
         refused at construction, naming the condition (`_rotational_check`).
+
+    `partial_rotational_symmetry`
+        The same route for a deck that is only partly symmetric
+        (momwire#2238), opt-in. None (the default) defers to
+        MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY, unset is False. On, the route
+        reads the deck as N rotated sectors or as its group of rotations and
+        vertical mirrors (a flat head over a radial field) and takes the
+        reading whose fill is smallest. The sub-structure split is bs2's
+        alone. The variable solves a deck neither reading serves densely and
+        says why; True refuses it, and asks for the route even with
+        `rotational_symmetry=False`. False is exactly `rotational_symmetry`'s
+        route alone.
     """
 
     # momwire#1333: coincident wires joined to DIFFERENT wires are kept as
@@ -1507,6 +1519,7 @@ class SinusoidalSolver(
         point_cplx_staged=None,
         pair_reuse=None,
         rotational_symmetry=None,
+        partial_rotational_symmetry=None,
         nec2_end_cap=None,
         nec2_far_approx=None,
         nec2_far_approx_range=None,
@@ -1628,8 +1641,14 @@ class SinusoidalSolver(
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
             ),
+            partial_rotational_symmetry=(
+                None
+                if partial_rotational_symmetry is None
+                else bool(partial_rotational_symmetry)
+            ),
         )
         self._rotational_bound = bound["rotational_symmetry"]
+        self._partial_rotational_bound = bound["partial_rotational_symmetry"]
         # momwire#2125: the dense port solve by complex64 LU and complex128
         # refinement, falling back to the ordinary factor (`_lapack`'s
         # `mixed_lu_scope`). Off is the flag-off solve, bit for bit.
@@ -2002,7 +2021,18 @@ class SinusoidalSolver(
         # (`rotational_symmetry_declined`). The Galerkin subclass does not
         # honour the variable (`_features`), so there only the keyword asks.
         self.rotational_symmetry, self._rotational_map = _rotational_symmetry.resolve(
-            self, rotational_symmetry, self._rotational_bound, self._rotational_check
+            self,
+            rotational_symmetry,
+            self._rotational_bound,
+            self._rotational_check,
+            partial=(
+                None
+                if partial_rotational_symmetry is None
+                else bool(partial_rotational_symmetry)
+            ),
+            partial_bound=self._partial_rotational_bound,
+            # The split is bs2's alone (momwire#2238 step 2).
+            readings=("harmonic", "mirror"),
         )
 
     def _rotational_ground_kind(self):
