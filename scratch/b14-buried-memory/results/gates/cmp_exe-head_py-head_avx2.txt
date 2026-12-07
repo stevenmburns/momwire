@@ -1,0 +1,15 @@
+asym16                 printout SAME  arrays DIFF (6)  |dZin|/|Zin| 9.27e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+comb48                 printout SAME  arrays DIFF (6)  |dZin|/|Zin| 5.26e-14   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+flat16                 printout SAME  arrays DIFF (6)  |dZin|/|Zin| 9.23e-15   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+hub116                 printout SAME  arrays DIFF (6)  |dZin|/|Zin| 5.72e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial16               printout SAME  arrays DIFF (6)  |dZin|/|Zin| 9.69e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial16_d6            printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.45e-15   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial16_r0.002        printout SAME  arrays DIFF (6)  |dZin|/|Zin| 6.5e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial32               printout SAME  arrays DIFF (6)  |dZin|/|Zin| 7.64e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial36               printout SAME  arrays DIFF (6)  |dZin|/|Zin| 3.94e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial8                printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.61e-15   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+radial8_r0.002         printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.68e-16   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+rod                    printout SAME  arrays SAME (6)  |dZin|/|Zin| 0   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+stub16                 printout SAME  arrays DIFF (6)  |dZin|/|Zin| 2.06e-15   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+stub8                  printout SAME  arrays DIFF (6)  |dZin|/|Zin| 1.14e-14   line2[head-avx2/off]: momwire 0.101.1 bs2 avx2
+head-avx2/off vs py-head-avx2/off: 14 decks, 13 differ; worst |dZin|/|Zin| 5.26e-14

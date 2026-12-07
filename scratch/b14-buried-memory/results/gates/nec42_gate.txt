@@ -1,0 +1,84 @@
+base-avx2 asym16.nec rc=0
+base-avx2 comb48.nec rc=0
+base-avx2 flat16.nec rc=0
+base-avx2 hub116.nec rc=0
+base-avx2 radial16_d6.nec rc=0
+base-avx2 radial16.nec rc=0
+base-avx2 radial16_r0.002.nec rc=0
+base-avx2 radial32.nec rc=0
+base-avx2 radial36.nec rc=0
+base-avx2 radial8.nec rc=0
+base-avx2 radial8_r0.002.nec rc=0
+base-avx2 rod.nec rc=0
+base-avx2 stub16.nec rc=0
+base-avx2 stub8.nec rc=0
+head-avx2 asym16.nec rc=0
+head-avx2 comb48.nec rc=0
+head-avx2 flat16.nec rc=0
+head-avx2 hub116.nec rc=0
+head-avx2 radial16_d6.nec rc=0
+head-avx2 radial16.nec rc=0
+head-avx2 radial16_r0.002.nec rc=0
+head-avx2 radial32.nec rc=0
+head-avx2 radial36.nec rc=0
+head-avx2 radial8.nec rc=0
+head-avx2 radial8_r0.002.nec rc=0
+head-avx2 rod.nec rc=0
+head-avx2 stub16.nec rc=0
+head-avx2 stub8.nec rc=0
+base-sse2 asym16.nec rc=0
+base-sse2 comb48.nec rc=0
+base-sse2 flat16.nec rc=0
+base-sse2 hub116.nec rc=0
+base-sse2 radial16_d6.nec rc=0
+base-sse2 radial16.nec rc=0
+base-sse2 radial16_r0.002.nec rc=0
+base-sse2 radial32.nec rc=0
+base-sse2 radial36.nec rc=0
+base-sse2 radial8.nec rc=0
+base-sse2 radial8_r0.002.nec rc=0
+base-sse2 rod.nec rc=0
+base-sse2 stub16.nec rc=0
+base-sse2 stub8.nec rc=0
+head-sse2 asym16.nec rc=0
+head-sse2 comb48.nec rc=0
+head-sse2 flat16.nec rc=0
+head-sse2 hub116.nec rc=0
+head-sse2 radial16_d6.nec rc=0
+head-sse2 radial16.nec rc=0
+head-sse2 radial16_r0.002.nec rc=0
+head-sse2 radial32.nec rc=0
+head-sse2 radial36.nec rc=0
+head-sse2 radial8.nec rc=0
+head-sse2 radial8_r0.002.nec rc=0
+head-sse2 rod.nec rc=0
+head-sse2 stub16.nec rc=0
+head-sse2 stub8.nec rc=0
+avx2 asym16.out DIFF: <                         FILL=   38.492 SEC.,  FACTOR=    0.013 SEC.|>                         FILL=   38.468 SEC.,  FACTOR=    0.013 SEC.|<  RUN TIME =    38.507|>  RUN TIME =    38.483|
+avx2 comb48.out DIFF: <                         FILL=   10.692 SEC.,  FACTOR=    0.081 SEC.|>                         FILL=   10.679 SEC.,  FACTOR=    0.080 SEC.|<  RUN TIME =    10.784|>  RUN TIME =    10.771|
+avx2 flat16.out DIFF: <                         FILL=    9.102 SEC.,  FACTOR=    0.014 SEC.|>                         FILL=    9.100 SEC.,  FACTOR=    0.014 SEC.|<  RUN TIME =     9.118|>  RUN TIME =     9.117|
+avx2 hub116.out DIFF: <                         FILL=    2.376 SEC.,  FACTOR=    0.078 SEC.|>                         FILL=    2.380 SEC.,  FACTOR=    0.078 SEC.|<  RUN TIME =     2.463|>  RUN TIME =     2.468|
+avx2 radial16_d6.out DIFF: <                         FILL=    7.066 SEC.,  FACTOR=    0.013 SEC.|>                         FILL=    7.084 SEC.,  FACTOR=    0.014 SEC.|<  RUN TIME =     7.081|>  RUN TIME =     7.100|
+avx2 radial16.out DIFF: <                         FILL=    8.008 SEC.,  FACTOR=    0.013 SEC.|>                         FILL=    8.016 SEC.,  FACTOR=    0.013 SEC.|<  RUN TIME =     8.023|>  RUN TIME =     8.031|
+avx2 radial16_r0.002.out DIFF: <                         FILL=   14.996 SEC.,  FACTOR=    0.013 SEC.|>                         FILL=   14.968 SEC.,  FACTOR=    0.013 SEC.|<  RUN TIME =    15.011|>  RUN TIME =    14.983|
+avx2 radial32.out DIFF: <                         FILL=   16.646 SEC.,  FACTOR=    0.055 SEC.|>                         FILL=   16.609 SEC.,  FACTOR=    0.054 SEC.|<  RUN TIME =    16.710|>  RUN TIME =    16.672|
+avx2 radial36.out DIFF: <                         FILL=   19.976 SEC.,  FACTOR=    0.074 SEC.|>                         FILL=   20.008 SEC.,  FACTOR=    0.074 SEC.|<  RUN TIME =    20.060|>  RUN TIME =    20.092|
+avx2 radial8.out DIFF: <                         FILL=    2.340 SEC.,  FACTOR=    0.006 SEC.|>                         FILL=    2.317 SEC.,  FACTOR=    0.006 SEC.|<  RUN TIME =     2.347|>  RUN TIME =     2.323|
+avx2 radial8_r0.002.out SAME
+avx2 rod.out DIFF: <                         FILL=    0.054 SEC.,  FACTOR=    0.000 SEC.|>                         FILL=    0.055 SEC.,  FACTOR=    0.000 SEC.|<  RUN TIME =     0.054|>  RUN TIME =     0.055|
+avx2 stub16.out DIFF: <                         FILL=    0.114 SEC.,  FACTOR=    0.004 SEC.|>                         FILL=    0.115 SEC.,  FACTOR=    0.004 SEC.|<  RUN TIME =     0.118|>  RUN TIME =     0.119|
+avx2 stub8.out DIFF: <                         FILL=    0.204 SEC.,  FACTOR=    0.002 SEC.|>                         FILL=    0.203 SEC.,  FACTOR=    0.002 SEC.|<  RUN TIME =     0.207|>  RUN TIME =     0.206|
+sse2 asym16.out DIFF: <                         FILL=   48.190 SEC.,  FACTOR=    0.013 SEC.|>                         FILL=   48.190 SEC.,  FACTOR=    0.014 SEC.|
+sse2 comb48.out DIFF: <                         FILL=   14.348 SEC.,  FACTOR=    0.101 SEC.|>                         FILL=   14.311 SEC.,  FACTOR=    0.084 SEC.|<  RUN TIME =    14.461|>  RUN TIME =    14.408|
+sse2 flat16.out DIFF: <                         FILL=   11.252 SEC.,  FACTOR=    0.018 SEC.|>                         FILL=   11.263 SEC.,  FACTOR=    0.015 SEC.|<  RUN TIME =    11.273|>  RUN TIME =    11.281|
+sse2 hub116.out DIFF: <                         FILL=    4.153 SEC.,  FACTOR=    0.080 SEC.|>                         FILL=    4.160 SEC.,  FACTOR=    0.081 SEC.|<  RUN TIME =     4.244|>  RUN TIME =     4.251|
+sse2 radial16_d6.out DIFF: <                         FILL=    8.887 SEC.,  FACTOR=    0.014 SEC.|>                         FILL=    8.899 SEC.,  FACTOR=    0.014 SEC.|<  RUN TIME =     8.903|>  RUN TIME =     8.915|
+sse2 radial16.out DIFF: <                         FILL=    9.954 SEC.,  FACTOR=    0.014 SEC.|>                         FILL=    9.963 SEC.,  FACTOR=    0.013 SEC.|<  RUN TIME =     9.970|>  RUN TIME =     9.979|
+sse2 radial16_r0.002.out DIFF: <                         FILL=   18.575 SEC.,  FACTOR=    0.013 SEC.|>                         FILL=   18.801 SEC.,  FACTOR=    0.013 SEC.|<  RUN TIME =    18.591|>  RUN TIME =    18.816|
+sse2 radial32.out DIFF: <                         FILL=   20.820 SEC.,  FACTOR=    0.057 SEC.|>                         FILL=   20.817 SEC.,  FACTOR=    0.068 SEC.|<  RUN TIME =    20.885|>  RUN TIME =    20.894|
+sse2 radial36.out DIFF: <                         FILL=   25.118 SEC.,  FACTOR=    0.076 SEC.|>                         FILL=   25.145 SEC.,  FACTOR=    0.075 SEC.|<  RUN TIME =    25.205|>  RUN TIME =    25.231|
+sse2 radial8.out DIFF: <                         FILL=    2.933 SEC.,  FACTOR=    0.006 SEC.|>                         FILL=    2.939 SEC.,  FACTOR=    0.006 SEC.|<  RUN TIME =     2.940|>  RUN TIME =     2.946|
+sse2 radial8_r0.002.out DIFF: <                         FILL=    5.474 SEC.,  FACTOR=    0.006 SEC.|>                         FILL=    5.480 SEC.,  FACTOR=    0.006 SEC.|<  RUN TIME =     5.481|>  RUN TIME =     5.487|
+sse2 rod.out DIFF: <                         FILL=    0.094 SEC.,  FACTOR=    0.000 SEC.|>                         FILL=    0.093 SEC.,  FACTOR=    0.000 SEC.|
+sse2 stub16.out DIFF: <  RUN TIME =     0.185|>  RUN TIME =     0.186|
+sse2 stub8.out DIFF: <                         FILL=    0.373 SEC.,  FACTOR=    0.002 SEC.|>                         FILL=    0.372 SEC.,  FACTOR=    0.002 SEC.|<  RUN TIME =     0.376|>  RUN TIME =     0.375|
