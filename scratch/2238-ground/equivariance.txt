@@ -1,0 +1,17 @@
+buried N=8 group C2v unknowns 291 force_dense=False
+  element (0, 0): 0.00e+00 of max|Z|, aa 0.00e+00, ab 0.00e+00, bb 0.00e+00
+  element (1, 0): 1.05e-12 of max|Z|, aa 2.43e-16, ab 1.05e-12, bb 2.15e-17, worst entry 8.98e-06 of itself
+  element (0, 1): 2.43e-16 of max|Z|, aa 2.43e-16, ab 2.15e-17, bb 2.15e-17, worst entry 2.03e-15 of itself
+  element (1, 1): 1.05e-12 of max|Z|, aa 2.43e-16, ab 1.05e-12, bb 3.04e-18, worst entry 8.98e-06 of itself
+  arms relisted: (buried radial, arm) blocks move 9.29e-08
+buried N=8 group C2v unknowns 291 force_dense=True
+  element (0, 0): 0.00e+00 of max|Z|, aa 0.00e+00, ab 0.00e+00, bb 0.00e+00
+  element (1, 0): 2.43e-16 of max|Z|, aa 2.43e-16, ab 2.15e-17, bb 2.15e-17, worst entry 2.03e-15 of itself
+  element (0, 1): 2.43e-16 of max|Z|, aa 2.43e-16, ab 2.15e-17, bb 2.15e-17, worst entry 2.03e-15 of itself
+  element (1, 1): 2.43e-16 of max|Z|, aa 2.43e-16, ab 5.05e-18, bb 3.04e-18, worst entry 2.03e-15 of itself
+  arms relisted: (buried radial, arm) blocks move 0.00e+00
+over N=8 group C2v unknowns 275 force_dense=False
+  element (0, 0): 0.00e+00 of max|Z|, aa 0.00e+00
+  element (1, 0): 1.89e-15 of max|Z|, aa 1.89e-15, worst entry 3.96e-15 of itself
+  element (0, 1): 9.70e-16 of max|Z|, aa 9.70e-16, worst entry 7.22e-15 of itself
+  element (1, 1): 1.89e-15 of max|Z|, aa 1.89e-15, worst entry 3.96e-15 of itself
