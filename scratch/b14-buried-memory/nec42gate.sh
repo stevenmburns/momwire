@@ -4,7 +4,8 @@
 # slot prints wall-clock readings, which are expected to differ).
 OUT=~/b14-gate/nec42; mkdir -p $OUT
 export OMP_NUM_THREADS=${T:-8} MOMWIRE_SOMM_CACHE=0
-for v in avx2 sse2; do for b in base head; do
+H=${HEAD:-head}
+for v in avx2 sse2; do for b in base $H; do
   mkdir -p $OUT/$b-$v
   for d in /tmp/decksb14/*.nec; do
     W=$(mktemp -d /tmp/mwrt-XXXX); cp $d $W/
@@ -13,7 +14,7 @@ for v in avx2 sse2; do for b in base head; do
   done
 done; done
 for v in avx2 sse2; do for f in $OUT/base-$v/*.out; do
-  g=$OUT/head-$v/$(basename $f)
+  g=$OUT/$H-$v/$(basename $f)
   if cmp -s $f $g; then echo "$v $(basename $f) SAME"; else echo "$v $(basename $f) DIFF: $(diff $f $g | grep "^[<>]" | head -4 | tr "\n" "|")"; fi
 done; done
 echo NEC42GATE_DONE

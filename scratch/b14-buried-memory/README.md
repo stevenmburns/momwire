@@ -110,3 +110,26 @@ applies; the census tables are now counted, not bounded.
 - `test_standalone_nec42.py`, nec42-bs2 exe: 1,025 passed, 7 skipped (named
   "not served by this build" cases).
 - `test_standalone_anchors_auto.py`, the four no-Python exes: 5 passed.
+
+## 7. Review: two calls on one cache (bf247fb9)
+
+c9d0e958 runs the insert loop before the build, so a call's phantoms sit in
+the cache for the whole build, and a concurrent call on the same cache could
+evict or sweep them. In the tree no cache is shared between concurrent calls:
+each belongs to one fill (the Python `SheetPlan`'s, fresh per fill including
+`for_another_fill`; a C++ `ni_eval::Memo`, a local or one `BlockEval`'s),
+every caller drives it serially from one thread (no `six_columns` /
+`designed_*` / `evaluate_fresh` call sits inside an OpenMP region; the
+parallelism is inside `six_columns`), and the server solves one frame per
+worker subprocess. But the binding releases the GIL and takes any cache:
+`test_two_threads_sharing_one_cache_serve_exactly` failed 5/5 on c9d0e958
+("a kept entry has no phantom to fill"). `six_columns` now holds a per-cache
+call mutex from its lookups to its fill; the test passed 8/8.
+
+Re-gated on bf247fb9 (exes rebuilt as `head2`): Python 28/28, nec5-bs2
+28/28 and nec42-bs2 28/28 identical to base; default 16,542 passed / 1,398
+skipped / 4 xfailed; memgate 52 / 1; tripwire 201 / 0; standalone 110/8,
+107/11, 1,025/7, 5/0; all exit 0. Paired wall, head/base: radial8 razor2p
+0.997, radial36 bs2 0.997 (3 reps), radial16 bs2 1.003 (7 reps; a 3-rep
+run read 1.028). Box load 2.2-2.9 from another user during these (no
+Quartus). `results/paired_lock*.jsonl`.
