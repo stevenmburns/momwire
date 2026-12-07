@@ -130,6 +130,21 @@ struct SameEdgeArc {
 int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEdgeArc> &edges, int64_t N,
                                int degree, double k, int64_t n_qp_same_edge, bool ek, cdouble *values);
 
+// One window of the same-edge routine (momwire#2256): rows [lo, hi) against
+// columns [c0, c1) of `edges[edge]`, edge-local, for the apart classes at
+// positions `at` of the plan's `apart_cls` / `apart_rep`. `same_edge_windows`
+// lists them in the order the routine used to run them, each edge's shared
+// classes' windows then its near singles'; every apart position is in
+// exactly one window, which is what lets `same_edge_class_values` run them
+// side by side. Throws FrontNotPorted on a non-uniform edge, as the routine.
+struct SameEdgeWindow {
+    size_t edge = 0;
+    int64_t lo = 0, hi = 0, c0 = 0, c1 = 0;
+    std::vector<size_t> at;
+};
+std::vector<SameEdgeWindow> same_edge_windows(const reuse::Plan &plan, const std::vector<SameEdgeArc> &edges,
+                                              int64_t N);
+
 // `_build_J_blocks(geom, k)`: (d+1, d+1, N, N) C order. `radius_per_wire`:
 // the conductor radius of each wire.
 CArray build_J_blocks(const Geometry &g, const std::vector<double> &radius_per_wire,
