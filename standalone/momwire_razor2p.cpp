@@ -1251,13 +1251,28 @@ std::string own_path() {
     const DWORD n = GetModuleFileNameA(nullptr, &buf[0], static_cast<DWORD>(buf.size()));
     buf.resize(n < buf.size() ? n : 0);
     return buf;
+#elif defined(__linux__)
+    // the path this process was started through: a hard link (the tarball's
+    // deprecated `-avx2` / `-sse2` names, momwire#2228) keeps its own name
+    std::string buf(4096, '\0');
+    const ssize_t n = readlink("/proc/self/exe", &buf[0], buf.size());
+    buf.resize(n > 0 && static_cast<std::size_t>(n) < buf.size() ? static_cast<std::size_t>(n) : 0);
+    return buf;
 #else
     return "";
 #endif
 }
+// The deprecated names' stem before `-avx2` / `-sse2`: the launcher's name
+// on Windows (`momwire-nec5-bs2-sse2.exe`), and the tarball's command name
+// on Linux (`momwire-nec5-bs2-linux-sse2`, momwire#2228).
+#if defined(__linux__)
+#define MW_EXE_OLD_NAME MW_EXE_LAUNCHER "-linux"
+#else
+#define MW_EXE_OLD_NAME MW_EXE_LAUNCHER
+#endif
 void pick_variant() {
     g_name_variant = mw_exe_name::variant_from_path(own_path());
-    g_name_note = mw_exe_name::deprecation_note(MW_EXE_LAUNCHER, g_name_variant);
+    g_name_note = mw_exe_name::deprecation_note(MW_EXE_OLD_NAME, g_name_variant);
     std::string forced = env("MOMWIRE_FORCE_VARIANT");
     if (forced.empty()) forced = g_name_variant;
     const bool has = cpu_has_avx2();
@@ -1287,6 +1302,31 @@ void run_avx2_initializers() {
     for (std::uintptr_t a = first; a < last; a += sizeof(mw_init_fn)) {
         const mw_init_fn f = *reinterpret_cast<const volatile mw_init_fn *>(a);
         if (f != nullptr) {
+            f();
+            n++;
+        }
+    }
+    if (env("MW_EXE_TIMES") == "1") std::fprintf(stderr, "cxx: avx2 initializers %d\n", n);
+}
+#elif defined(__ELF__)
+// Linux (momwire#2228): the avx2 copies' dynamic initializers, which glibc
+// does NOT run: fat_elf_avx2.py renames the avx2 copies' `.init_array`
+// `mwa_init_array`, which the default linker script leaves out of
+// `.init_array`, and the linker brackets with these two symbols. They are
+// compiled -mavx2 like the rest of their TU, so on a CPU without AVX2 they
+// must never run. Run once, after the pick and before any avx2 code, first
+// to last in link order, as glibc runs `.init_array`. Weak: a link without
+// the section resolves both to null, and nothing runs.
+using mw_init_fn = void (*)();
+extern "C" {
+extern const mw_init_fn __start_mwa_init_array[] __attribute__((weak, visibility("hidden")));
+extern const mw_init_fn __stop_mwa_init_array[] __attribute__((weak, visibility("hidden")));
+}
+void run_avx2_initializers() {
+    int n = 0;
+    for (const mw_init_fn *p = __start_mwa_init_array; p != __stop_mwa_init_array; ++p) {
+        const mw_init_fn f = *p;
+        if (f != nullptr && reinterpret_cast<std::intptr_t>(f) != -1) {
             f();
             n++;
         }

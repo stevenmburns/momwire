@@ -144,13 +144,15 @@ elseif(MW_EXE_VARIANT STREQUAL "fat")
   # the avx2 copies as one --whole-archive library whose `.ctors` sections
   # defer_ctors.cmake renames (PE grouped-section sort), and keeps the shared
   # names: its gate (fat_compare.py) holds fat == one-variant byte for byte.
-  # Windows no-Python builds only.
-  if(NOT (MSVC OR MINGW) OR NOT MW_EXE_NO_PYTHON)
-    message(FATAL_ERROR "MW_EXE_VARIANT=fat is the Windows (MSVC or MinGW-w64) no-Python build only")
+  # Linux (gcc, momwire#2228) does what MSVC does in ELF terms: the avx2
+  # copies' functions renamed `mwa$<name>` and their `.init_array` deferred,
+  # both by fat_elf_avx2.py, which says why. No-Python builds only.
+  if(NOT (MSVC OR MINGW OR (UNIX AND NOT APPLE)) OR NOT MW_EXE_NO_PYTHON)
+    message(FATAL_ERROR "MW_EXE_VARIANT=fat is the Windows (MSVC or MinGW-w64) or Linux x86-64 no-Python build only")
   endif()
   set(MW_EXE_FAT ON)
 elseif(NOT MW_EXE_VARIANT STREQUAL "avx2" AND NOT MW_EXE_VARIANT STREQUAL "sse2")
-  message(FATAL_ERROR "MW_EXE_VARIANT must be avx2, sse2 or (Windows no-Python) fat")
+  message(FATAL_ERROR "MW_EXE_VARIANT must be avx2, sse2 or (Windows, Linux x86-64 no-Python) fat")
 endif()
 set(MW_OPENBLAS_LIB "" CACHE FILEPATH "static OpenBLAS, symbols prefixed mwx_")
 # The release build (standalone/build_release_linux.sh): libgomp linked in
@@ -485,6 +487,29 @@ if(MW_EXE_FAT AND MINGW)
     target_compile_definitions(mw_core_${_mw_copy} PRIVATE NDEBUG MW_BLAS_PREFIX=${MW_BLAS_PREFIX}
                                ${MW_ROUTE_DEFS} ${_mw_renames})
   endforeach()
+elseif(MW_EXE_FAT AND NOT MSVC)
+  # Linux (momwire#2228): -mavx2 -mfma, as MinGW-w64; every namespace the
+  # serial copy renames renamed again (the sinusoidal bases' staged-rows
+  # sweep included, which the MinGW pair never compiles), then
+  # fat_elf_avx2.py (below) makes the functions outside them their own and
+  # defers the initializers.
+  foreach(_mw_copy IN ITEMS mwa mwas)
+    set(_mw_renames mw=${_mw_copy} xsf=${_mw_copy}_xsf Faddeeva=${_mw_copy}_Faddeeva
+        razor_cplx_brackets=${_mw_copy}_razor_cplx_brackets sg_cplx_phase_sweep=${_mw_copy}_sg_cplx_phase_sweep
+        somm_core=${_mw_copy}_somm_core
+        somm_below=${_mw_copy}_somm_below ni_core=${_mw_copy}_ni_core ni_eval=${_mw_copy}_ni_eval
+        somm_trans=${_mw_copy}_somm_trans ni_point=${_mw_copy}_ni_point
+        near_buried=${_mw_copy}_near_buried offedge_lanes=${_mw_copy}_offedge_lanes
+        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg mw1860=${_mw_copy}_mw1860)
+    add_library(mw_core_${_mw_copy} OBJECT ${MW_CORE_SOURCES} ${MW_ROUTE})
+    target_include_directories(mw_core_${_mw_copy} PUBLIC ${MW_SRC} ${CMAKE_CURRENT_SOURCE_DIR} ${MW_ROOT}/extern/xsf/include)
+    target_compile_options(mw_core_${_mw_copy} PRIVATE ${MW_CORE_FLAGS} -mavx2 -mfma)
+    if(_mw_copy STREQUAL "mwa")
+      target_compile_options(mw_core_${_mw_copy} PRIVATE ${MW_OMP_FLAG})
+    endif()
+    target_compile_definitions(mw_core_${_mw_copy} PRIVATE NDEBUG MW_BLAS_PREFIX=${MW_BLAS_PREFIX}
+                               ${MW_ROUTE_DEFS} ${_mw_renames})
+  endforeach()
 elseif(MW_EXE_FAT)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   find_program(MW_LLVM_OBJCOPY llvm-objcopy HINTS "$ENV{ProgramFiles}/LLVM/bin" REQUIRED)
@@ -653,6 +678,28 @@ if(MW_EXE_FAT AND MINGW)
   add_dependencies(${MW_EXE} mw_avx2_deferred)
   target_link_libraries(${MW_EXE} PRIVATE -Wl,--whole-archive "${_mw_avx2_lib}" -Wl,--no-whole-archive)
   target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_FAT=1)
+elseif(MW_EXE_FAT AND NOT MSVC)
+  # Linux (momwire#2228): the avx2 copies rewritten (fat_elf_avx2.py: their
+  # functions `mwa$<name>`, their `.init_array` deferred) into one archive,
+  # linked whole, after the sse2 objects and before OpenBLAS, which they
+  # call. The map file is what scripts/linux_fat/check_link.py reads to show
+  # which copy each start-up entry and shared symbol is.
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  set(_mw_avx2_lib "${CMAKE_CURRENT_BINARY_DIR}/libmw_avx2_fat.a")
+  add_custom_command(OUTPUT "${_mw_avx2_lib}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fat_elf_avx2.py"
+            --ld "${CMAKE_LINKER}" --objcopy "${CMAKE_OBJCOPY}" --nm "${CMAKE_NM}" --ar "${CMAKE_AR}"
+            --objdump "${CMAKE_OBJDUMP}"
+            --out "${_mw_avx2_lib}" $<TARGET_OBJECTS:mw_core_mwa> $<TARGET_OBJECTS:mw_core_mwas>
+    DEPENDS mw_core_mwa mw_core_mwas $<TARGET_OBJECTS:mw_core_mwa> $<TARGET_OBJECTS:mw_core_mwas>
+            "${CMAKE_CURRENT_SOURCE_DIR}/fat_elf_avx2.py"
+    COMMENT "fat: the avx2 copies' shared-name functions made their own, their initializers deferred"
+    COMMAND_EXPAND_LISTS VERBATIM)
+  add_custom_target(mw_avx2_fat DEPENDS "${_mw_avx2_lib}")
+  add_dependencies(${MW_EXE} mw_avx2_fat)
+  target_link_libraries(${MW_EXE} PRIVATE -Wl,--whole-archive "${_mw_avx2_lib}" -Wl,--no-whole-archive)
+  target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_FAT=1)
+  target_link_options(${MW_EXE} PRIVATE "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${MW_EXE}.map")
 elseif(MW_EXE_FAT)
   # after the sse2 objects (see MW_EXE_VARIANT=fat); the map file is what
   # scripts/windows_fat/check_link.py reads to show which copy each symbol is
