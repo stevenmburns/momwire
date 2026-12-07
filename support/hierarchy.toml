@@ -149,6 +149,7 @@ jobs = [
 "wheels.yml:build_wheels_linux_arm64" = "the one-off Linux aarch64 wheels, on dispatch only; Linux aarch64 is no support level"
 "wheels.yml:smoke_linux_arm64" = "smokes the one-off Linux aarch64 wheels, on dispatch only; Linux aarch64 is no support level"
 "wheels.yml:make_sdist" = "builds the sdist"
+"wheels.yml:wheel_count" = "checks every built wheel reaches the release jobs' download pattern (momwire#2227)"
 "wheels.yml:release" = "attaches wheels and sdist to a release"
 "wheels.yml:publish-pypi" = "publishes to PyPI"
 "nightly.yml:moved" = "decides whether main moved since the last nightly"
