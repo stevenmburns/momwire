@@ -66,9 +66,17 @@ Sizing
   count the user chose. ``OMP_NUM_THREADS=1`` (or nothing set) leaves the cap
   as it was; ``OMP_NUM_THREADS=4`` on 16 cores is 4 workers.
 * **Threads are divided.** A frame is solved with its OpenMP pool limited to
-  ``physical cores // live workers`` and its BLAS pool to the same share but never
-  below two; a lone worker is not limited at all, so a single caller keeps
-  exactly today's thread count. The floor is for the answers, not the
+  ``physical cores // busy workers`` (counting its own) and its BLAS pool to
+  the same share but never below two; a frame that finds no other worker
+  busy is not limited at all, so a single caller keeps exactly today's
+  thread count. BUSY, not live (momwire#1932): dividing by the live workers
+  held a lone caller to a crew's share until the idle rule reaped the crew's
+  workers, 15 minutes later by default. Haswell, 4 cores, an invented
+  1,500-segment deck: one client after a crew of 4 took 3.41 s on the live
+  rule and 1.30 s on the busy one; a steady crew of 4 clients, six decks
+  each, 23.7 s and 24.5 s (+3 %); the first frames of a simultaneous burst
+  of 4 or 8 are not divided until the others arrive, +6-11 % for that
+  burst. The floor is for the answers, not the
   speed: OpenBLAS's one-thread path rounds differently from its threaded
   one (measured: the 4-square fixture's near-zero columns move between
   ``OPENBLAS_NUM_THREADS=1`` and ``2``, while 2, 4 and 8 agree to the bit),
@@ -422,12 +430,12 @@ def worker_command() -> list[str]:
     return [sys.executable, "-m", "momwire.serve._worker"]
 
 
-def thread_budget(live: int, cores: int) -> int | None:
-    """Each worker's share of the (physical) cores; None (no limit) for a
-    lone worker."""
-    if live <= 1:
+def thread_budget(busy: int, cores: int) -> int | None:
+    """Each busy worker's share of the (physical) cores; None (no limit)
+    for a frame solved alone."""
+    if busy <= 1:
         return None
-    return max(1, cores // live)
+    return max(1, cores // busy)
 
 
 # -------------------------------------------------------------- worker ---
@@ -674,7 +682,8 @@ class WorkerPool:
                     for worker in self.workers:
                         if not worker.busy:
                             worker.busy = True
-                            return worker, thread_budget(len(self.workers), self.cores)
+                            busy = sum(1 for w in self.workers if w.busy)
+                            return worker, thread_budget(busy, self.cores)
                     backing_off = (
                         self.spawn_failed_at is not None
                         and time.monotonic() - self.spawn_failed_at < _SPAWN_BACKOFF

@@ -176,6 +176,7 @@ def test_a_truncated_message_is_an_error_not_an_end():
 
 
 def test_a_lone_worker_is_not_limited_and_a_crew_divides_the_cores():
+    # The count is the BUSY workers, this frame's included (momwire#1932).
     assert thread_budget(1, 8) is None
     assert thread_budget(2, 8) == 4
     assert thread_budget(3, 8) == 2
@@ -374,6 +375,31 @@ def _crew_of_two(pool):
         assert time.monotonic() < deadline
 
 
+def _threads_beside_a_busy_worker(pool, log) -> dict:
+    """A THREADS frame answered while another worker is busy, and the share
+    its trace line records. The pool divides by BUSY workers (momwire#1932),
+    so a crew is only a crew while its frames overlap."""
+    _crew_of_two(pool)
+    sleeper = threading.Thread(target=_ask_pool, args=(pool, "SLEEP 2.0"))
+    sleeper.start()
+    try:
+        deadline = time.monotonic() + _DEADLINE
+        while True:
+            with pool.cond:
+                if any(w.busy for w in pool.workers):
+                    break
+            assert time.monotonic() < deadline, "the sleeper never took a worker"
+            time.sleep(0.01)
+        crew = json.loads(_ask_pool(pool, "THREADS")[0])
+    finally:
+        sleeper.join(timeout=60)
+    shares = re.findall(
+        rf"worker pid={crew['pid']} t0=\S+ t1=\S+ threads=(\S+)", log.text()
+    )
+    crew["share"] = shares[-1]
+    return crew
+
+
 def _wide_env(width: str) -> dict[str, str]:
     """Worker env pinned to ``width`` threads, whatever the lane exported
     (the xdist lane pins one, and a limit never raises a count)."""
@@ -391,12 +417,18 @@ def test_a_lone_worker_keeps_its_threads_and_a_crew_divides_them(make_pool):
     # assumed (and macOS numpy's Accelerate is not a pool threadpoolctl
     # reports at all); OpenMP takes the environment's 8 as given.
     assert lone["openmp"] == [8] * len(lone["openmp"])
-    _crew_of_two(pool)
-    crew = json.loads(_ask_pool(pool, "THREADS")[0])
-    assert log.text().rstrip().endswith("threads=4")
+    crew = _threads_beside_a_busy_worker(pool, log)
+    assert crew["share"] == "4"
     assert crew["blas"] == [min(4, n) for n in lone["blas"]]
     assert crew["openmp"] == [4] * len(lone["openmp"])
     assert crew["openmp"], "no OpenMP runtime seen: the division went unobserved"
+    # The crew has gone home: a lone frame has the whole machine again,
+    # although both workers are still live (momwire#1932).
+    assert len(pool.live()) == 2
+    again = json.loads(_ask_pool(pool, "THREADS")[0])
+    assert log.text().rstrip().endswith("threads=None")
+    assert again["openmp"] == lone["openmp"]
+    assert again["blas"] == lone["blas"]
 
 
 @pytest.mark.integration
@@ -405,9 +437,8 @@ def test_a_share_of_one_keeps_blas_on_its_threaded_path(make_pool):
     so BLAS is never limited below two; OpenMP takes the share of one."""
     pool, log = make_pool(max_workers=2, cores=2, trace=True, env=_wide_env("8"))
     lone = json.loads(_ask_pool(pool, "THREADS")[0])
-    _crew_of_two(pool)
-    crew = json.loads(_ask_pool(pool, "THREADS")[0])
-    assert log.text().rstrip().endswith("threads=1")
+    crew = _threads_beside_a_busy_worker(pool, log)
+    assert crew["share"] == "1"
     assert crew["blas"] == [min(2, n) for n in lone["blas"]]
     assert crew["openmp"] == [1] * len(lone["openmp"])
     assert crew["openmp"], "no OpenMP runtime seen: the division went unobserved"
@@ -418,9 +449,8 @@ def test_a_share_never_raises_a_pinned_thread_count(make_pool):
     """A server started under a one-thread pin keeps one thread in a crew:
     thread count moves round-off, so raising it would move answers."""
     pool, log = make_pool(max_workers=2, cores=8, trace=True, env=_wide_env("1"))
-    _crew_of_two(pool)
-    crew = json.loads(_ask_pool(pool, "THREADS")[0])
-    assert log.text().rstrip().endswith("threads=4")
+    crew = _threads_beside_a_busy_worker(pool, log)
+    assert crew["share"] == "4"
     assert crew["blas"] or crew["openmp"], "no thread pool seen at all"
     assert all(n == 1 for n in crew["blas"])
     assert all(n == 1 for n in crew["openmp"])
