@@ -1,0 +1,244 @@
+name: sign-rehearsal
+
+# The signing-only rehearsal (momwire#2118): sign the Windows executables
+# main ALREADY BUILT with the REAL certificate, in minutes, without
+# rebuilding anything and without a tag.
+#
+# The `azure_sign=true` dispatches of eznec-dropin.yml and standalone.yml
+# prove the same certificate, but they rebuild and re-gate everything first
+# (about an hour for standalone's windows-nopython) to test a step that
+# takes a few minutes. This workflow instead downloads the last green main
+# push's self-signed bundles:
+#
+#   eznec-dropin  momwire-windows-SELFSIGNED-rehearsal            (freeze, standard)
+#   standalone    momwire-nec5-windows-x64-SELFSIGNED-rehearsal   (windows-nopython: the MSVC fat pair, its copies, win7\)
+#   standalone    momwire-nec5-windows-x64-single-SELFSIGNED-rehearsal (windows-single)
+#
+# and re-signs every program in them with Azure Artifact Signing. signtool
+# replaces the self-signed signature; the check after it accepts only a
+# signature whose chain Windows calls Valid, which a self-signed one never
+# is.
+#
+# WHAT IS THE REAL PATH HERE, and what is not:
+#   * the identity steps (.NET 8, the Artifact Signing dlib, the metadata)
+#     are copies of eznec-dropin.yml's, held equal to it, and to
+#     standalone.yml's two Windows jobs, by tests/test_sign_rehearsal_2118.py;
+#   * the signing is standalone/sign_windows.py, i.e. scripts/eznec_freeze/
+#     sign.py's `sign()`: the same signtool call, the timestamp assertion
+#     and the `signtool verify /pa` chain gate. Nothing here sets the chain
+#     waiver, so "chain verified" is a hard gate, as on a tag;
+#   * sign.py and sign_windows.py come from the DISPATCHED ref, so a branch
+#     that changes them is rehearsed by dispatching this on that branch.
+#   * NOT exercised: the build-time order (sign before copy, build.py's
+#     signed-or-fail post-condition) and a changed launcher or program
+#     list, since the bundles are main's. Those need the full azure_sign
+#     dispatch of the workflow that builds them, or the tag build itself.
+#
+# When to run it (the release skill, "The signed drop-in"): only when the
+# signing path changed (sign.py, sign_windows.py, the signing steps of
+# eznec-dropin.yml or standalone.yml, the dlib pin) or a secret is near its
+# expiry or was just rotated. Otherwise the tag build is the test: a signing
+# failure on a tag is cheap to fix (fix the secret, re-run the one job on
+# the tag) and PyPI is unaffected.
+#
+# NEVER A RELEASE: workflow_dispatch is its only trigger, the token is
+# read-only (`contents: read` cannot create or edit a release), nothing here
+# attaches or publishes, and every zip it uploads is named -SIGNTEST and
+# kept seven days. tests/test_sign_rehearsal_2118.py holds all of that.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dropin_run:
+        description: "eznec-dropin run id to sign (empty: the newest green main push whose bundle is still stored)"
+        required: false
+        default: ""
+      standalone_run:
+        description: "standalone run id to sign (empty: the newest green main push whose two bundles are still stored)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read  # to list main's runs and download their artifacts
+
+concurrency:
+  group: sign-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: sign main's Windows executables with the real certificate (no release)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Always the real certificate: this workflow has no rehearsal mode.
+      # The identity steps below key off this value as they do in
+      # eznec-dropin.yml.
+      MOMWIRE_SIGN_MODE: azure
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # The newest successful MAIN PUSH run of each workflow whose bundles
+      # are still stored (self-signed bundles are kept 7 days), unless a run
+      # id was given. A given run is used as-is; its event, branch and
+      # commit are printed either way.
+      - name: Find and download main's self-signed bundles
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DROPIN_RUN: ${{ inputs.dropin_run }}
+          STANDALONE_RUN: ${{ inputs.standalone_run }}
+        run: |
+          set -euo pipefail
+          find_run() {  # workflow, given id, artifact names...
+            local wf=$1 given=$2; shift 2
+            local ids
+            if [ -n "$given" ]; then ids=$given
+            else ids=$(gh run list --workflow "$wf" --branch main --event push --status success --limit 30 --json databaseId --jq '.[].databaseId')
+            fi
+            for id in $ids; do
+              local live ok=1
+              live=$(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')
+              for a in "$@"; do grep -Fxq "$a" <<<"$live" || ok=0; done
+              if [ $ok = 1 ]; then echo "$id"; return 0; fi
+            done
+            echo "::error::no $wf run ${given:-among the last 30 green main pushes} still stores: $*" >&2
+            echo "::error::self-signed bundles are kept 7 days; pass a run id, or run the workflow on main first" >&2
+            return 1
+          }
+          dropin=$(find_run eznec-dropin.yml "$DROPIN_RUN" momwire-windows-SELFSIGNED-rehearsal)
+          standalone=$(find_run standalone.yml "$STANDALONE_RUN" \
+            momwire-nec5-windows-x64-SELFSIGNED-rehearsal momwire-nec5-windows-x64-single-SELFSIGNED-rehearsal)
+          for id in "$dropin" "$standalone"; do
+            gh run view "$id" --json workflowName,event,headBranch,headSha,conclusion,url \
+              --jq '"source: \(.workflowName) run \(.url) (\(.event) on \(.headBranch) at \(.headSha), \(.conclusion))"'
+          done
+          echo "sign.py from: ${GITHUB_REF} at ${GITHUB_SHA}"
+          gh run download "$dropin" -n momwire-windows-SELFSIGNED-rehearsal -D in
+          gh run download "$standalone" -n momwire-nec5-windows-x64-SELFSIGNED-rehearsal -D in
+          gh run download "$standalone" -n momwire-nec5-windows-x64-single-SELFSIGNED-rehearsal -D in
+          ls -l in
+      # bundle stem -> the folder each zip holds. The programs are every
+      # .exe in the tree except the drop-in's _internal\ (the freeze signs
+      # the launchers and the engine, never the Python payload beside them).
+      - name: Unpack, and list the programs to sign
+        shell: pwsh
+        run: |
+          $bundles = [ordered]@{
+            'momwire-windows'                 = 'momwire'
+            'momwire-nec5-windows-x64'        = 'momwire-nec5-windows-x64'
+            'momwire-nec5-windows-x64-single' = 'momwire-nec5-windows-x64-single'
+          }
+          foreach ($stem in $bundles.Keys) {
+            $dest = "work\$stem"
+            Expand-Archive "in\$stem-SELFSIGNED-rehearsal.zip" $dest
+            $tree = Join-Path $dest $bundles[$stem]
+            if (-not (Test-Path $tree)) { throw "$stem-SELFSIGNED-rehearsal.zip holds no $($bundles[$stem])\ folder" }
+            $tree = (Resolve-Path $tree).Path
+            $exes = @(Get-ChildItem -Recurse $tree -Filter *.exe | Where-Object { $_.FullName -notmatch '\\_internal\\' })
+            if ($exes.Count -eq 0) { throw "no programs in $tree" }
+            "$stem : $($exes.Count) programs"
+            foreach ($e in $exes) { "  $($e.FullName.Substring($tree.Length + 1)): $((Get-AuthenticodeSignature $e.FullName).SignerCertificate.Subject)" }
+            $exes.FullName | Out-File "work\$stem.list" -Encoding utf8
+          }
+      # The identity: eznec-dropin.yml's azure-mode steps, verbatim apart
+      # from their comments (tests/test_sign_rehearsal_2118.py). That file
+      # says why each is the way it is.
+      - name: .NET 8 runtime (the runner's, else Microsoft's current host)
+        if: env.MOMWIRE_SIGN_MODE == 'azure'
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $have = @(& dotnet --list-runtimes 2>$null) -match '^Microsoft\.NETCore\.App 8\.'
+          if ($have) { $have; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'dotnet'
+          $script = Join-Path $env:RUNNER_TEMP 'dotnet-install.ps1'
+          Invoke-WebRequest -Uri https://builds.dotnet.microsoft.com/dotnet/scripts/v1/dotnet-install.ps1 -OutFile $script
+          & $script -Channel 8.0 -Runtime dotnet -InstallDir $dir -AzureFeed https://builds.dotnet.microsoft.com/dotnet
+          if (-not (Test-Path (Join-Path $dir 'dotnet.exe'))) { throw ".NET 8 runtime did not install to $dir" }
+          $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "DOTNET_ROOT=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install the Artifact Signing dlib (azure mode)
+        if: env.MOMWIRE_SIGN_MODE == 'azure'
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri https://dist.nuget.org/win-x86-commandline/latest/nuget.exe -OutFile nuget.exe
+          & ./nuget.exe install Microsoft.ArtifactSigning.Client -Version 1.0.128 -x -OutputDirectory packages
+          $dlib = Get-ChildItem packages -Recurse -Filter Azure.CodeSigning.Dlib.dll |
+                  Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -First 1
+          if (-not $dlib) { throw "x64 Azure.CodeSigning.Dlib.dll not found in Microsoft.ArtifactSigning.Client" }
+          "MOMWIRE_SIGN_DLIB=$($dlib.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Write the Artifact Signing metadata (azure mode)
+        if: env.MOMWIRE_SIGN_MODE == 'azure'
+        shell: pwsh
+        run: |
+          $meta = [ordered]@{
+            Endpoint               = "https://wus2.codesigning.azure.net"
+            CodeSigningAccountName = "momwire"
+            CertificateProfileName = "momwire-public-trust"
+            ExcludeCredentials     = @(
+              "ManagedIdentityCredential", "WorkloadIdentityCredential",
+              "SharedTokenCacheCredential", "VisualStudioCredential",
+              "VisualStudioCodeCredential", "AzureCliCredential",
+              "AzurePowerShellCredential", "AzureDeveloperCliCredential",
+              "InteractiveBrowserCredential")
+          }
+          $meta | ConvertTo-Json | Out-File metadata.json -Encoding utf8
+          "MOMWIRE_SIGN_METADATA=$((Resolve-Path metadata.json).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MOMWIRE_SIGN_TIMESTAMP_URL=http://timestamp.acs.microsoft.com" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      # One sign_windows.py call per bundle, so each log section carries its
+      # own "timestamped: all N" and "chain verified" from sign.py.
+      - name: sign every program with the real certificate
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          foreach ($list in Get-ChildItem work\*.list) {
+            "=== $($list.BaseName)"
+            $exes = @(Get-Content $list.FullName)
+            python standalone/sign_windows.py @exes
+            if ($LASTEXITCODE) { throw "signing $($list.BaseName) failed" }
+          }
+      # Windows' own verdict on every program: a signature whose chain is
+      # Valid (the self-signed one it replaced never is), timestamped. The
+      # line the release skill reads after a tag, per bundle.
+      - name: signatures, as Windows reads them
+        shell: pwsh
+        run: |
+          foreach ($list in Get-ChildItem work\*.list) {
+            $exes = @(Get-Content $list.FullName)
+            foreach ($e in $exes) {
+              $s = Get-AuthenticodeSignature $e
+              "$($e): $($s.Status) $($s.SignerCertificate.Subject)"
+              if ($s.Status -ne 'Valid') { throw "$($e): $($s.Status)" }
+              if ($s.SignerCertificate.Subject -match 'rehearsal') { throw "$($e) still carries the rehearsal certificate" }
+            }
+            "$($list.BaseName): signature present on all $($exes.Count) executables"
+          }
+      # -SIGNTEST on every zip, as an azure_sign dispatch names its bundles:
+      # the repo is public, and an unzipped rehearsal must never pass for a
+      # release download.
+      - name: zip the SIGNTEST bundles
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($list in Get-ChildItem work\*.list) {
+            $stem = $list.BaseName
+            Compress-Archive -Path (Get-ChildItem "work\$stem").FullName -DestinationPath "out\$stem-SIGNTEST.zip"
+            "out\$stem-SIGNTEST.zip: $((Get-Item "out\$stem-SIGNTEST.zip").Length) bytes"
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-executables-SIGNTEST
+          path: out/*-SIGNTEST.zip
+          if-no-files-found: error
+          retention-days: 7

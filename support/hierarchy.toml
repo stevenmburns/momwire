@@ -153,6 +153,7 @@ jobs = [
 "wheels.yml:publish-pypi" = "publishes to PyPI"
 "nightly.yml:moved" = "decides whether main moved since the last nightly"
 "nightly.yml:test-nightly" = "the full-sweep nightly; its place in the hierarchy is a later rollout step"
+"sign-rehearsal.yml:sign" = "re-signs main's Windows bundles with the real certificate, on dispatch only; a signing rehearsal, never a release (momwire#2118)"
 "simnec-driver.yml:pypi" = "the SimNEC driver from PyPI on three platforms; a host integration, not one level"
 "simnec-driver.yml:checkout" = "the SimNEC driver from this checkout on macOS; a host integration"
 "site.yml:build" = "the documentation site"
