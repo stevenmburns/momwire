@@ -146,3 +146,15 @@ def test_segments_of_different_lengths_never_share_a_class():
     assert twin > 0
     assert apart >= 2 * twin, (twin, apart)
     assert max(d_twin, d_apart) < 1e-11, (d_twin, d_apart)
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The plan's mechanics on decks too cheap to repay it: THE COST RULE
+    (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.sin_pair_reuse_set_cost_rule(False)
+    yield
+    hooks.sin_pair_reuse_set_cost_rule(True)

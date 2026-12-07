@@ -590,6 +590,43 @@ def test_a_deck_short_of_the_cap_declines_as_pythons(
     assert stats["built"] == stats["declined"] == 1
 
 
+def lpda_deck(n, segs, tau):
+    """An invented log-periodic dipole array, no junction: every element
+    its own length, so its pairs repeat about 2x."""
+    lines, x, half = ["CM invented log-periodic array", "CE"], 0.0, 0.75
+    for i in range(n):
+        lines.append(
+            f"GW {i + 1} {segs} {x:.6f} {-half:.6f} 0 {x:.6f} {half:.6f} 0 .003"
+        )
+        x += 0.24 * half
+        half *= tau
+    lines += ["GE 0", "FR 0 1 0 0 150 0", f"EX 0 {n} {segs // 2 + 1} 0 1 0", "XQ", "EN"]
+    return "\n".join(lines) + "\n"
+
+
+@pytest.mark.parametrize(
+    "shape, words",
+    [
+        ((30, 31, 0.93), "the plan would cost more than it saves (est. "),
+        ((45, 11, 0.95), "the plan would cost more than it saves (sampled: at least "),
+    ],
+)
+def test_a_deck_the_cost_rule_declines_declines_as_pythons(
+    shape, words, tools, monkeypatch, py_outcome
+):
+    """THE COST RULE (momwire#2047, #2061) is the plan's C++, so the C++
+    fill declines what Python declines, in the same words, after its census
+    or from its sample alone; the fill is the fill without the reuse."""
+    acc.sin_pair_reuse_set_cost_rule(True)
+    stats, outcome, fill_on, fill_off = _runs(
+        tools, lpda_deck(*shape), monkeypatch, py_outcome
+    )
+    assert stats["last"].startswith(words), stats["last"]
+    assert {o[0] for o in outcome} == {stats["last"]}
+    assert fill_on == fill_off
+    assert stats["built"] == stats["declined"] == 1
+
+
 def test_the_reuse_is_requested_per_run(tools, monkeypatch, py_outcome):
     """Off is off: the hook without the feature leaves no outcome and builds
     nothing, after a run that served it."""
@@ -605,3 +642,15 @@ def test_the_reuse_is_requested_per_run(tools, monkeypatch, py_outcome):
     ok, _ = acc.sinusoidal_nec4_printout(data, blas, version, variant, marker, [])
     st = acc.sin_pair_reuse_stats()
     assert ok and st["last"] == "" and st["built"] == st["found"] == 0
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The plan's mechanics on decks too cheap to repay it: THE COST RULE
+    (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.sin_pair_reuse_set_cost_rule(False)
+    yield
+    hooks.sin_pair_reuse_set_cost_rule(True)

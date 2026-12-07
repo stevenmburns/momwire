@@ -168,3 +168,15 @@ def test_the_cxx_route_takes_the_rows_and_agrees_to_the_bit(ground, monkeypatch)
     assert c2["reuse_windows"] > c1["reuse_windows"]
     np.testing.assert_array_equal(on, checked)
     np.testing.assert_array_equal(on, py)
+
+
+@pytest.fixture(autouse=True)
+def _no_cost_rule():
+    """The plan's mechanics on decks too cheap to repay it: THE COST RULE
+    (momwire#2047) declines them otherwise. Its own gates are
+    tests/test_reuse_cost_rule_2047.py."""
+    from momwire._accel import acc as hooks
+
+    hooks.razor_reuse_set_cost_rule(False)
+    yield
+    hooks.razor_reuse_set_cost_rule(True)

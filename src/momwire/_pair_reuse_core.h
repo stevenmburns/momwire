@@ -751,6 +751,84 @@ Outcome census(FamilyPlan &f, const Policy &pol, int64_t room, int64_t &peak, Ke
     return census<W, Tab>(f, pol, room, peak, key, none);
 }
 
+// THE SAMPLE (momwire#2061): a family's classes bounded from below by a
+// fixed draw of its pairs, keyed by the census's own `key`, before the census
+// runs, so an adapter's cost rule can decline a plan without paying for one.
+//
+// Draw i is flat pair mix64(SAMPLE_SEED + i) mod pairs (with replacement),
+// the same on every route and thread count. A pair the key leaves its own
+// (Key::Own, OwnApart) or calls near (Key::Near) is `own`: evaluated
+// directly whatever the plan. Of the `shared` draws, `collisions` counts the
+// pairs of draws with equal keys, whose expectation is C(shared, 2) times
+// q = sum over classes of (m_c / P_f)^2, P_f the family's shared pairs. By
+// Cauchy-Schwarz the classes are at least 1 / q, with equality when they are
+// all one size, so `floor` (q taken SAMPLE_SIGMAS deviations high, Poisson)
+// is a lower bound twice over: a deck of unequal classes reads as compressing
+// better than it does, and the rule then runs the census rather than decline.
+// Measured (momwire#2061, the far classes over the far pairs, true / 1 / q):
+// the 1,353-segment log-periodic Yagi 0.496 / 0.438, an invented 30-element
+// LPDA 0.495 / 0.353, the 4,392-segment whip 0.049 / 0.0008.
+constexpr int64_t SAMPLE_DRAWS = 40000;
+constexpr uint64_t SAMPLE_SEED = 0x2061;
+constexpr double SAMPLE_SIGMAS = 2.0;
+struct Sample {
+    int64_t draws = 0, own = 0, shared = 0, collisions = 0;
+    // The family's pairs, its own pairs and the least classes its shared
+    // pairs can hold, by the draw (`floor_of`).
+    double pairs = 0.0, own_pairs = 0.0, shared_floor = 0.0;
+};
+inline Sample floor_of(Sample s, int64_t pairs) {
+    s.pairs = static_cast<double>(pairs);
+    if (s.draws <= 0) return s;
+    s.own_pairs = s.pairs * static_cast<double>(s.own) / static_cast<double>(s.draws);
+    const double shared_pairs = s.pairs - s.own_pairs;
+    // Fewer than two shared draws say nothing of the classes: none.
+    if (s.shared < 2) return s;
+    const double d = static_cast<double>(s.collisions);
+    const double draw_pairs = 0.5 * static_cast<double>(s.shared) * static_cast<double>(s.shared - 1);
+    const double q_hi = (d + SAMPLE_SIGMAS * std::sqrt(d) + 1.0) / draw_pairs;
+    s.shared_floor = std::min(shared_pairs, 1.0 / q_hi);
+    return s;
+}
+
+template <int W, class KeyFn>
+Sample sample(const FamilySpec &spec, int64_t draws, KeyFn key) {
+    const int64_t per_block = spec.rows * spec.cols, total = spec.n_blocks * per_block;
+    Sample s;
+    if (total <= 0 || draws <= 0) return floor_of(s, total);
+    std::vector<uint64_t> words(static_cast<size_t>(draws) * W);
+    std::vector<uint8_t> kind(static_cast<size_t>(draws));
+#pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < draws; i++) {
+        const int64_t f = static_cast<int64_t>(detail::mix64(SAMPLE_SEED + static_cast<uint64_t>(i)) %
+                                               static_cast<uint64_t>(total));
+        const int b = static_cast<int>(f / per_block);
+        const int64_t r = f % per_block;
+        uint8_t code = 0;
+        const Key k = key(b, r / spec.cols, r % spec.cols, &words[static_cast<size_t>(i) * W], code);
+        kind[static_cast<size_t>(i)] = (k == Key::Own || k == Key::OwnApart || k == Key::Near) ? 1 : 0;
+    }
+    std::vector<int64_t> at;
+    for (int64_t i = 0; i < draws; i++)
+        if (kind[static_cast<size_t>(i)]) s.own++;
+        else at.push_back(i);
+    s.draws = draws;
+    s.shared = static_cast<int64_t>(at.size());
+    auto w = [&](int64_t i) { return &words[static_cast<size_t>(i) * W]; };
+    std::sort(at.begin(), at.end(), [&](int64_t a, int64_t b) {
+        return std::lexicographical_compare(w(a), w(a) + W, w(b), w(b) + W) ||
+               (std::equal(w(a), w(a) + W, w(b)) && a < b);
+    });
+    for (size_t i = 0; i < at.size();) {
+        size_t j = i + 1;
+        while (j < at.size() && std::equal(w(at[i]), w(at[i]) + W, w(at[j]))) j++;
+        const int64_t run = static_cast<int64_t>(j - i);
+        s.collisions += run * (run - 1) / 2;
+        i = j;
+    }
+    return floor_of(s, total);
+}
+
 // THE GATHER's decode: rows `rows` (observer indices) of block `block`
 // against every source, `visit(i, s, c, rel)` for row i (of n), source s, its
 // class c and rel = its code XOR its representative's (0: the class value as

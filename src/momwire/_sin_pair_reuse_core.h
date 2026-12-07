@@ -99,6 +99,48 @@ constexpr int64_t NEAR_KEPT_BYTES = sizeof(int64_t) + VALUE_BYTES + 2 * sizeof(i
 // The core's cache tag.
 const char *const BASIS = "sinusoidal";
 
+// THE COST RULE (momwire#2047, #2061; bs2's of momwire#2249 in shape). A
+// served plan swaps the fill's kernel call per pair for one canonical call
+// per class, a direct call per near-block rectangle and a gather per pair; it
+// repays only where the calls it saves outweigh those. In units of one pair
+// of the fill without the plan (its fused kernel and reduction, momwire#2069),
+// per frequency, for a direct plan of P pairs, C far classes, R pairs in its
+// near blocks' rectangles and B near blocks,
+//
+//     served   = COST_CLASS C + COST_NEAR_PAIR R + COST_NEAR_BLOCK B + COST_GATHER P
+//     declined = P,
+//
+// and a plan whose served estimate is not below its declined one declines
+// (`repay_reason`). Measured on the Python route, Rocketlake, 8 threads,
+// warm fills (scratch/b13-reuse-declines): the fill without the plan 11.9
+// to 15.4 ns a pair (the whip's reduced kernel, the 1,353-segment log-
+// periodic Yagi's extended one); a class 24 to 30 ns (1.7 to 2.5 pairs); the
+// fused gather and reduction 2.1 to 3.0 ns a pair (0.15 to 0.25); a near
+// block 40 us of call (2,900 pairs) and 5.5 ns a rectangle pair (0.4). The
+// C++ fill evaluates a class in about two thirds of that (and its near
+// blocks with no Python per call), so the executables could repay a few
+// more decks than the rule serves; the rule is one rule for both routes, so
+// that they serve and decline alike, and both fill without the plan by the
+// same fused kernel (`_sinusoidal_fill_core.cpp`).
+//
+// Before the census, THE SAMPLE (`pair_reuse::sample`) bounds C from below,
+// and R from below by the near pairs: a plan whose served cost at those
+// bounds is already not below P declines unpaid. FREE SPACE only: over a
+// ground the plan also serves the image or reflected block, whose savings the
+// rule does not count. `pair_reuse="verify"` never declines by cost.
+constexpr double COST_CLASS = 2.0;
+constexpr double COST_NEAR_PAIR = 0.4;
+constexpr double COST_NEAR_BLOCK = 2900.0;
+constexpr double COST_GATHER = 0.2;
+// The rule's verdict on a census's counts, or "": the words a decline gives.
+std::string repay_reason(double pairs, double far_classes, double near_rect, double near_blocks);
+std::string sampled_reason(const mw::pair_reuse::Sample &s);
+// TEST HOOK: false serves every plan the rule would decline (and draws no
+// sample), for the tests of the plan's mechanics on decks too small to repay
+// it; true restores. Plans are keyed on it.
+void set_cost_rule(bool on);
+bool cost_rule();
+
 // TEST HOOKS, bound for Python's tests only; nothing in the executables sets
 // them. The C++ fill's kept-plan allowance in bytes, per plan (<= 0 restores
 // the derived one, `allowance_of`; read back as -1), the
@@ -193,6 +235,9 @@ struct CensusInputs {
     int64_t allowance = -1;  // the kept plan's bytes, < 0: `allowance_of`'s derived one
     int workers = 1;
     int64_t band_bytes_per_pair = -1;  // < 0: BAND_BYTES_PER_PAIR (ground: GROUND_...)
+    // THE COST RULE judges this direct plan (the caller's: a free-space fill,
+    // not `verify`); a ground plan is never judged.
+    bool cost_rule = false;
 };
 
 // The allowance a plan of these inputs is held to (`CensusInputs::allowance`

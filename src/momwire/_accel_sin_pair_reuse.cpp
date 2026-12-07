@@ -243,7 +243,7 @@ static py::object wire_map(const PlanRef &r, py::array_t<int32_t, py::array::c_s
 static py::tuple sin_pair_reuse_plan(F64 obs_c, F64 obs_t, F64 src_c, F64 src_t, F64 seg_h, F64 a_obs,
                                      I64 src_type, I64 obs_type, int64_t rows, py::object src_rev,
                                      py::object allowance, int workers, py::object ground_z, py::object obs_rev,
-                                     int64_t band_bytes, bool shared, int keep) {
+                                     int64_t band_bytes, bool shared, int keep, bool cost_rule) {
     const py::ssize_t M = obs_c.shape(0), N = src_c.shape(0);
     if (obs_c.ndim() != 2 || obs_c.shape(1) != 3 || obs_t.ndim() != 2 || obs_t.shape(0) != M ||
         src_c.ndim() != 2 || src_c.shape(1) != 3 || src_t.ndim() != 2 || src_t.shape(0) != N ||
@@ -275,6 +275,7 @@ static py::tuple sin_pair_reuse_plan(F64 obs_c, F64 obs_t, F64 src_c, F64 src_t,
     in.allowance = allowance.is_none() ? -1 : allowance.cast<int64_t>();
     in.workers = workers > 0 ? workers : pr::workers();
     in.band_bytes_per_pair = band_bytes;
+    in.cost_rule = cost_rule;
     const bool ground = !ground_z.is_none();
     if (ground) in.ground_z = ground_z.cast<double>();
     Ptr p;
@@ -528,12 +529,14 @@ void register_sin_pair_reuse(py::module_ &m) {
           py::arg("obs_type"), py::arg("rows"), py::arg("src_rev") = py::none(), py::arg("allowance") = py::none(),
           py::arg("workers") = 0, py::arg("ground_z") = py::none(), py::arg("obs_rev") = py::none(),
           py::arg("band_bytes") = -1, py::arg("shared") = false, py::arg("keep") = 1,
+          py::arg("cost_rule") = false,
           "momwire#1911 / #2063 / #2123: the sinusoidal census and plan (with ground_z, the reflected "
           "term's): (SinReusePlan or None where it declines, whether a census ran, the decline's reason or "
           "''). `allowance` is the kept plan's bytes (None: 4 B per pair, `sin_pair_reuse_kept_bytes` per "
           "class the 4/3x cap allows and per near pair). `shared` reads and keeps the process's cache (`keep`: its newest entries kept whatever "
           "their size, 2 for a fill's second block); workers > 0 sets the census's worker count, "
-          "band_bytes >= 0 its band bytes per pair.");
+          "band_bytes >= 0 its band bytes per pair; `cost_rule` judges a direct plan by THE COST RULE "
+          "(momwire#2047, #2061: its sample before the census, its counts after).");
     m.def("sin_pair_reuse_types", &sin_pair_reuse::sin_pair_reuse_types, py::arg("seg_h"), py::arg("a_obs"),
           py::arg("src_a") = py::none(), py::arg("ind1") = py::none(), py::arg("ind2") = py::none(),
           py::arg("seg_t") = py::none(),
@@ -571,6 +574,12 @@ void register_sin_pair_reuse(py::module_ &m) {
         py::make_tuple(pr::KEPT_BYTES_PER_CLASS, pr::GROUND_KEPT_BYTES_PER_CLASS, pr::NEAR_KEPT_BYTES);
     m.attr("sin_pair_reuse_cxx") = true;
     m.attr("sin_pair_reuse_2063") = true;
+    m.attr("sin_pair_reuse_cost_rule_2047") = true;
+    m.attr("sin_pair_reuse_costs") =
+        py::make_tuple(pr::COST_CLASS, pr::COST_NEAR_PAIR, pr::COST_NEAR_BLOCK, pr::COST_GATHER);
+    m.def("sin_pair_reuse_set_cost_rule", &pr::set_cost_rule, py::arg("on"),
+          "TEST HOOK (momwire#2047): False serves every plan THE COST RULE would decline and draws no "
+          "sample; True restores. Plans are keyed on it.");
     m.attr("pair_reuse_reduce_1916") = true;
     m.attr("pair_reuse_reduce_1969") = true;
 }

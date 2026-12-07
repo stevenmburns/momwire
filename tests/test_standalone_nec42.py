@@ -408,12 +408,16 @@ _REUSE_ENV = "MOMWIRE_X_PAIR_REUSE"
 
 def _reuse_curtain(ground: str) -> str:
     """Ten parallel wires of 41 segments with no junction (410 segments,
-    past both small-deck thresholds): every band of rows repeats."""
+    past both small-deck thresholds): every band of rows repeats. In free space
+    the wires stand upright: tilted, their pairs repeat too little to repay
+    the plan there, and THE COST RULE (momwire#2047) declines it; over a
+    ground, where the rule does not judge, they tilt as before."""
     lam = 299.792458 / 28.0
     lines = ["CM pair reuse curtain", "CE"]
     for i in range(10):
         x = 0.1 * lam * i
-        a, b = (x, 0.0, 1.0), (x + 0.3 * (i % 3), 0.0, 1.0 + 0.5 * lam)
+        tilt = 0.0 if ground == "free" else 0.3 * (i % 3)
+        a, b = (x, 0.0, 1.0), (x + tilt, 0.0, 1.0 + 0.5 * lam)
         if i in (1, 4, 7):
             a, b = b, a
         lines.append(
