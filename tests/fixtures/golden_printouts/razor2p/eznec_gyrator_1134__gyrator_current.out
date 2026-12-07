@@ -95,8 +95,8 @@ ALLOCATE CM:            144
 
    TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
    NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
-   2    12 1  0.0000E+00  1.4142E+00  0.0000E+00  0.0000E+00         INF         INF  0.0000E+00  0.0000E+00  0.0000E+00
    1     5 1  1.0750E+02  3.6883E+01  1.4142E+00  0.0000E+00  7.6012E+01  2.6080E+01  1.1770E-02 -4.0385E-03  7.6012E+01
+   2    12 1  0.0000E+00  1.4142E+00  0.0000E+00  0.0000E+00         INF         INF  0.0000E+00  0.0000E+00  0.0000E+00
 
 
 

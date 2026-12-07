@@ -316,9 +316,11 @@ def test_non_complex128_products_are_numpys_own(x, y):
 
 # The run path's complex elementwise products, by function, with how many
 # `cmul` calls each spells (`_port_state`'s `z_series * i_port` is written
-# once in each branch, so #1497's eight products are nine calls). A `*` in these functions is a complex product by
-# construction (every operand is a port quantity), so none may remain.
-CMUL_SITES = {"dropin/nec5/_serve.py": {"_port_state": 7, "_multi_drive_state": 2}}
+# once in each branch, so #1497's eight products are nine calls; the split site
+# of momwire#2095 writes `_multi_drive_state`'s gap-voltage product once more).
+# A `*` in these functions is a complex product by construction (every operand
+# is a port quantity), so none may remain.
+CMUL_SITES = {"dropin/nec5/_serve.py": {"_port_state": 7, "_multi_drive_state": 3}}
 
 
 def _functions(tree):
