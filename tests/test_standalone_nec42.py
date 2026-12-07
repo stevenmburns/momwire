@@ -626,9 +626,15 @@ def test_kcl_nullspace_answers_as_the_launcher(state, tmp_path):
     )
     if BASIS != "bs2" and state == "1":
         assert r.returncode == 2, r
+        # MW_EXE_TIMES's own `cxx:` lines are not the refusal: a fat program
+        # names its pick before anything else runs (momwire#2228)
+        err = b"".join(
+            line
+            for line in r.stderr.splitlines(keepends=True)
+            if not line.startswith(b"cxx: ")
+        )
         assert (
-            r.stderr
-            == (_features.EXE_REFUSAL.format(name="kcl_nullspace") + "\n").encode()
+            err == (_features.EXE_REFUSAL.format(name="kcl_nullspace") + "\n").encode()
         )
         return
     assert r.returncode == 0 and r.stdout == b"", r
