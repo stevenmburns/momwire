@@ -577,6 +577,9 @@ void register_sin_pair_reuse(py::module_ &m) {
     m.attr("sin_pair_reuse_cost_rule_2047") = true;
     m.attr("sin_pair_reuse_costs") =
         py::make_tuple(pr::COST_CLASS, pr::COST_NEAR_PAIR, pr::COST_NEAR_BLOCK, pr::COST_GATHER);
+    m.def("sin_pair_reuse_workers", &pr::workers,
+          "momwire#2047: the reuse's worker count, the C++ fill's: the OpenMP team the calling thread's "
+          "next region starts with (the configure hook's count when set).");
     m.def("sin_pair_reuse_set_cost_rule", &pr::set_cost_rule, py::arg("on"),
           "TEST HOOK (momwire#2047): False serves every plan THE COST RULE would decline and draws no "
           "sample; True restores. Plans are keyed on it.");
