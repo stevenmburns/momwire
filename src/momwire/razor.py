@@ -5351,6 +5351,8 @@ class RazorSolver(
                 cross = _exact_kernel.point_cross_rows(
                     g.x0, g.sgn, g.h, g.a, g.lab, k, 2, max_cached=4 * g.n + 1024
                 )
+                # the windows below take the observers in order (momwire#2291)
+                cross.observe(g.obs_x, g.obs_a, g.obs_lab)
 
                 def exact_rows(x, o0, o1, _c=cross, _g=g):
                     return _c.rows(x, _g.obs_a[o0:o1], _g.obs_lab[o0:o1])

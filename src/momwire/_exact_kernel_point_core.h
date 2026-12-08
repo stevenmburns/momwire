@@ -55,6 +55,9 @@ class PointCrossRows {
     PointCrossRows(PointCrossRows &&) noexcept;
     int64_t n() const;
     int64_t evaluated() const;
+    // The observers the `rows` calls will take, in order, [0, m); before the
+    // first call (momwire#2291: the line's key plan).
+    void observe(const double *x_obs, const double *a_obs, const int64_t *lab_obs, int64_t m);
     // (nq, m, n) C order into out, every entry written.
     void rows(const double *x_obs, const double *a_obs, const int64_t *lab_obs, int64_t m,
               cd *out);
@@ -63,6 +66,20 @@ class PointCrossRows {
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
+
+// TEST HOOKS (momwire#2291): the line key plans of this TU's
+// `PointCrossRows` (`PointCrossPlan` in `_exact_kernel_cross_inline.h`), per
+// process: plans built, found in the cache and declined, and the windows
+// served by a plan or by the per-window route; `reset` zeroes them after
+// reading. `set_point_cross_plan(false)` sends every window down the
+// per-window route, `set_point_cross_plan_keys(n)` bounds a plan at n keys
+// (negative: the default); each returns the previous setting.
+struct PointCrossPlanRoutes {
+    int64_t built = 0, found = 0, declined = 0, plan_windows = 0, legacy_windows = 0;
+};
+PointCrossPlanRoutes point_cross_plan_routes(bool reset);
+bool set_point_cross_plan(bool on);
+int64_t set_point_cross_plan_keys(int64_t keys);
 
 // `exact_kernel_point_assemble` on a column-major Z (leading dimension ld):
 // dM0 / dM1 are the window's (r, n) C-order moment differences.

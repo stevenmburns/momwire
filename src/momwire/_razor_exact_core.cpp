@@ -331,6 +331,8 @@ void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_
                                                    g.cross_a.data(), g.cross_lab.data(), n, f.k,
                                                    2, 4 * n + 1024, 1e-11 * hmax, 1e-11 * amax,
                                                    rules, 0));
+            // the windows below take the observers in order: the line's key plan
+            cross->observe(g.obs_x.data(), g.cross_a.data(), g.cross_lab.data(), n);
         } else if (f.exact_kernel_series && mw::ek::series_serves(f.k, g.h.data(), n, g.a)) {
             series.reset(new mw::ek::PointSeries(g.x0.data(), g.sgn.data(), g.h.data(), n, g.a, 2,
                                                  4 * n + 1024, 1e-11 * hmax, rules, 0));

@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <list>
+#include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <tuple>
 #include <vector>
@@ -83,6 +86,25 @@ void PointCrossRows::rows(const double *x_obs, const double *a_obs, const int64_
                           int64_t m, cd *out) {
     impl_->core.rows(x_obs, a_obs, lab_obs, m, out);
 }
+void PointCrossRows::observe(const double *x_obs, const double *a_obs, const int64_t *lab_obs,
+                             int64_t m) {
+    impl_->core.observe(x_obs, a_obs, lab_obs, m);
+}
+
+PointCrossPlanRoutes point_cross_plan_routes(bool reset) {
+    const detail::LinePlanCounters c = detail::point_cross_plan_counters(reset);
+    PointCrossPlanRoutes r;
+    r.built = c.built;
+    r.found = c.found;
+    r.declined = c.declined;
+    r.plan_windows = c.plan_windows;
+    r.legacy_windows = c.legacy_windows;
+    return r;
+}
+
+bool set_point_cross_plan(bool on) { return detail::set_point_cross_plan(on); }
+
+int64_t set_point_cross_plan_keys(int64_t keys) { return detail::set_point_cross_plan_keys(keys); }
 
 void point_assemble(const cd *dM0, const cd *dM1, int64_t n, const int64_t *row_m,
                     const int64_t *row_o, const cd *row_cA, const cd *row_cP, int64_t R,
