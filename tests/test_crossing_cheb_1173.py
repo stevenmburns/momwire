@@ -25,7 +25,7 @@ The gates, and why each is not green by construction:
   flag-off fill bit for bit;
 * the executable writes the launcher's bytes with the feature on.
 
-Every deck here is invented (tests/fixtures/crossing_cheb_1173).
+Every deck here is invented (tests/data/crossing_cheb_1173).
 """
 
 from __future__ import annotations
@@ -53,7 +53,11 @@ pytestmark = [
 ]
 
 ROOT = Path(__file__).resolve().parents[1]
-DECKS = ROOT / "tests" / "fixtures" / "crossing_cheb_1173"
+# Not under tests/fixtures: the conducting and sea-water decks are past the
+# Sommerfeld range cap the bs2 executable's buried fill declines
+# ("buried-capped-plan"), and every deck there goes through it
+# (test_razor_core_standalone).
+DECKS = ROOT / "tests" / "data" / "crossing_cheb_1173"
 SPLIT = ROOT / "scripts" / "core_split"
 EXE = os.environ.get("MOMWIRE_RAZOR2P_STANDALONE_EXE")
 BASIS = os.environ.get("MOMWIRE_STANDALONE_BASIS", "razor2p")
