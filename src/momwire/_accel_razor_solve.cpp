@@ -849,6 +849,77 @@ py::dict razor_buried_stages(py::dict kw, int64_t chunk_elems, std::string below
     return out;
 }
 
+// RazorSolver's opt-in `crossing_cheb` (razor.py `_crossing_cheb_terms`): the
+// cross blocks and node charges of the solver's front at wavenumber `k`, from
+// the C++ fill's table route (`crossing_terms` with the feature on), added
+// into Z (n x n, complex, Fortran order) in place, so Python's matrix takes
+// the same operations, in the same order, as the executable's. The front is
+// built from the constructor's arguments (`_cxx_kwargs`) and must be the
+// Python fill's: the same segments (`seg_p0`) and wings (`wing_seg`), else Z
+// is untouched; a sweep's k is formed on it (`crossing_blocks_at`). `factored_columns` is the fill's momwire#1860 L1 lever,
+// which the column twin under the table reads. Returns "" when the table's
+// terms were added; "declined" when the fill declined its table
+// (`CrossingCheb::Declined`) and the C++ fill's shipped cross terms -- Python's
+// own, bit for bit -- were added instead; else why nothing was added.
+std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<double> seg_p0,
+                                py::array_t<int64_t> wing_seg, bool factored_columns, int64_t chunk_elems,
+                                uintptr_t cancel_flag) {
+    mw::razor::FrontInputs in;
+    try {
+        in = front_inputs(kw);
+    } catch (Malformed &) {
+        return "malformed-args";
+    }
+    in.chunk_elems = chunk_elems;
+    mw::razor::Front f;
+    std::string why;
+    {
+        py::gil_scoped_release release;
+        why = f.build(in);
+    }
+    if (!why.empty() && why != mw::razor::BURIED_FILL_PENDING) return why;
+    if (f.buried != mw::razor::Buried::crossing && f.buried != mw::razor::Buried::detached) return "not-crossing";
+    const ptrdiff_t n = f.n_basis;
+    if (!py::isinstance<py::array_t<cd>>(Z) || Z.ndim() != 2 || Z.shape(0) != n || Z.shape(1) != n ||
+        !(Z.flags() & py::array::f_style) || !Z.writeable())
+        return "matrix";
+    const auto p0 = seg_p0.unchecked<2>();
+    const auto ws = wing_seg.unchecked<2>();
+    if (p0.shape(0) != f.n_seg || p0.shape(1) != 3 || ws.shape(0) != n || ws.shape(1) != 2) return "other-geometry";
+    for (ptrdiff_t g = 0; g < f.n_seg; g++)
+        for (ptrdiff_t q = 0; q < 3; q++)
+            if (p0(g, q) != f.seg_p0[static_cast<size_t>(3 * g + q)]) return "other-geometry";
+    for (ptrdiff_t m = 0; m < n; m++)
+        for (ptrdiff_t q = 0; q < 2; q++)
+            if (ws(m, q) != f.wing_seg[static_cast<size_t>(2 * m + q)]) return "other-geometry";
+    cd *z = static_cast<cd *>(Z.mutable_data());
+    const int64_t declined = ni_eval::crossing_cheb_counts(false).declined;
+    {
+        py::gil_scoped_release release;
+        ni_eval::Features lever;
+        lever.factored_columns = factored_columns;
+        lever.crossing_cheb = true;
+        const ni_eval::ActiveFeatures scope(lever);
+        mw::razor::crossing_terms(f, k, z, cancel_flag);
+    }
+    return ni_eval::crossing_cheb_counts(false).declined > declined ? "declined" : "";
+}
+
+py::dict crossing_cheb_counts(bool reset) {
+    const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(reset);
+    py::dict d;
+    d["fills"] = c.fills;
+    d["declined"] = c.declined;
+    d["boxes"] = c.boxes;
+    d["nodes"] = c.nodes;
+    d["table_rows"] = c.table_rows;
+    d["exact_rows"] = c.exact_rows;
+    d["check_points"] = c.check_points;
+    d["check_over_1e8"] = c.check_over_1e8;
+    d["check_worst"] = c.check_worst;
+    return d;
+}
+
 py::dict front_port_solution(mw::razor::SolveContext &ctx, py::dict kw, int64_t chunk_elems,
                              uintptr_t cancel_flag, bool want_z, bool want_front) {
     py::dict out;
@@ -2084,6 +2155,17 @@ void register_razor_solve(py::module_ &m) {
           py::arg("chunk_elems") = 2000000, py::arg("below_tables") = std::string(),
           "momwire#1512 step 3's gate: a buried solve's matrix at each stage the "
           "C++ fill reaches ('above', 'below', 'cross', 'final'), column-major.");
+    m.attr("crossing_cheb_1173") = true;
+    m.def("razor_crossing_cheb", &razor_crossing_cheb, py::arg("kwargs"), py::arg("k"), py::arg("Z"),
+          py::arg("seg_p0"), py::arg("wing_seg"), py::arg("factored_columns"),
+          py::arg("chunk_elems") = 2000000, py::arg("cancel_flag") = 0,
+          "The opt-in crossing_cheb: the cross blocks and node charges from the C++ table route, "
+          "added into Z in place; '' when added, else why not.");
+    m.def("crossing_cheb_counts", &crossing_cheb_counts, py::arg("reset") = false,
+          "TEST HOOK (crossing_cheb): what the crossing tables did, per process.");
+    m.def("crossing_cheb_set_check", &ni_eval::crossing_cheb_set_check, py::arg("per_box"),
+          "TEST HOOK (crossing_cheb): check every later table's boxes against the column twin at "
+          "per_box points each (0: off); returns the previous setting.");
     m.def("razor_front_build", &razor_front_build, py::arg("kwargs"),
           py::arg("chunk_elems") = 2000000,
           "The front half alone (no fill, no LU): the same dict as "

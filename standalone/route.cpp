@@ -78,6 +78,14 @@ void kcl_routes(long long &reduced, long long &schur) { reduced = schur = 0; }
 
 void cross_keyed(long long &keyed, long long &declined) { keyed = declined = 0; }
 
+void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows) {
+    const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(false);
+    fills = static_cast<long long>(c.fills);
+    declined = static_cast<long long>(c.declined);
+    table_rows = static_cast<long long>(c.table_rows);
+    twin_rows = static_cast<long long>(c.exact_rows);
+}
+
 void configure_grid_cache(const std::string &tag) {
     somm_core::configure_disk_cache(tag);
     // The below/below table (momwire#1512 B5): filled here, kept in the same

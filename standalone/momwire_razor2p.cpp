@@ -122,6 +122,9 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
 inline std::string reuse_outcome() { return MW_PICK(mws, mwas, reuse_outcome()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mws, mwas, kcl_routes(reduced, schur)); }
 inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mws, mwas, cross_keyed(keyed, declined)); }
+inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w) {
+    MW_PICK(mws, mwas, crossing_cheb_rows(f, d, t, w));
+}
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -160,6 +163,9 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
 inline std::string reuse_outcome() { return MW_PICK(mw, mwa, reuse_outcome()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mw, mwa, kcl_routes(reduced, schur)); }
 inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mw, mwa, cross_keyed(keyed, declined)); }
+inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w) {
+    MW_PICK(mw, mwa, crossing_cheb_rows(f, d, t, w));
+}
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -204,6 +210,14 @@ static void reuse_line() {
     rt_threads::cross_keyed(keyed_t, cdeclined_t);
     std::fprintf(stderr, "cxx: cross family keyed %lld, declined %lld\n", keyed_s + keyed_t,
                  cdeclined_s + cdeclined_t);
+    // razor2p's crossing tables under `crossing_cheb`: fills that built one,
+    // fills that declined it, rows read from it and rows the column twin
+    // took, process totals of both copies
+    long long cf[2] = {0, 0}, cd_[2] = {0, 0}, ct[2] = {0, 0}, cw[2] = {0, 0};
+    rt_serial::crossing_cheb_rows(cf[0], cd_[0], ct[0], cw[0]);
+    rt_threads::crossing_cheb_rows(cf[1], cd_[1], ct[1], cw[1]);
+    std::fprintf(stderr, "cxx: crossing_cheb fills %lld, declined %lld, table rows %lld, twin rows %lld\n",
+                 cf[0] + cf[1], cd_[0] + cd_[1], ct[0] + ct[1], cw[0] + cw[1]);
 }
 
 #if !MW_EXE_NO_PYTHON
@@ -479,7 +493,8 @@ struct ExeFeature {
 // that reads it is within its family's reach (the registry's `families`:
 // bs2 9, razor2p 8, sinusoidal 11). Then momwire#1860's levers, ported to
 // the buried fills' C++ (`ni_eval::Features`), and momwire#1956's retuned
-// sheet weights (reach 8: the nec5 executables). Last, bs2's junction rows
+// sheet weights (reach 8: the nec5 executables), then razor2p's two crossing
+// levers, crossing_anchors and crossing_cheb (reach 8). Last, bs2's junction rows
 // eliminated before the factor (`kcl_nullspace`, momwire#1898; reach 9, on
 // by default since 2026-11-28): `bspline::solve_ports` reads it from
 // `ni_eval::requested_features`, so the bs2 executables run it unless
@@ -492,16 +507,19 @@ const ExeFeature EXE_FEATURES[] = {
     {"crossing_above_rule", 9, false},
     {"crossing_sheet_retune", 8, false},
     {"crossing_anchors", 8, false},
+    {"crossing_cheb", 8, false},
     {"kcl_nullspace", 9, true},
 };
 
 // A carried feature that only one formulation's route runs: {name, basis}.
-// crossing_anchors is razor2p's fill, but nec5-bs2 shares its levels (6 to
-// 8) and its EXE_FEATURES, so without this it would accept the variable,
+// crossing_anchors and crossing_cheb are razor2p's fill, but nec5-bs2 shares
+// its levels (6 to 8) and its EXE_FEATURES, so without this it would accept
+// the variable,
 // name it on line 2 and fill as with it off. It refuses instead, in the
 // registry's sentence.
 const char *const EXE_FEATURE_BASES[][2] = {
     {"crossing_anchors", "razor2p"},
+    {"crossing_cheb", "razor2p"},
 };
 
 bool feature_basis_here(const std::string &name) {
