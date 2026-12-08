@@ -9075,8 +9075,9 @@ def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
     test's norms are numpy's `ddot` / `zdotc`); a memo not held in a
     `TripleTable` or holding a product (`ProductMemo`); and any
     near-interface switch off its default (the column route and its twin,
-    lanes, steepest descent) or the crossing table (L5) on, which the C++
-    twin does not follow."""
+    lanes, steepest descent), a sheet or cone constant moved
+    (`_near_interface._twin_constants_shipped`) or the crossing table (L5)
+    on, which the C++ twin does not follow."""
     ni = _near_interface
     if (
         not _ACA_CXX
@@ -9088,6 +9089,7 @@ def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
         or not (ni._SIX_COLUMNS_LANES and ni._SDP)
         or ni._CROSSING_TABLE.get() is not None
         or ni._COLUMN_P != 0
+        or not ni._twin_constants_shipped()
     ):
         return None
     blas = _aca.numpy_blas()
