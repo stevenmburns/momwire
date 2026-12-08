@@ -1,5 +1,6 @@
 #include "_accel_common.h"
 #include "_int_groups_core.h"
+#include "_triple_table_bridge.h"
 
 #include <cstring>
 #include <memory>
@@ -954,11 +955,18 @@ class TripleTable {
         const py::ssize_t m = rows.shape(0);
         if (vals.ndim() != 2 || vals.shape(0) != m || vals.shape(1) != width_)
             throw std::runtime_error("TripleTable.insert: vals must be (m, width)");
-        if (n_ + m >= static_cast<py::ssize_t>(std::numeric_limits<int32_t>::max()))
-            throw std::runtime_error("TripleTable: too many rows");
         const double *r = rows.data();
         const std::complex<double> *v = vals.data();
         py::gil_scoped_release nogil;
+        insert_rows(r, v, m);
+    }
+
+    // `insert` on raw (m, 3) rows and (m, width) values, for a C++ route
+    // that fills the memo itself (momwire#2289, `triple_table_bridge`): the
+    // same keys, values and placement. Called without the GIL.
+    void insert_rows(const double *r, const std::complex<double> *v, py::ssize_t m) {
+        if (n_ + m >= static_cast<py::ssize_t>(std::numeric_limits<int32_t>::max()))
+            throw std::runtime_error("TripleTable: too many rows");
         const size_t n_new = static_cast<size_t>(n_ + m);
         grow(vals_, n_new * static_cast<size_t>(width_));
         vals_.insert(vals_.end(), v, v + static_cast<size_t>(m * width_));
@@ -1029,6 +1037,14 @@ class TripleTable {
     }
 
     py::ssize_t size() const { return n_; }
+    py::ssize_t width() const { return width_; }
+
+    // `lookup` of one raw row: the stored values (`width` of them) of its
+    // key's first insertion, or null (absent, or a NaN row).
+    const std::complex<double> *find_row(const double *row) const {
+        const int64_t id = find(row);
+        return id < 0 ? nullptr : &vals_[static_cast<size_t>(id * width_)];
+    }
 
   private:
     template <class T>
@@ -1536,6 +1552,19 @@ static py::tuple merge_rows_by_z(
 }
 
 }  // namespace factorize
+
+// momwire#2289: a Python `TripleMemo`'s store as another section of this
+// module reaches it (`_triple_table_bridge.h`).
+namespace triple_table_bridge {
+void *table_of(py::handle h) { return py::cast<factorize::TripleTable *>(h); }
+int64_t width(const void *t) { return static_cast<const factorize::TripleTable *>(t)->width(); }
+const std::complex<double> *find(const void *t, const double *row) {
+    return static_cast<const factorize::TripleTable *>(t)->find_row(row);
+}
+void insert(void *t, const double *rows, const std::complex<double> *vals, size_t m) {
+    static_cast<factorize::TripleTable *>(t)->insert_rows(rows, vals, static_cast<py::ssize_t>(m));
+}
+}  // namespace triple_table_bridge
 
 void register_factorize(py::module_ &m) {
     m.def("factorize_rows", &factorize::factorize_rows,

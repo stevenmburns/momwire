@@ -490,6 +490,8 @@ _ACCEL_HEADERS = [
     # census's tables are.
     "src/momwire/_sin_pair_reuse_core.h",
     "src/momwire/_int_groups_core.h",
+    # momwire#2289: the TripleMemo store as `_accel_aca.cpp` reaches it.
+    "src/momwire/_triple_table_bridge.h",
     "src/momwire/_sinusoidal_transmitted_core.h",
     # numpy's complex sin / cos / log as the C library's (momwire#1607 B6a).
     "src/momwire/_libm_complex_inline.h",

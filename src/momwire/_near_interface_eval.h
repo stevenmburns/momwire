@@ -320,6 +320,42 @@ class FeatureRequest {
     Features saved_;
 };
 
+// A Python fill's own levers around a C++ route it calls from inside that
+// fill (momwire#2289, the crossing ACA's samples): active = `f` for the
+// scope's lifetime, then back, as `FeatureFill` does with the requested set.
+// The Python fill holds its levers in contextvars (`_near_interface.
+// levers_scope`), which this route cannot read, so the caller hands them in.
+// Same thread rules as `FeatureFill`.
+class ActiveFeatures {
+  public:
+    explicit ActiveFeatures(const Features &f);
+    ~ActiveFeatures();
+    ActiveFeatures(const ActiveFeatures &) = delete;
+    ActiveFeatures &operator=(const ActiveFeatures &) = delete;
+
+  private:
+    Features saved_;
+};
+
+// The plane, height and cone sheets built while it lives are dropped when it
+// ends; those the process held before stay. An executable lets its sheets
+// live until it exits; a Python fill that evaluates through this route
+// (momwire#2289) holds one around its call, as its own sheets end with its
+// fill (`SheetPlan.sheets`), so a long-lived process does not keep a set per
+// frequency. A sheet's nodes depend on its key alone, so one built again
+// holds the same values.
+class SheetScope {
+  public:
+    SheetScope();
+    ~SheetScope();
+    SheetScope(const SheetScope &) = delete;
+    SheetScope &operator=(const SheetScope &) = delete;
+
+  private:
+    struct Held;
+    std::unique_ptr<Held> held_;
+};
+
 // Whether the running fill has taken L5's crossing table (`_CrossingFill.taken`).
 bool crossing_table_taken();
 
