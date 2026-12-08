@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -904,6 +905,14 @@ size_t end_pairs(const RAxis &R, const RAxis &C) {
 // 64-radial deck.
 constexpr double CHEB_FAR = 6.0;
 constexpr int CHEB_NQ = 3;
+
+// The fill's cancel flag, read inside a parallel loop: a loop that sees it
+// skips its remaining work and, past the region (an exception may not leave
+// one), throws the column twin's own abort.
+inline bool cheb_cancelled(uintptr_t flag) {
+    const volatile int32_t *p = reinterpret_cast<const volatile int32_t *>(flag);
+    return p != nullptr && *p != 0;
+}
 // The end loop's batch, in ends: two basis-length vectors an end are what it
 // holds at once.
 constexpr size_t CHEB_END_BATCH = 256;
@@ -1096,6 +1105,8 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
     }
     const std::ptrdiff_t nrX = static_cast<std::ptrdiff_t>(rX.size());
     const int nt = team(be, rX.size() * 4096);
+    const uintptr_t cancel = be.ev.cancel_flag;
+    std::atomic<bool> stop{false};
     // The mark pass: every test node's rows, once, then one prepare.
     {
         std::vector<size_t> tnodes;
@@ -1147,6 +1158,10 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
         #pragma omp for schedule(dynamic, 4)
 #endif
         for (std::ptrdiff_t ip = 0; ip < nrX; ip++) {
+            if (stop.load(std::memory_order_relaxed) || cheb_cancelled(cancel)) {
+                stop.store(true, std::memory_order_relaxed);
+                continue;
+            }
             const size_t i = static_cast<size_t>(ip);
             // the row's test nodes, ascending, each with its four weights
             tw.clear();
@@ -1228,6 +1243,7 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
             nl.clear();
         }
     }
+    if (stop.load()) throw ni_core::Aborted();
     for (cd &v : T.v) v = np_cmul(v, c.c1);
 }
 
@@ -1293,7 +1309,10 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
         }
     };
     std::vector<EndVec> out;
+    const uintptr_t cancel = be.ev.cancel_flag;
+    std::atomic<bool> stop{false};
     for (size_t g0 = 0; g0 < ends.size(); g0 += CHEB_END_BATCH) {
+        if (cheb_cancelled(cancel)) throw ni_core::Aborted();
         const size_t g1 = std::min(ends.size(), g0 + CHEB_END_BATCH);
         std::vector<size_t> uniq, rep(g1 - g0);
         {
@@ -1346,6 +1365,10 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
             #pragma omp for schedule(dynamic, 1)
 #endif
             for (std::ptrdiff_t ep = 0; ep < ne; ep++) {
+                if (stop.load(std::memory_order_relaxed) || cheb_cancelled(cancel)) {
+                    stop.store(true, std::memory_order_relaxed);
+                    continue;
+                }
                 rows.clear();
                 slot.clear();
                 end_rows(uniq[static_cast<size_t>(ep)], rows, &slot);
@@ -1367,6 +1390,7 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
                 }
             }
         }
+        if (stop.load()) throw ni_core::Aborted();
         out.assign(g1 - g0, EndVec{});
         for (size_t e = g0; e < g1; e++) {
             EndVec &o = out[e - g0];
@@ -1752,8 +1776,11 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
 // The cross blocks and node charges at the front's own wavenumber: the
 // shipped route, and what `crossing_blocks` runs whenever the anchors do not
 // serve the fill.
-void crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                           uintptr_t cancel_flag) {
+// `cheb_only` (the table route alone, `crossing_blocks_cheb`): the table's
+// blocks whatever the active features say, and false with z untouched where
+// it declines, instead of the shipped route.
+bool crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                           uintptr_t cancel_flag, bool cheb_only = false) {
     const Ctx c = make_ctx(f);
     const int64_t n = f.n_basis;
     const RAxis A = crossing_path_axis(f, tents, false);
@@ -1786,9 +1813,11 @@ void crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<in
     };
     // `crossing_cheb` (opt-in): the same blocks and charges from one table,
     // unless the deck declines it.
-    if (ni_eval::active_features().crossing_cheb &&
-        cheb_blocks(c, A, P, rows_a, rows_b, {parts_of(true), parts_of(false)}, tents, z, cancel_flag))
-        return;
+    if (cheb_only || ni_eval::active_features().crossing_cheb) {
+        if (cheb_blocks(c, A, P, rows_a, rows_b, {parts_of(true), parts_of(false)}, tents, z, cancel_flag))
+            return true;
+        if (cheb_only) return false;
+    }
     for (int dir = 0; dir < 2; dir++) {
         const bool src_below = dir == 0;
         const std::vector<int64_t> &rows = src_below ? rows_a : rows_b;
@@ -1867,6 +1896,7 @@ void crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<in
             }
         }
     }
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -2258,15 +2288,12 @@ void crossing_blocks(const Front &f, std::vector<cd> &z,
     crossing_blocks(f, z.data(), tents, cancel_flag);
 }
 
-void crossing_blocks_at(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                        uintptr_t cancel_flag) {
-    if (k == f.k) {
-        crossing_blocks(f, z, tents, cancel_flag);
-        return;
-    }
+bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                          uintptr_t cancel_flag) {
+    if (k == f.k) return crossing_blocks_exact(f, z, tents, cancel_flag, true);
     Front fa;
     crossing_front_at(f, k, fa);
-    crossing_blocks(fa, z, tents, cancel_flag);
+    return crossing_blocks_exact(fa, z, tents, cancel_flag, true);
 }
 
 void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,

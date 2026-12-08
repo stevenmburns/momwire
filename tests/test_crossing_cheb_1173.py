@@ -187,10 +187,37 @@ def test_python_declines_as_off(tmp_path):
     on, y_on, info = _python(deck, tmp_path / "on", _clean_env(**{ENV: "1"}))
     assert info["routes"] == {"declined": 1}, info
     assert info["counts"]["declined"] == 1 and info["counts"]["fills"] == 0, info
-    # the C++ fill's shipped cross terms are Python's own, bit for bit
+    # a declined table leaves the matrix to Python's own cross terms
     assert y_on.tobytes() == y_off.tobytes()
     la, lb = on.split(b"\n"), off.split(b"\n")
     assert la[:1] + la[2:] == lb[:1] + lb[2:]
+
+
+# The near-interface levers a Python fill holds while the table declines: its
+# own cross terms run under them, so the fill is theirs bit for bit.
+LEVERS = {"MOMWIRE_X_CROSSING_TABLE": "1", "MOMWIRE_X_CROSSING_SHEET_RETUNE": "1"}
+
+
+@pytest.mark.slow
+def test_a_declined_table_keeps_the_fills_other_levers(tmp_path):
+    deck = DECKS / f"{DECLINES}.nec"
+    _, y_off, _ = _python(deck, tmp_path / "off", _clean_env(**LEVERS))
+    _, y_on, info = _python(deck, tmp_path / "on", _clean_env(**{ENV: "1"}, **LEVERS))
+    assert info["routes"] == {"declined": 1}, info
+    assert y_on.tobytes() == y_off.tobytes()
+
+
+def _sweep_deck(path: Path) -> Path:
+    """A stepping FR over a vertical with two buried radials (invented): the
+    sweep `crossing_anchors` interpolates (9 points over 2.9 %)."""
+    path.write_text(
+        "CM crossing_cheb with crossing_anchors (invented)\nCE\n"
+        "GW 1 8 0 0 -0.1 2.5 0 -0.1 5e-4\nGW 2 8 0 0 -0.1 -2.5 0 -0.1 5e-4\n"
+        "GW 3 2 0 0 -0.1 0 0 0 5e-4\nGW 4 8 0 0 0 0 0 4.5 5e-4\n"
+        "GE -1 0\nGN 0 0 0 0 13 0.005 1 0 NOFILE\nEX 0 4 1 0 1 0\n"
+        "FR 0 9 0 0 14.0 0.05\nXQ 0\nEN\n"
+    )
+    return path
 
 
 def test_the_cross_terms_do_not_depend_on_threads(monkeypatch):
@@ -230,6 +257,23 @@ def test_the_cross_terms_do_not_depend_on_threads(monkeypatch):
     assert np.count_nonzero(out[0]) > 0
     assert out[0].tobytes() == out[1].tobytes()
     assert razor._CROSSING_CHEB_ROUTE.get("table", 0) >= 1
+    # a cancelled fill stops with SolveAborted and leaves the matrix alone
+    from momwire import CancelToken, SolveAborted
+
+    tok = CancelToken()
+    tok.cancel()
+    Z = np.zeros((seen["n"], seen["n"]), dtype=complex, order="F")
+    with pytest.raises(SolveAborted):
+        acc.razor_crossing_cheb(
+            s._cxx_kwargs,
+            float(seen["k"]),
+            Z,
+            np.ascontiguousarray(geom["seg_p0"], dtype=np.float64),
+            np.ascontiguousarray(geom["wing_seg"], dtype=np.int64),
+            True,
+            cancel_flag=tok.ptr,
+        )
+    assert np.count_nonzero(Z) == 0
 
 
 # --- the executable --------------------------------------------------------------
@@ -321,3 +365,29 @@ def test_exe_is_the_launcher_byte_for_byte(name, tmp_path):
     assert info["routes"] == ({"table": 1} if name != DECLINES else {"declined": 1}), (
         info
     )
+
+
+@_needs_exe
+def test_exe_is_the_launcher_with_the_anchors_too(tmp_path):
+    """crossing_anchors and crossing_cheb on together: both routes interpolate
+    anchors whose cross terms the table route filled (Python's anchors fill
+    through `_crossing_cross_terms`, which takes the table first; the
+    executable's through `crossing_blocks_exact`), so the bytes agree."""
+    deck = _sweep_deck(tmp_path / "sweep.nec")
+    env = _clean_env(
+        **{
+            ENV: "1",
+            "MOMWIRE_X_CROSSING_ANCHORS": "1",
+            "MOMWIRE_CROSSING_ANCHOR_TRACE": "1",
+            "MW_EXE_TIMES": "1",
+        }
+    )
+    exe, err = _run(EXE, deck, tmp_path / "exe", env)
+    ref, _, info = _python(deck, tmp_path / "py", env)
+    assert exe == ref
+    assert b"+crossing_anchors+crossing_cheb" in exe.split(b"\n")[1]
+    # the anchors ran (some fills interpolated) and the table filled them
+    assert "crossing_anchors: interpolated" in err, err
+    t = _times(err)
+    assert t["fills"] >= 5 and t["declined"] == 0, t
+    assert info["routes"].get("table", 0) >= 5, info

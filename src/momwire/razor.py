@@ -6366,11 +6366,10 @@ class RazorSolver(
         """The opt-in `crossing_cheb`: the cross blocks and node charges at k
         from the C++ fill's table route (`razor_crossing_cheb`), added into Z
         in place, so this fill's matrix is the nec5-razor2p executable's bit
-        for bit; where the fill declines its table, the C++ fill's shipped
-        cross terms, which are this route's own bit for bit ("declined").
-        False, and Z untouched, for this route's own cross terms: off, a
-        restricted fill (`z_of`), or a front the C++ route does not build as
-        this fill's. `_CROSSING_CHEB_ROUTE` counts which."""
+        for bit. False, and Z untouched, for this route's own cross terms under
+        its own levers: off, a restricted fill (`z_of`), a front the C++ route
+        does not build as this fill's, or a deck that declines the table
+        ("declined"). `_CROSSING_CHEB_ROUTE` counts which."""
         if not getattr(self, "_crossing_cheb", False):
             return False
         if z_of is not None:
@@ -6390,7 +6389,7 @@ class RazorSolver(
             )
         route = why or "table"
         _CROSSING_CHEB_ROUTE[route] = _CROSSING_CHEB_ROUTE.get(route, 0) + 1
-        return route in ("table", "declined")
+        return route == "table"
 
     def _crossing_anchors_now(self, geom, tents, k, Z, restrict, rows_a, rows_b):
         """The opt-in `crossing_anchors` (`_razor_crossing_core.h`): when it
