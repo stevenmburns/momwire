@@ -1599,6 +1599,21 @@ py::dict bspline_exact_cross_plans(bool reset) {
 
 bool bspline_exact_cross_plan(bool on) { return mw::ek::set_cross_plan(on); }
 
+// TEST HOOK (momwire#2291): the exact correction's base subtraction on every
+// thread (`mw::bspline::base_rows_routes`); `reset` zeroes them after reading.
+py::dict bspline_base_rows_routes(bool reset) {
+    const mw::bspline::BaseRowsRoutes r = mw::bspline::base_rows_routes(reset);
+    py::dict d;
+    d["task_phases"] = r.task_phases;
+    d["tasks"] = r.tasks;
+    d["row_splits"] = r.row_splits;
+    return d;
+}
+
+bool bspline_base_rows_parallel(bool on, int64_t min_elements) {
+    return mw::bspline::set_base_rows_parallel(on, min_elements);
+}
+
 // TEST HOOK (momwire#1517 step 3c): per bspline Sommerfeld preparation, the
 // raised pairs and their graded / base-order moments in C++.
 py::list bspline_somm_pairs(py::bytes latin1, std::vector<uintptr_t> blas) {
@@ -2090,6 +2105,12 @@ void register_razor_solve(py::module_ &m) {
     m.def("bspline_exact_cross_plan", &bspline_exact_cross_plan, py::arg("on"),
           "TEST HOOK (momwire#2291): the C++ exact correction's line key plans (TEST-ONLY off); "
           "returns the previous setting.");
+    m.def("bspline_base_rows_routes", &bspline_base_rows_routes, py::arg("reset") = false,
+          "TEST HOOK (momwire#2291): the exact correction's parallel base subtraction, per process.");
+    m.def("bspline_base_rows_parallel", &bspline_base_rows_parallel, py::arg("on"),
+          py::arg("min_elements") = -1,
+          "TEST HOOK (momwire#2291): the exact correction's base subtraction on every thread "
+          "(TEST-ONLY off) and the size from which a subtraction is split; returns the previous on/off.");
     m.def("bspline_keyed_cross", &bspline_keyed_cross, py::arg("on"),
           "TEST HOOK (momwire#2237 step 6): key pair_reuse's buried cross family (TEST-ONLY off); "
           "returns the previous setting.");

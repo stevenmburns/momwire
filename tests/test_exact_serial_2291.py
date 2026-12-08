@@ -1,16 +1,20 @@
 """The bs2 exact-kernel correction's two serial stretches (momwire#2291).
 
-The coaxial cross rows' key plan: which key each cross pair carries, the
-order keys are first met in and each key's representative pair depend on
-the line's geometry alone, so `CrossPlan` (`_exact_kernel_coaxial_cross_
-inline.h`) holds them once per line and the frequencies read them on every
-thread. The plan route must give the per-window route's bits, window for
-window, whatever the windows, the cap or the thread count, and fall back to
-the per-window route where its conditions fail.
+1. The coaxial cross rows' key plan: which key each cross pair carries, the
+   order keys are first met in and each key's representative pair depend on
+   the line's geometry alone, so `CrossPlan` (`_exact_kernel_coaxial_cross_
+   inline.h`) holds them once per line and the frequencies read them on every
+   thread. The plan route must give the per-window route's bits, window for
+   window, whatever the windows, the cap or the thread count, and fall back to
+   the per-window route where its conditions fail.
+2. `BaseRows::subtract_from` in the C++ fill (`_bspline_fill_core.cpp`) on
+   every thread: the off-edge runs' Toeplitz blocks as tasks, each run's rows
+   its own, and every `out -= block` split by rows, each entry one writer's
+   in the serial order.
 
-It is held to the bits of the per-window route kept behind a TEST HOOK, and
+Both are held to the bits of the serial routes kept behind TEST HOOKS, and
 each test counts which route ran: a hook that stopped reaching the code would
-otherwise compare the per-window route with itself.
+otherwise compare the serial route with itself.
 
 The decks are invented (`fixtures/exact_serial_2291/gen_decks.py`): Yagi
 elements of tubes stepping 1.25, 1.0, 0.875 and 0.75 in toward the tips,
@@ -204,11 +208,17 @@ def test_the_plan_route_does_not_depend_on_the_thread_count(hooks):
         assert all(_same(x, y) for x, y in zip(got[0], g, strict=True))
 
 
-# ---- the decks, through the Python route ---------------------------------------
+# ---- the decks, through both bs2 routes ---------------------------------------
 
 
 def _py_Z(text):
     return [s[0] for s in rc.py_arrays(text)[1]]
+
+
+def _cxx_Z(text):
+    ok, why, solves = rc.cxx_arrays(text)
+    assert ok, why
+    return [s[0] for s in solves]
 
 
 def test_the_decks_run_the_coaxial_cross_kernel(hooks):
@@ -264,3 +274,52 @@ def test_the_python_route_is_the_window_routes_bits(rows, hooks, monkeypatch):
     windows = c_on["plan_windows"]
     assert c_on["legacy_windows"] == 0 and windows >= (12 if rows is None else 24), c_on
     assert c_off["plan_windows"] == 0 and c_off["legacy_windows"] == windows, c_off
+
+
+@pytest.mark.parametrize("deck", [SMALL, ELEMENT], ids=lambda p: p.stem)
+def test_the_cxx_route_is_the_serial_routes_bits(deck, hooks):
+    """The C++ fill's correction with the plans and the parallel base, against
+    both off; and both against the Python route (one text, one answer)."""
+    text = deck.read_text()
+    was = acc.bspline_base_rows_parallel(True, 0)  # split every subtraction
+    try:
+        acc.bspline_base_rows_routes(True)
+        on = _cxx_Z(text)
+        plans = acc.bspline_exact_cross_plans(True)
+        base = acc.bspline_base_rows_routes(True)
+        acc.bspline_exact_cross_plan(False)
+        acc.bspline_base_rows_parallel(False)
+        off = _cxx_Z(text)
+        plans_off = acc.bspline_exact_cross_plans(True)
+        base_off = acc.bspline_base_rows_routes(True)
+    finally:
+        acc.bspline_base_rows_parallel(was)
+    assert len(on) == len(off) >= 1
+    assert all(_same(x, y) for x, y in zip(on, off, strict=True))
+    assert plans["plan_windows"] >= 1 and plans["legacy_windows"] == 0, plans
+    assert plans_off["plan_windows"] == 0, plans_off
+    assert plans_off["legacy_windows"] == plans["plan_windows"], plans_off
+    assert base["row_splits"] >= 1, base
+    if deck.stem == "stepped_element":
+        # long sections: the off-edge runs take Toeplitz blocks, as tasks
+        assert base["task_phases"] >= 1 and base["tasks"] >= 2, base
+    assert base_off == {"task_phases": 0, "tasks": 0, "row_splits": 0}, base_off
+    py = _py_Z(text)
+    assert all(_same(x, y) for x, y in zip(on, py, strict=True))
+
+
+def test_the_cxx_route_does_not_depend_on_the_thread_count(hooks):
+    from threadpoolctl import threadpool_limits
+
+    text = ELEMENT.read_text()
+    was = acc.bspline_base_rows_parallel(True, 0)
+    try:
+        got = []
+        for t in (1, 2, 4, 8):
+            with threadpool_limits(limits=t, user_api="openmp"):
+                got.append(_cxx_Z(text))
+    finally:
+        acc.bspline_base_rows_parallel(was)
+    for g in got[1:]:
+        assert all(_same(x, y) for x, y in zip(got[0], g, strict=True))
+    assert acc.bspline_base_rows_routes(True)["tasks"] >= 4

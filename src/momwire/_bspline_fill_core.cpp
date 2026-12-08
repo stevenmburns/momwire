@@ -44,6 +44,9 @@
 #include <set>
 #include <stdexcept>
 #include <type_traits>
+#if defined(_OPENMP)
+#include <omp.h>
+#endif
 
 namespace mw {
 namespace bspline {
@@ -2306,6 +2309,70 @@ std::vector<Boundary> boundary_pairs(const std::vector<int64_t> &m, int64_t nA, 
     return out;
 }
 
+// `BaseRows::subtract_from` on every thread (momwire#2291). It was the
+// calling thread's alone: the off-edge runs' Toeplitz blocks one run at a
+// time, each boundary a kernel call of one row or column, too small for a
+// team, and every `out -= block` a serial loop. Why the window is the serial
+// route's to the bit:
+//  * Each entry of the window has one writer, and gets the subtractions the
+//    serial route gives it, in its order. A run's Toeplitz blocks write only
+//    the run's rows (runs are disjoint row ranges) at its partners' columns,
+//    its ties after its blocks within the same task; its direct columns, the
+//    short runs and the same-edge part follow the tasks on the calling
+//    thread, as before, and write other entries or later ones. A row-split
+//    subtraction gives each (p, q, row) line of out to one thread.
+//  * A task's values are its own pairs', from const inputs: `eval(false)`
+//    reads the geometry and builds its block (`offedge`, which keeps no
+//    state). Kernels nested in a task run on its thread alone (an inactive
+//    nested team) and compute each pair on one thread at any team size, as
+//    in `reuse_values` (momwire#2256), whose allocation argument holds here.
+//  * A failure is the lowest-numbered failing task's, the serial loop's first.
+// The same-edge part's Toeplitz runs (`fill(.., true, ..)`) stay serial: they
+// fill `tables_` and the reg nodes lazily.
+std::atomic<bool> g_base_parallel{true};
+std::atomic<int64_t> g_base_parallel_min{static_cast<int64_t>(PLACE_PARALLEL_MIN)};
+std::atomic<int64_t> g_base_task_phases{0}, g_base_tasks{0}, g_base_row_splits{0};
+
+// Whether `out -= block` over `elements` entries is split by rows: on, not in
+// a team already (a task's rows stay on its thread), and large enough to pay
+// for a team's start (PLACE_PARALLEL_MIN, as `place`).
+bool base_rows_split(size_t elements) {
+#if defined(_OPENMP)
+    if (elements == 0 || !g_base_parallel.load(std::memory_order_relaxed) || omp_in_parallel()) return false;
+    if (static_cast<int64_t>(elements) < g_base_parallel_min.load(std::memory_order_relaxed)) return false;
+    g_base_row_splits.fetch_add(1, std::memory_order_relaxed);
+    return true;
+#else
+    (void)elements;
+    return false;
+#endif
+}
+
+// `f(0) .. f(n - 1)` side by side, or in order on this thread (off, one task,
+// or in a team already); a failure rethrown is the lowest-numbered one's.
+template <class F>
+void base_rows_tasks(size_t n, const F &f) {
+#if defined(_OPENMP)
+    if (n > 1 && g_base_parallel.load(std::memory_order_relaxed) && !omp_in_parallel()) {
+        std::vector<std::exception_ptr> err(n);
+        #pragma omp parallel for schedule(dynamic, 1)
+        for (std::ptrdiff_t t = 0; t < static_cast<std::ptrdiff_t>(n); t++) {
+            try {
+                f(static_cast<size_t>(t));
+            } catch (...) {
+                err[static_cast<size_t>(t)] = std::current_exception();
+            }
+        }
+        g_base_task_phases.fetch_add(1, std::memory_order_relaxed);
+        g_base_tasks.fetch_add(static_cast<int64_t>(n), std::memory_order_relaxed);
+        for (const std::exception_ptr &e : err)
+            if (e) std::rethrow_exception(e);
+        return;
+    }
+#endif
+    for (size_t t = 0; t < n; t++) f(t);
+}
+
 // `_exact_kernel_base.BaseRows`, its cross mode (momwire#1438, ported for
 // momwire#1615) included, without its cross-window cache (a cached diagonal
 // is the same representative's value, so the cache moves no bit). With
@@ -2744,29 +2811,42 @@ class BaseRows {
         return is_reg ? reg(e, rows, cols) : offedge_rows(rows, cols);
     }
 
-    // out[rows a:b, cols c:f] -= blk[rows bi.., cols bj..] (a sub-block of blk)
+    // out[rows a:b, cols c:f] -= blk[rows bi.., cols bj..] (a sub-block of
+    // blk); split by (p, q, row) lines when large (`base_rows_split`)
     void put(int64_t a, int64_t b, int64_t c, int64_t f, Blk &blk, int64_t bi, int64_t bj) {
         std::vector<cdouble> &o = *out_;
-        for (int p = 0; p < nd_; p++)
-            for (int q = 0; q < nd_; q++)
-                for (int64_t i = a; i < b; i++)
-                    for (int64_t j = c; j < f; j++) {
-                        cdouble &d = o[static_cast<size_t>(((static_cast<int64_t>(p) * nd_ + q) * nr_ + (i - r0_)) * n_ + j)];
-                        const cdouble s = blk.at(nd_, p, q, bi + (i - a), bj + (j - c));
-                        d = cdouble(d.real() - s.real(), d.imag() - s.imag());
-                    }
+        const int64_t m = b - a;
+        const std::ptrdiff_t lines = static_cast<std::ptrdiff_t>(nd_ * nd_ * m);
+#if defined(_OPENMP)
+        #pragma omp parallel for schedule(static) if (base_rows_split(static_cast<size_t>(lines * (f - c))))
+#endif
+        for (std::ptrdiff_t x = 0; x < lines; x++) {
+            const int pq = static_cast<int>(x / m), p = pq / nd_, q = pq % nd_;
+            const int64_t i = a + x % m;
+            for (int64_t j = c; j < f; j++) {
+                cdouble &d = o[static_cast<size_t>(((static_cast<int64_t>(p) * nd_ + q) * nr_ + (i - r0_)) * n_ + j)];
+                const cdouble s = blk.at(nd_, p, q, bi + (i - a), bj + (j - c));
+                d = cdouble(d.real() - s.real(), d.imag() - s.imag());
+            }
+        }
     }
     // out -= a real block (complex minus float: the imaginary part minus 0)
     void put_real(int64_t a, int64_t b, int64_t c, int64_t f, const Blk &blk) {
         std::vector<cdouble> &o = *out_;
-        for (int p = 0; p < nd_; p++)
-            for (int q = 0; q < nd_; q++)
-                for (int64_t i = a; i < b; i++)
-                    for (int64_t j = c; j < f; j++) {
-                        cdouble &d = o[static_cast<size_t>(((static_cast<int64_t>(p) * nd_ + q) * nr_ + (i - r0_)) * n_ + j)];
-                        const double s = blk.v[static_cast<size_t>(((static_cast<int64_t>(p) * nd_ + q) * blk.nr + (i - a)) * blk.nc + (j - c))].real();
-                        d = cdouble(d.real() - s, d.imag() - 0.0);
-                    }
+        const int64_t m = b - a;
+        const std::ptrdiff_t lines = static_cast<std::ptrdiff_t>(nd_ * nd_ * m);
+#if defined(_OPENMP)
+        #pragma omp parallel for schedule(static) if (base_rows_split(static_cast<size_t>(lines * (f - c))))
+#endif
+        for (std::ptrdiff_t x = 0; x < lines; x++) {
+            const int pq = static_cast<int>(x / m), p = pq / nd_, q = pq % nd_;
+            const int64_t i = a + x % m;
+            for (int64_t j = c; j < f; j++) {
+                cdouble &d = o[static_cast<size_t>(((static_cast<int64_t>(p) * nd_ + q) * nr_ + (i - r0_)) * n_ + j)];
+                const double s = blk.v[static_cast<size_t>(((static_cast<int64_t>(p) * nd_ + q) * blk.nr + (i - a)) * blk.nc + (j - c))].real();
+                d = cdouble(d.real() - s, d.imag() - 0.0);
+            }
+        }
     }
 
     Ranges span(bool is_reg, int64_t e) const {
@@ -2799,6 +2879,11 @@ class BaseRows {
 
     void fill(int64_t lo, int64_t hi, bool is_reg, int64_t e) {
         Ranges shorts;
+        struct Toe {
+            int64_t A, ra0, ra1;
+            std::vector<int64_t> B;
+        };
+        std::vector<Toe> toes;
         for (int64_t A = run_of_[lo]; A <= run_of_[hi - 1]; A++) {
             const Run &ra = runs_[A];
             const int64_t ra0 = std::max(ra.s0, lo), ra1 = std::min(ra.s1, hi);
@@ -2821,11 +2906,22 @@ class BaseRows {
                 shorts.push_back({ra0, ra1});
                 continue;
             }
-            for (int64_t B : toe) toeplitz(A, ra0, ra1, B, is_reg, e, false);
+            toes.push_back({A, ra0, ra1, std::move(toe)});
+        }
+        // each run's Toeplitz blocks, a task per off-edge run (see
+        // `base_rows_tasks`); then its other columns, a kernel call each
+        const auto blocks = [&](size_t t) {
+            for (int64_t B : toes[t].B) toeplitz(toes[t].A, toes[t].ra0, toes[t].ra1, B, is_reg, e, false);
+        };
+        if (is_reg)
+            for (size_t t = 0; t < toes.size(); t++) blocks(t);
+        else
+            base_rows_tasks(toes.size(), blocks);
+        for (const Toe &t : toes) {
             Ranges holes;
-            for (int64_t B : toe) holes.push_back({runs_[B].s0, runs_[B].s1});
-            const Ranges rest = subtract_ranges(span(is_reg, ra.edge), holes);
-            if (!rest.empty()) direct({{ra0, ra1}}, rest, is_reg, e);
+            for (int64_t B : t.B) holes.push_back({runs_[B].s0, runs_[B].s1});
+            const Ranges rest = subtract_ranges(span(is_reg, runs_[t.A].edge), holes);
+            if (!rest.empty()) direct({{t.ra0, t.ra1}}, rest, is_reg, e);
         }
         if (shorts.empty()) return;
         shorts = merge_ranges(shorts);
@@ -2849,15 +2945,21 @@ class BaseRows {
                 for (const auto &c : other_.at(lab))
                     for (int64_t q = c.first; q < c.second; q++) ci.push_back(q);
                 Blk v = eval(false, e, ri, ci);
-                for (int p = 0; p < nd_; p++)
-                    for (int q = 0; q < nd_; q++)
-                        for (size_t i = 0; i < ri.size(); i++)
-                            for (size_t j = 0; j < ci.size(); j++) {
-                                cdouble &d = o[static_cast<size_t>(
-                                    ((static_cast<int64_t>(p) * nd_ + q) * nr_ + (ri[i] - r0_)) * n_ + ci[j])];
-                                const cdouble sv = v.at(nd_, p, q, static_cast<int64_t>(i), static_cast<int64_t>(j));
-                                d = cdouble(d.real() - sv.real(), d.imag() - sv.imag());
-                            }
+                const int64_t m = static_cast<int64_t>(ri.size());
+                const std::ptrdiff_t lines = static_cast<std::ptrdiff_t>(nd_ * nd_ * m);
+#if defined(_OPENMP)
+                #pragma omp parallel for schedule(static) if (base_rows_split(static_cast<size_t>(lines) * ci.size()))
+#endif
+                for (std::ptrdiff_t x = 0; x < lines; x++) {
+                    const int pq = static_cast<int>(x / m), p = pq / nd_, q = pq % nd_;
+                    const int64_t i = x % m;
+                    for (size_t j = 0; j < ci.size(); j++) {
+                        cdouble &d = o[static_cast<size_t>(
+                            ((static_cast<int64_t>(p) * nd_ + q) * nr_ + (ri[static_cast<size_t>(i)] - r0_)) * n_ + ci[j])];
+                        const cdouble sv = v.at(nd_, p, q, i, static_cast<int64_t>(j));
+                        d = cdouble(d.real() - sv.real(), d.imag() - sv.imag());
+                    }
+                }
             }
             return;
         }
@@ -2966,16 +3068,24 @@ class BaseRows {
                     }
             }
         }
-        for (int64_t i = ra0; i < ra1; i++) {
-            const int64_t t0 = -sA * (i - a0) - m_min;
+        {
             std::vector<cdouble> &o = *out_;
-            for (int pq = 0; pq < nd2; pq++)
+            const int64_t m = ra1 - ra0;
+            const std::ptrdiff_t lines = static_cast<std::ptrdiff_t>(nd2 * m);
+#if defined(_OPENMP)
+            #pragma omp parallel for schedule(static) if (base_rows_split(static_cast<size_t>(lines * nB)))
+#endif
+            for (std::ptrdiff_t x = 0; x < lines; x++) {
+                const int pq = static_cast<int>(x / m);
+                const int64_t i = ra0 + x % m;
+                const int64_t t0 = -sA * (i - a0) - m_min;
                 for (int64_t j = 0; j < nB; j++) {
                     const int64_t t = sB > 0 ? t0 + j : t0 - j;
                     const cdouble s = F[static_cast<size_t>(pq * size + t)];
                     cdouble &d = o[static_cast<size_t>((pq * nr_ + (i - r0_)) * n_ + b0 + j)];
                     d = cdouble(d.real() - s.real(), d.imag() - s.imag());
                 }
+            }
         }
         if (!ties.empty()) {
             for (int64_t i = ra0; i < ra1; i++) {
@@ -3024,6 +3134,19 @@ class BaseRows {
 };
 
 }  // namespace
+
+BaseRowsRoutes base_rows_routes(bool reset) {
+    BaseRowsRoutes r;
+    r.task_phases = reset ? g_base_task_phases.exchange(0) : g_base_task_phases.load();
+    r.tasks = reset ? g_base_tasks.exchange(0) : g_base_tasks.load();
+    r.row_splits = reset ? g_base_row_splits.exchange(0) : g_base_row_splits.load();
+    return r;
+}
+
+bool set_base_rows_parallel(bool on, int64_t min_elements) {
+    g_base_parallel_min.store(min_elements < 0 ? static_cast<int64_t>(PLACE_PARALLEL_MIN) : min_elements);
+    return g_base_parallel.exchange(on);
+}
 
 bool exact_kernel_auto(const Geometry &g, const std::vector<double> &radius_per_wire,
                        const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip) {

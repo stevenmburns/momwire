@@ -238,6 +238,19 @@ void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basi
                           double eps, double mu, double swept_mem_mb,
                           const std::vector<uint8_t> *below_wire = nullptr);
 
+// TEST HOOKS (momwire#2291): `add_exact_correction`'s base subtraction on
+// every thread, per process: the Toeplitz task phases run on a team and their
+// tasks, and the subtractions split by rows; `reset` zeroes them after
+// reading. `set_base_rows_parallel(false)` keeps it on the calling thread
+// (TEST-ONLY); `min_elements` >= 0 is the size from which a subtraction is
+// split (default 2^15, `place`'s), < 0 restores it. Returns the previous
+// on/off.
+struct BaseRowsRoutes {
+    int64_t task_phases = 0, tasks = 0, row_splits = 0;
+};
+BaseRowsRoutes base_rows_routes(bool reset);
+bool set_base_rows_parallel(bool on, int64_t min_elements = -1);
+
 // The image term of an above-ground fill (`_accumulate_Z_image_chunked`
 // over `PotentialGround.weight_windows()`): observer windows of the
 // real-against-mirrored-source moments into the weighted windowed assembler
