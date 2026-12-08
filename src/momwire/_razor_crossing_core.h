@@ -40,6 +40,13 @@ namespace razor {
 // below wing). Throws FrontError (solve phase) where Python raises.
 void crossing_blocks(const Front &f, std::vector<cd> &z,
                      const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag);
+// The same into a column-major n_basis^2 buffer the caller holds.
+void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                     uintptr_t cancel_flag);
+// The same at wavenumber `k` (a sweep's point on a front built at another):
+// the fields `crossing_blocks` reads formed at k as `Front::build` forms them.
+void crossing_blocks_at(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                        uintptr_t cancel_flag);
 
 // The opt-in feature `crossing_anchors` (`ni_eval::Features::crossing_anchors`):
 // a frequency sweep's cross blocks and node charges computed exactly at a few
