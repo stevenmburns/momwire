@@ -8,7 +8,8 @@ captured from `_compute_Z_operator` before the solve).
     python run.py <N> <buried|over> [fine] [z_out.npy]
 
 ACA_PY=1 runs the Python ACA loop (`_crossing_fill._ACA_CXX = False`), the
-reference of stage 1's C++ route. Runs on the base worktree too (its
+reference of stage 1's C++ route; PLAN_PY=1 the Python sheet census
+(`_near_interface._PLAN_CXX = False`), stage 2's. Runs on the base worktree too (its
 `_ROUTES` lacks the new keys and reports them null)."""
 
 import hashlib
@@ -28,6 +29,8 @@ from momwire import _crossing_fill as cf  # noqa: E402
 
 if os.environ.get("ACA_PY") == "1":
     cf._ACA_CXX = False
+if os.environ.get("PLAN_PY") == "1":
+    cf._near_interface._PLAN_CXX = False
 
 n = int(sys.argv[1])
 ground = sys.argv[2]
