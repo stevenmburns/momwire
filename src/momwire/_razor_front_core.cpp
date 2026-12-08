@@ -19,6 +19,7 @@
 #include "_leggauss_table.h"
 #include "_accel_somm_proj_inline.h"
 #include "_somm_proj_core.h"
+#include "_remainder_graded_core.h"  // the remainder's per-pair rule (momwire#2298)
 #include "_soil_ends_inline.h"
 
 // MSVC builds every TU /fp:fast (setup.py), which may fuse and reassociate.
@@ -1719,8 +1720,34 @@ std::string Front::prepare_compose(int64_t n_qp_sommerfeld) {
     for (size_t s = 0; s < ns; s++)
         for (int c3 = 0; c3 < 3; c3++)
             src_r[3 * s + c3] = seg_p0[3 * s + c3] + seg_h[s] * seg_t[3 * s + c3];
-    n_qp_rem = remainder_qp(obs_pts.data(), 2 * n, seg_p0.data(), src_r.data(), ns, ground_z,
-                            n_qp_sommerfeld, REMAINDER_QP_CAP, REMAINDER_QP_C);
+    // momwire#2298: the remainder's per-pair rule (`_remainder_graded_core.h`,
+    // the one bs2 lists its Galerkin pairs by). Every pair is filled at the
+    // base order, and the pairs the rule lists -- an observer within
+    // LIST_C len / base of a source's mirror, broadside -- have those moments
+    // replaced by their own: graded panels for a narrow spike, the keyed
+    // Gauss rule otherwise. It replaced one deck-wide order
+    // ceil(len / R_min) over the worst pair, which put every pair at that
+    // order and was still ~3x short for the near-singular ones (R1 ~ 2h:
+    // rf32's Zin climbed 5e-5 from q = 34 until q ~ 98).
+    n_qp_rem = n_qp_sommerfeld;
+    {
+        std::vector<int64_t> I, J, Q;
+        graded::point_pairs(obs_pts.data(), static_cast<int64_t>(2 * n), seg_p0.data(), src_r.data(),
+                            static_cast<int64_t>(ns), ground_z, n_qp_sommerfeld, I, J, Q);
+        raised_ptr.clear();
+        raised_src.clear();
+        raised_q.clear();
+        raised_mom.clear();
+        raised_I_.clear();
+        if (!I.empty()) {
+            raised_ptr.assign(2 * n + 1, 0);
+            for (int64_t i : I) raised_ptr[static_cast<size_t>(i) + 1]++;
+            for (size_t o = 0; o < 2 * n; o++) raised_ptr[o + 1] += raised_ptr[o];
+            raised_src = J;
+            raised_q = Q;
+            raised_I_ = I;
+        }
+    }
     r1_max = max_image_distance(seg_p0.data(), src_r.data(), ns, ground_z);
     // The lazy view (momwire#1512): its nodes are filled below, once the
     // census of the windows' reads has named them.
@@ -1804,7 +1831,18 @@ std::string Front::prepare_compose(int64_t n_qp_sommerfeld) {
                                     ground_z, marks);
     else
         need = somm_core::all_nodes_of(g);  // the census would cost more than it saves
+    // the raised pairs' reads (their panels' nodes) join the census
+    // (observers along their path tangents `tans`, the window's obs_tans)
+    if (!raised_I_.empty() && somm_core::census_pays_view(g, n_pairs))
+        graded::point_moments(*grid_view, n_reg, ground_z, k, obs_pts.data(), tans.data(), seg_p0.data(),
+                              src_r.data(), seg_t.data(), raised_I_, raised_src, raised_q, 2, nullptr, &marks, 0);
     somm_core::ensure_nodes(g, need);
+    if (!raised_I_.empty()) {
+        raised_mom.assign(2 * raised_I_.size(), cd(0.0, 0.0));
+        graded::point_moments(*grid_view, n_reg, ground_z, k, obs_pts.data(), tans.data(), seg_p0.data(),
+                              src_r.data(), seg_t.data(), raised_I_, raised_src, raised_q, 2, raised_mom.data(),
+                              nullptr, 0);
+    }
     return "";
 }
 
@@ -1872,6 +1910,11 @@ SolveInputs Front::solve_inputs(uintptr_t cancel_flag) const {
         c.W = rem_W.data();
         c.n_qp = nq;
         c.rem_off = rem_off.empty() ? nullptr : rem_off.data();
+        if (!raised_ptr.empty()) {  // momwire#2298
+            c.raised_ptr = raised_ptr.data();
+            c.raised_src = raised_src.data();
+            c.raised_mom = raised_mom.data();
+        }
     }
     s.window_rows = static_cast<ptrdiff_t>(window_rows);
     s.cancel_flag = cancel_flag;

@@ -87,6 +87,12 @@ struct Compose {
     // at [rem_off[j], rem_off[j + 1]) and W is (2, rem_off[n_seg]);
     // `n_qp` is then unread.
     const int64_t *rem_off = nullptr;
+    // momwire#2298: the raised pairs (`Front::raised_ptr`): path row o's
+    // pairs at [raised_ptr[o], raised_ptr[o + 1]) of raised_src, their moments
+    // (P = 0, 1) in raised_mom, each replacing that row's base-order moments
+    // of its source. Null: nothing listed.
+    const int64_t *raised_ptr = nullptr, *raised_src = nullptr;
+    const cd *raised_mom = nullptr;
     // The below medium's remainder (momwire#1512 B2, `RemainderBelow`): when
     // set, the projection of m observers (points and tangents, (m, 3) row
     // major) against the remainder's source nodes, (m, n_src) row-major into

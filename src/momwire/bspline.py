@@ -815,7 +815,7 @@ _REMAINDER_GRADED = True
 # from its c = 8 twin), so c = 1 alone misses the 1e-6 bar there. Listing is
 # cheap on this route — a pair that barely qualifies is a few panels — so the
 # threshold is set by that measurement, not by cost.
-_REMAINDER_GRADED_C = 4.0
+_REMAINDER_GRADED_C = _remainder_graded.LIST_C  # 4.0; razor2p's too (momwire#2298)
 
 # ...but only where the spike is narrow (momwire#1752 S3, Steve 10-28): a
 # listed pair whose keyed order (the listing rule's `ceil(c len / R_min)` at
@@ -834,7 +834,7 @@ _REMAINDER_GRADED_C = 4.0
 # pair leaves the panels and Z_in moves 3e-6 ohm. 16 is under the ~28 where
 # the keyed rule's Q^2 overtakes a graded pair's cost. 0 is the #1201 route
 # (every listed pair graded), kept as the reference.
-_REMAINDER_GRADED_MIN_Q = 16
+_REMAINDER_GRADED_MIN_Q = _remainder_graded.MIN_Q  # 16; razor2p's too (momwire#2298)
 # momwire#1860 B1 (`crossing_above_rule`): the crossing node's band of
 # segments keeps the cross block's order against every above segment within
 # this many band lengths of the node. Measured: 2 gives the shipped route's
@@ -851,7 +851,7 @@ _B1_NODE_REACH = 2.0
 # junction pairs the tie drops are not negligible: listing them moves the
 # 12-radial screen 2.3e-3 (the brute-force ladder, listed the same way, agrees
 # with the graded answer to 6e-9).
-_REMAINDER_GRADED_EDGE_TOL = 1e-9
+_REMAINDER_GRADED_EDGE_TOL = _remainder_graded.EDGE_TOL  # 1e-9; razor2p's too
 
 
 def _remainder_side(seg_l, seg_r, h, segs, tq, wg, d1):
@@ -874,26 +874,8 @@ def _solved_wires(inputs, dedup):
     return tuple(i for i, k in enumerate(dedup.kept) if k in named)
 
 
-def _segment_touch_lists(seg_l, seg_r):
-    """CSR lists of the segments sharing an endpoint with each segment,
-    each segment included in its own list."""
-    from scipy.spatial import cKDTree
-
-    n = seg_l.shape[0]
-    ends = np.concatenate([seg_l, seg_r])
-    owner = np.concatenate([np.arange(n), np.arange(n)])
-    lens = norm3(seg_r - seg_l)
-    tol = 1e-9 * max(float(lens.max()), 1e-300)
-    pairs = cKDTree(ends).query_pairs(tol, output_type="ndarray")
-    a, b = owner[pairs[:, 0]], owner[pairs[:, 1]]
-    keep = a != b
-    a, b = a[keep], b[keep]
-    ii = np.concatenate([np.arange(n), a, b])
-    jj = np.concatenate([np.arange(n), b, a])
-    key = np.unique(ii * n + jj)
-    ii, jj = key // n, key % n
-    ptr = np.concatenate([[0], np.cumsum(np.bincount(ii, minlength=n))])
-    return ptr, jj
+# `_segment_touch_lists` is the shared remainder core's (momwire#2298).
+_segment_touch_lists = _remainder_graded.segment_touch_lists
 
 
 def _pair_max(I, J, Q, n):

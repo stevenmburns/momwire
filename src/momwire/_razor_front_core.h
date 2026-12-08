@@ -273,13 +273,21 @@ class Front {
     std::vector<double> obs_pts;              // (2 n_basis, 3): the path points
     std::vector<double> sig_a, sig_b;         // (n_basis)
     double r1_max = 0.0;                      // `max_image_distance`
-    int64_t n_qp_rem = 0;                     // `_remainder_qp`
+    int64_t n_qp_rem = 0;                     // the base order (above) / `_remainder_qp`
     std::vector<double> rem_src, rem_t_src;   // (n_seg * n_qp_rem, 3)
     std::vector<double> rem_W;                // (2, n_seg, n_qp_rem)
     // momwire#1688: a below remainder at per-segment orders lays its nodes
     // segment-major, segment g at [rem_off[g], rem_off[g + 1]), and rem_W as
     // (2, n_nodes); empty is the uniform (n_seg * n_qp_rem) layout.
     std::vector<int64_t> rem_off;
+    // momwire#2298: the above remainder's raised (path point, source
+    // segment) pairs (`graded::point_pairs`), as rows by path point:
+    // point o's pairs at [raised_ptr[o], raised_ptr[o + 1]) of raised_src,
+    // their two arc moments (P = 0, 1) in raised_mom, which replace the
+    // base-order moments of those pairs. Empty: nothing listed.
+    std::vector<int64_t> raised_ptr, raised_src, raised_q;
+    std::vector<cd> raised_mom;
+    std::vector<int64_t> raised_I_;  // each pair's path point (the rows of raised_ptr)
     const somm_core::Grid *grid = nullptr;    // owned by get_grid's memo
     std::shared_ptr<somm_proj::GridView> grid_view;
     size_t n_reg = 0;

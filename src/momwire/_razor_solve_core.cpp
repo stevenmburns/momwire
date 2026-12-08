@@ -454,6 +454,21 @@ void SolveContext::compose_rows(const SolveInputs &in, ptrdiff_t lo, ptrdiff_t h
                                              std::to_string(err) + " off the shipped fill");
             }
         }
+        if (c.raised_ptr) {
+            // momwire#2298: the listed pairs' own moments in place of their
+            // base-order ones (the rows are the window's path rows: the
+            // above remainder never gathers)
+            if (gathered) throw std::invalid_argument("razor_solve: raised pairs on a gathered window");
+            cd *mom = mom_.data();
+            for (ptrdiff_t o = 0; o < m_obs; o++) {
+                const ptrdiff_t g = lo * np + o;
+                for (int64_t t = c.raised_ptr[g]; t < c.raised_ptr[g + 1]; t++) {
+                    cd *dst = mom + (o * n_seg + c.raised_src[t]) * 2;
+                    dst[0] = c.raised_mom[2 * t];
+                    dst[1] = c.raised_mom[2 * t + 1];
+                }
+            }
+        }
         reserve(q_, static_cast<size_t>(nb * n));
         q_rows(c_view<const cd, 3>(mom_.data(), {m_u, n_seg, 2}),
                c_view<const int64_t, 1>(q_row_.data(), {m_obs}), in.s_a, in.s_b, in.h_a,

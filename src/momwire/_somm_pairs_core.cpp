@@ -68,7 +68,8 @@ static const double SLACK = 1e-10;  // `_accel_qp_pairs.cpp`'s
 void remainder_qp_pairs_scan(const double *obs, std::ptrdiff_t M, int64_t n_node, const double *mir_l,
                              const double *d, const double *dd, const double *lengths, std::ptrdiff_t S,
                              int64_t base, int64_t cap, double c, double edge_tol,
-                             std::vector<std::vector<QpHit>> &hits, std::vector<unsigned char> &unsure) {
+                             std::vector<std::vector<QpHit>> &hits, std::vector<unsigned char> &unsure,
+                             bool decide_all) {
     using Hit = QpHit;
     const std::ptrdiff_t n_seg = M / n_node;
     const double *O = obs;
@@ -107,8 +108,8 @@ void remainder_qp_pairs_scan(const double *obs, std::ptrdiff_t M, int64_t n_node
                         (std::fabs(ax * dx) + std::fabs(ay * dy) +
                          std::fabs(az * dz)) / ddj;
                     const double tol = SLACK * (mag + std::fabs(t_raw));
-                    if (std::fabs(t_raw - lo_b) <= tol ||
-                        std::fabs(t_raw - hi_b) <= tol) {
+                    if (!decide_all && (std::fabs(t_raw - lo_b) <= tol ||
+                                        std::fabs(t_raw - hi_b) <= tol)) {
                         bad = true;
                         break;
                     }
@@ -134,6 +135,16 @@ void remainder_qp_pairs_scan(const double *obs, std::ptrdiff_t M, int64_t n_node
                 }
                 if (bad) break;
                 if (!(r_min < inf)) continue;  // no interior node: base order
+                if (decide_all) {
+                    // this scan's own R_min decides: ceil(c len / R_min)
+                    // clipped to [base, cap], R_min == 0 the cap
+                    const double qd =
+                        r_min <= 0.0 ? (double)cap
+                                     : std::min(std::max(std::ceil(c * (len / r_min)), (double)base), (double)cap);
+                    const int64_t q = static_cast<int64_t>(qd);
+                    if (q > base) out.push_back(Hit{static_cast<int64_t>(s), q});
+                    continue;
+                }
                 // numpy: ratio = len / R_min (R_min > 0), need = ceil(c ratio),
                 // q = clip(need, base, cap); R_min == 0 -> cap. Certain only
                 // if every R_min in [r_lo, r_hi] gives the same q.

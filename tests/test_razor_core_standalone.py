@@ -167,6 +167,8 @@ CORE_SOURCES = (
     # The B-spline remainder block's kernel (momwire#1517 step 3).
     "_somm_remainder_core.cpp",
     "_somm_pairs_core.cpp",
+    # The remainder's per-pair rule bs2 and razor2p share (momwire#2298).
+    "_remainder_graded_core.cpp",
     "_somm_pairs_owned_core.cpp",
     # bs2's NEC-5 seam, front half, fill and run half (momwire#1517 step 1):
     # deck text to printout bytes for the B-spline basis, linked into

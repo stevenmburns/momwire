@@ -462,6 +462,8 @@ _CANCELLABLE_KERNELS = (
     # fused source-side moments.
     "remainder_field_proj_owned",
     "remainder_graded_inner",
+    # momwire#2298: the point observers' raised pairs on the same rule.
+    "remainder_point_moments",
     # momwire#1348: the below/below and below->above grid fills' contour
     # batches, polled per node.
     "below_six_integrals_batch",

@@ -967,6 +967,11 @@ def _weighted_window_rule(ground):
 
 # momwire#510: the ceiling the grazing-height keying below may raise the
 # Sommerfeld remainder's source order to, and the constant in the rule.
+# Since momwire#2298 they key the BELOW remainder only (per source,
+# momwire#1688); above the plane the order is per pair, on the rule bs2
+# lists its Galerkin pairs by (`_remainder_graded.point_pairs`), because one
+# order keyed at c = 1 to the worst pair was ~3x short for the near-singular
+# pairs (R1 ~ 2h) and charged its order to every pair of the fill.
 #
 # The rule is one Gauss point per closest-approach distance along the source
 # segment — `n_qp ≈ len / R_min`, with `R_min` the nearest an observer comes
@@ -1902,9 +1907,13 @@ class RazorSolver(
         it: when an observer sits nearly over a source segment's image the
         remainder carries a spike of width ~R_min, and at capture 0033's
         1.09e-4 λ three points put the served impedance 171.86 % from the
-        binary. `_remainder_qp` keys the actual order to `len / R_min` and
-        clips it below by this kwarg, so a deck with nothing near the plane
-        is bit-identical and a grazing one is not.
+        binary. Above the plane (momwire#2298) this kwarg is the BASE
+        order of every pair, and the pairs the remainder's per-pair rule
+        lists (`_remainder_graded.point_pairs`: ceil(4 len / R_min) above
+        the base) take their own moments, graded panels for a narrow spike;
+        below it, `_remainder_qp_per_source` keys each source's order to
+        `len / R_min` with this kwarg the floor. A deck with nothing near
+        the plane lists nothing and is bit-identical.
     cancel: optional :class:`~momwire._cancel.CancelToken`; polled at the
         phase boundaries (after geometry, between the fill chunks, before
         the dense solve).
@@ -6885,22 +6894,30 @@ class RazorSolver(
                 # (momwire#1688): the spike is the pair's own, and one hub
                 # segment of a shallow screen asking for 103 no longer
                 # charges every segment of the fill 103 nodes.
-                keyed = (
-                    _remainder_qp_per_source
-                    if isinstance(remainder, _potential_ground.RemainderBelow)
-                    else _remainder_qp
-                )
+                # Above the plane the order is PER PAIR (momwire#2298): every
+                # pair at the base order, and the pairs the remainder's
+                # per-pair rule lists (the one bs2 lists its Galerkin pairs
+                # by, `_remainder_graded.point_pairs`) on their own rule --
+                # graded panels for a narrow spike. The deck-wide order it
+                # replaced was keyed to the worst pair at c = 1, ~3x short for
+                # the near-singular ones (R1 ~ 2h), and charged every pair.
+                below = isinstance(remainder, _potential_ground.RemainderBelow)
                 rem_fn = remainder.field_windows(
                     (sources["obs_pts"], sources["obs_tans"]),
                     (sources["src_l"], sources["src_r"], sources["src_t"]),
                     n_moment=2,
-                    n_qp=keyed(
-                        sources["obs_pts"],
-                        sources["src_l"],
-                        sources["src_r"],
-                        self.ground_z,
-                        self.n_qp_sommerfeld,
+                    n_qp=(
+                        _remainder_qp_per_source(
+                            sources["obs_pts"],
+                            sources["src_l"],
+                            sources["src_r"],
+                            self.ground_z,
+                            self.n_qp_sommerfeld,
+                        )
+                        if below
+                        else self.n_qp_sommerfeld
                     ),
+                    **({} if below else {"raise_pairs": True}),
                 )
 
         w_step = _schedule.elem_rows(_WEIGHTED_CHUNK_ELEMS, prepared["n_seg"])
@@ -7366,6 +7383,12 @@ class RazorSolver(
                         np.stack([s_a[lo:hi], s_b[lo:hi]], axis=1).ravel(),
                         np.stack([sig_a[lo:hi], sig_b[lo:hi]], axis=1).ravel(),
                     )
+                    # the classes are the base order's: the listed pairs take
+                    # their own moments, as the window's own rows do
+                    # (momwire#2298)
+                    raise_rows = getattr(rem_fn, "raise_rows", None)
+                    if raise_rows is not None:
+                        f_q = raise_rows(f_q, lo * n_path)
                     if reuse.mode == 2:
                         ref = rem_fn(lo * n_path, hi * n_path)
                         _reuse_check(

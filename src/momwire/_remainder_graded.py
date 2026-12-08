@@ -477,3 +477,195 @@ def _inner_moments(
     wu = (lj_n * w_i)[:, None] * u_i[:, None] ** powers[None, :]
     starts_i = np.flatnonzero(np.r_[True, i_own[1:] != i_own[:-1]])
     return np.add.reduceat(F[:, None] * wu, starts_i, axis=0)
+
+
+# ---------------------------------------------------------------------------
+# Point observers (momwire#2298): the same rule read by a consumer that tests
+# at POINTS (razor2p's testing paths), where there is no outer integral. The
+# listing is `_quadrature.remainder_qp_pairs`' with one observer node per
+# row, at bspline's graded constants below; a listed pair's source integral is
+# `_inner_moments`' graded panels when its keyed order is at least `MIN_Q`,
+# and that order's Gauss rule over the segment otherwise. The C++ core
+# (`_remainder_graded_core.h`, `mw::graded`) is the one bs2's own C++ fill
+# reads, and the executable's front calls it too, so with the accelerator
+# loaded the Python route and the executable run the same arithmetic.
+# ---------------------------------------------------------------------------
+
+# The listing constant, the graded threshold, the broadside guard's tolerance
+# and the order cap: bspline's `_REMAINDER_GRADED_C`, `_REMAINDER_GRADED_MIN_Q`,
+# `_REMAINDER_GRADED_EDGE_TOL` and `_REMAINDER_QP_CAP` (the measurements are
+# beside them there), and `mw::graded`'s constants.
+LIST_C = 4.0
+MIN_Q = 16
+EDGE_TOL = 1e-9
+QP_CAP = 192
+
+
+def segment_touch_lists(seg_l, seg_r):
+    """CSR lists of the segments sharing an endpoint with each segment,
+    each segment included in its own list (`mw::graded::touch_lists`)."""
+    from scipy.spatial import cKDTree
+
+    n = seg_l.shape[0]
+    ends = np.concatenate([seg_l, seg_r])
+    owner = np.concatenate([np.arange(n), np.arange(n)])
+    lens = norm3(seg_r - seg_l)
+    tol = 1e-9 * max(float(lens.max()), 1e-300)
+    pairs = cKDTree(ends).query_pairs(tol, output_type="ndarray")
+    a, b = owner[pairs[:, 0]], owner[pairs[:, 1]]
+    keep = a != b
+    a, b = a[keep], b[keep]
+    ii = np.concatenate([np.arange(n), a, b])
+    jj = np.concatenate([np.arange(n), b, a])
+    key = np.unique(ii * n + jj)
+    ii, jj = key // n, key % n
+    ptr = np.concatenate([[0], np.cumsum(np.bincount(ii, minlength=n))])
+    return ptr, jj
+
+
+def _acc_has(name):
+    acc = _sommerfeld._acc
+    return acc is not None and hasattr(acc, name)
+
+
+def point_pairs(obs, seg_l, seg_r, gz, base):
+    """The raised (observer point, source segment) pairs `(I, J, Q)`, sorted
+    by I then J: Q = clip(ceil(LIST_C len / R_min), base, QP_CAP) above
+    `base`, R_min the point's broadside distance to the source's mirror (0:
+    the cap), and every segment touching a listed source raised with it at
+    the largest Q that reaches it (bs2's column one-ring: the ridge runs on
+    past the source's end). Empty for a deck whose bound lists nothing,
+    which fills exactly as before."""
+    obs = np.ascontiguousarray(obs, dtype=np.float64)
+    seg_l = np.ascontiguousarray(seg_l, dtype=np.float64)
+    seg_r = np.ascontiguousarray(seg_r, dtype=np.float64)
+    if _acc_has("remainder_point_pairs"):
+        return _sommerfeld._acc.remainder_point_pairs(
+            obs, seg_l, seg_r, float(gz), int(base)
+        )
+    # numpy: the C++ scan's expressions (`decide_all`), element by element.
+    empty = (np.empty(0, np.int64), np.empty(0, np.int64), np.empty(0, np.int64))
+    if obs.shape[0] == 0 or seg_l.shape[0] == 0:
+        return empty
+    mir_l, mir_r = seg_l.copy(), seg_r.copy()
+    mir_l[:, 2] = 2.0 * gz - seg_l[:, 2]
+    mir_r[:, 2] = 2.0 * gz - seg_r[:, 2]
+    d = mir_r - mir_l
+    dd = (d[:, 0] * d[:, 0] + d[:, 2] * d[:, 2]) + d[:, 1] * d[:, 1]
+    lengths = norm3(seg_r - seg_l)
+    h_min = min(
+        float(np.min(np.minimum(seg_l[:, 2], seg_r[:, 2]) - gz)),
+        float(np.min(obs[:, 2] - gz)),
+    )
+    if (
+        h_min > 0.0
+        and math.ceil(LIST_C * (float(lengths.max()) / (2.0 * h_min))) <= base
+    ):
+        return empty
+    I_out, J_out, Q_out = [], [], []
+    for j in range(seg_l.shape[0]):
+        if not (lengths[j] > 0.0 and dd[j] > 0.0):
+            continue
+        a = obs - mir_l[j]
+        t_raw = (a[:, 0] * d[j, 0] + a[:, 1] * d[j, 1] + a[:, 2] * d[j, 2]) / dd[j]
+        ok = (t_raw > -EDGE_TOL) & (t_raw < 1.0 + EDGE_TOL)
+        t = np.clip(t_raw, 0.0, 1.0)
+        r = norm3(obs - (mir_l[j] + t[:, None] * d[j]))
+        with np.errstate(divide="ignore"):
+            need = np.ceil(LIST_C * (lengths[j] / r))
+        q = np.where(r <= 0.0, QP_CAP, np.minimum(np.maximum(need, base), QP_CAP))
+        rows = np.flatnonzero(ok & (q > base))
+        I_out.append(rows)
+        J_out.append(np.full(rows.size, j, np.int64))
+        Q_out.append(q[rows].astype(np.int64))
+    if not I_out:
+        return empty
+    I, J, Q = np.concatenate(I_out), np.concatenate(J_out), np.concatenate(Q_out)
+    if I.size == 0:
+        return empty
+    # the column one-ring (see `mw::graded::point_pairs`)
+    n = seg_l.shape[0]
+    ptr, idx = segment_touch_lists(seg_l, seg_r)
+    counts = np.diff(ptr)[J]
+    k = np.repeat(np.arange(J.size), counts)
+    off = np.arange(k.size) - np.repeat(np.cumsum(counts) - counts, counts)
+    jj = idx[ptr[J][k] + off]
+    uk, inv = np.unique(I[k].astype(np.int64) * n + jj, return_inverse=True)
+    q = np.zeros(uk.size, dtype=np.int64)
+    np.maximum.at(q, inv, Q[k])
+    return uk // n, uk % n, q
+
+
+def point_census(obs, seg_l, seg_r, pairs, gz, grid):
+    """The grid nodes `point_moments` reads, a bool mask per region, or None
+    without the accelerator (the caller then takes the whole grid)."""
+    if not _acc_has("remainder_point_nodes"):
+        return None
+    I, J, Q = pairs
+    masks = _sommerfeld._acc.remainder_point_nodes(
+        np.ascontiguousarray(obs, dtype=np.float64),
+        np.ascontiguousarray(seg_l, dtype=np.float64),
+        np.ascontiguousarray(seg_r, dtype=np.float64),
+        I,
+        J,
+        Q,
+        float(gz),
+        *_sommerfeld._census_args(grid),
+    )
+    return [np.asarray(m, dtype=bool) for m in masks]
+
+
+def point_moments(
+    obs, t_obs, seg_l, seg_r, t_src, pairs, gz, k, grid, d1, cancel_flag=0
+):
+    """`v[n, P]`, the listed pairs' source moments `∫ t_obs·F·t_src u^P du`
+    over segment J[n] at observer I[n] (u the arc length from seg_l), P < d1:
+    graded panels where Q >= MIN_Q, the keyed Gauss rule at Q otherwise."""
+    I, J, Q = pairs
+    if _acc_has("remainder_point_moments"):
+        return _sommerfeld._acc.remainder_point_moments(
+            np.ascontiguousarray(obs, dtype=np.float64),
+            np.ascontiguousarray(t_obs, dtype=np.float64),
+            np.ascontiguousarray(seg_l, dtype=np.float64),
+            np.ascontiguousarray(seg_r, dtype=np.float64),
+            np.ascontiguousarray(t_src, dtype=np.float64),
+            I,
+            J,
+            Q,
+            int(d1),
+            float(gz),
+            float(k),
+            *_sommerfeld.grid_cpp_args(grid),
+            int(cancel_flag),
+        )
+    # numpy: `_inner_moments` for the graded pairs, the keyed rule's own
+    # nodes through `remainder_field_proj_owned` for the rest.
+    out = np.zeros((I.size, d1), dtype=np.complex128)
+    if I.size == 0:
+        return out
+    A = seg_l[J]
+    D = seg_r[J] - seg_l[J]
+    L = norm3(D)
+    powers = np.arange(d1)
+    graded = Q >= MIN_Q
+    if graded.any():
+        g = np.flatnonzero(graded)
+        xg, wg = leggauss(N_PANEL)
+        out[g] = _inner_moments(
+            obs[I[g]], t_obs[I[g]], A[g], D[g], t_src[J[g]], L[g], gz, k, grid,
+            _lattice(grid), xg, wg, powers, cancel_flag,
+        )  # fmt: skip
+    for q in np.unique(Q[~graded]):
+        g = np.flatnonzero((~graded) & (Q == q))
+        xg, wg = leggauss(int(q))
+        own, t, w = _nodes(np.arange(g.size), np.zeros(g.size), np.ones(g.size), xg, wg)
+        src = A[g][own] + t[:, None] * D[g][own]
+        F = _sommerfeld.remainder_field_proj_owned(
+            obs[I[g]], t_obs[I[g]], src, t_src[J[g]][own], own, gz, k, grid, cancel_flag
+        )
+        lj = L[g][own]
+        wu = (lj * w)[:, None] * (lj * t)[:, None] ** powers[None, :]
+        out[g] = np.add.reduceat(
+            F[:, None] * wu, np.flatnonzero(np.r_[True, own[1:] != own[:-1]]), axis=0
+        )
+    return out

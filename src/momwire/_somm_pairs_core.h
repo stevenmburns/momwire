@@ -28,6 +28,9 @@ void remainder_graded_inner(const somm_proj::GridView &G, double ground_z, doubl
 // `_accel_qp_pairs.cpp`): for each source j, the observer segments (n_node
 // nodes each, obs (n_seg n_node, 3)) whose order is certainly above `base`,
 // as (row, q), or `unsure[j]` set when the numpy body must decide.
+// `decide_all` (razor2p's point observers, momwire#2298): no source is left
+// unsure; each is decided by this scan's own arithmetic, which is then the
+// rule's definition for that caller (the Python route calls this same scan).
 struct QpHit {
     int64_t row;
     int64_t q;
@@ -35,6 +38,7 @@ struct QpHit {
 void remainder_qp_pairs_scan(const double *obs, std::ptrdiff_t M, int64_t n_node, const double *mir_l,
                              const double *d, const double *dd, const double *lengths, std::ptrdiff_t S,
                              int64_t base, int64_t cap, double c, double edge_tol,
-                             std::vector<std::vector<QpHit>> &hits, std::vector<unsigned char> &unsure);
+                             std::vector<std::vector<QpHit>> &hits, std::vector<unsigned char> &unsure,
+                             bool decide_all = false);
 
 }  // namespace somm_core
