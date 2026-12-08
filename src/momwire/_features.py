@@ -1057,7 +1057,14 @@ FEATURES: dict[str, Feature] = {
                 "computing each. Much faster on large radial fields; the input "
                 "impedance moves by about one part in a billion."
             ),
-            # DRIFT_MEASURED
+            # |dZin|/|Zin| against off, full precision (the nec5-razor2p
+            # executable's MW_EXE_ARRAYS, Rocketlake avx2, 8 threads both
+            # sides): every deck under tests/fixtures the table route took (50
+            # decks, 54 runs), worst 2.4e-9 (buried_grazing_1672/deep_s40),
+            # and invented radial fields of 16 to 64 radials, over 5 mS/m and
+            # 0.5 S/m, with buried legs to 3 m, at 7 and 28 MHz: at most
+            # 3.4e-10. Every built box sat within 8e-9 (key-scaled) of the
+            # column twin at sampled interior points.
             drift=1e-8,
             offer=False,
         ),
