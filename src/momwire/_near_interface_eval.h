@@ -236,6 +236,11 @@ struct Features {
     // (`_razor_crossing_core.h`, `set_band_plan`); not a near-interface lever
     // either: the crossing fill reads it from the active features.
     bool crossing_anchors = false;
+    // razor2p's cross blocks from one crossing table a fill builds and a
+    // direct contraction (`CrossingCheb` below, `_razor_crossing_core.cpp`);
+    // not a near-interface lever: the crossing fill reads it from the active
+    // features.
+    bool crossing_cheb = false;
     // The one fill-reuse switch (momwire#1982, #2063 step 4). Not a
     // near-interface lever: carried here because this is where an
     // executable's requested features live, and each route reads it from
@@ -395,6 +400,79 @@ class CrossingEndsFirst {
   private:
     bool after_main_;
 };
+
+// The opt-in feature `crossing_cheb`'s table (`_crossing_cheb_inline.h`): one
+// a fill, at one wavenumber, over the fill's extents in rho_eff, height z
+// above and depth d below the interface. The column twin it is built from is
+// not reentrant, so it is used in three phases and never calls the twin from
+// inside a caller's parallel region:
+//   1. `mark` (any thread; the table only read): what some rows need -- the
+//      boxes they read, and the rows the twin takes (the corner zone, any row
+//      outside the extents) -- into the caller's own `Need`;
+//   2. `prepare` (one thread, outside any parallel region; the twin threads
+//      inside it): the needs built and evaluated, in an order fixed by the
+//      needs alone (boxes ascending, twin rows sorted by their bits), so no
+//      value depends on the thread count;
+//   3. `rows` (any thread; read only): rows a `prepare` covered. A row none
+//      covered throws std::logic_error rather than reach the twin.
+class CrossingCheb {
+  public:
+    // Thrown by `prepare` when the fill's rows need more boxes or twin rows
+    // than a table holds: the caller declines the table and fills the shipped
+    // way (nothing it formed from this table may reach the matrix).
+    struct Declined : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
+    struct Need {
+        std::vector<char> box;      // boxes to build
+        std::vector<double> exact;  // (n, 3) rows for the twin, repeats allowed
+    };
+    CrossingCheb(const Evaluator &ev, double rho_max, double z_max, double d_max);
+    ~CrossingCheb();
+    CrossingCheb(const CrossingCheb &) = delete;
+    CrossingCheb &operator=(const CrossingCheb &) = delete;
+    // False when the extents need more boxes than a table indexes: the
+    // caller fills the shipped way.
+    bool ok() const;
+    Need need() const;
+    void mark(const double *rows, size_t m, Need &n) const;
+    static void merge(Need &into, Need &from);
+    void prepare(Need &n);
+    void rows(const double *rows, size_t m, Six *out) const;
+    // Every built box against the column twin at `per_box` fixed interior
+    // points (not nodes): the worst error over the six keys scaled by the
+    // point's largest key, where it was, and the points over 1e-8. Serial;
+    // a test's check, not part of a fill.
+    struct Check {
+        int64_t points = 0, over_1e8 = 0;
+        double worst = 0.0;
+        double at[3] = {0.0, 0.0, 0.0};
+    };
+    Check check(int per_box);
+    // After a fill's last row: the self-check a test asked for
+    // (`crossing_cheb_set_check`), into the counts. Serial.
+    void finish();
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> p_;
+};
+
+// What the tables did since the last reset, summed as each one ends: the
+// fills that built one and those that declined it (`ok` false), boxes built,
+// nodes evaluated, and rows read from boxes and from the twin's rows.
+// With a self-check asked for, the points checked, those over 1e-8 and the
+// worst (`CrossingCheb::Check`) over every fill.
+struct CrossingChebCounts {
+    int64_t fills = 0, declined = 0, boxes = 0, nodes = 0, table_rows = 0, exact_rows = 0;
+    int64_t check_points = 0, check_over_1e8 = 0;
+    double check_worst = 0.0;
+};
+CrossingChebCounts crossing_cheb_counts(bool reset);
+void crossing_cheb_declined();
+// A test's hook: every later fill's table checked at `per_box` points a box
+// as it finishes (0: none, the default). Returns the previous setting.
+int crossing_cheb_set_check(int per_box);
 
 // Python's repr of a float (the refusals' numbers).
 std::string py_repr(double x);
