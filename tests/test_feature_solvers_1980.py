@@ -503,8 +503,8 @@ def test_the_executables_stamp_only_what_their_formulation_honours():
             if not F.honours(name, kind):
                 expected.add((basis, name))
     assert ignored == expected
-    # What keeps nec5-bs2's refusal: the razor2p-only row stays.
-    assert only_on == {"crossing_anchors": "razor2p"}
+    # What keeps nec5-bs2's refusal: the razor2p-only rows stay.
+    assert only_on == {"crossing_anchors": "razor2p", "crossing_cheb": "razor2p"}
 
 
 # --- the near-interface levers --------------------------------------------------
