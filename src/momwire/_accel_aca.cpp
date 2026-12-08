@@ -458,9 +458,37 @@ py::tuple sheet_plan_designed(py::list pairs, double k_p, cd k_m, double wire_ra
     return py::make_tuple(arr(plan.planes), arr(plan.heights), arr(plan.depths), lo, hi, cones, plan.fold, stats);
 }
 
+// TEST-ONLY: a feature set as {name: on}, for a test that the C++ routes
+// called from a Python fill leave the process-wide sets as they found them.
+py::dict features_dict(const ni_eval::Features &f) {
+    py::dict d;
+    d["point_cplx_staged"] = f.point_cplx_staged;
+    d["factored_columns"] = f.factored_columns;
+    d["height_sheet_recal"] = f.height_sheet_recal;
+    d["crossing_table"] = f.crossing_table;
+    d["crossing_above_rule"] = f.crossing_above_rule;
+    d["crossing_sheet_retune"] = f.crossing_sheet_retune;
+    d["kcl_nullspace"] = f.kcl_nullspace;
+    d["exact_kernel_series"] = f.exact_kernel_series;
+    d["crossing_anchors"] = f.crossing_anchors;
+    d["pair_reuse"] = f.pair_reuse;
+    d["transmitted_anchors"] = f.transmitted_anchors;
+    return d;
+}
+
 }  // namespace aca2289
 
 void register_aca(py::module_ &m) {
+    m.def(
+        "near_interface_feature_sets",
+        []() {
+            py::dict d;
+            d["active"] = aca2289::features_dict(ni_eval::active_features());
+            d["requested"] = aca2289::features_dict(ni_eval::requested_features());
+            return d;
+        },
+        "TEST-ONLY: the evaluator's active and requested feature sets as this thread "
+        "reads them, {name: on} each.");
     py::class_<aca2289::FillTwin>(m, "CrossingFillTwin")
         .def(py::init<py::object, double, aca2289::cd>(), py::arg("plan"), py::arg("k_p"), py::arg("k_m"),
              "momwire#2289: one crossing fill's C++ side (its plan as the evaluator reads it, "

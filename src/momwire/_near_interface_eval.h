@@ -335,12 +335,17 @@ class FeatureRequest {
     Features saved_;
 };
 
-// A Python fill's own levers around a C++ route it calls from inside that
-// fill (momwire#2289, the crossing ACA's samples): active = `f` for the
-// scope's lifetime, then back, as `FeatureFill` does with the requested set.
-// The Python fill holds its levers in contextvars (`_near_interface.
-// levers_scope`), which this route cannot read, so the caller hands them in.
-// Same thread rules as `FeatureFill`.
+// A Python fill's own levers around a C++ route it calls inside that fill
+// (momwire#2289: the crossing ACA's samples, the direct groups' tables, the
+// census): `active_features()` answers `f` on THIS thread for the scope's
+// lifetime, then what it answered before. The Python fill holds its levers
+// in contextvars, which this route cannot read, so the caller hands them in.
+//
+// It never writes the process-wide active set: a C++ fill on another thread
+// (`FeatureFill`) neither reads these levers nor has its own save / restore
+// pair interleaved with this one. Every read on these routes is on the
+// calling thread (the column twin and the sheets take the levers as
+// arguments), so the thread's own set is the whole of it.
 class ActiveFeatures {
   public:
     explicit ActiveFeatures(const Features &f);
@@ -349,7 +354,8 @@ class ActiveFeatures {
     ActiveFeatures &operator=(const ActiveFeatures &) = delete;
 
   private:
-    Features saved_;
+    Features mine_;
+    const Features *saved_;
 };
 
 // The plane, height and cone sheets built while it lives are dropped when it

@@ -1058,7 +1058,10 @@ bool *feature_slot(Features &f, const std::string &name) {
 }  // namespace
 
 Features &requested_features() { return g_requested; }
-const Features &active_features() { return g_active; }
+// `ActiveFeatures`' set, this thread's alone; null outside one.
+thread_local const Features *t_active = nullptr;
+
+const Features &active_features() { return t_active != nullptr ? *t_active : g_active; }
 
 bool request_feature(const std::string &name, bool stamped) {
     bool *slot = feature_slot(g_requested, name);
@@ -1140,9 +1143,9 @@ CrossingEndsFirst::CrossingEndsFirst(bool taken_before) : after_main_(g_crossing
 
 CrossingEndsFirst::~CrossingEndsFirst() { g_crossing_taken = g_crossing_taken || after_main_; }
 
-ActiveFeatures::ActiveFeatures(const Features &f) : saved_(g_active) { g_active = f; }
+ActiveFeatures::ActiveFeatures(const Features &f) : mine_(f), saved_(t_active) { t_active = &mine_; }
 
-ActiveFeatures::~ActiveFeatures() { g_active = saved_; }
+ActiveFeatures::~ActiveFeatures() { t_active = saved_; }
 
 struct SheetScope::Held {
     std::vector<decltype(g_sheets)::key_type> sheets;
