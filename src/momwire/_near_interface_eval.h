@@ -67,7 +67,15 @@ struct NodePair {
     const double *below;
     size_t n_below;
 };
-SheetPlan sheet_plan(double k_p, cd k_m, const std::vector<NodePair> &specs, double wire_radius);
+// What the census guarded and declined, in rows (`_SHEET_STATS`' keys of
+// the same names), for a Python fill that plans through this route
+// (momwire#2289); `cancel_flag` a CancelToken's int32, polled where the
+// Python census polls (ni_core::Aborted).
+struct PlanStats {
+    int64_t guarded_rows = 0, declined_rows = 0, cone_declined_rows = 0;
+};
+SheetPlan sheet_plan(double k_p, cd k_m, const std::vector<NodePair> &specs, double wire_radius,
+                     PlanStats *stats = nullptr, uintptr_t cancel_flag = 0);
 
 // An open-addressing map from an exact triple's bits (each `x + 0.0`, so
 // -0.0 and 0.0 are one key) to a dense index: what `_unique_rows` and the
