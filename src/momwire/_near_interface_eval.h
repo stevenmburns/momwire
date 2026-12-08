@@ -175,8 +175,15 @@ void designed_index(const Evaluator &ev, Memo &memo, const double *rho, const do
 void point_tables(const Evaluator &ev, const SheetPlan *plan, const double *rows, size_t m, cd *out);
 
 // `_evaluate_fresh` over distinct rows (m, 3): (m, 6).
+// What `_evaluate_fresh` adds to `_SHEET_STATS` (momwire#2289, for a Python
+// fill evaluating through this route): the rows the column twin took, the
+// rows a sheet served, of those a height's, the sheets used (planes, heights
+// and cones with rows in the call) and the rows a cone served.
+struct FreshStats {
+    int64_t exact_rows = 0, sheet_rows = 0, height_rows = 0, sheet_planes = 0, cone_rows = 0;
+};
 void evaluate_fresh(const Evaluator &ev, const double *rows, size_t m, const int64_t *labels,
-                    const SheetPlan *plan, ni_core::ColumnCache *cache, Six *out);
+                    const SheetPlan *plan, ni_core::ColumnCache *cache, Six *out, FreshStats *stats = nullptr);
 
 // TEST-ONLY (momwire#1595 option A): one cone surface's table as the fills
 // build it (`ConeSheet`), grown to u_max: its u cell edges and its values,

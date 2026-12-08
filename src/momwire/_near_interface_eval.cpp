@@ -1257,8 +1257,10 @@ void Memo::insert(const double *row, const Six &v) {
 }
 
 void evaluate_fresh(const Evaluator &ev, const double *rows, size_t m, const int64_t *labels,
-                    const SheetPlan *plan, ni_core::ColumnCache *cache, Six *out) {
+                    const SheetPlan *plan, ni_core::ColumnCache *cache, Six *out, FreshStats *stats) {
     if (m == 0) return;
+    FreshStats own;
+    FreshStats &st = stats != nullptr ? *stats : own;
     // `_sheet_take`: planes, then cones (`_cone_take`), then heights
     std::vector<char> take(m, 0), on_plane(m, 0);
     std::vector<int> cone(m, -1);
@@ -1307,6 +1309,7 @@ void evaluate_fresh(const Evaluator &ev, const double *rows, size_t m, const int
     }
     if (!any) {
         column_twin(ev, rows, m, labels, cache, out);
+        st.exact_rows += static_cast<int64_t>(m);
         return;
     }
     // `_evaluate_with_sheets`: the rest through the twin, alone.
@@ -1324,6 +1327,8 @@ void evaluate_fresh(const Evaluator &ev, const double *rows, size_t m, const int
         column_twin(ev, rest.data(), rest_i.size(), labels ? rest_lab.data() : nullptr, cache, got.data());
         for (size_t j = 0; j < rest_i.size(); j++) out[rest_i[j]] = got[j];
     }
+    st.exact_rows += static_cast<int64_t>(rest_i.size());
+    st.sheet_rows += static_cast<int64_t>(m - rest_i.size());
     // `_serve_from_sheets`: planes, then heights, each grown to this call's
     // farthest row on it.
     std::lock_guard<std::mutex> lock(g_sheet_mutex);
@@ -1351,6 +1356,8 @@ void evaluate_fresh(const Evaluator &ev, const double *rows, size_t m, const int
                     ext = std::max(ext, rows[3 * i + 1]);
             }
             if (idx.empty()) continue;
+            st.sheet_planes++;
+            if (height) st.height_rows += static_cast<int64_t>(idx.size());
             const double depth = height ? plan->depths[k] : -1.0;
             const double s_max = height ? v - ext : ext - v;
             PlaneSheet &sh = plane_sheet(ev.k_p, ev.k_m, v, height, depth);
@@ -1388,6 +1395,8 @@ void evaluate_fresh(const Evaluator &ev, const double *rows, size_t m, const int
                 u_max = std::max(u_max, uu);
             }
             if (idx.empty()) continue;
+            st.sheet_planes++;
+            st.cone_rows += static_cast<int64_t>(idx.size());
             std::vector<cd> vlo;
             ConeSheet &lo = cone_sheet(ev.k_p, ev.k_m, c, c.blo, a, CONE_P);
             lo.cover(u_max, ev.n_threads);
