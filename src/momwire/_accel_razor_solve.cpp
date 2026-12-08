@@ -851,16 +851,16 @@ py::dict razor_buried_stages(py::dict kw, int64_t chunk_elems, std::string below
 
 // RazorSolver's opt-in `crossing_cheb` (razor.py `_crossing_cheb_terms`): the
 // cross blocks and node charges of the solver's front at wavenumber `k`, from
-// the C++ fill's table route (`crossing_terms` with the feature on), added
-// into Z (n x n, complex, Fortran order) in place, so Python's matrix takes
-// the same operations, in the same order, as the executable's. The front is
-// built from the constructor's arguments (`_cxx_kwargs`) and must be the
-// Python fill's: the same segments (`seg_p0`) and wings (`wing_seg`), else Z
-// is untouched; a sweep's k is formed on it (`crossing_blocks_at`). `factored_columns` is the fill's momwire#1860 L1 lever,
-// which the column twin under the table reads. Returns "" when the table's
-// terms were added; "declined" when the fill declined its table
-// (`CrossingCheb::Declined`) and the C++ fill's shipped cross terms -- Python's
-// own, bit for bit -- were added instead; else why nothing was added.
+// the C++ fill's table route alone (`crossing_terms_cheb`), added into Z (n x
+// n, complex, Fortran order) in place, so Python's matrix takes the same
+// operations, in the same order, as the executable's. The front is built
+// from the constructor's arguments (`_cxx_kwargs`) and must be the Python
+// fill's: the same segments (`seg_p0`) and wings (`wing_seg`); a sweep's k is
+// formed on it. Returns "" when the table's terms were added, else why not --
+// "declined" for a deck that declines its table -- with Z untouched, and
+// Python fills its own cross terms under its own levers. The one lever the
+// table route reads is the column twin's momwire#1860 L1 (`factored_columns`,
+// the fill's own, handed in); no other feature reaches it.
 std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<double> seg_p0,
                                 py::array_t<int64_t> wing_seg, bool factored_columns, int64_t chunk_elems,
                                 uintptr_t cancel_flag) {
@@ -893,16 +893,21 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
         for (ptrdiff_t q = 0; q < 2; q++)
             if (ws(m, q) != f.wing_seg[static_cast<size_t>(2 * m + q)]) return "other-geometry";
     cd *z = static_cast<cd *>(Z.mutable_data());
-    const int64_t declined = ni_eval::crossing_cheb_counts(false).declined;
+    bool served = false, aborted = false;
     {
         py::gil_scoped_release release;
-        ni_eval::Features lever;
+        ni_eval::Features lever = ni_eval::active_features();
         lever.factored_columns = factored_columns;
-        lever.crossing_cheb = true;
         const ni_eval::ActiveFeatures scope(lever);
-        mw::razor::crossing_terms(f, k, z, cancel_flag);
+        try {
+            served = mw::razor::crossing_terms_cheb(f, k, z, cancel_flag);
+        } catch (const ni_core::Aborted &) {
+            aborted = true;  // the column twin's abort, or the table loops'
+        }
     }
-    return ni_eval::crossing_cheb_counts(false).declined > declined ? "declined" : "";
+    // this module's `AcceleratorAborted`, which `_accel` maps to SolveAborted
+    if (aborted) throw AbortedError{};
+    return served ? "" : "declined";
 }
 
 py::dict crossing_cheb_counts(bool reset) {
