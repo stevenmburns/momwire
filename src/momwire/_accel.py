@@ -484,6 +484,9 @@ _CANCELLABLE_KERNELS = (
     "class_sums",
     "stable_tile_order",
     "late_sandwich_rows",
+    # momwire#2289: the crossing fill's far-block ACA, its samples' column
+    # twin and sheets included.
+    "aca_far_designed",
 )
 
 # Methods of the extension's classes that take `cancel_flag`, as (class,

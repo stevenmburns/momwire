@@ -666,6 +666,8 @@ _ACCEL_SOURCES = [
     # momwire#1497: the fused elementwise complex multiply (`_cmul.cmul`). Its
     # own TU so that no existing kernel's codegen can move with it.
     "src/momwire/_accel_cmul.cpp",
+    # momwire#2289: the crossing fill's far-block ACA through the fill's memo.
+    "src/momwire/_accel_aca.cpp",
     # The razor2p solve prototype: every fill window and the LU in one C++
     # call (`_razor_solve_core.cpp`, Python-free) and its binding. Their own
     # TUs: they only CALL the razor kernels, across a TU boundary, so no

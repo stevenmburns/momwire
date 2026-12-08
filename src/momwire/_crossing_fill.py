@@ -734,6 +734,13 @@ _STREAMED_WHOLE_ROWS = True
 # so existing scripts and bisect notes keep working.
 _WHOLE_AXIS_NO_ACA = bool(os.environ.get("MOMWIRE_CROSSING_FORCE_DENSE"))
 
+# momwire#2289 stage 1: a sandwich's far-block ACA in C++ (`_aca_far_cxx`),
+# each sample's designed tables included, through the fill's own memo.
+# TEST-ONLY to set False: the per-block Python loop, the reference the C++
+# route is held to bit for bit (tests/test_aca_far_cxx_2289.py).
+_ACA_CXX = True
+_ACA_FAR_DESIGNED = getattr(_accel.acc, "aca_far_designed", None)
+
 
 def _graded_u(h, toward_end, a, growth=2.0, gx=_GX8, gw=_GW8):
     """Quadrature (u, w) on [0, h], log-graded (a-scale, `growth`-factored)
@@ -2372,6 +2379,10 @@ _ROUTES = dict.fromkeys(
         "far_dense_blocks",
         "keyed_main_splits",
         "keyed_declined",
+        # momwire#2289: the sandwiches whose far blocks the C++ ACA
+        # factored (`_aca_far_cxx`), and those the Python loop did.
+        "far_aca_cxx",
+        "far_aca_py",
     ),
     0,
 )
@@ -9042,6 +9053,86 @@ def _dense_beats_aca(Ac, Bc, iA, iB, a_wire, keyed=False):
     return dense <= aca
 
 
+def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
+    """Every far block's four ACA factorisations in C++ (momwire#2289),
+    `[[(U, V) per kernel in _CROSS_KEYS] per block]`, each the one
+    `_main_split`'s per-block loop gives, bit for bit; or None where this
+    route does not serve, and the loop runs.
+
+    The loop asks one `_tables` call per sample (4.8 k with fresh rows at
+    the 2238 measuring deck's 32 radials), each a pass through
+    `designed_tables`' Python. `aca_far_designed` is that loop with no Python
+    in it: the same blocks, kernels and samples in the same order, the
+    samples' rows looked up in and inserted into this fill's memo (its
+    `TripleTable`), and the fresh ones evaluated by the executables' twin of
+    `_evaluate_fresh` at this fill's sheet plan and levers. A row's value
+    depends on which call first asks it and with which other fresh rows of
+    its ρ (`designed_tables`' `group_labels`), so the order is the contract,
+    and it is the loop's.
+
+    Declined (None), so the loop serves: a keyed fill; no extension, or one
+    without the route; a numpy whose BLAS is not found beside it (the stopping
+    test's norms are numpy's `ddot` / `zdotc`); a memo not held in a
+    `TripleTable` or holding a product (`ProductMemo`); and any
+    near-interface switch off its default (the column route and its twin,
+    lanes, steepest descent) or the crossing table (L5) on, which the C++
+    twin does not follow."""
+    ni = _near_interface
+    if (
+        not _ACA_CXX
+        or _ACA_FAR_DESIGNED is None
+        or keys is not None
+        or getattr(memo, "_table", None) is None
+        or getattr(memo, "product", None) is not None
+        or not (ni._use_column_route() and ni._use_column_accel())
+        or not (ni._SIX_COLUMNS_LANES and ni._SDP)
+        or ni._CROSSING_TABLE.get() is not None
+        or ni._COLUMN_P != 0
+    ):
+        return None
+    blas = _aca.numpy_blas()
+    if blas is None:
+        return None
+    plan = memo.sheet_plan
+    if plan is not None and plan.cones and not ni._use_cone():
+        # the C++ twin reads only MOMWIRE_NEAR_INTERFACE_CONE, not `_CONE`
+        return None
+    plan_t = None
+    # `_sheet_take` serves nothing with the sheets switched off
+    if plan is not None and plan and ni._use_sheet():
+        plan_t = (
+            plan.planes,
+            plan.heights,
+            plan.depths,
+            plan.lo,
+            plan.hi,
+            [(zf, blo, bhi, d, zs, p_fan) for zf, blo, bhi, d, zs, p_fan in plan.cones],
+            float(plan.fold),
+        )
+    levers = (
+        bool(ni._FACTORED_COLUMNS.get()),
+        bool(ni._HEIGHT_SHEET_RECAL.get()),
+        bool(ni._CROSSING_SHEET_RETUNE.get()),
+    )
+    out, stats = _ACA_FAR_DESIGNED(
+        memo._table,
+        plan_t,
+        float(k_p),
+        complex(ni.k_medium(complex(eps_t), float(k_p))),
+        ni._table_threads(),
+        _cancel.ptr(),
+        levers,
+        [(Ac["nodes"][iA], Bc["nodes"][iB]) for iA, iB in far_aca],
+        float(gz),
+        float(ctx.a_wire),
+        float(_ACA_TOL),
+        blas,
+    )
+    for name in ("lookups", "hits", "inserts"):
+        memo.stats[name] += int(stats[name])
+    return out
+
+
 def _main_split(
     ctx,
     a_idx,
@@ -9208,7 +9299,14 @@ def _main_split(
     # ---- large far blocks: coarse axes, low-rank ACA per kernel. The
     # row/column samples ride the SAME memo — identical matrices in
     # mirrored blocks pick identical pivots, so their samples dedup.
-    for iA, iB in far_aca:
+    in_cxx = (
+        _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca)
+        if far_aca
+        else None
+    )
+    if far_aca:
+        _ROUTES["far_aca_py" if in_cxx is None else "far_aca_cxx"] += 1
+    for fb, (iA, iB) in enumerate(far_aca):
         _cancel.poll()
         pa, pb = Ac["nodes"][iA], Bc["nodes"][iB]
         zA, zB = pa[:, 2] - gz, pb[:, 2] - gz
@@ -9257,12 +9355,16 @@ def _main_split(
 
         Kf = {}
         for ki, kk in enumerate(_CROSS_KEYS):
-            Kf[kk] = _aca.aca_partial(
-                lambda i, ki=ki: _row6(i)[ki],
-                lambda j, ki=ki: _col6(j)[ki],
-                m,
-                n,
-                tol=_ACA_TOL,
+            Kf[kk] = (
+                in_cxx[fb][ki]
+                if in_cxx is not None
+                else _aca.aca_partial(
+                    lambda i, ki=ki: _row6(i)[ki],
+                    lambda j, ki=ki: _col6(j)[ki],
+                    m,
+                    n,
+                    tol=_ACA_TOL,
+                )
             )
         # RESTRICTED ON BOTH SIDES AND SCATTERED (momwire#1109) — the same
         # exact restriction #688's G6 licensed for `_sandwich_dense`, which
