@@ -740,6 +740,13 @@ _WHOLE_AXIS_NO_ACA = bool(os.environ.get("MOMWIRE_CROSSING_FORCE_DENSE"))
 # route is held to bit for bit (tests/test_aca_far_cxx_2289.py).
 _ACA_CXX = True
 _ACA_FAR_DESIGNED = getattr(_accel.acc, "aca_far_designed", None)
+# momwire#2289 stage 3: a direct group's tables in C++ (`_direct_tables_cxx`)
+# through the fill's own memo. TEST-ONLY to set False: `_tables`, the
+# reference it is held to bit for bit (tests/test_direct_group_cxx_2289.py).
+_DIRECT_CXX = True
+_DESIGNED_ON_MEMO = getattr(_accel.acc, "designed_tables_on_memo", None)
+# One fill's C++ side, shared by both routes (`_fill_twin`).
+_FILL_TWIN = getattr(_accel.acc, "CrossingFillTwin", None)
 
 
 def _graded_u(h, toward_end, a, growth=2.0, gx=_GX8, gw=_GW8):
@@ -2383,6 +2390,9 @@ _ROUTES = dict.fromkeys(
         # factored (`_aca_far_cxx`), and those the Python loop did.
         "far_aca_cxx",
         "far_aca_py",
+        # momwire#2289 stage 3: direct groups by route (`_direct_tables_cxx`).
+        "direct_cxx",
+        "direct_py",
     ),
     0,
 )
@@ -8971,18 +8981,21 @@ def _direct_group(
         z_all[sl].reshape(shp)[:] = zA[:, None]
         zp_all[sl].reshape(shp)[:] = zB[None, :]
         off = sl.stop
-    tab = _tables(
-        ctx,
-        eps_t,
-        k_p,
-        rho_all,
-        z_all,
-        zp_all,
-        _CROSS_RTOL,
-        memo=memo,
-        keep=keep,
-        keys=keys,
-    )
+    tab = _direct_tables_cxx(ctx, eps_t, k_p, memo, keep, keys, rho_all, z_all, zp_all)
+    _ROUTES["direct_py" if tab is None else "direct_cxx"] += 1
+    if tab is None:
+        tab = _tables(
+            ctx,
+            eps_t,
+            k_p,
+            rho_all,
+            z_all,
+            zp_all,
+            _CROSS_RTOL,
+            memo=memo,
+            keep=keep,
+            keys=keys,
+        )
     off = 0
     for (AX, BX, iA, iB), shp in zip(direct, shapes):
         nel = shp[0] * shp[1]
@@ -9053,36 +9066,19 @@ def _dense_beats_aca(Ac, Bc, iA, iB, a_wire, keyed=False):
     return dense <= aca
 
 
-def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
-    """Every far block's four ACA factorisations in C++ (momwire#2289),
-    `[[(U, V) per kernel in _CROSS_KEYS] per block]`, each the one
-    `_main_split`'s per-block loop gives, bit for bit; or None where this
-    route does not serve, and the loop runs.
-
-    The loop asks one `_tables` call per sample (4.8 k with fresh rows at
-    the 2238 measuring deck's 32 radials), each a pass through
-    `designed_tables`' Python. `aca_far_designed` is that loop with no Python
-    in it: the same blocks, kernels and samples in the same order, the
-    samples' rows looked up in and inserted into this fill's memo (its
-    `TripleTable`), and the fresh ones evaluated by the executables' twin of
-    `_evaluate_fresh` at this fill's sheet plan and levers. A row's value
-    depends on which call first asks it and with which other fresh rows of
-    its ρ (`designed_tables`' `group_labels`), so the order is the contract,
-    and it is the loop's.
-
-    Declined (None), so the loop serves: a keyed fill; no extension, or one
-    without the route; a numpy whose BLAS is not found beside it (the stopping
-    test's norms are numpy's `ddot` / `zdotc`); a memo not held in a
-    `TripleTable` or holding a product (`ProductMemo`); and any
-    near-interface switch off its default (the column route and its twin,
-    lanes, steepest descent), a sheet or cone constant moved
-    (`_near_interface._twin_constants_shipped`) or the crossing table (L5)
-    on, which the C++ twin does not follow."""
+def _cxx_serves(memo, keys):
+    """Whether the fill's C++ twin may evaluate through `memo`
+    (`_aca_far_cxx`, `_direct_tables_cxx`, momwire#2289): exact triples (no
+    `keys`), a memo held in a `TripleTable` without a product
+    (`ProductMemo`), the extension's routes and numpy's BLAS found, and every
+    near-interface switch the C++ twin does not follow at its default -- the
+    column route and its twin, lanes, steepest descent, the cone and sheet
+    switches and constants (`_twin_constants_shipped`) -- with the crossing
+    table (L5) off."""
     ni = _near_interface
     if (
-        not _ACA_CXX
-        or _ACA_FAR_DESIGNED is None
-        or keys is not None
+        keys is not None
+        or _FILL_TWIN is None
         or getattr(memo, "_table", None) is None
         or getattr(memo, "product", None) is not None
         or not (ni._use_column_route() and ni._use_column_accel())
@@ -9091,16 +9087,24 @@ def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
         or ni._COLUMN_P != 0
         or not ni._twin_constants_shipped()
     ):
-        return None
-    blas = _aca.numpy_blas()
-    if blas is None:
-        return None
+        return False
     plan = memo.sheet_plan
-    if plan is not None and plan.cones and not ni._use_cone():
-        # the C++ twin reads only MOMWIRE_NEAR_INTERFACE_CONE, not `_CONE`
-        return None
+    # the C++ twin reads only MOMWIRE_NEAR_INTERFACE_CONE, not `_CONE`
+    return not (plan is not None and plan.cones and not ni._use_cone())
+
+
+def _fill_twin(memo, eps_t, k_p):
+    """The fill's `CrossingFillTwin`, made on first use and carried on its
+    memo (one fill = one memo): the plan as the C++ evaluator reads it (none
+    when `_sheet_take` would serve nothing), with the column cache and the
+    sheets the fill's C++ calls share. Made again if the memo's plan is a
+    different object (a fill plans once, so only a test does that)."""
+    ni = _near_interface
+    plan = memo.sheet_plan
+    got = getattr(memo, "_cxx_twin", None)
+    if got is not None and got[0] is plan:
+        return got[1]
     plan_t = None
-    # `_sheet_take` serves nothing with the sheets switched off
     if plan is not None and plan and ni._use_sheet():
         plan_t = (
             plan.planes,
@@ -9111,28 +9115,110 @@ def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
             [(zf, blo, bhi, d, zs, p_fan) for zf, blo, bhi, d, zs, p_fan in plan.cones],
             float(plan.fold),
         )
-    levers = (
+    twin = _FILL_TWIN(
+        plan_t, float(k_p), complex(ni.k_medium(complex(eps_t), float(k_p)))
+    )
+    memo._cxx_twin = (plan, twin)
+    return twin
+
+
+def _cxx_levers():
+    ni = _near_interface
+    return (
         bool(ni._FACTORED_COLUMNS.get()),
         bool(ni._HEIGHT_SHEET_RECAL.get()),
         bool(ni._CROSSING_SHEET_RETUNE.get()),
     )
+
+
+def _cxx_counted(memo, stats):
+    """What the C++ twin's call did, into the counters the Python route
+    moves: the memo's lookups, hits and inserts and `_SHEET_STATS`' serve
+    rows."""
+    for name in ("lookups", "hits", "inserts"):
+        memo.stats[name] += int(stats[name])
+    sheet = _near_interface._SHEET_STATS
+    for name in (
+        "exact_rows",
+        "sheet_rows",
+        "height_rows",
+        "sheet_planes",
+        "cone_rows",
+    ):
+        sheet[name] += int(stats[name])
+
+
+def _aca_far_cxx(ctx, eps_t, k_p, gz, memo, keys, Ac, Bc, far_aca):
+    """Every far block's four ACA factorisations in C++ (momwire#2289),
+    `[[(U, V) per kernel in _CROSS_KEYS] per block]`, each the one
+    `_main_split`'s per-block loop gives, bit for bit; or None where this
+    route does not serve (`_cxx_serves`, or numpy's BLAS not found beside
+    it: the stopping test's norms are numpy's `ddot` / `zdotc`), and the loop
+    runs.
+
+    The loop asks one `_tables` call per sample (4.8 k with fresh rows at
+    the 2238 measuring deck's 32 radials), each a pass through
+    `designed_tables`' Python. `aca_far_designed` is that loop with no Python
+    in it: the same blocks, kernels and samples in the same order, the
+    samples' rows looked up in and inserted into this fill's memo (its
+    `TripleTable`), and the fresh ones evaluated by the executables' twin of
+    `_evaluate_fresh` at this fill's sheet plan and levers. A row's value
+    depends on which call first asks it and with which other fresh rows of
+    its ρ (`designed_tables`' `group_labels`), so the order is the contract,
+    and it is the loop's."""
+    if not _ACA_CXX or _ACA_FAR_DESIGNED is None or not _cxx_serves(memo, keys):
+        return None
+    blas = _aca.numpy_blas()
+    if blas is None:
+        return None
     out, stats = _ACA_FAR_DESIGNED(
+        _fill_twin(memo, eps_t, k_p),
         memo._table,
-        plan_t,
-        float(k_p),
-        complex(ni.k_medium(complex(eps_t), float(k_p))),
-        ni._table_threads(),
+        _near_interface._table_threads(),
         _cancel.ptr(),
-        levers,
+        _cxx_levers(),
         [(Ac["nodes"][iA], Bc["nodes"][iB]) for iA, iB in far_aca],
         float(gz),
         float(ctx.a_wire),
         float(_ACA_TOL),
         blas,
     )
-    for name in ("lookups", "hits", "inserts"):
-        memo.stats[name] += int(stats[name])
+    _cxx_counted(memo, stats)
     return out
+
+
+def _direct_tables_cxx(ctx, eps_t, k_p, memo, keep, keys, rho, z, zp):
+    """`_direct_group`'s `_tables(..., memo=memo, keep=keep, keys=keys)` in
+    C++ (momwire#2289 stage 3), `_CROSS_KEYS`' four tables of the group's
+    pairs bit for bit; or None where it does not serve (`_cxx_serves`, or a
+    `keep` not held in a `TripleTable`), and `_tables` runs.
+
+    `designed_tables_on_memo` is `designed_tables` with no Python in it: the
+    asked rows' distinct triples in first-appearance order (`_unique_rows`),
+    looked up in the fill's memo, the fresh ones evaluated by the
+    executables' `_evaluate_fresh` at the fill's plan and levers, and those
+    `keep` holds (all, without one) inserted in order."""
+    if not _DIRECT_CXX or _DESIGNED_ON_MEMO is None or not _cxx_serves(memo, keys):
+        return None
+    keep_table = None
+    if keep is not None:
+        keep_table = getattr(keep, "_table", None)
+        if keep_table is None:
+            return None
+    out, stats = _DESIGNED_ON_MEMO(
+        _fill_twin(memo, eps_t, k_p),
+        memo._table,
+        keep_table,
+        _near_interface._table_threads(),
+        _cancel.ptr(),
+        _cxx_levers(),
+        rho,
+        z,
+        zp,
+        float(ctx.a_wire),
+    )
+    _cxx_counted(memo, stats)
+    return dict(zip(_CROSS_KEYS, out, strict=True))
 
 
 def _main_split(

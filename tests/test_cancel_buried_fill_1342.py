@@ -43,6 +43,7 @@ from momwire import (
     RazorSolver,
     SolveAborted,
     _cancel,
+    _crossing_fill,
     _near_interface,
 )
 from momwire._near_interface import k_medium
@@ -103,6 +104,12 @@ _ENGINES = [
 
 
 def _count_column_calls(monkeypatch, on_call=None):
+    # The seams counted here are the Python fill's: its column-twin calls
+    # through `_nia`. The crossing fill's C++ routes (momwire#2289) evaluate
+    # their tables without them and poll the flag inside, held by their own
+    # cancel tests (test_aca_far_cxx_2289.py, test_direct_group_cxx_2289.py).
+    monkeypatch.setattr(_crossing_fill, "_ACA_CXX", False)
+    monkeypatch.setattr(_crossing_fill, "_DIRECT_CXX", False)
     calls = [0]
     real = _near_interface._nia
 
