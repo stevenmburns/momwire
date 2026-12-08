@@ -43,7 +43,7 @@ from collections import defaultdict
 import numpy as np
 import pytest
 
-from momwire import _ground_refl, _near_interface as ni
+from momwire import _crossing_fill as cf, _ground_refl, _near_interface as ni
 from momwire.bspline import BSplineSolver
 
 from test_ble_1937_838 import ble_deck
@@ -323,7 +323,12 @@ def test_g895_9_a_served_crossing_deck_solves_the_same_both_routes():
     ~60 real columns — solved through both routes. The kernel agrees at
     1e-10 over every triple the fill asked for and the impedance to the
     digit. This is the gate the anchors' crossgate rows then re-run at
-    their own pinned constants."""
+    their own pinned constants.
+
+    The spy sees `designed_tables`' Python only, so both routes run with the
+    crossing fill's C++ table routes off (momwire#2289: on the column route
+    they take most triples past the spy). They are held to that Python bit
+    for bit in `test_aca_far_cxx_2289.py` and `test_direct_group_cxx_2289.py`."""
     build = fan_rise_deck()
     seen, real = {}, ni.designed_tables
 
@@ -344,12 +349,14 @@ def test_g895_9_a_served_crossing_deck_solves_the_same_both_routes():
     tables = {}
     for route in ("column", "point"):
         seen.clear()
-        was = ni._ROUTE
+        was = ni._ROUTE, cf._ACA_CXX, cf._DIRECT_CXX
         ni.designed_tables, ni._ROUTE = spy, route
+        cf._ACA_CXX = cf._DIRECT_CXX = False
         try:
             z_in, _ = BSplineSolver(**build).compute_impedance()
         finally:
-            ni.designed_tables, ni._ROUTE = real, was
+            ni.designed_tables = real
+            ni._ROUTE, cf._ACA_CXX, cf._DIRECT_CXX = was
         tables[route] = (z_in, dict(seen))
 
     z_col, col = tables["column"]
