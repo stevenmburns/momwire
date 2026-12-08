@@ -83,19 +83,30 @@ def test_a_python_fill_and_a_cxx_fill_at_once_neither_leak_nor_cross():
     want_cxx = _cxx_z(raw, blas)
     assert acc.near_interface_feature_sets() == before
 
-    seconds = 8.0
+    # The Python thread runs at least `seconds` and at least `runs` fills (a
+    # slow runner finished only two Python fills in a fixed 8 s); the C++
+    # thread runs until the Python thread is done, so the two always overlap.
+    seconds, runs = 8.0, 3
     start = threading.Barrier(2)
+    py_done = threading.Event()
     got = {"py": [], "cxx": []}
     errors = []
 
     def run(key):
         try:
             start.wait()
-            t_end = time.monotonic() + seconds
-            while time.monotonic() < t_end:
-                got[key].append(_python_z() if key == "py" else _cxx_z(raw, blas))
+            if key == "py":
+                t_end = time.monotonic() + seconds
+                while time.monotonic() < t_end or len(got["py"]) < runs:
+                    got["py"].append(_python_z())
+            else:
+                while not py_done.is_set() or len(got["cxx"]) < runs:
+                    got["cxx"].append(_cxx_z(raw, blas))
         except BaseException as exc:  # noqa: BLE001 — re-raised on the main thread below
             errors.append(exc)
+        finally:
+            if key == "py":
+                py_done.set()
 
     threads = [threading.Thread(target=run, args=(k,)) for k in ("py", "cxx")]
     for t in threads:
@@ -104,7 +115,7 @@ def test_a_python_fill_and_a_cxx_fill_at_once_neither_leak_nor_cross():
         t.join()
     if errors:
         raise errors[0]
-    assert len(got["py"]) >= 3 and len(got["cxx"]) >= 3, {
+    assert len(got["py"]) >= runs and len(got["cxx"]) >= runs, {
         k: len(v) for k, v in got.items()
     }
     for i, z in enumerate(got["py"]):
