@@ -13,8 +13,6 @@ import sys
 import warnings
 from pathlib import Path
 
-import numpy as np
-
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "2209-many-radials"))
 
@@ -51,9 +49,7 @@ def main():
             ):
                 z = pb4.zport(make(dict(truth)))
                 out[name] = z
-            rows.append(
-                dict(d=d, m=m, **{k: pb4.enc(v) for k, v in out.items()})
-            )
+            rows.append(dict(d=d, m=m, **{k: pb4.enc(v) for k, v in out.items()}))
             print(
                 f"FS d={d:<6g} m={m} "
                 + " ".join(

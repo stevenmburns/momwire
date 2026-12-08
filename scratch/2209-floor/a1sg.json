@@ -1,0 +1,983 @@
+{
+ "meta": {
+  "momwire_file": "/home/smburns/mw-floor/src/momwire/__init__.py",
+  "rungs": [
+   0.25,
+   0.15,
+   0.1,
+   0.05,
+   0.02,
+   0.01,
+   0.005,
+   0.002,
+   0.001,
+   0.0005,
+   0.0001,
+   1e-06,
+   1e-08,
+   1e-10
+  ]
+ },
+ "rows": [
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 2.0,
+   "spelling": "A",
+   "unpatched": null,
+   "worst": 3.0056039500332816e-05,
+   "dz11": 3.0048514951452747e-05,
+   "dz22": 3.0056039500332816e-05,
+   "dz12": 1.0985364550808664e-06,
+   "z": [
+    [
+     "(17.441047564479604-758.4195776090746j)",
+     "(17.135754444499284-43.65666907550411j)"
+    ],
+    [
+     "(17.135754444492726-43.65666907552477j)",
+     "(17.44104756465798-758.4195776015498j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.44104722083833-758.4196076556245j)",
+     "(17.135754107388134-43.65666802997151j)"
+    ],
+    [
+     "(17.135754107388006-43.656668029971456j)",
+     "(17.441047220838183-758.4196076556227j)"
+    ]
+   ],
+   "secs": 0.137833833694458
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 2.0,
+   "spelling": "B",
+   "unpatched": null,
+   "worst": 3.0055969335312243e-05,
+   "dz11": 3.004850039874208e-05,
+   "dz22": 3.0055969335312243e-05,
+   "dz12": 1.0985391549714903e-06,
+   "z": [
+    [
+     "(17.441047564479405-758.4195776090885j)",
+     "(-17.135754444497103+43.6566690755077j)"
+    ],
+    [
+     "(-17.135754444491376+43.65666907552389j)",
+     "(17.441047564655847-758.4195776016242j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.441047220838282-758.4196076556238j)",
+     "(-17.135754107388063+43.656668029971584j)"
+    ],
+    [
+     "(-17.13575410738803+43.65666802997144j)",
+     "(17.44104722083822-758.4196076556269j)"
+    ]
+   ],
+   "secs": 0.19382739067077637
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.25,
+   "spelling": "A",
+   "unpatched": null,
+   "worst": 3.052246861168758e-05,
+   "dz11": 3.0516734621252803e-05,
+   "dz22": 3.052246861168758e-05,
+   "dz12": 2.3637655384134587e-06,
+   "z": [
+    [
+     "(17.405250938695026-756.4085834794809j)",
+     "(17.40044144749356-206.52796312301663j)"
+    ],
+    [
+     "(17.400441445873273-206.52796319971404j)",
+     "(17.40525093881831-756.40858347375j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.405250662031946-756.4086139949613j)",
+     "(17.40044117003652-206.52796077559142j)"
+    ],
+    [
+     "(17.40044117003466-206.52796077559228j)",
+     "(17.405250662032525-756.4086139949636j)"
+    ]
+   ],
+   "secs": 0.13597917556762695
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.25,
+   "spelling": "B",
+   "unpatched": null,
+   "worst": 3.0517753943553564e-05,
+   "dz11": 3.0511480050646153e-05,
+   "dz22": 3.0517753943553564e-05,
+   "dz12": 2.5147806586897347e-06,
+   "z": [
+    [
+     "(17.40525093712833-756.4085834847211j)",
+     "(-17.400441444229738+206.52796327537874j)"
+    ],
+    [
+     "(-17.400441445776718+206.52796319976432j)",
+     "(17.405250937241664-756.4085834784516j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.40525066203173-756.408613994961j)",
+     "(-17.400441170034526+206.527960775591j)"
+    ],
+    [
+     "(-17.40044117003454+206.52796077559188j)",
+     "(17.405250662031733-756.4086139949646j)"
+    ]
+   ],
+   "secs": 0.1794567108154297
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.15,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.15, 0), stand 0.15 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.066247296483929e-05,
+   "dz11": 3.0661202504076316e-05,
+   "dz22": 3.066247296483929e-05,
+   "dz12": 2.2655898116665357e-06,
+   "z": [
+    [
+     "(17.431158717207197-756.2807087521248j)",
+     "(17.429428235080042-255.3573926831681j)"
+    ],
+    [
+     "(17.42942823521661-255.35739267442705j)",
+     "(17.431158717227284-756.2807087508556j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.431158452863993-756.2807394121878j)",
+     "(17.429427970838034-255.35739043304068j)"
+    ],
+    [
+     "(17.429427970838677-255.3573904330475j)",
+     "(17.431158452864217-756.280739412189j)"
+    ]
+   ],
+   "secs": 0.13328051567077637
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.15,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.15, 0), stand 0.15 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.066286341844786e-05,
+   "dz11": 3.066216605502964e-05,
+   "dz22": 3.066286341844786e-05,
+   "dz12": 2.253652149959752e-06,
+   "z": [
+    [
+     "(17.43115871733663-756.2807087511629j)",
+     "(-17.42942823531855+255.35739267112555j)"
+    ],
+    [
+     "(-17.429428235230166+255.35739267448778j)",
+     "(17.431158717353743-756.28070875047j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.431158452864246-756.2807394121884j)",
+     "(-17.429427970838777+255.35739043304636j)"
+    ],
+    [
+     "(-17.429427970838816+255.35739043304696j)",
+     "(17.431158452864203-756.2807394121927j)"
+    ]
+   ],
+   "secs": 0.20530295372009277
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.1,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.1, 0), stand 0.1 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0923953878981806e-05,
+   "dz11": 3.0923953878981806e-05,
+   "dz22": 3.0923680867429225e-05,
+   "dz12": 3.9792271083189024e-06,
+   "z": [
+    [
+     "(17.4523451652178-756.3269109849446j)",
+     "(17.45157646184968-295.049443906735j)"
+    ],
+    [
+     "(17.4515764619425-295.04944390170203j)",
+     "(17.452345165210236-756.3269109852191j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.452344924766173-756.3269419079636j)",
+     "(17.451576221480593-295.0494399347744j)"
+    ],
+    [
+     "(17.451576221478767-295.04943993477485j)",
+     "(17.45234492476603-756.3269419079652j)"
+    ]
+   ],
+   "secs": 0.18441009521484375
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.1,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.1, 0), stand 0.1 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0923791001689565e-05,
+   "dz11": 3.0923791001689565e-05,
+   "dz22": 3.0923542228286056e-05,
+   "dz12": 3.969883749276645e-06,
+   "z": [
+    [
+     "(17.452345165294666-756.3269109851085j)",
+     "(-17.451576462014895+295.04944389736386j)"
+    ],
+    [
+     "(-17.451576461937783+295.0494439017144j)",
+     "(17.452345165290268-756.3269109853622j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.45234492476596-756.326941907964j)",
+     "(-17.45157622147862+295.0494399347739j)"
+    ],
+    [
+     "(-17.451576221478646+295.04943993477417j)",
+     "(17.45234492476595-756.3269419079691j)"
+    ]
+   ],
+   "secs": 0.18560552597045898
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.05,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.05, 0), stand 0.05 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.067411262605059e-05,
+   "dz11": 3.067048356265069e-05,
+   "dz22": 3.067411262605059e-05,
+   "dz12": 1.9002085222020693e-06,
+   "z": [
+    [
+     "(17.48335952411999-756.5972936272481j)",
+     "(17.48316750626276-363.9748730747261j)"
+    ],
+    [
+     "(17.483167506270576-363.97487307425115j)",
+     "(17.483359524181058-756.5972936236228j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.483359253132218-756.5973242965345j)",
+     "(17.483167235256076-363.9748749555099j)"
+    ],
+    [
+     "(17.483167235256325-363.97487495550985j)",
+     "(17.4833592531312-756.5973242965379j)"
+    ]
+   ],
+   "secs": 0.16307640075683594
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.05,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.05, 0), stand 0.05 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.067401193286078e-05,
+   "dz11": 3.06725132423001e-05,
+   "dz22": 3.067401193286078e-05,
+   "dz12": 1.9007152823531713e-06,
+   "z": [
+    [
+     "(17.483359524157233-756.5972936252219j)",
+     "(-17.48316750629003+363.9748730742204j)"
+    ],
+    [
+     "(-17.4831675062863+363.97487307425877j)",
+     "(17.483359524184674-756.5972936237264j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.483359253131532-756.5973242965377j)",
+     "(-17.483167235256094+363.9748749555123j)"
+    ],
+    [
+     "(-17.483167235256083+363.97487495551087j)",
+     "(17.48335925313149-756.5973242965407j)"
+    ]
+   ],
+   "secs": 0.20366287231445312
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.02,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.02, 0), stand 0.02 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0012906239444032e-05,
+   "dz11": 3.0012729553836556e-05,
+   "dz22": 3.0012906239444032e-05,
+   "dz12": 1.5092281645578493e-05,
+   "z": [
+    [
+     "(17.5118881389306-757.1062602927518j)",
+     "(17.51185743976979-455.97636987985123j)"
+    ],
+    [
+     "(17.511857439845294-455.9763698748597j)",
+     "(17.511888138932-757.1062602925733j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.5118877938853-757.1062903034979j)",
+     "(17.5118570947617-455.97638496818894j)"
+    ],
+    [
+     "(17.511857094761616-455.97638496820076j)",
+     "(17.51188779388427-757.106290303496j)"
+    ]
+   ],
+   "secs": 0.1564006805419922
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.02,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.02, 0), stand 0.02 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0015012185331076e-05,
+   "dz11": 3.0015012185331076e-05,
+   "dz22": 3.0012892025104403e-05,
+   "dz12": 1.5097390263115008e-05,
+   "z": [
+    [
+     "(17.5118881390046-757.1062602904698j)",
+     "(-17.51185743986179+455.9763698747561j)"
+    ],
+    [
+     "(-17.511857439863718+455.9763698748115j)",
+     "(17.51188813897132-757.1062602925888j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.51188779388449-757.1062903034978j)",
+     "(-17.51185709476112+455.9763849682016j)"
+    ],
+    [
+     "(-17.511857094761183+455.97638496820116j)",
+     "(17.511887793884423-757.1062903034968j)"
+    ]
+   ],
+   "secs": 0.20091938972473145
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.01,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.01, 0), stand 0.01 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0012338432093924e-05,
+   "dz11": 3.001200861744699e-05,
+   "dz22": 3.0012338432093924e-05,
+   "dz12": 1.8579128727977594e-05,
+   "z": [
+    [
+     "(17.526548990625837-757.4999208336777j)",
+     "(17.526541318624595-525.5422109683243j)"
+    ],
+    [
+     "(17.526541318631825-525.5422109677289j)",
+     "(17.526548990628452-757.4999208333484j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.52654864029975-757.4999508436416j)",
+     "(17.526540968299997-525.5422295441499j)"
+    ],
+    [
+     "(17.52654096829997-525.5422295441529j)",
+     "(17.52654864029966-757.4999508436421j)"
+    ]
+   ],
+   "secs": 0.1533646583557129
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.01,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.01, 0), stand 0.01 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.001399950851715e-05,
+   "dz11": 3.0011700293332317e-05,
+   "dz22": 3.001399950851715e-05,
+   "dz12": 1.8578729356446245e-05,
+   "z": [
+    [
+     "(17.526548990623315-757.4999208339842j)",
+     "(-17.526541318627196+525.5422109687252j)"
+    ],
+    [
+     "(-17.52654131864984+525.5422109671432j)",
+     "(17.526548990657282-757.4999208316908j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.52654864029949-757.4999508436398j)",
+     "(-17.526540968299788+525.5422295441513j)"
+    ],
+    [
+     "(-17.52654096829973+525.5422295441521j)",
+     "(17.526548640299485-757.4999508436454j)"
+    ]
+   ],
+   "secs": 0.2051248550415039
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.005,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.005, 0), stand 0.005 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0231838644483488e-05,
+   "dz11": 3.0226778824203505e-05,
+   "dz22": 3.0231838644483488e-05,
+   "dz12": 1.8514641630289436e-05,
+   "z": [
+    [
+     "(17.537539374410386-757.8619241742858j)",
+     "(17.53753745692947-594.070203662064j)"
+    ],
+    [
+     "(17.53753745683907-594.070203668281j)",
+     "(17.537539374486286-757.8619241692286j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.537539041841207-757.8619543992351j)",
+     "(17.537537124278014-594.0702221737171j)"
+    ],
+    [
+     "(17.53753712427813-594.0702221737141j)",
+     "(17.537539041841228-757.8619543992371j)"
+    ]
+   ],
+   "secs": 0.15604782104492188
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.005,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.005, 0), stand 0.005 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.023205614649492e-05,
+   "dz11": 3.0229782267643086e-05,
+   "dz22": 3.023205614649492e-05,
+   "dz12": 1.851842408956992e-05,
+   "z": [
+    [
+     "(17.537539374484318-757.8619241712793j)",
+     "(-17.53753745700048+594.0702036582761j)"
+    ],
+    [
+     "(-17.53753745687782+594.0702036670713j)",
+     "(17.537539374520108-757.8619241690085j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.53753904184109-757.8619543992313j)",
+     "(-17.537537124277943+594.0702221737109j)"
+    ],
+    [
+     "(-17.53753712427798+594.0702221737083j)",
+     "(17.537539041841125-757.8619543992342j)"
+    ]
+   ],
+   "secs": 0.20201826095581055
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.002,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.002, 0), stand 0.002 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0073538890048123e-05,
+   "dz11": 3.0065776809152496e-05,
+   "dz22": 3.0073538890048123e-05,
+   "dz12": 2.525720248480783e-05,
+   "z": [
+    [
+     "(17.548114973885777-758.2568591338894j)",
+     "(17.548114667188756-677.334045471456j)"
+    ],
+    [
+     "(17.548114667163656-677.3340454731824j)",
+     "(17.548114973989264-758.2568591261229j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.5481146194358-758.2568891975768j)",
+     "(17.548114312677015-677.3340707261704j)"
+    ],
+    [
+     "(17.548114312676972-677.3340707261742j)",
+     "(17.548114619435815-758.2568891975717j)"
+    ]
+   ],
+   "secs": 0.1664280891418457
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.002,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.002, 0), stand 0.002 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.007776215781738e-05,
+   "dz11": 3.0069372051954843e-05,
+   "dz22": 3.007776215781738e-05,
+   "dz12": 2.525120802653462e-05,
+   "z": [
+    [
+     "(17.548114973888993-758.2568591303012j)",
+     "(-17.548114667164768+677.3340454774583j)"
+    ],
+    [
+     "(-17.548114667207564+677.3340454735707j)",
+     "(17.548114973997762-758.2568591219114j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.54811461943624-758.2568891975841j)",
+     "(-17.548114312677388+677.334070726178j)"
+    ],
+    [
+     "(-17.548114312677427+677.3340707261787j)",
+     "(17.548114619436234-758.2568891975836j)"
+    ]
+   ],
+   "secs": 0.20157122611999512
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.001,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.001, 0), stand 0.001 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0028507128005514e-05,
+   "dz11": 3.0028507128005514e-05,
+   "dz22": 3.002661066627039e-05,
+   "dz12": 2.8341544903301786e-05,
+   "z": [
+    [
+     "(17.553121567064352-758.4551311026054j)",
+     "(17.553121490338054-723.601693834432j)"
+    ],
+    [
+     "(17.55312149039871-723.6016938294612j)",
+     "(17.553121567039195-758.4551311045067j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.553121205316188-758.4551611289335j)",
+     "(17.553121128630988-723.6017221736687j)"
+    ],
+    [
+     "(17.55312112863094-723.6017221736673j)",
+     "(17.553121205316174-758.4551611289385j)"
+    ]
+   ],
+   "secs": 0.1576528549194336
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.001,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.001, 0), stand 0.001 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0031997645557933e-05,
+   "dz11": 3.0028754702687187e-05,
+   "dz22": 3.0031997645557933e-05,
+   "dz12": 2.8340573063843642e-05,
+   "z": [
+    [
+     "(17.553121567053754-758.4551311023658j)",
+     "(-17.55312149035536+723.6016938354055j)"
+    ],
+    [
+     "(-17.55312149041913+723.601693830045j)",
+     "(17.55312156709428-758.4551310991309j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.55312120531646-758.4551611289417j)",
+     "(-17.55312112863125+723.60172217367j)"
+    ],
+    [
+     "(-17.55312112863122+723.6017221736759j)",
+     "(17.553121205316437-758.4551611289494j)"
+    ]
+   ],
+   "secs": 0.20674729347229004
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.0005,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.0005, 0), stand 0.0005 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0041362040785578e-05,
+   "dz11": 3.0041362040785578e-05,
+   "dz22": 3.0032592381298636e-05,
+   "dz12": 2.944612643931611e-05,
+   "z": [
+    [
+     "(17.555507186719048-758.551302367987j)",
+     "(17.55550716748477-747.3307601968711j)"
+    ],
+    [
+     "(17.55550716750801-747.3307601952669j)",
+     "(17.555507186612047-758.5513023767508j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.555506824110836-758.5513324071605j)",
+     "(17.555506804940052-747.3307896407656j)"
+    ],
+    [
+     "(17.555506804940023-747.3307896407684j)",
+     "(17.55550682411083-758.5513324071553j)"
+    ]
+   ],
+   "secs": 0.1572740077972412
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.0005,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.0005, 0), stand 0.0005 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.003570497134875e-05,
+   "dz11": 3.003452111171539e-05,
+   "dz22": 3.003570497134875e-05,
+   "dz12": 2.943620578862973e-05,
+   "z": [
+    [
+     "(17.555507186626368-758.5513023748244j)",
+     "(-17.555507167387+747.3307602067895j)"
+    ],
+    [
+     "(-17.55550716754026+747.3307601940242j)",
+     "(17.555507186636735-758.5513023736382j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.555506824110758-758.5513324071577j)",
+     "(-17.555506804939977+747.3307896407638j)"
+    ],
+    [
+     "(-17.555506804939913+747.3307896407614j)",
+     "(17.555506824110783-758.5513324071553j)"
+    ]
+   ],
+   "secs": 0.20473837852478027
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.0001,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.0001, 0), stand 0.0001 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0037014150392457e-05,
+   "dz11": 3.0029488279044872e-05,
+   "dz22": 3.0037014150392457e-05,
+   "dz12": 3.0005627820503465e-05,
+   "z": [
+    [
+     "(17.556553392782597-758.5937430108642j)",
+     "(17.55655339207995-758.0933965988419j)"
+    ],
+    [
+     "(17.55655339204028-758.0933966021728j)",
+     "(17.55655339287753-758.5937430033454j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.55655302977285-758.5937730381582j)",
+     "(17.556553029005954-758.093426602273j)"
+    ],
+    [
+     "(17.556553029005915-758.0934266022732j)",
+     "(17.556553029772786-758.5937730381647j)"
+    ]
+   ],
+   "secs": 0.15912628173828125
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 0.0001,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (0.0001, 0), stand 0.0001 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 3.0036813654376912e-05,
+   "dz11": 3.0036813654376912e-05,
+   "dz22": 3.0035283008770037e-05,
+   "dz12": 3.0011213514066326e-05,
+   "z": [
+    [
+     "(17.556553392790033-758.5937430029609j)",
+     "(-17.556553392035518+758.0933965926773j)"
+    ],
+    [
+     "(-17.556553391992313+758.0933965962901j)",
+     "(17.556553392774124-758.593743004502j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.55655302972959-758.5937730375803j)",
+     "(-17.55655302896268+758.0934266016945j)"
+    ],
+    [
+     "(-17.556553028962725+758.093426601692j)",
+     "(17.556553029729525-758.5937730375908j)"
+    ]
+   ],
+   "secs": 0.22724533081054688
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 1e-06,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (1e-06, 0), stand 1e-06 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 4.506607802092685e-05,
+   "dz11": 4.5060549225316484e-05,
+   "dz22": 4.5062549670390716e-05,
+   "dz12": 4.506607802092685e-05,
+   "z": [
+    [
+     "(17.556601793938132-758.5957079172299j)",
+     "(17.556601793978054-758.5956576273041j)"
+    ],
+    [
+     "(17.556601793922578-758.5956576318833j)",
+     "(17.556601793965413-758.5957079152294j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.556602308938196-758.595752974836j)",
+     "(17.556602308938093-758.5957026904399j)"
+    ],
+    [
+     "(17.55660230893807-758.5957026904398j)",
+     "(17.556602308938125-758.5957529748364j)"
+    ]
+   ],
+   "secs": 0.19716429710388184
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 1e-06,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (1e-06, 0), stand 1e-06 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 2.728688656406699e-05,
+   "dz11": 2.7280046629305824e-05,
+   "dz22": 2.728688656406699e-05,
+   "dz12": 2.728615038568941e-05,
+   "z": [
+    [
+     "(17.556601865914594-758.595710015633j)",
+     "(-17.556601865970656+758.5956597251369j)"
+    ],
+    [
+     "(-17.556601865941715+758.5956597273757j)",
+     "(17.556601865999458-758.5957100087982j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.556601375534207-758.5957372912718j)",
+     "(-17.556601375534086+758.5956870068794j)"
+    ],
+    [
+     "(-17.556601375534136+758.5956870068784j)",
+     "(17.55660137553418-758.5957372912765j)"
+    ]
+   ],
+   "secs": 0.21684527397155762
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 1e-08,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (1e-08, 0), stand 1e-08 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 0.03434336189421217,
+   "dz11": 0.03434336189421217,
+   "dz22": 0.03434335975575331,
+   "dz12": 0.03434336017997402,
+   "z": [
+    [
+     "(17.55810999892376-758.6320494217211j)",
+     "(17.558109998931368-758.6320494149788j)"
+    ],
+    [
+     "(17.55810999893912-758.6320494142897j)",
+     "(17.558109998946676-758.6320494195808j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.55776979919885-758.5977077448497j)",
+     "(17.557769799198862-758.5977077398218j)"
+    ],
+    [
+     "(17.55776979919884-758.597707739828j)",
+     "(17.557769799198883-758.5977077448481j)"
+    ]
+   ],
+   "secs": 0.15729808807373047
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 1e-08,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (1e-08, 0), stand 1e-08 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 0.02574365011938526,
+   "dz11": 0.025743647406987324,
+   "dz22": 0.025743643911981102,
+   "dz12": 0.02574365011938526,
+   "z": [
+    [
+     "(17.557088701706835-758.6063283516564j)",
+     "(-17.5570887017008+758.6063283439113j)"
+    ],
+    [
+     "(-17.557088701672694+758.6063283463311j)",
+     "(17.557088701666192-758.6063283551625j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(17.55866365971457-758.6320237771071j)",
+     "(-17.558663659714615+758.632023772079j)"
+    ],
+    [
+     "(-17.558663659714554+758.6320237720826j)",
+     "(17.558663659714558-758.6320237771091j)"
+    ]
+   ],
+   "secs": 0.20958805084228516
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 1e-10,
+   "spelling": "A",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (1e-10, 0), stand 1e-10 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 623.9391642144822,
+   "dz11": 623.9391642144452,
+   "dz22": 623.2841147491375,
+   "dz12": 623.9391642144822,
+   "z": [
+    [
+     "(-121.83476806140663-481.49701255734834j)",
+     "(-121.83476806140132-481.4970125573234j)"
+    ],
+    [
+     "(-120.47058823529412-481.88235294117646j)",
+     "(-120.47058823528904-481.8823529411513j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(5.83094492902283-1092.2355379241912j)",
+     "(5.830944929022519-1092.2355379242051j)"
+    ],
+    [
+     "(5.83094492902275-1092.2355379241867j)",
+     "(5.83094492902246-1092.2355379242072j)"
+    ]
+   ],
+   "secs": 0.15979218482971191
+  },
+  {
+   "part": "a1",
+   "basis": "sg",
+   "d": 1e-10,
+   "spelling": "B",
+   "unpatched": "crossing junctions 0 and 1, at (0, 0) and (1e-10, 0), stand 1e-10 m apart: the crossing serve completes several crossing nodes per deck from 0.25 m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have no measured completion",
+   "worst": 498.33231643141454,
+   "dz11": 498.32655632362383,
+   "dz22": 498.33231643141454,
+   "dz12": 498.32655632366385,
+   "z": [
+    [
+     "(15.834432544460565-711.9900131289745j)",
+     "(-15.834432544460128+711.990013129015j)"
+    ],
+    [
+     "(-15.840929973890276+711.9953869179966j)",
+     "(15.840929973889823-711.9953869180403j)"
+    ]
+   ],
+   "z_truth": [
+    [
+     "(-14.559023630522997-214.59118466322386j)",
+     "(14.559023630523024+214.59118466322428j)"
+    ],
+    [
+     "(14.559023630523093+214.59118466322522j)",
+     "(-14.559023630523122-214.59118466322514j)"
+    ]
+   ],
+   "secs": 0.20786118507385254
+  }
+ ]
+}
