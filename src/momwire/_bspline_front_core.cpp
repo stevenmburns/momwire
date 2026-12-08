@@ -327,7 +327,7 @@ void soil_free_ends(WireArgs &args, double gz) {
 // (the crossing mid-span, a buried wire with no lower medium, a ground
 // contact beside a buried wire) declines instead: step 4 ports the labels,
 // not the sentences.
-const double kMinCrossingNodeSeparationM = 0.25;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
+const double kMinCrossingNodeSeparationM = 0.02;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
 
 std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polylines,
                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
@@ -467,8 +467,11 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
                    g6(pts[bj][1]) + "), stand " + g6(best) +
                    " m apart: the crossing serve completes several crossing nodes per deck from " +
                    g6(kMinCrossingNodeSeparationM) +
-                   " m apart, the closest separation its two-node collapse was gated at (antennaknobs plan U9, "
-                   "momwire#2209), and closer crossing nodes have no measured completion");
+                   " m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, "
+                   "momwire#2209), and closer crossing nodes have no measured completion. Move the two nodes at least " +
+                   g6(kMinCrossingNodeSeparationM) +
+                   " m apart, or bring their wires to the interface as ONE crossing node: one above wire over the buried "
+                   "wires (the node fan, momwire#524)");
     }
     for (int64_t j : crossing) {
         int64_t n_above = 0;

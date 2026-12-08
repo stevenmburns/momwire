@@ -240,17 +240,42 @@ def grounded_junctions(polylines, ground_z, groups):
 
 
 # The closest two crossing nodes the crossing serve completes, in metres: the
-# smallest separation gated on both kinds of evidence (momwire#2209,
-# `scratch/2209-many-radials/`). The two-node ε̃ = 1 collapse (antennaknobs
-# plan U9 (b), PB4) holds bs2's 2x2 Z at its one-node class floor against the
-# free-space two-wire truth — 2.024e-4 Ω at 8 m, 2.031e-4 at 1 m, 2.057e-4 at
-# 0.25 m, while Z12 moves 200 Ω — and sg's the same at its level; razor2p's
-# collapse is structural (its node term is zero at ε̃ = 1), so on soil A the
-# reference-free gates carry it: razor2p's 2-port non-reciprocity falls ≥ 3.7x
-# per doubling and the bs2-vs-razor2p gap ≤ 0.56x, at 1, 0.5, 0.35 and 0.25 m.
-# The collapse alone holds to 0.10 m; the soil gates were not run below 0.25 m,
-# so closer nodes are refused by name.
-MIN_CROSSING_NODE_SEPARATION_M = 0.25
+# smallest separation at which every gate of momwire#2209 holds
+# (`scratch/2209-many-radials/` from 8 m to 0.25 m, `scratch/2209-floor/`
+# below it, both run on `two_node_deck`'s pairs, node-adjacent segments
+# 0.05 m, a = 1 mm).
+#
+# * The two-node ε̃ = 1 collapse (antennaknobs plan U9 (b), PB4) holds bs2's
+#   2x2 Z at its one-node class floor against the free-space two-wire truth —
+#   2.024e-4 Ω at 8 m, 2.057e-4 at 0.25 m, 2.086e-4 at 0.05 m, 1.895e-4 at
+#   0.02 m and 9.7e-5 at 0.01 m, while Z12 moves 480 Ω; sg's holds at its own
+#   level (3.0e-5 Ω) from 2 m down to 1e-4 m. razor2p's collapse is
+#   structural (its node term is zero at ε̃ = 1), so soil A's reference-free
+#   gates carry it:
+# * the bs2-vs-razor2p 2-port Z gap shrinks ≤ 0.55x per doubling at every
+#   rung down to 5 mm (sg's the same, down to 1e-6 m);
+# * razor2p's 2-port non-reciprocity falls ≥ 3.0x per doubling at the
+#   finest doubling (m 8 -> 16) down to 0.02 m (3.04 there). Below 0.25 m the
+#   approach is slower at coarse m — the m 1 -> 2 ratio is 2.75 at 0.10 m —
+#   because the coarse non-reciprocity starts LOWER (0.17x the 0.25 m value
+#   at 0.02 m, m = 1) onto the same h² line: at every m and every rung it is
+#   within 1.12x of the 0.25 m value. The rate returns once the node mesh is
+#   fine against the separation; at 0.01 m it has not by m = 16 (2.19),
+#   which is why 0.01 m is refused.
+# * Against the licensed NEC-5 (black box) on a 32-radial elevated-hub field
+#   whose neighbouring nodes stand d apart, razor2p agrees to 1.6e-4
+#   relative, and bs2 and sg to 0.7 %, at d = 0.25, 0.10, 0.05 and 0.02 m:
+#   bs2's gap is 0.60 % at 0.25 m and 0.67 % at 0.02 m.
+#
+# Closer than this has no measured completion, and some of it is measured
+# WRONG: two nodes inside 1e-9 m read as one node in the corner
+# (`_crossing_fill._SAME_NODE_RHO`) and sg's collapse is off by 600 Ω there,
+# and bs2's own free-space fill of two parallel wires (no crossing at all)
+# stops being physical once they stand a few mm apart on this mesh. Two nodes
+# that close are one conductor drawn twice; the served spelling is ONE
+# crossing node, one above wire over its buried wires (the node fan,
+# momwire#524), which the refusal names.
+MIN_CROSSING_NODE_SEPARATION_M = 0.02
 
 
 def crossing_junction_port_refusal(j_idx):
@@ -384,9 +409,12 @@ def crossing_junctions(
                 f"({pts[j][0]:.6g}, {pts[j][1]:.6g}), stand {sep:.6g} m apart: "
                 "the crossing serve completes several crossing nodes per deck "
                 f"from {MIN_CROSSING_NODE_SEPARATION_M:g} m apart, the closest "
-                "separation its two-node collapse was gated at (antennaknobs "
-                "plan U9, momwire#2209), and closer crossing nodes have no measured "
-                "completion"
+                "separation its two-node gates were measured to hold at "
+                "(antennaknobs plan U9, momwire#2209), and closer crossing nodes "
+                "have no measured completion. Move the two nodes at least "
+                f"{MIN_CROSSING_NODE_SEPARATION_M:g} m apart, or bring their wires "
+                "to the interface as ONE crossing node: one above wire over the "
+                "buried wires (the node fan, momwire#524)"
             )
     for j_idx in crossing:
         n_above = sum(1 for w, _e in groups[j_idx] if media[w] == _medium_spec.ABOVE)

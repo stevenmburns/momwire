@@ -5616,7 +5616,9 @@ def _rank1_add_cols(t_ab, nz, a, b, scale, buf):
 
 # Two in-plane ends closer than this share a crossing node: the tolerance the
 # one-node fill asserted. Distinct crossing nodes stand at least
-# `_below_interface.MIN_CROSSING_NODE_SEPARATION_M` (0.25 m) apart.
+# `_below_interface.MIN_CROSSING_NODE_SEPARATION_M` (0.02 m) apart, and
+# two nodes inside this tolerance are mis-read as one
+# (`scratch/2209-floor/`: sg's ε̃ = 1 collapse 600 Ω off at 1e-10 m).
 _SAME_NODE_RHO = 1e-9
 
 

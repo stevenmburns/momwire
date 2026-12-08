@@ -649,7 +649,7 @@ const char *const kBuriedGrazingRefusal =
 
 
 const double kCrossingTiltSumMaxDeg = 30.0;   // sinusoidal._CROSSING_TILT_SUM_MAX_DEG
-const double kMinCrossingNodeSeparationM = 0.25;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
+const double kMinCrossingNodeSeparationM = 0.02;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
 
 // Python's `format(x, ".Ng")` (and `"g"`, six digits) for a double
 std::string py_g(double x, int prec = 6) {
@@ -823,8 +823,11 @@ std::vector<ll> crossing_junctions(const std::vector<bool> &below, const std::ve
                         py_g(pts[bj][1]) + "), stand " + py_g(best) +
                         " m apart: the crossing serve completes several crossing nodes per deck from " +
                         py_g(kMinCrossingNodeSeparationM) +
-                        " m apart, the closest separation its two-node collapse was gated at (antennaknobs plan "
-                        "U9, momwire#2209), and closer crossing nodes have no measured completion");
+                        " m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, "
+                        "momwire#2209), and closer crossing nodes have no measured completion. Move the two nodes at least " +
+                        py_g(kMinCrossingNodeSeparationM) +
+                        " m apart, or bring their wires to the interface as ONE crossing node: one above wire over the buried "
+                        "wires (the node fan, momwire#524)");
     }
     for (ll j : crossing) {
         ll n_above = 0;

@@ -241,7 +241,7 @@ const char *const BUNDLE_REFUSAL =
 
 constexpr double MAX_CELL = 281474976710656.0;  // `_junction_rule._MAX_CELL`, 2**48
 // `_below_interface.MIN_CROSSING_NODE_SEPARATION_M` (momwire#2209)
-constexpr double kMinCrossingNodeSeparationM = 0.25;
+constexpr double kMinCrossingNodeSeparationM = 0.02;
 
 [[noreturn]] void value_error(const std::string &m) {
     throw FrontError(FrontErrorKind::value_error, m);
@@ -689,9 +689,12 @@ void Front::refuse_buried_geometry(const std::vector<std::pair<int64_t, End>> &t
                     py_g(pts[bi][1]) + ") and (" + py_g(pts[bj][0]) + ", " + py_g(pts[bj][1]) +
                     "), stand " + py_g(best) +
                     " m apart: the crossing serve completes several crossing nodes per deck "
-                    "from " + py_g(kMinCrossingNodeSeparationM) + " m apart, the closest separation its two-node collapse "
-                    "was gated at (antennaknobs plan U9, momwire#2209), and closer crossing nodes have "
-                    "no measured completion");
+                    "from " + py_g(kMinCrossingNodeSeparationM) +
+                    " m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, "
+                    "momwire#2209), and closer crossing nodes have no measured completion. Move the two nodes at least " +
+                    py_g(kMinCrossingNodeSeparationM) +
+                    " m apart, or bring their wires to the interface as ONE crossing node: one above wire over the buried "
+                    "wires (the node fan, momwire#524)");
         }
         for (size_t j : crossing) {
             int n_above = 0;
