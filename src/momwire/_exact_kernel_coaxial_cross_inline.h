@@ -16,8 +16,11 @@
 // `_exact_kernel_ring2_inline.h` (ring_kernel2) and
 // `_exact_kernel_coaxial_inline.h` (weight, branch_at, sort4, Rules, NpVec,
 // qround, resolve_threads); MW_EK_RELEASE_GIL is the scope's GIL release.
-// It includes nothing itself: the TU has <algorithm>, <cstring>, <limits>,
-// <list>, <map>, <memory>, <mutex>, <stdexcept> and <vector>.
+// It includes only `_exact_kernel_line_plan_inline.h`: the TU has
+// <algorithm>, <cstring>, <limits>, <list>, <map>, <memory>, <mutex>,
+// <stdexcept> and <vector>.
+
+#include "_exact_kernel_line_plan_inline.h"
 
 // One pair's geometry: the observer segment i of radius a1, the source j of
 // radius a2 (a1 != a2).
@@ -228,232 +231,28 @@ static inline void cross_value(const double *G, int nd, double k, const Rules *R
 }
 
 // ---------------------------------------------------------------------------
-// The line's key plan (momwire#2291). Which key each cross pair carries, the
-// order keys are first met in, and the geometry each key is evaluated from
-// depend on (x0, sgn, h, a, lab, q, qa) alone, never on k; only the values
-// do. A plan holds them once per line, so a frequency's windows find each
-// pair's key by a read-only table lookup, on every thread, instead of
-// rebuilding the window's key order serially.
-//
-// Keys are numbered row-major, first met first: the order the windows meet
-// them in when the windows run r0 = 0, r1, ... over the whole line with every
-// earlier key still cached, which is how `rows` has always been called. Under
-// those two conditions a window's new keys are exactly the plan's keys
-// [first[r0], first[r1]), each first met in the window at its first pair
-// overall, so its value is evaluated from the same geometry and the cache
-// index of key g is g. Anything else (a window out of order, the cap reached)
-// goes back to the per-window route for good.
+// The line's key plan (momwire#2291): `LinePlan`
+// (`_exact_kernel_line_plan_inline.h`) over the line's own rows and columns,
+// of the geometry (x0, sgn, h, a, lab, q, qa).
 //
 // A plan keeps at most `limit` keys (the core's max_cached): past it the cap
 // would be reached, so the build stops and the plan is declined. A key costs
 // its 48 bytes, its representative pair's 8 and two table slots, 64 bytes
 // against the 144 its value takes at nd = 3; a 411-segment line of a stepped
-// Yagi element (`stepped_yagi.nec`) meets 77,644 keys, about 5 MB. Plans are
-// std::vectors, not NpVec: they outlive every call, into interpreter
-// shutdown, and their bound is the cache's (CROSS_PLAN_CACHE_BYTES).
+// Yagi element (`stepped_yagi.nec`) meets 77,644 keys, about 5 MB.
 // ---------------------------------------------------------------------------
-struct CrossPlan {
-    // the geometry the plan is of: the cache compares these whole
-    std::vector<double> x0, sgn, h, a;
-    std::vector<int64_t> lab;
-    double q = 0.0, qa = 0.0;
-    int64_t limit = -1;
-    bool declined = false;
-    std::vector<CrossKey> keys;   // first met first
-    std::vector<int32_t> rep;     // 2 per key: its first pair (i, j)
-    std::vector<int64_t> first;   // n + 1: keys first met in rows < r
-    std::vector<int32_t> table;   // open addressing over key numbers, -1 empty
-    uint64_t mask = 0;
-
-    int64_t n() const { return static_cast<int64_t>(x0.size()); }
-
-    int64_t find(const CrossKey &kk) const {
-        uint64_t i = cross_key_hash(kk) & mask;
-        for (;;) {
-            const int32_t g = table[i];
-            if (g < 0) return -1;
-            if (keys[static_cast<size_t>(g)] == kk) return g;
-            i = (i + 1) & mask;
-        }
-    }
-
-    size_t nbytes() const {
-        return sizeof(CrossPlan) + 4 * x0.size() * sizeof(double) + lab.size() * sizeof(int64_t) +
-               keys.capacity() * sizeof(CrossKey) + rep.capacity() * sizeof(int32_t) +
-               first.capacity() * sizeof(int64_t) + table.capacity() * sizeof(int32_t);
-    }
-
-    bool same_geometry(const double *x0_, const double *sgn_, const double *h_, const double *a_,
-                       const int64_t *lab_, int64_t n_, double q_, double qa_) const {
-        const size_t b = static_cast<size_t>(n_) * sizeof(double);
-        return n_ == n() && std::memcmp(&q_, &q, sizeof(double)) == 0 &&
-               std::memcmp(&qa_, &qa, sizeof(double)) == 0 &&
-               (n_ == 0 ||
-                (std::memcmp(x0_, x0.data(), b) == 0 && std::memcmp(sgn_, sgn.data(), b) == 0 &&
-                 std::memcmp(h_, h.data(), b) == 0 && std::memcmp(a_, a.data(), b) == 0 &&
-                 std::memcmp(lab_, lab.data(), static_cast<size_t>(n_) * sizeof(int64_t)) == 0));
-    }
-
-    void insert_slot(int32_t g) {
-        uint64_t i = cross_key_hash(keys[static_cast<size_t>(g)]) & mask;
-        while (table[i] >= 0) i = (i + 1) & mask;
-        table[i] = g;
-    }
-
-    void grow() {
-        const size_t cap = table.empty() ? 1024 : 2 * table.size();
-        table.assign(cap, -1);
-        mask = cap - 1;
-        for (size_t g = 0; g < keys.size(); ++g) insert_slot(static_cast<int32_t>(g));
-    }
-
-    // Row-major over the whole line, in row blocks: the blocks' keys on every
-    // thread, their numbering on this one, in order.
-    void build(int nt) {
-        const int64_t N = n();
-        first.assign(static_cast<size_t>(N + 1), 0);
-        grow();
-        const int64_t block = std::max<int64_t>(1, (int64_t(1) << 18) / std::max<int64_t>(1, N));
-        std::vector<CrossKey> buf;
-        for (int64_t b0 = 0; b0 < N; b0 += block) {
-            const int64_t b1 = std::min(N, b0 + block);
-            buf.resize(static_cast<size_t>((b1 - b0) * N));
-#pragma omp parallel for schedule(static) num_threads(nt)
-            for (int64_t i = b0; i < b1; ++i)
-                for (int64_t j = 0; j < N; ++j) {
-                    CrossKey &kk = buf[static_cast<size_t>((i - b0) * N + j)];
-                    if (lab[i] == lab[j])
-                        kk.v[3] = -1;  // a same-radius pair: no key
-                    else
-                        kk = cross_key(h[i], h[j], x0[j] - x0[i], sgn[i], sgn[j], a[i], a[j], q, qa);
-                }
-            for (int64_t i = b0; i < b1; ++i) {
-                for (int64_t j = 0; j < N; ++j) {
-                    const CrossKey &kk = buf[static_cast<size_t>((i - b0) * N + j)];
-                    if (kk.v[3] < 0 || find(kk) >= 0) continue;
-                    if ((limit >= 0 && static_cast<int64_t>(keys.size()) >= limit) ||
-                        keys.size() >= static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
-                        declined = true;
-                        return;
-                    }
-                    keys.push_back(kk);
-                    rep.push_back(static_cast<int32_t>(i));
-                    rep.push_back(static_cast<int32_t>(j));
-                    if (2 * keys.size() > table.size())
-                        grow();
-                    else
-                        insert_slot(static_cast<int32_t>(keys.size() - 1));
-                }
-                first[static_cast<size_t>(i + 1)] = static_cast<int64_t>(keys.size());
-            }
-        }
-    }
-
-    // a declined plan keeps only what the cache compares
-    void drop() {
-        std::vector<CrossKey>().swap(keys);
-        std::vector<int32_t>().swap(rep);
-        std::vector<int64_t>().swap(first);
-        std::vector<int32_t>().swap(table);
-    }
+struct CrossKeyOps {
+    static uint64_t hash(const CrossKey &k) { return cross_key_hash(k); }
+    static bool eq(const CrossKey &x, const CrossKey &y) { return x == y; }
 };
+typedef LinePlan<CrossKey, CrossKeyOps> CrossPlan;
+typedef LinePlanCounters CrossPlanCounters;
 
-// Bytes of plans the process keeps between frequencies, past the newest one
-// (kept whatever its size): a sweep's every line at once, the frequencies
-// taking the lines in turn, so a cache short of them all misses every time.
-static const int64_t CROSS_PLAN_CACHE_BYTES = int64_t(64) << 20;
-
-struct CrossPlanCounters {
-    int64_t built = 0, found = 0, declined = 0, plan_windows = 0, legacy_windows = 0;
-};
-
-struct CrossPlanCache {
-    std::mutex mu;
-    std::list<std::shared_ptr<const CrossPlan>> plans;  // newest first
-    int64_t cap_bytes = CROSS_PLAN_CACHE_BYTES;
-    bool on = true;
-    CrossPlanCounters counters;
-};
-
-static CrossPlanCache &cross_plan_cache() {
-    static CrossPlanCache c;
-    return c;
-}
-
-// TEST HOOKS: the counters (`reset` zeroes them after reading), and the
-// switch (off: every window takes the per-window route; returns the previous
-// setting). Off also empties the cache.
+// TEST HOOKS: `line_plan_counters` and `set_line_plan` of this TU's plans.
 static CrossPlanCounters cross_plan_counters(bool reset) {
-    CrossPlanCache &c = cross_plan_cache();
-    std::lock_guard<std::mutex> lock(c.mu);
-    const CrossPlanCounters r = c.counters;
-    if (reset) c.counters = CrossPlanCounters();
-    return r;
+    return line_plan_counters<CrossPlan>(reset);
 }
-
-static bool set_cross_plan(bool on) {
-    CrossPlanCache &c = cross_plan_cache();
-    std::lock_guard<std::mutex> lock(c.mu);
-    const bool was = c.on;
-    c.on = on;
-    if (!on) c.plans.clear();
-    return was;
-}
-
-static void count_cross_window(bool plan) {
-    CrossPlanCache &c = cross_plan_cache();
-    std::lock_guard<std::mutex> lock(c.mu);
-    (plan ? c.counters.plan_windows : c.counters.legacy_windows)++;
-}
-
-// The plan of this geometry, from the cache or built; null with the switch
-// off or the plan declined.
-static std::shared_ptr<const CrossPlan> cross_plan_for(const double *x0, const double *sgn,
-                                                       const double *h, const double *a,
-                                                       const int64_t *lab, int64_t n, double q,
-                                                       double qa, int64_t limit, int nt) {
-    CrossPlanCache &c = cross_plan_cache();
-    {
-        std::lock_guard<std::mutex> lock(c.mu);
-        if (!c.on) return nullptr;
-        for (auto it = c.plans.begin(); it != c.plans.end(); ++it) {
-            const CrossPlan &p = **it;
-            if (!p.same_geometry(x0, sgn, h, a, lab, n, q, qa)) continue;
-            // a decline holds for any limit up to its own; a plan for any
-            if (p.declined && !(limit >= 0 && (p.limit < 0 || limit <= p.limit))) continue;
-            if (!p.declined && limit >= 0 && static_cast<int64_t>(p.keys.size()) > limit) continue;
-            std::shared_ptr<const CrossPlan> hit = *it;
-            c.plans.erase(it);
-            c.plans.push_front(hit);
-            c.counters.found++;
-            return hit->declined ? nullptr : hit;
-        }
-    }
-    auto p = std::make_shared<CrossPlan>();
-    p->x0.assign(x0, x0 + n);
-    p->sgn.assign(sgn, sgn + n);
-    p->h.assign(h, h + n);
-    p->a.assign(a, a + n);
-    p->lab.assign(lab, lab + n);
-    p->q = q;
-    p->qa = qa;
-    p->limit = limit;
-    p->build(nt);
-    if (p->declined) p->drop();
-    std::lock_guard<std::mutex> lock(c.mu);
-    c.counters.built++;
-    if (p->declined) c.counters.declined++;
-    c.plans.push_front(p);
-    int64_t bytes = 0;
-    for (auto it = c.plans.begin(); it != c.plans.end();) {
-        bytes += static_cast<int64_t>((*it)->nbytes());
-        if (it != c.plans.begin() && bytes > c.cap_bytes)
-            it = c.plans.erase(it);
-        else
-            ++it;
-    }
-    return p->declined ? nullptr : std::shared_ptr<const CrossPlan>(p);
-}
+static bool set_cross_plan(bool on) { return set_line_plan<CrossPlan>(on); }
 
 class CoaxialCrossRowsCore {
   public:
@@ -471,9 +270,24 @@ class CoaxialCrossRowsCore {
         h_.assign(h, h + n);
         a_.assign(a, a + n);
         lab_.assign(lab, lab + n);
-        if (n > 0 && n <= std::numeric_limits<int32_t>::max())
-            plan_ = cross_plan_for(x0, sgn, h, a, lab, n, q, qa, max_cached,
-                                   resolve_threads(n_threads));
+        if (n > 0 && n <= std::numeric_limits<int32_t>::max()) {
+            std::vector<unsigned char> id;
+            plan_id_bytes(id, x0, n);
+            plan_id_bytes(id, sgn, n);
+            plan_id_bytes(id, h, n);
+            plan_id_bytes(id, a, n);
+            plan_id_bytes(id, lab, n);
+            plan_id_bytes(id, &q, 1);
+            plan_id_bytes(id, &qa, 1);
+            const int nt = resolve_threads(n_threads);
+            plan_ = line_plan_for<CrossPlan>(std::move(id), max_cached, [&](CrossPlan &P) {
+                P.build(n, n, nt, [&](int64_t i, int64_t j, CrossKey &kk) {
+                    if (lab[i] == lab[j]) return false;  // a same-radius pair: no key
+                    kk = cross_key(h[i], h[j], x0[j] - x0[i], sgn[i], sgn[j], a[i], a[j], q, qa);
+                    return true;
+                });
+            });
+        }
     }
 
     int64_t n() const { return static_cast<int64_t>(x0_.size()); }
@@ -487,7 +301,7 @@ class CoaxialCrossRowsCore {
         if (r0 < 0 || r1 > n || r1 < r0)
             throw std::runtime_error("CoaxialCrossRowsAccel.rows: bad row window");
         if (plan_ && r0 == next_row_ && n_cached_ == plan_->first[static_cast<size_t>(r0)]) {
-            count_cross_window(true);
+            count_line_window<CrossPlan>(true);
             rows_plan(r0, r1, O);
             next_row_ = r1;
             return;
@@ -498,7 +312,7 @@ class CoaxialCrossRowsCore {
             for (int64_t g = 0; g < n_cached_; ++g) cache_.emplace(plan_->keys[static_cast<size_t>(g)], g);
             plan_.reset();
         }
-        count_cross_window(false);
+        count_line_window<CrossPlan>(false);
         rows_window(r0, r1, O);
     }
 

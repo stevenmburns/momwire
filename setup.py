@@ -343,6 +343,8 @@ _ACCEL_HEADERS = [
     # moments share, and the cross moments (the 1410 TU and its core twin).
     "src/momwire/_exact_kernel_ring2_inline.h",
     "src/momwire/_exact_kernel_coaxial_cross_inline.h",
+    # momwire#2291: the line key plan both cross rows classes read.
+    "src/momwire/_exact_kernel_line_plan_inline.h",
     "src/momwire/_bspline_static_moments_inline.h",
     "src/momwire/_bspline_ek_moments_inline.h",
     "src/momwire/_contour_engine_inline.h",
