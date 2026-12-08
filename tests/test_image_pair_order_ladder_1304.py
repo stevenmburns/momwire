@@ -22,9 +22,14 @@ proved bound (the solve could in principle amplify a moment perturbation), so
 Z is checked directly too; the study's worst Z movement was 1.4e-11 (PEC,
 2-lambda wire at 0.1 lambda, kL 0.42), 70x inside it, and measured here at
 kL 0.48 it is 2.4e-11 with the worst pair at 3.0e-10. Every gate also asserts
-the order-4 tier was SERVED and Z MOVED, so none of them can pass with the
-image ladder switched off (verified: all fail with `_image_fill_ladder`
-returning `()` by default).
+the order-4 tier was SERVED, so none of them can pass with the image ladder
+switched off (verified: all fail with `_image_fill_ladder` returning `()` by
+default). G-1304-1 does not ask Z to MOVE: over a finite ground this deck's
+image term reaches Z at the round-off level only (the bent wire at
+0.01 lambda: 3.9e-16 over Sommerfeld soil, 2.5e-16 over the reflection
+coefficient, against 1.3e-13 on PEC), so whether the two solves differ in
+the last bit depends on the arithmetic around them -- one thread on the
+momwire#2298 lattice gives the same bits, four threads do not.
 
   G-1304-1  ladder vs reference Z <= 1e-9 on PEC, refl-coef and Sommerfeld, at
             the worst study geometry and at a near-ground height (0.01 lambda,
@@ -174,7 +179,8 @@ def test_g1304_1_ladder_vs_reference_z(monkeypatch, ground, case):
     assert served.get(4, 0) > 0, f"no image pair served at order 4: {served}"
     assert _orders_served(calls_ref).keys() == {8}, "the reference must be flat"
     rel = abs(z_lad - z_ref) / abs(z_ref)
-    assert z_lad != z_ref, "Z did not move: the image ladder did not run"
+    # SERVED (above) is the proof the ladder ran; Z need not move (the
+    # module docstring: over a finite ground it moves by round-off).
     assert rel <= TOL, f"|dZ|/|Z| = {rel:.3e} ({z_lad} vs {z_ref})"
 
 
