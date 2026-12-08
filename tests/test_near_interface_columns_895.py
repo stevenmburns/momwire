@@ -375,7 +375,9 @@ def test_g895_10_real_ble_columns_are_a_converged_pair():
     it, then its on-axis z′ = 0 column (the corner column, 108 mast
     heights, s_min 1.1e-4 — the pair the module docstring says no grid can
     hold) and its radial-end column (ρ = 13.6 m, 109 heights) read at p and
-    p+1. Measured 1e-15 class on both."""
+    p+1. Measured 1e-15 class on both. The census is `designed_tables`'
+    Python's, so the crossing fill's C++ table routes are off for it
+    (momwire#2289; see test_g895_9)."""
     asked, real = [], ni.designed_tables
 
     def spy(eps_t, k2, rho, z, zp, **kw):
@@ -386,11 +388,14 @@ def test_g895_10_real_ble_columns_are_a_converged_pair():
         spy.eps_t, spy.k2 = eps_t, k2
         return real(eps_t, k2, rho, z, zp, **kw)
 
+    was = cf._ACA_CXX, cf._DIRECT_CXX
     ni.designed_tables = spy
+    cf._ACA_CXX = cf._DIRECT_CXX = False
     try:
         BSplineSolver(**ble_deck(4)).compute_impedance()
     finally:
         ni.designed_tables = real
+        cf._ACA_CXX, cf._DIRECT_CXX = was
 
     columns = defaultdict(list)
     for r, z, zp in set(asked):

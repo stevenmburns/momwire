@@ -42,7 +42,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from momwire import _ground_refl, _near_interface as ni
+from momwire import _crossing_fill as cf, _ground_refl, _near_interface as ni
 from momwire.bspline import BSplineSolver
 
 from test_crossing_serve_524 import fan_rise_deck
@@ -347,7 +347,9 @@ def test_g899c_10_a_served_crossing_deck_solves_the_same_both_machines():
     solved through the twin and through the forced numpy column rule. The
     kernel agrees at 1e-12 over every triple the fill asked for and the
     impedance to well inside a microhm. This is the gate the anchors'
-    crossgate rows then re-run at their own pinned constants."""
+    crossgate rows then re-run at their own pinned constants. The spy sees
+    `designed_tables`' Python only, so the crossing fill's C++ table routes
+    are off for both runs (momwire#2289; see test_g895_9)."""
     build = fan_rise_deck()
     seen, real = {}, ni.designed_tables
 
@@ -368,12 +370,14 @@ def test_g899c_10_a_served_crossing_deck_solves_the_same_both_machines():
     tables = {}
     for force in (False, True):
         seen.clear()
-        was = ni._FORCE_NUMPY
+        was = ni._FORCE_NUMPY, cf._ACA_CXX, cf._DIRECT_CXX
         ni.designed_tables, ni._FORCE_NUMPY = spy, force
+        cf._ACA_CXX = cf._DIRECT_CXX = False
         try:
             z_in, _ = BSplineSolver(**build).compute_impedance()
         finally:
-            ni.designed_tables, ni._FORCE_NUMPY = real, was
+            ni.designed_tables = real
+            ni._FORCE_NUMPY, cf._ACA_CXX, cf._DIRECT_CXX = was
         tables[force] = (z_in, dict(seen))
 
     z_tw, tw = tables[False]
