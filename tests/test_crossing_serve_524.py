@@ -435,8 +435,8 @@ def two_node_deck(separation=12.0, **override):
 
 _CLOSE_NODES = "closer crossing nodes have no measured completion"
 _TWO_RADIUS_NODES = "crossing nodes whose above members disagree have no measured"
-# Under the floor (momwire#2209: 0.25 m), for the refusal tests.
-_TOO_CLOSE_M = 0.2
+# Under the floor (momwire#2209: 0.02 m), for the refusal tests.
+_TOO_CLOSE_M = 0.01
 
 
 @pytest.mark.parametrize(
@@ -452,16 +452,21 @@ def test_g524_2_close_crossing_nodes_are_refused_by_name():
     s = BSplineSolver(**two_node_deck(_TOO_CLOSE_M))
     with pytest.raises(NotImplementedError, match=_CLOSE_NODES) as exc:
         s._crossing_junctions()
-    assert "at (0, 0) and (0.2, 0), stand 0.2 m apart" in str(exc.value)
-    assert "from 0.25 m apart" in str(exc.value)
+    assert "at (0, 0) and (0.01, 0), stand 0.01 m apart" in str(exc.value)
+    assert "from 0.02 m apart" in str(exc.value)
+    # the remedy: move them apart, or spell ONE node (the served node fan)
+    assert "Move the two nodes at least 0.02 m apart" in str(exc.value)
+    assert "ONE crossing node" in str(exc.value)
 
 
-@pytest.mark.parametrize("separation", [0.25, 0.5, 0.75])
-def test_g2209_crossing_nodes_from_a_quarter_metre_are_served(separation):
-    """momwire#2209: the floor is 0.25 m. Below 1 m these were refused until
+@pytest.mark.parametrize("separation", [0.02, 0.05, 0.15, 0.25, 0.5])
+def test_g2209_crossing_nodes_from_two_centimetres_are_served(separation):
+    """momwire#2209: the floor is 0.02 m. Below 1 m these were refused until
     the two-node collapse and the soil-side gates were measured there
-    (`scratch/2209-many-radials/`); moving the floor back refuses them."""
-    assert _below_interface.MIN_CROSSING_NODE_SEPARATION_M == 0.25
+    (`scratch/2209-many-radials/`), and below 0.25 m until the same gates were
+    run down to 1e-10 m (`scratch/2209-floor/`); moving the floor back refuses
+    them."""
+    assert _below_interface.MIN_CROSSING_NODE_SEPARATION_M == 0.02
     for solver in (BSplineSolver, SinusoidalGalerkinSolver):
         s = solver(**two_node_deck(separation))
         got = (
@@ -481,17 +486,18 @@ def test_g2209_crossing_nodes_from_a_quarter_metre_are_served(separation):
 @pytest.mark.parametrize("spelling", ["A", "B"])
 def test_g2209_two_node_eps1_collapse_at_the_floor(spelling):
     """momwire#2209 (a), banked on the production path: two
-    `crossing_deck(1)` pairs at the 0.25 m floor at eps~ = 1 against the
+    `crossing_deck(1)` pairs at the 0.02 m floor at eps~ = 1 against the
     free-space two-wire truth (`test_g524_8`'s construction). The residual is
-    the one-node class floor — 2.024e-4 ohm at 8 m, 2.057e-4 here — while
-    Z12 moves by 200 ohm, so the cross-node corner is carried at the floor
-    with nothing added. The bar is 1.1x the 8 m residual."""
+    the one-node class floor — 2.024e-4 ohm at 8 m, 2.057e-4 at 0.25 m,
+    1.895e-4 here (`scratch/2209-floor/`) — while Z12 moves by 480 ohm, so the
+    cross-node corner is carried at the floor with nothing added. The bar is
+    1.1x the 8 m residual."""
     z, z_truth = _two_node_eps1(
         _below_interface.MIN_CROSSING_NODE_SEPARATION_M, spelling
     )
     worst = float(np.abs(z - z_truth).max())
     assert worst <= 1.1 * 2.0243e-4, (worst, z, z_truth)
-    assert abs(z[0, 1]) > 200.0  # the cross-node coupling is in the answer
+    assert abs(z[0, 1]) > 450.0  # the cross-node coupling is in the answer
 
 
 def test_g524_2_close_crossing_nodes_refuse_before_the_fill():

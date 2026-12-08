@@ -290,6 +290,37 @@ def test_z_converges_onto_bsplines_u9_route(name, mk):
         assert all(r <= 0.65 for r in [b / a for a, b in zip(g, g[1:])]), (i, j, g)
 
 
+# momwire#2209 (`scratch/2209-floor/`): the same two reference-free gates
+# with the nodes 5 cm apart, a separation the 0.25 m floor refused. Both are
+# served with no patch; the floor is 0.02 m.
+
+
+def test_z_converges_onto_bs2_with_the_nodes_five_centimetres_apart():
+    """Every entry of the bs2-vs-razor2p 2-port Z gap shrinks per doubling:
+    measured 0.486-0.537 at 0.05 m (0.48-0.58 at 2 m above), and the finest
+    rung's gap is under 3.5 ohm (3.40 measured, on Z22; 1.95 on Z12)."""
+    gaps = []
+    for m in (1, 2, 4):
+        Yr = np.asarray(razor(two(m, 0.05)).compute_y_matrix())
+        Yb = np.asarray(BSplineSolver(**two(m, 0.05)).compute_y_matrix())
+        gaps.append(np.abs(np.linalg.inv(Yr) - np.linalg.inv(Yb)))
+    for i, j in ((0, 0), (1, 1), (0, 1)):
+        g = [x[i, j] for x in gaps]
+        assert all(r <= 0.65 for r in [b / a for a, b in zip(g, g[1:])]), (i, j, g)
+    assert float(gaps[-1].max()) < 3.5, gaps[-1]
+
+
+@pytest.mark.slow
+def test_reciprocity_decays_with_the_nodes_five_centimetres_apart():
+    """razor2p's non-reciprocity at 0.05 m: 6.7e-5 -> 2.0e-5 -> 5.1e-6 over
+    m = 4, 8, 16 (3.35 / 3.91). At coarser m the approach is slower (2.39 /
+    2.55 over m = 1, 2, 4) because the coarse value starts lower (0.36x the
+    0.25 m value at m = 1) onto the same h² line; at every m it is within
+    1.03x of the 0.25 m value, where the same gate passes from m = 1."""
+    xs = [nonrec(two(m, 0.05)) for m in (4, 8, 16)]
+    assert all(r >= 3.0 for r in ratios(xs)), (xs, ratios(xs))
+
+
 # ----------------------------------------------------------------------
 # the pre-flight
 # ----------------------------------------------------------------------

@@ -19,6 +19,7 @@ these tests hold the C++ dump equal to it over:
 - a wholly-buried deck at k_m (momwire#1607 B6a), and one with wires on
   both sides of the interface and no crossing junction (momwire#1718 S12);
 - a buried wire's free end in the plane (momwire#2222).
+- two crossing nodes either side of the crossing-node floor (momwire#2209).
 """
 
 from __future__ import annotations
@@ -109,6 +110,11 @@ SQUARE = (
 )
 
 PARASITE = "GW 2 9 .2 0 -.23 .2 0 .23 .001\n"
+# Two buried rods, each risen to its own crossing node and on as a monopole
+TWO_RODS = (
+    "GW 1 4 0 0 -.5 0 0 0 .001\nGW 2 10 0 0 0 0 0 5 .001\n"
+    "GW 3 4 {sep} 0 -.5 {sep} 0 0 .001\nGW 4 10 {sep} 0 0 {sep} 0 5 .001\n"
+)
 
 CASES = [
     ("dipole", deck(DIPOLE, FR + "EX 0 1 6 0 1\nXQ\n"), "fronts"),
@@ -228,6 +234,27 @@ CASES = [
         ),
         "fronts",
     ),
+    # momwire#2209: two crossing nodes 5 cm apart (over the 0.02 m floor:
+    # refused by this family's one-node rule) and 1 cm apart (under it:
+    # refused by the floor, its reason and remedy), the same words both halves
+    (
+        "two_crossing_nodes_5cm",
+        deck(
+            TWO_RODS.format(sep=0.05),
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
+    (
+        "two_crossing_nodes_1cm",
+        deck(
+            TWO_RODS.format(sep=0.01),
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
     # momwire#1042: a wire listed twice is solved once, or refused by name
     (
         "duplicate_merged",
@@ -261,6 +288,19 @@ def test_a_hand_written_deck_has_the_same_front(name, text, expect, acc):
         return
     diff = nc.dc.first_difference(nc.py_front(text), cxx)
     assert diff is None, diff
+
+
+def test_crossing_nodes_under_the_floor_refuse_with_the_floor_words(acc):
+    """momwire#2209: at 1 cm the C++ half refuses on the 0.02 m crossing-node
+    floor (and names the remedy), not on the one-node rule; at 5 cm it does
+    not reach the floor."""
+    names = dict((c[0], c[1]) for c in CASES)
+    under = nc.cxx_front(names["two_crossing_nodes_1cm"], acc)
+    over = nc.cxx_front(names["two_crossing_nodes_5cm"], acc)
+    floor = "from 0.02 m apart".encode().hex()
+    remedy = "Move the two nodes at least 0.02 m apart".encode().hex()
+    assert floor in under and remedy in under
+    assert floor not in over
 
 
 def _values(dump: str, name: str) -> list[str]:

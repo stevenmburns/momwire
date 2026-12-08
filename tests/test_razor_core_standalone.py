@@ -2587,10 +2587,11 @@ def _many_radial_deck(n_rad, r_cross, label):
 def test_the_many_radial_crossing_decks_print_as_python(driver, tmp_path):
     """momwire#2209: several crossing nodes at two radii (every node's above
     member at 1 mm, the mast at 20 / 5 mm), six nodes 0.4 m apart — under
-    the old 1 m floor — through bs2's and razor2p's C++ fronts and bs2's
-    two-radius crossing serve, byte for byte with Python."""
+    the old 1 m floor — and 0.05 m apart — under the 0.25 m one
+    (`scratch/2209-floor/`) — through bs2's and razor2p's C++ fronts and
+    bs2's two-radius crossing serve, byte for byte with Python."""
     decks = []
-    for n_rad, r_cross in ((6, 0.4),):
+    for n_rad, r_cross in ((6, 0.4), (6, 0.05)):
         path = tmp_path / f"radials{n_rad}.nec"
         path.write_text(_many_radial_deck(n_rad, r_cross, f"{n_rad} radials"))
         decks.append(path)
@@ -2618,6 +2619,35 @@ def test_the_many_radial_crossing_decks_print_as_python(driver, tmp_path):
             assert ans["printout"] == ref, (
                 f"{path}: {pc.first_difference(ref, ans['printout'])}"
             )
+
+
+def test_crossing_nodes_under_the_floor_are_refused_as_python_refuses(driver, tmp_path):
+    """Six nodes 0.01 m apart, under the 0.02 m floor: bs2's and razor2p's C++
+    fronts print Python's refusal, its reason and its remedy, byte for byte."""
+    deck = tmp_path / "radials6_1cm.nec"
+    deck.write_text(_many_radial_deck(6, 0.01, "6 radials 1 cm"))
+    for sub in ("bs2", "razor"):
+        (tmp_path / sub).mkdir()
+    pc = _printout_compare_module()
+    ref = pc.python_printout(deck.read_bytes().decode("latin-1"))
+    assert b"closer crossing nodes have no measured completion" in ref, ref[-2000:]
+    assert b"Move the two nodes at least 0.02 m apart" in ref
+    _counts, reasons = _bspline_printouts(driver, [deck], tmp_path / "bs2")
+    assert not reasons, reasons
+    saved = {k: os.environ.get(k) for k in _ONE_THREAD}
+    os.environ.update(_ONE_THREAD)
+    try:
+        (ans,) = pc.run_driver(
+            driver[0]["nec5_razor_printout_driver"], [deck], tmp_path / "razor"
+        )
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    assert ans["route"] != "declined", ans.get("reason")
+    assert ans["printout"] == ref, pc.first_difference(ref, ans["printout"])
 
 
 def _shallow_radial_deck(n_rad, slope_deg, seg_above, seg_below, label):
