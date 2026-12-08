@@ -69,6 +69,35 @@ def _blas():
     ]
 
 
+def _blas_complex():
+    """`_blas` and the complex kernels after it (zgemm, zgemv, zdotu_sub,
+    zdotc_sub): B1's pair correction (`crossing_above_rule`, on by default
+    since momwire#2298) multiplies complex matrices, and the hook's table
+    leaves an absent kernel null."""
+    import numpy
+
+    lib = ctypes.CDLL(
+        sorted(
+            glob.glob(
+                str(Path(numpy.__file__).parent.parent / "numpy.libs" / "*openblas64*")
+            )
+        )[0]
+    )
+
+    def sym(*names):
+        for n in names:
+            if hasattr(lib, n):
+                return ctypes.cast(getattr(lib, n), ctypes.c_void_p).value
+        pytest.skip(f"no {names[0]} in numpy's OpenBLAS")
+
+    return _blas() + [
+        sym("scipy_cblas_zgemm64_", "cblas_zgemm64_"),
+        sym("scipy_cblas_zgemv64_", "cblas_zgemv64_"),
+        sym("scipy_cblas_zdotu_sub64_", "cblas_zdotu_sub64_"),
+        sym("scipy_cblas_zdotc_sub64_", "cblas_zdotc_sub64_"),
+    ]
+
+
 def _without_crossing(monkeypatch):
     """`compute_Z_operator_buried` with the crossing serve contributing
     nothing: zero cross blocks, no self completions, no axes built."""
@@ -94,7 +123,8 @@ def _without_crossing(monkeypatch):
 
 
 def test_the_buried_blocks_before_the_crossing_serve_are_pythons(monkeypatch):
-    blas = _blas()
+    # the WA7ARK EFHW takes B1 (graded pairs, the whole view): complex kernels
+    blas = _blas_complex()
     _without_crossing(monkeypatch)
     compared = 0
     for path in DECKS:
@@ -126,29 +156,7 @@ def test_the_crossing_serve_is_pythons():
     included (the cross block's split fill, its ends and corner, the self
     completions), bit for bit against `compute_Z_operator_buried` with the
     loading off: one-radius crossing decks, one of them through the ACA."""
-    blas = _blas()
-    import numpy
-
-    lib = ctypes.CDLL(
-        sorted(
-            glob.glob(
-                str(Path(numpy.__file__).parent.parent / "numpy.libs" / "*openblas64*")
-            )
-        )[0]
-    )
-
-    def sym(*names):
-        for n in names:
-            if hasattr(lib, n):
-                return ctypes.cast(getattr(lib, n), ctypes.c_void_p).value
-        pytest.skip(f"no {names[0]} in numpy's OpenBLAS")
-
-    blas += [
-        sym("scipy_cblas_zgemm64_", "cblas_zgemm64_"),
-        sym("scipy_cblas_zgemv64_", "cblas_zgemv64_"),
-        sym("scipy_cblas_zdotu_sub64_", "cblas_zdotu_sub64_"),
-        sym("scipy_cblas_zdotc_sub64_", "cblas_zdotc_sub64_"),
-    ]
+    blas = _blas_complex()
     compared = 0
     for path in (
         FIX / "eznec_split_1281" / "thr_n21.nec",
