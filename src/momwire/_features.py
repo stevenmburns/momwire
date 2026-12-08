@@ -1017,6 +1017,50 @@ FEATURES: dict[str, Feature] = {
             drift=5e-8,
             offer=False,
         ),
+        # razor2p's cross blocks (above x below) and crossing node charges from
+        # one table per fill and a direct contraction (`_crossing_cheb_inline.h`,
+        # `_razor_crossing_core.cpp`'s `main_cheb` / `end_vectors_cheb`): the
+        # six transmitted kernels, their closed-form singular part taken out
+        # and the above-ground ray divided out, interpolated (Chebyshev,
+        # degree 4) on boxes sized by their distance from the crossing node and
+        # by the soil's 1/|k_m|, every node the column twin's; the corner zone
+        # (2 cm around a crossing node) and anything outside the deck's
+        # extents the column twin itself. No triple memo, no sheet census and
+        # no sheets: every pair is read and contracted at once, and a far
+        # source segment (6 or more of its lengths away) takes 3 Gauss nodes
+        # where the shipped rule grades. One C++ route for the nec5-razor2p
+        # executable and RazorSolver, which hands the C++ fill its matrix
+        # (`razor_crossing_cheb`), so the two write the same bits. A fill
+        # whose extents need more boxes than a table holds, or (Python) a
+        # restricted fill or a front the C++ route does not build as the
+        # fill's, takes the shipped cross terms. Reach 8, as crossing_anchors
+        # (the other native razor2p crossing lever): the Python routes and the
+        # nec5 executables, nec5-razor2p's alone (`EXE_FEATURE_BASES`).
+        Feature(
+            name="crossing_cheb",
+            reach=8,
+            env="MOMWIRE_X_CROSSING_CHEB",
+            solvers=("razor",),
+            kind="native",
+            issue=1173,
+            since="2026-12-08",
+            kwarg="crossing_cheb",
+            paths=(
+                "src/momwire/_crossing_cheb_inline.h",
+                "tests/test_crossing_cheb_1173.py",
+            ),
+            label="table for the entries across the ground",
+            summary=(
+                "On a deck with wires both above and below the ground (a vertical "
+                "over buried radials), read the entries between them from one "
+                "table per frequency and add them up directly, instead of "
+                "computing each. Much faster on large radial fields; the input "
+                "impedance moves by about one part in a billion."
+            ),
+            # DRIFT_MEASURED
+            drift=1e-8,
+            offer=False,
+        ),
         # NEC-2's free-end condition on the point-matched sinusoidal basis
         # (momwire#2033, Steve 2026-11-18): the current runs onto the end cap,
         # X = J1(ka)/J0(ka) in NEC Part I's Eqs. 23 and 54-64, where the

@@ -1292,6 +1292,9 @@ _HAVE_RAZOR_FRONT_CXX = _acc is not None and bool(
     getattr(_acc, "razor_front_proto", False)
 )
 _CXX_FRONT_ROUTE = {}
+# The opt-in crossing_cheb's fills, by what took their cross terms: "table"
+# (the C++ table route), else why it declined (`_crossing_cheb_terms`).
+_CROSSING_CHEB_ROUTE = {}
 
 # Fill-pair reuse (momwire#1971, `_razor_pair_reuse_core.h`): the binding of
 # the C++ core the solve core runs too, and which fill each solve with
@@ -2071,6 +2074,7 @@ class RazorSolver(
         exact_kernel_series=None,
         pair_reuse=None,
         crossing_anchors=None,
+        crossing_cheb=None,
         mixed_lu=None,
         cancel=None,
         wire_labels=None,
@@ -2166,6 +2170,7 @@ class RazorSolver(
             crossing_table=crossing_table,
             crossing_sheet_retune=crossing_sheet_retune,
             crossing_anchors=crossing_anchors,
+            crossing_cheb=crossing_cheb,
             pair_reuse=None if pair_reuse is None else bool(pair_reuse),
             mixed_lu=mixed_lu,
         )
@@ -2192,6 +2197,11 @@ class RazorSolver(
         # stepping FR); a lone solve has no sweep and fills exactly.
         self._crossing_anchors = bound["crossing_anchors"]
         self._crossing_anchor_plan = None
+        # The cross blocks and node charges from one crossing table per fill
+        # and a direct contraction (`crossing_cheb`, native), filled by the
+        # C++ route (`_crossing_cheb_terms`). None defers to
+        # MOMWIRE_X_CROSSING_CHEB; off is the shipped cross terms, bit for bit.
+        self._crossing_cheb = bound["crossing_cheb"]
         # momwire#2125: the one-shot dense solve by complex64 LU and complex128
         # refinement, falling back to the ordinary in-place factor
         # (`_lapack.mixed_lu_scope`, opened around each `_lu_solve`). Off is
@@ -6251,6 +6261,8 @@ class RazorSolver(
         """`_assemble_Z_crossing`'s cross blocks and crossing node charges
         at (k, omega), folded into Z: `Z[R_a, C_b] -= cross`, `Z[R_b, C_a]
         -= reversed cross`, then the tents' columns `+= charges`."""
+        if self._crossing_cheb_terms(geom, k, Z, z_of):
+            return
         ctx = self._crossing_context(geom, k=k, omega=omega)
         axis_kw = dict(
             growth=_CROSSING_GROWTH,
@@ -6349,6 +6361,36 @@ class RazorSolver(
                 R = restrict.basis_rows
                 _ix_accumulate(Z, z_of[R], cols, charges[R])
             del charges
+
+    def _crossing_cheb_terms(self, geom, k, Z, z_of):
+        """The opt-in `crossing_cheb`: the cross blocks and node charges at k
+        from the C++ fill's table route (`razor_crossing_cheb`), added into Z
+        in place, so this fill's matrix is the nec5-razor2p executable's bit
+        for bit; where the fill declines its table, the C++ fill's shipped
+        cross terms, which are this route's own bit for bit ("declined").
+        False, and Z untouched, for this route's own cross terms: off, a
+        restricted fill (`z_of`), or a front the C++ route does not build as
+        this fill's. `_CROSSING_CHEB_ROUTE` counts which."""
+        if not getattr(self, "_crossing_cheb", False):
+            return False
+        if z_of is not None:
+            why = "restricted"
+        elif not hasattr(_acc, "crossing_cheb_1173"):
+            why = "no-kernel"
+        else:
+            why = _acc.razor_crossing_cheb(
+                self._cxx_kwargs,
+                float(k),
+                Z,
+                np.ascontiguousarray(geom["seg_p0"], dtype=np.float64),
+                np.ascontiguousarray(geom["wing_seg"], dtype=np.int64),
+                bool(_near_interface._FACTORED_COLUMNS.get()),
+                _CHUNK_ELEMS,
+                self._cancel_flag,
+            )
+        route = why or "table"
+        _CROSSING_CHEB_ROUTE[route] = _CROSSING_CHEB_ROUTE.get(route, 0) + 1
+        return route in ("table", "declined")
 
     def _crossing_anchors_now(self, geom, tents, k, Z, restrict, rows_a, rows_b):
         """The opt-in `crossing_anchors` (`_razor_crossing_core.h`): when it

@@ -177,6 +177,10 @@ void cross_keyed(long long &keyed, long long &declined) {
     declined = static_cast<long long>(r.keyed_declined);
 }
 
+void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows) {
+    fills = declined = table_rows = twin_rows = 0;
+}
+
 // This route's reuse is bs2's census (`pair_reuse`, momwire#2063): its
 // plans, not razor2p's.
 void reuse_plans(long long &built, long long &declined, long long &found) {

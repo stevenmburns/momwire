@@ -471,6 +471,7 @@ py::dict features_dict(const ni_eval::Features &f) {
     d["kcl_nullspace"] = f.kcl_nullspace;
     d["exact_kernel_series"] = f.exact_kernel_series;
     d["crossing_anchors"] = f.crossing_anchors;
+    d["crossing_cheb"] = f.crossing_cheb;
     d["pair_reuse"] = f.pair_reuse;
     d["transmitted_anchors"] = f.transmitted_anchors;
     return d;
