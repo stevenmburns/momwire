@@ -1941,9 +1941,16 @@ struct Census {
     std::vector<std::pair<double, double>> heights;
 };
 
-// `_census(sides, height, k_p, k_m, a, skip, recal)`.
+// `_cancel.poll()` where the Python census polls (momwire#2289: the plan is
+// made here for a Python fill, which a cancel must be able to stop).
+void poll(uintptr_t cancel_flag) {
+    if (cancel_flag != 0 && *reinterpret_cast<const volatile int32_t *>(cancel_flag) != 0) throw ni_core::Aborted{};
+}
+
+// `_census(sides, height, k_p, k_m, a, skip, recal)`; `st` counts the rows
+// it guards and declines, as `_SHEET_STATS` does.
 void census(const std::vector<Side> &sides, bool height, double k_p, cd k_m, double a,
-            const std::vector<double> &skip, Census &out, bool recal = false) {
+            const std::vector<double> &skip, Census &out, bool recal, PlanStats &st, uintptr_t cancel_flag) {
     struct Per {
         Grouped g;
         std::vector<double> fx;  // (n, 3)
@@ -1954,6 +1961,7 @@ void census(const std::vector<Side> &sides, bool height, double k_p, cd k_m, dou
     std::vector<Per> per;
     std::map<double, std::array<double, 4>> cand;  // n_rows, n_rho, rho_lb, s_lb
     for (const Side &sd : sides) {
+        poll(cancel_flag);
         std::vector<double> vary, fixed;
         if (height) {
             for (size_t i = 0; i < sd.below.size() / 3; i++)
@@ -2046,7 +2054,11 @@ void census(const std::vector<Side> &sides, bool height, double k_p, cd k_m, dou
     for (const auto &kv : cand) {
         const double v = kv.first;
         const double n_rows = kv.second[0], n_rho = kv.second[1], rho_lb = kv.second[2], s_lb = kv.second[3];
-        if (std::fabs(v) < SHEET_MIN_DEPTH) continue;
+        poll(cancel_flag);
+        if (std::fabs(v) < SHEET_MIN_DEPTH) {
+            st.guarded_rows += static_cast<int64_t>(n_rows);
+            continue;
+        }
         const double d = std::fabs(v);
         const double n_r = 2 + std::max(0.0, std::ceil(std::log2(std::max(rho_lb, d) / d)));
         const double n_s = std::max(1.0, std::ceil(std::log2(std::max(s_lb, d) / d)));
@@ -2054,8 +2066,10 @@ void census(const std::vector<Side> &sides, bool height, double k_p, cd k_m, dou
         const double best = recal ? (n_rows - n_rho) * w + n_rho * SHEET_HEIGHT_LONE_WORTH
                                   : n_rows * w + (height ? 0.0 : n_rho);
         if (best < n_r * (height ? 1.0 : n_s) * per_cell * weight ||
-            (!height && best < sheet_nodes_to(k_p, k_m, d, rho_lb, s_lb, -1) * weight))
+            (!height && best < sheet_nodes_to(k_p, k_m, d, rho_lb, s_lb, -1) * weight)) {
+            st.declined_rows += static_cast<int64_t>(n_rows);
             continue;
+        }
         std::vector<Fixed> fixed;
         for (const Per &P : per) {
             const size_t i = static_cast<size_t>(std::lower_bound(P.vals.begin(), P.vals.end(), v) - P.vals.begin());
@@ -2099,7 +2113,10 @@ void census(const std::vector<Side> &sides, bool height, double k_p, cd k_m, dou
             parts.push_back(std::move(pt));
         }
         const double depth = height ? height_reach(deep) : -1.0;
-        if (!plane_pays(k_p, k_m, d, parts, depth, recal ? SHEET_HEIGHT_LONE_WORTH : -1.0)) continue;
+        if (!plane_pays(k_p, k_m, d, parts, depth, recal ? SHEET_HEIGHT_LONE_WORTH : -1.0)) {
+            st.declined_rows += static_cast<int64_t>(n_rows);
+            continue;
+        }
         if (height)
             out.heights.emplace_back(v, depth);
         else
@@ -2111,7 +2128,7 @@ void census(const std::vector<Side> &sides, bool height, double k_p, cd k_m, dou
 // `_cone_candidates`, `_cone_fans` and `_ConeIndex` (momwire#2234), step for
 // step.
 std::vector<Cone> cone_census(const std::vector<Side> &sides, double k_p, cd k_m, double a,
-                              const std::vector<double> &planes) {
+                              const std::vector<double> &planes, PlanStats &st, uintptr_t cancel_flag) {
     std::vector<Cone> taken;
     if (!use_cone()) return taken;
     struct Per {
@@ -2290,6 +2307,7 @@ std::vector<Cone> cone_census(const std::vector<Side> &sides, double k_p, cd k_m
     // `claimed`: the pairs a taken fan holds.
     std::vector<char> claimed(pairs.size(), 0);
     for (const auto &fan : fans) {
+        poll(cancel_flag);
         const double zf = std::get<0>(fan), wlo = std::get<1>(fan), whi = std::get<2>(fan);
         const double d0 = cone_d(zf, a);
         double blo = std::numeric_limits<double>::infinity(), bhi = -blo, u_reach = 0.0;
@@ -2403,7 +2421,10 @@ std::vector<Cone> cone_census(const std::vector<Side> &sides, double k_p, cd k_m
             if (dd > 0.25 * u_reach) break;
         }
         d = best_d;
-        if (best_rows < SHEET_MIN_ROWS || best_net < 0.0 || fan_err > CONE_FAN_ERR) continue;
+        if (best_rows < SHEET_MIN_ROWS || best_net < 0.0 || fan_err > CONE_FAN_ERR) {
+            st.cone_declined_rows += static_cast<int64_t>(best_rows);
+            continue;
+        }
         for (size_t k : held) claimed[k] = 1;
         taken.push_back(Cone{zf, blo, bhi, d, zv, p_fan});
     }
@@ -2412,7 +2433,10 @@ std::vector<Cone> cone_census(const std::vector<Side> &sides, double k_p, cd k_m
 
 }  // namespace
 
-SheetPlan sheet_plan(double k_p, cd k_m, const std::vector<NodePair> &specs, double wire_radius) {
+SheetPlan sheet_plan(double k_p, cd k_m, const std::vector<NodePair> &specs, double wire_radius, PlanStats *stats,
+                     uintptr_t cancel_flag) {
+    PlanStats own;
+    PlanStats &st = stats != nullptr ? *stats : own;
     std::vector<Side> sides;
     for (const NodePair &np_ : specs) {
         Side sd;
@@ -2429,10 +2453,10 @@ SheetPlan sheet_plan(double k_p, cd k_m, const std::vector<NodePair> &specs, dou
         if (!sd.above.empty() && !sd.below.empty()) sides.push_back(std::move(sd));
     }
     Census planes, heights;
-    census(sides, false, k_p, k_m, wire_radius, {}, planes);
+    census(sides, false, k_p, k_m, wire_radius, {}, planes, false, st, cancel_flag);
     std::vector<double> skip = planes.planes;
     std::sort(skip.begin(), skip.end());
-    std::vector<Cone> cones = cone_census(sides, k_p, k_m, wire_radius, skip);
+    std::vector<Cone> cones = cone_census(sides, k_p, k_m, wire_radius, skip, st, cancel_flag);
     std::vector<double> rep_v, rep_lo, rep_hi;
     const bool recal = active_features().height_sheet_recal;
     if (recal) {
@@ -2446,9 +2470,9 @@ SheetPlan sheet_plan(double k_p, cd k_m, const std::vector<NodePair> &specs, dou
         size_t off = 0;
         for (Side &sd : h_sides)
             for (size_t i = 0; i < sd.above.size() / 3; i++) sd.above[3 * i + 2] = snapped[off++];
-        census(h_sides, true, k_p, k_m, wire_radius, skip, heights, true);
+        census(h_sides, true, k_p, k_m, wire_radius, skip, heights, true, st, cancel_flag);
     } else {
-        census(sides, true, k_p, k_m, wire_radius, skip, heights);
+        census(sides, true, k_p, k_m, wire_radius, skip, heights, false, st, cancel_flag);
     }
     SheetPlan plan;
     plan.planes = planes.planes;
