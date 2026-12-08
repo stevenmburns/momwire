@@ -1,0 +1,2 @@
+{"N": 32, "fine": 1.0, "pairs": 5, "base_median_s": 7.319, "branch_median_s": 5.234, "paired_saving_median_s": 2.084, "base": [8.076, 7.314, 7.388, 7.315, 7.319], "branch": [5.229, 5.23, 5.234, 5.238, 5.24]}
+{"N": 32, "fine": 2.0, "pairs": 3, "base_median_s": 19.418, "branch_median_s": 10.641, "paired_saving_median_s": 8.822, "base": [19.608, 19.418, 19.382], "branch": [10.641, 10.643, 10.56]}
