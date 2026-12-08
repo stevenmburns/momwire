@@ -721,6 +721,28 @@ the engine did before, bit for bit. A deck whose constraints are not of the
 shape the elimination takes is solved that way too. Printout line 2 does not
 name the feature either way.
 
+### The above-ground rule on a crossing deck, `bs2`
+
+On a deck where a wire crosses the ground (a vertical over buried radials, a
+ground rod), `bs2` fills the part of the ground's effect between pairs of
+above-ground segments with the same per-pair rule it uses when nothing
+crosses: a higher quadrature order where segments come close to the ground,
+and the base order elsewhere. Before 2026-12-08 it used one fixed order for
+every such pair, and over a buried radial field that answer was not
+converged. With the radials rising from a hub 0.15 m up and entering the
+soil 4.95 m out (invented test decks, 7 MHz, εr 13, σ 0.005 S/m), the input
+impedance moved by 1.0 % with 32 radials, 2.0 % with 16 and 0.5 % with 64
+when the rule changed, and it now stays put when the rule's order is raised
+further (to about 5e-8 relative). On a ground-rod EFHW the move is about
+1e-4, and on decks with a few crossing wires it is below the printed digits.
+
+This is **on by default** wherever `bs2` runs: the Python engines and
+drop-ins, and the nec5-bs2 and nec42-bs2 executables. A deck with no wire
+through the ground is not affected, nor is one with fewer than 64 segments
+above the ground, whose fixed-order answer was already within 1e-7.
+`MOMWIRE_X_CROSSING_ABOVE_RULE=0` gives the older fixed-order answer, bit for
+bit. Printout line 2 does not name the feature either way.
+
 ## How many engines to run
 
 A momwire process is not a 2 MB C binary: each carries NumPy, SciPy and

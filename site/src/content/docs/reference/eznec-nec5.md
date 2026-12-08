@@ -719,7 +719,12 @@ capability statements rather than deck errors:
   below-ground card: the two engines agree to 0.2 % in resistance on a
   wholly buried fed dipole across depths and to a few percent on a
   bonded-base vertical over buried radials, and both reproduce the shape
-  of Brown, Lewis and Epstein's 1937 measured radial-count curve. Two honest notes: a
+  of Brown, Lewis and Epstein's 1937 measured radial-count curve. On a deck where a wire crosses the ground,
+  `bs2` fills the above-ground pairs with its per-pair quadrature rule since
+  2026-12-08; the one fixed order it used before was up to a few percent off
+  the converged input impedance over a buried radial field (see
+  [the above-ground rule on a crossing deck](/reference/portal-usage/#the-above-ground-rule-on-a-crossing-deck-bs2)).
+  Two honest notes: a
   deck's first buried solve builds its below-interface Sommerfeld tables,
   and the refusals below are the map of where the capability ends.
 - **One card through the plane is split there.** A `GW` with one end
