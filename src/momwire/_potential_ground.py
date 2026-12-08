@@ -154,6 +154,7 @@ from ._vec3 import norm3
 
 from . import (
     _ground_mirror,
+    _remainder_graded,
     _ground_refl,
     _ground_spec,
     _near_interface,
@@ -414,11 +415,27 @@ class Remainder:
         return geom["seg_l"], geom["seg_r"], geom["tangents"]
 
     def field_windows(
-        self, observers, sources=None, *, n_moment=1, n_qp=_N_QP_REMAINDER
+        self,
+        observers,
+        sources=None,
+        *,
+        n_moment=1,
+        n_qp=_N_QP_REMAINDER,
+        raise_pairs=False,
     ):
         """A producer `moments_fn(i0, i1) -> (i1-i0, n_src, n_moment)` of
         observer-row windows of the projected remainder field's source arc
         moments.
+
+        `raise_pairs` (momwire#2298): `n_qp` is the BASE order, and the
+        (observer, source) pairs the remainder's per-pair rule lists
+        (`_remainder_graded.point_pairs`, the rule bs2 lists its Galerkin
+        pairs by) carry their own moments instead
+        (`_remainder_graded.point_moments`: graded panels for a narrow
+        spike, the keyed Gauss rule otherwise). The producer's
+        `raised` is the list `(I, J, Q)`, and `raise_rows(mom, i0)` writes
+        the listed moments into rows `[i0, i0 + len(mom))` of any moment
+        table laid out as a window's (the fill-pair reuse's gathered rows).
 
         Entry `[m, n, p]` is
 
@@ -510,6 +527,19 @@ class Remainder:
         # Collect, then fill: every window reads the observers' rows against
         # `src`, so their census names every node any window will read.
         need = _sommerfeld.proj_census(grid, obs_p, src, gz)
+        raised = None
+        if raise_pairs:
+            raised = _remainder_graded.point_pairs(obs_p, seg_l, seg_r, gz, n_qp)
+            if raised[0].size == 0:
+                raised = None
+        if need is not None and raised is not None and _sommerfeld.unfilled_nodes(grid):
+            # the listed pairs' reads join the census (their panels' nodes)
+            more = _remainder_graded.point_census(obs_p, seg_l, seg_r, raised, gz, grid)
+            need = (
+                None
+                if more is None
+                else [a | b for a, b in zip(need, more, strict=True)]
+            )
         if need is None:
             grid = _sommerfeld.get_grid(
                 self._eps_tilde,
@@ -522,6 +552,30 @@ class Remainder:
         else:
             _sommerfeld.ensure_nodes(grid, need, cancel_flag)
         check = _sommerfeld.lazy_check()
+        r_ptr = r_src = r_mom = None
+        if raised is not None:
+            I_r, J_r, _Q_r = raised
+            r_mom = _remainder_graded.point_moments(
+                obs_p, obs_t, seg_l, seg_r, src_t, raised, gz, k, grid, n_moment,
+                cancel_flag,
+            )  # fmt: skip
+            if check:
+                _sommerfeld.check_read(r_mom, "the above remainder's raised pairs")
+            r_ptr = np.searchsorted(I_r, np.arange(obs_p.shape[0] + 1))
+            r_src = J_r
+
+        def raise_rows(mom, i0):
+            # rows [i0, i0 + len(mom)) of a window's moment table: each listed
+            # pair's base-order moments replaced by its own
+            if r_ptr is None:
+                return mom
+            a, b = r_ptr[i0], r_ptr[i0 + mom.shape[0]]
+            if b > a:
+                rows = np.repeat(
+                    np.arange(mom.shape[0]), np.diff(r_ptr[i0 : i0 + mom.shape[0] + 1])
+                )
+                mom[rows, r_src[a:b]] = r_mom[a:b]
+            return mom
 
         def field_moments(i0, i1, distinct=False):
             # `distinct` answers `(moments, None)`: every row its own.
@@ -537,7 +591,7 @@ class Remainder:
             )
             if check:
                 _sommerfeld.check_read(proj, "the above remainder window")
-            mom = _arc_moments(proj, W)
+            mom = raise_rows(_arc_moments(proj, W), i0)
             return (mom, None) if distinct else mom
 
         def pair_moments(pts, tans, src_idx):
@@ -561,6 +615,8 @@ class Remainder:
             return _arc_moments(proj, np.ascontiguousarray(W[:, s_idx, :]))
 
         field_moments.pair_moments = pair_moments
+        field_moments.raise_rows = raise_rows
+        field_moments.raised = raised
         return field_moments
 
     # --- the B-spline-shaped convenience --------------------------------

@@ -2,6 +2,7 @@
 #include "_accel_somm_proj_py.h"
 #include "_somm_pairs_core.h"
 #include "_somm_pairs_owned_core.h"
+#include "_remainder_graded_core.h"
 
 // momwire#1201: the Sommerfeld remainder at LISTED (observer, source) pairs.
 //
@@ -149,9 +150,125 @@ static py::array_t<std::complex<double>> remainder_graded_inner(
     return out;
 }
 
+// momwire#2298: razor2p's point observers on the remainder's per-pair rule
+// (`mw::graded`, the core bs2's Galerkin pairs read). The Python route calls
+// the same three functions the executable's front calls, so both list the
+// same pairs, read the same nodes and integrate them alike.
+using darr = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using iarr = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
+using cdarr = py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast>;
+
+static void check3(const darr &a, const char *what) {
+    if (a.ndim() != 2 || a.shape(1) != 3) throw std::runtime_error(std::string(what) + " must be (*, 3)");
+}
+
+static std::vector<int64_t> ivec(const iarr &a) { return std::vector<int64_t>(a.data(), a.data() + a.size()); }
+
+static py::tuple remainder_point_pairs(darr obs, darr sl, darr sr, double ground_z, int64_t base) {
+    check3(obs, "obs");
+    check3(sl, "sl");
+    check3(sr, "sr");
+    if (sl.shape(0) != sr.shape(0)) throw std::runtime_error("sl and sr must match");
+    std::vector<int64_t> I, J, Q;
+    {
+        py::gil_scoped_release release;
+        mw::graded::point_pairs(obs.data(), obs.shape(0), sl.data(), sr.data(), sl.shape(0), ground_z, base, I, J, Q);
+    }
+    const auto arr = [](const std::vector<int64_t> &v) {
+        iarr a(static_cast<py::ssize_t>(v.size()));
+        std::copy(v.begin(), v.end(), a.mutable_data());
+        return a;
+    };
+    return py::make_tuple(arr(I), arr(J), arr(Q));
+}
+
+static void check_pairs(const darr &obs, const darr &sl, const darr &sr, const iarr &I, const iarr &J,
+                        const iarr &Q) {
+    check3(obs, "obs");
+    check3(sl, "sl");
+    check3(sr, "sr");
+    if (I.size() != J.size() || I.size() != Q.size()) throw std::runtime_error("I, J, Q must match");
+    for (py::ssize_t t = 0; t < I.size(); t++)
+        if (I.data()[t] < 0 || I.data()[t] >= obs.shape(0) || J.data()[t] < 0 || J.data()[t] >= sl.shape(0))
+            throw std::runtime_error("pair index out of range");
+}
+
+static cdarr remainder_point_moments(darr obs, darr t_obs, darr sl, darr sr, darr t_src, iarr I, iarr J, iarr Q,
+                                     int d1, double ground_z, double k, double r1_max, double r_break,
+                                     double th_split, double r_near, darr reg_r0, darr reg_dr, darr reg_th0,
+                                     darr reg_dth, std::vector<cdarr> reg_vals, cdarr far,
+                                     uintptr_t cancel_flag = 0) {
+    check_pairs(obs, sl, sr, I, J, Q);
+    check3(t_obs, "t_obs");
+    check3(t_src, "t_src");
+    somm_proj::GridView G = somm_proj::build_grid_view(r1_max, r_break, th_split, r_near, reg_r0.unchecked<1>(),
+                                                       reg_dr.unchecked<1>(), reg_th0.unchecked<1>(),
+                                                       reg_dth.unchecked<1>(), reg_vals);
+    somm_proj::set_far(G, far);
+    const std::vector<int64_t> Iv = ivec(I), Jv = ivec(J), Qv = ivec(Q);
+    cdarr out({static_cast<py::ssize_t>(Iv.size()), static_cast<py::ssize_t>(d1)});
+    std::fill(out.mutable_data(), out.mutable_data() + out.size(), std::complex<double>(0.0, 0.0));
+    std::complex<double> *op = out.mutable_data();
+    const size_t n_reg = reg_vals.size();
+    py::gil_scoped_release release;
+    mw::graded::point_moments(G, n_reg, ground_z, k, obs.data(), t_obs.data(), sl.data(), sr.data(), t_src.data(), Iv,
+                              Jv, Qv, d1, op, nullptr, cancel_flag);
+    return out;
+}
+
+static std::vector<py::array_t<uint8_t>> remainder_point_nodes(darr obs, darr sl, darr sr, iarr I, iarr J, iarr Q,
+                                                               double ground_z, double r1_max, double r_break,
+                                                               double th_split, double r_near, darr reg_r0,
+                                                               darr reg_dr, darr reg_th0, darr reg_dth,
+                                                               std::vector<cdarr> reg_vals) {
+    check_pairs(obs, sl, sr, I, J, Q);
+    const somm_proj::GridView G = somm_proj::build_grid_view(r1_max, r_break, th_split, r_near,
+                                                             reg_r0.unchecked<1>(), reg_dr.unchecked<1>(),
+                                                             reg_th0.unchecked<1>(), reg_dth.unchecked<1>(), reg_vals);
+    const size_t n_reg = reg_vals.size();
+    somm_proj::NodeMarks marks;
+    marks.n_reg = n_reg;
+    std::vector<py::array_t<uint8_t>> masks;
+    for (size_t r = 0; r < n_reg; r++) {
+        py::array_t<uint8_t> a({G.nR[r], G.nTh[r]});
+        std::fill(a.mutable_data(), a.mutable_data() + G.nR[r] * G.nTh[r], uint8_t(0));
+        marks.m[r] = a.mutable_data();
+        marks.nR[r] = static_cast<std::ptrdiff_t>(G.nR[r]);
+        marks.nTh[r] = static_cast<std::ptrdiff_t>(G.nTh[r]);
+        masks.push_back(a);
+    }
+    const std::vector<int64_t> Iv = ivec(I), Jv = ivec(J), Qv = ivec(Q);
+    {
+        py::gil_scoped_release release;
+        // the tangents do not enter a read's address
+        mw::graded::point_moments(G, n_reg, ground_z, 0.0, obs.data(), obs.data(), sl.data(), sr.data(), sl.data(),
+                                  Iv, Jv, Qv, 1, nullptr, &marks, 0);
+    }
+    return masks;
+}
+
 }  // namespace somm_pairs
 
 void register_somm_pairs(py::module_ &m) {
+    m.def("remainder_point_pairs", &somm_pairs::remainder_point_pairs,
+          "momwire#2298: the remainder's raised (observer point, source segment) "
+          "pairs (I, J, Q), sorted by I then J: `mw::graded::point_pairs`.",
+          py::arg("obs"), py::arg("sl"), py::arg("sr"), py::arg("ground_z"), py::arg("base"));
+    m.def("remainder_point_moments", &somm_pairs::remainder_point_moments,
+          "momwire#2298: the listed pairs' source moments (n, d1): graded panels "
+          "at Q >= MIN_Q, the keyed Gauss rule otherwise (`mw::graded::point_moments`). "
+          "Grid as in remainder_field_proj_batch.",
+          py::arg("obs"), py::arg("t_obs"), py::arg("sl"), py::arg("sr"), py::arg("t_src"), py::arg("I"),
+          py::arg("J"), py::arg("Q"), py::arg("d1"), py::arg("ground_z"), py::arg("k"), py::arg("r1_max"),
+          py::arg("r_break"), py::arg("th_split"), py::arg("r_near"), py::arg("reg_r0"), py::arg("reg_dr"),
+          py::arg("reg_th0"), py::arg("reg_dth"), py::arg("reg_vals"), py::arg("far"),
+          py::arg("cancel_flag") = 0);
+    m.def("remainder_point_nodes", &somm_pairs::remainder_point_nodes,
+          "momwire#2298: the lazy grids' census of remainder_point_moments: a "
+          "(n_r, n_th) uint8 mask per region. The grid without `far`.",
+          py::arg("obs"), py::arg("sl"), py::arg("sr"), py::arg("I"), py::arg("J"), py::arg("Q"),
+          py::arg("ground_z"), py::arg("r1_max"), py::arg("r_break"), py::arg("th_split"), py::arg("r_near"),
+          py::arg("reg_r0"), py::arg("reg_dr"), py::arg("reg_th0"), py::arg("reg_dth"), py::arg("reg_vals"));
     m.def("remainder_field_proj_owned", &somm_pairs::remainder_field_proj_owned,
           "Sommerfeld smooth-remainder t_m.F(r_m, r_n).t_n at listed pairs: "
           "entry n pairs src[n] with obs[owner[n]] (momwire#1201's graded "

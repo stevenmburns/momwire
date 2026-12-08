@@ -316,6 +316,10 @@ set(MW_CORE_SOURCES
   ${MW_SRC}/_somm_grid_core.cpp
   ${MW_SRC}/_cpu_count_core.cpp  # the teams' CPU counts (the affinity mask)
   ${MW_SRC}/_somm_proj_core.cpp
+  # the remainder's per-pair rule (momwire#2298): the graded inner integral
+  # and the pair scan, and the core over them that bs2 and razor2p share
+  ${MW_SRC}/_somm_pairs_core.cpp
+  ${MW_SRC}/_remainder_graded_core.cpp
   ${MW_SRC}/_somm_below_proj_core.cpp
   ${MW_SRC}/_somm_below_grid_core.cpp
   ${MW_SRC}/_somm_below_fill_core.cpp
@@ -341,7 +345,6 @@ if(MW_EXE_BASIS STREQUAL "bspline_nec5" OR MW_EXE_BASIS STREQUAL "bspline_nec42"
     ${MW_SRC}/_bspline_core.cpp
     ${MW_SRC}/_exact_kernel_coaxial_core.cpp
     ${MW_SRC}/_somm_remainder_core.cpp
-    ${MW_SRC}/_somm_pairs_core.cpp
     ${MW_SRC}/_bspline_front_core.cpp
     ${MW_SRC}/_bspline_fill_core.cpp
     ${MW_SRC}/_bspline_pair_reuse_core.cpp  # momwire#2063: `pair_reuse`'s census
