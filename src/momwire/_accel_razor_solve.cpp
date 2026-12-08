@@ -5,6 +5,7 @@
 #include "_bspline_front_core.h"
 #include "_bspline_fill_core.h"
 #include "_exact_kernel_coaxial_core.h"
+#include "_exact_kernel_point_core.h"
 #include "_bspline_crossing_core.h"
 #include "_razor_buried_core.h"
 #include "_razor_crossing_core.h"
@@ -1599,6 +1600,24 @@ py::dict bspline_exact_cross_plans(bool reset) {
 
 bool bspline_exact_cross_plan(bool on) { return mw::ek::set_cross_plan(on); }
 
+// TEST HOOK (momwire#2291): the line key plans of the core TU's point cross
+// rows (`mw::ek::point_cross_plan_routes`), which the C++ razor2p route's
+// exact correction reads; `reset` zeroes them after reading.
+py::dict razor_exact_cross_plans(bool reset) {
+    const mw::ek::PointCrossPlanRoutes r = mw::ek::point_cross_plan_routes(reset);
+    py::dict d;
+    d["built"] = r.built;
+    d["found"] = r.found;
+    d["declined"] = r.declined;
+    d["plan_windows"] = r.plan_windows;
+    d["legacy_windows"] = r.legacy_windows;
+    return d;
+}
+
+bool razor_exact_cross_plan(bool on) { return mw::ek::set_point_cross_plan(on); }
+
+int64_t razor_exact_cross_plan_keys(int64_t keys) { return mw::ek::set_point_cross_plan_keys(keys); }
+
 // TEST HOOK (momwire#2291): the exact correction's base subtraction on every
 // thread (`mw::bspline::base_rows_routes`); `reset` zeroes them after reading.
 py::dict bspline_base_rows_routes(bool reset) {
@@ -2102,6 +2121,15 @@ void register_razor_solve(py::module_ &m) {
           "returns the previous setting.");
     m.def("bspline_exact_cross_plans", &bspline_exact_cross_plans, py::arg("reset") = false,
           "TEST HOOK (momwire#2291): the C++ exact correction's line key plans, per process.");
+    m.def("razor_exact_cross_plans", &razor_exact_cross_plans, py::arg("reset") = false,
+          "TEST HOOK (momwire#2291): the C++ razor2p exact correction's line key plans, per "
+          "process.");
+    m.def("razor_exact_cross_plan", &razor_exact_cross_plan, py::arg("on"),
+          "TEST HOOK (momwire#2291): the C++ razor2p exact correction's line key plans "
+          "(TEST-ONLY off); returns the previous setting.");
+    m.def("razor_exact_cross_plan_keys", &razor_exact_cross_plan_keys, py::arg("keys"),
+          "TEST HOOK (momwire#2291): the most keys one of those plans holds (negative: the "
+          "default); returns the previous setting.");
     m.def("bspline_exact_cross_plan", &bspline_exact_cross_plan, py::arg("on"),
           "TEST HOOK (momwire#2291): the C++ exact correction's line key plans (TEST-ONLY off); "
           "returns the previous setting.");

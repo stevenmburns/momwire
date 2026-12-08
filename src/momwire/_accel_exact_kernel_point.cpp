@@ -1,8 +1,13 @@
 #include "_accel_common.h"
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
+#include <list>
+#include <memory>
+#include <mutex>
 #include <stdexcept>
+#include <vector>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -162,6 +167,16 @@ class PointCrossRowsAccel {
     int64_t evaluated() const { return impl_.evaluated(); }
     int64_t cached() const { return impl_.cached(); }
 
+    void observe(py::array_t<double, py::array::c_style | py::array::forcecast> x_obs,
+                 py::array_t<double, py::array::c_style | py::array::forcecast> a_obs,
+                 py::array_t<int64_t, py::array::c_style | py::array::forcecast> lab_obs) {
+        const int64_t m = static_cast<int64_t>(x_obs.size());
+        if (a_obs.size() != m || lab_obs.size() != m)
+            throw std::runtime_error(
+                "ExactKernelPointCrossRows.observe: x_obs, a_obs, lab_obs must share a length");
+        impl_.observe(x_obs.data(), a_obs.data(), lab_obs.data(), m);
+    }
+
     void rows(py::array_t<double, py::array::c_style | py::array::forcecast> x_obs,
               py::array_t<double, py::array::c_style | py::array::forcecast> a_obs,
               py::array_t<int64_t, py::array::c_style | py::array::forcecast> lab_obs,
@@ -318,9 +333,36 @@ void register_exact_kernel_point(py::module_ &m) {
              "Write the two-radius moments at observers x_obs (radii a_obs, labels lab_obs) "
              "into out (nq, m, n), complex128, C-contiguous; zero on same-label pairs.",
              py::arg("x_obs"), py::arg("a_obs"), py::arg("lab_obs"), py::arg("out"))
+        .def("observe", &PointCrossRowsAccel::observe,
+             "Declare the observers the rows calls will take, in order (before the first): "
+             "the line's key plan (momwire#2291).",
+             py::arg("x_obs"), py::arg("a_obs"), py::arg("lab_obs"))
         .def_property_readonly("evaluated", &PointCrossRowsAccel::evaluated)
         .def_property_readonly("cached", &PointCrossRowsAccel::cached)
         .def_property_readonly("n", &PointCrossRowsAccel::n);
+    m.def(
+        "exact_kernel_point_cross_plans",
+        [](bool reset) {
+            const LinePlanCounters c = point_cross_plan_counters(reset);
+            py::dict d;
+            d["built"] = c.built;
+            d["found"] = c.found;
+            d["declined"] = c.declined;
+            d["plan_windows"] = c.plan_windows;
+            d["legacy_windows"] = c.legacy_windows;
+            return d;
+        },
+        "TEST HOOK (momwire#2291): this TU's `ExactKernelPointCrossRows` line key plans, per "
+        "process: built, found, declined, and the windows a plan or the per-window route served.",
+        py::arg("reset") = false);
+    m.def("exact_kernel_point_cross_plan", &set_point_cross_plan,
+          "TEST HOOK (momwire#2291): the line key plans of `ExactKernelPointCrossRows` "
+          "(TEST-ONLY off: every window takes the per-window route); returns the previous setting.",
+          py::arg("on"));
+    m.def("exact_kernel_point_cross_plan_keys", &set_point_cross_plan_keys,
+          "TEST HOOK (momwire#2291): the most keys one `ExactKernelPointCrossRows` plan holds "
+          "(negative: the default); returns the previous setting.",
+          py::arg("keys"));
     m.attr("exact_kernel_point_1433") = true;
     m.attr("exact_kernel_point_cross_1438") = true;
 }

@@ -1269,6 +1269,9 @@ class PointCrossRows:
         self.evaluated = 0
         self._cache = {}
 
+    def observe(self, x_obs, a_obs, lab_obs):
+        """`PointCrossRowsAccel.observe`'s seat: nothing to plan here."""
+
     def rows(self, x_obs, a_obs, lab_obs):
         x_obs = np.asarray(x_obs, dtype=np.float64)
         a_obs = np.asarray(a_obs, dtype=np.float64)
@@ -1368,6 +1371,18 @@ class PointCrossRowsAccel:
     @property
     def evaluated(self):
         return int(self._impl.evaluated)
+
+    def observe(self, x_obs, a_obs, lab_obs):
+        """The observers the `rows` calls will take, in order, before the
+        first (momwire#2291): the line's key plan, built once per geometry
+        and kept across frequencies, so each window reads its pairs' keys on
+        every thread. A window that is not the plan's next rows takes the
+        per-window route, with the same bits."""
+        self._impl.observe(
+            np.ascontiguousarray(x_obs, dtype=np.float64),
+            np.ascontiguousarray(a_obs, dtype=np.float64),
+            np.ascontiguousarray(lab_obs, dtype=np.int64),
+        )
 
     def rows(self, x_obs, a_obs, lab_obs):
         x_obs = np.ascontiguousarray(x_obs, dtype=np.float64)
