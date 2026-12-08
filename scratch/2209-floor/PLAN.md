@@ -265,3 +265,20 @@ above wire over the N buried wires — so the refusal names that as the
 remedy alongside "move them at least 0.02 m apart".
 
 sg follows bs2 (A1sg and A3sg hold everywhere bs2 does, and further).
+
+## Suites [Haswell, src = this branch, after the floor change]
+
+- `uvx ruff@0.16.5 check .` and `format --check .`: clean.
+- Default lane (`pytest tests -n 4`): 16823 passed, 1416 skipped, 4 xfailed.
+- Slow lane on every crossing / buried / below / grazing / node test file
+  (85 files, `-m slow`): 267 passed, 17 skipped.
+- Standalone no-Python executables, built from this tree (avx2):
+  razor2p / nec42-bs2 / nec42-sinusoidal suites (`test_standalone_nopython`,
+  `_nec42`, `_anchors_auto`, `test_crossing_anchors_1117`, the feature and
+  dialect modules, `_refusal_words`): 1319 passed, 17 skipped; the nec5-bs2
+  executable through `test_standalone_nopython` (MOMWIRE_STANDALONE_BASIS=bs2):
+  110 passed, 8 skipped.
+- `exe_compare.py --standalone` on five invented decks (six radials 5 / 2 /
+  1 cm apart, an 8-radial field at 5 and 2 cm), razor2p and bs2 executables
+  against the launcher and Python: 0 mismatches each; the 1 cm deck is the
+  floor refusal in every one of them, the others are served.
