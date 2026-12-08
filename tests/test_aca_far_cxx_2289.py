@@ -24,12 +24,13 @@ slopes from the hub to the surface and runs on buried, under a flat head):
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 
 import numpy as np
 import pytest
 
-from momwire import BSplineSolver, _accel
+from momwire import BSplineSolver, _accel, _aca
 from momwire import _crossing_fill as cf
 from momwire import _near_interface as ni
 
@@ -41,6 +42,23 @@ pytestmark = [
     ),
     pytest.mark.filterwarnings("ignore::momwire._crossing_fill.CoarseCrossingNode"),
 ]
+
+
+# The C++ ACA's stopping test calls numpy's own BLAS (`_aca.numpy_blas`),
+# found only where the wheel keeps it in `numpy.libs` (Linux, Windows). A
+# macOS wheel keeps it in `.dylibs`, so there the route declines and the
+# Python loop runs: these tests, whose premise is that the C++ route ran,
+# skip, and `test_linux_finds_numpys_blas` holds the lookup on Linux.
+_needs_blas = pytest.mark.skipif(
+    acc is not None and _aca.numpy_blas() is None,
+    reason="numpy's BLAS not found beside numpy (macOS wheels): the C++ ACA declines",
+)
+
+
+def test_linux_finds_numpys_blas():
+    if not sys.platform.startswith("linux"):
+        pytest.skip("the lookup is held on Linux")
+    assert _aca.numpy_blas() is not None
 
 
 _PREAMBLE = cf._block_preamble
@@ -126,6 +144,7 @@ def _have_table():
         pytest.skip("the memo is not held in a TripleTable here")
 
 
+@_needs_blas
 def test_cxx_route_is_the_python_loop_bit_for_bit(monkeypatch, _have_table):
     Zc, mc, rc, cc = _fill(monkeypatch, True)
     Zp, mp, rp, cp = _fill(monkeypatch, False)
@@ -161,6 +180,7 @@ def test_a_keyed_fill_declines_the_cxx_route(monkeypatch, _have_table):
     assert c["calls"] == 0, c
 
 
+@_needs_blas
 def test_a_cancel_inside_the_cxx_route_is_a_solve_aborted(monkeypatch, _have_table):
     """The route's samples run the column twin with the fill's cancel flag;
     a flag raised while it runs surfaces as `SolveAborted` (the kernel is in
