@@ -1374,7 +1374,8 @@ class SinusoidalSolver(
         MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY, unset is False. On, the route
         reads the deck as N rotated sectors or as its group of rotations and
         vertical mirrors (a flat head over a radial field) and takes the
-        reading whose fill is smallest. The sub-structure split is bs2's
+        reading whose fill is smallest, a tie to the rotated sectors. The
+        sub-structure split is bs2's
         alone. The variable solves a deck neither reading serves densely and
         says why; True refuses it, and asks for the route even with
         `rotational_symmetry=False`. False is exactly `rotational_symmetry`'s

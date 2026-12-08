@@ -954,9 +954,11 @@ def _sector_map(solver, tol_rel) -> SectorMap:
 
 
 # The readings `partial_rotational_symmetry` offers (momwire#2238), in the
-# order a tie in fill goes: the split, the harmonic reading, the mirror
-# group. A family offers the ones it serves (`resolve`'s `readings`).
-READINGS = ("split", "harmonic", "mirror")
+# order a tie in fill goes: the harmonic reading, the split, the mirror
+# group, so a deck that is C_N whole keeps the harmonic route (which factors
+# one harmonic block where the split factors all N). A family offers the ones
+# it serves (`resolve`'s `readings`).
+READINGS = ("harmonic", "split", "mirror")
 
 
 def fill_segments(inputs, smap):
@@ -980,8 +982,8 @@ def select(inputs, tol_rel, readings=READINGS):
     rotations and vertical mirrors) and "split" (`_substructure.read`, a
     C_N sub-structure R and the rest T). Each fills its observer rows
     against every source, so its cost is its fill, `fill_segments` x the
-    deck's segments, and the smallest fill is taken; a tie goes to the split,
-    then the harmonic reading, then the mirror group (`READINGS`). Each
+    deck's segments, and the smallest fill is taken; a tie goes to the
+    harmonic reading, then the split, then the mirror group (`READINGS`). Each
     reading checks its own conditions, so a deck whose rotation reading
     fails a late condition (a lone off-axis port, a load on one sector) can
     still be served by another that holds.
