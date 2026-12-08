@@ -216,6 +216,10 @@ def _py_Z(text):
 
 
 def _cxx_Z(text):
+    try:
+        rc.blas_addresses("bs2")
+    except (IndexError, AttributeError, OSError):
+        pytest.skip("no bundled OpenBLAS beside numpy / SciPy (not a wheel install)")
     ok, why, solves = rc.cxx_arrays(text)
     assert ok, why
     return [s[0] for s in solves]
