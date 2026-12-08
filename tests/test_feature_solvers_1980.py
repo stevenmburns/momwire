@@ -405,7 +405,9 @@ def test_a_removed_variable_names_nothing_on_line_2(no_features, basis, old):
     ("name", "honoured", "ignored"),
     [
         ("crossing_anchors", "razor2p", "bs2"),
-        ("crossing_above_rule", "bs2", "razor2p"),
+        # bs2's alone, and off by default (crossing_above_rule, the one this
+        # row named, is on by default since momwire#2298, so never named)
+        ("snap_congruent", "bs2", "razor2p"),
         ("point_cplx_staged", "sinusoidal", "sg"),
     ],
 )

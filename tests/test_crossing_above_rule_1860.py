@@ -1,5 +1,6 @@
 """A crossing deck's above/above remainder at the above-ground rule
-(momwire#1860 B1, the opt-in feature `crossing_above_rule`).
+(momwire#1860 B1, the feature `crossing_above_rule`, on by default since
+momwire#2298).
 
 nec5-bs2's and nec42-bs2's crossing route filled the above x above
 Sommerfeld remainder as a field-form block at `n_qp_buried_field` (q = 6), the
@@ -8,23 +9,32 @@ buried rod fills those pairs at `n_qp_sommerfeld` plus #1189's raised pairs.
 On, the crossing route takes that rule (`_below_interface.
 _crossing_above_remainder`), with the pairs of a segment touching the plane
 kept at the cross block's order (`BSplineSolver.
-_crossing_above_remainder_rule`), on a grid that costs no more than the
-shipped route's (`_below_interface.crossing_above_grid`): where it would
-cost more, B1 declines that fill.
+_crossing_above_remainder_rule`), on the grid view
+`_below_interface.crossing_above_grid` chooses.
+
+The q = 6 block is not converged on a radial field (momwire#2298: 1e-2 on
+32 radials, 5e-2 on the 8-radial reuse fixture), and B1 is, so B1 is the
+default; the variable at "0" or the keyword False is the q = 6 route.
 
 What is held:
 
-- off by default, and off is the shipped fill: the lazy above grid and the
-  q = 6 block, and the B1 route never entered;
-- on, the B1 route serves the crossing deck's above block and the shipped
+- on by default, off by the keyword False or the variable at "0", and off
+  is the q = 6 fill: the lazy above grid and the q = 6 block, and the B1
+  route never entered;
+- on, the B1 route serves the crossing deck's above block and the q = 6
   route does not, and a deck with no crossing is untouched;
 - on, efhw_lo (graded pairs, a census that does not take the whole grid)
-  and the hub (16 above segments) decline and print the off printout;
+  takes B1 on the whole view (it declined before momwire#2298), and the hub
+  (16 above segments) declines and prints the off printout;
 - on a lazy view, B1 reads exactly what it reads on the whole grid;
 - on, a row-restricted fill's rows are the full fill's rows, bit for bit;
 - on, the printed input impedance is within `ZIN_RTOL` of off for
   nec5-bs2 and nec42-bs2 on the EFHW-like inverted L (141 and 590
-  segments), a buried-hub vertical and a rod Beverage (synthetic decks).
+  segments), a buried-hub vertical and a rod Beverage (synthetic decks),
+  where q = 6 was already close;
+- on the 8-radial reuse fixture, B1's printed input impedance is the one
+  with its order constant four times larger (converged), and the q = 6
+  answer is off by over 1e-2.
 """
 
 from __future__ import annotations
@@ -181,13 +191,19 @@ def test_registry_entry():
     assert "tests/test_crossing_above_rule_1860.py" in f.paths
 
 
-def test_off_by_default(monkeypatch):
+def test_on_by_default_and_off_when_asked(monkeypatch):
+    # momwire#2298 (Steve, 2026-12-08): on by default.
     monkeypatch.delenv(ENV, raising=False)
+    assert _features.enabled("crossing_above_rule")
+    assert BSplineSolver(**crossing_deck())._crossing_above_rule
+    monkeypatch.setenv(ENV, "0")
     assert not _features.enabled("crossing_above_rule")
     assert not BSplineSolver(**crossing_deck())._crossing_above_rule
-    monkeypatch.setenv(ENV, "1")
-    assert BSplineSolver(**crossing_deck())._crossing_above_rule
     # The keyword wins over the environment.
+    assert BSplineSolver(
+        **crossing_deck(), crossing_above_rule=True
+    )._crossing_above_rule
+    monkeypatch.delenv(ENV, raising=False)
     assert not BSplineSolver(
         **crossing_deck(), crossing_above_rule=False
     )._crossing_above_rule
@@ -198,35 +214,45 @@ def test_off_is_the_shipped_route_and_on_is_b1(monkeypatch, tmp_path, routes):
     # The hub has 16 above segments: let B1 serve it (`_B1_MIN_ABOVE_SEGS`).
     monkeypatch.setattr(_below_interface, "_B1_MIN_ABOVE_SEGS", 0)
     deck = DECKS["hub"]
-    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(ENV, "0")
     off = _render(deck, "nec5")
     assert routes == {"b1": 0, "lazy": 1}
-    monkeypatch.setenv(ENV, "1")
+    monkeypatch.delenv(ENV, raising=False)
     on = _render(deck, "nec5")
     assert routes == {"b1": 1, "lazy": 1}
-    assert "+crossing_above_rule" in on.splitlines()[1]
-    assert "+crossing_above_rule" not in off.splitlines()[1]
-    # Explicitly off through the keyword is the default fill, bit for bit.
+    # On is the default, so line 2 names it on neither side.
+    assert "+crossing_above_rule" not in on.splitlines()[1]
+    assert on.splitlines()[1] == off.splitlines()[1]
+    # Explicitly off through the keyword is the variable's off, bit for bit.
     s_off = BSplineSolver(**crossing_deck(), crossing_above_rule=False)
+    monkeypatch.setenv(ENV, "0")
     s_def = BSplineSolver(**crossing_deck())
-    monkeypatch.delenv(ENV, raising=False)
-    s_def._crossing_above_rule = False
+    assert not s_def._crossing_above_rule
     (z_a, i_a), (z_b, i_b) = s_off.compute_impedance(), s_def.compute_impedance()
     assert z_a == z_b and np.array_equal(i_a, i_b)
 
 
-def test_on_declines_where_it_would_fill_more_grid(monkeypatch, tmp_path, routes):
+def test_graded_pairs_read_the_whole_view(monkeypatch, tmp_path, routes):
     """efhw_lo: its counterpoise pairs go on #1201's graded panels, so B1's
     reads cannot be censused, and the shipped census does not take the whole
-    grid. B1 declines, and the printout is the off one but for line 2."""
+    grid. B1 serves it on the whole view (until momwire#2298 it declined)."""
     monkeypatch.setenv("MOMWIRE_SOMM_CACHE_DIR", str(tmp_path))
     deck = DECKS["efhw_lo"]
+    seen = []
+    real = _below_interface.crossing_above_grid
+
+    def spy(*a, **kw):
+        out = real(*a, **kw)
+        seen.append(out)
+        return out
+
+    monkeypatch.setattr(_below_interface, "crossing_above_grid", spy)
     monkeypatch.delenv(ENV, raising=False)
-    off = _render(deck, "nec5")
-    monkeypatch.setenv(ENV, "1")
-    on = _render(deck, "nec5")
-    assert routes["b1"] == 0
-    assert on.splitlines()[2:] == off.splitlines()[2:]
+    _render(deck, "nec5")
+    assert routes == {"b1": 1, "lazy": 0}
+    (grid,) = seen
+    if getattr(grid, "_lazy_src", None) is not None:
+        assert all(np.all(np.isfinite(r["vals"])) for r in grid._regions)
 
 
 def test_on_declines_a_small_above_set(monkeypatch, tmp_path, routes):
@@ -234,12 +260,12 @@ def test_on_declines_a_small_above_set(monkeypatch, tmp_path, routes):
     and the printout is the off one but for line 2."""
     monkeypatch.setenv("MOMWIRE_SOMM_CACHE_DIR", str(tmp_path))
     deck = DECKS["hub"]
-    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(ENV, "0")
     off = _render(deck, "nec5")
-    monkeypatch.setenv(ENV, "1")
+    monkeypatch.delenv(ENV, raising=False)
     on = _render(deck, "nec5")
     assert routes["b1"] == 0
-    assert on.splitlines()[2:] == off.splitlines()[2:]
+    assert on == off
 
 
 def test_the_lazy_view_holds_every_node_b1_reads(monkeypatch, tmp_path, routes):
@@ -285,12 +311,12 @@ FR 0 1 0 0 30 0
 XQ
 EN
 """
-    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(ENV, "0")
     off = _render(deck, "nec5")
-    monkeypatch.setenv(ENV, "1")
+    monkeypatch.delenv(ENV, raising=False)
     on = _render(deck, "nec5")
     assert routes["b1"] == 0
-    assert on.splitlines()[2:] == off.splitlines()[2:]
+    assert on == off
 
 
 @pytest.mark.filterwarnings("ignore::momwire._crossing_fill.CoarseCrossingNode")
@@ -329,8 +355,39 @@ def test_on_zin_agrees_with_off(monkeypatch, tmp_path, name, dialect):
     if name == "aca" and dialect == "nec4":
         pytest.skip("a NEC-5 deck: the NEC-4.2 slot does not solve it")
     deck = DECKS[name]
-    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(ENV, "0")
     z_off = _zin(_render(deck, dialect))
-    monkeypatch.setenv(ENV, "1")
+    monkeypatch.delenv(ENV, raising=False)
     z_on = _zin(_render(deck, dialect))
     assert abs(z_on - z_off) <= ZIN_RTOL * abs(z_off), (name, dialect, z_off, z_on)
+
+
+RADIAL8 = (
+    Path(__file__).parent
+    / "fixtures"
+    / "bs2_buried_cross_reuse_2237"
+    / "radial8_pair_reuse.nec"
+).read_text()
+
+
+@pytest.mark.slow
+def test_b1_is_converged_where_q6_is_not(monkeypatch, tmp_path, routes):
+    """momwire#2298: the 8-radial reuse fixture, the crossing fixture where
+    the q = 6 route is furthest off. B1's printed Zin is the one with the
+    per-pair law's constant four times larger (measured 6.8e-8 apart), and
+    q = 6's is 5e-2 away. Before the promotion B1 declined this deck (graded
+    pairs), so its default printed q = 6's answer."""
+    from momwire import bspline
+
+    monkeypatch.setenv("MOMWIRE_SOMM_CACHE_DIR", str(tmp_path))
+    monkeypatch.delenv(ENV, raising=False)
+    z_on = _zin(_render(RADIAL8, "nec5"))
+    assert routes["b1"] == 1
+    c = bspline._REMAINDER_GRADED_C
+    monkeypatch.setattr(bspline, "_REMAINDER_GRADED_C", 4.0 * c)
+    z_ref = _zin(_render(RADIAL8, "nec5"))
+    monkeypatch.setattr(bspline, "_REMAINDER_GRADED_C", c)
+    monkeypatch.setenv(ENV, "0")
+    z_off = _zin(_render(RADIAL8, "nec5"))
+    assert z_on == z_ref, (z_on, z_ref)
+    assert abs(z_off - z_on) > 1e-2 * abs(z_on), (z_off, z_on)

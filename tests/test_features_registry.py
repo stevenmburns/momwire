@@ -66,10 +66,12 @@ def test_every_default_is_off_but_the_promoted_ones(no_features):
     # 2026-11-15 (Steve): momwire#1860's L1 and L2. L5 stays opt-in, and B1
     # is held back (its measured drift is over its declared bound).
     # 2026-11-28 (Steve, momwire#2187): bs2's kcl_nullspace.
+    # 2026-12-08 (Steve, momwire#2298): B1, the converged rule.
     assert {n for n, f in F.FEATURES.items() if f.default} == {
         "factored_columns",
         "height_sheet_recal",
         "kcl_nullspace",
+        "crossing_above_rule",
     }
 
 
@@ -77,15 +79,31 @@ def test_a_promoted_feature_meets_the_default_bar():
     # On by default only where it reaches every Python and drop-in route
     # (levels 1..macos), and only when it moves an answer no further than a
     # printout shows.
+    # One that corrects the default answer (`corrects`, momwire#2298) moves it
+    # by the old route's error, toward the converged answer: its drift is that
+    # error, past the bar by design, and it is never a pragma.
     for f in F.FEATURES.values():
         if f.default:
             assert f.reach >= F._level("macos"), f
-            assert f.drift <= F.DEFAULT_DRIFT_MAX, f
+            assert f.drift <= F.DEFAULT_DRIFT_MAX or f.corrects, f
             assert f.offer and f.kwarg, f
+        if f.corrects:
+            assert f.default and not f.pragma, f
+            assert not F.pragma_eligible(f.name), f
+
+
+def test_only_b1_corrects_the_default_answer():
+    # momwire#2298: the one promotion past DEFAULT_DRIFT_MAX, by the
+    # maintainer's call; another needs its own.
+    assert {n: f.corrects for n, f in F.FEATURES.items() if f.corrects} == {
+        "crossing_above_rule": 2298
+    }
+    assert F.FEATURES["crossing_above_rule"].drift > F.DEFAULT_DRIFT_MAX
 
 
 @pytest.mark.parametrize(
-    "name", ["factored_columns", "height_sheet_recal", "kcl_nullspace"]
+    "name",
+    ["factored_columns", "height_sheet_recal", "kcl_nullspace", "crossing_above_rule"],
 )
 def test_a_promoted_feature_is_turned_off_by_the_keyword_or_the_variable(
     no_features, name

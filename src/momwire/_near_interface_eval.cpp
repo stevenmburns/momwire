@@ -1039,6 +1039,10 @@ Features default_requested() {
     // never see it; the executables past its reach (nec42-sinusoidal,
     // nec2c-sinusoidal) withdraw it with the levers
     f.kcl_nullspace = true;
+    // momwire#1860 B1, on by default since 2026-12-08 (momwire#2298): read
+    // by bspline's crossing fill alone (`_bspline_fill_core`), so razor2p's
+    // and the sinusoidal routes never see it
+    f.crossing_above_rule = true;
     return f;
 }
 
