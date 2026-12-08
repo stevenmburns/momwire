@@ -221,6 +221,16 @@ and much faster on junction-dense decks. `MOMWIRE_X_KCL_NULLSPACE=0` turns
 it off; nec5-razor2p accepts the variable and has nothing to eliminate. See
 [Junction constraints on `bs2`](/reference/portal-usage/#junction-constraints-on-bs2).
 
+## The above-ground rule on a crossing deck
+
+nec5-bs2 and nec42-bs2 fill a crossing deck's above-ground pairs with the
+per-pair rule they use when nothing crosses, as the `bs2` drop-ins do: on by
+default since 2026-12-08, because the older fixed order was up to a few
+percent off the converged input impedance over a buried radial field.
+`MOMWIRE_X_CROSSING_ABOVE_RULE=0` gives the older answer; nec5-razor2p
+accepts the variable and does not use it. See
+[The above-ground rule on a crossing deck](/reference/portal-usage/#the-above-ground-rule-on-a-crossing-deck-bs2).
+
 ## Where the time goes
 
 For measured run times against the licensed NEC-5 console engine, see

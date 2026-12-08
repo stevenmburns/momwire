@@ -50,7 +50,11 @@ byte-identical.**
 - The bar (`tests/test_features_registry.py`): reach covers every Python and
   drop-in level (>= `macos`, 5), declared `drift` <= `DEFAULT_DRIFT_MAX` (1e-6,
   under a five-figure printout), and `offer` with a kwarg, so a front end can
-  say no. Reach == DEEPEST is NOT required. `stable` (reach == DEEPEST) stays
+  say no. One exception to the drift bar: a feature that CORRECTS the
+  default answer (`corrects=<issue>`, the issue that measured the off route
+  unconverged) declares the off route's error as its drift, past the bar by
+  design. It is never a pragma. Steve's call, with the convergence evidence
+  in the entry. Reach == DEEPEST is NOT required. `stable` (reach == DEEPEST) stays
   a certification fact and is not the switch, because a feature whose route
   does not exist at the deepest level (the #1860 levers on the
   nec42-sinusoidal exe) could never reach it honestly.
@@ -66,8 +70,11 @@ byte-identical.**
 - Today: #1860's `factored_columns` and `height_sheet_recal` (2026-11-15),
   and bs2's `kcl_nullspace` (#1898, 2026-11-28, momwire#2187; reach 9).
   `crossing_table` (drift 5e-3 since #1957) stays opt-in.
-  `crossing_above_rule` was approved but held back: the pre-tag sweep
-  measured 1.28e-6 on the WA7ARK ground-rod EFHW, over its declared 1e-7.
+  `crossing_above_rule` (#1860 B1) since 2026-12-08 (momwire#2298), the one
+  `corrects` promotion: bs2's q = 6 crossing route was 5e-3 to 5e-2 off on
+  radial fields, and B1 is converged. Held back on 11-15 when it was
+  thought a drift-free speed-up (the WA7ARK EFHW moved 1.28e-6: that was
+  q = 6's error).
 
 **Retirement is a third, separate step: the flag itself goes.**
 A default-on feature still carries its off path, its `MOMWIRE_X_<NAME>`
