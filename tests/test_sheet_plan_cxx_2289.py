@@ -231,3 +231,24 @@ def test_a_moved_census_constant_takes_the_python_census(monkeypatch, census_inp
     monkeypatch.setattr(ni, "_SHEET_MIN_ROWS", ni._SHEET_MIN_ROWS * 2)
     _p, _m, n = _plan(monkeypatch, True, census_inputs[0])
     assert n == 0
+
+
+def test_a_cancel_inside_the_cxx_census_is_a_solve_aborted(monkeypatch, census_inputs):
+    """The C++ census polls the fill's cancel flag where the Python census
+    polls `_cancel`; a raised flag surfaces as `SolveAborted`."""
+    import ctypes
+
+    from momwire import SolveAborted
+
+    raised = ctypes.c_int32(1)
+    real = ni._SHEET_PLAN_DESIGNED
+
+    def flagged(*a):
+        a = list(a)
+        a[5] = ctypes.addressof(raised)  # cancel_flag
+        return real(*a)
+
+    monkeypatch.setattr(ni, "_SHEET_PLAN_DESIGNED", flagged)
+    eps_t, k2, specs, a = census_inputs[0]
+    with pytest.raises(SolveAborted):
+        ni._sheet_plan_made(eps_t, k2, specs, a)
