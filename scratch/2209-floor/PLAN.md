@@ -92,3 +92,27 @@ given and attributed "licensed NEC-5, black box".
   every gate holds there and at every larger rung (#2209's own rule).
 - sg follows bs2 unless A1sg or A3sg fails where bs2 holds; then sg keeps
   its own floor and that is said.
+
+## Amendment 1 (after A1, A1sg and A3 were read; before any m ≥ 8 run)
+
+What was read: A1 bs2 PB4s holds down to 0.01 m and misses from 0.005 m;
+A1sg holds down to 1e-4 m; A3's bs2-vs-razor2p gap gate holds down to
+0.005 m; **A3's razor2p reciprocity gate MISSES at 0.10, 0.05, 0.02 and
+0.01 m** (m = 1→2 ratio 2.75 at 0.10 m), while the absolute non-reciprocity
+at each m is SMALLER than at 0.25 m on every one of those rungs. Applied
+literally, the decision rule above gives a floor of **0.15 m**. That reading
+stands as registered; the results section reports it.
+
+A side probe was also run after A1 (`freespace.py`, `fs.log`): the A1 TRUTH
+decks (free space, no crossing at all) through bs2, sg and razor2p. It is a
+diagnostic, not a gate, and is reported as such.
+
+Registered now, before running it: **A3-R**, the same razor2p reciprocity
+reading extended to m = 8 and 16 (`recip.py`), at d = 1, 0.25, 0.15, 0.10,
+0.05, 0.02, 0.01, 0.005 m. Question: is the miss a slower PRE-ASYMPTOTIC
+approach, or a decay that stops?
+
+**Prediction.** At every rung ≥ 0.05 m the ratio for m 4→8 and 8→16 is
+≥ 3.0; at 0.02 and 0.01 m the 8→16 ratio is ≥ 3.0 but 4→8 may not be. A
+decay that falls BELOW 2 at 8→16 on any rung is read as a decay that stops,
+and the literal floor (0.15 m) then stands.
