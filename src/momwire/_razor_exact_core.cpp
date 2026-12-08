@@ -309,6 +309,11 @@ std::string build_exact_plan(const Front &f, ExactPlan &plan) {
     return "";
 }
 
+// The window size from which the mask and the subtraction below split over
+// threads: under it a team's start costs more than the loop (bs2's
+// `BaseRows::subtract_from` floor, 2^15 entries).
+static const int64_t EXACT_SUBTRACT_PARALLEL_MIN = int64_t(1) << 15;
+
 void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_t cancel_flag) {
     const cd c_A(0.0, f.c_a_imag), c_Phi(0.0, f.c_phi_imag);
     const mw::ek::PointRules rules = point_rules();
@@ -388,18 +393,25 @@ void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_
                         c_view<const double, 1>(f.wg.data(), {static_cast<ptrdiff_t>(f.wg.size())}),
                         f.k, true, gi, gj, aek, cancel_flag, bo,
                         c_view<cd, 2>(m0b.data(), {rows, n}), c_view<cd, 2>(m1b.data(), {rows, n}));
-            if (cross)  // the same-radius pairs are the one-radius groups'
-                for (int64_t o = 0; o < rows; o++)
-                    for (int64_t j = 0; j < n; j++)
-                        if (g.cross_lab[w.o0 + o] == g.cross_lab[j]) {
-                            m0b[o * n + j] = cd(0.0, 0.0);
-                            m1b[o * n + j] = cd(0.0, 0.0);
-                        }
-            // `np.subtract(mom[q], M_qb)`
+            // The mask and `np.subtract(mom[q], M_qb)`, by observer rows on
+            // every thread (momwire#2291): each entry is its own row's, its
+            // value its own operands', so any split is the serial loop's bits.
             const size_t pl = static_cast<size_t>(rows * n);
-            for (size_t i = 0; i < pl; i++) {
-                m0b[i] = cd(mom[i].real() - m0b[i].real(), mom[i].imag() - m0b[i].imag());
-                m1b[i] = cd(mom[pl + i].real() - m1b[i].real(), mom[pl + i].imag() - m1b[i].imag());
+            const bool split = static_cast<int64_t>(pl) >= EXACT_SUBTRACT_PARALLEL_MIN;
+            (void)split;  // the serial copy has no OpenMP
+            const bool cr = static_cast<bool>(cross);
+#pragma omp parallel for schedule(static) if (split)
+            for (int64_t o = 0; o < rows; o++) {
+                for (int64_t j = 0; j < n; j++) {
+                    const size_t i = static_cast<size_t>(o * n + j);
+                    if (cr && g.cross_lab[w.o0 + o] == g.cross_lab[j]) {
+                        // the same-radius pairs are the one-radius groups'
+                        m0b[i] = cd(0.0, 0.0);
+                        m1b[i] = cd(0.0, 0.0);
+                    }
+                    m0b[i] = cd(mom[i].real() - m0b[i].real(), mom[i].imag() - m0b[i].imag());
+                    m1b[i] = cd(mom[pl + i].real() - m1b[i].real(), mom[pl + i].imag() - m1b[i].imag());
+                }
             }
             const int64_t R = w.e1 - w.e0;
             std::vector<int64_t> ro(static_cast<size_t>(R));
