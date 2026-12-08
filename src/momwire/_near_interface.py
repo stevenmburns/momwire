@@ -3776,11 +3776,22 @@ def _sheet_plan_key(eps_t, k2, specs, wire_radius):
     return b"".join(parts)
 
 
+# momwire#2289 stage 2: the census in C++ (`_sheet_plan_cxx`, the bs2
+# executables' `ni_eval::sheet_plan`, which they hold to this one). TEST-ONLY
+# to set False: the census below, the reference the C++ plan is held to bit
+# for bit (tests/test_sheet_plan_cxx_2289.py).
+_PLAN_CXX = True
+_SHEET_PLAN_DESIGNED = getattr(_accel.acc, "sheet_plan_designed", None)
+
+
 def _sheet_plan_made(eps_t, k2, specs, wire_radius):
     """`sheet_plan`'s plan, made."""
     k_p = float(k2)
     k_m = k_medium(complex(eps_t), k_p)
     a = float(wire_radius)
+    plan = _sheet_plan_cxx(k_p, k_m, specs, a)
+    if plan is not None:
+        return plan
     sides = []
     for above, below in specs:
         above = np.asarray(above, dtype=float)
@@ -3817,6 +3828,52 @@ def _sheet_plan_made(eps_t, k2, specs, wire_radius):
     _SHEET_STATS["heights_planned"] += len(heights)
     _SHEET_STATS["cones_planned"] += len(cones)
     return SheetPlan(planes, heights, cones, a, windows=windows)
+
+
+def _sheet_plan_cxx(k_p, k_m, specs, a):
+    """`_sheet_plan_made`'s plan from the C++ census (momwire#2289 stage 2),
+    the same planes, heights, depths, windows and cones to the bit and the
+    same `_SHEET_STATS` counts; or None where it does not serve: switched off,
+    no extension, a census constant off its shipped value
+    (`_twin_constants_shipped`) or the cone trace on, which the C++ census
+    does not follow."""
+    if not _PLAN_CXX or _SHEET_PLAN_DESIGNED is None or not _twin_constants_shipped():
+        return None
+    pairs = []
+    for above, below in specs:
+        pairs.append(
+            (
+                np.ascontiguousarray(above, dtype=float).reshape(-1, 3),
+                np.ascontiguousarray(below, dtype=float).reshape(-1, 3),
+            )
+        )
+    planes, heights, depths, lo, hi, cones, fold, stats = _SHEET_PLAN_DESIGNED(
+        pairs,
+        float(k_p),
+        complex(k_m),
+        float(a),
+        (bool(_HEIGHT_SHEET_RECAL.get()), bool(_CROSSING_SHEET_RETUNE.get())),
+        _cancel.ptr(),
+    )
+    windows = None
+    if lo is not None:
+        windows = {
+            float(h): (float(x), float(y))
+            for h, x, y in zip(heights.tolist(), lo.tolist(), hi.tolist(), strict=True)
+        }
+    _SHEET_STATS["fills_planned"] += 1
+    _SHEET_STATS["planes_planned"] += len(planes)
+    _SHEET_STATS["heights_planned"] += len(heights)
+    _SHEET_STATS["cones_planned"] += len(cones)
+    for k in ("guarded_rows", "declined_rows", "cone_declined_rows"):
+        _SHEET_STATS[k] += int(stats[k])
+    return SheetPlan(
+        planes.tolist(),
+        list(zip(heights.tolist(), depths.tolist(), strict=True)),
+        cones,
+        fold,
+        windows=windows,
+    )
 
 
 # The census measures distances in chunks of at most this many (node, group)
@@ -5729,3 +5786,27 @@ def radius_fold(rho, wire_radius):
     caller that dedups the folded triples itself (the crossing fill's chunked
     main sandwich) must fold them exactly as the memo keys them."""
     return np.hypot(np.asarray(rho, float), float(wire_radius))
+
+
+# momwire#2289: the constants the sheets and their census read, as shipped.
+# The C++ twins (`_crossing_fill._aca_far_cxx`, `_sheet_plan_cxx`) carry
+# their own copies, so a run that has moved one of these (a test, a study)
+# takes the Python routes, which read them.
+def _twin_constants():
+    g = globals()
+    return {
+        k: g[k]
+        for k in sorted(g)
+        if k.startswith(("_SHEET_", "_CONE", "_CENSUS_", "_DISTINCT_PAIRS_"))
+        and isinstance(g[k], (bool, int, float, tuple))
+    }
+
+
+_TWIN_CONSTANTS = _twin_constants()
+
+
+def _twin_constants_shipped():
+    """Every constant `_twin_constants` reads at its shipped value, and no
+    cone trace asked for (`_CONE_TRACE`, which only the Python census
+    writes)."""
+    return _CONE_TRACE is None and _twin_constants() == _TWIN_CONSTANTS

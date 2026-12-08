@@ -487,6 +487,8 @@ _CANCELLABLE_KERNELS = (
     # momwire#2289: the crossing fill's far-block ACA, its samples' column
     # twin and sheets included.
     "aca_far_designed",
+    # momwire#2289 stage 2: the sheet census for a Python fill.
+    "sheet_plan_designed",
 )
 
 # Methods of the extension's classes that take `cancel_flag`, as (class,

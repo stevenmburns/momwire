@@ -315,6 +315,9 @@ def test_the_two_radius_crossing_plans_once(monkeypatch):
 
     monkeypatch.setattr(ni, "sheet_plan", counted_plan)
     monkeypatch.setattr(ni, "_cone_census", counted_census)
+    # The count is of the Python census's calls; the C++ census (momwire#2289)
+    # is held to it in tests/test_sheet_plan_cxx_2289.py.
+    monkeypatch.setattr(ni, "_PLAN_CXX", False)
     deck = _radial_field_deck()
     got = {}
     for shared in (True, False):

@@ -84,6 +84,9 @@ def test_the_census_of_a_shallow_screen_is_unchanged(monkeypatch):
         return n
 
     monkeypatch.setattr(ni, "_distinct_pairs", spy)
+    # The spy is on the Python census; the C++ census (momwire#2289) is held
+    # to it in tests/test_sheet_plan_cxx_2289.py.
+    monkeypatch.setattr(ni, "_PLAN_CXX", False)
     render(_shallow_screen(300), basis="razor2p")
     assert seen, "the census never ran"
     assert all(a == b for a, b in seen), seen

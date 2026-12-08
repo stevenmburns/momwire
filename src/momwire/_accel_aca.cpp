@@ -291,9 +291,75 @@ py::tuple aca_far_designed(py::object table_obj, py::object plan_obj, double k_p
     return py::make_tuple(out, stats);
 }
 
+// momwire#2289 stage 2: `_near_interface._sheet_plan_made`'s census as the
+// executables make it (`ni_eval::sheet_plan`). `pairs`: (above (n, 3),
+// below (m, 3)) node arrays, z relative to the interface; `levers`:
+// (height_sheet_recal, crossing_sheet_retune), the two the census reads.
+// Returns (planes, heights, depths, lo, hi, cones, fold, stats), lo / hi
+// None without windows, each cone (zf, blo, bhi, d, zs, p_fan).
+std::atomic<int64_t> g_plans{0};
+
+py::tuple sheet_plan_designed(py::list pairs, double k_p, cd k_m, double wire_radius, py::tuple levers,
+                              uintptr_t cancel_flag) {
+    if (levers.size() != 2) throw py::value_error("levers: (height_sheet_recal, crossing_sheet_retune)");
+    std::vector<f64arr> held;
+    std::vector<ni_eval::NodePair> specs;
+    for (py::handle p : pairs) {
+        py::tuple pt = py::cast<py::tuple>(p);
+        f64arr above = py::cast<f64arr>(pt[0]), below = py::cast<f64arr>(pt[1]);
+        if (above.ndim() != 2 || above.shape(1) != 3 || below.ndim() != 2 || below.shape(1) != 3)
+            throw py::value_error("a pair is (above nodes (n, 3), below nodes (m, 3))");
+        specs.push_back(ni_eval::NodePair{above.data(), static_cast<size_t>(above.shape(0)), below.data(),
+                                          static_cast<size_t>(below.shape(0))});
+        held.push_back(std::move(above));
+        held.push_back(std::move(below));
+    }
+    ni_eval::Features want = ni_eval::active_features();
+    want.height_sheet_recal = py::cast<bool>(levers[0]);
+    want.crossing_sheet_retune = py::cast<bool>(levers[1]);
+    ni_eval::SheetPlan plan;
+    ni_eval::PlanStats st;
+    {
+        py::gil_scoped_release nogil;
+        std::lock_guard<std::mutex> lock(g_mu);
+        ni_eval::ActiveFeatures on(want);
+        try {
+            plan = ni_eval::sheet_plan(k_p, k_m, specs, wire_radius, &st, cancel_flag);
+        } catch (const ni_core::Aborted &) {
+            throw AbortedError{};
+        }
+    }
+    g_plans++;
+    auto arr = [](const std::vector<double> &v) {
+        py::array_t<double> a(static_cast<py::ssize_t>(v.size()));
+        if (!v.empty()) std::memcpy(a.mutable_data(), v.data(), sizeof(double) * v.size());
+        return a;
+    };
+    py::list cones;
+    for (const ni_eval::Cone &c : plan.cones)
+        cones.append(py::make_tuple(c.zf, c.blo, c.bhi, c.d, arr(c.zs), c.p_fan));
+    py::object lo = py::none(), hi = py::none();
+    if (want.height_sheet_recal) {  // `_sheet_plan_made` passes windows exactly then
+        lo = arr(plan.lo);
+        hi = arr(plan.hi);
+    }
+    py::dict stats;
+    stats["guarded_rows"] = st.guarded_rows;
+    stats["declined_rows"] = st.declined_rows;
+    stats["cone_declined_rows"] = st.cone_declined_rows;
+    return py::make_tuple(arr(plan.planes), arr(plan.heights), arr(plan.depths), lo, hi, cones, plan.fold, stats);
+}
+
 }  // namespace aca2289
 
 void register_aca(py::module_ &m) {
+    m.def("sheet_plan_designed", &aca2289::sheet_plan_designed, py::arg("pairs"), py::arg("k_p"), py::arg("k_m"),
+          py::arg("wire_radius"), py::arg("levers"), py::arg("cancel_flag"),
+          "momwire#2289: `_sheet_plan_made`'s census in C++: (planes, heights, depths, lo, hi, "
+          "cones, fold, stats).");
+    m.def(
+        "sheet_plan_designed_counts", []() { return aca2289::g_plans.load(); },
+        "How many plans `sheet_plan_designed` made (a test's proof it ran).");
     m.def("aca_far_designed", &aca2289::aca_far_designed, py::arg("table"), py::arg("plan"), py::arg("k_p"),
           py::arg("k_m"), py::arg("n_threads"), py::arg("cancel_flag"), py::arg("levers"), py::arg("blocks"),
           py::arg("gz"), py::arg("a_wire"), py::arg("tol"), py::arg("blas"),
