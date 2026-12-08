@@ -25,7 +25,7 @@ import numpy as np
 import pytest
 from test_crossing_live_support_cxx_1941 import _blas
 
-from momwire import BSplineSolver, _accel
+from momwire import BSplineSolver, _accel, _aca
 from momwire import _crossing_fill as cf
 from momwire import _near_interface as ni
 
@@ -75,6 +75,10 @@ def _same(a, b):
     )
 
 
+@pytest.mark.skipif(
+    acc is not None and _aca.numpy_blas() is None,
+    reason="numpy's BLAS not found beside numpy (macOS wheels): the C++ ACA declines",
+)
 def test_the_deck_takes_the_cxx_aca_and_its_z_is_the_python_fills(monkeypatch):
     acc.aca_far_designed_reset()
     Zc, rc = _z(monkeypatch, True)
