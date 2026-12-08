@@ -598,40 +598,54 @@ def test_the_grazing_key_raises_the_order_where_the_spike_is():
 
 
 @pytest.mark.slow
-def test_a_grazing_wire_is_converged_in_the_remainder_order():
+def test_a_grazing_wire_is_converged_in_the_remainder_order(monkeypatch):
     """The physics gate, and it needs no binary — which is the point.
 
     Every external reference this arc has gives an IMPEDANCE for a whole deck;
-    CI has none of them. What CI can ask is SELF-CONSISTENCY: if the keying
-    picks a sufficient order, then raising the floor to the cap by hand must
-    not move the answer. Before the keying these differ by 170 % of |Z|; after
-    it they agree, because both land on the same keyed order.
+    CI has none of them. What CI can ask is SELF-CONSISTENCY: the shipped
+    remainder rule against the same remainder at one Gauss order raised
+    until the answer stops moving.
 
-    Gated at 1 % rather than at a bit pin: the claim is convergence.
+    Since momwire#2298 the shipped rule is per pair (every pair at the base
+    order, the listed ones on graded panels), and the reference is the old
+    one-order route at q = 800: on this reproducer (len / R_min ~ 223) the
+    cap of 192 the old keying stopped at was itself 3.65e-3 of |Z| short
+    (q = 400: 6.3e-5, 800: 3.9e-7, 1600: 3.6e-7 from the per-pair answer).
+    Measured 3.9e-7; gated at 1e-5. Before #2298 this gate compared the
+    keyed order with `n_qp_sommerfeld = 192` and passed at 0 because both
+    landed on the cap, which is why it could not see the cap's own error.
     """
+    from momwire import _potential_ground
+
     kw = _flat_wire(1.778e-2)
-    z_keyed, _ = RazorSolver(**kw).compute_impedance()
-    z_forced, _ = RazorSolver(**kw, n_qp_sommerfeld=192).compute_impedance()
-    rel = abs(z_keyed - z_forced) / abs(z_forced)
-    assert rel < 1e-2, f"grazing wire not converged: {rel:.3%} ({z_keyed:.4f})"
+    z_rule, _ = RazorSolver(**kw).compute_impedance()
 
-    # And the keying is what is doing it: capped back to 3 by hand — the
-    # pre-#510 behaviour — the same deck is a different answer entirely.
-    # Measured 46.4 % of |Z| on this reproducer; gated at 25 % because the
-    # claim is "a different answer", not that number. (The cap is read at call
-    # time precisely so this gate can move it; as a default argument it would
-    # bind at import and this assertion would silently compare two identical
-    # solves — which is exactly what it did when first written.)
-    from momwire import razor as _razor
+    orig = _potential_ground.Remainder.field_windows
 
-    saved = _razor._REMAINDER_QP_CAP
-    try:
-        _razor._REMAINDER_QP_CAP = 3
-        z_flat, _ = RazorSolver(**kw).compute_impedance()
-    finally:
-        _razor._REMAINDER_QP_CAP = saved
-    moved = abs(z_flat - z_forced) / abs(z_forced)
-    assert moved > 0.25, f"order-3 answer only {moved:.1%} away — keying inert?"
+    def one_order(q):
+        # the pre-#2298 spelling: no pair raised, every pair at order q
+        def fw(self, obs, src=None, *, raise_pairs=False, **kwargs):
+            if raise_pairs:
+                kwargs["n_qp"] = q
+                kwargs.pop("observer_segments", None)
+            return orig(self, obs, src, **kwargs)
+
+        monkeypatch.setattr(_potential_ground.Remainder, "field_windows", fw)
+        z, _ = RazorSolver(**kw).compute_impedance()
+        monkeypatch.setattr(_potential_ground.Remainder, "field_windows", orig)
+        return z
+
+    z_ref = one_order(800)
+    rel = abs(z_rule - z_ref) / abs(z_ref)
+    assert rel < 1e-5, f"grazing wire not converged: {rel:.3e} ({z_rule:.4f})"
+
+    # And the rule is what is doing it: every pair left at the base order of
+    # 3 -- the pre-#510 behaviour -- is a different answer entirely.
+    # Measured 46.8 % of |Z|; gated at 25 % because the claim is "a
+    # different answer", not that number.
+    z_flat = one_order(3)
+    moved = abs(z_flat - z_ref) / abs(z_ref)
+    assert moved > 0.25, f"order-3 answer only {moved:.1%} away — rule inert?"
 
 
 # --------------------------------------------------------------------------
