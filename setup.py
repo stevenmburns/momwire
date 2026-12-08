@@ -440,6 +440,8 @@ _ACCEL_HEADERS = [
     "src/momwire/_near_interface_eval.h",
     "src/momwire/_crossing_table_core.h",
     "src/momwire/_crossing_table_inline.h",
+    # `crossing_cheb`'s table, included into `_near_interface_eval.cpp`.
+    "src/momwire/_crossing_cheb_inline.h",
     "src/momwire/_near_interface_point_core.h",
     "src/momwire/_near_buried_core.h",
     # The column machinery the near-interface core's twin reads (momwire#1512
