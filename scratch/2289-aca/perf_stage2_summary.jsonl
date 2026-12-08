@@ -1,0 +1,4 @@
+{"comparison": "PLAN_PY", "N": 32, "fine": 1.0, "pairs": 5, "py_median_s": 5.242, "cxx_median_s": 4.432, "paired_saving_median_s": 0.806, "py": [5.223, 5.242, 5.221, 5.257, 5.277], "cxx": [4.417, 4.488, 4.445, 4.432, 4.431]}
+{"comparison": "PLAN_PY", "N": 32, "fine": 2.0, "pairs": 3, "py_median_s": 10.61, "cxx_median_s": 9.358, "paired_saving_median_s": 1.252, "py": [10.61, 10.613, 10.595], "cxx": [9.358, 9.387, 9.34]}
+{"comparison": "base/branch", "N": 32, "fine": 1.0, "pairs": 5, "base_median_s": 7.366, "branch_median_s": 4.426, "paired_saving_median_s": 2.912, "base": [7.377, 7.405, 7.281, 7.317, 7.366], "branch": [4.426, 4.439, 4.418, 4.42, 4.454]}
+{"comparison": "base/branch", "N": 32, "fine": 2.0, "pairs": 3, "base_median_s": 19.469, "branch_median_s": 9.373, "paired_saving_median_s": 10.085, "base": [19.479, 19.469, 19.443], "branch": [9.373, 9.384, 9.367]}
