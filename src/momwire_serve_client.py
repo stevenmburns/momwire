@@ -449,7 +449,7 @@ FEATURE_ALIASES = {
     "MOMWIRE_RAZOR_CXX": "razor_cxx",
 }
 FEATURE_DEFAULT_ON = frozenset(
-    {"factored_columns", "height_sheet_recal", "kcl_nullspace"}
+    {"factored_columns", "height_sheet_recal", "kcl_nullspace", "crossing_above_rule"}
 )
 FEATURE_PRAGMA = frozenset({"pair_reuse", "rotational_symmetry"})
 _FEATURE_ON = frozenset({"1", "true", "yes", "on"})

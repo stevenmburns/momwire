@@ -807,11 +807,12 @@ _LEVERS_1860 = (
 def test_the_1860_levers_answer_as_the_launcher(on, tmp_path):
     """The synthetic EFHW of momwire#1860 (a buried rod under a vertical, a
     counterpoise at 1 cm: every lever fires on it) with the levers off ("0"),
-    on, and unset (L1 and L2 on by default, L5 and B1 off): the executable's
-    printout is the launcher's, line 2 naming on both sides only the levers
-    on whose default is off (crossing_table, crossing_above_rule) and that
-    the formulation honours: razor2p accepts crossing_above_rule and never
-    read it, so neither side names it there (momwire#1980)."""
+    on, and unset (L1, L2 and B1 on by default, B1 since momwire#2298; L5
+    off): the executable's printout is the launcher's, line 2 naming on both
+    sides only the lever on whose default is off (crossing_table). B1 is
+    named on neither: on, it is a default; off, the printout is the one
+    before its promotion. razor2p accepts crossing_above_rule and never
+    reads it (momwire#1980)."""
     from momwire import _features
 
     sys.path.insert(0, str(ROOT / "tests"))
@@ -832,9 +833,8 @@ def test_the_1860_levers_answer_as_the_launcher(on, tmp_path):
     line2 = (de / "efhw_lo.out").read_bytes().split(b"\n")[1]
     assert b"+factored_columns" not in line2, line2
     assert (b"+crossing_table" in line2) == bool(on), line2
-    basis = line2.split()[2].decode("latin-1")
-    honoured = _features.honours("crossing_above_rule", _features.basis_solver(basis))
-    assert (b"+crossing_above_rule" in line2) == (bool(on) and honoured), line2
+    assert _features.FEATURES["crossing_above_rule"].default
+    assert b"+crossing_above_rule" not in line2, line2
 
 
 # --- momwire#1956's crossing_sheet_retune (reach 8: the nec5 executables) -------

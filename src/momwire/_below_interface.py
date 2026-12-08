@@ -972,13 +972,10 @@ _B1_MIN_ABOVE_SEGS = 64
 
 
 def crossing_above_grid(somm_grid_fn, eps_t, r1_max, obs, reads, ground_z, cancel_flag):
-    """The grid B1 (`crossing_above_rule`, momwire#1860) reads on this fill,
-    or None when B1 declines it and the shipped route runs as with the
-    feature off.
+    """The grid B1 (`crossing_above_rule`, momwire#1860) reads on this fill.
 
-    B1 must not make the grid dearer than the shipped route makes it. The
-    decision reads the deck alone -- never what the cache holds -- so a deck
-    takes one route on every point of a sweep:
+    The view is decided on the deck alone -- never what the cache holds -- so
+    a deck takes one route on every point of a sweep:
 
     * no lazy view: the shipped route reads the whole grid, and so does B1;
     * the shipped census (`obs` x `obs`, the cross block's order) does not
@@ -991,8 +988,14 @@ def crossing_above_grid(somm_grid_fn, eps_t, r1_max, obs, reads, ground_z, cance
       the shipped census uses. On the decks measured it asks no node the
       shipped census does not, or one (the Beverage: 384 against 383 of
       1937). The rule hands None when a pair goes on #1201's graded panels,
-      whose read points are drawn as they go, and B1 declines (efhw_lo,
-      whose counterpoise pairs are graded).
+      whose read points are drawn as they go: B1 reads the whole view
+      (efhw_lo, whose counterpoise pairs are graded).
+
+    Until B1 was on by default (momwire#2298) it declined that last case,
+    the shipped route then filling the deck at q = 6: B1 was a lighter rule
+    and was not to make the grid dearer. It is the converged rule, and the
+    decks that declined are where q = 6 is furthest off (an 8-radial screen
+    5e-2, the WA7ARK ground-rod EFHW 8e-5), so it no longer declines.
     """
     grid = somm_grid_fn(eps_t, r1_max, lazy=True)
     if getattr(grid, "_lazy_src", None) is None:
@@ -1005,7 +1008,8 @@ def crossing_above_grid(somm_grid_fn, eps_t, r1_max, obs, reads, ground_z, cance
         _sommerfeld.ensure_nodes(grid, every, cancel_flag)
         return grid
     if reads is None:
-        return None
+        _sommerfeld.ensure_nodes(grid, every, cancel_flag)
+        return grid
     need = _sommerfeld.proj_census(grid, reads, reads, ground_z)
     if need is None:
         return somm_grid_fn(eps_t, r1_max)
@@ -2056,8 +2060,9 @@ def compute_Z_operator_buried(
         )
 
     # --- the three field-form blocks -----------------------------------
-    # momwire#1860 B1: a crossing deck may take the above-ground rule, on a
-    # grid that costs no more than the shipped route's (`crossing_above_grid`).
+    # momwire#1860 B1 (on by default since momwire#2298): a crossing deck
+    # with `_B1_MIN_ABOVE_SEGS` above segments takes the above-ground rule,
+    # on the grid `crossing_above_grid` chooses.
     b1_rule = grid_b1 = None
     if (
         a_idx.size >= _B1_MIN_ABOVE_SEGS

@@ -5865,7 +5865,7 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     const size_t Q = static_cast<size_t>(q);
     // the above/above remainder, field form (`_field_galerkin_block` over
     // `remainder_field_proj` on the above grid)
-    // momwire#1860 B1 (`crossing_above_rule`, off unless asked): a crossing
+    // momwire#1860 B1 (`crossing_above_rule`, on unless set off): a crossing
     // deck with at least `_B1_MIN_ABOVE_SEGS` above segments fills its
     // above/above remainder at the solver's above-ground rule -- the base
     // order and #1189's raised pairs, plus the crossing node's band against
@@ -5873,8 +5873,8 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     // order (`_crossing_above_remainder_rule`) -- on a grid that costs no
     // more than the shipped route's (`crossing_above_grid`), then the pair
     // correction into a side store subtracted last
-    // (`_crossing_above_remainder`). A deck the grid rule declines takes the
-    // shipped route below.
+    // (`_crossing_above_remainder`). A pair on graded panels (no listable
+    // reads) reads the whole view: B1 declined it until momwire#2298.
     bool b1 = false;
     if (ni_eval::active_features().crossing_above_rule && crossing && a_idx.size() >= B1_MIN_ABOVE_SEGS) {
         const int64_t q1 = n_qp_sommerfeld, q_node = q;
@@ -6022,6 +6022,11 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
                 somm_core::field_proj_nodes(cv, nrd, nrd, reads.data(), reads.data(), gz, marks);
             else
                 need = somm_core::all_nodes_of(G0);
+            somm_core::ensure_nodes(G0, need);
+            b1 = true;
+        } else {
+            // a pair on graded panels: the whole view (`crossing_above_grid`)
+            std::vector<std::vector<uint8_t>> need = somm_core::all_nodes_of(G0);
             somm_core::ensure_nodes(G0, need);
             b1 = true;
         }

@@ -483,13 +483,16 @@ struct ExeFeature {
 // eliminated before the factor (`kcl_nullspace`, momwire#1898; reach 9, on
 // by default since 2026-11-28): `bspline::solve_ports` reads it from
 // `ni_eval::requested_features`, so the bs2 executables run it unless
-// MOMWIRE_X_KCL_NULLSPACE is set off.
+// MOMWIRE_X_KCL_NULLSPACE is set off. And bs2's above x above rule on a
+// crossing deck (`crossing_above_rule`, momwire#1860 B1; reach 9, on by
+// default since 2026-12-08, momwire#2298): the bs2 executables' crossing
+// fill takes it unless MOMWIRE_X_CROSSING_ABOVE_RULE is set off.
 const ExeFeature EXE_FEATURES[] = {
     {"pair_reuse", 11, false},
     {"factored_columns", 9, true},
     {"height_sheet_recal", 9, true},
     {"crossing_table", 9, false},
-    {"crossing_above_rule", 9, false},
+    {"crossing_above_rule", 9, true},
     {"crossing_sheet_retune", 8, false},
     {"crossing_anchors", 8, false},
     {"kcl_nullspace", 9, true},

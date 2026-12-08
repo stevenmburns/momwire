@@ -202,7 +202,7 @@ void cone_table(double k_p, cd k_m, double d, double zf, double beta, double a,
 // this route evaluates (a buried near field, say) sees every one off. All
 // false is the route before momwire#1860 bit for bit. Requested from the
 // start: the default-on ones (`Feature.default`: factored_columns,
-// height_sheet_recal, kcl_nullspace), as in Python.
+// height_sheet_recal, kcl_nullspace, crossing_above_rule), as in Python.
 //
 // Written by the thread that runs the fill, before any parallel region of
 // it starts; the fill's worker threads only read it.
@@ -219,7 +219,9 @@ struct Features {
     bool factored_columns = false;    // L1: the twin's grid route (`mw899::Grid`)
     bool height_sheet_recal = false;  // L2: the recalibrated height census
     bool crossing_table = false;      // L5: the crossing rows from one table
-    bool crossing_above_rule = false;  // B1: bspline's above x above rule
+    // B1: bspline's above x above rule on a crossing deck; on by default
+    // since 2026-12-08 (momwire#2298, `default_requested`)
+    bool crossing_above_rule = false;
     bool crossing_sheet_retune = false;  // momwire#1956: the sheets' build weights retuned
     // momwire#1898: bspline's junction rows eliminated before the factor.
     // Not a fill lever: `bspline::solve_ports` reads it from the REQUESTED

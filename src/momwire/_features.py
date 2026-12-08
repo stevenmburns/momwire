@@ -10,7 +10,9 @@ variable, ``MOMWIRE_X_<NAME>`` -- except one PROMOTED to on by default
 1..reach) unless the keyword is False or the variable is set to a value that
 is not an on value ("0", say), and off by default outside its reach.
 Default-on is a separate decision from reach (the maintainer's, recorded in
-the entry), and its bar is :data:`DEFAULT_DRIFT_MAX`.
+the entry), and its bar is :data:`DEFAULT_DRIFT_MAX` -- except for one that
+CORRECTS the default answer (``corrects``, the issue that measured the off
+route unconverged), whose drift is the off route's error.
 
 On outside its reach, a feature is handled by its KIND:
 
@@ -282,6 +284,16 @@ class Feature:
     # where it cannot serve the deck; never a thread, path or approximate
     # one. The maintainer marks it, in its own PR.
     pragma: bool = False
+    # The issue whose measurement shows the off route UNCONVERGED, for a
+    # promoted feature that corrects the default answer rather than
+    # approximating it (0: none). Its `drift` is then the off route's
+    # measured error against the converged answer, which the feature
+    # reaches, so DEFAULT_DRIFT_MAX does not bound it: the bar is the
+    # convergence evidence in the entry. The maintainer's call, in its own
+    # PR. Never pragma-eligible (a default-on feature never is), and never a
+    # "faster" switch to a front end: it moves the printed answer, toward
+    # the converged one.
+    corrects: int = 0
 
     @property
     def stable(self) -> bool:
@@ -668,14 +680,37 @@ FEATURES: dict[str, Feature] = {
             drift=5e-3,
             offer=True,
         ),
-        # nec5-bs2's and nec42-bs2's crossing route fills the above x
-        # above Sommerfeld remainder at the no-rod deck's rule (momwire#1860
-        # B1): the base order plus #1189's raised pairs, where the shipped
-        # route takes the cross block's q = 6, on a grid no dearer than the
-        # shipped one (else that fill declines). The shipped kernels, a
-        # different quadrature. Reach 9: the two bspline executables carry it;
-        # nec5-razor2p's accepts the variable and, as Python's razor2p,
-        # ignores it.
+        # bs2's crossing route fills the above x above Sommerfeld remainder
+        # at the no-rod deck's rule (momwire#1860 B1): the base order plus
+        # #1189's raised pairs (c = 4, graded panels from q = 16), the
+        # crossing node's band at the cross block's order, where the route
+        # before it took ONE fixed order, q = max(n_qp_sommerfeld, 6) = 6,
+        # for every above pair. The shipped kernels, a different quadrature.
+        # Reach 9: the two bspline executables carry it; nec5-razor2p's
+        # accepts the variable and, as Python's razor2p, ignores it.
+        #
+        # On by default since 2026-12-08 (Steve, momwire#2298): the q = 6
+        # route is not converged on a radial field, and B1 is. A deck with
+        # no crossing never enters either route, and one with fewer than
+        # `_below_interface._B1_MIN_ABOVE_SEGS` (64) above segments keeps
+        # q = 6, where it is within 1e-7 of B1 on every such fixture. A deck
+        # whose B1 pairs go on graded panels reads the whole grid view; B1
+        # declined those until the promotion. The evidence (Rocketlake, the
+        # NEC-5 drop-in, |dZin|/|Zin|; the reference is B1 with c x4):
+        #
+        #   deck (invented)              q = 6 vs ref   B1 vs ref
+        #   32 radials, 0.15 m hub        1.0e-2         4.5e-8
+        #   16 radials                    2.0e-2         2.7e-8
+        #   64 radials                    4.8e-3         2.3e-8
+        #   32 radials, mesh x2           5.1e-3         1.6e-8
+        #   8 radials (reuse fixture)     5.2e-2         6.8e-8
+        #   WA7ARK ground-rod EFHW        8.2e-5         1.5e-10
+        #   rod Beverage                  7.0e-7         5.3e-7
+        #
+        # and every other crossing fixture in tests/ under 1e-7 either way.
+        # So `drift` is the q = 6 route's error, not B1's (`corrects`): over
+        # DEFAULT_DRIFT_MAX by design. MOMWIRE_X_CROSSING_ABOVE_RULE=0, or
+        # the keyword False, is the q = 6 route, bit for bit as before.
         Feature(
             name="crossing_above_rule",
             reach=9,
@@ -686,20 +721,21 @@ FEATURES: dict[str, Feature] = {
             since="2026-11-09",
             kwarg="crossing_above_rule",
             paths=("tests/test_crossing_above_rule_1860.py",),
-            label="lighter above-ground rule at a crossing",
+            label="converged above-ground rule at a crossing",
             summary=(
                 "On a deck where a wire crosses the ground, fill the above-ground "
-                "pairs with the rule used when nothing crosses, keeping the finer "
-                "rule next to the crossing. Helps nec5-bs2 and nec42-bs2 "
-                "when most of the antenna is above ground. Measured to move the "
-                "input impedance by at most 3e-8 relative."
+                "pairs with the per-pair rule used when nothing crosses, raising "
+                "the order where wires come close to the ground, instead of one "
+                "fixed order. On by default in bs2: over a buried radial field the"
+                " fixed order left the input impedance up to a few percent off "
+                "the converged answer. Turning it off gives that older answer."
             ),
-            # Not default-on: approved for promotion 2026-11-15, held back
-            # because the pre-tag sweep measured |dZin|/|Zin| = 1.28e-6 on
-            # default|sommerfeld|ground_rod_efhw_wa7ark (nec5-bs2, Skylake),
-            # over this declared 1e-7 and over DEFAULT_DRIFT_MAX.
-            drift=1e-7,
+            # The q = 6 route's measured error (8 radials, 5.2e-2), with
+            # margin: the size of the move a promotion-day printout shows.
+            drift=6e-2,
             offer=True,
+            default=True,
+            corrects=2298,
         ),
         # The near-interface sheets' build weights retuned (momwire#1956):
         # the plane and height census at a lower node weight than the 0.15
