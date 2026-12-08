@@ -164,15 +164,17 @@ static void check3(const darr &a, const char *what) {
 
 static std::vector<int64_t> ivec(const iarr &a) { return std::vector<int64_t>(a.data(), a.data() + a.size()); }
 
-static py::tuple remainder_point_pairs(darr obs, darr sl, darr sr, double ground_z, int64_t base) {
+static py::tuple remainder_point_pairs(darr obs, iarr obs_seg, darr sl, darr sr, double ground_z, int64_t base) {
     check3(obs, "obs");
+    if (obs_seg.size() != obs.shape(0)) throw std::runtime_error("obs_seg must have one entry per observer");
     check3(sl, "sl");
     check3(sr, "sr");
     if (sl.shape(0) != sr.shape(0)) throw std::runtime_error("sl and sr must match");
     std::vector<int64_t> I, J, Q;
     {
         py::gil_scoped_release release;
-        mw::graded::point_pairs(obs.data(), obs.shape(0), sl.data(), sr.data(), sl.shape(0), ground_z, base, I, J, Q);
+        mw::graded::point_pairs(obs.data(), obs.shape(0), obs_seg.data(), sl.data(), sr.data(), sl.shape(0), ground_z,
+                                base, I, J, Q);
     }
     const auto arr = [](const std::vector<int64_t> &v) {
         iarr a(static_cast<py::ssize_t>(v.size()));
@@ -253,7 +255,8 @@ void register_somm_pairs(py::module_ &m) {
     m.def("remainder_point_pairs", &somm_pairs::remainder_point_pairs,
           "momwire#2298: the remainder's raised (observer point, source segment) "
           "pairs (I, J, Q), sorted by I then J: `mw::graded::point_pairs`.",
-          py::arg("obs"), py::arg("sl"), py::arg("sr"), py::arg("ground_z"), py::arg("base"));
+          py::arg("obs"), py::arg("obs_seg"), py::arg("sl"), py::arg("sr"), py::arg("ground_z"),
+          py::arg("base"));
     m.def("remainder_point_moments", &somm_pairs::remainder_point_moments,
           "momwire#2298: the listed pairs' source moments (n, d1): graded panels "
           "at Q >= MIN_Q, the keyed Gauss rule otherwise (`mw::graded::point_moments`). "

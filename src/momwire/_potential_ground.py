@@ -422,6 +422,7 @@ class Remainder:
         n_moment=1,
         n_qp=_N_QP_REMAINDER,
         raise_pairs=False,
+        observer_segments=None,
     ):
         """A producer `moments_fn(i0, i1) -> (i1-i0, n_src, n_moment)` of
         observer-row windows of the projected remainder field's source arc
@@ -436,6 +437,8 @@ class Remainder:
         `raised` is the list `(I, J, Q)`, and `raise_rows(mom, i0)` writes
         the listed moments into rows `[i0, i0 + len(mom))` of any moment
         table laid out as a window's (the fill-pair reuse's gathered rows).
+        `observer_segments` names the source segment each observer sits on
+        (-1: none), which the rule's dilation reads.
 
         Entry `[m, n, p]` is
 
@@ -529,7 +532,9 @@ class Remainder:
         need = _sommerfeld.proj_census(grid, obs_p, src, gz)
         raised = None
         if raise_pairs:
-            raised = _remainder_graded.point_pairs(obs_p, seg_l, seg_r, gz, n_qp)
+            raised = _remainder_graded.point_pairs(
+                obs_p, seg_l, seg_r, gz, n_qp, obs_seg=observer_segments
+            )
             if raised[0].size == 0:
                 raised = None
         if need is not None and raised is not None and _sommerfeld.unfilled_nodes(grid):
@@ -617,6 +622,7 @@ class Remainder:
         field_moments.pair_moments = pair_moments
         field_moments.raise_rows = raise_rows
         field_moments.raised = raised
+        field_moments.raised_moments = r_mom
         return field_moments
 
     # --- the B-spline-shaped convenience --------------------------------

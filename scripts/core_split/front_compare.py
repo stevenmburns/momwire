@@ -92,13 +92,20 @@ def python_front(solver):
         front["r1_max"] = razor._sommerfeld.max_image_distance(
             image["src_l"], image["src_r"], solver.ground_z
         )
-        front["n_qp_rem"] = razor._remainder_qp(
-            image["obs_pts"],
-            image["src_l"],
-            image["src_r"],
-            solver.ground_z,
-            solver.n_qp_sommerfeld,
+        # momwire#2298: the base order, and the pairs the per-pair rule
+        # raises with their moments, as `field_windows` lays them
+        front["n_qp_rem"] = solver.n_qp_sommerfeld
+        rem = ground.remainder().field_windows(
+            (image["obs_pts"], image["obs_tans"]),
+            (image["src_l"], image["src_r"], image["src_t"]),
+            n_moment=2,
+            n_qp=solver.n_qp_sommerfeld,
+            raise_pairs=True,
+            observer_segments=np.stack([front["s_a"], front["s_b"]], axis=1).ravel(),
         )
+        if rem.raised is not None:
+            front["raised_I"], front["raised_J"], front["raised_Q"] = rem.raised
+            front["raised_mom"] = rem.raised_moments
     return geom, front, cols
 
 

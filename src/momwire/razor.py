@@ -1113,6 +1113,22 @@ def _remainder_qp_per_source(obs_pts, src_l, src_r, ground_z, base, cap=None):
     )
 
 
+def _path_segments(s_a, s_b, n_obs):
+    """The segment each testing-path point lies on (momwire#2298), in the
+    path table's row order: a basis's first half-path runs from wing A's
+    centroid to the knot, on segment s_a, its second from the knot to wing
+    B's centroid, on s_b (`_testing_paths`). None when the rows are not
+    that table's (the rule then dilates no observer rows)."""
+    n_basis = int(np.shape(s_a)[0])
+    if n_basis == 0 or n_obs % (2 * n_basis):
+        return None
+    half = n_obs // (2 * n_basis)
+    return np.concatenate(
+        [np.repeat(s_a[:, None], half, axis=1), np.repeat(s_b[:, None], half, axis=1)],
+        axis=1,
+    ).ravel()
+
+
 class _PreparedChunks(_schedule.Prepared):
     """The numpy fill's chunk list, BOUND to the source set it was built from.
 
@@ -6917,7 +6933,19 @@ class RazorSolver(
                         if below
                         else self.n_qp_sommerfeld
                     ),
-                    **({} if below else {"raise_pairs": True}),
+                    **(
+                        {}
+                        if below
+                        else {
+                            "raise_pairs": True,
+                            # each path point is its wing segment's centroid
+                            "observer_segments": _path_segments(
+                                prepared["s_a"],
+                                prepared["s_b"],
+                                sources["obs_pts"].shape[0],
+                            ),
+                        }
+                    ),
                 )
 
         w_step = _schedule.elem_rows(_WEIGHTED_CHUNK_ELEMS, prepared["n_seg"])
