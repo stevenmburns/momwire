@@ -79,5 +79,17 @@ class CoaxialCrossRows {
     std::unique_ptr<Impl> impl_;
 };
 
+// TEST HOOKS (momwire#2291): the line key plans of this TU's
+// `CoaxialCrossRows` (`CrossPlan` in `_exact_kernel_coaxial_cross_inline.h`),
+// per process: plans built, found in the cache and declined, and the windows
+// served by a plan or by the per-window route; `reset` zeroes them after
+// reading. `set_cross_plan(false)` sends every window down the per-window
+// route and returns the previous setting.
+struct CrossPlanRoutes {
+    int64_t built = 0, found = 0, declined = 0, plan_windows = 0, legacy_windows = 0;
+};
+CrossPlanRoutes cross_plan_routes(bool reset);
+bool set_cross_plan(bool on);
+
 }  // namespace ek
 }  // namespace mw

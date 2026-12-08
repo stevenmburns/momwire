@@ -4,6 +4,7 @@
 #include "_nec5_bspline_seam_core.h"
 #include "_bspline_front_core.h"
 #include "_bspline_fill_core.h"
+#include "_exact_kernel_coaxial_core.h"
 #include "_bspline_crossing_core.h"
 #include "_razor_buried_core.h"
 #include "_razor_crossing_core.h"
@@ -1582,6 +1583,22 @@ bool bspline_share_two_radius_main(bool on) { return mw::bspline::set_share_two_
 // family); returns the previous setting.
 bool bspline_keyed_cross(bool on) { return mw::bspline::set_keyed_cross(on); }
 
+// TEST HOOK (momwire#2291): the line key plans of the core TU's coaxial cross
+// rows (`mw::ek::cross_plan_routes`), which the C++ bs2 route's exact
+// correction reads; `reset` zeroes them after reading.
+py::dict bspline_exact_cross_plans(bool reset) {
+    const mw::ek::CrossPlanRoutes r = mw::ek::cross_plan_routes(reset);
+    py::dict d;
+    d["built"] = r.built;
+    d["found"] = r.found;
+    d["declined"] = r.declined;
+    d["plan_windows"] = r.plan_windows;
+    d["legacy_windows"] = r.legacy_windows;
+    return d;
+}
+
+bool bspline_exact_cross_plan(bool on) { return mw::ek::set_cross_plan(on); }
+
 // TEST HOOK (momwire#1517 step 3c): per bspline Sommerfeld preparation, the
 // raised pairs and their graded / base-order moments in C++.
 py::list bspline_somm_pairs(py::bytes latin1, std::vector<uintptr_t> blas) {
@@ -2067,6 +2084,11 @@ void register_razor_solve(py::module_ &m) {
           "counters, per process.");
     m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
           "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
+          "returns the previous setting.");
+    m.def("bspline_exact_cross_plans", &bspline_exact_cross_plans, py::arg("reset") = false,
+          "TEST HOOK (momwire#2291): the C++ exact correction's line key plans, per process.");
+    m.def("bspline_exact_cross_plan", &bspline_exact_cross_plan, py::arg("on"),
+          "TEST HOOK (momwire#2291): the C++ exact correction's line key plans (TEST-ONLY off); "
           "returns the previous setting.");
     m.def("bspline_keyed_cross", &bspline_keyed_cross, py::arg("on"),
           "TEST HOOK (momwire#2237 step 6): key pair_reuse's buried cross family (TEST-ONLY off); "

@@ -2,7 +2,10 @@
 
 #include <cstring>
 #include <limits>
+#include <list>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <stdexcept>
 #ifdef _OPENMP
 #include <omp.h>
@@ -285,5 +288,24 @@ void register_exact_kernel(py::module_ &m) {
         .def_property_readonly("evaluated", &CoaxialCrossRowsAccel::evaluated)
         .def_property_readonly("cached", &CoaxialCrossRowsAccel::cached)
         .def_property_readonly("n", &CoaxialCrossRowsAccel::n);
+    m.def(
+        "exact_kernel_cross_plans",
+        [](bool reset) {
+            const CrossPlanCounters c = cross_plan_counters(reset);
+            py::dict d;
+            d["built"] = c.built;
+            d["found"] = c.found;
+            d["declined"] = c.declined;
+            d["plan_windows"] = c.plan_windows;
+            d["legacy_windows"] = c.legacy_windows;
+            return d;
+        },
+        "TEST HOOK (momwire#2291): this TU's `ExactKernelCoaxialCrossRows` line key plans, per "
+        "process: built, found, declined, and the windows a plan or the per-window route served.",
+        py::arg("reset") = false);
+    m.def("exact_kernel_cross_plan", &set_cross_plan,
+          "TEST HOOK (momwire#2291): the line key plans of `ExactKernelCoaxialCrossRows` "
+          "(TEST-ONLY off: every window takes the per-window route); returns the previous setting.",
+          py::arg("on"));
     m.attr("exact_kernel_1410") = true;
 }
