@@ -346,7 +346,13 @@ def load_known(p: Path) -> list[dict]:
 
 
 def apply_known(findings: list[dict], known: list[dict]) -> None:
+    """Mark findings that match an entry as known. A severe finding stays
+    severe: an entry accepts what was already true on the green night, and a
+    severe finding is by definition new against it (an executable that served
+    the deck there and declines it now)."""
     for f in findings:
+        if f["severity"] == "severe":
+            continue
         for k in known:
             if k["kind"] != f["kind"]:
                 continue

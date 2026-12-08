@@ -133,9 +133,16 @@ def first_difference(py: bytes, exe: bytes) -> int:
     return min(len(a), len(b)) + 1
 
 
-def read_corpus(tree: Path, local: Path | None) -> list[dict]:
+def read_corpus(
+    tree: Path, local: Path | None, *, skip_missing: bool = False
+) -> list[dict]:
     """[{label, path, dialects, group}] for the committed manifest (in-repo
-    decks, labelled by their repo path) and the optional local list."""
+    decks, labelled by their repo path) and the optional local list.
+
+    The manifest is tonight's, the tree may be older: the bisect probe checks
+    out an earlier commit, which need not hold a fixture directory added since.
+    `skip_missing` skips such a directory instead of exiting; the nightly's
+    own run keeps the exit, so a typo in corpus.txt still stops it."""
     decks = []
     for ln in (HERE / "corpus.txt").read_text().splitlines():
         ln = ln.split("#", 1)[0].strip()
@@ -144,6 +151,8 @@ def read_corpus(tree: Path, local: Path | None) -> list[dict]:
         dialects, rel = ln.split()
         d = tree / rel
         if not d.is_dir():
+            if skip_missing:
+                continue
             raise SystemExit(f"corpus.txt: {rel} is not a directory in {tree}")
         for p in sorted(d.iterdir()):
             if p.is_file() and p.suffix.lower() in DECK_SUFFIXES:
@@ -323,7 +332,7 @@ def main() -> int:
             for ln in a.only.read_text().splitlines()
             if ln.strip()
         }
-    decks = read_corpus(a.tree.resolve(), a.local_corpus)
+    decks = read_corpus(a.tree.resolve(), a.local_corpus, skip_missing=only is not None)
     jobs = []
     for name in a.exe_names.split(","):
         cmake_basis, target, _, dialect = EXES[name]

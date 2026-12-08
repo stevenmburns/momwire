@@ -32,6 +32,25 @@ def test_every_corpus_line_names_a_directory_of_decks():
     assert not any(d.get("local") for d in decks)
 
 
+def test_the_bisect_reads_tonights_corpus_on_an_older_tree(tmp_path):
+    """The bisect probe (--only) runs tonight's corpus.txt on an older
+    checkout; a fixture directory added since is skipped there, and still
+    stops the nightly's own run."""
+    tree = tmp_path / "old"
+    tree.mkdir()
+    first = next(
+        ln.split("#", 1)[0].split()[1]
+        for ln in (NIGHTLY / "corpus.txt").read_text().splitlines()
+        if ln.split("#", 1)[0].strip()
+    )
+    (tree / first).mkdir(parents=True)
+    (tree / first / "a.nec").write_text("CE\nEN\n")
+    decks = audit.read_corpus(tree, None, skip_missing=True)
+    assert [d["label"] for d in decks] == [f"{first}/a.nec"]
+    with pytest.raises(SystemExit):
+        audit.read_corpus(tree, None)
+
+
 def test_every_exe_has_decks():
     decks = audit.read_corpus(ROOT, None)
     for name, (_, _, _, dialect) in audit.EXES.items():
@@ -117,6 +136,7 @@ def test_triage_severity(tmp_path, known):
         tmp_path / "base",
         [
             _row("e", "served-then-declined"),
+            _row("e", "k-served-then-declined"),
             _row("e", "old-decline", route="refused:x"),
         ],
     )
@@ -128,6 +148,7 @@ def test_triage_severity(tmp_path, known):
             _row("e", "served-then-declined", route="refused:why"),
             _row("e", "old-decline", route="refused:x"),
             _row("e", "known-decline", route="refused:x"),
+            _row("e", "k-served-then-declined", route="refused:why"),
             _row("e", "both-refuse", route="refused:x", py_outcome="refused"),
             _row("e", "sse", py_variant="sse2"),
         ],
@@ -139,6 +160,8 @@ def test_triage_severity(tmp_path, known):
         "exe-declines|avx2-T1|e|served-then-declined": "severe",
         "exe-declines|avx2-T1|e|old-decline": "moderate",
         "exe-declines|avx2-T1|e|known-decline": "known",
+        # a known entry never hides a deck the green night's executable served
+        "exe-declines|avx2-T1|e|k-served-then-declined": "severe",
         "variant|avx2-T1|e|sse": "severe",
     }
     assert r["status"] == "red"

@@ -1,4 +1,17 @@
 {
  "about": "Findings the Skylake nightly has seen and accepted (scripts/nightly/README.md, 'The known list'). Each entry matches a finding by kind, and by fnmatch patterns on the deck label or sweep case id (match), the executable (exe) and the cell (cell); a missing pattern matches anything. A matched finding is reported as known and does not turn a night red. Say why in note, and name the issue that will retire it.",
- "known": []
+ "known": [
+  {
+   "kind": "exe-declines",
+   "match": "tests/fixtures/near_buried_1653/*.nec42.nec",
+   "exe": "nec42-*",
+   "note": "The NEC-4.2 run half (_nec4_run_core.cpp near_field) does not carry the buried composition, so the no-Python nec42 executables decline a near field on a deck with a buried wire by name (momwire#1659, 42840bb3); Python and the nec5 executables serve it. Retired when the standalone NEC-4.2 arc (momwire#1607) ports the buried near field."
+  },
+  {
+   "kind": "exe-declines",
+   "match": "tests/fixtures/transmitted_mixed/m8_pattern.nec",
+   "exe": "nec42-*",
+   "note": "The NEC-4.2 run half (_nec4_run_core.cpp near_field) does not carry the buried composition, so the no-Python nec42 executables decline a near field on a deck with a buried wire by name (momwire#1659, 42840bb3); Python and the nec5 executables serve it. Retired when the standalone NEC-4.2 arc (momwire#1607) ports the buried near field."
+  }
+ ]
 }
