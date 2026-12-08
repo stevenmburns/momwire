@@ -1,0 +1,2 @@
+{"deck": "tests/fixtures/nec5_refusal_sentences_1117/buried_grazing_inside_cap.nec", "run": 0, "error": "ValueError"}
+{"summary": true, "sommerfeld_runs": 133, "compared": 0, "bit_identical": 0, "no_aca": 132, "skipped_over_max_segments": 0, "unread_decks": 0}
