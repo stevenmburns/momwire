@@ -62,5 +62,12 @@ struct BuriedStages {
 std::string fill_buried(const Front &f, std::vector<cd> &out, BuriedStages *stages,
                         uintptr_t cancel_flag);
 
+// Steps 4-5 alone on a built crossing Front, at wavenumber `k`: the cross
+// blocks and the node charges added into `z` (column-major, n_basis^2), as
+// `fill_buried` adds them. False, and `z` untouched, for a Front with no wire
+// on each side. RazorSolver's route to the opt-in `crossing_cheb`
+// (`razor_crossing_cheb`).
+bool crossing_terms(const Front &f, double k, cd *z, uintptr_t cancel_flag);
+
 }  // namespace razor
 }  // namespace mw

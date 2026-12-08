@@ -10,10 +10,13 @@
 #include "_somm_grid_core.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
+#include <memory>
 #include <utility>
 #include <set>
 #include <stdexcept>
@@ -885,6 +888,498 @@ size_t end_pairs(const RAxis &R, const RAxis &C) {
     return R.ends.size() * C.n_nodes() + C.ends.size() * R.n_nodes();
 }
 
+// ---------------------------------------------------------------------------
+// The opt-in feature `crossing_cheb`: the cross blocks from one crossing table
+// a fill builds (`ni_eval::CrossingCheb`), contracted directly -- every (test
+// node, source node) pair read from the table and folded into its row's sums
+// at once: no triple memo, no claim, no sheet plan.
+//
+// The quadrature is the shipped one but in one place: a source segment whose
+// centre is CHEB_FAR or more of its own lengths from the test point takes
+// CHEB_NQ plain Gauss nodes instead of its graded ones. The grading serves a
+// source near a crossing node or the interface; across a far segment the
+// kernel is smooth. Measured on the invented 32-radial deck: 3 nodes on a
+// 0.15 m segment reach 7.8e-10 (key-scaled) on every pair at D/L >= 13, and
+// Zin at (FAR 6, NQ 3) sits 1.5e-11 from (FAR 26, NQ 4), 1.1e-11 on the
+// 64-radial deck.
+constexpr double CHEB_FAR = 6.0;
+constexpr int CHEB_NQ = 3;
+// The end loop's batch, in ends: two basis-length vectors an end are what it
+// holds at once.
+constexpr size_t CHEB_END_BATCH = 256;
+
+// The table's extents (rho_eff, z, d): every row the cross blocks and the node
+// charges form pairs a point of an above segment with one of a below segment
+// (quadrature nodes, wire ends, T2 endpoints, crossing nodes), so the
+// segments' endpoints bound the horizontal distance, the height and the
+// depth; the largest radius is folded into rho as the rows fold theirs.
+std::array<double, 3> cheb_extents(const Ctx &c) {
+    const Front &f = *c.f;
+    double lo[2][2], hi[2][2];
+    for (int s = 0; s < 2; s++)
+        for (int a = 0; a < 2; a++) {
+            lo[s][a] = HUGE_VAL;
+            hi[s][a] = -HUGE_VAL;
+        }
+    double z = 0.0, d = 0.0, a_max = 0.0;
+    for (int64_t w = 0; w < f.n_wires; w++) {
+        const int s = f.media_below[static_cast<size_t>(w)] != 0;
+        a_max = std::max(a_max, f.radius_per_wire[static_cast<size_t>(w)]);
+        for (int64_t g = f.seg_offsets[w]; g < f.seg_offsets[w + 1]; g++)
+            for (const double *p : {&f.seg_p0[3 * g], &c.seg_r[3 * g]}) {
+                for (int a = 0; a < 2; a++) {
+                    lo[s][a] = std::min(lo[s][a], p[a]);
+                    hi[s][a] = std::max(hi[s][a], p[a]);
+                }
+                if (s)
+                    d = std::max(d, c.gz - p[2]);
+                else
+                    z = std::max(z, p[2] - c.gz);
+            }
+    }
+    double span[2];
+    for (int a = 0; a < 2; a++)
+        span[a] = std::max(std::fabs(hi[0][a] - lo[1][a]), std::fabs(hi[1][a] - lo[0][a]));
+    // one part in 1e9 over, so a row on the boundary is inside
+    const double pad = 1.0 + 1e-9;
+    return {std::hypot(std::hypot(span[0], span[1]), a_max) * pad, z * pad, d * pad};
+}
+
+// The source axis with CHEB_NQ Gauss nodes on every segment of `seg_idx`
+// (no grading, no ends), its nodes, tangents, weights, segments and basis
+// samples (F, Fd) formed as `axis_data` forms the graded axis's.
+RAxis axis_coarse(const Ctx &c, const std::vector<int64_t> &seg_idx) {
+    const Front &f = *c.f;
+    RAxis ax;
+    ax.n_basis = f.n_basis;
+    std::vector<double> xg, wg;
+    leggauss(CHEB_NQ, xg, wg);
+    std::vector<double> u_phys;
+    std::map<int64_t, std::pair<int64_t, int64_t>> runs;  // seg -> (start, count)
+    for (int64_t g : seg_idx) {
+        const double *sl = &f.seg_p0[3 * g];
+        const double *sr = &c.seg_r[3 * g];
+        const double h = f.seg_h[static_cast<size_t>(g)];
+        const double *tang = &f.seg_t[3 * g];
+        runs[g] = {static_cast<int64_t>(ax.w.size()), static_cast<int64_t>(CHEB_NQ)};
+        for (int k = 0; k < CHEB_NQ; k++) {
+            const double u = h * 0.5 * (xg[static_cast<size_t>(k)] + 1.0);
+            const double s = u / h;
+            for (int q = 0; q < 3; q++) ax.nodes.push_back(sl[q] + s * (sr[q] - sl[q]));
+            for (int q = 0; q < 3; q++) ax.t.push_back(tang[q]);
+            ax.w.push_back(0.5 * h * wg[static_cast<size_t>(k)]);
+            ax.segof.push_back(g);
+            u_phys.push_back(u);
+        }
+    }
+    std::vector<std::tuple<int64_t, int64_t, double>> tf, tfd;
+    for (int64_t m = 0; m < f.n_basis; m++)
+        for (int j = 0; j < 2; j++) {
+            const double c0 = c.polys[static_cast<size_t>(4 * m + 2 * j)];
+            const double c1 = c.polys[static_cast<size_t>(4 * m + 2 * j + 1)];
+            if (!(c0 != 0.0 || c1 != 0.0)) continue;
+            const int64_t seg = f.wing_seg[2 * m + j];
+            auto it = runs.find(seg);
+            if (it == runs.end()) continue;
+            for (int64_t k = 0; k < it->second.second; k++) {
+                const int64_t node = it->second.first + k;
+                tf.emplace_back(m, node, c0 + c1 * u_phys[static_cast<size_t>(node)]);
+                tfd.emplace_back(m, node, c1);
+            }
+            ax.seg_rows[seg].push_back(m);
+        }
+    const int64_t n_nodes = static_cast<int64_t>(ax.w.size());
+    ax.F = to_csr(f.n_basis, n_nodes, tf);
+    ax.Fd = to_csr(f.n_basis, n_nodes, tfd);
+    return ax;
+}
+
+// A source segment's runs on the graded line and on the coarse one (each
+// contiguous: `axis_data` and `axis_coarse` lay a segment's nodes out
+// together), its centre and its length.
+struct SegRun {
+    int64_t f0, fn, c0, cn;
+    double ctr[3], h;
+};
+
+std::vector<SegRun> seg_runs(const Ctx &c, const Axis &S, const Axis &Sc) {
+    const Front &f = *c.f;
+    std::vector<SegRun> out;
+    std::map<int64_t, size_t> at;
+    for (size_t k = 0; k < S.n_nodes(); k++) {
+        const int64_t g = S.segof[k];
+        auto it = at.find(g);
+        if (it == at.end()) {
+            SegRun r{static_cast<int64_t>(k), 0, -1, 0, {0.0, 0.0, 0.0}, f.seg_h[static_cast<size_t>(g)]};
+            for (int q = 0; q < 3; q++) r.ctr[q] = 0.5 * (f.seg_p0[3 * g + q] + c.seg_r[3 * g + q]);
+            it = at.emplace(g, out.size()).first;
+            out.push_back(r);
+        }
+        out[it->second].fn++;
+    }
+    for (size_t k = 0; k < Sc.n_nodes(); k++) {
+        SegRun &r = out[at.at(Sc.segof[k])];
+        if (r.c0 < 0) r.c0 = static_cast<int64_t>(k);
+        r.cn++;
+    }
+    return out;
+}
+
+inline bool cheb_near(const double *x, const SegRun &r) {
+    const double d0 = x[0] - r.ctr[0], d1 = x[1] - r.ctr[1], d2 = x[2] - r.ctr[2];
+    return std::sqrt(d0 * d0 + d1 * d1 + d2 * d2) < CHEB_FAR * r.h;
+}
+
+// The rows of the point `x` (its z relative to the plane `xz`) against a
+// source line, appended to `rows`: per segment its graded nodes when near
+// (`cheb_near`), else its coarse ones. `x_above`: x is the above point (z) and
+// the line below (z'), else the reverse. A line node's z is `sz` / `scz` (the
+// end loops' `end_line_z`) when given, else its own, as the shipped sandwich
+// forms it. `slot` (when given) takes a graded node's index or a coarse node's
+// `nf` + index; `near` (when given) the segments taken graded. A mark pass and
+// its contraction both form their rows here, so they ask the same rows.
+void cheb_line_rows(const Ctx &c, double a_wire, const double *x, double xz, bool x_above,
+                    const std::vector<SegRun> &segs, const Axis &S, const Axis &Sc, const std::vector<double> *sz,
+                    const std::vector<double> *scz, std::vector<double> &rows, std::vector<int64_t> *slot,
+                    std::vector<size_t> *near) {
+    const int64_t nf = static_cast<int64_t>(S.n_nodes());
+    for (size_t ri = 0; ri < segs.size(); ri++) {
+        const SegRun &r = segs[ri];
+        const bool is_near = cheb_near(x, r);
+        if (is_near && near) near->push_back(ri);
+        const Axis &ax = is_near ? S : Sc;
+        const std::vector<double> *lz = is_near ? sz : scz;
+        const int64_t s0 = is_near ? r.f0 : r.c0, sn = is_near ? r.fn : r.cn;
+        for (int64_t q = s0; q < s0 + sn; q++) {
+            const double *xs = &ax.nodes[3 * static_cast<size_t>(q)];
+            const double qz = lz ? (*lz)[static_cast<size_t>(q)] : xs[2] - c.gz;
+            rows.push_back(std::hypot(std::hypot(x[0] - xs[0], x[1] - xs[1]), a_wire));
+            rows.push_back(x_above ? xz : qz);
+            rows.push_back(x_above ? qz : xz);
+            if (slot) slot->push_back(is_near ? q : nf + q);
+        }
+    }
+}
+
+// `main_sandwich`'s block, contracted directly. Per test row i, each of its
+// test nodes t (weights w0..w3 in its four weight rows) reads its row of
+// every source node it pairs with and adds, per source slot s,
+//   acc[s] += (w0 U, w1 U, w2 (k^2 V + dzpW) + w3 W, w2 W - w3 V),
+// then row i's entry at source row j is sum_k Q_k[j, :] . acc[:, k]: the
+// five-term combine of the shipped sandwich regrouped by the source weight it
+// multiplies (the combine is symmetric in which axis is the test one, so the
+// reversed block needs no other form). Slots of graded nodes no test node of
+// the row took are zero and skipped. Times c1.
+void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire, const Axis &A,
+               const Axis &B, Block &T, bool transposed, const Axis &Sc) {
+    const Axis &S = transposed ? A : B;  // the source (graded) line
+    const Axis &X = transposed ? B : A;  // the test (path) axis
+    const bool x_above = !transposed;
+    const Front &f = *c.f;
+    const double k2sq = c.k_p * c.k_p;
+    const std::vector<int64_t> rX = support_rows(X), rS = support_rows(S);
+    const std::array<CSR, 4> PX = row_weights(X, rX), PS = row_weights(S, rS), PC = row_weights(Sc, rS);
+    const size_t nf = S.n_nodes(), nslot = nf + Sc.n_nodes();
+    const std::vector<SegRun> segs = seg_runs(c, S, Sc);
+    // Each source row's segments, as indices into `segs` (-1: none).
+    std::vector<std::array<int64_t, 2>> jseg(rS.size(), {{-1, -1}});
+    {
+        std::map<int64_t, size_t> run_of;
+        for (size_t r = 0; r < segs.size(); r++) run_of[S.segof[static_cast<size_t>(segs[r].f0)]] = r;
+        for (size_t j = 0; j < rS.size(); j++) {
+            size_t u = 0;
+            for (int w = 0; w < 2; w++) {
+                auto it = run_of.find(f.wing_seg[2 * rS[j] + w]);
+                if (it != run_of.end()) jseg[j][u++] = static_cast<int64_t>(it->second);
+            }
+        }
+    }
+    const std::ptrdiff_t nrX = static_cast<std::ptrdiff_t>(rX.size());
+    const int nt = team(be, rX.size() * 4096);
+    // The mark pass: every test node's rows, once, then one prepare.
+    {
+        std::vector<size_t> tnodes;
+        for (size_t i = 0; i < rX.size(); i++)
+            for (int k = 0; k < 4; k++) {
+                const CSR &M = PX[static_cast<size_t>(k)];
+                for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++)
+                    tnodes.push_back(static_cast<size_t>(M.indices[static_cast<size_t>(jj)]));
+            }
+        std::sort(tnodes.begin(), tnodes.end());
+        tnodes.erase(std::unique(tnodes.begin(), tnodes.end()), tnodes.end());
+        const std::ptrdiff_t ntn = static_cast<std::ptrdiff_t>(tnodes.size());
+        ni_eval::CrossingCheb::Need all = cheb.need();
+#if defined(_OPENMP)
+        #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+        {
+            ni_eval::CrossingCheb::Need mine = cheb.need();
+            std::vector<double> rows;
+#if defined(_OPENMP)
+            #pragma omp for schedule(dynamic, 16) nowait
+#endif
+            for (std::ptrdiff_t u = 0; u < ntn; u++) {
+                const double *x = &X.nodes[3 * tnodes[static_cast<size_t>(u)]];
+                rows.clear();
+                cheb_line_rows(c, a_wire, x, x[2] - c.gz, x_above, segs, S, Sc, nullptr, nullptr, rows, nullptr,
+                               nullptr);
+                cheb.mark(rows.data(), rows.size() / 3, mine);
+            }
+#if defined(_OPENMP)
+            #pragma omp critical(mw_crossing_cheb_merge)
+#endif
+            ni_eval::CrossingCheb::merge(all, mine);
+        }
+        cheb.prepare(all);
+    }
+#if defined(_OPENMP)
+    #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+    {
+        std::vector<cd> acc(4 * nslot, cd(0.0, 0.0));
+        std::vector<char> touched(nslot, 0), seg_near(segs.size(), 0);
+        std::vector<size_t> tl, nl, near;
+        std::vector<double> rows;
+        std::vector<int64_t> slot;
+        std::vector<Six> kv;
+        std::vector<std::pair<int64_t, std::array<double, 4>>> tw;
+#if defined(_OPENMP)
+        #pragma omp for schedule(dynamic, 4)
+#endif
+        for (std::ptrdiff_t ip = 0; ip < nrX; ip++) {
+            const size_t i = static_cast<size_t>(ip);
+            // the row's test nodes, ascending, each with its four weights
+            tw.clear();
+            for (int k = 0; k < 4; k++) {
+                const CSR &M = PX[static_cast<size_t>(k)];
+                for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++) {
+                    std::array<double, 4> w{{0.0, 0.0, 0.0, 0.0}};
+                    w[static_cast<size_t>(k)] = M.data[static_cast<size_t>(jj)];
+                    tw.emplace_back(M.indices[static_cast<size_t>(jj)], w);
+                }
+            }
+            std::sort(tw.begin(), tw.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+            size_t nw = 0;
+            for (size_t q = 0; q < tw.size(); q++) {
+                if (nw && tw[nw - 1].first == tw[q].first) {
+                    for (size_t k = 0; k < 4; k++) tw[nw - 1].second[k] += tw[q].second[k];
+                } else {
+                    tw[nw++] = tw[q];
+                }
+            }
+            tw.resize(nw);
+            for (const auto &tn : tw) {
+                rows.clear();
+                slot.clear();
+                near.clear();
+                const double *x = &X.nodes[3 * static_cast<size_t>(tn.first)];
+                cheb_line_rows(c, a_wire, x, x[2] - c.gz, x_above, segs, S, Sc, nullptr, nullptr, rows, &slot,
+                               &near);
+                for (size_t ri : near)
+                    if (!seg_near[ri]) {
+                        seg_near[ri] = 1;
+                        nl.push_back(ri);
+                    }
+                const size_t m = slot.size();
+                kv.resize(m);
+                cheb.rows(rows.data(), m, kv.data());
+                const double w0 = tn.second[0], w1 = tn.second[1], w2 = tn.second[2], w3 = tn.second[3];
+                for (size_t p = 0; p < m; p++) {
+                    const Six &K = kv[p];
+                    const size_t s = static_cast<size_t>(slot[p]);
+                    const cd U = K[K_U], V = K[K_V], W = K[K_W];
+                    const cd Xk = k2sq * V + K[K_DZPW];
+                    cd *a4 = &acc[4 * s];
+                    a4[0] += w0 * U;
+                    a4[1] += w1 * U;
+                    a4[2] += w2 * Xk + w3 * W;
+                    a4[3] += w2 * W - w3 * V;
+                    if (!touched[s]) {
+                        touched[s] = 1;
+                        tl.push_back(s);
+                    }
+                }
+            }
+            for (size_t j = 0; j < rS.size(); j++) {
+                cd *dst = T.at(rX[i], rS[j]);
+                if (dst == nullptr) continue;
+                const bool fine_j = (jseg[j][0] < 0 && jseg[j][1] < 0) ||
+                                    (jseg[j][0] >= 0 && seg_near[static_cast<size_t>(jseg[j][0])]) ||
+                                    (jseg[j][1] >= 0 && seg_near[static_cast<size_t>(jseg[j][1])]);
+                cd v(0.0, 0.0);
+                for (size_t k = 0; k < 4; k++) {
+                    const CSR &Mf = PS[k], &Mc = PC[k];
+                    if (fine_j)
+                        for (int64_t jj = Mf.indptr[j]; jj < Mf.indptr[j + 1]; jj++)
+                            v += Mf.data[static_cast<size_t>(jj)] *
+                                 acc[4 * static_cast<size_t>(Mf.indices[static_cast<size_t>(jj)]) + k];
+                    for (int64_t jj = Mc.indptr[j]; jj < Mc.indptr[j + 1]; jj++)
+                        v += Mc.data[static_cast<size_t>(jj)] *
+                             acc[4 * (nf + static_cast<size_t>(Mc.indices[static_cast<size_t>(jj)])) + k];
+                }
+                *dst = v;
+            }
+            for (size_t s : tl) {
+                touched[s] = 0;
+                for (size_t k = 0; k < 4; k++) acc[4 * s + k] = cd(0.0, 0.0);
+            }
+            tl.clear();
+            for (size_t ri : nl) seg_near[ri] = 0;
+            nl.clear();
+        }
+    }
+    for (cd &v : T.v) v = np_cmul(v, c.c1);
+}
+
+// `end_vectors_each`'s vectors from the table: per end, vV = Fd (w V) and
+// vW = F (w tz W) over its line, each end's rows formed by `cheb_line_rows`
+// against a graded line with `coarse` given (the source line), else every
+// node of the line (a path-test line, whose segments' nodes are not
+// contiguous). A batch's repeated end point (a knot two bases' paths share)
+// is evaluated once: its vectors depend on the point and the line alone.
+// `fn(batch)` takes each batch in end order, as `end_vectors_each`'s does.
+template <class P, class Fn>
+void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire,
+                      const std::vector<End> &ends, const Axis &line, const Axis *coarse, bool end_above,
+                      const Fn &fn) {
+    if (ends.empty()) return;
+    const std::vector<double> line_z = end_line_z<P>(c, line, end_above);
+    const std::vector<double> coarse_z = coarse ? end_line_z<P>(c, *coarse, end_above) : std::vector<double>{};
+    std::vector<double> end_z(ends.size());
+    for (size_t e = 0; e < ends.size(); e++) end_z[e] = on_plane_side(ends[e].pt[2] - c.gz, end_above, "end point");
+    const std::vector<SegRun> segs = coarse ? seg_runs(c, line, *coarse) : std::vector<SegRun>{};
+    // (basis, value) per node of F and Fd: a scatter per row instead of a
+    // whole-line product per end
+    struct Csc {
+        std::vector<int64_t> ptr, row;
+        std::vector<double> val;
+    };
+    auto csc_of = [](const CSR &M, size_t n_cols) {
+        Csc o;
+        o.ptr.assign(n_cols + 1, 0);
+        for (int64_t r = 0; r < M.n_rows; r++)
+            for (int64_t jj = M.indptr[static_cast<size_t>(r)]; jj < M.indptr[static_cast<size_t>(r) + 1]; jj++)
+                o.ptr[static_cast<size_t>(M.indices[static_cast<size_t>(jj)]) + 1]++;
+        for (size_t k = 0; k < n_cols; k++) o.ptr[k + 1] += o.ptr[k];
+        o.row.resize(static_cast<size_t>(o.ptr[n_cols]));
+        o.val.resize(o.row.size());
+        std::vector<int64_t> at(o.ptr.begin(), o.ptr.end() - 1);
+        for (int64_t r = 0; r < M.n_rows; r++)
+            for (int64_t jj = M.indptr[static_cast<size_t>(r)]; jj < M.indptr[static_cast<size_t>(r) + 1]; jj++) {
+                const size_t k = static_cast<size_t>(M.indices[static_cast<size_t>(jj)]);
+                o.row[static_cast<size_t>(at[k])] = r;
+                o.val[static_cast<size_t>(at[k]++)] = M.data[static_cast<size_t>(jj)];
+            }
+        return o;
+    };
+    const Csc lF = csc_of(line.F, line.n_nodes()), lFd = csc_of(line.Fd, line.n_nodes());
+    const Csc cF = coarse ? csc_of(coarse->F, coarse->n_nodes()) : Csc{};
+    const Csc cFd = coarse ? csc_of(coarse->Fd, coarse->n_nodes()) : Csc{};
+    const int64_t nf = static_cast<int64_t>(line.n_nodes());
+    // One end's rows (and each row's slot: a line node, or nf + a coarse one).
+    auto end_rows = [&](size_t e, std::vector<double> &rows, std::vector<int64_t> *slot) {
+        const End &E = ends[e];
+        if (coarse) {
+            cheb_line_rows(c, a_wire, E.pt, end_z[e], end_above, segs, line, *coarse, &line_z, &coarse_z, rows, slot,
+                           nullptr);
+            return;
+        }
+        for (size_t k = 0; k < line.n_nodes(); k++) {
+            const double *q = &line.nodes[3 * k];
+            rows.push_back(std::hypot(std::hypot(E.pt[0] - q[0], E.pt[1] - q[1]), a_wire));
+            rows.push_back(end_above ? end_z[e] : line_z[k]);
+            rows.push_back(end_above ? line_z[k] : end_z[e]);
+            if (slot) slot->push_back(static_cast<int64_t>(k));
+        }
+    };
+    std::vector<EndVec> out;
+    for (size_t g0 = 0; g0 < ends.size(); g0 += CHEB_END_BATCH) {
+        const size_t g1 = std::min(ends.size(), g0 + CHEB_END_BATCH);
+        std::vector<size_t> uniq, rep(g1 - g0);
+        {
+            std::map<std::array<uint64_t, 3>, size_t> seen;
+            for (size_t e = g0; e < g1; e++) {
+                std::array<uint64_t, 3> key;
+                for (int q = 0; q < 3; q++) std::memcpy(&key[static_cast<size_t>(q)], &ends[e].pt[q], 8);
+                auto it = seen.find(key);
+                if (it == seen.end()) {
+                    it = seen.emplace(key, uniq.size()).first;
+                    uniq.push_back(e);
+                }
+                rep[e - g0] = it->second;
+            }
+        }
+        const std::ptrdiff_t ne = static_cast<std::ptrdiff_t>(uniq.size());
+        const int nt = team(be, uniq.size() * 4096);
+        {
+            ni_eval::CrossingCheb::Need all = cheb.need();
+#if defined(_OPENMP)
+            #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+            {
+                ni_eval::CrossingCheb::Need mine = cheb.need();
+                std::vector<double> rows;
+#if defined(_OPENMP)
+                #pragma omp for schedule(dynamic, 4) nowait
+#endif
+                for (std::ptrdiff_t ep = 0; ep < ne; ep++) {
+                    rows.clear();
+                    end_rows(uniq[static_cast<size_t>(ep)], rows, nullptr);
+                    cheb.mark(rows.data(), rows.size() / 3, mine);
+                }
+#if defined(_OPENMP)
+                #pragma omp critical(mw_crossing_cheb_merge)
+#endif
+                ni_eval::CrossingCheb::merge(all, mine);
+            }
+            cheb.prepare(all);
+        }
+        std::vector<EndVec> uv(uniq.size());
+#if defined(_OPENMP)
+        #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+        {
+            std::vector<double> rows;
+            std::vector<int64_t> slot;
+            std::vector<Six> kv;
+#if defined(_OPENMP)
+            #pragma omp for schedule(dynamic, 1)
+#endif
+            for (std::ptrdiff_t ep = 0; ep < ne; ep++) {
+                rows.clear();
+                slot.clear();
+                end_rows(uniq[static_cast<size_t>(ep)], rows, &slot);
+                kv.resize(slot.size());
+                cheb.rows(rows.data(), slot.size(), kv.data());
+                EndVec &ev = uv[static_cast<size_t>(ep)];
+                ev.vV.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
+                ev.vW.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
+                for (size_t p = 0; p < slot.size(); p++) {
+                    const bool cc = slot[p] >= nf;
+                    const size_t k = static_cast<size_t>(cc ? slot[p] - nf : slot[p]);
+                    const Axis &ax = cc ? *coarse : line;
+                    const cd vv = ax.w[k] * kv[p][K_V], ww = (ax.w[k] * ax.t[3 * k + 2]) * kv[p][K_W];
+                    const Csc &Md = cc ? cFd : lFd, &M = cc ? cF : lF;
+                    for (int64_t jj = Md.ptr[k]; jj < Md.ptr[k + 1]; jj++)
+                        ev.vV[static_cast<size_t>(Md.row[static_cast<size_t>(jj)])] += Md.val[static_cast<size_t>(jj)] * vv;
+                    for (int64_t jj = M.ptr[k]; jj < M.ptr[k + 1]; jj++)
+                        ev.vW[static_cast<size_t>(M.row[static_cast<size_t>(jj)])] += M.val[static_cast<size_t>(jj)] * ww;
+                }
+            }
+        }
+        out.assign(g1 - g0, EndVec{});
+        for (size_t e = g0; e < g1; e++) {
+            EndVec &o = out[e - g0];
+            const EndVec &u = uv[rep[e - g0]];
+            o.sign = ends[e].sign;
+            o.fv = &ends[e].fv;
+            o.vV = u.vV;
+            o.vW = u.vW;
+        }
+        fn(static_cast<const std::vector<EndVec> &>(out));
+    }
+}
+
 // `add_end_terms<RazorPolicy>(c, be, a_wire, R, C, r_above, t)` (razor's: no
 // corner, both loops) into the compact block (momwire#1541): E_r and E_c are
 // formed only over the rows and columns `T` keeps, and the ends' fv read
@@ -892,9 +1387,14 @@ size_t end_pairs(const RAxis &R, const RAxis &C) {
 // the shared spelling gives it, in the same order (ends in end order, each
 // loop's two passes, then `answer`'s two adds), so the fold reads the same
 // bits; the dropped entries only fed entries the fold never reads.
+//
+// With `cheb` (`crossing_cheb`) the end vectors come from the table
+// (`end_vectors_cheb`; `coarse`, C's coarse line, serves the row loop), the
+// folds unchanged.
 template <class P>
 void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis &R, const RAxis &C,
-                        bool r_above, Block &T) {
+                        bool r_above, Block &T, ni_eval::CrossingCheb *cheb = nullptr,
+                        const Axis *coarse = nullptr) {
     const int64_t nR = R.n_basis, nC = C.n_basis;
     auto live = [](const RAxis &ax) {
         std::set<int64_t> s;
@@ -950,7 +1450,10 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
             }
         }
     };
-    end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold);
+    if (cheb)
+        end_vectors_cheb<P>(c, *cheb, be, a_wire, R.ends, C, coarse, r_above, row_fold);
+    else
+        end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold);
     // Column loop: C's ends against R's line (W, then V), batched the same way.
     size_t e_col = 0;
     auto col_fold = [&](const std::vector<EndVec> &evs) {
@@ -996,7 +1499,10 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
             }
         }
     };
-    end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold);
+    if (cheb)
+        end_vectors_cheb<P>(c, *cheb, be, a_wire, C.ends, R, nullptr, !r_above, col_fold);
+    else
+        end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold);
     // `answer`: E_c[LA, :] = 0; dest[LA, :] += E_r; dest[:, LB] += E_c.
     for (int64_t a : la) {
         const size_t r = static_cast<size_t>(T.rpos[static_cast<size_t>(a)]);
@@ -1020,8 +1526,11 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
 // `_crossing_node_charges(geom, tents, ctx, A, P, omega)`: the (n_basis,
 // n_tents) addition to the crossing tents' columns, `-sgn q (fam - c1 V)` at
 // each T2 endpoint of A (above rows) and P (below rows), np.add.at'ed.
+//
+// With `cheb` (`crossing_cheb`) V is read from the fill's table.
 std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
-                             const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag) {
+                             const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag,
+                             ni_eval::CrossingCheb *cheb = nullptr) {
     const Front &f = *c.f;
     const size_t T = tents.size();
     const int64_t n = f.n_basis;
@@ -1116,7 +1625,17 @@ std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
                     }
                 }
             std::vector<Six> te;
-            tables(be, r, rr, zz, zzp, nullptr, te);
+            if (cheb) {
+                std::vector<double> rows;
+                for (size_t i = 0; i < rr.size(); i++) rows.insert(rows.end(), {std::hypot(rr[i], r), zz[i], zzp[i]});
+                ni_eval::CrossingCheb::Need need = cheb->need();
+                cheb->mark(rows.data(), rr.size(), need);
+                cheb->prepare(need);
+                te.resize(rr.size());
+                cheb->rows(rows.data(), rr.size(), te.data());
+            } else {
+                tables(be, r, rr, zz, zzp, nullptr, te);
+            }
             size_t q = 0;
             for (size_t e = 0; e < E; e++)
                 for (size_t t : ts) V[e * T + t] = te[q++][K_V];
@@ -1137,11 +1656,104 @@ std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
     return out;
 }
 
+// `crossing_cheb`'s cross blocks and node charges, folded into z as the
+// shipped route folds its own (block by block in its order, then the
+// charges), or false with z untouched when the deck declines the table: its
+// extents need more boxes than a table indexes, or its rows more boxes than
+// a table holds (`CrossingCheb::Declined`, which can come at any prepare --
+// so every block is held until all are formed, then folded). `parts`: the
+// below sources' radius partition, then the above sources'.
+bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector<int64_t> &rows_a,
+                 const std::vector<int64_t> &rows_b, const std::array<std::map<double, std::vector<int64_t>>, 2> &parts,
+                 const std::vector<std::pair<int64_t, int>> &tents, cd *z, uintptr_t cancel_flag) {
+    const int64_t n = c.f->n_basis;
+    ni_eval::Evaluator ev;
+    ev.k_p = c.k_p;
+    ev.k_m = c.k_m;
+    ev.n_threads = n_physical_threads();
+    ev.cancel_flag = cancel_flag;
+    const std::array<double, 3> e = cheb_extents(c);
+    ni_eval::CrossingCheb cheb(ev, e[0], e[1], e[2]);
+    if (!cheb.ok()) {
+        ni_eval::crossing_cheb_declined();
+        return false;
+    }
+    BlockEval be;
+    be.ev = ev;
+    struct Held {
+        bool src_below;
+        Block t;
+    };
+    std::vector<Held> held;
+    std::vector<cd> ch;
+    try {
+        for (int dir = 0; dir < 2; dir++) {
+            const bool src_below = dir == 0;
+            const std::vector<int64_t> &rows = src_below ? rows_a : rows_b;
+            const std::vector<int64_t> &cols = src_below ? rows_b : rows_a;
+            if (rows.empty()) continue;
+            for (const auto &part : parts[static_cast<size_t>(dir)]) {
+                const double r = part.first;
+                const RAxis ax = axis_data(c, part.second, r);
+                const RAxis axc = axis_coarse(c, part.second);
+                held.push_back(Held{src_below, Block()});
+                Block &t = held.back().t;
+                t.shape(n, rows, cols);
+                if (src_below) {
+                    main_cheb(c, cheb, be, r, A, ax, t, false, axc);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc);
+                } else {
+                    main_cheb(c, cheb, be, r, ax, P, t, true, axc);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc);
+                }
+            }
+        }
+        if (!tents.empty()) ch = node_charges(c, A, P, tents, cancel_flag, &cheb);
+        cheb.finish();
+    } catch (const ni_eval::CrossingCheb::Declined &) {
+        ni_eval::crossing_cheb_declined();
+        return false;
+    }
+    // The folds, `Z[rows, cols] -= t` then `Z[:, cols] += charges`, as the
+    // shipped route spells them.
+    for (const Held &h : held) {
+        const std::vector<int64_t> &rows = h.src_below ? rows_a : rows_b;
+        const std::vector<int64_t> &cols = h.src_below ? rows_b : rows_a;
+        const std::ptrdiff_t ncols = static_cast<std::ptrdiff_t>(cols.size());
+        const size_t nrows = rows.size();
+        const int ntf = team(be, cols.size() * rows.size());
+#if defined(_OPENMP)
+        #pragma omp parallel for schedule(static) num_threads(ntf) if (ntf > 1)
+#else
+        (void)ntf;
+#endif
+        for (std::ptrdiff_t cq = 0; cq < ncols; cq++) {
+            const int64_t ci = cols[static_cast<size_t>(cq)];
+            for (size_t rq = 0; rq < nrows; rq++) {
+                const int64_t ri = rows[rq];
+                cd &e = z[static_cast<size_t>(ci * n + ri)];
+                const cd v = h.t.v[rq * static_cast<size_t>(ncols) + static_cast<size_t>(cq)];
+                e = cd(e.real() - v.real(), e.imag() - v.imag());
+            }
+        }
+    }
+    const size_t T = tents.size();
+    for (size_t t = 0; t < T; t++) {
+        const int64_t col = tents[t].first;
+        for (int64_t i = 0; i < n; i++) {
+            cd &e = z[static_cast<size_t>(col * n + i)];
+            const cd v = ch[static_cast<size_t>(i) * T + t];
+            e = cd(e.real() + v.real(), e.imag() + v.imag());
+        }
+    }
+    return true;
+}
+
 // The cross blocks and node charges at the front's own wavenumber: the
 // shipped route, and what `crossing_blocks` runs whenever the anchors do not
 // serve the fill.
-void crossing_blocks_exact(const Front &f, std::vector<cd> &z,
-                           const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag) {
+void crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                           uintptr_t cancel_flag) {
     const Ctx c = make_ctx(f);
     const int64_t n = f.n_basis;
     const RAxis A = crossing_path_axis(f, tents, false);
@@ -1172,6 +1784,11 @@ void crossing_blocks_exact(const Front &f, std::vector<cd> &z,
         }
         return parts;
     };
+    // `crossing_cheb` (opt-in): the same blocks and charges from one table,
+    // unless the deck declines it.
+    if (ni_eval::active_features().crossing_cheb &&
+        cheb_blocks(c, A, P, rows_a, rows_b, {parts_of(true), parts_of(false)}, tents, z, cancel_flag))
+        return;
     for (int dir = 0; dir < 2; dir++) {
         const bool src_below = dir == 0;
         const std::vector<int64_t> &rows = src_below ? rows_a : rows_b;
@@ -1564,7 +2181,7 @@ bool build_anchors(AnchorState &s, const Front &f, const std::vector<std::pair<i
         scratch.assign(static_cast<size_t>(n * n), cd(0.0, 0.0));
         {
             const ni_eval::CrossingEndsFirst state(taken_entry);
-            crossing_blocks_exact(fa, scratch, tents, cancel_flag);
+            crossing_blocks_exact(fa, scratch.data(), tents, cancel_flag);
         }
         cd *out = raw.data() + j * idx.size();
         for (size_t e = 0; e < idx.size(); e++) out[e] = scratch[static_cast<size_t>(idx[e])];
@@ -1638,6 +2255,22 @@ AnchorCounters anchor_counters() {
 
 void crossing_blocks(const Front &f, std::vector<cd> &z,
                      const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag) {
+    crossing_blocks(f, z.data(), tents, cancel_flag);
+}
+
+void crossing_blocks_at(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                        uintptr_t cancel_flag) {
+    if (k == f.k) {
+        crossing_blocks(f, z, tents, cancel_flag);
+        return;
+    }
+    Front fa;
+    crossing_front_at(f, k, fa);
+    crossing_blocks(fa, z, tents, cancel_flag);
+}
+
+void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
+                     uintptr_t cancel_flag) {
     if (!ni_eval::active_features().crossing_anchors) {
         crossing_blocks_exact(f, z, tents, cancel_flag);
         return;
@@ -1659,7 +2292,7 @@ void crossing_blocks(const Front &f, std::vector<cd> &z,
         crossing_blocks_exact(f, z, tents, cancel_flag);
         return;
     }
-    const int how = anchors::apply(z.data(), s.idx.data(), s.idx.size(), s.raw.data(), s.plan, f.k);
+    const int how = anchors::apply(z, s.idx.data(), s.idx.size(), s.raw.data(), s.plan, f.k);
     (how == 0 ? s.counters.copied : s.counters.interpolated)++;
     anchor_trace(how == 0 ? "copied" : "interpolated", s);
 }
