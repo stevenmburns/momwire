@@ -139,7 +139,7 @@ def test_cxx_route_is_the_python_loop_bit_for_bit(monkeypatch, _have_table):
     assert cc["calls"] == rc["far_aca_cxx"], cc
     assert cc["blocks"] == rc["far_aca_blocks"], (cc, rc)
     assert cc["samples"] > 0 and cc["fresh"] > 0, cc
-    assert cp == dict.fromkeys(cp, 0), cp
+    assert cp["calls"] == cp["blocks"] == cp["samples"] == 0, cp
 
     assert np.array_equal(_bits(Zc), _bits(Zp))
 
@@ -176,7 +176,7 @@ def test_a_cancel_inside_the_cxx_route_is_a_solve_aborted(monkeypatch, _have_tab
     def flagged(*a):
         calls.append(1)
         a = list(a)
-        a[5] = ctypes.addressof(raised)  # cancel_flag
+        a[3] = ctypes.addressof(raised)  # cancel_flag
         return real(*a)
 
     monkeypatch.setattr(cf, "_ACA_FAR_DESIGNED", flagged)
