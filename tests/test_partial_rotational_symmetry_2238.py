@@ -4,8 +4,8 @@ the mirror groups and the sub-structure split.
 On, the sector route reads a deck three ways -- N rotated sectors (the
 harmonic route of `rotational_symmetry`), its group of rotations and
 vertical mirrors, and the split of a C_N part R from the rest T -- and takes
-the reading whose fill is smallest, a tie to the split
-(`_rotational_symmetry.select`). The setting rides on each solver
+the reading whose fill is smallest, a tie to the harmonic reading, then the
+split, then the mirror group (`_rotational_symmetry.select`). The setting rides on each solver
 (`_rotational_readings`), never on the module switches, so one solver's
 reading cannot leak into another's, and the sector-map cache keys it.
 
@@ -309,14 +309,16 @@ def _readings(kw, cls=BSplineSolver):
         # the head in T: R/N + T beats C2v's representatives
         (headed(8), None, "split", {"mirror", "split"}),
         # a plain screen: every reading fills sector 0 and the mast; the tie
-        # goes to the split
-        (field(8), None, "split", {"harmonic", "mirror", "split"}),
+        # goes to the harmonic reading, today's route
+        (field(8), None, "harmonic", {"harmonic", "mirror", "split"}),
         # the same screen with a thicker mast: no split, and the tie between
         # the other two goes to the harmonic reading
         (field(8), 0.003, "harmonic", {"harmonic", "mirror"}),
     ],
 )
-def test_the_smallest_fill_is_taken_a_tie_to_the_split(d, radius, want, fills):
+def test_the_smallest_fill_is_taken_a_tie_to_the_harmonic_reading(
+    d, radius, want, fills
+):
     kw = free(d)
     if radius is not None:
         kw["wire_radius"] = [radius] + [0.002] * (len(d[0]) - 1)

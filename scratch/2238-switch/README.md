@@ -50,8 +50,8 @@ switch takes another reading (the mirror group on the decks below).
 
 `partial_rotational_symmetry` (keyword, and
 `MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY`): the sector route with all three
-readings offered, the smallest fill taken, a tie to the split, then the
-harmonic reading, then the mirror group (`_rotational_symmetry.select`). The
+readings offered, the smallest fill taken, a tie to the harmonic reading,
+then the split, then the mirror group (`_rotational_symmetry.select`). The
 setting rides on the solver (`_rotational_readings`), never on the module
 switches, and the sector-map cache keys it.
 
@@ -126,8 +126,11 @@ a second solve of the same solver.
 
 - Over the ground the switch pays as the routes did in step 3: 4.3x to 5.8x
   faster warm than dense where the split serves, 2.3x where the mirror group
-  does (the mixed-radius deck). On a whole screen, where the tie goes to the
-  split, it costs 14 % over the harmonic route warm (0.041 against 0.036 s,
-  the split factoring every harmonic where the harmonic route factors one).
+  does (the mixed-radius deck). The "screen / partial" rows were measured
+  when a tie went to the split: there it cost 14 % over the harmonic route
+  warm (0.041 against 0.036 s, the split factoring every harmonic where the
+  harmonic route factors one). A tie now goes to the harmonic reading, so a
+  whole screen under the switch takes the harmonic route (the
+  "rotational_symmetry" rows).
 - Buried, 1 % to 8 % (step 3's finding: the cross family's tables cost the
   same whatever rows are filled).

@@ -1312,7 +1312,8 @@ FEATURES: dict[str, Feature] = {
         # mirrors (`_mirror_symmetry`), and a sub-structure split, the
         # C_N part solved by harmonics and the rest through a Schur complement
         # (`_substructure`) -- and takes the one whose fill is smallest, a
-        # tie to the split (`_rotational_symmetry.select`). The keyword
+        # tie to the harmonic reading, then the split, then the mirror group
+        # (`_rotational_symmetry.select`). The keyword
         # insists as rotational_symmetry's does; the variable tries, and a
         # deck no reading serves is solved densely and says why. Off, the
         # route is rotational_symmetry's alone, bit for bit; the readings are

@@ -1780,7 +1780,8 @@ class BSplineSolver(
         rotations and vertical mirrors (a flat head over a radial field),
         or a sub-structure split (the radial field solved by harmonics and
         the rest, a feed line or a wire off to one side, through a Schur
-        complement); a tie goes to the split. The variable solves a deck no
+        complement); a tie goes to the N rotated sectors, then the split,
+        then the mirror group. The variable solves a deck no
         reading serves densely and says why; True refuses it, and asks for
         the route even with `rotational_symmetry=False`. False is exactly
         `rotational_symmetry`'s route alone. The split serves a deck whose
