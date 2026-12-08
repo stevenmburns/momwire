@@ -334,8 +334,9 @@ std::vector<std::set<int64_t>> touch_lists(const double *sl, const double *sr, i
     return touch;
 }
 
-void point_pairs(const double *obs, int64_t n_obs, const double *sl, const double *sr, int64_t n_src, double gz,
-                 int64_t base, std::vector<int64_t> &I, std::vector<int64_t> &J, std::vector<int64_t> &Q) {
+void point_pairs(const double *obs, int64_t n_obs, const int64_t *obs_seg, const double *sl, const double *sr,
+                 int64_t n_src, double gz, int64_t base, std::vector<int64_t> &I, std::vector<int64_t> &J,
+                 std::vector<int64_t> &Q) {
     I.clear();
     J.clear();
     Q.clear();
@@ -377,17 +378,34 @@ void point_pairs(const double *obs, int64_t n_obs, const double *sl, const doubl
     bool any = false;
     for (size_t j = 0; j < ns && !any; j++) any = !hits[j].empty();
     if (!any) return;
-    // The column one-ring: each listed (o, j, q) raises (o, j') for every
-    // j' touching j, each pair at the largest q that reaches it. Grouped by
-    // observer, each group ordered by source: the list is sorted by I then J.
+    // The one-ring, rows then columns (bs2's `_remainder_qp_pairs`
+    // dilation, read at points): a listed (o, j, q) raises the observers on
+    // every segment touching o's own (`obs_seg`; an observer on no segment,
+    // -1, only itself), then each of those against every segment touching
+    // j, each pair at the largest q that reaches it. Grouped by observer,
+    // each group ordered by source: the list is sorted by I then J.
     const std::vector<std::set<int64_t>> touch = touch_lists(sl, sr, n_src, lengths.data());
+    std::vector<std::vector<int64_t>> on_seg(ns);
+    if (obs_seg != nullptr)
+        for (int64_t o = 0; o < n_obs; o++)
+            if (obs_seg[o] >= 0 && obs_seg[o] < n_src) on_seg[static_cast<size_t>(obs_seg[o])].push_back(o);
     std::vector<std::map<int64_t, int64_t>> row(static_cast<size_t>(n_obs));
+    const auto raise = [&](int64_t o, size_t j, int64_t q) {
+        for (int64_t jj : touch[j]) {
+            int64_t &v = row[static_cast<size_t>(o)][jj];
+            v = std::max(v, q);
+        }
+    };
     for (size_t j = 0; j < ns; j++)
-        for (const auto &h : hits[j])
-            for (int64_t jj : touch[j]) {
-                int64_t &q = row[static_cast<size_t>(h.row)][jj];
-                q = std::max(q, h.q);
+        for (const auto &h : hits[j]) {
+            const int64_t s0 = obs_seg != nullptr ? obs_seg[h.row] : -1;
+            if (s0 < 0 || s0 >= n_src) {
+                raise(h.row, j, h.q);
+                continue;
             }
+            for (int64_t t : touch[static_cast<size_t>(s0)])
+                for (int64_t o : on_seg[static_cast<size_t>(t)]) raise(o, j, h.q);
+        }
     for (int64_t o = 0; o < n_obs; o++)
         for (const auto &kv : row[static_cast<size_t>(o)]) {
             I.push_back(o);

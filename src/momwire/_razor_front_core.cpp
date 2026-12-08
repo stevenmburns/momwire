@@ -1732,8 +1732,14 @@ std::string Front::prepare_compose(int64_t n_qp_sommerfeld) {
     n_qp_rem = n_qp_sommerfeld;
     {
         std::vector<int64_t> I, J, Q;
-        graded::point_pairs(obs_pts.data(), static_cast<int64_t>(2 * n), seg_p0.data(), src_r.data(),
-                            static_cast<int64_t>(ns), ground_z, n_qp_sommerfeld, I, J, Q);
+        // each path point is its wing segment's centroid
+        std::vector<int64_t> obs_seg(2 * n);
+        for (size_t m = 0; m < n; m++) {
+            obs_seg[2 * m] = s_a[m];
+            obs_seg[2 * m + 1] = s_b[m];
+        }
+        graded::point_pairs(obs_pts.data(), static_cast<int64_t>(2 * n), obs_seg.data(), seg_p0.data(),
+                            src_r.data(), static_cast<int64_t>(ns), ground_z, n_qp_sommerfeld, I, J, Q);
         raised_ptr.clear();
         raised_src.clear();
         raised_q.clear();

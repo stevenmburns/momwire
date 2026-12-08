@@ -749,6 +749,13 @@ py::dict front_dict(const mw::razor::Front &f) {
         d["sig_b"] = np1(f.sig_b);
         d["r1_max"] = f.r1_max;
         d["n_qp_rem"] = f.n_qp_rem;
+        if (!f.raised_I_.empty()) {
+            // momwire#2298: the raised pairs and their moments
+            d["raised_I"] = np1(f.raised_I_);
+            d["raised_J"] = np1(f.raised_src);
+            d["raised_Q"] = np1(f.raised_q);
+            d["raised_mom"] = np2(f.raised_mom, static_cast<ptrdiff_t>(f.raised_I_.size()), 2);
+        }
     }
     d["window_rows"] = f.window_rows;
     d["k"] = f.k;

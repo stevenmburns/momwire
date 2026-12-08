@@ -122,19 +122,22 @@ void inner_panels(const Lattice &lat, double gz, const std::vector<V3> &obs, con
 std::vector<std::set<int64_t>> touch_lists(const double *sl, const double *sr, int64_t n, const double *lengths);
 
 // razor2p's point observers (momwire#2298). The pairs (I, J, Q), sorted by I
-// then J: observer point I (obs, (n_obs, 3)) against source segment J
-// (sl -> sr, (n_src, 3)), listed when its keyed order Q = clip(ceil(LIST_C
-// len / R_min), base, cap) is above `base`. The rule and its guard are
-// `remainder_qp_pairs`' with one observer node per row, and each listed
-// pair raises the segments TOUCHING its source with it (bs2's column
-// one-ring, `_remainder_qp_pairs`' dilation: the near-image ridge runs on
-// past the source's end into its neighbours, where the observer's own foot
-// is not broadside and the base order sees a corner it cannot resolve;
-// without it sr32's Zin stayed 1.7e-5 from the converged order). The scan decides
-// every source by its own arithmetic (`decide_all`), which the Python route
-// reaches through the same function, so both routes list the same pairs.
-void point_pairs(const double *obs, int64_t n_obs, const double *sl, const double *sr, int64_t n_src, double gz,
-                 int64_t base, std::vector<int64_t> &I, std::vector<int64_t> &J, std::vector<int64_t> &Q);
+// then J: observer point I (obs, (n_obs, 3), on segment obs_seg[I] or -1)
+// against source segment J (sl -> sr, (n_src, 3)), listed when its keyed
+// order Q = clip(ceil(LIST_C len / R_min), base, cap) is above `base`, then
+// dilated as bs2 dilates its Galerkin pairs (`_remainder_qp_pairs`): rows,
+// to the observers on the segments touching the observer's own, then
+// columns, to the segments touching the source, each pair at the largest Q
+// that reaches it. The near-image ridge runs on past a segment's end where
+// no observer is broadside and the base order sees a corner it cannot
+// resolve: without the dilation sr32's Zin stayed 1.7e-5 from the converged
+// order, with the columns alone a grazing straight wire 1.0e-6, with both
+// 1.4e-7. The scan decides every source by its own arithmetic
+// (`decide_all`), which the Python route reaches through this same
+// function, so both routes list the same pairs.
+void point_pairs(const double *obs, int64_t n_obs, const int64_t *obs_seg, const double *sl, const double *sr,
+                 int64_t n_src, double gz, int64_t base, std::vector<int64_t> &I, std::vector<int64_t> &J,
+                 std::vector<int64_t> &Q);
 
 // The listed pairs' source moments out[n, P] = integral over segment J[n] of
 // t_obs[I[n]] . F(obs[I[n]], r'(u)) . t_src[J[n]] u^P du (u the arc length
