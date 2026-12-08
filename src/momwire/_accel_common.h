@@ -55,6 +55,7 @@ void register_exact_kernel(py::module_ &m);
 void register_exact_kernel_point(py::module_ &m);
 void register_exact_kernel_series(py::module_ &m);
 void register_cmul(py::module_ &m);
+void register_aca(py::module_ &m);
 void register_razor_solve(py::module_ &m);
 void register_nec5_deck(py::module_ &m);
 void register_nec4_printout(py::module_ &m);

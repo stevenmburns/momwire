@@ -200,6 +200,10 @@ def test_g688_5_dense_mesh_engages_low_rank_and_holds_parity(
         return U, V
 
     monkeypatch.setattr(_aca, "aca_partial", spy)
+    # The spy reads the Python loop's factorisations; the C++ route
+    # (momwire#2289) is held to that loop bit for bit in
+    # tests/test_aca_far_cxx_2289.py.
+    monkeypatch.setattr(cf, "_ACA_CXX", False)
     # The fan's far block repeats rho (its rise is on the axis), so since
     # momwire#1595 the cost rule routes it dense and the lane would sit idle
     # again. This row exists to exercise the sampler, so it keeps the ACA

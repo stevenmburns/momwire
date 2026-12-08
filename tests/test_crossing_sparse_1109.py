@@ -205,6 +205,9 @@ def test_p2b_2_the_restriction_costs_no_extra_kernel_work(
     R = bi._crossing_basis_rows(supp_seg, polys, seg_rows)
     if aca_guard is not None:
         monkeypatch.setattr(cf, "_ACA_COST_GUARD", aca_guard)
+    # The tally counts the Python loop's calls; the C++ route (momwire#2289)
+    # asks the same samples, held to the loop in test_aca_far_cxx_2289.py.
+    monkeypatch.setattr(cf, "_ACA_CXX", False)
     tally = {"tables": 0, "aca": 0}
     for mod, name, key in ((cf, "_tables", "tables"), (_aca, "aca_partial", "aca")):
         orig = getattr(mod, name)
