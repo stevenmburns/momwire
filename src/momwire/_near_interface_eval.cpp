@@ -1140,6 +1140,37 @@ CrossingEndsFirst::CrossingEndsFirst(bool taken_before) : after_main_(g_crossing
 
 CrossingEndsFirst::~CrossingEndsFirst() { g_crossing_taken = g_crossing_taken || after_main_; }
 
+ActiveFeatures::ActiveFeatures(const Features &f) : saved_(g_active) { g_active = f; }
+
+ActiveFeatures::~ActiveFeatures() { g_active = saved_; }
+
+struct SheetScope::Held {
+    std::vector<decltype(g_sheets)::key_type> sheets;
+    std::vector<ConeKey> cones;
+};
+
+SheetScope::SheetScope() : held_(new Held) {
+    std::lock_guard<std::mutex> lock(g_sheet_mutex);
+    for (const auto &kv : g_sheets) held_->sheets.push_back(kv.first);
+    for (const auto &kv : g_cones) held_->cones.push_back(kv.first);
+}
+
+SheetScope::~SheetScope() {
+    std::lock_guard<std::mutex> lock(g_sheet_mutex);
+    for (auto it = g_sheets.begin(); it != g_sheets.end();) {
+        if (std::find(held_->sheets.begin(), held_->sheets.end(), it->first) == held_->sheets.end())
+            it = g_sheets.erase(it);
+        else
+            ++it;
+    }
+    for (auto it = g_cones.begin(); it != g_cones.end();) {
+        if (std::find(held_->cones.begin(), held_->cones.end(), it->first) == held_->cones.end())
+            it = g_cones.erase(it);
+        else
+            ++it;
+    }
+}
+
 Memo::Memo() : cache(new ni_core::ColumnCache(16u << 20)) {}
 
 uint64_t TripleIndex::mix(uint64_t a, uint64_t b, uint64_t c) {
