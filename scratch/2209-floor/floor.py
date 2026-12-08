@@ -58,7 +58,7 @@ def a1(rows, rungs, basis):
     for d in rungs:
         for sp in ("A", "B"):
             cross, truth = pb4.pair_decks(d, sp)
-            why = refused_unpatched(lambda: make(cross).compute_port_solution())
+            why = refused_unpatched(lambda c=cross: make(c).compute_port_solution())
             t0 = time.time()
             try:
                 with engines.floor(0.0):
@@ -102,7 +102,9 @@ def a3(rows, rungs):
         )
 
     for d in rungs:
-        why = refused_unpatched(lambda: BSplineSolver(**two(1, d)).compute_y_matrix())
+        why = refused_unpatched(
+            lambda d=d: BSplineSolver(**two(1, d)).compute_y_matrix()
+        )
         nonrec, gaps, sggaps = [], [], []
         zr_all = []
         for m in (1, 2, 4):
@@ -220,7 +222,12 @@ def main():
     elif args.part == "a1sg":
         a1(rows, (2.0, *rungs), "sg")
     elif args.part == "a3":
-        a3(rows, rungs)
+        for d in rungs:
+            try:
+                a3(rows, (d,))
+            except NotImplementedError as e:
+                rows.append(dict(part="a3", d=d, refused=str(e)))
+                print(f"A3 d={d:<7g} REFUSED (patched): {e}", flush=True)
     else:
         oracle(rows, ORACLE)
     args.out.write_text(json.dumps(dict(meta=meta, rows=rows), indent=1))

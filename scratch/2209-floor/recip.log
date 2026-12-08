@@ -1,0 +1,48 @@
+R d=1      m=1  nonrec=1.180e-03 (0.3s)
+R d=1      m=2  nonrec=2.906e-04 (0.2s)
+R d=1      m=4  nonrec=7.320e-05 (0.4s)
+R d=1      m=8  nonrec=1.856e-05 (1.6s)
+R d=1      m=16 nonrec=4.704e-06 (8.1s)
+R d=1      ratios [4.06, 3.97, 3.94, 3.95]
+R d=0.25   m=1  nonrec=1.141e-03 (0.1s)
+R d=0.25   m=2  nonrec=3.060e-04 (0.1s)
+R d=0.25   m=4  nonrec=7.744e-05 (0.4s)
+R d=0.25   m=8  nonrec=1.960e-05 (1.6s)
+R d=0.25   m=16 nonrec=4.949e-06 (8.3s)
+R d=0.25   ratios [3.73, 3.95, 3.95, 3.96]
+R d=0.15   m=1  nonrec=9.242e-04 (0.1s)
+R d=0.15   m=2  nonrec=2.907e-04 (0.1s)
+R d=0.15   m=4  nonrec=7.694e-05 (0.4s)
+R d=0.15   m=8  nonrec=1.950e-05 (1.6s)
+R d=0.15   m=16 nonrec=4.915e-06 (8.2s)
+R d=0.15   ratios [3.18, 3.78, 3.94, 3.97]
+R d=0.1    m=1  nonrec=7.113e-04 (0.1s)
+R d=0.1    m=2  nonrec=2.588e-04 (0.1s)
+R d=0.1    m=4  nonrec=7.620e-05 (0.4s)
+R d=0.1    m=8  nonrec=1.960e-05 (1.7s)
+R d=0.1    m=16 nonrec=4.934e-06 (8.6s)
+R d=0.1    ratios [2.75, 3.4, 3.89, 3.97]
+R d=0.05   m=1  nonrec=4.089e-04 (0.1s)
+R d=0.05   m=2  nonrec=1.708e-04 (0.1s)
+R d=0.05   m=4  nonrec=6.702e-05 (0.4s)
+R d=0.05   m=8  nonrec=2.003e-05 (1.6s)
+R d=0.05   m=16 nonrec=5.120e-06 (8.4s)
+R d=0.05   ratios [2.39, 2.55, 3.35, 3.91]
+R d=0.02   m=1  nonrec=1.971e-04 (0.1s)
+R d=0.02   m=2  nonrec=7.541e-05 (0.1s)
+R d=0.02   m=4  nonrec=3.756e-05 (0.4s)
+R d=0.02   m=8  nonrec=1.685e-05 (1.6s)
+R d=0.02   m=16 nonrec=5.535e-06 (8.2s)
+R d=0.02   ratios [2.61, 2.01, 2.23, 3.04]
+R d=0.01   m=1  nonrec=1.207e-04 (0.1s)
+R d=0.01   m=2  nonrec=3.890e-05 (0.1s)
+R d=0.01   m=4  nonrec=1.949e-05 (0.4s)
+R d=0.01   m=8  nonrec=1.085e-05 (1.6s)
+R d=0.01   m=16 nonrec=4.948e-06 (8.6s)
+R d=0.01   ratios [3.1, 2.0, 1.8, 2.19]
+R d=0.005  m=1  nonrec=7.308e-05 (0.1s)
+R d=0.005  m=2  nonrec=2.069e-05 (0.1s)
+R d=0.005  m=4  nonrec=9.304e-06 (0.4s)
+R d=0.005  m=8  nonrec=5.886e-06 (1.7s)
+R d=0.005  m=16 nonrec=3.421e-06 (8.3s)
+R d=0.005  ratios [3.53, 2.22, 1.58, 1.72]

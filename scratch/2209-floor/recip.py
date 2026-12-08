@@ -1,6 +1,6 @@
 """A3's razor2p reciprocity reading extended to m = 8, 16 (Amendment 1).
 
-    python recip.py --out F.json
+python recip.py --out F.json
 """
 
 from __future__ import annotations
@@ -38,7 +38,10 @@ def main():
             with engines.floor(0.0):
                 Y = np.asarray(razor(two(m, d)).compute_y_matrix())
             nonrec.append(float(abs(Y[0, 1] - Y[1, 0]) / abs(Y[0, 1])))
-            print(f"R d={d:<6g} m={m:<2d} nonrec={nonrec[-1]:.3e} ({time.time() - t0:.1f}s)", flush=True)
+            print(
+                f"R d={d:<6g} m={m:<2d} nonrec={nonrec[-1]:.3e} ({time.time() - t0:.1f}s)",
+                flush=True,
+            )
         ratios = [a / b for a, b in zip(nonrec, nonrec[1:])]
         rows.append(dict(d=d, ms=list(MS), nonrec=nonrec, ratios=ratios))
         print(f"R d={d:<6g} ratios {np.round(ratios, 2).tolist()}", flush=True)
