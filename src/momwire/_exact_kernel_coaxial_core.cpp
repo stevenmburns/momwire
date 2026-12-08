@@ -10,7 +10,10 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <list>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <tuple>
 #include <vector>
@@ -118,6 +121,19 @@ CoaxialCrossRows::CoaxialCrossRows(CoaxialCrossRows &&) noexcept = default;
 int64_t CoaxialCrossRows::n() const { return impl_->core.n(); }
 int64_t CoaxialCrossRows::evaluated() const { return impl_->core.evaluated(); }
 void CoaxialCrossRows::rows(int64_t r0, int64_t r1, cd *out) { impl_->core.rows(r0, r1, out); }
+
+CrossPlanRoutes cross_plan_routes(bool reset) {
+    const coaxial_detail::CrossPlanCounters c = coaxial_detail::cross_plan_counters(reset);
+    CrossPlanRoutes r;
+    r.built = c.built;
+    r.found = c.found;
+    r.declined = c.declined;
+    r.plan_windows = c.plan_windows;
+    r.legacy_windows = c.legacy_windows;
+    return r;
+}
+
+bool set_cross_plan(bool on) { return coaxial_detail::set_cross_plan(on); }
 
 }  // namespace ek
 }  // namespace mw
