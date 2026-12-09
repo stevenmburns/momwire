@@ -244,7 +244,10 @@ def test_an_eager_master_file_still_reads(monkeypatch, cold, tmp_path):
     whole = _sommerfeld.SommerfeldGrid(
         eps, _sommerfeld._K2_REF, rb, lattice_eps=eps, **kw
     )
-    _somm_disk_cache.store(("above", eps, rb, eps), whole)
+    # the layout in the key since momwire#2298
+    _somm_disk_cache.store(
+        ("above", eps, rb, eps), whole, extra=_sommerfeld._layout_key()
+    )
     m = _sommerfeld._norm_master(eps, rb, eps)
     assert m.missing(_sommerfeld._all_nodes(m)) is None
     for a, b in zip(m._regions, whole._regions, strict=True):
