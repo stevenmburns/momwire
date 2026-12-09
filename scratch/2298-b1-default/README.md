@@ -31,3 +31,27 @@ q = 6 is 4.8e-3 to 2.0e-2 away; the two crossing fixtures B1 used to decline
 (graded pairs) are the worst q = 6 cases (8 radials 5.2e-2, WA7ARK EFHW
 8.2e-5); every deck with no crossing, and every crossing deck under 64 above
 segments, prints off's Y bit for bit at the new default.
+
+## Cost
+
+nec5-bs2-standalone (no Python, avx2) built from this branch, before =
+MOMWIRE_X_CROSSING_ABOVE_RULE=0 (the q = 6 route, bit for bit), after = the
+default; MOMWIRE_SOMM_CACHE=0 (cold grid every run), each run started at
+load1 < 1 on a shared box, medians of 3 (`cost.sh`, `cost2.sh`, `one.sh`,
+`med.py`; `runs/cost_rf.log`, `runs/cost_declined.log`).
+
+| deck | T | before s | after s | RSS MB before / after |
+|---|---|---|---|---|
+| rf32 | 1 | 57.50 | 57.91 | 376 / 369 |
+| rf32 | 8 | 12.85 | 10.94 | 430 / 431 |
+| rf64 | 1 | 153.72 | 152.33 | 1046 / 1046 |
+| rf64 | 8 | 37.77 | 32.49 | 1122 / 1123 |
+| WA7ARK EFHW | 1 | 0.66 | 0.65 | 54 / 55 |
+| 8 radials (reuse fixture) | 1 | 1.78 | 2.01 | 70 / 70 |
+| efhw_lo | 1 | 0.81 | 1.33 | 27 / 30 |
+
+The T = 8 rows ran while the other builders raised the load mid-run (load1
+at the end of a run up to 17): read them as "no slower", not as a gain.
+efhw_lo and the 8-radial fixture pay for the whole grid view (their B1
+pairs go on graded panels, so no census); on efhw_lo that buys nothing
+(q = 6 was already 4.6e-9 off), on the 8 radials it buys 5e-2.
