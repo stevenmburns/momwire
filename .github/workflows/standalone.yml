@@ -381,7 +381,7 @@ jobs:
           bash scripts/linux_fat/check_pick.sh $R momwire-nec5-razor2p-linux $D
           bash scripts/linux_fat/check_pick.sh $R momwire-nec5-bs2-linux $D
       - name: contract tests
-        run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ github.workspace }}/build-avx2/momwire-nec5-razor2p-standalone
           OPENBLAS_NUM_THREADS: "1"
@@ -993,7 +993,7 @@ jobs:
           echo "R=$R" >> "$GITHUB_ENV"
           for e in razor2p bs2; do ldd $R/momwire-nec5-$e-linux; done
       - name: contract tests (razor2p)
-        run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ env.R }}/momwire-nec5-razor2p-linux
           OPENBLAS_NUM_THREADS: "1"
@@ -1474,7 +1474,7 @@ jobs:
           $env:PATH = "$PWD\venv\Scripts;$env:PATH"
           $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-razor2p.exe"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
           if ($LASTEXITCODE) { exit 1 }
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-bs2.exe"
           $env:MOMWIRE_STANDALONE_BASIS = "bs2"
@@ -1904,7 +1904,7 @@ jobs:
           $env:MW_EXE_EXPECT_TOOLCHAIN = "ucrt64"
           $fail = 0
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-razor2p.exe"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs -p no:cacheprovider
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs -p no:cacheprovider
           if ($LASTEXITCODE) { $fail = 1 }
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-bs2.exe"
           $env:MOMWIRE_STANDALONE_BASIS = "bs2"
@@ -2111,7 +2111,7 @@ jobs:
         run: |
           D=$PWD/dist/momwire-nec5-macos-arm64
           export PATH=$PWD/venv/bin:$PATH OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-          MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-razor2p-macos venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs
+          MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-razor2p-macos venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
           MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-bs2-macos MOMWIRE_STANDALONE_BASIS=bs2 \
             venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs
       # Every fixture deck and the NX chains, as the launcher answers them,
