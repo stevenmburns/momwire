@@ -312,7 +312,10 @@ def test_a_later_point_of_a_rung_pair_fills_only_what_it_reads(
 
     monkeypatch.setattr(_sommerfeld, "census_pays_view", spy)
     first = _dipole_over_ground()
-    second = dict(first, wavelength=WL7 * 1.005)  # the same rung pair and r1 bucket
+    # the same rung pair and r1 bucket: on the 2 % ladder (momwire#2298) WL7
+    # sits just under the next rung in |Im|, so the second point steps away
+    # from it (up in frequency, |Im| down) rather than across it
+    second = dict(first, wavelength=WL7 * 0.995)
     RazorSolver(**first, nec5_quadrature=True).compute_impedance()
     n_pairs, fresh, every = seen[-1]
     assert fresh == every

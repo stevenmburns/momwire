@@ -229,7 +229,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p7_gn2_7mhz.out",
    "deck_sha256": "fd7f868621107977ef20a3548320470f132baba9ad4de2899bac434b2a085fdf",
-   "printout_sha256": "0f166f36652660201eed45d8d7cb66de38a9902904007ad21c5cb328bc3ed278"
+   "printout_sha256": "30db5b87db4576b8dc839c47bdbdc7d17648cef05e28b75616cb4e01222bc0f8"
   },
   {
    "deck": "eznec_nec42/probes/p8_two_runs.nec",
@@ -245,7 +245,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p9_above_and_buried_gn2.out",
    "deck_sha256": "d1ba8fc89f72baaa6d6425cc1e283cda4635a8adb2ada0af559bbba3931a64a2",
-   "printout_sha256": "317f31dfc287b3bee0b3677485d9835f37402918a154fcf25b10cc4bc31b7d39"
+   "printout_sha256": "956820ec4b71260350d6e436344293797102f0b6b16cd0284209e713e428201c"
   },
   {
    "deck": "eznec_nec42/probes/p10_fat_dipole.nec",
@@ -261,7 +261,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p13_ne1_gn3.out",
    "deck_sha256": "8c0ffea44273c07a834eabad8322f3654607f6750942a1218eb11adaa2eb1cac",
-   "printout_sha256": "e6e5388462556535f34ef3fd93f948b35966646942f2e9e1214ba525b99fbb14"
+   "printout_sha256": "4b7dea6bd6926f12eb5196aaab7f1632daabaf106f292dea8ae1aaae0df44e03"
   },
   {
    "deck": "eznec_nec42/probes/p15_ne1_gn2.nec",
@@ -269,7 +269,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p15_ne1_gn2.out",
    "deck_sha256": "531c4b7530d3228c1c57869046c2dfbf76aedf5ebd9e961399cb9dc87e63273d",
-   "printout_sha256": "01b2d444aa80fd803c7346bcb6bd10e933dea716b8fc8a5e0a8e328651d0e20d"
+   "printout_sha256": "50ad476ddc1bc5b8e52161ae733976f4d70f7b1708a2db71de4ebaf6ae761d26"
   },
   {
    "deck": "eznec_nec42/probes/p16_rp_range_gn3.nec",
@@ -277,7 +277,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p16_rp_range_gn3.out",
    "deck_sha256": "5008d6d02f2472a728afb80824309f2c9c519b77a35b7f992c4600f408cfaa08",
-   "printout_sha256": "ea9011a90427ecdeae1a5f7b77b4ae2cb563f82588b61a801899f8d46a074adc"
+   "printout_sha256": "5bd3a6da46c53eb793eac7b9c229b2be34446e39751b21aa5d87db910ec315f3"
   },
   {
    "deck": "eznec_nec42/probes/p29_rp_range_gn1.nec",
@@ -293,7 +293,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p31_rp_below_horizon_gn3.out",
    "deck_sha256": "eae6a9351d90604282717b29f96b86c11744aaa05f3be9424ebc675bb4168366",
-   "printout_sha256": "a9a3d2c525ea85f466432a53d1f40ca25b00c0834bf6b6efd6a3d7b5c2479cbe"
+   "printout_sha256": "6523825f118104d57be37f17af9b2cb59e65c63afb3eb0073aeebb39b2683a5f"
   },
   {
    "deck": "eznec_nec42/0223_dipole-ex6.nec",
@@ -485,7 +485,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p7_gn2_7mhz.out",
    "deck_sha256": "fd7f868621107977ef20a3548320470f132baba9ad4de2899bac434b2a085fdf",
-   "printout_sha256": "24b257e90e49ec492ebcc4e6581f37a10f4ca8d1c358f2df7cc25bd32ae10815"
+   "printout_sha256": "a1675eb7f01ae01e9aaf401db9d47d12a0577f40d8b70d4bcf26d42c43eb5db3"
   },
   {
    "deck": "eznec_nec42/probes/p8_two_runs.nec",
@@ -501,7 +501,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p9_above_and_buried_gn2.out",
    "deck_sha256": "d1ba8fc89f72baaa6d6425cc1e283cda4635a8adb2ada0af559bbba3931a64a2",
-   "printout_sha256": "d1206a24815737929989df2cef1d4d69037c58f0a4883dac8d5ee4947dd6b0e4"
+   "printout_sha256": "69f29f23766ddfdfc6bb7b13cff80d066bf30818b7ed1422ed091f9cd8a6cc90"
   },
   {
    "deck": "eznec_nec42/probes/p10_fat_dipole.nec",
@@ -517,7 +517,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p13_ne1_gn3.out",
    "deck_sha256": "8c0ffea44273c07a834eabad8322f3654607f6750942a1218eb11adaa2eb1cac",
-   "printout_sha256": "e0f739b8b6952c72c6732c52b5fa5e5edcbd88b6d105b1d1f53f4a3988af4fc3"
+   "printout_sha256": "2382b9bc81b459d7a4d283aca644ae46efb09ffa4e8c1b94a03de95e2105edc2"
   },
   {
    "deck": "eznec_nec42/probes/p15_ne1_gn2.nec",
@@ -525,7 +525,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p15_ne1_gn2.out",
    "deck_sha256": "531c4b7530d3228c1c57869046c2dfbf76aedf5ebd9e961399cb9dc87e63273d",
-   "printout_sha256": "a4082446b7fa675707edfad1148221287d5d1ad8f5789e6cf302d8aa5faac77a"
+   "printout_sha256": "603b6bf4f2da62b38297fa27bebbc27632d81d3d4f64c001ad2f1ccffa951bb5"
   },
   {
    "deck": "eznec_nec42/probes/p16_rp_range_gn3.nec",
@@ -533,7 +533,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p16_rp_range_gn3.out",
    "deck_sha256": "5008d6d02f2472a728afb80824309f2c9c519b77a35b7f992c4600f408cfaa08",
-   "printout_sha256": "d96352014a52845a6b44d6e3592cc55f92ce9c2ade6c0a57be65cef49a517d77"
+   "printout_sha256": "94d806c5c7076a0b5482bce98b8cc610d313bebe202a9319139b580f6f845c49"
   },
   {
    "deck": "eznec_nec42/probes/p29_rp_range_gn1.nec",
@@ -549,7 +549,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p31_rp_below_horizon_gn3.out",
    "deck_sha256": "eae6a9351d90604282717b29f96b86c11744aaa05f3be9424ebc675bb4168366",
-   "printout_sha256": "d50378b5d72dedd6ffb809836b870e65875f1a69b47d730f4ae31da98f74237a"
+   "printout_sha256": "91a6143a716d8988b5f0bfd17fe184f2108f2672a00fb42f22a2472a7b109db3"
   },
   {
    "deck": "eznec/decks/0036_dipole-in-free-space.nec",
@@ -629,7 +629,7 @@
    "basis": "sg",
    "golden": "nec5-sg/eznec__decks__0079_k5rp.out",
    "deck_sha256": "a2ff201e8bd20d64cfd95a28ae98ba6b417eece0fd93f779c8fb970f8c81b2d8",
-   "printout_sha256": "b9d471d1524c4f61bccc4e6aa4e7e7c9d41e46b47e797d6df2d972f563fe41e1"
+   "printout_sha256": "85f03b281d193cb82353b40383a90aebac6312176087f8c8c0515be6c990d1ed"
   },
   {
    "deck": "eznec/decks/0113_back-yard-dipole.nec",
@@ -637,7 +637,7 @@
    "basis": "sg",
    "golden": "nec5-sg/eznec__decks__0113_back-yard-dipole.out",
    "deck_sha256": "fe2fc23abbfc92b0d2f166d6c5939591b23043d2dc50753ad0b01e677df8abb7",
-   "printout_sha256": "9ddf2b4e88a827dea74cb06f9237f6cbe865cb1a89db4d3afa4ec5e6ee98518b"
+   "printout_sha256": "a1575a324dda189d378557b0851bdc783b9ad98100b16247afd83567d07209d2"
   },
   {
    "deck": "eznec/decks/0059_back-yard-inverted-vee.nec",
@@ -645,7 +645,7 @@
    "basis": "sg",
    "golden": "nec5-sg/eznec__decks__0059_back-yard-inverted-vee.out",
    "deck_sha256": "b85aac6a9758f67c489909229e2178c71c9ec0011538cb291346f2cc2f7e843b",
-   "printout_sha256": "4f304b6f593396323e3e2af4f916ece1c630fdcfbf470ea0e23076f3a31bb338"
+   "printout_sha256": "5d85a1ce1caa5ab8377779d80521cbfd0fcbb9fcdd801df2df5353ee4999a214"
   },
   {
    "deck": "eznec_nec42/0229_dipole-10m-gn1.nec",
@@ -717,7 +717,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/eznec__decks__0059_back-yard-inverted-vee.out",
    "deck_sha256": "b85aac6a9758f67c489909229e2178c71c9ec0011538cb291346f2cc2f7e843b",
-   "printout_sha256": "b0175746f34878bee0c88e77d57fb2d268099bff5c80364792cec6509254c904"
+   "printout_sha256": "bee1ac7ef8867ddbeeb8b8b3123a4d74f78ef68158c433d1d57472439f845e5a"
   },
   {
    "deck": "eznec/decks/0059_back-yard-inverted-vee.nec",
@@ -725,7 +725,7 @@
    "basis": "razor2p",
    "golden": "nec5-razor2p/eznec__decks__0059_back-yard-inverted-vee.out",
    "deck_sha256": "b85aac6a9758f67c489909229e2178c71c9ec0011538cb291346f2cc2f7e843b",
-   "printout_sha256": "5ebac6cb974261223a7ef05b3c1ab4f5dbb7138d07871d445f9a684e9ab6fb0f"
+   "printout_sha256": "9d31a0283a1d927c2011186e56bb1010aed3a2a1abc737993a6027a0ca19721c"
   },
   {
    "deck": "eznec/decks/0080_k5rp.nec",
@@ -733,7 +733,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/eznec__decks__0080_k5rp.out",
    "deck_sha256": "60a0cd028acd9d57ec758d5c30dee05761d3ace4ef79185de8860d1cb58bba27",
-   "printout_sha256": "5d0b33dbba30c2a11823f03bb1bea7675855fd64725417a0e92d0af1533f6c82"
+   "printout_sha256": "758184743e0753574d461107a914a51a68cb8b9ed60d62f1fd75e8f4739da71d"
   },
   {
    "deck": "eznec/decks/0080_k5rp.nec",
@@ -741,7 +741,7 @@
    "basis": "razor2p",
    "golden": "nec5-razor2p/eznec__decks__0080_k5rp.out",
    "deck_sha256": "60a0cd028acd9d57ec758d5c30dee05761d3ace4ef79185de8860d1cb58bba27",
-   "printout_sha256": "e042970c3c4df6ed220a310da48ced558394486621aea8450b946642422fab11"
+   "printout_sha256": "bcb649e6bb55117b9bcc64b9bfd490b4cca643a07cc07e9e80c4447e07ee9cf4"
   },
   {
    "deck": "bspline_printout_buried/ab_hub8.nec",
@@ -765,7 +765,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "24c5e18d1cceb5cddb2a235e008330442936d7607c11f3be52b160ae37ffe762",
+   "printout_sha256": "43b0bf6e0507a7bf2f8bf236e21a3a08c2a030885fb089e1d0f0a715982863d5",
    "written": {
     "commit": "025bf927a11ca4bb6dc8c7415c179f57cdb4768c",
     "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"
@@ -777,7 +777,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "5209091b0ec698297f29c4e05477923fb0dfbf933b4176047261d74464fb7d3e",
+   "printout_sha256": "bf885ed5a05cd2a33799ba6296e888cd4dbf86224d64f44119de761d1cd0e9cf",
    "written": {
     "commit": "025bf927a11ca4bb6dc8c7415c179f57cdb4768c",
     "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"

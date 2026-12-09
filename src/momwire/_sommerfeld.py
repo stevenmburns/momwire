@@ -190,18 +190,28 @@ _SOMM_GRID_LAYOUT = 2
 # on ONE shared lattice, rather than the nearest rung alone:
 #
 #   step 1 % , nearest rung (before #902)   worst offset 0.5 %   error 2.0e-3
-#   step 10 %, blend of the bracketing pair  worst = midpoint     error 5.8e-4
-#   step 20 %, blend                         "                    error 2.2e-3
+#   step 20 %, blend of the bracketing pair  worst = midpoint     error 2.2e-3
+#   step 10 %, blend                         "                    error 5.7e-4
+#   step 5 %,  blend                         "                    error 1.5e-4
+#   step 2 %,  blend (since momwire#2298)    "                    error 2.4e-5
 #
 # (max over every lattice node, per surface relative to its own scale, soil
-# eps_r 20 / sigma 0.0303 at 14 MHz, r1 = 1 lambda — the #902 study.) The
-# blend's error is second order in the rung spacing where the snap's is first
-# order, so the 10 % ladder is 3.4x MORE accurate than the 1 % snap was and
-# needs a tenth of the rungs: a 2.5 % band (20 m) sits inside one rung pair
-# three times in four, and a sweep costs the pair's two fills at its first
-# point and nothing after — where the 1 % snap paid one fill per rung
-# crossing, five stalls of ~1.2 s spread through a 50-point sweep (that is
-# #902's symptom, inside EZNEC). Re(eps_t) does not move with frequency and
+# eps_r 20 / sigma 0.0303 at 14 MHz, r1 = 1 lambda — the #902 study; average
+# soil at 7 MHz reads 3.1e-4 at 10 % and 1.35e-5 at 2 %.) The blend's error
+# is second order in the rung spacing where the snap's is first order. #902
+# took 10 %: 3.4x more accurate than the 1 % snap with a tenth of the rungs.
+# momwire#2298 took 2 %, because the 10 % blend's node error reached Zin
+# where the rest of the grid had been converged below it. Zin against the
+# exact fill (step 0), 17 invented decks (radials, low dipoles, elevated
+# radials, inverted L; soils 13/0.005, 5/0.001, sea; 7 and 28 MHz), both
+# bases alike: 10 % reads 1.3e-7 to 6.4e-4 (a 0.01-lambda dipole over sea;
+# 4.5e-5 to 5.3e-5 for low dipoles over average soil), 5 % 1.6e-8 to 7.8e-5, 2 % 2.9e-9
+# to 2.9e-5. A sweep still pays a pair's two fills at its first point and
+# then one fill per rung crossing, and that is what 2 % costs: a 31-point
+# cold sweep over 7.0-7.3 MHz (4.2 %) on average soil fills 6 masters where
+# 10 % filled 2 — 32 surface radials 13.6 -> 28.7 s wall, a 0.01-lambda
+# dipole 0.41 -> 0.60 s (razor2p exe, Haswell, 8 threads, empty store); a
+# warm store pays none of it. Re(eps_t) does not move with frequency and
 # is ~8x more sensitive, so it is keyed exactly. Set the env override to 0
 # to disable the ladder (exact fill per eps_t). Wide multi-octave sweeps
 # still fill per rung pair — Im genuinely changes several-fold there; that is
@@ -216,7 +226,7 @@ _SOMM_GRID_LAYOUT = 2
 # four fills rather than three, once. That cost was preferred to resampling
 # the neighbour's master, which would put a second interpolation under the
 # blend.
-_SOMM_EPS_IM_BUCKET = float(os.environ.get("MOMWIRE_SOMM_EPS_IM_BUCKET") or "0.10")
+_SOMM_EPS_IM_BUCKET = float(os.environ.get("MOMWIRE_SOMM_EPS_IM_BUCKET") or "0.02")
 
 # The r1 bucket is taken with this much SLACK above the geometry's own r1/lambda
 # (momwire#902): a sweep moves r1/lambda upward with frequency, and a geometry

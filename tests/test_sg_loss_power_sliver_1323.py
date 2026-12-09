@@ -149,7 +149,9 @@ def test_decks_without_a_sliver_read_what_they_did(name):
     # the extended kernel above ground on this basis instead of falling back
     # to the reduced one, which moved them by 1.85e-5 and 3.44e-5 relative
     # (the reduced kernel still reads 4.732208e-05 and 4.761358e-05 exactly).
-    want = {"thr_n21": 4.732296e-05, "hs_n204": 4.761522e-05}[name]
+    # Re-pinned at momwire#2298: the above grid's 2 % eps ladder moved them by
+    # 5.5e-6 and 5.5e-6 relative (4.732296e-05 and 4.761522e-05 before it).
+    want = {"thr_n21": 4.732270e-05, "hs_n204": 4.761496e-05}[name]
     assert _budget(name, "sg").wire_loss == pytest.approx(want, rel=2e-6)
 
 

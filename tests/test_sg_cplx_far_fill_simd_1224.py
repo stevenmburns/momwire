@@ -51,7 +51,7 @@ from test_crossing_serve_524 import hub_deck
 from test_sg_mixed_class_fill_1224 import _kernel_columns
 
 import momwire._accel as _accel
-from momwire import _sommerfeld_below
+from momwire import _sommerfeld, _sommerfeld_below
 from momwire import sinusoidal_galerkin as sg
 
 
@@ -271,6 +271,14 @@ def test_g_and_z_match_the_scalar_spelling(name, monkeypatch):
         "_SOMM_BELOW_SPACING_FILL",
         _sommerfeld_below._SOMM_BELOW_SPACING_POINT,
     )
+    # Likewise the above grid's eps ladder: the reference was written on the
+    # 10 % rungs, before momwire#2298 made them 2 %, and the rung pair a deck
+    # blends is the grid's input, not this fill's arithmetic. A blended view
+    # is cached under the EXACT eps_t, so an earlier solve of the same deck
+    # in this process would serve its 2 % blend: the caches start empty.
+    monkeypatch.setattr(_sommerfeld, "_SOMM_EPS_IM_BUCKET", 0.10)
+    monkeypatch.setattr(_sommerfeld, "_GRID_CACHE", {})
+    monkeypatch.setattr(_sommerfeld, "_NORM_CACHE", {})
     ref = np.load(_REF)
     G, Z, calls = _capture(DECKS[name])
     assert calls > 0, "the complex far fill never ran"

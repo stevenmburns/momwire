@@ -387,11 +387,11 @@ def test_somm_eps_bucket_ladder():
     geometric ladder (worst offset half a step); Re is exact; nonstandard
     values pass through. Since momwire#902 the grid cache serves a query
     BETWEEN rungs as the blend of the bracketing pair (`_somm_eps_rungs`),
-    so the ladder is 10 % rather than 1 % — see `test_somm_eps_rungs_pair`."""
+    so the ladder is 2 % (10 % before momwire#2298) rather than 1 % — see `test_somm_eps_rungs_pair`."""
     from momwire import _sommerfeld as sm
 
     step = 1.0 + sm._SOMM_EPS_IM_BUCKET
-    assert sm._SOMM_EPS_IM_BUCKET == pytest.approx(0.10)  # the shipped default
+    assert sm._SOMM_EPS_IM_BUCKET == pytest.approx(0.02)  # the shipped default (#2298)
     e = 10.0 - 1.26j
     b = sm._somm_eps_bucket(e)
     assert b.real == e.real

@@ -47,19 +47,28 @@ needs_acc = pytest.mark.skipif(
 # the issue's c = 4 reference is of that kind.
 #
 # #631's grazing wire, h/lambda = 1.09e-4, 16 segments, soil (13, 0.005) (one
-# straight wire: no junction, the two guards agree):
-#   c = 4  : 67.98234826663277 - 249.14358775566026j
-#   c = 8  : 67.98234144432308 - 249.14358797174907j
+# straight wire: no junction, the two guards agree), re-derived on the above
+# grid's 2 % eps ladder (momwire#2298; the 10 % ladder's c = 16 value,
+# 67.98236850760632 - 249.1435846940572j, sits 3.3e-5 away, the rung blend's
+# own error on this soil; the same recipe on the 10 % ladder reproduces it
+# to 4e-14):
+#   c = 4  : 67.97386935403175 - 249.1425212507035j
+#   c = 8  : 67.97386256002396 - 249.1425214666745j
 #   c = 16 : REF_GRAZE                  (c = 4..16 spread 1.1e-7 of |Z|)
-REF_GRAZE = complex(67.98236850760632, -249.1435846940572)
+REF_GRAZE = complex(67.97388951995458, -249.14251820284073)
+# The screens' references are re-derived on the 2 % eps ladder too (momwire
+# #2298); the same recipe on the 10 % ladder reproduces the old REF_12,
+# 60.11669137863695 + 15.395928071490694j, to 4e-13. The ladder moved REF_12
+# by 6.3e-6 and REF_48 by 1.1e-6 (old: 37.87216549326275 + 5.691954288750884j).
 # The 12-radial surface screen (N6LF's vertical at h = 2a, momwire#1131):
-#   c = 4  : 60.11668596818814 + 15.395931463777389j
+#   c = 4  : 60.11696256296524 + 15.395657183344497j
 #   c = 8  : REF_12                     (c = 4..8 spread 1.0e-7 of |Z|)
-REF_12 = complex(60.11669137863695, 15.395928071490694)
+REF_12 = complex(60.11696764068939, 15.395653571673623)
 # The 48-radial surface screen, the deck #1201 was filed on:
-#   c = 4  : REF_48                     (1197 s; strict-guard c = 4, the issue's
-#            37.87219022578941 + 5.691938854687347j, is 5.9e-7 away)
-REF_48 = complex(37.87216549326275, 5.691954288750884)
+#   c = 4  : REF_48                     (1094 s; on the 10 % ladder the
+#            strict-guard c = 4, the issue's 37.87219022578941 +
+#            5.691938854687347j, was 5.9e-7 from its tolerant twin)
+REF_48 = complex(37.87220659092616, 5.691964927775975)
 # The keyed rule as shipped in 0.63.0 (c = 1, cap 192) is 1.5e-3 from
 # REF_GRAZE, 3.3e-2 from REF_12 and 1.1e-2 from REF_48; the graded rule lands
 # within 1e-6 of all three.

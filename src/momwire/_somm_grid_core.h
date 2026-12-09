@@ -8,7 +8,7 @@
 // arrays its fused complex product (`_cmul`'s formula) and its divide.
 //
 // The module constants are the shipped defaults (`_SOMM_R1_CAP_LAMBDA` 15,
-// `_SOMM_R1_NEAR_LAMBDA` 4, `_SOMM_EPS_IM_BUCKET` 0.10,
+// `_SOMM_R1_NEAR_LAMBDA` 4, `_SOMM_EPS_IM_BUCKET` 0.02,
 // `_SOMM_R1_SWEEP_SLACK` 0.05); a caller that sees any of their
 // `MOMWIRE_SOMM_*` environment overrides set must not use this.
 #pragma once

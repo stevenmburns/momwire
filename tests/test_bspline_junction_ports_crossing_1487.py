@@ -147,10 +147,15 @@ def test_the_g8hul_stake_end_drive_matches_the_gap_feed_model():
 
 # The decks the defect never reached, pinned at their pre-fix values
 # (momwire main 84fee248, Haswell): no crossing wire, so no crossing fill.
+# Re-pinned by the above grid's 2 % eps ladder (momwire#2298), which moved
+# them by 5.0e-6 (raised and raised_buried, 9.80 m) and 9.5e-7 (raised,
+# 0.25 m) relative from 82.15360800285062-19.691367550729918j,
+# 82.15363784563948-19.68768234416326j and
+# 1891.0719281232205-7749.056828418276j.
 _UNCHANGED = {
-    ("raised", 9.80): 82.15360800285062 - 19.691367550729918j,
-    ("raised_buried", 9.80): 82.15363784563948 - 19.68768234416326j,
-    ("raised", 0.25): 1891.0719281232205 - 7749.056828418276j,
+    ("raised", 9.80): 82.15326712929895 - 19.691616675431938j,
+    ("raised_buried", 9.80): 82.15329686431787 - 19.687931246255737j,
+    ("raised", 0.25): 1891.0717104418572 - 7749.049249769515j,
 }
 
 
