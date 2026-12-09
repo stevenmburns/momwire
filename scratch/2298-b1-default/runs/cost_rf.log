@@ -1,0 +1,25 @@
+c-rf32-before-t1-p1 th=1 wall=57.50 rss_mb=375 user=57.36 sys=0.13 load=1.17 Z=-9.5385E-03 5.1975E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-after-t1-p1 th=1 wall=59.25 rss_mb=369 user=59.10 sys=0.14 load=2.80 Z=-9.6159E-03 5.1534E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-before-t8-p1 th=8 wall=13.57 rss_mb=430 user=93.31 sys=0.24 load=3.78 Z=-9.5385E-03 5.1975E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-after-t8-p1 th=8 wall=10.93 rss_mb=430 user=74.87 sys=0.19 load=1.94 Z=-9.6159E-03 5.1534E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-before-t1-p1 th=1 wall=153.72 rss_mb=1046 user=153.32 sys=0.37 load=2.21 Z=-1.0234E-02 4.8036E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-after-t1-p1 th=1 wall=155.54 rss_mb=1046 user=155.13 sys=0.39 load=2.94 Z=-1.0268E-02 4.7858E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-before-t8-p1 th=8 wall=98.81 rss_mb=1122 user=558.86 sys=0.60 load=17.18 Z=-1.0234E-02 4.8036E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-after-t8-p1 th=8 wall=35.12 rss_mb=1121 user=229.08 sys=0.60 load=3.64 Z=-1.0268E-02 4.7858E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-before-t1-p2 th=1 wall=57.50 rss_mb=376 user=57.35 sys=0.13 load=1.55 Z=-9.5385E-03 5.1975E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-after-t1-p2 th=1 wall=57.47 rss_mb=369 user=57.34 sys=0.12 load=1.54 Z=-9.6159E-03 5.1534E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-before-t8-p2 th=8 wall=12.85 rss_mb=430 user=88.69 sys=0.26 load=2.58 Z=-9.5385E-03 5.1975E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-after-t8-p2 th=8 wall=12.62 rss_mb=431 user=87.42 sys=0.23 load=2.65 Z=-9.6159E-03 5.1534E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-before-t1-p2 th=1 wall=176.96 rss_mb=1046 user=176.49 sys=0.39 load=11.03 Z=-1.0234E-02 4.8036E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-after-t1-p2 th=1 wall=152.33 rss_mb=1046 user=151.92 sys=0.37 load=1.32 Z=-1.0268E-02 4.7858E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-before-t8-p2 th=8 wall=33.16 rss_mb=1111 user=221.07 sys=0.60 load=3.62 Z=-1.0234E-02 4.8036E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-after-t8-p2 th=8 wall=32.49 rss_mb=1123 user=214.62 sys=0.58 load=4.52 Z=-1.0268E-02 4.7858E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-before-t1-p3 th=1 wall=57.97 rss_mb=376 user=57.81 sys=0.14 load=1.53 Z=-9.5385E-03 5.1975E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-after-t1-p3 th=1 wall=57.91 rss_mb=369 user=57.77 sys=0.12 load=2.01 Z=-9.6159E-03 5.1534E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-before-t8-p3 th=8 wall=11.74 rss_mb=428 user=79.81 sys=0.25 load=2.56 Z=-9.5385E-03 5.1975E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf32-after-t8-p3 th=8 wall=10.94 rss_mb=430 user=74.85 sys=0.20 load=1.55 Z=-9.6159E-03 5.1534E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-before-t1-p3 th=1 wall=153.53 rss_mb=1045 user=153.07 sys=0.41 load=1.19 Z=-1.0234E-02 4.8036E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-after-t1-p3 th=1 wall=149.99 rss_mb=1046 user=149.61 sys=0.32 load=1.09 Z=-1.0268E-02 4.7858E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-before-t8-p3 th=8 wall=37.77 rss_mb=1120 user=252.56 sys=0.59 load=5.65 Z=-1.0234E-02 4.8036E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+c-rf64-after-t8-p3 th=8 wall=31.90 rss_mb=1120 user=208.10 sys=0.59 load=3.29 Z=-1.0268E-02 4.7858E+01 | FILL= 0.000 SEC., FACTOR= 0.000 SEC.
+ALLDONE
