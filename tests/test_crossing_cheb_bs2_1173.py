@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from momwire import _features
+from momwire import _aca, _features, bspline
 from momwire._accel import acc
 
 pytestmark = [
@@ -60,11 +60,26 @@ _needs_exe = pytest.mark.skipif(
     reason="MOMWIRE_RAZOR2P_STANDALONE_EXE does not name a bs2 executable",
 )
 
+# The Python table route calls numpy's own bundled OpenBLAS where numpy does
+# (`bspline._CROSSING_CHEB_BLAS`); a numpy without one (macOS, a source build)
+# serves the shipped way ("no-blas", pinned below), so every test that needs
+# the Python route to TAKE the table skips there, by this one reason.
+_needs_table = pytest.mark.skipif(
+    _aca.numpy_cblas(bspline._CROSSING_CHEB_BLAS) is None,
+    reason="numpy bundles no OpenBLAS: the Python table route serves the shipped way",
+)
+
 ENV = "MOMWIRE_X_CROSSING_CHEB"
 FEATURE = _features.FEATURES["crossing_cheb"]
 # hub8_one: every wire one radius (the one-radius serve); rod2r: a crossing
 # node whose two sides differ (12.7 mm above, 8 mm below); the rest carry a
 # thicker vertical, which takes the two-radius serve with equal sides.
+# rod2r's table is the least accurate measured (2026-12-09, 2 points a box
+# against the column twin, `crossing_cheb_set_check`): worst 2.58e-8,
+# key-scaled, over razor2p's test_crossing_cheb_1173 BOX_BOUND of 2e-8, and
+# razor2p's table on this deck reads the same 2.58e-8 (the table's, not
+# bs2's); Zin still moves 1.46e-9, under the 1e-8 drift. hub8_deep 1.77e-8,
+# hub8 1.03e-8. No box bound is asserted here.
 TAKES = ("hub8", "hub8_one", "rod2r", "hub8_high_sigma", "hub8_deep")
 # The conducting soil's table is the large one (~4,800 boxes against ~250);
 # the push lane keeps one deck per serve (one radius, two equal, two unequal).
@@ -153,6 +168,7 @@ def test_the_registry_names_bs2():
 # --- the Python route -------------------------------------------------------------
 
 
+@_needs_table
 @pytest.mark.parametrize("name", TAKES_LANED)
 def test_python_takes_the_table_within_the_drift(name, tmp_path):
     deck = DECKS / f"{name}.nec"
@@ -172,6 +188,7 @@ def test_python_takes_the_table_within_the_drift(name, tmp_path):
 
 
 # The sea-water ground's table would hold more boxes than a table may.
+@_needs_table
 @pytest.mark.slow
 def test_python_declines_as_off(tmp_path):
     deck = DECKS / f"{DECLINES}.nec"
@@ -183,6 +200,7 @@ def test_python_declines_as_off(tmp_path):
     assert _same_but_line_2(on, off)
 
 
+@_needs_table
 def test_a_forced_decline_is_the_shipped_serve(tmp_path):
     """A table held to 8 boxes declines midway through its fresh rows (hub8's
     needs ~260): the boxes and counts it built are dropped before any fold, so
@@ -196,6 +214,41 @@ def test_a_forced_decline_is_the_shipped_serve(tmp_path):
     assert _same_but_line_2(on, off)
 
 
+def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
+    """Where numpy bundles no OpenBLAS (`_aca.numpy_cblas` None), the flag on
+    takes the shipped serve: the route says "no-blas", no table is built,
+    and Y is the flag-off Y bit for bit. Runs everywhere: the lookup is
+    forced to None here, in-process."""
+    sys.path.insert(0, str(SPLIT))
+    import printout_compare as pc
+
+    for k in list(os.environ):
+        if k.startswith(_features.ENV_PREFIX):
+            monkeypatch.delenv(k)
+    monkeypatch.setattr(_aca, "numpy_cblas", lambda names: None)
+    text = (DECKS / "hub8.nec").read_text(encoding="latin-1")
+    runs_off, runs_on = [], []
+    off = pc.python_printout(text, basis="bs2", runs=runs_off)
+    monkeypatch.setenv(ENV, "1")
+    routes = dict(bspline._CROSSING_CHEB_ROUTE)
+    counts = acc.crossing_cheb_counts()
+    on = pc.python_printout(text, basis="bs2", runs=runs_on)
+    moved = {
+        k: v - routes.get(k, 0)
+        for k, v in bspline._CROSSING_CHEB_ROUTE.items()
+        if v != routes.get(k, 0)
+    }
+    assert moved == {"no-blas": 1}, moved
+    after = acc.crossing_cheb_counts()
+    assert (after["fills"], after["declined"]) == (counts["fills"], counts["declined"])
+    y = [np.asarray(r["y"]).ravel()[0] for r in runs_off]
+    y_on = [np.asarray(r["y"]).ravel()[0] for r in runs_on]
+    assert np.array(y_on).tobytes() == np.array(y).tobytes()
+    assert on.split(b"\n")[1].rstrip().endswith(b"+crossing_cheb")
+    assert _same_but_line_2(on, off)
+
+
+@_needs_table
 def test_the_serve_does_not_depend_on_threads(monkeypatch):
     """The table route's whole serve through the binding at one and at four
     threads, to the bit: boxes are built in ascending order and every memo's
@@ -301,6 +354,7 @@ def test_exe_takes_the_table_within_the_drift(name, tmp_path):
 
 
 @_needs_exe
+@_needs_table
 @pytest.mark.parametrize("name", ("hub8", "hub8_one", "rod2r"))
 def test_exe_is_the_launcher_byte_for_byte(name, tmp_path):
     env = _clean_env(**{ENV: "1", "MW_EXE_TIMES": "1"})
