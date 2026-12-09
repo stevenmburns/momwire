@@ -758,6 +758,30 @@
    "golden": "nec5-razor2p/bspline_printout_buried__ab_hub8.out",
    "deck_sha256": "dbce33efe9211711860aa1ef03ebedd10de0030832328853c9b235885b707a84",
    "printout_sha256": "45522de6728720bf3d5cf870849f67f51c6f1638b7dbd8a41cda5bc48fcb7f6a"
+  },
+  {
+   "deck": "stable_path_b1_2298/rf8_crossing.nec",
+   "dialect": "nec5",
+   "basis": "bs2",
+   "golden": "nec5-bs2/stable_path_b1_2298__rf8_crossing.out",
+   "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
+   "printout_sha256": "24c5e18d1cceb5cddb2a235e008330442936d7607c11f3be52b160ae37ffe762",
+   "written": {
+    "commit": "025bf927a11ca4bb6dc8c7415c179f57cdb4768c",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"
+   }
+  },
+  {
+   "deck": "stable_path_b1_2298/rf8_crossing.nec",
+   "dialect": "nec4",
+   "basis": "bs2",
+   "golden": "nec4-bs2/stable_path_b1_2298__rf8_crossing.out",
+   "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
+   "printout_sha256": "5209091b0ec698297f29c4e05477923fb0dfbf933b4176047261d74464fb7d3e",
+   "written": {
+    "commit": "025bf927a11ca4bb6dc8c7415c179f57cdb4768c",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"
+   }
   }
  ]
 }
