@@ -438,7 +438,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: bs2 contract tests
-        run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ github.workspace }}/build-avx2/momwire-nec5-bs2-standalone
           MOMWIRE_STANDALONE_BASIS: bs2
@@ -999,7 +999,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: contract tests (bs2)
-        run: pytest -q -n 0 tests/test_standalone_nopython.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ env.R }}/momwire-nec5-bs2-linux
           MOMWIRE_STANDALONE_BASIS: bs2
@@ -1478,7 +1478,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-bs2.exe"
           $env:MOMWIRE_STANDALONE_BASIS = "bs2"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
           if ($LASTEXITCODE) { exit 1 }
       # Every fixture deck and the NX chains, as the launcher answers them,
       # within PRINTOUT_RTOL_WIN32; a deck a build does not serve refused by
@@ -1908,7 +1908,7 @@ jobs:
           if ($LASTEXITCODE) { $fail = 1 }
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-bs2.exe"
           $env:MOMWIRE_STANDALONE_BASIS = "bs2"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs -p no:cacheprovider
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs -p no:cacheprovider
           if ($LASTEXITCODE) { $fail = 1 }
           exit $fail
       # The shipped files themselves, each path forced in turn, within
@@ -2113,7 +2113,7 @@ jobs:
           export PATH=$PWD/venv/bin:$PATH OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
           MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-razor2p-macos venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
           MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-bs2-macos MOMWIRE_STANDALONE_BASIS=bs2 \
-            venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py -rs
+            venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
       # Every fixture deck and the NX chains, as the launcher answers them,
       # within PRINTOUT_RTOL_MACOS; a deck a build does not serve refused by
       # name.
