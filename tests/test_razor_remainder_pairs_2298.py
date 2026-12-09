@@ -177,3 +177,85 @@ def test_bs2_reads_the_shared_rule():
     assert _bs._REMAINDER_GRADED_MIN_Q == _remainder_graded.MIN_Q == 16
     assert _bs._REMAINDER_GRADED_EDGE_TOL == _remainder_graded.EDGE_TOL
     assert _bs._REMAINDER_QP_CAP == _remainder_graded.QP_CAP
+
+
+# ----------------------------------------------------------------------
+# The raised pairs through the routes that read the above remainder's
+# moments other than the plain window: the fill-pair reuse (its class
+# values are base-order moments, and the listed rows are written over them,
+# Python's `raise_rows` and the C++ window alike) and the observer-row
+# restriction (`_compute_Z_operator(rows=)`, whose windows are the dense
+# windows cut to their rows).
+# ----------------------------------------------------------------------
+
+
+def _two_grazing_dipoles(**kw):
+    return RazorSolver(
+        wires=[np.array([[x, -5.0, 0.05], [x, 5.0, 0.05]]) for x in (0.0, 3.0)],
+        nsegs=31,
+        wire_radius=0.001,
+        wavelength=20.0,
+        nec5_quadrature=True,
+        ground_z=0.0,
+        ground_eps=(13.0, 0.005),
+        ground_model="sommerfeld",
+        feeds=[(0, 5.0, 1.0 + 0j)],
+        **kw,
+    )
+
+
+@pytest.fixture
+def reuse_on_small_decks():
+    acc = _sommerfeld._acc
+    if acc is None or not getattr(acc, "razor_pair_reuse_1971", False):
+        pytest.skip("needs the razor pair-reuse kernels")
+    acc.razor_reuse_cache_clear()
+    acc.razor_reuse_set_small_deck_segs(0, 0)
+    razor._PAIR_REUSE_ROUTE.clear()
+    yield acc
+    acc.razor_reuse_set_small_deck_segs(-1, -1)
+    acc.razor_reuse_cache_clear()
+
+
+@pytest.mark.parametrize("mode", [True, "verify"])
+def test_the_pair_reuse_takes_the_raised_pairs(
+    monkeypatch, reuse_on_small_decks, listed, mode
+):
+    monkeypatch.setattr(razor, "_RAZOR_CXX", False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        y_off = _two_grazing_dipoles(pair_reuse=False).compute_port_solution().y
+        razor._PAIR_REUSE_ROUTE.clear()
+        y_on = _two_grazing_dipoles(pair_reuse=mode).compute_port_solution().y
+    # the reuse ran, remainder classes included, on a deck that lists pairs
+    assert razor._PAIR_REUSE_ROUTE == {"reuse": 1}
+    assert listed[-1][0] > 0
+    # measured 5.6e-15: the classes are the base order's, the listed rows
+    # are written over them as in the window without reuse
+    assert np.max(np.abs(y_on - y_off) / np.abs(y_off)) < 1e-12
+    # and the C++ route under the same reuse is the Python route, bit for bit
+    if getattr(reuse_on_small_decks, "razor_front_proto", False):
+        ctx = razor._cxx_context()
+        before = dict(ctx.counters)
+        monkeypatch.setattr(razor, "_RAZOR_CXX", True)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            y_cxx = _two_grazing_dipoles(pair_reuse=mode).compute_port_solution().y
+        after = razor._cxx_context().counters
+        assert after["reuse_q_windows"] > before.get("reuse_q_windows", 0)
+        assert np.array_equal(y_cxx, y_on)
+
+
+def test_the_restricted_rows_are_the_dense_rows_with_raised_pairs(listed):
+    s = _two_grazing_dipoles()
+    geom = s._build_geometry()
+    off = geom["seg_offsets"]
+    rows = np.arange(off[1], off[2])  # the second dipole's whole wire
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        Z = s._compute_Z_operator(geom)
+        Z_c, R = s._compute_Z_operator(geom, rows=rows, compact=True)
+    assert listed and all(n > 0 for n, _ in listed)
+    assert R.size and np.array_equal(
+        Z_c.view(np.uint64), np.ascontiguousarray(Z[R]).view(np.uint64)
+    )
