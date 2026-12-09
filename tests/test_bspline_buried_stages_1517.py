@@ -42,9 +42,10 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _blas():
-    """numpy's bundled ILP64 OpenBLAS's (dgemm, dgemv, ddot), as the C++
-    fill calls them for the image weights."""
+def _openblas():
+    """numpy's bundled ILP64 OpenBLAS, and a lookup of its symbols that
+    skips when one is absent (a non-wheel install, or a wheel that bundles
+    no OpenBLAS beside numpy, as the macOS wheels do)."""
     import numpy
 
     found = sorted(
@@ -62,6 +63,13 @@ def _blas():
                 return ctypes.cast(getattr(lib, n), ctypes.c_void_p).value
         pytest.skip(f"no {names[0]} in numpy's OpenBLAS")
 
+    return sym
+
+
+def _blas():
+    """numpy's bundled ILP64 OpenBLAS's (dgemm, dgemv, ddot), as the C++
+    fill calls them for the image weights."""
+    sym = _openblas()
     return [
         sym("scipy_cblas_dgemm64_", "cblas_dgemm64_"),
         sym("scipy_cblas_dgemv64_", "cblas_dgemv64_"),
@@ -74,22 +82,7 @@ def _blas_complex():
     zdotc_sub): B1's pair correction (`crossing_above_rule`, on by default
     since momwire#2298) multiplies complex matrices, and the hook's table
     leaves an absent kernel null."""
-    import numpy
-
-    lib = ctypes.CDLL(
-        sorted(
-            glob.glob(
-                str(Path(numpy.__file__).parent.parent / "numpy.libs" / "*openblas64*")
-            )
-        )[0]
-    )
-
-    def sym(*names):
-        for n in names:
-            if hasattr(lib, n):
-                return ctypes.cast(getattr(lib, n), ctypes.c_void_p).value
-        pytest.skip(f"no {names[0]} in numpy's OpenBLAS")
-
+    sym = _openblas()
     return _blas() + [
         sym("scipy_cblas_zgemm64_", "cblas_zgemm64_"),
         sym("scipy_cblas_zgemv64_", "cblas_zgemv64_"),
