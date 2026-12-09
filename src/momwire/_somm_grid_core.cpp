@@ -67,7 +67,7 @@ constexpr double GRAZE_DR_FLOOR_LAMBDA = 0.01 / 16.0;
 // (`master_path`, `serialize`), so a master filled on another lattice is
 // another file and never read as this one. 1 was the layout before #2298.
 constexpr uint64_t GRID_LAYOUT = 2;
-constexpr double EPS_IM_BUCKET = 0.10;
+constexpr double EPS_IM_BUCKET = 0.02;  // `_SOMM_EPS_IM_BUCKET` (momwire#2298)
 constexpr double R1_SWEEP_SLACK = 0.05;
 constexpr double DEG_TO_RAD = PI / 180.0;  // np.radians
 constexpr double RAD_TO_DEG = 180.0 / PI;  // np.degrees

@@ -125,13 +125,17 @@ DECKS = {
 # cross block keeps 6) moved them by 1.2e-5, 4.6e-6 and 1.6e-5 relative:
 # hub 148.632121115−30.461875786j, crossing 169.775598952−82.280012977j,
 # screen12 105.068535264−54.251499350j before it.
+# The above grid's 2 % eps ladder (momwire#2298, from 10 %: the rung blend's
+# own error) moved them by 2.2e-5, 1.1e-5 and 2.6e-5 relative: hub
+# 148.631808530−30.460150040j, crossing 169.775292960−82.279288172j,
+# screen12 105.067748256−54.249817230j before it.
 Z_PINNED = {
-    "hub": 148.631808530 - 30.460150040j,
-    "crossing": 169.775292960 - 82.279288172j,
+    "hub": 148.634974177 - 30.461000552j,
+    "crossing": 169.777275591 - 82.279892411j,
     # Measured on the NUMPY path at f537080 and asserted equal on both here;
     # this deck is new with these tests, so the pin is a same-commit record of
     # the reference's answer rather than a value inherited from before it.
-    "screen12": 105.067748256 - 54.249817230j,
+    "screen12": 105.070811317 - 54.250454095j,
 }
 
 

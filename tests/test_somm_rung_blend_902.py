@@ -142,10 +142,13 @@ def test_g902_3_a_pair_shares_the_demanding_rungs_lattice():
 @pytest.mark.slow
 def test_g902_4_a_band_sweep_is_one_pair_and_a_second_sweep_is_free():
     """The fill economy the issue asked for: 50 points across 2.5 % (the
-    20 m band) on the Bydipole1 soil fill at most one pair — two masters,
-    or four if the band straddles a rung — all at the FIRST point, and a
-    second sweep of the same band fills nothing. Before #902 this sweep
-    filled five times, spread through the sweep."""
+    20 m band) on the Bydipole1 soil fill the first point's pair (two
+    masters) at the first point, two more masters per rung the band
+    crosses, and a second sweep of the same band fills nothing. Before #902
+    this sweep filled five times. On #902's 10 % ladder it was one pair (or
+    two if the band straddled a rung); on the 2 % ladder (momwire#2298) the
+    2.5 % band crosses one or two rungs, so it fills four or six masters,
+    measured six here."""
     fills = []
     orig = sm.SommerfeldGrid.__init__
 
@@ -176,7 +179,14 @@ def test_g902_4_a_band_sweep_is_one_pair_and_a_second_sweep_is_free():
     finally:
         sm.SommerfeldGrid.__init__ = orig
     assert first_point_fills == 2, fills
-    assert n_sweep in (2, 4), fills
+    # one pair per rung interval the band touches, two masters each
+    step = 1.0 + sm._SOMM_EPS_IM_BUCKET
+    ims = [-_eps(20.0, 0.0303, f).imag for f in (freqs[0], freqs[-1])]
+    n_pairs = 1 + abs(
+        int(np.floor(np.log(ims[0]) / np.log(step)))
+        - int(np.floor(np.log(ims[1]) / np.log(step)))
+    )
+    assert n_sweep == 2 * n_pairs <= 6, fills
     assert len(fills) == n_sweep, "the second sweep filled"
     # every master of a pair carries the pair's lattice rung
     assert all(le is not None for _, le in fills)
@@ -268,8 +278,9 @@ def test_g902_7_view_matches_direct_at_the_true_eps_across_the_band():
 def test_g902_8_the_study_numbers_on_the_bydipole1_soil():
     """The #902 study's own row, as a gate: soil εr 20 / σ 0.0303 at
     14.175 MHz, r1 = 1 λ, the pair's blend at the midpoint against an exact
-    fill on the pair's lattice — measured 5.8e-4 against the 1 % snap's
-    2.0e-3 and the same-offset snap's 1.9e-2. Held at 1e-3 and at a quarter
+    fill on the pair's lattice — measured 5.8e-4 on #902's 10 % ladder
+    against the 1 % snap's 2.0e-3 and the same-offset snap's 1.9e-2, and
+    2.4e-5 on the 2 % ladder (momwire#2298). Held at 1e-3 and at a quarter
     of the snap."""
     f = 14.175e6
     k2 = 2.0 * np.pi * f / C0
@@ -289,9 +300,10 @@ def test_g902_8_the_study_numbers_on_the_bydipole1_soil():
     )
     assert e_blend < 1e-3, e_blend
     assert e_blend < 0.25 * e_snap, (e_blend, e_snap)
-    # and on this soil the rungs' OWN lattices differ, which is why a pair
-    # is filled on one lattice rather than blended across two
-    own = sm.SommerfeldGrid(lo, k2, 1.0 * lam, omega=om)
+    # and on this soil rungs 10 % apart have different OWN lattices, which is
+    # why a pair is filled on one lattice rather than blended across two (two
+    # 2 % neighbours happen to share one here, so the far rung shows it)
+    own = sm.SommerfeldGrid(complex(20.0, lo.imag / 1.1), k2, 1.0 * lam, omega=om)
     assert [r["n_r"] for r in own._regions] != [r["n_r"] for r in g_hi._regions]
     with pytest.raises(ValueError, match="not one lattice"):
         own.blend(g_hi, t, mid)
