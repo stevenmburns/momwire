@@ -5,6 +5,7 @@ usage: python stage1.py SOIL FAMILY [TOL] [RTOL]
   SOIL in rf dry lossless sea; FAMILY in above below
 """
 import json
+import os
 import sys
 import time
 
@@ -35,6 +36,21 @@ er, sig = SOILS[soil]
 EPS_T = complex(er, -sig / (OMEGA * EPS0))
 K_M = B.k_medium(EPS_T, K2)
 N_EVAL = 0
+# hca2-1209: FORCE_J_R1=x evaluates every above node with R1 < x on the
+# Bessel (fig-13) contour, the Hankel form's small-R1 cancellation measured
+# against the fresh reference (REF-M) at 1e-6 there; the Zin move it makes is
+# the sensitivity of the decks to that error.
+if os.environ.get("FORCE_J_R1") and fam == "above":
+    _orig_batch = S._six_integrals_batch
+    _xj = float(os.environ["FORCE_J_R1"])
+    def _batch_j(eps_t, k2, rho, h, rtol=1e-9, form=None, cancel_flag=0):
+        rho = np.asarray(rho, float); h = np.asarray(h, float)
+        out = _orig_batch(eps_t, k2, rho, h, rtol, form, cancel_flag)
+        m = (np.hypot(rho, h) < _xj) & (rho >= 2 * h) & (h > 0)
+        if m.any():
+            out[m] = _orig_batch(eps_t, k2, rho[m], h[m], rtol, "J", cancel_flag)
+        return out
+    S._six_integrals_batch = _batch_j
 T0 = time.time()
 
 

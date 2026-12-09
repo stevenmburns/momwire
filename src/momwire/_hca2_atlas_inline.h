@@ -758,6 +758,12 @@ inline void miss(Table &t, double rho, double hh, double r1, cd surf[4]) {
     Count &C = count(t);
     C.miss++;
     if (r1 < t.rmin) C.miss_small++;
+    {
+        static std::atomic<int> logged{0};
+        static const int nlog = [] { const char *e = std::getenv("MW_HCA2_MISSLOG"); return e ? std::atoi(e) : 0; }();
+        if (nlog && logged.fetch_add(1) < nlog)
+            std::fprintf(stderr, "HCA2MISS fam %d rho %.6e h %.6e r1 %.6e theta %.6f\n", t.fam, rho, hh, r1, std::atan2(hh, rho));
+    }
     if (!t.params.load(std::memory_order_acquire)) {
         std::fprintf(stderr, "HCA2: a family %d miss before the medium was set\n", t.fam);
         std::abort();
