@@ -177,8 +177,14 @@ void cross_keyed(long long &keyed, long long &declined) {
     declined = static_cast<long long>(r.keyed_declined);
 }
 
+// bs2's crossing serve under `crossing_cheb` (`crossing_serve_cheb`) counts
+// into the same `ni_eval` totals as razor2p's fill.
 void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows) {
-    fills = declined = table_rows = twin_rows = 0;
+    const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(false);
+    fills = static_cast<long long>(c.fills);
+    declined = static_cast<long long>(c.declined);
+    table_rows = static_cast<long long>(c.table_rows);
+    twin_rows = static_cast<long long>(c.exact_rows);
 }
 
 // This route's reuse is bs2's census (`pair_reuse`, momwire#2063): its
