@@ -2380,16 +2380,31 @@ def _s2_mismatch(deck, ground, other):
 
 _S2_SOMMERFELD = [g for g in _S2_GROUNDS if g != "PEC"]
 
+# momwire#2298 keys the above grid's near grazing band to sea water's layer, so
+# a cold sea-water grid fills in ~65 s here where it took ~5 s (Haswell, -n 4,
+# the Sommerfeld store off as in every test). Every case that solves over sea
+# water rides the push lane: whichever of them runs first in a worker pays the
+# fill, so marking only the ones that paid it on one run moves the cost onto
+# the next. The soil and PEC cases stay on every PR.
+_SLOW_2298 = pytest.mark.slow
+
 
 @pytest.mark.parametrize(
     "other", [BSplineSolver, SinusoidalSolver], ids=["bs2", "point-matched"]
 )
-@pytest.mark.parametrize("ground", _S2_SOMMERFELD)
+@pytest.mark.parametrize(
+    "ground",
+    [
+        pytest.param(g, marks=[_SLOW_2298] if g == "somm sea" else [])
+        for g in _S2_SOMMERFELD
+    ],
+)
 def test_gs2_lifted_fat_wire_shift_is_within_the_cross_basis_bar(ground, other):
     ratio, _ = _s2_mismatch("fat lifted", ground, other)
     assert ratio < _SHIFT_BAR, f"fat lifted / {ground} / {other.__name__}: {ratio:.4f}"
 
 
+@_SLOW_2298
 @pytest.mark.parametrize(
     "other", [BSplineSolver, SinusoidalSolver], ids=["bs2", "point-matched"]
 )
@@ -2415,6 +2430,7 @@ def test_gs2_the_sommerfeld_ground_does_not_move_the_cross_basis_mismatch(deck, 
     assert abs(got - base) < 0.2, (deck, base, got)
 
 
+@_SLOW_2298
 @pytest.mark.parametrize(
     "other", [BSplineSolver, SinusoidalSolver], ids=["bs2", "point-matched"]
 )
@@ -2440,6 +2456,7 @@ def test_gs2_contact_shift_over_soil_is_scored_on_the_numerator():
     )
 
 
+@_SLOW_2298
 def test_gs2_the_bspline_bar_is_scored_where_the_bases_agree_on_z():
     """Why `fat contact / somm soil` is not scored against `BSplineSolver` at
     all, pinned as a measurement so that it stays an informed exclusion rather
@@ -2467,6 +2484,7 @@ def test_gs2_the_bspline_bar_is_scored_where_the_bases_agree_on_z():
 # ---------------------------------------------------------------------------
 # G-S3 — reciprocity over the Sommerfeld ground, with EK on
 # ---------------------------------------------------------------------------
+@_SLOW_2298
 def test_gs3_symmetry_survives_the_extended_kernel_over_sommerfeld():
     """G-B2's statement on the one ground it was not allowed to make it on.
 

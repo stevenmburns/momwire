@@ -209,7 +209,15 @@ def test_free_space_and_the_pec_limit():
 
 @pytest.mark.skipif(sm._acc is None, reason="C++ accelerator not built")
 @pytest.mark.parametrize(
-    "eps_t", [13.0 - 0.3j, 3.0 - 0.01j, 81.0 - 12840j, 16.0 + 0.0j]
+    "eps_t",
+    [
+        13.0 - 0.3j,
+        3.0 - 0.01j,
+        # Sea water's near grazing band is keyed to its layer since
+        # momwire#2298: 20.3 s cold here (Haswell, -n 4), under 3 s before.
+        pytest.param(81.0 - 12840j, marks=[pytest.mark.slow]),
+        16.0 + 0.0j,
+    ],
 )
 def test_the_cpp_kernels_continue_like_the_numpy_body(eps_t, monkeypatch):
     """A small grid, so most pairs of a 60-wavelength sample are past its

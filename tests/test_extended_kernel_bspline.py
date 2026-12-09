@@ -2469,10 +2469,17 @@ def _tube_averaged_proj(a, n_phi=_G18_NPHI):
     return original, ring
 
 
-# The sea-water cases on the bent and contact decks are the slow ones (median
-# 9-10 s on Linux CI): the push lane carries them, and the other six keep both
-# decks and both grounds on every PR.
-_G18_SLOW = {("bent", "sea"), ("mono_contact", "sea")}
+# The sea-water cases are the slow ones: bent and contact at a median 9-10 s
+# on Linux CI, and lifted and horizontal at ~65 s since the momwire#2298 grid
+# keys the near grazing band to sea water's layer (5.4 s before, Haswell, -n 4,
+# Sommerfeld store off as in every test). The push lane carries all four; the
+# other cases keep every deck on every PR.
+_G18_SLOW = {
+    ("bent", "sea"),
+    ("mono_contact", "sea"),
+    ("mono_lifted", "sea"),
+    ("horizontal", "sea"),
+}
 
 
 @pytest.mark.parametrize(
