@@ -85,7 +85,8 @@ void kcl_routes(long long &reduced, long long &schur);
 // line's, so a test can tell the keyed cross family ran on the bs2 routes;
 // 0 and 0 on the others, which have no bs2 crossing serve.
 void cross_keyed(long long &keyed, long long &declined);
-// razor2p's crossing tables under `crossing_cheb` (`ni_eval::crossing_cheb_counts`),
+// The crossing tables under `crossing_cheb` (`ni_eval::crossing_cheb_counts`;
+// razor2p's and bs2's routes),
 // process totals: the fills that built one, those that declined it, and the
 // rows read from the table and from the column twin. The MW_EXE_TIMES gate
 // line's, so a test can tell the table route ran; zeros on the routes

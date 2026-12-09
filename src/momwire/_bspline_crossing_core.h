@@ -39,6 +39,23 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
                     double a_above = 0.0, double a_below = 0.0,
                     const std::vector<double> *wire_radius = nullptr);
 
+// The opt-in feature `crossing_cheb` (`ni_eval::Features::crossing_cheb`):
+// `crossing_serve` whose memos take every fresh row from one crossing table
+// for the fill (`ni_eval::CrossingCheb`, `Memo::cheb`) instead of the column
+// twin and the sheets; the quadrature, the memo order and the contraction
+// are the shipped serve's. Into Z at element (r, c) = r * ds0 + c * ds1, so
+// a caller's matrix in either order is written in place. False, and Z
+// untouched, when the deck declines the table (its extents, or the rows it
+// asks, past a table's limits): the caller fills the shipped way.
+// `crossing_serve` takes this route itself when the active features have
+// it on. `cancel_flag` (an int32 the caller may set) aborts the table's twin
+// calls with `ni_core::Aborted`.
+bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, double a_wire,
+                         const BuriedMedium &bm, double ground_z, double omega, double mu, double eps,
+                         const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
+                         const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above, double a_below,
+                         const std::vector<double> *wire_radius, uintptr_t cancel_flag);
+
 // momwire#2237 step 1b: the two-radius pairs whose above block took the
 // below block's main sandwich (one radius, every below wire at it), those
 // that evaluated it again, and the rows the shared main's restricted memo

@@ -750,7 +750,7 @@ void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mir
 // radius (`a_above` for the above family).
 // `dest` element (r, c) at r * ds0 + c * ds1 (C order: (n, 1)).
 template <class W, class Med>
-void self_completions(std::vector<cd> &dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, const AxisT<W> &A,
+void self_completions(cd *dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, const AxisT<W> &A,
                       const Med &bm, double a_wire, double gz, double omega, double eps0,
                       const nec5::NumpyLinalg &np, double a_above = 0.0, double a_below = 0.0,
                       const std::vector<double> *r_below_node = nullptr) {

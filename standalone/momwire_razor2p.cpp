@@ -210,7 +210,7 @@ static void reuse_line() {
     rt_threads::cross_keyed(keyed_t, cdeclined_t);
     std::fprintf(stderr, "cxx: cross family keyed %lld, declined %lld\n", keyed_s + keyed_t,
                  cdeclined_s + cdeclined_t);
-    // razor2p's crossing tables under `crossing_cheb`: fills that built one,
+    // the crossing tables under `crossing_cheb`: fills that built one,
     // fills that declined it, rows read from it and rows the column twin
     // took, process totals of both copies
     long long cf[2] = {0, 0}, cd_[2] = {0, 0}, ct[2] = {0, 0}, cw[2] = {0, 0};
@@ -493,8 +493,9 @@ struct ExeFeature {
 // that reads it is within its family's reach (the registry's `families`:
 // bs2 9, razor2p 8, sinusoidal 11). Then momwire#1860's levers, ported to
 // the buried fills' C++ (`ni_eval::Features`), and momwire#1956's retuned
-// sheet weights (reach 8: the nec5 executables), then razor2p's two crossing
-// levers, crossing_anchors and crossing_cheb (reach 8). Last, bs2's junction rows
+// sheet weights (reach 8: the nec5 executables), then the two crossing
+// levers (reach 8): crossing_anchors, razor2p's, and crossing_cheb, razor2p's
+// and bs2's. Last, bs2's junction rows
 // eliminated before the factor (`kcl_nullspace`, momwire#1898; reach 9, on
 // by default since 2026-11-28): `bspline::solve_ports` reads it from
 // `ni_eval::requested_features`, so the bs2 executables run it unless
@@ -515,14 +516,12 @@ const ExeFeature EXE_FEATURES[] = {
 };
 
 // A carried feature that only one formulation's route runs: {name, basis}.
-// crossing_anchors and crossing_cheb are razor2p's fill, but nec5-bs2 shares
-// its levels (6 to 8) and its EXE_FEATURES, so without this it would accept
-// the variable,
+// crossing_anchors is razor2p's fill, but nec5-bs2 shares its levels (6 to
+// 8) and its EXE_FEATURES, so without this it would accept the variable,
 // name it on line 2 and fill as with it off. It refuses instead, in the
 // registry's sentence.
 const char *const EXE_FEATURE_BASES[][2] = {
     {"crossing_anchors", "razor2p"},
-    {"crossing_cheb", "razor2p"},
 };
 
 bool feature_basis_here(const std::string &name) {
@@ -624,9 +623,13 @@ std::vector<std::string> features_requested() {
 // {name, basis}, each also run here, past its reach, on the basis whose C++
 // route carries it, and named on line 2 as Python names it. That is how the
 // executable's own bytes are gated against Python's before its reach is
-// raised. No release build defines these, and today none does: shipped, a
-// feature without an EXE_FEATURES row is refused.
+// raised. No release build defines these: shipped, a feature without an
+// EXE_FEATURES row is refused. crossing_cheb's table route is bs2's on both
+// dialects, so nec42-bs2 (level 9, past its reach 8) certifies it here.
 const char *const EXE_CERTIFYING[][2] = {
+#ifdef MW_EXE_CERTIFY_CROSSING_CHEB
+    {"crossing_cheb", "bs2"},
+#endif
     {nullptr, nullptr},
 };
 
