@@ -33,6 +33,16 @@ import sys
 import numpy as np
 
 WIN32 = sys.platform == "win32"
+# The platforms with no bit-compatibility contract: Windows (MSVC /fp:fast,
+# Steve 2026-10-03) and macOS (Steve 2026-12-09: "treat macOS like Windows").
+# Apple clang's libc++ and libm are not the ones numpy calls -- libc++'s own
+# complex sqrt, `__sincos_stret` for an adjacent sin/cos pair -- so a C++
+# route can miss the Python route by an ulp there with nothing wrong in
+# either (momwire#2307's 2 % ladder: 6.5e-16 on one Sommerfeld Z entry).
+# Linux keeps BIT EQUALITY: that is where a route's restructure is proven.
+# The helpers below gate on this; a test's own structural Windows branch
+# (which reference a /fp:fast control compares against) stays on WIN32.
+TOLERANT = sys.platform in ("win32", "darwin")
 
 # DERIVED, not chosen (momwire#1371). Measured on windows-latest (MSVC 14.51,
 # /O2 /arch:AVX2 /fp:fast, cp312 wheel; wheels.yml run 37651444139) with the
@@ -113,8 +123,8 @@ def _record(rel: float, size: int, **extra) -> None:
 
 
 def lanes_match(got, want) -> bool:
-    """Bit equality off Windows; the derived tolerance on it."""
-    if not WIN32:
+    """Bit equality on Linux; the derived tolerance on Windows and macOS."""
+    if not TOLERANT:
         return np.array_equal(bits(got), bits(want))
     rel = rel_diff(got, want)
     _record(rel, np.asarray(want).size)
@@ -122,9 +132,9 @@ def lanes_match(got, want) -> bool:
 
 
 def lanes_match_values(got, want) -> bool:
-    """A tuple of scalars (a kernel's side outputs): `==` off Windows, the
-    derived tolerance on it."""
-    if not WIN32:
+    """A tuple of scalars (a kernel's side outputs): `==` on Linux, the
+    derived tolerance on Windows and macOS."""
+    if not TOLERANT:
         return tuple(got) == tuple(want)
     return lanes_match(np.asarray(got, dtype=float), np.asarray(want, dtype=float))
 
@@ -139,7 +149,7 @@ def moved_pairs(a, b, axis, expected=None) -> np.ndarray:
     smallest among the expected (the effect): the threshold sits between."""
     a = np.asarray(a)
     b = np.asarray(b)
-    if not WIN32:
+    if not TOLERANT:
         return np.any(a != b, axis=axis)
     diff = np.max(np.abs(a - b), axis=axis)
     scale = np.max(np.abs(b), axis=axis)
@@ -157,7 +167,7 @@ def assert_lanes_match(got, want, what: str = "") -> None:
     if lanes_match(got, want):
         return
     rel = rel_diff(got, want)
-    gate = f"<= {LANE_RTOL_WIN32:.1e} (win32)" if WIN32 else "bit equality"
+    gate = f"<= {LANE_RTOL_WIN32:.1e} ({sys.platform})" if TOLERANT else "bit equality"
     raise AssertionError(f"{what}: lanes vs walk {rel:.3e}, gate {gate}")
 
 

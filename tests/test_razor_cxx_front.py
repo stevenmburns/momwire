@@ -23,7 +23,7 @@ import warnings
 
 import numpy as np
 import pytest
-from _lane_gate import WIN32, lanes_match
+from _lane_gate import TOLERANT, lanes_match
 
 from momwire import RazorSolver, razor
 from momwire import _features
@@ -336,11 +336,12 @@ def test_the_front_half_is_the_python_front_half_to_the_bit(monkeypatch, capture
     # already had the constructor build one (it resolves on the mesh).
     assert fc.differences(solver._cached_geometry, solver._cxx_geom) == []
 
-    if WIN32:
-        # Windows needs no bit-compatibility: under MSVC's /fp:fast the core's
-        # fill and the extension's (the same text, other TUs) may round
-        # differently -- the Sommerfeld cases since the cores' Sommerfeld
-        # port, the exact-kernel radius steps since the buried port -- so
+    if TOLERANT:
+        # Windows and macOS need no bit-compatibility (see _lane_gate.py).
+        # Under MSVC's /fp:fast the core's fill and the extension's (the same
+        # text, other TUs) may round differently -- the Sommerfeld cases since
+        # the cores' Sommerfeld port, the exact-kernel radius steps since the
+        # buried port -- and Apple clang's libc++ and libm are not numpy's, so
         # there the derived lane tolerance applies.
         assert lanes_match(solver._cxx_z, z_py)
         assert lanes_match(cx.coeffs, py.coeffs)

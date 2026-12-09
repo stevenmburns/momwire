@@ -40,6 +40,7 @@ import warnings
 
 import numpy as np
 import pytest
+from _lane_gate import assert_lanes_match
 
 from momwire import _features, razor
 from momwire import _sin_pair_reuse as core_words
@@ -325,7 +326,8 @@ def test_the_cxx_front_route_is_the_python_route_to_the_bit(ground, monkeypatch)
     assert after["reuse_windows"] > before["reuse_windows"]
     if ground == "sommerfeld":
         assert after["reuse_q_windows"] > before["reuse_q_windows"]
-    np.testing.assert_array_equal(cx, py)
+    # to the bit on Linux; the derived tolerance on Windows and macOS
+    assert_lanes_match(cx, py, "C++ front route vs Python route")
     # and its verify mode checks the windows too
     _solve(wires, "verify", ground=GROUNDS[ground])
     assert ctx.counters["reuse_verify_worst"] <= acc.razor_reuse_verify_tol
