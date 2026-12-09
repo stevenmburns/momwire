@@ -112,6 +112,8 @@ class TripleIndex {
     size_t mask_ = 0, n_ = 0;
 };
 
+class CrossingCheb;
+
 // One fill's memo (`ProductMemo` / `TripleMemo`): exact-triple keyed, with
 // the fill's sheet plan and column cache.
 class Memo {
@@ -140,6 +142,11 @@ class Memo {
     SheetPlan plan;
     bool have_plan = false;
     std::unique_ptr<ni_core::ColumnCache> cache;
+    // `crossing_cheb` on bs2's crossing serve: the fill's table, which then
+    // takes every fresh row `designed_index` would hand `evaluate_fresh`
+    // (`CrossingCheb::serve`); the memo, the plan and the cache are not read
+    // for them. Not owned.
+    CrossingCheb *cheb = nullptr;
     size_t size() const { return vals_.size(); }
 
   private:
@@ -238,10 +245,11 @@ struct Features {
     // (`_razor_crossing_core.h`, `set_band_plan`); not a near-interface lever
     // either: the crossing fill reads it from the active features.
     bool crossing_anchors = false;
-    // razor2p's cross blocks from one crossing table a fill builds and a
-    // direct contraction (`CrossingCheb` below, `_razor_crossing_core.cpp`);
-    // not a near-interface lever: the crossing fill reads it from the active
-    // features.
+    // The cross blocks from one crossing table a fill builds (`CrossingCheb`
+    // below): razor2p's contracted directly (`_razor_crossing_core.cpp`),
+    // bs2's through its memo (`Memo::cheb`, `_bspline_crossing_core.cpp`);
+    // not a near-interface lever: each crossing fill reads it from the
+    // active features.
     bool crossing_cheb = false;
     // The one fill-reuse switch (momwire#1982, #2063 step 4). Not a
     // near-interface lever: carried here because this is where an
@@ -441,6 +449,13 @@ class CrossingCheb {
     static void merge(Need &into, Need &from);
     void prepare(Need &n);
     void rows(const double *rows, size_t m, Six *out) const;
+    // The three phases in one serial call, for a caller whose rows arrive
+    // where no parallel region is open (a memo's fresh rows, `Memo::cheb`):
+    // the boxes these rows read that no earlier call built, built in one
+    // twin call, the twin's rows evaluated, then every row read. A row
+    // outside z >= 0 >= z', or not finite, is the twin's. Throws Declined
+    // past a limit, and the twin's abort on the evaluator's cancel flag.
+    void serve(const double *rows, size_t m, Six *out);
     // Every built box against the column twin at `per_box` fixed interior
     // points (not nodes): the worst error over the six keys scaled by the
     // point's largest key, where it was, and the points over 1e-8. Serial;
@@ -475,6 +490,9 @@ void crossing_cheb_declined();
 // A test's hook: every later fill's table checked at `per_box` points a box
 // as it finishes (0: none, the default). Returns the previous setting.
 int crossing_cheb_set_check(int per_box);
+// A test's hook: the boxes a table may build before its fill declines it
+// (`xcheb::MAX_BUILT`; 0 restores it). Returns the previous setting.
+size_t crossing_cheb_set_max_built(size_t boxes);
 
 // Python's repr of a float (the refusals' numbers).
 std::string py_repr(double x);

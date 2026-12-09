@@ -1649,8 +1649,11 @@ void designed_index(const Evaluator &ev, Memo &memo, const double *rho, const do
     const size_t m = rows.size() / 3;
     if (m == 0) return;
     std::vector<Six> vals(m);
-    evaluate_fresh(ev, rows.data(), m, labels ? lab.data() : nullptr,
-                   memo.have_plan ? &memo.plan : nullptr, memo.cache.get(), vals.data());
+    if (memo.cheb != nullptr)
+        memo.cheb->serve(rows.data(), m, vals.data());
+    else
+        evaluate_fresh(ev, rows.data(), m, labels ? lab.data() : nullptr,
+                       memo.have_plan ? &memo.plan : nullptr, memo.cache.get(), vals.data());
     memo.append_values(vals.data(), m);
 }
 
@@ -2540,6 +2543,7 @@ RowKey row_key(const double *r) { return RowKey{bits(r[0] + 0.0), bits(r[1] + 0.
 std::mutex g_cheb_count_mu;
 CrossingChebCounts g_cheb_counts;
 std::atomic<int> g_cheb_check_per_box{0};
+std::atomic<size_t> g_cheb_max_built{0};  // 0: `xcheb::MAX_BUILT`
 
 }  // namespace
 
@@ -2551,6 +2555,69 @@ struct CrossingCheb::Impl {
     bool declined = false;  // a prepare threw Declined: no fill of the table's
     mutable std::atomic<int64_t> table_rows{0}, exact_rows{0};
     Impl(const Evaluator &e, const double ext[3]) : ev(e), tab(e.k_p, e.k_m, ext) {}
+
+    // The boxes `need` (ascending, none built) in one twin call, or Declined
+    // past the table's limit.
+    void build(const std::vector<size_t> &need) {
+        const size_t cap = g_cheb_max_built.load() ? g_cheb_max_built.load() : xcheb::MAX_BUILT;
+        if (static_cast<size_t>(boxes) + need.size() > cap) {
+            declined = true;
+            throw Declined("crossing_cheb: the fill's rows need more boxes than a table holds");
+        }
+        if (need.empty()) return;
+        nodes += static_cast<int64_t>(tab.build(ev, need));
+        boxes += static_cast<int64_t>(need.size());
+    }
+
+    // The twin's rows among `cand` ((n, 3), repeats allowed) not yet held,
+    // evaluated and kept: distinct, sorted by their bits, so the column
+    // grouping (and so each value) is the same whatever order they came in.
+    void twin_rows(const std::vector<double> &cand) {
+        std::map<RowKey, size_t> todo;
+        for (size_t i = 0; i < cand.size() / 3; i++) {
+            const RowKey k = row_key(&cand[3 * i]);
+            if (!exact.count(k)) todo.emplace(k, i);
+        }
+        if (exact.size() + todo.size() > xcheb::MAX_TWIN_ROWS) {
+            declined = true;
+            throw Declined("crossing_cheb: the fill hands the column twin more rows than a table holds");
+        }
+        if (todo.empty()) return;
+        std::vector<double> sub;
+        sub.reserve(3 * todo.size());
+        for (const auto &kv : todo) sub.insert(sub.end(), &cand[3 * kv.second], &cand[3 * kv.second] + 3);
+        std::vector<Six> got(todo.size());
+        // `column_twin` without the momwire#1860 L5 table: an exact row.
+        const size_t m = todo.size();
+        std::map<uint64_t, size_t> col_of;
+        std::vector<double> rho_c;
+        std::vector<std::vector<size_t>> mem;
+        for (size_t i = 0; i < m; i++) {
+            auto it = col_of.find(bits(sub[3 * i] + 0.0));
+            if (it == col_of.end()) {
+                it = col_of.emplace(bits(sub[3 * i] + 0.0), rho_c.size()).first;
+                rho_c.push_back(sub[3 * i]);
+                mem.emplace_back();
+            }
+            mem[it->second].push_back(i);
+        }
+        std::vector<std::ptrdiff_t> off(1, 0);
+        std::vector<double> zs, zps;
+        std::vector<size_t> who;
+        for (size_t q = 0; q < rho_c.size(); q++) {
+            for (size_t i : mem[q]) {
+                zs.push_back(sub[3 * i + 1]);
+                zps.push_back(sub[3 * i + 2]);
+                who.push_back(i);
+            }
+            off.push_back(static_cast<std::ptrdiff_t>(zs.size()));
+        }
+        std::vector<cd> f(m * N_KEYS);
+        twin_call(ev, rho_c, off, zs, zps, nullptr, f.data());
+        for (size_t r = 0; r < m; r++)
+            for (int k = 0; k < N_KEYS; k++) got[who[r]][static_cast<size_t>(k)] = f[r * N_KEYS + k];
+        for (size_t i = 0; i < m; i++) exact.emplace(row_key(&sub[3 * i]), got[i]);
+    }
 };
 
 CrossingCheb::CrossingCheb(const Evaluator &ev, double rho_max, double z_max, double d_max) {
@@ -2602,64 +2669,76 @@ void CrossingCheb::prepare(Need &n) {
     std::vector<size_t> boxes;
     for (size_t b = 0; b < n.box.size(); b++)
         if (n.box[b] && !T.built(b)) boxes.push_back(b);
-    if (static_cast<size_t>(p_->boxes) + boxes.size() > xcheb::MAX_BUILT) {
-        p_->declined = true;
-        throw Declined("crossing_cheb: the fill's rows need more boxes than a table holds");
-    }
-    if (!boxes.empty()) {
-        p_->nodes += static_cast<int64_t>(T.build(p_->ev, boxes));
-        p_->boxes += static_cast<int64_t>(boxes.size());
-    }
+    p_->build(boxes);
     std::fill(n.box.begin(), n.box.end(), 0);
-    // The twin's rows, distinct and new, sorted by their bits: the column
-    // grouping (and so each value) is then the same whatever order the
-    // threads marked them in.
-    std::map<RowKey, size_t> todo;
-    for (size_t i = 0; i < n.exact.size() / 3; i++) {
-        const RowKey k = row_key(&n.exact[3 * i]);
-        if (!p_->exact.count(k)) todo.emplace(k, i);
-    }
-    if (p_->exact.size() + todo.size() > xcheb::MAX_TWIN_ROWS) {
-        p_->declined = true;
-        throw Declined("crossing_cheb: the fill hands the column twin more rows than a table holds");
-    }
-    if (!todo.empty()) {
-        std::vector<double> sub;
-        sub.reserve(3 * todo.size());
-        for (const auto &kv : todo) sub.insert(sub.end(), &n.exact[3 * kv.second], &n.exact[3 * kv.second] + 3);
-        std::vector<Six> got(todo.size());
-        // `column_twin` without the momwire#1860 L5 table: an exact row.
-        const size_t m = todo.size();
-        std::map<uint64_t, size_t> col_of;
-        std::vector<double> rho_c;
-        std::vector<std::vector<size_t>> mem;
-        for (size_t i = 0; i < m; i++) {
-            auto it = col_of.find(bits(sub[3 * i] + 0.0));
-            if (it == col_of.end()) {
-                it = col_of.emplace(bits(sub[3 * i] + 0.0), rho_c.size()).first;
-                rho_c.push_back(sub[3 * i]);
-                mem.emplace_back();
-            }
-            mem[it->second].push_back(i);
-        }
-        std::vector<std::ptrdiff_t> off(1, 0);
-        std::vector<double> zs, zps;
-        std::vector<size_t> who;
-        for (size_t q = 0; q < rho_c.size(); q++) {
-            for (size_t i : mem[q]) {
-                zs.push_back(sub[3 * i + 1]);
-                zps.push_back(sub[3 * i + 2]);
-                who.push_back(i);
-            }
-            off.push_back(static_cast<std::ptrdiff_t>(zs.size()));
-        }
-        std::vector<cd> f(m * N_KEYS);
-        twin_call(p_->ev, rho_c, off, zs, zps, nullptr, f.data());
-        for (size_t r = 0; r < m; r++)
-            for (int k = 0; k < N_KEYS; k++) got[who[r]][static_cast<size_t>(k)] = f[r * N_KEYS + k];
-        for (size_t i = 0; i < m; i++) p_->exact.emplace(row_key(&sub[3 * i]), got[i]);
-    }
+    p_->twin_rows(n.exact);
     std::vector<double>().swap(n.exact);
+}
+
+void CrossingCheb::serve(const double *rows, size_t m, Six *out) {
+    if (m == 0) return;
+    const xcheb::Table &T = p_->tab;
+    // Per row its box, or the twin's (TWIN), or a non-finite row (RAW), which
+    // goes to `column_twin` as `evaluate_fresh` would send it, unkept.
+    constexpr size_t TWIN = ~size_t(0), RAW = TWIN - 1;
+    std::vector<size_t> box(m);
+    std::vector<double> tt(3 * m);
+    const std::ptrdiff_t mm = static_cast<std::ptrdiff_t>(m);
+#if defined(_OPENMP)
+    int nt = omp_get_max_threads();
+    if (p_->ev.n_threads > 0) nt = std::min(nt, p_->ev.n_threads);
+    if (m < 4096) nt = 1;
+    #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t ip = 0; ip < mm; ip++) {
+        const size_t i = static_cast<size_t>(ip);
+        const double *r = rows + 3 * i;
+        size_t b = 0;
+        if (!(std::isfinite(r[0]) && std::isfinite(r[1]) && std::isfinite(r[2])))
+            box[i] = RAW;
+        else if (r[1] >= 0.0 && r[2] <= 0.0 && T.locate(r[0], r[1], -r[2], b, &tt[3 * i]))
+            box[i] = b;
+        else
+            box[i] = TWIN;
+    }
+    std::vector<size_t> fresh;
+    std::vector<double> twin, raw;
+    for (size_t i = 0; i < m; i++) {
+        const double *r = rows + 3 * i;
+        if (box[i] == RAW)
+            raw.insert(raw.end(), r, r + 3);
+        else if (box[i] == TWIN)
+            twin.insert(twin.end(), r, r + 3);
+        else if (!T.built(box[i]))
+            fresh.push_back(box[i]);
+    }
+    std::sort(fresh.begin(), fresh.end());
+    fresh.erase(std::unique(fresh.begin(), fresh.end()), fresh.end());
+    p_->build(fresh);
+    p_->twin_rows(twin);
+    std::vector<Six> raw_out(raw.size() / 3);
+    if (!raw_out.empty()) column_twin(p_->ev, raw.data(), raw_out.size(), nullptr, nullptr, raw_out.data());
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t ip = 0; ip < mm; ip++) {
+        const size_t i = static_cast<size_t>(ip);
+        const double *r = rows + 3 * i;
+        if (box[i] < RAW) T.lookup(box[i], &tt[3 * i], r[0], r[1], r[2], out[i]);
+    }
+    int64_t from_table = 0;
+    size_t q = 0;
+    for (size_t i = 0; i < m; i++) {
+        if (box[i] < RAW) {
+            from_table++;
+        } else if (box[i] == RAW) {
+            out[i] = raw_out[q++];
+        } else {
+            out[i] = p_->exact.at(row_key(rows + 3 * i));
+        }
+    }
+    p_->table_rows.fetch_add(from_table, std::memory_order_relaxed);
+    p_->exact_rows.fetch_add(static_cast<int64_t>(m) - from_table, std::memory_order_relaxed);
 }
 
 void CrossingCheb::rows(const double *rows, size_t m, Six *out) const {
@@ -2751,6 +2830,8 @@ void CrossingCheb::finish() {
 }
 
 int crossing_cheb_set_check(int per_box) { return g_cheb_check_per_box.exchange(per_box); }
+
+size_t crossing_cheb_set_max_built(size_t boxes) { return g_cheb_max_built.exchange(boxes); }
 
 CrossingChebCounts crossing_cheb_counts(bool reset) {
     std::lock_guard<std::mutex> lock(g_cheb_count_mu);
