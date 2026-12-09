@@ -153,8 +153,9 @@ using cd = std::complex<double>;
 // stay scalar/NEON-autovectorized there too. MinGW-w64 gcc (_WIN32, the
 // static Windows executables) likewise: Windows has no libmvec.
 //
-// And x86 only. `simdlen(4)` on a double names the AVX2 vector ABI
-// (`_ZGVdN4v_*`); GCC on Linux aarch64 would mangle these declarations to the
+// Require AVX2: `simdlen(4)` on a double can make GCC emit four-wide SSE2
+// calls (`_ZGVbN4v_*`) that libmvec does not provide. The AVX2 build uses
+// the supported `_ZGVdN4v_*` ABI. GCC on Linux aarch64 would mangle these to the
 // AArch64 vector ABI instead, and glibc grew an AArch64 libmvec only in 2.38.
 // The aarch64 wheels build in manylinux_2_28 (glibc 2.28), which has none, so
 // a loop vectorized onto a clone would not link -- and an aarch64 build passes
@@ -162,8 +163,8 @@ using cd = std::complex<double>;
 // autovectorization through scalar libm, as on macOS arm64. The same condition
 // gates every libmvec block in the tree (six files); keep them identical.
 #if defined(__GNUC__) && !defined(_MSC_VER) && !defined(__APPLE__) && \
-    (defined(__x86_64__) || defined(__i386__)) && \
-    (!defined(_WIN32) || (defined(MW_MINGW_VMATH_SHIM) && defined(__AVX2__)))
+    (defined(__x86_64__) || defined(__i386__)) && defined(__AVX2__) && \
+    (!defined(_WIN32) || defined(MW_MINGW_VMATH_SHIM))
 #pragma omp declare simd notinbranch simdlen(4)
 extern "C" double cos(double);
 
