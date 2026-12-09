@@ -17,6 +17,7 @@ void remainder_graded_inner(const somm_proj::GridView &G, double ground_z, doubl
                             const double *len, const int64_t *ptr, std::ptrdiff_t M, const double *p0,
                             const double *p1, const double *xg, const double *wg, std::ptrdiff_t NG, int d1,
                             std::complex<double> *out, uintptr_t cancel_flag) {
+    hca2::Prof hca2_p("above_graded_inner");  // STUDY hca2-1209
     using somm_proj::cd;
     const auto ob = [&](std::ptrdiff_t m, int c) { return obs[m * 3 + c]; };
     const auto tob = [&](std::ptrdiff_t m, int c) { return t_obs[m * 3 + c]; };

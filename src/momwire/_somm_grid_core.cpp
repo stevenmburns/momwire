@@ -8,6 +8,7 @@
 
 #include "_somm_kernel_core.h"
 #include "_mw_times.h"
+#include "_hca2_atlas_inline.h"  // STUDY hca2-1209
 
 #if defined(_MSC_VER)
 #pragma float_control(precise, on)
@@ -307,6 +308,21 @@ Grid layout_grid(cd eps_t, double k2, double r1_max, double omega, double mu, cd
         layout.push_back({g.r_near, g.r1_max, dr_far, 0.0, split, DTH_FAR_DEG});
         layout.push_back({g.r_near, g.r1_max, dr_far, split, 90.0, 10.0});
     }
+    // xtab-2290 section 13 STUDY ONLY: MW_SOMM_REFINE=f scales every region's
+    // dR1 and dtheta by f (f < 1 refines); MW_SOMM_REFINE_REG=i limits it to
+    // region i. Run with MOMWIRE_SOMM_CACHE=0 (the disk key does not carry f).
+    {
+        const char *e = std::getenv("MW_SOMM_REFINE");
+        const char *er = std::getenv("MW_SOMM_REFINE_REG");
+        const double f = e ? std::atof(e) : 1.0;
+        const int only = er ? std::atoi(er) : -1;
+        if (f > 0.0 && f != 1.0)
+            for (std::size_t i = 0; i < layout.size(); i++)
+                if (only < 0 || static_cast<int>(i) == only) {
+                    layout[i].dr *= f;
+                    layout[i].dth *= f;
+                }
+    }
     for (std::size_t reg_idx = 0; reg_idx < layout.size(); reg_idx++) {
         const Lay &L = layout[reg_idx];
         const long long n_r = std::max<long long>(static_cast<long long>(std::ceil((L.r1 - L.r0) / L.dr)) + 1, 4);
@@ -472,6 +488,11 @@ double r1_bucket_wl(double r1_wl) {
 }
 
 void eps_rungs(cd eps_t, cd &lo, cd &hi, double &t) {
+    if (std::getenv("MW_SOMM_EXACT_EPS")) {  // xtab-2290 s13 STUDY ONLY: no rung blend
+        lo = hi = eps_t;
+        t = 0.0;
+        return;
+    }
     const double step = 1.0 + EPS_IM_BUCKET;
     const double re = eps_t.real(), im = eps_t.imag();
     if (step <= 1.0 || !(re > 0.0) || im >= 0.0) {
@@ -1150,6 +1171,7 @@ cd py_quot(cd a, cd b) { return py_div(a, b); }
 
 const Grid &get_grid_lazy(cd eps_t, double k2, double r1_max, double omega, double mu) {
     const mw_times::Scope timed(mw_times::ground);
+    hca2::set_params(hca2::above(), eps_t, k2, omega, mu);  // STUDY hca2-1209
     std::lock_guard<std::mutex> lock(g_memo_mu);
     View &v = make_view(eps_t, k2, r1_max, omega, mu);
     if (!lazy_grids()) ensure_view(v, all_nodes(v.g));
@@ -1157,6 +1179,7 @@ const Grid &get_grid_lazy(cd eps_t, double k2, double r1_max, double omega, doub
 }
 
 void ensure_nodes(const Grid &view, const std::vector<std::vector<uint8_t>> &need) {
+    if (hca2::above_on()) return;  // STUDY hca2-1209: the atlas serves every read
     const mw_times::Scope timed(mw_times::ground);
     std::lock_guard<std::mutex> lock(g_memo_mu);
     View *v = view_of(view);
@@ -1188,6 +1211,7 @@ std::size_t master_nodes(const Grid &view) {
 }
 
 bool census_pays_view(const Grid &view, double n_pairs) {
+    if (hca2::above_on()) return false;  // STUDY hca2-1209 (all_nodes_of then ensure_nodes: both no-ops)
     return unfilled_nodes(view) > 0 && census_pays(n_pairs, master_nodes(view));
 }
 

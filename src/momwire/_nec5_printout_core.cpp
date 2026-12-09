@@ -1,3 +1,4 @@
+#include <cstdio>
 // The NEC-5 seam's run half and printout, for any basis -- see
 // `_nec5_printout_core.h`. Each function names the Python it is a copy of
 // (`eznec/_serve.py`, `eznec/_printout.py`, `eznec/_shell.py`) or the numpy /
@@ -3158,6 +3159,9 @@ const Lines PORT_COLUMNS = {
     "REAL        IMAG.     (WATTS)"};
 
 std::string port_row(const PortRowC &r) {
+    if (std::getenv("MW_HCA_ZDUMP"))  // hca-1208 STUDY ONLY
+        std::fprintf(stderr, "HCAZ %s %s %.17g %.17g\n", d(r.tag, 4).c_str(),
+                     d(r.segment, 6).c_str(), r.impedance.real(), r.impedance.imag());
     std::string out = d(r.tag, 4) + d(r.segment, 6) + d(static_cast<long long>(r.end_index), 2);
     for (double v : {r.voltage.real(), r.voltage.imag(), r.current.real(), r.current.imag(),
                      r.impedance.real(), r.impedance.imag(), r.admittance.real(),

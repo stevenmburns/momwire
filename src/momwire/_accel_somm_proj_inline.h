@@ -14,6 +14,8 @@
 // Python-free since momwire#1479 S3 (the remainder projection runs in the
 // standalone executable too): the pybind11 builders are in
 // `_accel_somm_proj_py.h`, which the binding TUs include instead.
+#include "_hca_study_inline.h"  // STUDY hca-1208
+#include "_hca2_atlas_inline.h"  // STUDY hca2-1209
 #include "_mw_core.h"
 
 namespace somm_proj {
@@ -341,6 +343,20 @@ static inline void proj_core(const GridView &G, double k, double rho, double hh,
     // --- inline SommerfeldGrid.eval(r1, theta) ---
     double r1, theta;
     proj_r1_theta(G, rho, hh, r1, theta);
+    if (hca2::above_on()) {  // STUDY hca2-1209: the vectorised atlas
+        hca2::eval1(hca2::above(), rho, hh, surf);
+        g = std::polar(1.0 / r1, -k * r1);
+        return;
+    }
+    if (hca_study::ref().on) {  // STUDY hca-1208 REF-1
+        hca_study::ref_eval(rho, hh, surf);
+        g = std::polar(1.0 / r1, -k * r1);
+        return;
+    }
+    if (hca_study::above().on && hca_study::eval(hca_study::above(), rho, hh, surf)) {
+        g = std::polar(1.0 / r1, -k * r1);  // STUDY hca-1208
+        return;
+    }
     double fr, ft;
     int i0, j0;
     const int reg = proj_address(G, r1, theta, fr, ft, i0, j0);

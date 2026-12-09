@@ -6,6 +6,9 @@
 // `Raise::value(message)` raises Python's ValueError in the caller's terms.
 #pragma once
 
+#include "_hca_study_inline.h"
+#include "_hca2_atlas_inline.h"  // STUDY hca2-1209
+#include <cstdlib>
 #include "_somm_below_grid_core.h"
 #include "_somm_below_proj_core.h"
 #include "_somm_grid_core.h"
@@ -102,7 +105,7 @@ struct Remainder {
             for (ptrdiff_t j = 0; j < S; j++) {
                 const double rho = std::hypot(o[0] - src[3 * j], o[1] - src[3 * j + 1]);
                 const double hh = d_o + d_src[j];
-                if (::somm_core::below_past_cap(rho, hh, grid->r1_cap)) out[i * S + j] = cd(0.0, 0.0);
+                if (::somm_core::below_past_cap(rho, hh, grid->r1_cap) && !(std::getenv("MW_BELOW_NOCAP") && hca_study::below().on)) out[i * S + j] = cd(0.0, 0.0);  // STUDY hca-1208 knob
             }
         }
     }
@@ -151,6 +154,7 @@ struct Remainder {
     // C++ branch: run, the past-cap extremes, the refusals, the lazy fill,
     // the re-run, the zeroing.
     void project(const double *pts, const double *tans, ptrdiff_t m, cd *out) {
+        hca2::Prof hca2_p("below_rem_project");  // STUDY hca2-1209
         const ptrdiff_t S = static_cast<ptrdiff_t>(d_src.size());
         double dmin_o = std::numeric_limits<double>::infinity();
         for (ptrdiff_t i = 0; i < m; i++) dmin_o = std::min(dmin_o, gz - pts[3 * i + 2]);
@@ -214,6 +218,12 @@ struct Remainder {
             run();
             if (past_cap) zero_past_cap(pts, m, out);
         };
+        if (hca2::below_on()) {  // STUDY hca2-1209: the atlas serves every read
+            hca2::set_params(hca2::below(), grid->key.eps_t, grid->key.k2, grid->key.omega, grid->key.mu);
+            run();
+            if (m > 0 && S > 0 && mx_r1 > grid->r1_cap) zero_past_cap(pts, m, out);
+            return;
+        }
         std::vector<char> before(15);
         for (int r = 0; r < 15; r++) before[r] = grid->regions[r].filled;
         run();

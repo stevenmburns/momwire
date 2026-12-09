@@ -1,4 +1,5 @@
 // razor2p's buried fill in C++: see `_razor_buried_core.h`.
+#include "_hca2_atlas_inline.h"  // STUDY hca2-1209 (phase timers)
 #include "_razor_buried_core.h"
 
 #include "_razor_crossing_core.h"
@@ -439,7 +440,11 @@ void prepare_below(Front &s, const BelowMedium &bm, BelowRemainder &rem) {
     const double r1 = r1_max_below(s.obs_pts, ends, d_o, d_s, bm.eps_t, s.k);
     somm_below::Source *src = somm_below::source();
     if (src == nullptr) throw std::runtime_error(BELOW_TABLE_MISSING);
-    rem.grid = &src->get(bm.eps_t, s.k, r1, s.omega, MU, somm_below::SPACING_FILL);
+    double hca_sp[3] = {somm_below::SPACING_FILL[0], somm_below::SPACING_FILL[1],
+                        somm_below::SPACING_FILL[2]};
+    if (const char *e = std::getenv("MW_SOMM_BELOW_REFINE"))  // STUDY hca-1208
+        for (double &v : hca_sp) v *= std::atof(e);
+    { hca2::Prof p("below_grid_get"); rem.grid = &src->get(bm.eps_t, s.k, r1, s.omega, MU, hca_sp); }
     rem.build_view();
     // `leggauss(n_qp)`, the nodes `seg_l + tq * span`, `W = w_node * u ** p`,
     // each segment at its own order (momwire#1688), segment-major: segment g
@@ -724,10 +729,10 @@ bool ascending(const std::vector<int64_t> &rows) {
 // before it is read.
 std::string fold_media(const Front &f, const BelowMedium &bm, std::vector<cd> &out, uintptr_t cancel_flag) {
     const int64_t n = f.n_basis;
-    MediumPart a = medium_part(f, false);
+    MediumPart a = [&] { hca2::Prof p("above_part"); return medium_part(f, false); }();
     if (somm_below::source() == nullptr) return BELOW_TABLE_MISSING;
     BelowRemainder rem;
-    MediumPart b = below_part(f, bm, rem);
+    MediumPart b = [&] { hca2::Prof p("below_part"); return below_part(f, bm, rem); }();
     if (!ascending(a.rows) || !ascending(b.rows))
         throw std::logic_error("buried fill: a medium's rows do not ascend (momwire#1541)");
     const bool below_big = b.front->n_basis >= a.front->n_basis;
@@ -737,11 +742,13 @@ std::string fold_media(const Front &f, const BelowMedium &bm, std::vector<cd> &o
     {
         SolveContext ctx;
         ctx.take_z(std::move(buf), n);
+        hca2::Prof p(below_big ? "fill_below_medium" : "fill_above_medium");
         fill_part(*big.front, ctx, cancel_flag, below_big ? &bm : nullptr, below_big ? &rem : nullptr);
         buf = ctx.give_z();
     }
     SolveContext sctx;
-    const cd *zs = fill_part(*small.front, sctx, cancel_flag, below_big ? nullptr : &bm, below_big ? nullptr : &rem);
+    const cd *zs = [&] { hca2::Prof p(below_big ? "fill_above_medium" : "fill_below_medium");
+        return fill_part(*small.front, sctx, cancel_flag, below_big ? nullptr : &bm, below_big ? nullptr : &rem); }();
     const int64_t nbig = big.front->n_basis, nsmall = small.front->n_basis;
     std::vector<int64_t> pos_big(static_cast<size_t>(n), -1), pos_small(static_cast<size_t>(n), -1);
     for (int64_t i = 0; i < nbig; i++) pos_big[static_cast<size_t>(big.rows[static_cast<size_t>(i)])] = i;
@@ -827,7 +834,7 @@ static std::string fill_buried_inner(const Front &f, std::vector<cd> &out, Burie
         // matrix (`fold_media`); the stages' gates keep the spelling below.
         const std::string why = fold_media(f, bm, out, cancel_flag);
         if (!why.empty()) return why;
-        cross_and_load(f, out, cancel_flag);
+        { hca2::Prof p("cross_and_load"); cross_and_load(f, out, cancel_flag); }
         return "";
     }
 

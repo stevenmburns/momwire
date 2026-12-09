@@ -137,6 +137,7 @@ void field_proj_batch(const somm_proj::GridView &G, size_t n_reg,
                       const double *t_src, double ground_z, double k,
                       std::complex<double> *out, uintptr_t cancel_flag,
                       bool lanes) {
+    hca2::Prof hca2_p("above_field_proj_batch");  // STUDY hca2-1209
     using somm_proj::cd;
     // Per-source constants (n-only): position + tangent decomposition.
     std::vector<double> sx(S), sy(S), sz(S), ux(S), uy(S), thsrc(S), tzsrc(S);
@@ -155,7 +156,8 @@ void field_proj_batch(const somm_proj::GridView &G, size_t n_reg,
         nR32[g] = static_cast<int>(G.nR[g]);
         nTh32[g] = static_cast<int>(G.nTh[g]);
     }
-    const bool use_lanes = lanes;
+    const bool use_lanes = lanes && !hca_study::above().on && !hca_study::ref().on;  // STUDY hca-1208 (hca2 keeps the lanes)
+    const bool hca2_on = hca2::above_on();  // STUDY hca2-1209
     if (use_lanes) g_somm_proj_lane_pairs += (unsigned long long)(M * S);
 #else
     (void)lanes;
@@ -176,7 +178,7 @@ void field_proj_batch(const somm_proj::GridView &G, size_t n_reg,
         if (use_lanes) {
             using namespace somm_lanes;
             constexpr int B = ABOVE_BLOCK;
-            double dx[B], dy[B], rho[B], r1[B], th[B], gre[B], gim[B];
+            double dx[B], dy[B], rho[B], r1[B], th[B], gre[B], gim[B], hhv[B];
             int l_reg[B], l_i0[B], l_j0[B];
             double l_wr[4][B], l_wt[4][B], l_sre[4][B], l_sim[4][B];
             cd *orow = out + m * S;
@@ -190,20 +192,25 @@ void field_proj_batch(const somm_proj::GridView &G, size_t n_reg,
                     double hh;
                     somm_proj::pair_geometry(ground_z, ox, oy, oz, sx[n], sy[n], sz[n],
                                              dx[b], dy[b], rho[b], hh);
+                    hhv[b] = hh;
                     somm_proj::proj_r1_theta(G, rho[b], hh, r1[b], th[b]);
                     const cd g = std::polar(1.0 / r1[b], -k * r1[b]);
                     gre[b] = g.real();
                     gim[b] = g.imag();
                 }
+                if (hca2_on) {  // STUDY hca2-1209: the atlas's batch, SoA out
+                    hca2::eval_soa_rt(hca2::above(), nq4, rho, hhv, r1, th, &l_sre[0][0], &l_sim[0][0], B);
+                } else {
                 for (int b = 0; b < nq4; b += W)
                     stencil_lanes(G, nR32, nTh32, r1, th, l_reg, l_i0, l_j0,
                                   l_wr, l_wt, b);
                 for (int b = 0; b < nq4; ++b)
                     somm_proj_lanes::surfaces_lanes<B, false>(
                         G, l_reg[b], l_i0[b], l_j0[b], l_wr, l_wt, l_sre, l_sim, b);
+                }
                 // Past the table's edge (momwire#1258): the continuation, per
                 // pair, on the read surfaces, exactly as `proj_core` applies it.
-                if (G.far.on) {
+                if (G.far.on && !hca2_on) {
                     for (int b = 0; b < nq4; ++b) {
                         if (!(r1[b] > G.r1_max)) continue;
                         cd surf[4];
@@ -242,6 +249,7 @@ void field_proj_batch(const somm_proj::GridView &G, size_t n_reg,
 void field_proj_nodes(const somm_proj::GridView &G, std::ptrdiff_t M, std::ptrdiff_t S,
                       const double *obs, const double *src, double ground_z,
                       somm_proj::NodeMarks &marks) {
+    if (hca2::above_on()) return;  // STUDY hca2-1209: no grid read, no census
     // Every pair `field_proj_batch` reads (both of its loops take
     // `pair_geometry`, `proj_r1_theta` and the address `proj_address` gives,
     // the lanes' through `stencil_lanes`, which is the same address lane by
@@ -299,6 +307,7 @@ void field_proj_nodes(const somm_proj::GridView &G, std::ptrdiff_t M, std::ptrdi
 void graded_inner_nodes(const somm_proj::GridView &G, double ground_z, const double *obs, const double *a0,
                         const double *dvec, const int64_t *ptr, std::ptrdiff_t M, const double *p0,
                         const double *p1, const double *xg, std::ptrdiff_t ng, somm_proj::NodeMarks &marks) {
+    if (hca2::above_on()) return;  // STUDY hca2-1209
     // `remainder_graded_inner`'s reads: each observer against its panels'
     // rule nodes, the source point and the pair geometry spelled as that
     // kernel spells them (the builds pass -ffp-contract=off, so the same

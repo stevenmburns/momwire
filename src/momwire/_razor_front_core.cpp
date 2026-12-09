@@ -1,3 +1,6 @@
+#include "_hca2_atlas_inline.h"  // STUDY hca2-1209
+#include "_hca_study_inline.h"
+#include <complex>
 // razor2p's front half in C++: see `_razor_front_core.h`.
 //
 // Every step below names the Python it replays (razor.py unless said
@@ -75,9 +78,75 @@ double max_image_distance(const double *seg_l, const double *seg_r, size_t n, do
     return std::sqrt(s2) * 1.001;
 }
 
+
+// STUDY hca-1208: the Bernstein-ellipse order per source segment. For every
+// observer, (u, r) is its position in the MIRRORED source segment frame
+// (u along the segment from its centre, r the perpendicular distance),
+// z = 2 (u + i r) / L and rho_B = |z + sqrt(z - 1) sqrt(z + 1)|; the
+// segment order is ceil(ln(1/tau) / (2 ln rho_B)) at the smallest rho_B
+// over the observers, floor MW_HCA_QFLOOR (default 3), cap MW_HCA_QCAP
+// (default and maximum 192, the frozen Gauss table). On when MW_HCA_TAU is set.
+static double hca_tau() {
+    const char *e = std::getenv("MW_HCA_TAU");
+    return e ? std::atof(e) : 0.0;
+}
+static std::vector<int64_t> hca_bernstein_q(const double *obs, size_t n_obs, const double *src_l,
+                                            const double *src_r, size_t n_src, double ground_z,
+                                            double tau) {
+    const char *fe = std::getenv("MW_HCA_QFLOOR");
+    const char *ce = std::getenv("MW_HCA_QCAP");
+    const int64_t fl = fe ? std::atoll(fe) : 3;
+    const int64_t cap = std::min<int64_t>(ce ? std::atoll(ce) : 192, 192);
+    std::vector<int64_t> out(n_src, fl);
+    const double lnt = std::log(1.0 / tau);
+    // STUDY hca2-1209: each source its own scan (out[j] only), over the threads
+    #pragma omp parallel for schedule(dynamic, 4)
+    for (size_t j = 0; j < n_src; j++) {
+        double ml[3], d[3];
+        for (int c3 = 0; c3 < 3; c3++) {
+            ml[c3] = src_l[3 * j + c3];
+            d[c3] = src_r[3 * j + c3] - src_l[3 * j + c3];
+        }
+        ml[2] = 2.0 * ground_z - src_l[3 * j + 2];
+        d[2] = -d[2];
+        const double L = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (!(L > 0.0)) continue;
+        // STUDY hca2-1209: the Bernstein parameter from the focal sum, real
+        // arithmetic only. The ellipse through P with foci at the segment
+        // ends has (d1 + d2) / L = (rho + 1/rho) / 2, so the smallest rho
+        // over the observers is the smallest focal sum's (the same value as
+        // the probe-0 complex-root form, at a fraction of its cost).
+        const double e2[3] = {ml[0] + d[0], ml[1] + d[1], ml[2] + d[2]};
+        double smin = 1e300;
+        for (size_t i = 0; i < n_obs; i++) {
+            const double *o = obs + 3 * i;
+            const double a0 = o[0] - ml[0], a1 = o[1] - ml[1], a2 = o[2] - ml[2];
+            const double b0 = o[0] - e2[0], b1 = o[1] - e2[1], b2 = o[2] - e2[2];
+            const double sm = std::sqrt(a0 * a0 + a1 * a1 + a2 * a2) + std::sqrt(b0 * b0 + b1 * b1 + b2 * b2);
+            smin = sm < smin ? sm : smin;
+        }
+        const double sl = std::max(smin / L, 1.0);
+        const double rb_min = sl + std::sqrt(std::max(sl * sl - 1.0, 0.0));
+        int64_t q = cap;
+        if (rb_min > 1.0 + 1e-15) {
+            const double qq = std::ceil(lnt / (2.0 * std::log(rb_min)));
+            q = qq > static_cast<double>(cap) ? cap : static_cast<int64_t>(qq);
+        }
+        out[j] = std::min(std::max(q, fl), cap);
+    }
+    return out;
+}
+
 int64_t remainder_qp(const double *obs, size_t n_obs, const double *src_l, const double *src_r,
                      size_t n_src, double ground_z, int64_t base, int64_t cap, double c) {
     if (n_src == 0 || n_obs == 0) return base;
+    if (const double tau = hca_tau(); tau > 0.0) {  // STUDY hca-1208
+        const std::vector<int64_t> q = hca_bernstein_q(obs, n_obs, src_l, src_r, n_src, ground_z, tau);
+        int64_t m = 0;
+        for (int64_t v : q) m = std::max(m, v);
+        std::fprintf(stderr, "HCA q above-uniform %lld over %zu sources\n", (long long)m, n_src);
+        return m;
+    }
     auto norm3 = [](double x, double y, double z) { return std::sqrt((x * x + y * y) + z * z); };
     std::vector<double> mir_l(3 * n_src), d(3 * n_src), dd(n_src), len(n_src);
     for (size_t j = 0; j < n_src; j++) {
@@ -145,6 +214,14 @@ std::vector<int64_t> remainder_qp_per_source(const double *obs, size_t n_obs, co
                                              int64_t base, int64_t cap, double c) {
     std::vector<int64_t> out(n_src, base);
     if (n_src == 0 || n_obs == 0) return out;
+    if (const double tau = hca_tau(); tau > 0.0) {  // STUDY hca-1208
+        std::vector<int64_t> q = hca_bernstein_q(obs, n_obs, src_l, src_r, n_src, ground_z, tau);
+        long long hist[8] = {};
+        for (int64_t v : q) hist[v <= 3 ? 0 : v <= 6 ? 1 : v <= 12 ? 2 : v <= 24 ? 3 : v <= 48 ? 4 : v <= 96 ? 5 : v < 192 ? 6 : 7]++;
+        std::fprintf(stderr, "HCA q per-source hist <=3:%lld <=6:%lld <=12:%lld <=24:%lld <=48:%lld <=96:%lld <192:%lld 192:%lld\n",
+                     hist[0], hist[1], hist[2], hist[3], hist[4], hist[5], hist[6], hist[7]);
+        return q;
+    }
     auto norm3 = [](double x, double y, double z) { return std::sqrt((x * x + y * y) + z * z); };
     std::vector<double> mir_l(3 * n_src), d(3 * n_src), dd(n_src), len(n_src);
     for (size_t j = 0; j < n_src; j++) {
@@ -1695,6 +1772,7 @@ std::string Front::build(const FrontInputs &in_raw) {
 // `Remainder.field_windows`' grid, source nodes and moment weights, each
 // spelled as the Python expression it replaces.
 std::string Front::prepare_compose(int64_t n_qp_sommerfeld) {
+    hca2::Prof hca2_p("above_prepare_compose");  // STUDY hca2-1209
     const size_t n = static_cast<size_t>(n_basis), ns = static_cast<size_t>(n_seg);
     // `complex(float(eps_r), -float(sigma) / (omega * eps0))`
     eps_t = cd(ground_eps_r_, (-ground_sigma_) / (omega * EPS));
@@ -1758,6 +1836,7 @@ std::string Front::prepare_compose(int64_t n_qp_sommerfeld) {
     // The lazy view (momwire#1512): its nodes are filled below, once the
     // census of the windows' reads has named them.
     grid = &somm_core::get_grid_lazy(eps_t, k, r1_max, omega, MU);
+    hca_study::ref_set(eps_t, k, omega, MU);  // STUDY hca-1208 REF-1
     std::vector<double> xq, wq;
     if (!leggauss(n_qp_rem, xq, wq)) return "remainder-order";
     const size_t q = static_cast<size_t>(n_qp_rem);

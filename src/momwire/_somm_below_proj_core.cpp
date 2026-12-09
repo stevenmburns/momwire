@@ -308,11 +308,16 @@ static inline cd proj_one_below(const somm_proj::GridView &G, double th_min,
     const double theta = std::atan2(hh, rho);
     r1_out = r1;
     th_out = theta;
+    cd surf[4];
+    if (hca2::below_on()) {  // STUDY hca2-1209
+        hca2::eval1(hca2::below(), rho, hh, surf);
+    } else {
     BelowStencil st;
     below_stencil(G, th_min, th_band_floor_hi, th_band_lo_hi, th_band_hi, r1,
                   theta, st);
-    cd surf[4];
     below_surfaces(st, surf);
+    }
+    if (hca_study::below().on) hca_study::eval(hca_study::below(), rho, hh, surf);  // STUDY
     const cd g = below_divide_out(k_p, k_m, rho, hh, r1);
     return below_project(G, surf, g, rho, dx, dy, tox, toy, toz, sux, suy,
                          sthsrc, stzsrc);
@@ -462,7 +467,8 @@ void below_field_proj_batch(const somm_proj::GridView &G, size_t n_reg, double t
         nR32[g] = static_cast<int>(G.nR[g]);
         nTh32[g] = static_cast<int>(G.nTh[g]);
     }
-    const bool use_lanes = blocked && lanes;
+    const bool use_lanes = blocked && lanes && !hca_study::below().on;  // STUDY hca-1208 (hca2 keeps the lanes)
+    const bool hca2_on = hca2::below_on();  // STUDY hca2-1209
 #if MW568_CEXP_SPLIT
     const bool split = use_lanes && cexp_split_ok();
 #endif
@@ -561,6 +567,9 @@ void below_field_proj_batch(const somm_proj::GridView &G, size_t n_reg, double t
                         // Whole lane groups through the lanes, the last
                         // nb % W pairs through the scalar stages below.
                         const int nq = nb - nb % mw_lanes::W;
+                        if (hca2_on) {  // STUDY hca2-1209: the atlas's batch, SoA out
+                            hca2::eval_soa_rt(hca2::below(), nq, rho, hh, r1, th, &l_sre[0][0], &l_sim[0][0], B);
+                        } else {
                         for (int b = 0; b < nq; b += mw_lanes::W)
                             below_stencil_lanes(
                                 G, nR32, nTh32, th_min, th_band_floor_hi,
@@ -570,6 +579,7 @@ void below_field_proj_batch(const somm_proj::GridView &G, size_t n_reg, double t
                             somm_proj_lanes::surfaces_lanes<B, true>(
                                 G, l_reg[b], l_i0[b], l_j0[b], l_wr, l_wt,
                                 l_sre, l_sim, b);
+                        }
 #if MW568_CEXP_SPLIT
                         if (split) {
                             for (int b = 0; b < nq; ++b) {
@@ -597,12 +607,20 @@ void below_field_proj_batch(const somm_proj::GridView &G, size_t n_reg, double t
                         b_lo = nq;
                     }
 #endif
+                    if (hca2_on) {  // STUDY hca2-1209
+                        for (int b = b_lo; b < nb; ++b)
+                            hca2::eval1(hca2::below(), rho[b], hh[b], surf[b]);
+                    } else {
                     for (int b = b_lo; b < nb; ++b)
                         below_stencil(G, th_min, th_band_floor_hi,
                                                    th_band_lo_hi, th_band_hi,
                                                    r1[b], th[b], st[b]);
                     for (int b = b_lo; b < nb; ++b)
                         below_surfaces(st[b], surf[b]);
+                    }
+                    if (hca_study::below().on)  // STUDY hca-1208
+                        for (int b = b_lo; b < nb; ++b)
+                            hca_study::eval(hca_study::below(), rho[b], hh[b], surf[b]);
                     for (int b = b_lo; b < nb; ++b)
                         g[b] = below_divide_out(k_p, km, rho[b],
                                                              hh[b], r1[b]);
