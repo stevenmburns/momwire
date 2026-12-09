@@ -56,6 +56,17 @@ constexpr double DR_FAR_LAMBDA = 0.2;
 constexpr double DTH_FAR_DEG = 2.5;
 constexpr double N0_CAP = 513;
 constexpr double TH_SPLIT_DEG = 30.0;
+// `_SOMM_NEAR_GRAZE_KEYED` (momwire#2298): the near grazing band on the steep
+// band's keyed dR1; its comment in `_sommerfeld` has why.
+constexpr bool NEAR_GRAZE_KEYED = true;
+// `_SOMM_NTH0_CAP`: the grazing band's theta node-count cap (its comment).
+constexpr long long NTH0_CAP = 13;
+// `_SOMM_GRAZE_DR_FLOOR_LAMBDA`: the grazing band's keyed dR1 floor (its comment).
+constexpr double GRAZE_DR_FLOOR_LAMBDA = 0.01 / 16.0;
+// `_SOMM_GRID_LAYOUT`: the lattice's generation, in the store's key
+// (`master_path`, `serialize`), so a master filled on another lattice is
+// another file and never read as this one. 1 was the layout before #2298.
+constexpr uint64_t GRID_LAYOUT = 2;
 constexpr double EPS_IM_BUCKET = 0.10;
 constexpr double R1_SWEEP_SLACK = 0.05;
 constexpr double DEG_TO_RAD = PI / 180.0;  // np.radians
@@ -270,11 +281,23 @@ Grid layout_grid(cd eps_t, double k2, double r1_max, double omega, double mu, cd
     const double dr0 = py_min(0.01 * lam, py_max(layer / 4.0, g.r_break / (N0_CAP - 1)));
     g.r0_fill = layer < 0.25 * dr0 ? 0.5 * dr0 : 0.0;
     const double split = TH_SPLIT_DEG;
+    // momwire#2298: the grazing band keyed to a thin layer or an undamped
+    // ground wave (`_SOMM_NEAR_GRAZE_KEYED`'s comment), operand for operand.
+    const bool undamped = std::fabs(k1.imag()) * g.r_break < 1.0;
+    const bool thin = layer < 0.01 * lam;
+    const bool graze_keyed = NEAR_GRAZE_KEYED && (thin || undamped);
+    double dth_graze = 10.0;
+    if (NEAR_GRAZE_KEYED && undamped) {
+        const double target = py_min(10.0, (1.0 / (g.r_break * k1.real())) * RAD_TO_DEG);
+        const long long n_th0 = std::min(static_cast<long long>(std::ceil(TH_SPLIT_DEG / target)) + 1, NTH0_CAP);
+        dth_graze = TH_SPLIT_DEG / static_cast<double>(n_th0 - 1);
+    }
     struct Lay {
         double r0, r1, dr, th0, th1, dth;
     };
     std::vector<Lay> layout = {
-        {0.0, g.r_break, 0.01 * lam, 0.0, split, 10.0},
+        {0.0, g.r_break, graze_keyed ? py_max(dr0, GRAZE_DR_FLOOR_LAMBDA * lam) : 0.01 * lam, 0.0, split,
+         dth_graze},
         {0.0, g.r_break, dr0, split, 90.0, 10.0},
         {g.r_break, g.r_near, py_min(0.05 * lam, beat / 6.0), 0.0, split, dth2},
         {g.r_break, g.r_near, py_min(0.1 * lam, beat / 6.0), split, 90.0, 10.0},
@@ -503,11 +526,11 @@ struct DiskConfig {
 DiskConfig g_disk;
 DiskStats g_stats;
 
-// MWSOMMGRID1: every node held (the eager fill's files). MWSOMMGRID2
-// (momwire#1512's lazy masters): each region's node mask, then its values
-// (NaN where the mask is clear). Both read; only 2 is written.
-const char MAGIC1[] = "MWSOMMGRID1\n";
-const char MAGIC2[] = "MWSOMMGRID2\n";
+// MWSOMMGRID3 (momwire#2298): MWSOMMGRID2's file (momwire#1512's lazy
+// masters: each region's node mask, then its values, NaN where the mask is
+// clear) with GRID_LAYOUT after the tag. Only 3 is read or written: the
+// files before it (1, every node held; 2) are all on layout 1.
+const char MAGIC3[] = "MWSOMMGRID3\n";
 
 uint64_t fnv1a(const std::string &b) {
     uint64_t h = 1469598103934665603ull;
@@ -544,16 +567,18 @@ uint64_t bits(double x) {
 fs::path master_path(const double key[5]) {
     std::string kb;
     for (int i = 0; i < 5; i++) put(kb, key[i]);
+    put(kb, GRID_LAYOUT);  // momwire#2298: another lattice is another file
     char buf[40];
     std::snprintf(buf, sizeof buf, "master-%016llx.grid", static_cast<unsigned long long>(fnv1a(kb)));
     return g_disk.dir / buf;
 }
 
 std::string serialize(const double key[5], const Grid &g) {
-    std::string b(MAGIC2);
+    std::string b(MAGIC3);
     const uint64_t tl = g_disk.tag.size();
     put(b, tl);
     b += g_disk.tag;
+    put(b, GRID_LAYOUT);
     for (int i = 0; i < 5; i++) put(b, key[i]);
     const double scalars[13] = {g.eps_t.real(), g.eps_t.imag(), g.lattice_eps.real(),
                                 g.lattice_eps.imag(), g.k2, g.omega, g.mu, g.r1_max,
@@ -581,11 +606,9 @@ std::string serialize(const double key[5], const Grid &g) {
 // whoever filled it). Returns how many nodes were taken, or -1 when the
 // file is not this master's.
 long long deserialize_merge(const std::string &b, const double key[5], Grid &g) {
-    const size_t m = sizeof(MAGIC2) - 1;
-    static_assert(sizeof(MAGIC1) == sizeof(MAGIC2), "one magic length");
+    const size_t m = sizeof(MAGIC3) - 1;
     if (b.size() < m + sizeof(uint64_t)) return -1;
-    const bool v2 = b.compare(0, m, MAGIC2) == 0;
-    if (!v2 && b.compare(0, m, MAGIC1) != 0) return -1;
+    if (b.compare(0, m, MAGIC3) != 0) return -1;
     uint64_t sum;
     std::memcpy(&sum, b.data() + b.size() - sizeof sum, sizeof sum);
     if (fnv1a(b.substr(0, b.size() - sizeof sum)) != sum) return -1;
@@ -595,6 +618,8 @@ long long deserialize_merge(const std::string &b, const double key[5], Grid &g) 
         tl != g_disk.tag.size())
         return -1;
     at += tl;
+    uint64_t layout;
+    if (!get(b, at, layout) || layout != GRID_LAYOUT) return -1;
     for (int i = 0; i < 5; i++) {
         double k;
         if (!get(b, at, k) || bits(k) != bits(key[i])) return -1;
@@ -625,9 +650,9 @@ long long deserialize_merge(const std::string &b, const double key[5], Grid &g) 
             bits(th0) != bits(R.th0) || bits(dth) != bits(R.dth) || n_th != R.n_th ||
             nv != R.vals.size())
             return -1;
-        const size_t nm = v2 ? R.have.size() : 0;
+        const size_t nm = R.have.size();
         if (nm > b.size() - at) return -1;
-        const size_t mask_at = v2 ? at : std::string::npos;
+        const size_t mask_at = at;
         at += nm;
         if (nv > (b.size() - at) / sizeof(cd)) return -1;
         takes.push_back(Take{r, mask_at, at});
@@ -640,7 +665,7 @@ long long deserialize_merge(const std::string &b, const double key[5], Grid &g) 
         const size_t mm = R.have.size();
         for (size_t q = 0; q < mm; q++) {
             if (R.have[q]) continue;
-            if (t.mask_at != std::string::npos && b[t.mask_at + q] == 0) continue;
+            if (b[t.mask_at + q] == 0) continue;
             for (int k = 0; k < 4; k++)
                 std::memcpy(&R.vals[k * mm + q], b.data() + t.vals_at + (k * mm + q) * sizeof(cd),
                             sizeof(cd));

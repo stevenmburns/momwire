@@ -124,6 +124,58 @@ _SOMM_N0_CAP = 513
 # layout comment in SommerfeldGrid.__init__ for why it sits at 30).
 _SOMM_TH_SPLIT_DEG = 30.0
 
+# The near grazing band follows the soil where its fixed lattice (0.01
+# lambda, 10 deg) cannot follow the ground (momwire#2298), and nowhere else:
+#
+# * a layer thinner than one fixed row (1/|k1| < 0.01 lambda: sea water,
+#   any eps~ -> infinity deck) takes the steep band's keyed dR1,
+#   min(0.01 lambda, max(layer / 4, floor)). A wire a few cm over it reads
+#   the grazing band inside the layer (two radials 2 cm up are at
+#   theta ~ 0 from each other): surface radials over sea water at 7 MHz
+#   were 1.6e-2 off in Zin, 6.7e-6 keyed. This band's dR1 is floored at
+#   `_SOMM_GRAZE_DR_FLOOR_LAMBDA` (0.01 lambda / 16), coarser than the steep
+#   band's N0_CAP floor, because every row here is paid for on a sea-water
+#   fill: measured on those radials, no floor 4.5e-6 (513 rows, the sr32
+#   cold ground fill ~19x today's), / 16 6.7e-6 (~1.6x fewer rows), / 8
+#   6.0e-5, / 4 2.1e-4; dipoles at 0.01 lambda and the 28 MHz decks were
+#   flat to / 8.
+# * a ground whose wave is not damped across the band (Im(k1) r_break < 1:
+#   a lossless or near-lossless high-eps ground) takes the same keyed dR1
+#   and a dtheta of one radian of that wave's phase, 1 / (r_break Re(k1)),
+#   never coarser than 10 deg. A lossless eps 80 dipole at 0.01 lambda was
+#   8.8e-4 off, 5.9e-5 keyed; theta alone left surface radials at
+#   1.5e-4, which is why both axes are keyed.
+#
+# Every other ground keeps the lattice before, bit for bit, including an
+# average soil whose layer / 4 is a little under 0.01 lambda (13 / 0.005 at
+# 7 MHz, 0.0093 lambda): keying it moved its decks by 1e-6 to 5e-6 against
+# errors of 1e-5 to 1e-4, two better and one worse, so that error is the
+# later read-driven step's to resolve. False is the lattice before
+# everywhere.
+_SOMM_NEAR_GRAZE_KEYED = True
+
+# The near grazing band's keyed dR1 floor, wavelengths (the comment above).
+# A lossless eps 80 ground (layer / 4 = 0.0045 lambda) is above it.
+_SOMM_GRAZE_DR_FLOOR_LAMBDA = 0.01 / 16.0
+
+# The grazing band's theta node-count cap, the theta twin of `_SOMM_N0_CAP`:
+# 1 / (r_break Re(k1)) has no floor as eps~ -> infinity on a lossless
+# ground, and the eps_r = 1e12 PEC-limit decks asked for 6e5 theta rows
+# (a 28 GB fill). The cap is harmless there: the ground's field falls as
+# 1 / sqrt(eps~) towards the PEC image, so what the rows would resolve
+# carries almost none of the answer. 13 nodes is a 2.5 deg cell, which
+# every lossless ground up to eps_r ~ 330 resolves at its own bound, four
+# times water's 80 (which takes 7). Each node costs the PEC-limit decks
+# fill time (test_282 with eps_r 1e6 and 1e12: 1.2 s before #2298, 2.7 s
+# at 4 nodes, 6.5 s at 13, 14 s at 31), which is why it is not finer.
+_SOMM_NTH0_CAP = 13
+
+# The lattice's generation, carried in every disk key of the above masters
+# (`_layout_key`, and the executable's store), so a table filled on another
+# lattice is never read as this one: 1 was the layout before momwire#2298,
+# 2 the soil-keyed grazing band. Bump it with any layout change.
+_SOMM_GRID_LAYOUT = 2
+
 # Frequency-axis grid reuse (issue #159, phase 2). In wavelength coordinates
 # the four surfaces obey S = omega * mu * G(eps_t; R1/lambda, theta): omega
 # and mu enter iv_surfaces_direct only through the linear eq-123
@@ -1011,7 +1063,7 @@ class SommerfeldGrid:
     = 30° so the inner zone's two bands can carry different R₁ lattices
     (momwire#443):
 
-      1: R₁ ∈ [0, 0.2λ],      θ ∈ [0°, 30°],  ΔR₁ = 0.01λ, Δθ = 10°
+      1: R₁ ∈ [0, 0.2λ],      θ ∈ [0°, 30°],  ΔR₁ = 0.01λ‡, Δθ = 10°
       2: R₁ ∈ [0, 0.2λ],      θ ∈ [30°, 90°], ΔR₁ = 0.01λ‡, Δθ = 10°
       3: R₁ ∈ [0.2λ, r_near], θ ∈ [0°, 30°],  ΔR₁ = 0.05λ†, Δθ = 5°
       4: R₁ ∈ [0.2λ, r_near], θ ∈ [30°, 90°], ΔR₁ = 0.1λ†,  Δθ = 10°
@@ -1021,7 +1073,11 @@ class SommerfeldGrid:
     low-loss grounds, applied to both outer near regions.)
     (‡ keyed down to the near-interface boundary layer width 1/(4|k₁|),
     floored at 0.2λ/(`_SOMM_N0_CAP` − 1) — the momwire#443 contact fix,
-    see the layout comment in `__init__`.)
+    see the layout comment in `__init__`. Since momwire#2298 region 1
+    takes the same keyed spacing, floored at 0.01λ/16, on a layer thinner
+    than 0.01λ or a ground wave undamped across the band, and its Δθ follows
+    the undamped wave;
+    every other ground keeps 0.01λ and 10° there, `_SOMM_NEAR_GRAZE_KEYED`.)
 
     When the geometry extends past `r_near`, two coarse far regions cover
     the rest (issue #159 — the surfaces' fine lateral-wave structure has
@@ -1135,8 +1191,22 @@ class SommerfeldGrid:
         self._r0_fill = 0.5 * dr0 if layer < 0.25 * dr0 else 0.0
 
         split = _SOMM_TH_SPLIT_DEG
+        # momwire#2298: the grazing band keyed to the soil where its fixed
+        # lattice cannot follow the ground (the `_SOMM_NEAR_GRAZE_KEYED`
+        # comment has which grounds). This reverses the layout comment above
+        # on one point: wires a few cm up (surface radials) DO query small R1
+        # at grazing, so a thin layer is keyed in both bands.
+        undamped = abs(k1.imag) * self.r_break < 1.0
+        thin = layer < 0.01 * lam
+        keyed = _SOMM_NEAR_GRAZE_KEYED and (thin or undamped)
+        dr_graze = max(dr0, _SOMM_GRAZE_DR_FLOOR_LAMBDA * lam) if keyed else 0.01 * lam
+        dth_graze = 10.0
+        if _SOMM_NEAR_GRAZE_KEYED and undamped:
+            target = min(10.0, np.degrees(1.0 / (self.r_break * k1.real)))
+            n_th0 = min(int(np.ceil(_SOMM_TH_SPLIT_DEG / target)) + 1, _SOMM_NTH0_CAP)
+            dth_graze = _SOMM_TH_SPLIT_DEG / (n_th0 - 1)
         layout = [
-            (0.0, self.r_break, 0.01 * lam, 0.0, split, 10.0),
+            (0.0, self.r_break, dr_graze, 0.0, split, dth_graze),
             (0.0, self.r_break, dr0, split, 90.0, 10.0),
             (self.r_break, self.r_near, min(0.05 * lam, beat / 6.0), 0.0, split, dth2),
             (self.r_break, self.r_near, min(0.1 * lam, beat / 6.0), split, 90.0, 10.0),
@@ -1357,6 +1427,10 @@ class SommerfeldGrid:
         n = 0
         for a, b in zip(self._regions, other._regions, strict=True):
             if a["vals"].shape != b["vals"].shape:
+                return 0
+            # The same lattice, not only the same node count (momwire#2298:
+            # the disk key carries the layout too; this is the second check).
+            if any(a[k] != b[k] for k in ("r0", "dr", "th0", "dth")):
                 return 0
         for a, b in zip(self._regions, other._regions, strict=True):
             have_b = b.get("have")
@@ -1778,6 +1852,13 @@ def check_read(values, who):
         )
 
 
+def _layout_key():
+    """The lattice's identity in the above masters' disk key (momwire#2298):
+    a table stored on another layout is another file, never read as this
+    one. Read at call time, as `_somm_disk_cache.state_tag` is."""
+    return ("layout", _SOMM_GRID_LAYOUT, _SOMM_NEAR_GRAZE_KEYED)
+
+
 def _norm_master(rung, r1b_wl, lattice_eps, cancel_flag=0):
     """The normalized master for one ladder rung on one lattice, cached in
     `_NORM_CACHE` under (rung, r1 bucket, lattice rung).
@@ -1800,7 +1881,7 @@ def _norm_master(rung, r1b_wl, lattice_eps, cancel_flag=0):
             lattice_eps=lattice_eps,
             lazy=True,
         )
-        stored = _somm_disk_cache.fetch(nkey)
+        stored = _somm_disk_cache.fetch(nkey, extra=_layout_key())
         if stored is not None:
             master.take_nodes(stored)
             _times.count("disk")
@@ -1819,14 +1900,15 @@ def _ensure_master(nkey, master, need, cancel_flag=0):
     newest nodes from the file -- refilled on demand -- and never mix bytes."""
     if master.missing(need) is None:
         return
-    if master.take_nodes(_somm_disk_cache.fetch(nkey)) and master.missing(need) is None:
+    stored = _somm_disk_cache.fetch(nkey, extra=_layout_key())
+    if master.take_nodes(stored) and master.missing(need) is None:
         _times.count("disk")
         return
     master.fill_nodes(need, cancel_flag)
     _times.count("built")
     if _somm_disk_cache.enabled():
-        master.take_nodes(_somm_disk_cache.fetch(nkey))
-        _somm_disk_cache.store(nkey, master)
+        master.take_nodes(_somm_disk_cache.fetch(nkey, extra=_layout_key()))
+        _somm_disk_cache.store(nkey, master, extra=_layout_key())
 
 
 def _all_nodes(grid):
