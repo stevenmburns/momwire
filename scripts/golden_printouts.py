@@ -17,8 +17,9 @@ A second corpus, the STABLE-PATH one (``--corpus stable``, written to
 tests/fixtures/stable_path_goldens/), widens the same record past the NEC-5
 seam's two bases: the NEC-4.2 slot on the point-matched sinusoidal (sin42)
 and B-spline (bs42) bases, Sinusoidal-Galerkin (a Python engine) on both
-slots, more finite grounds for bspline and razor2p, and a buried-radial
-deck. With the NEC-5 corpus it is what `tests/test_stable_path_tripwire.py`
+slots, more finite grounds for bspline and razor2p, a buried-radial
+deck, and an eight-radial crossing field for bs2's default crossing route
+(momwire#2298). With the NEC-5 corpus it is what `tests/test_stable_path_tripwire.py`
 holds byte-identical with every experimental flag at its default
 (`momwire._features`: off, but for the default-on features, which are on):
 
@@ -240,12 +241,19 @@ _NEC5_EXTRA_DECKS = (
     "bspline_printout_buried/ab_hub8.nec",
 )
 
+# bs2's crossing route as it runs by default since momwire#2298: an invented
+# eight-radial field whose 70 above-ground segments take B1
+# (`crossing_above_rule`, >= 64), on both slots. ab_hub8 above stays under
+# that floor, so without this deck the tripwire never saw the route.
+_B1_DECKS = ("stable_path_b1_2298/rf8_crossing.nec",)
+
 STABLE_CASES = (
     *((d, "nec4", "sinusoidal") for d in _NEC42_DECKS),
     *((d, "nec4", "bs2") for d in _NEC42_DECKS),
     *((d, "nec5", "sg") for d in _SG_NEC5_DECKS),
     *((d, "nec4", "sg") for d in _SG_NEC42_DECKS),
     *((d, "nec5", b) for d in _NEC5_EXTRA_DECKS for b in BASES),
+    *((d, dialect, "bs2") for d in _B1_DECKS for dialect in ("nec5", "nec4")),
 )
 
 
