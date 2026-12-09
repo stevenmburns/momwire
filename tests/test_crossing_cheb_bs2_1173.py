@@ -218,7 +218,14 @@ def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
     """Where numpy bundles no OpenBLAS (`_aca.numpy_cblas` None), the flag on
     takes the shipped serve: the route says "no-blas", no table is built,
     and Y is the flag-off Y bit for bit. Runs everywhere: the lookup is
-    forced to None here, in-process."""
+    forced to None here, in-process.
+
+    A process's FIRST bs2 solve is not its later ones' bits, flag or no
+    flag (main too): scipy's own OpenBLAS (libscipy_openblas, not numpy's)
+    loads during that solve, after `_thread_policy` has sized the pools, so
+    it runs that solve on its start-up count (every core) and later solves
+    on the policy's. A warm-up solve first, discarded, puts the off and on
+    solves on the same pools."""
     sys.path.insert(0, str(SPLIT))
     import printout_compare as pc
 
@@ -227,6 +234,7 @@ def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
             monkeypatch.delenv(k)
     monkeypatch.setattr(_aca, "numpy_cblas", lambda names: None)
     text = (DECKS / "hub8.nec").read_text(encoding="latin-1")
+    pc.python_printout(text, basis="bs2")
     runs_off, runs_on = [], []
     off = pc.python_printout(text, basis="bs2", runs=runs_off)
     monkeypatch.setenv(ENV, "1")
