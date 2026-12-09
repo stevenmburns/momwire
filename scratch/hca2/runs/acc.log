@@ -1,0 +1,146 @@
+ship ship-rf32 th=8 wall=5.13 rss_mb=377 user=27.04 sys=0.14 load=2.60 Z= | FILL= 5.063 SEC., FACTOR= 0.033 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=11.242 load_ms=0.000 seam_ms=7.709 ground_ms=14.101 fill_ms=5063.238 factor_ms=33.369 rp_ms=0.000 near_ms=0.000 run_ms=0.305 printout_ms=1.794 write_ms=0.082 other_ms=3.055 total_ms=5134.895 ground_built=87 ground_disk=0 ground_blended=1
+shipcc shipcc-rf32 th=8 wall=0.63 rss_mb=136 user=4.68 sys=0.04 load=2.60 Z= | FILL= 0.577 SEC., FACTOR= 0.036 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=4.040 load_ms=0.000 seam_ms=1.365 ground_ms=14.114 fill_ms=576.785 factor_ms=35.829 rp_ms=0.000 near_ms=0.000 run_ms=0.299 printout_ms=1.791 write_ms=0.079 other_ms=1.012 total_ms=635.314 ground_built=4 ground_disk=0 ground_blended=1
+hca2 hca2-rf32 th=8 wall=0.62 rss_mb=136 user=4.65 sys=0.03 load=2.60 Z=51.694366690127843 44.840742508190431 | FILL= 0.588 SEC., FACTOR= 0.032 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.255 load_ms=0.000 seam_ms=1.366 ground_ms=0.096 fill_ms=588.002 factor_ms=31.706 rp_ms=0.000 near_ms=0.000 run_ms=0.357 printout_ms=1.847 write_ms=0.069 other_ms=0.934 total_ms=634.632 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 5329632 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 83842
+A A-rf32 th=8 wall=5.12 rss_mb=377 user=27.04 sys=0.15 load=2.35 Z=51.692150992211609 44.842008339321573 | FILL= 5.059 SEC., FACTOR= 0.030 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=5.800 load_ms=0.000 seam_ms=1.379 ground_ms=14.134 fill_ms=5058.534 factor_ms=30.489 rp_ms=0.000 near_ms=0.000 run_ms=0.306 printout_ms=1.903 write_ms=0.072 other_ms=1.417 total_ms=5114.034 ground_built=87 ground_disk=0 ground_blended=1
+B B-rf32 th=8 wall=0.62 rss_mb=136 user=4.62 sys=0.03 load=2.35 Z=51.692150977215043 44.842008323478254 | FILL= 0.568 SEC., FACTOR= 0.031 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=2.639 load_ms=0.000 seam_ms=1.374 ground_ms=14.358 fill_ms=568.389 factor_ms=30.665 rp_ms=0.000 near_ms=0.000 run_ms=0.283 printout_ms=1.804 write_ms=0.066 other_ms=0.833 total_ms=620.411 ground_built=4 ground_disk=0 ground_blended=1
+D-t9 D-t9-rf32 th=8 wall=1.01 rss_mb=136 user=6.67 sys=0.02 load=2.35 Z=51.694410221278261 44.840629332422537 | FILL= 0.957 SEC., FACTOR= 0.046 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=4.960 load_ms=0.000 seam_ms=1.363 ground_ms=0.090 fill_ms=956.897 factor_ms=45.564 rp_ms=0.000 near_ms=0.000 run_ms=0.280 printout_ms=1.794 write_ms=0.074 other_ms=0.810 total_ms=1011.833 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 19614496 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 307043
+D-t10 D-t10-rf32 th=8 wall=1.01 rss_mb=136 user=6.71 sys=0.03 load=2.35 Z=51.694410221280243 44.840629332423504 | FILL= 0.965 SEC., FACTOR= 0.042 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=6.512 load_ms=0.000 seam_ms=1.352 ground_ms=0.086 fill_ms=965.225 factor_ms=41.520 rp_ms=0.000 near_ms=0.000 run_ms=0.288 printout_ms=1.836 write_ms=0.071 other_ms=0.796 total_ms=1017.686 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 21717344 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 339900
+D-t1e-6 D-t1e-6-rf32 th=8 wall=0.93 rss_mb=136 user=5.97 sys=0.04 load=0.94 Z=51.694410220356623 44.840629328614234 | FILL= 0.867 SEC., FACTOR= 0.048 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=6.547 load_ms=0.000 seam_ms=7.505 ground_ms=0.088 fill_ms=866.541 factor_ms=48.055 rp_ms=0.000 near_ms=0.000 run_ms=0.293 printout_ms=1.813 write_ms=0.075 other_ms=3.151 total_ms=934.068 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 13305952 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 208472
+D-t1e-7 D-t1e-7-rf32 th=8 wall=0.94 rss_mb=136 user=6.15 sys=0.04 load=0.94 Z=51.694410221367342 44.840629332722322 | FILL= 0.898 SEC., FACTOR= 0.042 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=9.183 load_ms=0.000 seam_ms=1.368 ground_ms=0.090 fill_ms=898.401 factor_ms=42.201 rp_ms=0.000 near_ms=0.000 run_ms=0.301 printout_ms=1.781 write_ms=0.073 other_ms=0.720 total_ms=954.118 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 15408800 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 241329
+D-t1e-8 D-t1e-8-rf32 th=8 wall=0.99 rss_mb=136 user=6.46 sys=0.03 load=0.94 Z=51.69441022123231 44.840629332344832 | FILL= 0.938 SEC., FACTOR= 0.046 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=9.523 load_ms=0.000 seam_ms=1.360 ground_ms=0.089 fill_ms=937.505 factor_ms=46.167 rp_ms=0.000 near_ms=0.000 run_ms=0.298 printout_ms=1.940 write_ms=0.064 other_ms=0.787 total_ms=997.734 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 17439136 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 273053
+D-t1e-4 D-t1e-4-rf32 th=8 wall=0.84 rss_mb=136 user=5.32 sys=0.05 load=1.44 Z=51.694410375362871 44.840629500964802 | FILL= 0.799 SEC., FACTOR= 0.031 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.060 load_ms=0.000 seam_ms=1.348 ground_ms=0.085 fill_ms=798.736 factor_ms=30.750 rp_ms=0.000 near_ms=0.000 run_ms=0.291 printout_ms=1.824 write_ms=0.080 other_ms=1.437 total_ms=844.612 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 9100256 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 142758
+D-t1e-5 D-t1e-5-rf32 th=8 wall=0.88 rss_mb=136 user=5.67 sys=0.02 load=1.44 Z=51.694410364879033 44.840629487696987 | FILL= 0.835 SEC., FACTOR= 0.042 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.082 load_ms=0.000 seam_ms=1.371 ground_ms=0.090 fill_ms=834.857 factor_ms=42.182 rp_ms=0.000 near_ms=0.000 run_ms=0.314 printout_ms=1.949 write_ms=0.072 other_ms=0.707 total_ms=891.625 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 11166848 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 174482
+P-B1 P-B1-rf32 th=1 wall=3.16 rss_mb=120 user=3.13 sys=0.03 load=2.06 Z=51.69215097721483 44.842008323476804 | FILL= 2.917 SEC., FACTOR= 0.139 SEC.
+   times: route=cxx threads=1 runs=1 start_ms=7.412 load_ms=0.000 seam_ms=1.432 ground_ms=101.541 fill_ms=2916.650 factor_ms=138.547 rp_ms=0.000 near_ms=0.000 run_ms=0.280 printout_ms=1.784 write_ms=0.073 other_ms=0.635 total_ms=3168.354 ground_built=4 ground_disk=0 ground_blended=1
+P-H1 P-H1-rf32 th=1 wall=3.80 rss_mb=120 user=3.77 sys=0.02 load=1.98 Z=51.694410375362182 44.84062950095813 | FILL= 3.662 SEC., FACTOR= 0.141 SEC.
+   times: route=cxx threads=1 runs=1 start_ms=1.755 load_ms=0.000 seam_ms=1.381 ground_ms=0.083 fill_ms=3661.816 factor_ms=141.273 rp_ms=0.000 near_ms=0.000 run_ms=0.272 printout_ms=1.759 write_ms=0.077 other_ms=0.322 total_ms=3808.738 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+P-B8 P-B8-rf32 th=8 wall=0.63 rss_mb=136 user=4.68 sys=0.03 load=1.98 Z=51.692150977215043 44.842008323478254 | FILL= 0.568 SEC., FACTOR= 0.040 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=2.268 load_ms=0.000 seam_ms=1.370 ground_ms=14.115 fill_ms=568.140 factor_ms=40.390 rp_ms=0.000 near_ms=0.000 run_ms=0.295 printout_ms=1.800 write_ms=0.068 other_ms=0.773 total_ms=629.219 ground_built=4 ground_disk=0 ground_blended=1
+P-H8 P-H8-rf32 th=8 wall=0.84 rss_mb=136 user=5.34 sys=0.02 load=1.98 Z=51.694410375362871 44.840629500964802 | FILL= 0.796 SEC., FACTOR= 0.038 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=5.005 load_ms=0.000 seam_ms=1.363 ground_ms=0.091 fill_ms=795.610 factor_ms=38.022 rp_ms=0.000 near_ms=0.000 run_ms=0.309 printout_ms=1.912 write_ms=0.074 other_ms=0.961 total_ms=843.346 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+P-H1 P-H1-rf32 th=1 wall=3.82 rss_mb=121 user=3.79 sys=0.03 load=1.61 Z=51.694410375362182 44.84062950095813 | FILL= 3.680 SEC., FACTOR= 0.139 SEC.
+   times: route=cxx threads=1 runs=1 start_ms=2.652 load_ms=0.000 seam_ms=1.348 ground_ms=0.087 fill_ms=3679.826 factor_ms=139.037 rp_ms=0.000 near_ms=0.000 run_ms=0.272 printout_ms=1.796 write_ms=0.075 other_ms=0.296 total_ms=3825.388 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+P-H8 P-H8-rf32 th=8 wall=0.70 rss_mb=136 user=5.27 sys=0.04 load=1.61 Z=51.694410375362871 44.840629500964802 | FILL= 0.664 SEC., FACTOR= 0.037 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=9.471 load_ms=0.000 seam_ms=1.376 ground_ms=0.090 fill_ms=664.212 factor_ms=36.649 rp_ms=0.000 near_ms=0.000 run_ms=0.304 printout_ms=1.928 write_ms=0.075 other_ms=0.732 total_ms=714.837 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+P-H1 P-H1-rf32 th=1 wall=3.73 rss_mb=130 user=3.70 sys=0.02 load=1.12 Z=51.694410375362182 44.84062950095813 | FILL= 3.590 SEC., FACTOR= 0.140 SEC.
+   times: route=cxx threads=1 runs=1 start_ms=6.254 load_ms=0.000 seam_ms=1.318 ground_ms=0.084 fill_ms=3590.067 factor_ms=140.319 rp_ms=0.000 near_ms=0.000 run_ms=0.277 printout_ms=1.787 write_ms=0.074 other_ms=0.425 total_ms=3740.604 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 9100256 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 142758
+P-H8 P-H8-rf32 th=8 wall=0.69 rss_mb=136 user=5.16 sys=0.03 load=1.12 Z=51.694410375362871 44.840629500964802 | FILL= 0.648 SEC., FACTOR= 0.035 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=3.781 load_ms=0.000 seam_ms=1.376 ground_ms=0.085 fill_ms=647.613 factor_ms=34.711 rp_ms=0.000 near_ms=0.000 run_ms=0.289 printout_ms=1.808 write_ms=0.074 other_ms=0.800 total_ms=690.537 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 9100256 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 142758
+acc-A acc-A-rf16 th=8 wall=1.70 rss_mb=225 user=10.04 sys=0.07 load=1.21 Z=60.57248499045496 56.831731321058022 | FILL= 1.663 SEC., FACTOR= 0.010 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=6.682 load_ms=0.000 seam_ms=0.764 ground_ms=14.177 fill_ms=1662.686 factor_ms=9.637 rp_ms=0.000 near_ms=0.000 run_ms=0.202 printout_ms=1.139 write_ms=0.062 other_ms=1.070 total_ms=1696.418 ground_built=59 ground_disk=0 ground_blended=1
+acc-B acc-B-rf16 th=8 wall=0.22 rss_mb=55 user=1.74 sys=0.02 load=1.75 Z=60.572484971536404 56.831731307844521 | FILL= 0.192 SEC., FACTOR= 0.009 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=3.510 load_ms=0.000 seam_ms=0.752 ground_ms=15.021 fill_ms=191.953 factor_ms=9.439 rp_ms=0.000 near_ms=0.000 run_ms=0.185 printout_ms=1.176 write_ms=0.061 other_ms=0.678 total_ms=222.774 ground_built=4 ground_disk=0 ground_blended=1
+acc-H acc-H-rf16 th=8 wall=0.22 rss_mb=55 user=1.77 sys=0.01 load=1.75 Z=60.577604334965592 56.829786666998409 | FILL= 0.210 SEC., FACTOR= 0.009 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=5.900 load_ms=0.000 seam_ms=0.768 ground_ms=0.153 fill_ms=209.643 factor_ms=9.391 rp_ms=0.000 near_ms=0.000 run_ms=0.183 printout_ms=1.122 write_ms=0.062 other_ms=0.696 total_ms=227.919 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 627777 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 9540
+   HCA2 below: hit 2256992 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 35406
+acc-Hm acc-Hm-rf16 th=8 wall=0.20 rss_mb=62 user=1.60 sys=0.03 load=1.75 Z=60.577524151932991 56.830134889597183 | FILL= 0.190 SEC., FACTOR= 0.010 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.522 load_ms=0.000 seam_ms=0.750 ground_ms=0.130 fill_ms=189.515 factor_ms=9.501 rp_ms=0.000 near_ms=0.000 run_ms=0.187 printout_ms=1.123 write_ms=0.064 other_ms=0.657 total_ms=212.449 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 627777 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 9540
+   HCA2 below: hit 1321824 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 20794
+acc-A acc-A-rf32 th=8 wall=5.12 rss_mb=381 user=26.95 sys=0.14 load=2.25 Z=51.692150992211609 44.842008339321573 | FILL= 5.071 SEC., FACTOR= 0.029 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=6.296 load_ms=0.000 seam_ms=1.372 ground_ms=14.082 fill_ms=5070.870 factor_ms=29.386 rp_ms=0.000 near_ms=0.000 run_ms=0.319 printout_ms=1.906 write_ms=0.067 other_ms=1.031 total_ms=5125.329 ground_built=87 ground_disk=0 ground_blended=1
+acc-B acc-B-rf32 th=8 wall=0.63 rss_mb=136 user=4.69 sys=0.03 load=2.25 Z=51.692150977215043 44.842008323478254 | FILL= 0.579 SEC., FACTOR= 0.034 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=4.252 load_ms=0.000 seam_ms=1.382 ground_ms=14.076 fill_ms=579.395 factor_ms=33.724 rp_ms=0.000 near_ms=0.000 run_ms=0.287 printout_ms=1.824 write_ms=0.071 other_ms=0.750 total_ms=635.761 ground_built=4 ground_disk=0 ground_blended=1
+acc-H acc-H-rf32 th=8 wall=0.70 rss_mb=136 user=5.26 sys=0.02 load=2.25 Z=51.694410375362871 44.840629500964802 | FILL= 0.668 SEC., FACTOR= 0.030 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.679 load_ms=0.000 seam_ms=1.365 ground_ms=0.110 fill_ms=667.535 factor_ms=29.582 rp_ms=0.000 near_ms=0.000 run_ms=0.309 printout_ms=1.917 write_ms=0.072 other_ms=0.892 total_ms=712.462 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 9100256 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 142758
+acc-Hm acc-Hm-rf32 th=8 wall=0.63 rss_mb=136 user=4.66 sys=0.02 load=2.25 Z=51.694366690127843 44.840742508190431 | FILL= 0.587 SEC., FACTOR= 0.036 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=7.120 load_ms=0.000 seam_ms=1.366 ground_ms=0.089 fill_ms=586.778 factor_ms=36.183 rp_ms=0.000 near_ms=0.000 run_ms=0.283 printout_ms=1.808 write_ms=0.072 other_ms=0.740 total_ms=634.438 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 5329632 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 83842
+acc-A acc-A-rf64 th=8 wall=24.80 rss_mb=1678 user=152.38 sys=0.61 load=3.30 Z=47.916433209656297 39.35050606753444 | FILL= 24.591 SEC., FACTOR= 0.153 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=9.349 load_ms=0.000 seam_ms=3.152 ground_ms=14.602 fill_ms=24591.311 factor_ms=152.829 rp_ms=0.000 near_ms=0.000 run_ms=0.594 printout_ms=3.443 write_ms=0.093 other_ms=1.041 total_ms=24776.414 ground_built=830 ground_disk=0 ground_blended=1
+acc-B acc-B-rf64 th=8 wall=2.72 rss_mb=383 user=15.76 sys=0.07 load=3.68 Z=47.916433197262158 39.350506050263895 | FILL= 2.535 SEC., FACTOR= 0.166 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=7.967 load_ms=0.000 seam_ms=2.709 ground_ms=14.601 fill_ms=2535.050 factor_ms=165.845 rp_ms=0.000 near_ms=0.000 run_ms=0.508 printout_ms=3.489 write_ms=0.101 other_ms=1.050 total_ms=2731.321 ground_built=4 ground_disk=0 ground_blended=1
+acc-H acc-H-rf64 th=8 wall=3.08 rss_mb=386 user=18.82 sys=0.07 load=3.68 Z=47.917956689746823 39.349359764047001 | FILL= 2.907 SEC., FACTOR= 0.169 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=7.172 load_ms=0.000 seam_ms=2.728 ground_ms=0.106 fill_ms=2906.767 factor_ms=169.295 rp_ms=0.000 near_ms=0.000 run_ms=0.500 printout_ms=3.410 write_ms=0.107 other_ms=1.004 total_ms=3091.089 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 5031153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 69732
+   HCA2 below: hit 36802624 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 575041
+acc-Hm acc-Hm-rf64 th=8 wall=2.82 rss_mb=385 user=16.71 sys=0.06 load=4.02 Z=47.917939251856311 39.34939401130584 | FILL= 2.650 SEC., FACTOR= 0.165 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=7.059 load_ms=0.000 seam_ms=2.698 ground_ms=0.109 fill_ms=2649.935 factor_ms=165.239 rp_ms=0.000 near_ms=0.000 run_ms=0.506 printout_ms=3.466 write_ms=0.107 other_ms=0.988 total_ms=2830.107 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 5031153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 69732
+   HCA2 below: hit 21553728 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 336777
+acc-A acc-A-sr32-gn2 th=8 wall=0.20 rss_mb=56 user=1.24 sys=0.01 load=4.02 Z=44.216545062047615 29.248157015508415 | FILL= 0.061 SEC., FACTOR= 0.018 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=5.618 load_ms=0.000 seam_ms=94.899 ground_ms=26.156 fill_ms=61.499 factor_ms=18.064 rp_ms=0.000 near_ms=0.000 run_ms=0.178 printout_ms=1.023 write_ms=0.059 other_ms=0.820 total_ms=208.316 ground_built=2 ground_disk=0 ground_blended=1
+acc-B acc-B-sr32-gn2 th=8 wall=0.20 rss_mb=56 user=1.25 sys=0.01 load=4.02 Z=44.216545062047615 29.248157015508415 | FILL= 0.062 SEC., FACTOR= 0.019 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=1.614 load_ms=0.000 seam_ms=96.283 ground_ms=26.171 fill_ms=61.646 factor_ms=19.126 rp_ms=0.000 near_ms=0.000 run_ms=0.178 printout_ms=1.084 write_ms=0.059 other_ms=0.838 total_ms=207.000 ground_built=2 ground_disk=0 ground_blended=1
+acc-H acc-H-sr32-gn2 th=8 wall=0.19 rss_mb=55 user=1.14 sys=0.01 load=4.02 Z=44.220967160805735 29.251768105342503 | FILL= 0.098 SEC., FACTOR= 0.018 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.031 load_ms=0.000 seam_ms=68.786 ground_ms=0.075 fill_ms=98.355 factor_ms=18.347 rp_ms=0.000 near_ms=0.000 run_ms=0.178 printout_ms=1.165 write_ms=0.063 other_ms=0.960 total_ms=197.960 ground_built=0 ground_disk=0 ground_blended=1
+   HCA2 above: hit 4557706 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 64740
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+acc-Hm acc-Hm-sr32-gn2 th=8 wall=0.19 rss_mb=55 user=1.15 sys=0.01 load=4.02 Z=44.220967160805735 29.251768105342503 | FILL= 0.099 SEC., FACTOR= 0.019 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=10.980 load_ms=0.000 seam_ms=70.085 ground_ms=0.076 fill_ms=98.920 factor_ms=19.058 rp_ms=0.000 near_ms=0.000 run_ms=0.187 printout_ms=1.217 write_ms=0.058 other_ms=0.950 total_ms=201.532 ground_built=0 ground_disk=0 ground_blended=1
+   HCA2 above: hit 4557706 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 64740
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+acc-A acc-A-dip01-gn2 th=8 wall=0.03 rss_mb=15 user=0.22 sys=0.00 load=4.02 Z=103.3235991027009 90.487901652312402 | FILL= 0.002 SEC., FACTOR= 0.001 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=4.341 load_ms=0.000 seam_ms=0.866 ground_ms=24.270 fill_ms=1.501 factor_ms=1.319 rp_ms=0.000 near_ms=0.000 run_ms=0.045 printout_ms=0.257 write_ms=0.032 other_ms=0.703 total_ms=33.334 ground_built=2 ground_disk=0 ground_blended=1
+acc-B acc-B-dip01-gn2 th=8 wall=0.04 rss_mb=15 user=0.33 sys=0.00 load=4.02 Z=103.3235991027009 90.487901652312402 | FILL= 0.001 SEC., FACTOR= 0.010 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=4.654 load_ms=0.000 seam_ms=0.922 ground_ms=24.990 fill_ms=1.492 factor_ms=10.427 rp_ms=0.000 near_ms=0.000 run_ms=0.059 printout_ms=0.247 write_ms=0.033 other_ms=0.831 total_ms=43.655 ground_built=2 ground_disk=0 ground_blended=1
+acc-H acc-H-dip01-gn2 th=8 wall=0.01 rss_mb=15 user=0.06 sys=0.00 load=4.02 Z=103.32353703383727 90.489883486734811 | FILL= 0.006 SEC., FACTOR= 0.002 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=5.361 load_ms=0.000 seam_ms=0.202 ground_ms=0.159 fill_ms=6.126 factor_ms=1.612 rp_ms=0.000 near_ms=0.000 run_ms=0.082 printout_ms=0.295 write_ms=0.039 other_ms=0.716 total_ms=14.592 ground_built=0 ground_disk=0 ground_blended=1
+   HCA2 above: hit 60600 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 1000
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+acc-Hm acc-Hm-dip01-gn2 th=8 wall=0.01 rss_mb=15 user=0.04 sys=0.01 load=4.02 Z=103.32353703383727 90.489883486734811 | FILL= 0.004 SEC., FACTOR= 0.002 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=7.425 load_ms=0.000 seam_ms=0.259 ground_ms=0.221 fill_ms=3.825 factor_ms=2.411 rp_ms=0.000 near_ms=0.000 run_ms=0.074 printout_ms=0.459 write_ms=0.055 other_ms=1.037 total_ms=15.766 ground_built=0 ground_disk=0 ground_blended=1
+   HCA2 above: hit 60600 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 1000
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+acc-H-sse2 acc-H-sse2-rf32 th=8 wall=0.79 rss_mb=136 user=5.85 sys=0.05 load=4.02 Z=51.694410375362871 44.840629500964816 | FILL= 0.745 SEC., FACTOR= 0.034 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=6.280 load_ms=0.000 seam_ms=5.690 ground_ms=0.087 fill_ms=744.656 factor_ms=33.847 rp_ms=0.000 near_ms=0.000 run_ms=0.298 printout_ms=1.942 write_ms=0.069 other_ms=2.524 total_ms=795.394 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 9100256 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 142758
+acc-H-scalar acc-H-scalar-rf32 th=8 wall=0.97 rss_mb=136 user=7.43 sys=0.03 load=4.02 Z=51.694410375362871 44.840629500964816 | FILL= 0.932 SEC., FACTOR= 0.035 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=9.901 load_ms=0.000 seam_ms=1.386 ground_ms=0.091 fill_ms=931.704 factor_ms=35.425 rp_ms=0.000 near_ms=0.000 run_ms=0.312 printout_ms=1.852 write_ms=0.073 other_ms=0.812 total_ms=981.557 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 9100256 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 142758
+acc-H-t9 acc-H-t9-rf32 th=8 wall=0.85 rss_mb=136 user=6.44 sys=0.03 load=4.02 Z=51.694410221278261 44.840629332422537 | FILL= 0.803 SEC., FACTOR= 0.042 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=6.011 load_ms=0.000 seam_ms=1.377 ground_ms=0.083 fill_ms=803.351 factor_ms=42.236 rp_ms=0.000 near_ms=0.000 run_ms=0.287 printout_ms=1.830 write_ms=0.909 other_ms=0.805 total_ms=856.888 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 1619153 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 23460
+   HCA2 below: hit 19614496 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 307043
+acc-old acc-old-rf32 th=8 wall=1.07 rss_mb=136 user=8.19 sys=0.03 load=4.42 Z=51.694410375362871 44.840629500964809 | FILL= 1.017 SEC., FACTOR= 0.037 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=1.533 load_ms=0.000 seam_ms=1.379 ground_ms=14.216 fill_ms=1017.498 factor_ms=36.786 rp_ms=0.000 near_ms=0.000 run_ms=0.282 printout_ms=1.805 write_ms=0.070 other_ms=0.797 total_ms=1074.367 ground_built=4 ground_disk=0 ground_blended=1
+bs-A bs-A-rf32 th=8 wall=11.71 rss_mb=431 user=80.46 sys=0.23 load=5.52 Z=51.533916190465369 45.072128320089035 | FILL= 11.596 SEC., FACTOR= 0.056 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=1.844 load_ms=0.000 seam_ms=1.475 ground_ms=48.036 fill_ms=11596.028 factor_ms=55.720 rp_ms=0.000 near_ms=0.000 run_ms=0.551 printout_ms=1.994 write_ms=0.072 other_ms=0.817 total_ms=11706.535 ground_built=38 ground_disk=0 ground_blended=1
+bs-B bs-B-rf32 th=8 wall=Command rss_mb=0 user=with sys=non-zero status 2 load=5.52 Z= | 
+bs-H bs-H-rf32 th=8 wall=Command rss_mb=0 user=with sys=non-zero status 2 load=5.52 Z= | 

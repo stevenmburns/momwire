@@ -1,0 +1,9 @@
+CM xtab s12 invented: horizontal dipole 0.01 lambda over soil
+CE
+GW 1,101,-10.5,0,0.428275,10.5,0,0.428275,0.001
+GE 1
+FR 0,1,0,0,7
+GN 2,0,0,0,13,0.005
+EX 0,1,51,0,1.,0.
+XQ
+EN
