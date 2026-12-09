@@ -72,8 +72,8 @@
 // libmvec and would choke on redeclaring the CRT's exp/sin/cos, and macOS
 // has neither libmvec nor the AVX2 simdlen(4) form.
 #if defined(__GNUC__) && !defined(_MSC_VER) && !defined(__APPLE__) && \
-    (defined(__x86_64__) || defined(__i386__)) && \
-    (!defined(_WIN32) || (defined(MW_MINGW_VMATH_SHIM) && defined(__AVX2__)))
+    (defined(__x86_64__) || defined(__i386__)) && defined(__AVX2__) && \
+    (!defined(_WIN32) || defined(MW_MINGW_VMATH_SHIM))
 #pragma omp declare simd notinbranch simdlen(4)
 extern "C" double exp(double);
 
