@@ -144,3 +144,16 @@ bs-A bs-A-rf32 th=8 wall=11.71 rss_mb=431 user=80.46 sys=0.23 load=5.52 Z=51.533
    times: route=cxx threads=8 runs=1 start_ms=1.844 load_ms=0.000 seam_ms=1.475 ground_ms=48.036 fill_ms=11596.028 factor_ms=55.720 rp_ms=0.000 near_ms=0.000 run_ms=0.551 printout_ms=1.994 write_ms=0.072 other_ms=0.817 total_ms=11706.535 ground_built=38 ground_disk=0 ground_blended=1
 bs-B bs-B-rf32 th=8 wall=Command rss_mb=0 user=with sys=non-zero status 2 load=5.52 Z= | 
 bs-H bs-H-rf32 th=8 wall=Command rss_mb=0 user=with sys=non-zero status 2 load=5.52 Z= | 
+bs-H bs-H-rf32 th=8 wall=Command rss_mb=0 user=by sys=signal 15 load=3.72 Z= | 
+bs-H-rf32 (bs2, atlas, misses R1<1mm to the exact evaluator): KILLED by hand after 6 min wall / 16 CPU-min at T=8 (shipped bs2 rf32 T=8: 11.7 s)
+bs-A2 bs-A2-rf32 th=8 wall=56.37 rss_mb=430 user=342.67 sys=0.23 load=17.62 Z=51.533916190465369 45.072128320089035 | FILL= 55.712 SEC., FACTOR= 0.523 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=13.946 load_ms=0.000 seam_ms=7.541 ground_ms=90.009 fill_ms=55712.213 factor_ms=522.977 rp_ms=0.000 near_ms=0.000 run_ms=1.632 printout_ms=3.971 write_ms=0.093 other_ms=10.259 total_ms=56362.641 ground_built=38 ground_disk=0 ground_blended=1
+bs-Hf bs-Hf-rf32 th=8 wall=Command rss_mb=0 user=by sys=signal 15 load=48.15 Z= | 
+prof-q prof-q-rf32 th=1 wall=3.67 rss_mb=120 user=3.63 sys=0.03 load=0.73 Z=51.694410375362182 44.84062950095813 | FILL= 3.528 SEC., FACTOR= 0.139 SEC.
+   times: route=cxx threads=1 runs=1 start_ms=4.035 load_ms=0.000 seam_ms=1.339 ground_ms=0.084 fill_ms=3528.355 factor_ms=138.575 rp_ms=0.000 near_ms=0.000 run_ms=0.280 printout_ms=1.766 write_ms=0.079 other_ms=1.038 total_ms=3675.552 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+prof-q prof-q-rf32 th=8 wall=0.70 rss_mb=136 user=5.22 sys=0.03 load=0.73 Z=51.694410375362871 44.840629500964802 | FILL= 0.654 SEC., FACTOR= 0.041 SEC.
+   times: route=cxx threads=8 runs=1 start_ms=9.705 load_ms=0.000 seam_ms=1.375 ground_ms=0.089 fill_ms=654.479 factor_ms=41.062 rp_ms=0.000 near_ms=0.000 run_ms=0.292 printout_ms=1.837 write_ms=0.077 other_ms=0.868 total_ms=709.784 ground_built=1 ground_disk=0 ground_blended=1
+   HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+   HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0

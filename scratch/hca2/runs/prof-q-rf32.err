@@ -1,0 +1,20 @@
+HCA2: /home/smburns/mw-hca2/scratch/hca2/tables/table-rf-above-1e-09.bin loaded: 30 leaves, 2502 nodes, 156.4 KB coef, 15 polar + 0 slab shells, 60 cells, path avx2
+HCA2 params family 0: eps 13 -12.839682699497081 k2 0.14670546080806238 omega 43981190.697645441 mu 1.2566370612700001e-06
+HCA q per-source hist <=3:480 <=6:352 <=12:128 <=24:32 <=48:32 <=96:32 <192:0 192:0
+HCA q per-source hist <=3:480 <=6:352 <=12:128 <=24:32 <=48:32 <=96:32 <192:0 192:0
+HCA2: /home/smburns/mw-hca2/scratch/hca2/tables/table-rf-below-1e-09.bin loaded: 21 leaves, 1948 nodes, 121.8 KB coef, 12 polar + 5 slab shells, 32 cells, path avx2
+HCA2 params family 1: eps 13 -12.839682699497081 k2 0.14670546080806238 omega 43981190.697645441 mu 1.2566370612700001e-06
+HCAZ    1      1 51.694410375362871 44.840629500964802
+times: route=cxx threads=8 runs=1 start_ms=9.705 load_ms=0.000 seam_ms=1.375 ground_ms=0.089 fill_ms=654.479 factor_ms=41.062 rp_ms=0.000 near_ms=0.000 run_ms=0.292 printout_ms=1.837 write_ms=0.077 other_ms=0.868 total_ms=709.784 ground_built=1 ground_disk=0 ground_blended=1
+HCA2 above: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+HCA2 below: hit 0 (counted only with MW_HCA2_STATS=1) miss 0 (R1 < table min 0) batches 0
+hca2prof above_graded_inner     n=   10 wall_ms=       3.2
+hca2prof above_prepare_compose  n=    1 wall_ms=      54.1
+hca2prof above_part             n=    1 wall_ms=      54.2
+hca2prof below_grid_get         n=    1 wall_ms=       0.0
+hca2prof below_part             n=    1 wall_ms=       7.8
+hca2prof below_rem_project      n=   14 wall_ms=     121.4
+hca2prof fill_below_medium      n=    1 wall_ms=     177.5
+hca2prof above_field_proj_batch n=    4 wall_ms=      23.0
+hca2prof fill_above_medium      n=    1 wall_ms=      36.4
+hca2prof cross_and_load         n=    1 wall_ms=     371.6

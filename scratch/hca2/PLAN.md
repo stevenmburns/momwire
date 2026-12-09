@@ -118,3 +118,29 @@ which cut downward), then along the real axis L -> inf by `quadosc` (J0 period 2
 or tanh-sinh when rho is small against h. Surfaces assembled as REF-1 does. Checked by
 precision (25 vs 35 digits) and contour (d, L changed). Validated against REF-1's
 evaluator at dip01's read points; then evaluator and atlas against it at R1 = 1-10 mm.
+
+## 6. Results (2026-12-09, after the runs; predictions above left as registered)
+
+Timing medians: runs/timing-medians.md (every rep started at load1 < 1; raw in
+runs/timing.log). Cold build: runs/timing2.log. Reference: ref/compare-all.txt.
+
+- T1 HIT (3.59 / 1.99 / 0.74 s). T2 HIT: shipcc 3.17 / 0.64 s, HCA2 13 % slower at
+  T=1 and 16 % at T=8, so the KILL line is hit on speed. T3: 1.49x at T=1 (target
+  met narrowly) and 1.00x at T=8. T4: rf64 13.97 s (1.49x) and 2.93 s (2.03x, above
+  the range). T5: cross_and_load 56 %, below medium 31 %, above medium 5 %, factor 4 %.
+  T6 HIT.
+- T7 MISSED by 6x: the C++ rebuild takes 43.6 s at T=1 and 6.0 s at T=8, because the
+  above evaluator costs 11.8 ms an eval at rtol 1e-12. The refit reproduces the
+  stored coefficients bit for bit.
+- T8: the miss half held. bs2 reads go down to R1 ~ 5 um. Extending the atlas to
+  7.8 um did not help: the evaluator's own noise there is 1e-6..2e-4, and bs2 still
+  missed below 7.8 um and ran for more than 15 min. bs2 is NOT wired.
+- T9 PARTLY REFUTED, worse than predicted.
+  - dip01 points agree to about 1e-10.
+  - At R1 = 1-10 mm with theta < atan(0.5) (the Hankel form), the evaluator, and so
+    the atlas, is off by 3e-8..2.7e-6, scaling as about 1/R1. The Bessel form is
+    good to 1e-9..1e-11 at the same points.
+  - So the 1e-9 table bar is not met there, and the error comes from the
+    evaluator, not the fit.
+  - The forced-Bessel rebuild (FORCE_J_R1) failed to fit: 17 fails, and its domain
+    error was 6e-4. Zin sensitivity is therefore not measured.
