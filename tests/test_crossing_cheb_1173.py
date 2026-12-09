@@ -143,7 +143,7 @@ def _rel(y_on, y_off):
 def test_the_registry_entry():
     f = FEATURE
     assert (f.reach, f.kind, f.env, f.kwarg) == (8, "native", ENV, "crossing_cheb")
-    assert f.solvers == ("razor",)
+    assert f.solvers == ("bspline", "razor")
     assert not f.default and not f.offer
     assert f.drift <= _features.DEFAULT_DRIFT_MAX
     assert f.name not in _features.EXE_LAUNCHER_DEFAULTS

@@ -493,8 +493,10 @@ _CANCELLABLE_KERNELS = (
     "sheet_plan_designed",
     # momwire#2289 stage 3: a direct group's tables for a Python fill.
     "designed_tables_on_memo",
-    # crossing_cheb: RazorSolver's cross terms from the C++ table route.
+    # crossing_cheb: RazorSolver's cross terms and BSplineSolver's crossing
+    # serve from the C++ table route.
     "razor_crossing_cheb",
+    "bspline_crossing_cheb",
 )
 
 # Methods of the extension's classes that take `cancel_flag`, as (class,

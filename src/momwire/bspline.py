@@ -83,6 +83,7 @@ from ._bspline_kernels import (
 from ._bspline_static_moments import MAX_D as _BSPLINE_MOMENTS_MAX_D
 from ._quadrature import leggauss
 
+from . import _aca
 from . import _below_interface
 from . import _buried_quadrature
 from . import _bspline_kernels
@@ -243,6 +244,22 @@ _HAVE_FIELD_GALERKIN_ACCEL = (
     and getattr(_acc, "field_galerkin_914", False)
     and hasattr(_acc, "assemble_field_galerkin")
 )
+# The opt-in crossing_cheb's crossing serves, by what took them: "table" (the
+# C++ table route), else why it did not (`_crossing_cheb_serve`).
+_CROSSING_CHEB_ROUTE = {}
+# The BLAS the C++ serve calls where numpy does (the self completions'
+# matmuls, the far blocks' ACA), as `bspline_crossing_cheb` takes them: numpy's
+# own bundled OpenBLAS, so a product's sums are numpy's.
+_CROSSING_CHEB_BLAS = (
+    "dgemm",
+    "dgemv",
+    "ddot",
+    "zgemm",
+    "zgemv",
+    "zdotu_sub",
+    "zdotc_sub",
+)
+
 # momwire#1115 part 3. The buried Z is column-major (momwire#136), so
 # accumulating into it directly needs a kernel that addresses its target
 # through ITS OWN strides. `field_galerkin_target_1115` does not promise that
@@ -1936,6 +1953,7 @@ class BSplineSolver(
         crossing_table=None,
         crossing_sheet_retune=None,
         crossing_above_rule=None,
+        crossing_cheb=None,
         kcl_nullspace=None,
         snap_congruent=None,
         cancel=None,
@@ -2002,6 +2020,7 @@ class BSplineSolver(
             crossing_table=crossing_table,
             crossing_sheet_retune=crossing_sheet_retune,
             crossing_above_rule=crossing_above_rule,
+            crossing_cheb=crossing_cheb,
             kcl_nullspace=kcl_nullspace,
             snap_congruent=snap_congruent,
             mixed_lu=mixed_lu,
@@ -2079,6 +2098,11 @@ class BSplineSolver(
         # (`_features`, reach 1, python); off is the cross block's order,
         # bit for bit.
         self._crossing_above_rule = bound["crossing_above_rule"]
+        # The crossing serve's transmitted kernels from one table per fill
+        # (`crossing_cheb`, native), served by the C++ route
+        # (`_crossing_cheb_serve`). None defers to MOMWIRE_X_CROSSING_CHEB;
+        # off is the shipped serve, bit for bit.
+        self._crossing_cheb = bound["crossing_cheb"]
         # momwire#1898: the junction constraints eliminated before the factor
         # (`_kcl_nullspace`) where the Schur solve back-substitutes them. None
         # defers to MOMWIRE_X_KCL_NULLSPACE (`_features`, reach 1, python);
@@ -3288,6 +3312,76 @@ class BSplineSolver(
             self.n_per_edge_per_wire,
             self._stand_off_floor,
         )
+
+    def _crossing_cheb_serve(self, ctx, a_idx, b_idx, Z):
+        """`BuriedFills.crossing_cheb` (the opt-in `crossing_cheb`): the whole
+        crossing serve -- cross blocks and self completions -- by the C++
+        serve's table route (`bspline_crossing_cheb`), folded into Z in place,
+        so this fill's matrix is the bs2 executables' bit for bit. False, and
+        Z untouched, for this route's own serve: a junction port's member
+        ends (`ctx.port_ends`, which the C++ serve does not take), a far ACA
+        block with no numpy BLAS to replay, or a deck that declines the table
+        ("declined"). `_CROSSING_CHEB_ROUTE` counts which. What the C++ serve
+        counted of `_crossing_fill._ROUTES` / `_TRIPLE_KEY_STATS` (the keyed
+        cross family, the two-radius share, the far blocks) is added there,
+        as the Python serve would have counted it."""
+        if ctx.port_ends:
+            why = "port-ends"
+        elif not hasattr(_acc, "crossing_cheb_bs2"):
+            why = "no-kernel"
+        elif _aca.numpy_cblas(_CROSSING_CHEB_BLAS) is None:
+            why = "no-blas"
+        else:
+            blas = _aca.numpy_cblas(_CROSSING_CHEB_BLAS)
+            tri = _acc.bspline_cross_triple_routes()
+            two = _acc.bspline_two_radius_routes()
+            geom, basis = ctx.geom, ctx.basis
+            why = _acc.bspline_crossing_cheb(
+                Z,
+                np.ascontiguousarray(geom.seg_l, dtype=np.float64),
+                np.ascontiguousarray(geom.seg_r, dtype=np.float64),
+                np.ascontiguousarray(geom.h, dtype=np.float64),
+                np.ascontiguousarray(geom.tangents, dtype=np.float64),
+                np.ascontiguousarray(geom.seg_offsets, dtype=np.int64),
+                np.ascontiguousarray(basis.supp_seg, dtype=np.int64),
+                np.ascontiguousarray(basis.polys, dtype=np.float64),
+                int(basis.degree),
+                tuple(ctx.medium),
+                float(ctx.ground_z),
+                float(ctx.omega),
+                float(ctx.mu),
+                float(ctx.eps),
+                np.ascontiguousarray(a_idx, dtype=np.int64),
+                np.ascontiguousarray(b_idx, dtype=np.int64),
+                float(ctx.a_wire),
+                0.0 if ctx.a_above is None else float(ctx.a_above),
+                0.0 if ctx.a_below is None else float(ctx.a_below),
+                [] if ctx.wire_radius is None else [float(r) for r in ctx.wire_radius],
+                list(blas),
+                bool(ctx.cross_keyed),
+                bool(_near_interface._FACTORED_COLUMNS.get()),
+                int(self._cancel_flag),
+            )
+            if not why:
+                tri2 = _acc.bspline_cross_triple_routes()
+                two2 = _acc.bspline_two_radius_routes()
+                routes = _crossing_fill._ROUTES
+                for k in (
+                    "keyed_main_splits",
+                    "keyed_declined",
+                    "far_aca_blocks",
+                    "far_dense_blocks",
+                ):
+                    routes[k] += tri2[k] - tri[k]
+                for k in ("two_radius_main_shared", "two_radius_main_twice"):
+                    routes[k] += two2[k] - two[k]
+                stats = _crossing_fill._TRIPLE_KEY_STATS
+                for k in stats:
+                    if k in tri2:
+                        stats[k] += tri2[k] - tri[k]
+        route = why or "table"
+        _CROSSING_CHEB_ROUTE[route] = _CROSSING_CHEB_ROUTE.get(route, 0) + 1
+        return route == "table"
 
     def _crossing_context(self, geom, supp_seg, polys):
         """What the crossing fill reads off this solver, as data
@@ -9399,6 +9493,11 @@ class BSplineSolver(
                 ),
                 remainder_pair_entries=self._remainder_pair_entries,
                 remainder_pair_correction=self._remainder_pair_correction,
+                crossing_cheb=(
+                    self._crossing_cheb_serve
+                    if getattr(self, "_crossing_cheb", False)
+                    else None
+                ),
             ),
             below_segments=self._below_segments,
             buried_medium=self._buried_medium,
