@@ -1275,6 +1275,12 @@ class BuriedFills(NamedTuple):
     # `_remainder_pair_entries` / `_remainder_pair_correction`).
     remainder_pair_entries: Callable | None = None
     remainder_pair_correction: Callable | None = None
+    # The opt-in feature `crossing_cheb` on the crossing serve:
+    # `(ctx, a_idx, b_idx, Z) -> served`, the whole serve (cross blocks and
+    # self completions) folded into the square Z by the formulation's own
+    # table route, or False with Z untouched and the serve below runs. None
+    # (off, or a formulation without one) is the serve below, bit for bit.
+    crossing_cheb: Callable | None = None
 
 
 class BuriedPlan(NamedTuple):
@@ -2207,61 +2213,68 @@ def compute_Z_operator_buried(
         # the fill with no constraint row and no merged dof.
         f.checkpoint()
         ctx = f.crossing_context(geom, supp_seg, polys)
-        ax_a = _crossing_fill.axis_data(ctx, a_idx)
-        ax_b = _crossing_fill.axis_data(ctx, b_idx)
-        cross_rows = (
-            None if rows is None else _crossing_basis_rows(supp_seg, polys, rows)
+        # `crossing_cheb`: the square Z only (a restricted fill serves below)
+        served = (
+            rows is None
+            and f.crossing_cheb is not None
+            and f.crossing_cheb(ctx, a_idx, b_idx, Z)
         )
-        # Where those rows live in Z: themselves on the square target, their
-        # compact rows on the row-compact one (momwire#1132).
-        z_rows = cross_rows if row_of is None else row_of[cross_rows]
-        if ctx.a_below is not None:
-            # A TWO-RADIUS node (antennaknobs plan U5): the two cross blocks
-            # are no longer transposes — above rows test lines at the above
-            # radius, below rows at the buried one, and the node's point tests
-            # share one radius — and continuity is closed by the crossing
-            # junction's KCL row rather than left to emerge.
-            if cross_rows is None:
-                # `Z -= t_above; Z -= t_below.T`, folded on the blocks' live
-                # support (momwire#1941): neither (n, n) block is held.
-                _crossing_fill.cross_complete_blocks_two_radius(
-                    ctx, a_idx, b_idx, ax_a, ax_b, into=Z
-                )
-                f.checkpoint()
-                _crossing_fill.self_completions_two_radius(ctx, ax_b, ax_a, out=Z)
+        if not served:
+            ax_a = _crossing_fill.axis_data(ctx, a_idx)
+            ax_b = _crossing_fill.axis_data(ctx, b_idx)
+            cross_rows = (
+                None if rows is None else _crossing_basis_rows(supp_seg, polys, rows)
+            )
+            # Where those rows live in Z: themselves on the square target, their
+            # compact rows on the row-compact one (momwire#1132).
+            z_rows = cross_rows if row_of is None else row_of[cross_rows]
+            if ctx.a_below is not None:
+                # A TWO-RADIUS node (antennaknobs plan U5): the two cross blocks
+                # are no longer transposes — above rows test lines at the above
+                # radius, below rows at the buried one, and the node's point tests
+                # share one radius — and continuity is closed by the crossing
+                # junction's KCL row rather than left to emerge.
+                if cross_rows is None:
+                    # `Z -= t_above; Z -= t_below.T`, folded on the blocks' live
+                    # support (momwire#1941): neither (n, n) block is held.
+                    _crossing_fill.cross_complete_blocks_two_radius(
+                        ctx, a_idx, b_idx, ax_a, ax_b, into=Z
+                    )
+                    f.checkpoint()
+                    _crossing_fill.self_completions_two_radius(ctx, ax_b, ax_a, out=Z)
+                else:
+                    t_above, t_below = _crossing_fill.cross_complete_blocks_two_radius(
+                        ctx, a_idx, b_idx, ax_a, ax_b, rows=cross_rows
+                    )
+                    # `t_above` is already its row slice and `t_below` its column
+                    # slice: the two blocks are not transposes at two radii, so
+                    # each is asked for the one half the composition below reads.
+                    Z[z_rows, :] -= t_above
+                    Z[z_rows, :] -= t_below.T
+                    Z[z_rows, :] += _crossing_fill.self_completions_two_radius(
+                        ctx, ax_b, ax_a, rows=cross_rows
+                    )
             else:
-                t_above, t_below = _crossing_fill.cross_complete_blocks_two_radius(
-                    ctx, a_idx, b_idx, ax_a, ax_b, rows=cross_rows
-                )
-                # `t_above` is already its row slice and `t_below` its column
-                # slice: the two blocks are not transposes at two radii, so
-                # each is asked for the one half the composition below reads.
-                Z[z_rows, :] -= t_above
-                Z[z_rows, :] -= t_below.T
-                Z[z_rows, :] += _crossing_fill.self_completions_two_radius(
-                    ctx, ax_b, ax_a, rows=cross_rows
-                )
-        else:
-            if cross_rows is None:
-                # `Z -= t_ab; Z -= t_ab.T`, folded on the block's live support
-                # (momwire#1941): the (n, n) block and its `c1 *` copy were the
-                # fill's high-water mark at bs2 hub_deck(16) x32.
-                _crossing_fill.cross_complete_block_split(
-                    ctx, a_idx, b_idx, ax_a, ax_b, into=Z
-                )
-                f.checkpoint()
-                _crossing_fill.self_completions(ctx, ax_b, ax_a, out=Z)
-            else:
-                t_r, t_c = _crossing_fill.cross_complete_block_split(
-                    ctx, a_idx, b_idx, ax_a, ax_b, rows=cross_rows
-                )
-                Z[z_rows, :] -= t_r
-                f.checkpoint()
-                Z[z_rows, :] -= t_c.T
-                f.checkpoint()
-                Z[z_rows, :] += _crossing_fill.self_completions(
-                    ctx, ax_b, ax_a, rows=cross_rows
-                )
+                if cross_rows is None:
+                    # `Z -= t_ab; Z -= t_ab.T`, folded on the block's live support
+                    # (momwire#1941): the (n, n) block and its `c1 *` copy were the
+                    # fill's high-water mark at bs2 hub_deck(16) x32.
+                    _crossing_fill.cross_complete_block_split(
+                        ctx, a_idx, b_idx, ax_a, ax_b, into=Z
+                    )
+                    f.checkpoint()
+                    _crossing_fill.self_completions(ctx, ax_b, ax_a, out=Z)
+                else:
+                    t_r, t_c = _crossing_fill.cross_complete_block_split(
+                        ctx, a_idx, b_idx, ax_a, ax_b, rows=cross_rows
+                    )
+                    Z[z_rows, :] -= t_r
+                    f.checkpoint()
+                    Z[z_rows, :] -= t_c.T
+                    f.checkpoint()
+                    Z[z_rows, :] += _crossing_fill.self_completions(
+                        ctx, ax_b, ax_a, rows=cross_rows
+                    )
     elif a_idx.size:
         grid_t = _sommerfeld_transmitted.get_grid_below_above(
             eps_t,

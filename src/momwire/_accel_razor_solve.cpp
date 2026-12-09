@@ -917,6 +917,114 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
     return served ? "" : "declined";
 }
 
+// BSplineSolver's opt-in `crossing_cheb` (`_below_interface`'s crossing
+// branch, `BuriedFills.crossing_cheb`): bs2's whole crossing serve -- the
+// cross blocks and the self completions -- by the C++ serve's table route
+// (`crossing_serve_cheb`), folded into Z in place, so Python's matrix takes
+// the same operations, in the same order, as the executables'. The serve's
+// inputs are the `CrossingContext`'s own arrays (the segments, the basis
+// polynomials, the medium, the radii), which are what the C++ fill reads of
+// its Geometry and Basis. Z is (n_basis, n_basis) complex, either order.
+// Returns "" when served, else why not -- "declined" for a deck that declines
+// its table -- with Z untouched, and Python serves its own way. `blas`:
+// numpy's ILP64 cblas (dgemm, dgemv, ddot, zgemm, zgemv, zdotu_sub,
+// zdotc_sub), as `_aca.numpy_cblas` finds them: the self completions'
+// products and the far blocks' ACA call them where numpy does. `cross_keyed` is `CrossingContext.cross_keyed` (`pair_reuse`'s
+// keyed cross family); `factored_columns` the fill's momwire#1860 L1. No
+// other lever reaches the table route.
+std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_per_seg, darr tangents,
+                                  iarr seg_offsets, iarr supp_seg, darr polys, int degree, py::tuple medium,
+                                  double ground_z, double omega, double mu, double eps, iarr a_idx, iarr b_idx,
+                                  double a_wire, double a_above, double a_below, std::vector<double> wire_radius,
+                                  std::vector<uintptr_t> blas, bool cross_keyed, bool factored_columns,
+                                  uintptr_t cancel_flag) {
+    if (degree < 1 || supp_seg.ndim() != 2 || supp_seg.shape(1) != degree + 1 || polys.ndim() != 3 ||
+        polys.shape(0) != supp_seg.shape(0) || polys.shape(1) != degree + 1 || polys.shape(2) != degree + 1)
+        return "basis";
+    const int64_t n = supp_seg.shape(0);
+    if (!py::isinstance<py::array_t<cd>>(Z) || Z.ndim() != 2 || Z.shape(0) != n || Z.shape(1) != n ||
+        !Z.writeable())
+        return "matrix";
+    int64_t ds0, ds1;
+    if (Z.flags() & py::array::c_style) {
+        ds0 = n;
+        ds1 = 1;
+    } else if (Z.flags() & py::array::f_style) {
+        ds0 = 1;
+        ds1 = n;
+    } else {
+        return "matrix";
+    }
+    if (seg_offsets.ndim() != 1 || seg_offsets.shape(0) < 2) return "geometry";
+    const int64_t n_seg = seg_offsets.at(seg_offsets.shape(0) - 1);
+    if (seg_l.size() != 3 * n_seg || seg_r.size() != 3 * n_seg || tangents.size() != 3 * n_seg ||
+        h_per_seg.size() != n_seg)
+        return "geometry";
+    if (medium.size() != 6) return "medium";
+    mw::bspline::Geometry g;
+    g.per_wire.resize(static_cast<size_t>(seg_offsets.shape(0) - 1));
+    g.seg_offsets.assign(seg_offsets.data(), seg_offsets.data() + seg_offsets.size());
+    g.n_segs_total = n_seg;
+    g.seg_l.assign(seg_l.data(), seg_l.data() + seg_l.size());
+    g.seg_r.assign(seg_r.data(), seg_r.data() + seg_r.size());
+    g.h_per_seg.assign(h_per_seg.data(), h_per_seg.data() + h_per_seg.size());
+    g.tangents.assign(tangents.data(), tangents.data() + tangents.size());
+    mw::bspline::Basis b;
+    b.degree = degree;
+    b.n_basis = n;
+    b.supp_seg.assign(supp_seg.data(), supp_seg.data() + supp_seg.size());
+    b.polys.assign(polys.data(), polys.data() + polys.size());
+    for (int64_t s : b.supp_seg)
+        if (s < 0 || s >= n_seg) return "basis";
+    // `Medium(eps_t, eps_m, k_p, k_m, c2, a_m)`
+    mw::bspline::BuriedMedium bm;
+    bm.eps_t = medium[0].cast<cd>();
+    bm.eps_m = medium[1].cast<cd>();
+    bm.k_p = medium[2].cast<double>();
+    bm.k_m = medium[3].cast<cd>();
+    bm.c2 = medium[4].cast<cd>();
+    bm.a_m = medium[5].cast<cd>();
+    const std::vector<int64_t> ai(a_idx.data(), a_idx.data() + a_idx.size()), bi(b_idx.data(), b_idx.data() + b_idx.size());
+    for (const auto *v : {&ai, &bi})
+        for (int64_t s : *v)
+            if (s < 0 || s >= n_seg) return "geometry";
+    if (blas.size() != 7)
+        throw py::value_error("blas: numpy's cblas dgemm, dgemv, ddot, zgemm, zgemv, zdotu_sub, zdotc_sub");
+    mw::nec5::NumpyLinalg np;
+    np.dgemm = reinterpret_cast<mw::nec5::cblas_dgemm_fn>(blas[0]);
+    np.dgemv = reinterpret_cast<mw::nec5::cblas_dgemv_fn>(blas[1]);
+    np.ddot = reinterpret_cast<mw::nec5::cblas_ddot_fn>(blas[2]);
+    np.zgemm = reinterpret_cast<mw::nec5::cblas_zgemm_fn>(blas[3]);
+    np.zgemv = reinterpret_cast<mw::nec5::cblas_zgemv_fn>(blas[4]);
+    np.zdotu_sub = reinterpret_cast<mw::nec5::cblas_zdotu_sub_fn>(blas[5]);
+    np.zdotc_sub = reinterpret_cast<mw::nec5::cblas_zdotu_sub_fn>(blas[6]);
+    cd *z = static_cast<cd *>(Z.mutable_data());
+    bool served = false, aborted = false;
+    std::string not_ported;
+    {
+        py::gil_scoped_release release;
+        ni_eval::Features lever = ni_eval::active_features();
+        lever.factored_columns = factored_columns;
+        lever.pair_reuse = cross_keyed;
+        lever.crossing_cheb = true;
+        const ni_eval::ActiveFeatures scope(lever);
+        try {
+            served = mw::bspline::crossing_serve_cheb(z, ds0, ds1, g, b, a_wire, bm, ground_z, omega, mu, eps, ai, bi,
+                                                      np, nullptr, a_above, a_below,
+                                                      wire_radius.empty() ? nullptr : &wire_radius, cancel_flag);
+        } catch (const ni_core::Aborted &) {
+            aborted = true;  // the table's twin calls saw the cancel flag
+        } catch (const mw::bspline::FrontNotPorted &e) {
+            // raised before any fold (a refused end): Z untouched, Python
+            // serves (and refuses) its own way
+            not_ported = e.what();
+        }
+    }
+    if (aborted) throw AbortedError{};
+    if (!not_ported.empty()) return "not-ported";
+    return served ? "" : "declined";
+}
+
 py::dict crossing_cheb_counts(bool reset) {
     const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(reset);
     py::dict d;
@@ -2168,6 +2276,7 @@ void register_razor_solve(py::module_ &m) {
           "momwire#1512 step 3's gate: a buried solve's matrix at each stage the "
           "C++ fill reaches ('above', 'below', 'cross', 'final'), column-major.");
     m.attr("crossing_cheb_1173") = true;
+    m.attr("crossing_cheb_bs2") = true;
     m.def("razor_crossing_cheb", &razor_crossing_cheb, py::arg("kwargs"), py::arg("k"), py::arg("Z"),
           py::arg("seg_p0"), py::arg("wing_seg"), py::arg("factored_columns"),
           py::arg("chunk_elems") = 2000000, py::arg("cancel_flag") = 0,
@@ -2175,6 +2284,17 @@ void register_razor_solve(py::module_ &m) {
           "added into Z in place; '' when added, else why not.");
     m.def("crossing_cheb_counts", &crossing_cheb_counts, py::arg("reset") = false,
           "TEST HOOK (crossing_cheb): what the crossing tables did, per process.");
+    m.def("bspline_crossing_cheb", &bspline_crossing_cheb, py::arg("Z"), py::arg("seg_l"), py::arg("seg_r"),
+          py::arg("h_per_seg"), py::arg("tangents"), py::arg("seg_offsets"), py::arg("supp_seg"), py::arg("polys"),
+          py::arg("degree"), py::arg("medium"), py::arg("ground_z"), py::arg("omega"), py::arg("mu"), py::arg("eps"),
+          py::arg("a_idx"), py::arg("b_idx"), py::arg("a_wire"), py::arg("a_above") = 0.0, py::arg("a_below") = 0.0,
+          py::arg("wire_radius") = std::vector<double>(), py::arg("blas") = std::vector<uintptr_t>(),
+          py::arg("cross_keyed") = false, py::arg("factored_columns") = false, py::arg("cancel_flag") = 0,
+          "The opt-in crossing_cheb on bs2: the whole crossing serve by the C++ table route, folded into Z in "
+          "place; '' when served, else why not.");
+    m.def("crossing_cheb_set_max_built", &ni_eval::crossing_cheb_set_max_built, py::arg("boxes"),
+          "TEST HOOK (crossing_cheb): the boxes a table may build before its fill declines it (0: the "
+          "shipped limit); returns the previous setting.");
     m.def("crossing_cheb_set_check", &ni_eval::crossing_cheb_set_check, py::arg("per_box"),
           "TEST HOOK (crossing_cheb): check every later table's boxes against the column twin at "
           "per_box points each (0: off); returns the previous setting.");

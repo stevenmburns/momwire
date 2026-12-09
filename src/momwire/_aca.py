@@ -225,6 +225,17 @@ def aca_partial(get_row, get_col, m, n, tol=1e-3, max_rank=None, return_pivots=F
 
 
 _NUMPY_BLAS = []
+_NUMPY_CBLAS = {}
+
+
+def numpy_cblas(names):
+    """The addresses of numpy's bundled OpenBLAS's ILP64 ``cblas_<name>``
+    for each of `names`, in order, or None when numpy bundles no OpenBLAS
+    with all of them. Looked up once per tuple of names."""
+    names = tuple(names)
+    if names not in _NUMPY_CBLAS:
+        _NUMPY_CBLAS[names] = _find_numpy_blas(names)
+    return _NUMPY_CBLAS[names]
 
 
 def numpy_blas():
@@ -239,7 +250,7 @@ def numpy_blas():
     return _NUMPY_BLAS[0]
 
 
-def _find_numpy_blas():
+def _find_numpy_blas(names=("ddot", "zdotc_sub")):
     import ctypes
     import glob
     from pathlib import Path
@@ -251,12 +262,12 @@ def _find_numpy_blas():
         except OSError:
             continue
         got = []
-        for name in ("ddot", "zdotc_sub"):
+        for name in names:
             for sym in (f"scipy_cblas_{name}64_", f"cblas_{name}64_"):
                 if hasattr(lib, sym):
                     got.append(ctypes.cast(getattr(lib, sym), ctypes.c_void_p).value)
                     break
-        if len(got) == 2:
+        if len(got) == len(names):
             return got
     return None
 
