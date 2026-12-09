@@ -145,7 +145,15 @@ def _proj_sample(seed=0):
 
 
 @needs_acc
-@pytest.mark.parametrize("eps_t", EPS_LIST)
+@pytest.mark.parametrize(
+    "eps_t",
+    [
+        # Sea water's grid keys its near grazing band to the layer since
+        # momwire#2298: 23.6 s cold here (Haswell, -n 4), under 3 s before.
+        pytest.param(e, marks=[pytest.mark.slow] if e == 81.0 - 9000.0j else [])
+        for e in EPS_LIST
+    ],
+)
 def test_remainder_field_proj_accel_matches_python(eps_t, monkeypatch):
     """The fused C++ `remainder_field_proj_batch` must reproduce the
     vectorized numpy body to round-off (Phase 4b honest-fallback)."""
