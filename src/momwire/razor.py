@@ -6392,13 +6392,22 @@ class RazorSolver(
         from the C++ fill's table route (`razor_crossing_cheb`), added into Z
         in place, so this fill's matrix is the nec5-razor2p executable's bit
         for bit. False, and Z untouched, for this route's own cross terms under
-        its own levers: off, a restricted fill (`z_of`), a front the C++ route
+        its own levers: off, a restricted fill (`z_of`), the Gauss path rule
+        ("path-rule": the table route tests on NEC-5's), a front the C++ route
         does not build as this fill's, or a deck that declines the table
         ("declined"). `_CROSSING_CHEB_ROUTE` counts which."""
         if not getattr(self, "_crossing_cheb", False):
             return False
         if z_of is not None:
             why = "restricted"
+        elif not self.nec5_quadrature:
+            # The C++ route tests on NEC-5's two-point path rule (its
+            # `crossing_path_axis`: one point per wing, at the centroid), the
+            # only rule its front builds. Under the Gauss path rule
+            # (`nec5_quadrature=False`, the default) its cross blocks would
+            # sit beside in-medium blocks tested another way: Zin moved
+            # 4.6e-3 on crossing_deck(1), 1.5e-2 on a vertical into a rod.
+            why = "path-rule"
         elif not hasattr(_acc, "crossing_cheb_1173"):
             why = "no-kernel"
         else:
