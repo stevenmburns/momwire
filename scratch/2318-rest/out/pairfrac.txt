@@ -1,0 +1,9 @@
+r16.nec rotational_symmetry: above 88 below 224 rows 42 (above 28, below 14); pairs 7112/19712 = 0.361
+r32.nec rotational_symmetry: above 152 below 448 rows 42 (above 28, below 14); pairs 14280/68096 = 0.210
+r64.nec rotational_symmetry: above 280 below 896 rows 42 (above 28, below 14); pairs 28616/250880 = 0.114
+r16h.nec rotational_symmetry: above 104 below 224 rows 176 (above 64, below 112); pairs 18816/23296 = 0.808
+r16h.nec partial_rotational_symmetry: above 104 below 224 rows 122 (above 52, below 70); pairs 15288/23296 = 0.656
+r32h.nec rotational_symmetry: above 168 below 448 rows 320 (above 96, below 224); pairs 59136/75264 = 0.786
+r32h.nec partial_rotational_symmetry: above 168 below 448 rows 194 (above 68, below 126); pairs 43064/75264 = 0.572
+r64h.nec rotational_symmetry: above 296 below 896 rows 608 (above 160, below 448); pairs 204288/265216 = 0.770
+r64h.nec partial_rotational_symmetry: above 296 below 896 rows 338 (above 100, below 238); pairs 136248/265216 = 0.514
