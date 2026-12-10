@@ -72,7 +72,9 @@ def main():
                 nr.append(x)
                 qps.append(q)
             rat = [a / b for a, b in zip(nr, nr[1:])]
-            rows.append(dict(variant=variant, d=d, nonrec=nr, ratios=rat, n_qp_path=qps))
+            rows.append(
+                dict(variant=variant, d=d, nonrec=nr, ratios=rat, n_qp_path=qps)
+            )
             print(
                 f"R {variant:8s} d={d:<9.5g} nonrec {[f'{x:.2e}' for x in nr]} "
                 f"ratios {np.round(rat, 2).tolist()} n_qp_path {qps}",

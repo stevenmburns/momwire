@@ -1,6 +1,6 @@
 """momwire#2314 T (PLAN.md Amendment 1): `sweep.py` at rungs d = k * a.
 
-    python thick.py --a 0.01 --delta 0.05 --f 7 --out F.json
+python thick.py --a 0.01 --delta 0.05 --f 7 --out F.json
 """
 
 from __future__ import annotations

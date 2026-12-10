@@ -8,11 +8,7 @@ floor patched to 0, the production verdict recorded.
 
 from __future__ import annotations
 
-import argparse
-import json
 import sys
-import time
-import warnings
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -20,7 +16,6 @@ sys.path.insert(0, str(HERE.parent / "2209-many-radials"))
 sys.path.insert(0, str(HERE))
 
 import cells  # noqa: E402
-import engines  # noqa: E402
 import oracle  # noqa: E402
 
 SOIL = (13.0, 0.005)  # SOIL_A

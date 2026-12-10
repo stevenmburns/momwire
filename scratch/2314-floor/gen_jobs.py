@@ -9,8 +9,10 @@ def ds(a):
     return [d for d in out if d > 2.25 * a]
 
 
-jobs = ["python d0.py --f 7 --out out/d0_7.json > out/d0_7.log 2>&1",
-        "python d0.py --f 21 --out out/d0_21.json > out/d0_21.log 2>&1"]
+jobs = [
+    "python d0.py --f 7 --out out/d0_7.json > out/d0_7.log 2>&1",
+    "python d0.py --f 21 --out out/d0_21.json > out/d0_21.log 2>&1",
+]
 for a in (0.00025, 0.001, 0.004, 0.01, 0.02):
     for delta in (0.0125, 0.05):
         fs = (7, 21) if (a, delta) in ((0.001, 0.05), (0.01, 0.05)) else (7,)

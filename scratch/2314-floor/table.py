@@ -1,6 +1,6 @@
 """momwire#2314: per cell and gate, the boundary d* (PLAN.md's rule).
 
-    python table.py out/   -> prints the tables, writes out/boundary.json
+python table.py out/   -> prints the tables, writes out/boundary.json
 """
 
 from __future__ import annotations
@@ -70,7 +70,9 @@ def main():
         cells.append(dict(cell=c, boundary=res, old_served_min=min(served_old)))
     hdr = "a(mm)  Delta  f  | " + " | ".join(f"{g:>9s}" for g in GATES)
     print(hdr)
-    for c in sorted(cells, key=lambda c: (c["cell"]["f"], c["cell"]["a"], c["cell"]["delta"])):
+    for c in sorted(
+        cells, key=lambda c: (c["cell"]["f"], c["cell"]["a"], c["cell"]["delta"])
+    ):
         cc = c["cell"]
         cols = []
         for g in GATES:
@@ -79,11 +81,13 @@ def main():
                 cols.append(f"{'FAIL@top':>9s}")
             else:
                 mark = "+" if b["why"].startswith("held") else " "
-                cols.append(f"{b['d']:>8.4g}{mark}" if prefix == "c" else f"{b['d'] / cc['a']:>7.3g}a{mark}")
+                cols.append(
+                    f"{b['d']:>8.4g}{mark}"
+                    if prefix == "c"
+                    else f"{b['d'] / cc['a']:>7.3g}a{mark}"
+                )
         cc = c["cell"]
-        print(
-            f"{cc['a'] * 1e3:5g} {cc['delta']:6g} {cc['f']:3g} | " + " | ".join(cols)
-        )
+        print(f"{cc['a'] * 1e3:5g} {cc['delta']:6g} {cc['f']:3g} | " + " | ".join(cols))
     (out / f"boundary_{prefix}.json").write_text(json.dumps(cells, indent=1))
 
 

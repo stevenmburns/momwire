@@ -1,6 +1,6 @@
 """momwire#2314: the O-pair / O-radial verdicts per engine (PLAN.md bars).
 
-    python otable.py out/op_*.json out/or_*.json
+python otable.py out/op_*.json out/or_*.json
 """
 
 from __future__ import annotations
@@ -31,7 +31,10 @@ def main():
                 ok = rel <= bar
                 cols.append(f"{b} {rel:7.2e} {'ok' if ok else 'MISS'}")
             served = "REF" if r.get("razor2p", {}).get("unpatched") else "srv"
-            print(f"  d={r['d']:<9.5g} d/a={r['d'] / r0['a']:7.3g} {served} | " + " | ".join(cols))
+            print(
+                f"  d={r['d']:<9.5g} d/a={r['d'] / r0['a']:7.3g} {served} | "
+                + " | ".join(cols)
+            )
 
 
 if __name__ == "__main__":

@@ -36,7 +36,9 @@ def main():
             for m in (1, 2, 4, 8, 16):
                 with engines.floor(0.0):
                     Y = np.asarray(
-                        sweep.razor(cells.two(a, delta, args.f, 0.02, m)).compute_y_matrix()
+                        sweep.razor(
+                            cells.two(a, delta, args.f, 0.02, m)
+                        ).compute_y_matrix()
                     )
                 nr.append(float(abs(Y[0, 1] - Y[1, 0]) / abs(Y[0, 1])))
             rat = [x / y for x, y in zip(nr, nr[1:])]

@@ -1,6 +1,6 @@
 """Per-rung detail of one or more cells: A1 worst / ref, recip ratios, gap max.
 
-    python detail.py out/c_0.001_0.05_7.json ...
+python detail.py out/c_0.001_0.05_7.json ...
 """
 
 from __future__ import annotations
@@ -18,13 +18,15 @@ def main():
             for r in j["rows"]
             if r["part"] == "ref"
         }
-        print(f"== a={c['a'] * 1e3:g} mm Delta={c['delta']:g} f={c['f']:g}  refs {refs}")
+        print(
+            f"== a={c['a'] * 1e3:g} mm Delta={c['delta']:g} f={c['f']:g}  refs {refs}"
+        )
         for r in j["rows"]:
             if r["part"] != "rung" or "a3" not in r:
                 continue
             a3 = r["a3"]
 
-            def a1(b):
+            def a1(b, r=r, refs=refs):
                 x = r[f"a1_{b}"]
                 if "worst" not in x["A"] or "worst" not in x["B"]:
                     return "ERR " + str(x)[:60]

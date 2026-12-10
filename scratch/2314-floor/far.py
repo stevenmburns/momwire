@@ -46,9 +46,17 @@ def main():
     if args.part == "pair":
         oracle.deck = oracle_pair.deck
         sys.argv = [
-            "oracle", "--a", "0.00025", "--delta", "0.05", "--f", "7", "--d",
+            "oracle",
+            "--a",
+            "0.00025",
+            "--delta",
+            "0.05",
+            "--f",
+            "7",
+            "--d",
             *(str(d) for d in (0.5, 0.004, 0.003, 0.002, 0.0015, 0.00125, 0.001)),
-            "--out", str(args.out),
+            "--out",
+            str(args.out),
         ]
         oracle.main()
         return
@@ -57,12 +65,17 @@ def main():
         nr = []
         for m in (1, 2, 4, 8, 16):
             with engines.floor(0.0):
-                Y = np.asarray(sweep.razor(cells.two(0.001, 0.05, 7.0, d, m)).compute_y_matrix())
+                Y = np.asarray(
+                    sweep.razor(cells.two(0.001, 0.05, 7.0, d, m)).compute_y_matrix()
+                )
             nr.append(float(abs(Y[0, 1] - Y[1, 0]) / abs(Y[0, 1])))
         rat = [x / y for x, y in zip(nr, nr[1:])]
         rows.append(dict(s=S, d=d, nonrec=nr, ratios=rat))
-        print(f"H s={S} d={d:<9.5g} ratios {np.round(rat, 2).tolist()} "
-              f"{'HOLD' if rat[-1] >= 3.0 else 'MISS'}", flush=True)
+        print(
+            f"H s={S} d={d:<9.5g} ratios {np.round(rat, 2).tolist()} "
+            f"{'HOLD' if rat[-1] >= 3.0 else 'MISS'}",
+            flush=True,
+        )
     args.out.write_text(json.dumps(rows, indent=1))
 
 

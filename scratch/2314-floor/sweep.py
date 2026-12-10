@@ -145,13 +145,16 @@ def main():
             rows.append(dict(part="rung", d=d, skipped="d <= 2a: the wires overlap"))
             continue
         t0 = time.time()
-        why = verdict(lambda d=d: BSplineSolver(**cells.two(*cell, d, 1))._crossing_junctions())
+        why = verdict(
+            lambda d=d: BSplineSolver(**cells.two(*cell, d, 1))._crossing_junctions()
+        )
         row = dict(part="rung", d=d, unpatched=why)
         row["a1_bs2"] = a1(cell, d, "bs2")
         row["a1_sg"] = a1(cell, d, "sg")
         row["a3"] = a3(cell, d)
         row["secs"] = time.time() - t0
         rows.append(row)
+
         def gmax(g):
             return "-" if g is None else f"{max(max(v) for v in g.values()):.3f}"
 
@@ -166,7 +169,9 @@ def main():
             flush=True,
         )
     args.out.write_text(
-        json.dumps(dict(cell=dict(a=args.a, delta=args.delta, f=args.f), rows=rows), indent=1)
+        json.dumps(
+            dict(cell=dict(a=args.a, delta=args.delta, f=args.f), rows=rows), indent=1
+        )
     )
     print(f"wrote {args.out}", flush=True)
 

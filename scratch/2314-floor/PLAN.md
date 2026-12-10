@@ -233,3 +233,126 @@ Registered now, before running it:
   rung), and bs2's O-pair breakdown moves down with s likewise. If so, the
   absolute 0.02 m is d / h_far ≈ 0.04 on this deck family, and is reported
   as the follow-up's rule, not shipped here.
+
+## Results [2026-12-10, Rocketlake, src d945b384 + P1; records in `out/`]
+
+Every rung below the production floor was refused unpatched (the
+`unpatched` column of every log), so the patched path is the one measured.
+The anchor cell (1 mm, 0.05 m, 7 MHz) reproduces #2209 to the digit: A1 bs2
+2.0571e-4 Ω at 0.25 m, A3-R 3.73 / 3.95 / 3.95 / 3.96 there.
+
+### The 32-cell sweep (`out/c_*`, `table.py out`): d* per gate, metres
+
+`+` = held to the last rung run (d > 2a), so d* is an upper bound.
+
+| a (mm) | Δ (m) | f | A1 bs2 | A1 sg | gap bs2 | gap sg | A3-R |
+|---|---|---|---|---|---|---|---|
+| 0.25 | 0.0125-0.1 | 7 | 1/128 | 1/4 (Δ .0125), ≤1/1024+ | 1/256 | ≤1/1024+ | 1/32 |
+| 1 | 0.0125-0.1 | 7 | 1/128-1/64 | ≤1/256+ (1/128 at .0125) | ≤1/256+ | ≤1/256+ | 1/32 |
+| 4 | 0.0125-0.1 | 7 | ≤1/64+ (1/32 at .05) | ≤1/64+ | ≤1/64+ | ≤1/64+ | ≤1/64+ (1/32 at .1) |
+| 10 | 0.0125-0.1 | 7 | ≤1/32+ | ≤1/32+ | ≤1/32+ | ≤1/32+ | ≤1/32+ |
+| 0.25 | 0.0125-0.1 | 21 | 1/64 | 1/8-1/64 | FAIL at 1 m | FAIL at 1 m | 1/64 |
+| 1 | 0.0125-0.1 | 21 | 1/256-1/128 | 1/16-1/128 | FAIL at 1 m | FAIL at 1 m | 1/32 |
+| 4 | 0.0125-0.1 | 21 | 1/16 (1/32 at .1) | ≤1/64+ | FAIL at 1 m | FAIL at 1 m | ≤1/64+ |
+| 10 | 0.0125-0.1 | 21 | 1/16 (FAIL at 1 m at .1) | ≤1/32+ | FAIL at 1 m | FAIL at 1 m | ≤1/32+ |
+
+Δ moves no boundary by more than one rung in any gate: **Prediction 2
+MISSED** (A3-R does not bind on d/Δ; its d* is 1/32 m for every a ≤ 1 mm at
+7 MHz whatever Δ). **Prediction 3 partly MISSED**: A1 bs2 at a ≤ 1 mm sits
+at 1/128-1/64 m, not at a fixed d/a (31a at 0.25 mm, 8-16a at 1 mm).
+Prediction 4 MISSED for sg at 0.25 mm (1/4 m at Δ = 0.0125, 7 MHz; 1/8 m at
+21 MHz) — read: sg's residual moves 1.0-1.35x non-monotonically from 1 m
+down, at 2.4e-5 Ω; the 1.1x bar is inside its noise there. Prediction 5 HIT
+at 7 MHz; at 21 MHz both gap gates fail at 1 m in every cell (ratios
+0.9-1.06), inapplicable. **Prediction 6 (λ) MISSED as registered**: A1 sg
+and A1 bs2 (thick) move ≥ 2 rungs between 7 and 21 MHz, and the gap gates
+cease to apply; the 1.1x A1 bars and the gap rate are calibrated at one
+frequency, and at 21 MHz the 8 m reference residual is 10-1000x larger and
+moves with d on the λ scale. The gates that are defined at both
+frequencies — A3-R and D0 — do not move with λ (below).
+
+### T — thick wires (`out/t_*`, `table.py out t`): d* in units of a
+
+| a (mm) | Δ (m) | f | A1 bs2 | A1 sg | gaps | A3-R |
+|---|---|---|---|---|---|---|
+| 4 | 0.0125 / 0.05 | 7 | 3a / 8a | ≤2.25a+ | ≤2.25a+ | 3a / 4a |
+| 10 | 0.0125 / 0.05 | 7 | ≤2.25a+ / 3.5a | ≤2.25a+ | ≤2.25a+ | ≤2.25a+ |
+| 20 | 0.0125 / 0.05 | 7 | ≤2.25a+ / 5a | ≤2.25a+ | fail at 16a | no rate at any d / ≤2.25a+ |
+| 4 | 0.0125 / 0.05 | 21 | 16a / 16a | ≤2.25a+ | fail at 16a | 3a / 4a |
+| 10 | 0.0125 / 0.05 | 21 | 5a / 5a | ≤2.25a+ | fail at 16a | ≤2.25a+ |
+| 20 | 0.0125 / 0.05 | 21 | 3a / ≤2.25a+ | ≤2.25a+ | fail at 16a | no rate / ≤2.25a+ |
+
+A1 bs2, a = 4 mm, Δ = 0.05, 7 MHz, the clearest climb: 1.04x at 16a, 1.01x
+at 8a, **1.11x at 6a, 1.31x at 5a (= 0.02 m, served by the metre floor),
+1.91x at 4a, 3.28x at 3a, 10x at 2.5a, 2272x at 2.25a**. At 20 mm the
+residual reads 1.04-1.10x from 16a to 2.25a (at the bar throughout); at
+21 MHz the 4 mm row reads 1.11x at 8a, 1.00x at 5a, 149x at 3.5a, 1.35x at
+3a — non-monotone. The T prediction (A1 bs2 and A3-R hold to 4a, fail by
+2.5a, at a ≥ 10 mm) is HIT for A3-R and MISSED for A1 bs2 at 21 MHz.
+
+### R — what sets A3-R's onset (diagnostic)
+
+n_qp_path doubled, or fixed at 32: bit-identical non-reciprocity at every
+rung and m, so the path order does not reach this route and (ii) measured
+nothing. The second edge refined 4x: 8 -> 16 ratio 3.53 at 1/32 m and 2.78
+at 1/64 m against 3.61 / 2.70: **prediction (iii) MISSED**, no move.
+
+### D0 — A3-R at 0.02 m exactly (`out/d0_*`)
+
+8 -> 16 ratio ≥ 3.0 in **23 of 24** cells (prediction ≥ 20: HIT): 3.04-3.12
+at 7 MHz for a ≤ 1 mm (2.99 at 1 mm / 0.1 m), 3.65-3.79 at 4 mm, 3.15-3.32
+at 21 MHz. With 1/64 m failing in every 7 MHz cell, A3-R's boundary is
+0.02 m whatever a (≤ 4 mm), Δ or λ.
+
+### H — the far mesh along the parallel run (`out/h_*`)
+
+Every edge but the node edges refined by s: A3-R holds to 0.02 m (s = 1,
+fails 1/64), to 1/64 m (s = 2, fails 1/128), to 1/128 m (s = 4, fails
+1/256): **the boundary halves per doubling, prediction HIT**. bs2 against
+NEC-5 at a = 0.25 mm: breaks at 2 mm (s = 1, 8.7 %), at 1.5 mm (s = 2,
+2.1 %), holds to 1 mm (s = 4, 0.13 %): HIT. razor2p's gap at 8a is 1.9e-3 at
+every s (the d/a regime below, mesh-free). So the 0.02 m is d / h_far ≈ 0.04
+on this deck family (h_far = 0.5 m) — a mesh length, but the mesh along the
+wires' parallel run, not the segment at the node.
+
+### O-pair / O-radial / F (`out/op_*`, `out/or_*`, `out/of_*`, `otable.py`)
+
+- razor2p vs licensed NEC-5 (black box) on the two rods: 0.18-0.19 % at
+  0.5 m, then ONE d/a curve for a = 1, 4, 10, 20 mm: 0.24-0.30 % at 8a,
+  0.58-0.65 % at 5a, 0.96-1.05 % at 4a, 1.9 % at 3a, 2.9 % at 2.5a (7 MHz;
+  at 21 MHz 0.45 % at 8a). Against the 1.5x-anchor bar it misses from 6-8a.
+- **F: the same rods in free space (no interface, no crossing node)**:
+  razor2p 0.30 % at 8a, 0.99 % at 5a, 1.75 % at 4a, 5.5 % at 2.5a, at
+  a = 1, 4, 10 mm — the departure is there without any crossing, larger.
+  Prediction (same curve within 1.5x) missed on the factor (1.7x at 5a);
+  the reading holds: it is the close-parallel-wire thin-wire regime, not the
+  crossing serve.
+- bs2 / sg vs NEC-5 over soil: hold to 2.5a at a ≥ 1 mm (gaps FALL as d
+  does); bs2 at a = 0.25 mm breaks at 2 mm (8a), which H shows is the far
+  mesh. At 21 MHz all three miss from 8a against a 0.5 m anchor whose gap
+  is itself 10 %.
+- O-radial (32 radials, a ≤ 1 mm): razor2p ≤ 1.3e-4 at every d to 1/128 m;
+  bs2 flat at 0.9-1.06 %; sg drifts 0.73 % (0.5 m) -> 1.19 % (0.02 m) ->
+  1.5 % (1/128 m), missing the 1.5x-anchor bar from 0.02-1/32 m — above the
+  old floor as well as below it, a trend that #2209 also saw (0.47 -> 0.64 %
+  from 0.25 to 0.02 m at refine 2). Reported, not acted on here.
+- Prediction (all engines hold at d ≥ max(0.02, 4a)): MISSED for razor2p
+  (the d/a regime, F) and for sg on the radial field; at d = 2.5a bs2 does
+  NOT miss at a ≥ 10 mm (MISSED the other way).
+
+### Decision
+
+- **The issue's (a, Δ) form is falsified as registered.** Δ, the segment
+  at the node, moves nothing. The metre term is a mesh length — d / h along
+  the parallel run, ≈ 0.04 on this family (H) — and λ does not move it
+  (D0). Replacing it by that ratio needs a definition of "the mesh along the
+  parallel run" for general decks (radial fields diverge from their nodes)
+  and its own gates there: a follow-up, so **0.02 m stays**.
+- **A radius term is needed**: on thick wires the metre floor served decks
+  whose two-node collapse misses #2209's bar (a = 4 mm, 5a: 1.31x), and at
+  a ≥ 10 mm wires whose surfaces touch or overlap. Envelope over the 7 MHz
+  thick cells: 8a (A1 bs2, 4 mm, 0.05 m); rounded up to **10a**, 1.67x above
+  the first measured failure (6a). Floor: **max(0.02 m, 10a)**, a the
+  largest radius at either node. It binds above a = 2 mm.
+- razor2p's d/a departure from NEC-5 is not in the floor (F: it is not a
+  crossing limit). The 10a term happens to cover it to 0.2-0.3 %.
