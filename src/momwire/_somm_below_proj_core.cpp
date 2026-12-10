@@ -468,13 +468,14 @@ void below_field_proj_batch(const somm_proj::GridView &G, size_t n_reg, double t
         nTh32[g] = static_cast<int>(G.nTh[g]);
     }
     const bool use_lanes = blocked && lanes && !hca_study::below().on;  // STUDY hca-1208 (hca2 keeps the lanes)
-    const bool hca2_on = hca2::below_on();  // STUDY hca2-1209
 #if MW568_CEXP_SPLIT
     const bool split = use_lanes && cexp_split_ok();
 #endif
 #else
     (void)lanes;
 #endif
+
+    const bool hca2_on = hca2::below_on();  // STUDY hca2-1209 (hca3: outside the lanes #if, the sse2 build)
 
     // Per-item extremes, reduced serially afterwards: a `reduction` clause on
     // min/max is OpenMP 3.1 and this file stays portable to MSVC's classic
