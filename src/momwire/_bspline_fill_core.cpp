@@ -5462,7 +5462,8 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
         const bool capped = r1_max > r1_cap && th_min < floor;
         if (capped) {
             th_min = capped_th_min(plan_b, d_b, r1_cap);
-            if (!(th_min < floor)) throw FrontNotPorted("buried-capped-plan");
+            // STUDY hca3-1209: the atlas serves every below read (its own range, misses exact)
+            if (!(th_min < floor) && !hca2::below_on()) throw FrontNotPorted("buried-capped-plan");
         }
         bool graze = th_min < floor;
         if (!graze && mixed) {

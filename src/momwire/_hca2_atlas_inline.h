@@ -114,6 +114,7 @@ struct Table {
     // Lobatto row from NEC eqs 169-172); not in the shell index, found by theta.
     std::vector<int> core;
     double core_r = 0;
+    bool allmiss = false;  // STUDY hca3-1209 REF-X
     // the exact evaluator's parameters (set by the engine, see set_params)
     std::atomic<bool> params{false};
     cd eps_t;
@@ -242,6 +243,10 @@ inline double cheb_val(const double *c, int na, int nb, double x, double y, int 
     return acc;
 }
 
+// STUDY hca3-1209: no loop vectorisation here -- the sse2 exe has no 2-lane libmvec cos
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("no-tree-vectorize")))
+#endif
 inline void retile(std::vector<Leaf> &leaves, std::vector<double> &coef, int k, double eps) {
     std::vector<Leaf> out;
     std::vector<double> oc;
@@ -322,6 +327,9 @@ inline void retile(std::vector<Leaf> &leaves, std::vector<double> &coef, int k, 
     coef.swap(oc);
 }
 
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("no-tree-vectorize")))
+#endif
 inline void load(Table &t, const char *env, int want_fam) {
     const char *p = std::getenv(env);
     if (!p || !*p) return;
@@ -415,6 +423,11 @@ inline void load(Table &t, const char *env, int want_fam) {
         if (L.pa < 0) L.pa = -1 - L.pa;
     // the vector may have moved while growing: nothing holds a pointer yet
     t.path = path_from_env();
+    {
+        const char *am = std::getenv("MW_HCA3_ALLMISS");
+        t.allmiss = am && *am && *am != '0';
+        if (t.allmiss) std::fprintf(stderr, "HCA3 REF-X: every family %d read goes to the exact evaluator\n", t.fam);
+    }
     const char *mr = std::getenv("MW_HCA2_MISS_RTOL");
     if (mr && *mr) t.miss_rtol = std::atof(mr);
     t.on = true;
@@ -701,6 +714,7 @@ inline const Leaf *in_shell(const Table &t, const std::vector<Shell> &sh, int s,
 // The leaf holding (rho, hh) and its coordinates (a, b), or nullptr.
 inline const Leaf *locate(const Table &t, double rho, double hh, double &a, double &b, double &r1) {
     r1 = std::sqrt(rho * rho + hh * hh);
+    if (t.allmiss) return nullptr;  // STUDY hca3-1209 REF-X
     const bool slab = t.split && r1 > 1.2;
     if (!slab) {
         double th = std::atan2(hh, rho);
@@ -728,6 +742,7 @@ inline const Leaf *locate(const Table &t, double rho, double hh, double &a, doub
 
 // As `locate`, with the caller's R1 and (clamped) theta already formed.
 inline const Leaf *locate_rt(const Table &t, double rho, double hh, double r1, double th, double &a, double &b) {
+    if (t.allmiss) return nullptr;  // STUDY hca3-1209 REF-X
     const bool slab = t.split && r1 > 1.2;
     if (!slab) {
         a = r1;

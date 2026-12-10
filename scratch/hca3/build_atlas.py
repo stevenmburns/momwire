@@ -103,7 +103,7 @@ def rand_in(box, n):
 def write(path, leaves):
     with open(path, "wb") as f:
         f.write(b"HCA1")
-        f.write(struct.pack("<iii", 0 if fam == "above" else 1, 0 if fam == "above" else 1, len(leaves)))
+        f.write(struct.pack("<iii", 0 if fam == "above" else 1, int(any(L["box"][0] == "slab" for L in leaves)), len(leaves)))
         for L in leaves:
             kind, a0, a1, b0, b1 = L["box"]
             c = np.ascontiguousarray(L["c"], dtype=np.complex128)
@@ -118,8 +118,8 @@ def hca2_layout_boxes():
         r, rmax, ts = 1e-3, 31.0, np.arctan(0.5)
         while r < rmax:
             r2 = min(2 * r, rmax * 1.0001)
-            boxes.append(("polar", r, r2, 0.0, ts - 1e-9))
-            boxes.append(("polar", r, r2, ts + 1e-9, np.pi / 2))
+            boxes.append(("polar", r, r2, 0.0, ts))
+            boxes.append(("polar", r, r2, ts, np.pi / 2))
             r = r2
         return boxes
     HMIN, hmax = 5e-4, 0.3
@@ -152,6 +152,8 @@ def adapt(box, tol, rtol, out, depth=0, P=14, ntest=24):
     kind, a0, a1, b0, b1 = box
     core = kind == "polar" and a0 == 0.0
     Pa = CORE_PA if core else P
+    if core:  # the core leaf reads R1 down to ~0.1 R0: keep its evaluator tight whatever the table rtol
+        rtol = min(rtol, 1e-11)
     r1n, thn = nodes(box, Pa, P)
     v, w = exact(r1n, thn, rtol)
     wmax = float(np.max(w))
@@ -201,12 +203,27 @@ def adapt(box, tol, rtol, out, depth=0, P=14, ntest=24):
 
 if mode == "adapt":
     tol, rtol, outp = float(sys.argv[5]), float(sys.argv[6]), sys.argv[7]
-    core_r0 = float(sys.argv[8]) if len(sys.argv) > 8 else 0.0
+    core_arg = sys.argv[8] if len(sys.argv) > 8 else "0"
+    if core_arg == "auto":
+        # the R1 -> 0 expansion's first neglected term is ~(|k1| R1)^2 log: keep
+        # |k1| R0 <= 7e-4 (rf at 7 MHz: R0 = 1 mm, measured c3 ~1e-9 there)
+        core_r0 = 1e-3
+        while abs(K_M) * core_r0 > 7e-4:
+            core_r0 *= 0.5
+    else:
+        core_r0 = float(core_arg)
     boxes = hca2_layout_boxes()
     if core_r0 > 0 and fam == "above":
         boxes = [b for b in boxes if b[1] >= core_r0 * 0.999]
         ts = np.arctan(0.5)
-        boxes = [("polar", 0.0, core_r0, 0.0, ts - 1e-9), ("polar", 0.0, core_r0, ts + 1e-9, np.pi / 2)] + boxes
+        r = core_r0
+        extra = []
+        while r < 1e-3 * 0.999:   # dyadic shells from R0 up to the layout's 1 mm
+            extra += [("polar", r, 2 * r, 0.0, ts), ("polar", r, 2 * r, ts, np.pi / 2)]
+            r *= 2
+        boxes = extra + boxes
+        print(f"core R0 = {core_r0:.4g} m (|k1| R0 = {abs(K_M) * core_r0:.2e}), {len(extra)} extra shells", file=sys.stderr)
+        boxes = [("polar", 0.0, core_r0, 0.0, ts), ("polar", 0.0, core_r0, ts, np.pi / 2)] + boxes
     t0 = time.perf_counter()
     leaves = []
     for bx in boxes:
