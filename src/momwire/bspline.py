@@ -1409,6 +1409,20 @@ def _offset_reuse_fill(method):
     return wrapper
 
 
+def _crossing_cheb_unready(port_ends):
+    """Why bs2's crossing serve cannot take the table route whatever the
+    deck's size (`_crossing_cheb_serve`'s first three answers), or "" when
+    it can: a junction port's member ends, an accelerator without the bs2
+    table, or a numpy without the BLAS the C++ serve replays."""
+    if port_ends:
+        return "port-ends"
+    if not hasattr(_acc, "crossing_cheb_bs2"):
+        return "no-kernel"
+    if _aca.numpy_cblas(_CROSSING_CHEB_BLAS) is None:
+        return "no-blas"
+    return ""
+
+
 class BSplineSolver(
     _fill_report.FillReport,
     _exact_kernel_seam.ExactKernelOption,
@@ -2611,6 +2625,7 @@ class BSplineSolver(
             ),
             partial_bound=bound["partial_rotational_symmetry"],
             readings=_rotational_symmetry.READINGS,
+            slower=self._sector_route_slower,
         )
         if self.exact_kernel_requested == "auto":
             self.exact_kernel = self._resolve_exact_kernel_auto()
@@ -2709,6 +2724,84 @@ class BSplineSolver(
         if self.ground_eps is None:
             return "pec"
         return self.ground_model
+
+    def _sector_route_slower(self):
+        """The sentence a sector route TRIED under its variable declines with
+        when it would be slower than the dense fill (momwire#2316), or None.
+        Asked before the deck is read for sectors, so a deck that would not
+        qualify either is declined with this sentence.
+
+        The one such deck: a crossing deck whose square fill `crossing_cheb`
+        takes (`_crossing_table_serves`). The table serves the square fill
+        only; a sector route's `rows=` fill takes the shipped crossing serve,
+        and that serve's cost does not shrink with the rows -- it evaluates
+        every above x below kernel pair to answer any of them
+        (`_crossing_fill.cross_complete_block_split`). Measured on the
+        momwire#2316 decks (16 and 32 buried radials, with and without a
+        flat head; Rocketlake avx2, 8 threads): the restricted serve alone
+        took 1.2-4.0 s where the table's whole serve took 0.17-0.60 s, and
+        the rest of the fill under the route was within 0.13 s of the dense
+        fill's rest, so every reading of every deck was 3.3-4.6x slower
+        (and 3.6x at 64 radials: 11.0 s against 3.0 s). A
+        deck whose square fill keeps the shipped serve (under the size
+        scope, no crossing, the feature off) keeps the route as before."""
+        if not self._crossing_table_serves():
+            return None
+        # one printout line: the served note cuts at `_served.WIDTH` (132)
+        return (
+            "rotational symmetry: the crossing table fills the whole matrix "
+            "faster than one sector (momwire#2316)."
+        )
+
+    def _crossing_table_serves(self):
+        """Whether the dense fill's crossing serve would take the
+        `crossing_cheb` table: the feature on, a deck with wires on both
+        sides of a crossing junction, the serve's own readiness
+        (`_crossing_cheb_unready`) and its size scope, asked of the C++
+        route itself (`bspline_crossing_cheb_in_scope`). A table that
+        declines inside the fill (its box limit) cannot be known here; that
+        fill serves the shipped way, as any declined table's does.
+
+        Reads the deck's own geometry, and leaves no geometry cached: the
+        sector route may yet swap in its idealised polylines (`_adopt`)."""
+        if not getattr(self, "_crossing_cheb", False):
+            return False
+        if self.ground_z is None or not self._has_buried_wires():
+            return False
+        if not hasattr(_acc, "bspline_crossing_cheb_in_scope"):
+            return False
+        if _crossing_cheb_unready(bool(self.junction_ports)):
+            return False
+        try:
+            if not self._crossing_junctions():
+                return False
+            two = self._two_radius_crossing()
+        except (ValueError, NotImplementedError):
+            # a deck the fill refuses: it refuses there, in its own words
+            return False
+        held = self._cached_geometry
+        try:
+            geom = self._build_geometry()
+        finally:
+            self._cached_geometry = held
+        below = self._below_segments(geom)
+        a_idx = np.nonzero(~below)[0]
+        b_idx = np.nonzero(below)[0]
+        if not (a_idx.size and b_idx.size):
+            return False
+        # `_crossing_context`'s `a_wire`: the axes' radius
+        a_wire = float(self._radius_per_wire[0]) if two is None else min(two)
+        return bool(
+            _acc.bspline_crossing_cheb_in_scope(
+                np.ascontiguousarray(geom["seg_l"], dtype=np.float64),
+                np.ascontiguousarray(geom["seg_r"], dtype=np.float64),
+                np.ascontiguousarray(geom["h_per_seg"], dtype=np.float64),
+                a_idx.astype(np.int64),
+                b_idx.astype(np.int64),
+                float(self.ground_z),
+                a_wire,
+            )
+        )
 
     def _rotational_check(self):
         """The §3 rule plus the scope condition that is about THIS route
@@ -3329,13 +3422,8 @@ class BSplineSolver(
         `_TRIPLE_KEY_STATS` (the keyed cross family, the two-radius share,
         the far blocks) is added there, as the Python serve would have
         counted it."""
-        if ctx.port_ends:
-            why = "port-ends"
-        elif not hasattr(_acc, "crossing_cheb_bs2"):
-            why = "no-kernel"
-        elif _aca.numpy_cblas(_CROSSING_CHEB_BLAS) is None:
-            why = "no-blas"
-        else:
+        why = _crossing_cheb_unready(bool(ctx.port_ends))
+        if not why:
             blas = _aca.numpy_cblas(_CROSSING_CHEB_BLAS)
             tri = _acc.bspline_cross_triple_routes()
             two = _acc.bspline_two_radius_routes()
