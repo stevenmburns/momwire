@@ -237,7 +237,8 @@ def test_the_table_serves_only_nec5s_path_rule(nec5_quadrature, monkeypatch):
     Gauss path rule) it must decline ("path-rule") and leave Python's cross
     terms: taken, it mixed two path rules in one matrix and moved Zin 1.5e-2
     on this deck (4.6e-3 on crossing_deck(1)). Under NEC-5's rule it serves,
-    within the drift."""
+    within the drift. The deck is under the size scope, lowered here to
+    take everything, so the path rule is the only thing that decides."""
     from momwire import RazorSolver, razor
 
     monkeypatch.delenv(ENV, raising=False)
@@ -250,9 +251,13 @@ def test_the_table_serves_only_nec5s_path_rule(nec5_quadrature, monkeypatch):
         return complex(np.ravel(z)[0])
 
     razor._CROSSING_CHEB_ROUTE.clear()
-    off = zin(False)
-    assert razor._CROSSING_CHEB_ROUTE == {}
-    on = zin(True)
+    before = acc.crossing_cheb_set_min_node_pairs(1)
+    try:
+        off = zin(False)
+        assert razor._CROSSING_CHEB_ROUTE == {}
+        on = zin(True)
+    finally:
+        acc.crossing_cheb_set_min_node_pairs(before)
     rel = abs(on - off) / abs(off)
     if nec5_quadrature:
         assert razor._CROSSING_CHEB_ROUTE == {"table": 1}
