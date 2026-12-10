@@ -189,3 +189,23 @@ Registered now, before running them:
   report gives A1 at 2x the reference residual and at #2209's absolute PB4
   (0.05 Ω), and the A3 gaps against their own 1 m value; these are
   readings after the data, not gates.
+
+## Amendment 3 (after the first O-pair records were read; before any run below)
+
+What was read (`out/op_*.log` at 7 MHz, before the tables): razor2p's gap to
+the licensed NEC-5 (black box) on the two-rod deck grows as d/a falls, and
+on ONE curve for a = 1, 4 and 10 mm (about 0.25-0.30 % at 8a, 0.6 % at 5a,
+1.0 % at 4a, 3 % at 2.5a, against 0.18-0.19 % at 0.5 m); bs2's and sg's
+gaps shrink as d falls, to 2.5a.
+
+Registered now, before running them:
+
+- **F (free-space twin; diagnostic, not a gate).** O-pair's deck with no
+  ground card (free space: no interface, so no crossing node; the junction
+  at z = 0 is an ordinary one), same (a, Δ = 0.05, 7 MHz, d), through the
+  licensed NEC-5 and the three engines (`oracle_free.py`), a ∈ {1, 4, 10}
+  mm. Prediction: razor2p's gap to NEC-5 follows the same d/a curve within
+  1.5x, i.e. the d/a departure is the close-parallel-wire thin-wire regime,
+  not the crossing serve.
+- **O-pair, two more rungs** at d/a ∈ {12, 10} for a ∈ {4, 10, 20} mm,
+  Δ = 0.05, 7 MHz, to bracket razor2p's boundary between 8a and 16a.
