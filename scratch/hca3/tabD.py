@@ -9,7 +9,7 @@ runs = defaultdict(list)     # (tag, deck, T, state) -> [(wall, Z)]
 refit = defaultdict(list)    # (tag, fam, soil, T) -> [(wall, evals)]
 for line in open(log):
     p = line.split()
-    if not p or p[0] in ("START", "TIMINGDONE"):
+    if len(p) < 4 or p[0] in ("START", "TIMINGDONE"):   # a short line: one still being written
         continue
     if p[0].startswith("refit"):
         w = re.search(r'"wall_s": ([0-9.]+)', line)
