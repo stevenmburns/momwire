@@ -66,8 +66,9 @@ std::string fill_buried(const Front &f, std::vector<cd> &out, BuriedStages *stag
 // `crossing_cheb`'s table route (`crossing_blocks_cheb`): the cross blocks and
 // the node charges added into `z` (column-major, n_basis^2). False, and `z`
 // untouched, for a Front with no wire on each side or a deck that declines
-// the table. RazorSolver's route to the feature (`razor_crossing_cheb`).
-bool crossing_terms_cheb(const Front &f, double k, cd *z, uintptr_t cancel_flag);
+// the table, or one under its size scope (`*small`, when given, then set).
+// RazorSolver's route to the feature (`razor_crossing_cheb`).
+bool crossing_terms_cheb(const Front &f, double k, cd *z, uintptr_t cancel_flag, bool *small = nullptr);
 
 }  // namespace razor
 }  // namespace mw

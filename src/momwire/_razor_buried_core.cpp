@@ -888,9 +888,9 @@ std::string fill_buried(const Front &f, std::vector<cd> &out, BuriedStages *stag
     }
 }
 
-bool crossing_terms_cheb(const Front &f, double k, cd *z, uintptr_t cancel_flag) {
+bool crossing_terms_cheb(const Front &f, double k, cd *z, uintptr_t cancel_flag, bool *small) {
     if (f.buried != Buried::crossing && f.buried != Buried::detached) return false;
-    return crossing_blocks_cheb(f, k, z, crossing_tents(f), cancel_flag);
+    return crossing_blocks_cheb(f, k, z, crossing_tents(f), cancel_flag, small);
 }
 
 }  // namespace razor

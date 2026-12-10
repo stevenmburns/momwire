@@ -788,11 +788,36 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
           wire_radius, nullptr);
 }
 
+ni_eval::ChebSize cheb_size(const Geometry &g, const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
+                            double ground_z, double a_wire) {
+    auto axis = [&](const std::vector<int64_t> &seg_idx) {
+        ni_eval::ChebAxisSize size;
+        for (int64_t s : seg_idx)
+            cx::near_axis_size(g.seg_l[3 * static_cast<size_t>(s) + 2], g.seg_r[3 * static_cast<size_t>(s) + 2],
+                               g.h_per_seg[static_cast<size_t>(s)], ground_z, a_wire, size);
+        return size;
+    };
+    return ni_eval::ChebSize(axis(a_idx), axis(b_idx));
+}
+
 bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, double a_wire,
                          const BuriedMedium &bm, double ground_z, double omega, double mu, double eps,
                          const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                          const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above, double a_below,
-                         const std::vector<double> *wire_radius, uintptr_t cancel_flag) {
+                         const std::vector<double> *wire_radius, uintptr_t cancel_flag, bool *small) {
+    // the size scope: a serve too small to repay a table keeps the shipped
+    // route, before any table work
+    if (!ni_eval::crossing_cheb_in_scope(cheb_size(g, a_idx, b_idx, ground_z, a_wire))) {
+        if (small) *small = true;
+        return false;
+    }
+#if defined(__APPLE__)
+    // macOS: numpy there bundles no OpenBLAS, so the Python route declines
+    // the table ("no-blas") before it reaches this serve; the executable
+    // declines with it, so exe == Python on every Apple build
+    ni_eval::crossing_cheb_declined();
+    return false;
+#endif
     double a_max = std::max(a_wire, std::max(a_above, a_below));
     if (wire_radius != nullptr)
         for (double r : *wire_radius) a_max = std::max(a_max, r);

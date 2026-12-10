@@ -864,6 +864,7 @@ py::dict razor_buried_stages(py::dict kw, int64_t chunk_elems, std::string below
 // from the constructor's arguments (`_cxx_kwargs`) and must be the Python
 // fill's: the same segments (`seg_p0`) and wings (`wing_seg`); a sweep's k is
 // formed on it. Returns "" when the table's terms were added, else why not --
+// "small" for a fill under the size scope (`ni_eval::crossing_cheb_in_scope`),
 // "declined" for a deck that declines its table -- with Z untouched, and
 // Python fills its own cross terms under its own levers. The one lever the
 // table route reads is the column twin's momwire#1860 L1 (`factored_columns`,
@@ -880,10 +881,20 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
     in.chunk_elems = chunk_elems;
     mw::razor::Front f;
     std::string why;
+    bool refused = false;
     {
         py::gil_scoped_release release;
-        why = f.build(in);
+        // A front the C++ builder refuses (a bundle, say, which the Python
+        // fill fills and the solve then refuses or finds singular) is this
+        // route's decline, not the fill's error: on by default since
+        // 2026-12-09, the table must leave such a fill to its own route.
+        try {
+            why = f.build(in);
+        } catch (const mw::razor::FrontError &) {
+            refused = true;
+        }
     }
+    if (refused) return "front-refused";
     if (!why.empty() && why != mw::razor::BURIED_FILL_PENDING) return why;
     if (f.buried != mw::razor::Buried::crossing && f.buried != mw::razor::Buried::detached) return "not-crossing";
     const ptrdiff_t n = f.n_basis;
@@ -900,20 +911,21 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
         for (ptrdiff_t q = 0; q < 2; q++)
             if (ws(m, q) != f.wing_seg[static_cast<size_t>(2 * m + q)]) return "other-geometry";
     cd *z = static_cast<cd *>(Z.mutable_data());
-    bool served = false, aborted = false;
+    bool served = false, aborted = false, small = false;
     {
         py::gil_scoped_release release;
         ni_eval::Features lever = ni_eval::active_features();
         lever.factored_columns = factored_columns;
         const ni_eval::ActiveFeatures scope(lever);
         try {
-            served = mw::razor::crossing_terms_cheb(f, k, z, cancel_flag);
+            served = mw::razor::crossing_terms_cheb(f, k, z, cancel_flag, &small);
         } catch (const ni_core::Aborted &) {
             aborted = true;  // the column twin's abort, or the table loops'
         }
     }
     // this module's `AcceleratorAborted`, which `_accel` maps to SolveAborted
     if (aborted) throw AbortedError{};
+    if (small) return "small";
     return served ? "" : "declined";
 }
 
@@ -925,8 +937,9 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
 // inputs are the `CrossingContext`'s own arrays (the segments, the basis
 // polynomials, the medium, the radii), which are what the C++ fill reads of
 // its Geometry and Basis. Z is (n_basis, n_basis) complex, either order.
-// Returns "" when served, else why not -- "declined" for a deck that declines
-// its table -- with Z untouched, and Python serves its own way. `blas`:
+// Returns "" when served, else why not -- "small" for a serve under the size
+// scope (`ni_eval::crossing_cheb_in_scope`), "declined" for a deck that
+// declines its table -- with Z untouched, and Python serves its own way. `blas`:
 // numpy's ILP64 cblas (dgemm, dgemv, ddot, zgemm, zgemv, zdotu_sub,
 // zdotc_sub), as `_aca.numpy_cblas` finds them: the self completions'
 // products and the far blocks' ACA call them where numpy does. `cross_keyed` is `CrossingContext.cross_keyed` (`pair_reuse`'s
@@ -999,7 +1012,7 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
     np.zdotu_sub = reinterpret_cast<mw::nec5::cblas_zdotu_sub_fn>(blas[5]);
     np.zdotc_sub = reinterpret_cast<mw::nec5::cblas_zdotu_sub_fn>(blas[6]);
     cd *z = static_cast<cd *>(Z.mutable_data());
-    bool served = false, aborted = false;
+    bool served = false, aborted = false, small = false;
     std::string not_ported;
     {
         py::gil_scoped_release release;
@@ -1011,7 +1024,8 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
         try {
             served = mw::bspline::crossing_serve_cheb(z, ds0, ds1, g, b, a_wire, bm, ground_z, omega, mu, eps, ai, bi,
                                                       np, nullptr, a_above, a_below,
-                                                      wire_radius.empty() ? nullptr : &wire_radius, cancel_flag);
+                                                      wire_radius.empty() ? nullptr : &wire_radius, cancel_flag,
+                                                      &small);
         } catch (const ni_core::Aborted &) {
             aborted = true;  // the table's twin calls saw the cancel flag
         } catch (const mw::bspline::FrontNotPorted &e) {
@@ -1022,6 +1036,7 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
     }
     if (aborted) throw AbortedError{};
     if (!not_ported.empty()) return "not-ported";
+    if (small) return "small";
     return served ? "" : "declined";
 }
 
@@ -1034,6 +1049,7 @@ py::dict crossing_cheb_counts(bool reset) {
     d["nodes"] = c.nodes;
     d["table_rows"] = c.table_rows;
     d["exact_rows"] = c.exact_rows;
+    d["small"] = c.small;
     d["check_points"] = c.check_points;
     d["check_over_1e8"] = c.check_over_1e8;
     d["check_worst"] = c.check_worst;
@@ -2298,6 +2314,13 @@ void register_razor_solve(py::module_ &m) {
     m.def("crossing_cheb_set_check", &ni_eval::crossing_cheb_set_check, py::arg("per_box"),
           "TEST HOOK (crossing_cheb): check every later table's boxes against the column twin at "
           "per_box points each (0: off); returns the previous setting.");
+    m.def("crossing_cheb_set_min_node_pairs", &ni_eval::crossing_cheb_set_min_node_pairs, py::arg("pairs"),
+          "TEST HOOK (crossing_cheb): one bound in place of both of the size scope's, node pairs and "
+          "plane pairs, for every later fill (0: the scope); returns the previous setting.");
+    // `crossing_cheb`'s size scope (`ni_eval::CROSSING_CHEB_MIN_NODE_PAIRS`,
+    // `CROSSING_CHEB_MIN_PLANE_PAIRS`), for the tests that place a deck
+    m.attr("crossing_cheb_min_node_pairs") = py::int_(ni_eval::CROSSING_CHEB_MIN_NODE_PAIRS);
+    m.attr("crossing_cheb_min_plane_pairs") = py::int_(ni_eval::CROSSING_CHEB_MIN_PLANE_PAIRS);
     m.def("razor_front_build", &razor_front_build, py::arg("kwargs"),
           py::arg("chunk_elems") = 2000000,
           "The front half alone (no fill, no LU): the same dict as "

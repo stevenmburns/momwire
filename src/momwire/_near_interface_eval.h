@@ -209,7 +209,8 @@ void cone_table(double k_p, cd k_m, double d, double zf, double beta, double a,
 // this route evaluates (a buried near field, say) sees every one off. All
 // false is the route before momwire#1860 bit for bit. Requested from the
 // start: the default-on ones (`Feature.default`: factored_columns,
-// height_sheet_recal, kcl_nullspace, crossing_above_rule), as in Python.
+// height_sheet_recal, kcl_nullspace, crossing_above_rule, crossing_cheb), as
+// in Python.
 //
 // Written by the thread that runs the fill, before any parallel region of
 // it starts; the fill's worker threads only read it.
@@ -249,7 +250,8 @@ struct Features {
     // below): razor2p's contracted directly (`_razor_crossing_core.cpp`),
     // bs2's through its memo (`Memo::cheb`, `_bspline_crossing_core.cpp`);
     // not a near-interface lever: each crossing fill reads it from the
-    // active features.
+    // active features. On by default since 2026-12-09 (`default_requested`),
+    // on a fill inside its size scope (`crossing_cheb_in_scope`).
     bool crossing_cheb = false;
     // The one fill-reuse switch (momwire#1982, #2063 step 4). Not a
     // near-interface lever: carried here because this is where an
@@ -480,8 +482,10 @@ class CrossingCheb {
 // nodes evaluated, and rows read from boxes and from the twin's rows.
 // With a self-check asked for, the points checked, those over 1e-8 and the
 // worst (`CrossingCheb::Check`) over every fill.
+// `small`: the fills under the size scope (`crossing_cheb_in_scope`), which
+// built none and took the shipped route.
 struct CrossingChebCounts {
-    int64_t fills = 0, declined = 0, boxes = 0, nodes = 0, table_rows = 0, exact_rows = 0;
+    int64_t fills = 0, declined = 0, boxes = 0, nodes = 0, table_rows = 0, exact_rows = 0, small = 0;
     int64_t check_points = 0, check_over_1e8 = 0;
     double check_worst = 0.0;
 };
@@ -493,6 +497,62 @@ int crossing_cheb_set_check(int per_box);
 // A test's hook: the boxes a table may build before its fill declines it
 // (`xcheb::MAX_BUILT`; 0 restores it). Returns the previous setting.
 size_t crossing_cheb_set_max_built(size_t boxes);
+
+// `crossing_cheb`'s size scope (on by default since 2026-12-09, Steve,
+// momwire#1173): a crossing fill builds a table only when its crossing is
+// large enough to repay one. The measure is a count of the deck's own near
+// quadrature (`near_axis_size` in `_crossing_shared_inline.h`, bs2's
+// `axis_data` knobs, used by both crossing fills): per crossing axis, the
+// nodes on its segments and those on its segments with an end on the plane.
+// A fill takes the table when EITHER
+//   * all node pairs, above x below, reach CROSSING_CHEB_MIN_NODE_PAIRS, or
+//   * the plane node pairs, above x below, reach CROSSING_CHEB_MIN_PLANE_PAIRS
+//     (the graded panels at a crossing: the pairs the shipped route pays
+//     most for, and the table least).
+// Under both the fill is the shipped route, bit for bit, whatever asked for
+// the feature. Known before any table work, from the segments alone, so
+// neither the thread count nor the platform moves it, and read by the one
+// C++ route the executables and the Python solvers share.
+//
+// The measurement (Haswell i7-4770K, the nec5-bs2 and nec5-razor2p avx2
+// executables from 502d85f8, 4 threads, a fresh Sommerfeld store per run,
+// wall time with the table forced off against forced on; medians of 5 near
+// the bounds, single runs elsewhere): every deck either route takes the table
+// on under tests/fixtures and tests/data, the radial-field benches, and
+// seven invented decks placed near the bounds (hub3/4/6, dan5/6/8,
+// rod2r_field). Taken:
+//   - plane pairs >= 4,320: hub3 4.4x / 5.4x (bs2 / razor2p), hub4 2.8x /
+//     3.4x, hub6 5.8x / 6.6x, hub8 7.5x, rf8_crossing 2.5x / 4.1x;
+//     d4_slant (4,608) 0.99x / 1.00x, inside its run-to-run spread.
+//   - node pairs over the bound (none measured between 100,192 and 160,000
+//     without the plane pairs too): shallow_s200 1.26x / 1.12x, radial8_pair_reuse
+//     2.7x, aca_vertical_screen 1.07x, radial_field_n8 2.2x, rf16 8.5x.
+// Left on the shipped route: every deck under 45,000 node pairs with few
+// plane pairs lost 20-60 ms to the table (0.58x-0.98x: rod2r, the hub1
+// family, the Dan family, b01/b02, buried_near_field, d3_hub); between
+// 47,000 and 101,000 node pairs (fat_hub, fat_slant, dan5/6/8, stub radials,
+// wa7ark, rod2r_field) the table moved the time by -30 to +90 ms, and in
+// opposite directions on the two fills (dan6: bs2 0.88x, razor2p 1.20x;
+// fat_slant 1.06x, 0.79x), which no count of the geometry tried separates.
+constexpr int64_t CROSSING_CHEB_MIN_NODE_PAIRS = 131072;
+constexpr int64_t CROSSING_CHEB_MIN_PLANE_PAIRS = 4096;
+// One crossing axis's count (`near_axis_size`).
+struct ChebAxisSize {
+    int64_t nodes = 0, plane = 0;
+};
+// A crossing's size: the above axis's count times the below axis's.
+struct ChebSize {
+    int64_t node_pairs = 0, plane_pairs = 0;
+    ChebSize(const ChebAxisSize &above, const ChebAxisSize &below)
+        : node_pairs(above.nodes * below.nodes), plane_pairs(above.plane * below.plane) {}
+};
+// Whether a fill of this size takes the table: the scope above, or the
+// test hook's bound in place of both. One that does not is counted
+// (`small`).
+bool crossing_cheb_in_scope(const ChebSize &size);
+// A test's hook: one bound, in place of both of the scope's, for every
+// later fill (0 restores the scope). Returns the previous setting.
+int64_t crossing_cheb_set_min_node_pairs(int64_t pairs);
 
 // Python's repr of a float (the refusals' numbers).
 std::string py_repr(double x);

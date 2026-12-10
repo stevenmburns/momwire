@@ -67,11 +67,13 @@ def test_every_default_is_off_but_the_promoted_ones(no_features):
     # is held back (its measured drift is over its declared bound).
     # 2026-11-28 (Steve, momwire#2187): bs2's kcl_nullspace.
     # 2026-12-08 (Steve, momwire#2298): B1, the converged rule.
+    # 2026-12-09 (Steve, momwire#1173): the crossing table, size-scoped.
     assert {n for n, f in F.FEATURES.items() if f.default} == {
         "factored_columns",
         "height_sheet_recal",
         "kcl_nullspace",
         "crossing_above_rule",
+        "crossing_cheb",
     }
 
 
@@ -103,7 +105,13 @@ def test_only_b1_corrects_the_default_answer():
 
 @pytest.mark.parametrize(
     "name",
-    ["factored_columns", "height_sheet_recal", "kcl_nullspace", "crossing_above_rule"],
+    [
+        "factored_columns",
+        "height_sheet_recal",
+        "kcl_nullspace",
+        "crossing_above_rule",
+        "crossing_cheb",
+    ],
 )
 def test_a_promoted_feature_is_turned_off_by_the_keyword_or_the_variable(
     no_features, name

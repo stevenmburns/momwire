@@ -1043,6 +1043,11 @@ Features default_requested() {
     // by bspline's crossing fill alone (`_bspline_fill_core`), so razor2p's
     // and the sinusoidal routes never see it
     f.crossing_above_rule = true;
+    // The crossing table, on by default since 2026-12-09 (Steve,
+    // momwire#1173) under its size scope (`crossing_cheb_in_scope`): read by
+    // the two crossing fills, razor2p's and bs2's; the executables past its
+    // reach (nec42-bs2 and deeper) withdraw it
+    f.crossing_cheb = true;
     return f;
 }
 
@@ -2544,6 +2549,7 @@ std::mutex g_cheb_count_mu;
 CrossingChebCounts g_cheb_counts;
 std::atomic<int> g_cheb_check_per_box{0};
 std::atomic<size_t> g_cheb_max_built{0};  // 0: `xcheb::MAX_BUILT`
+std::atomic<int64_t> g_cheb_min_node_pairs{0};  // 0: the scope (CROSSING_CHEB_MIN_*)
 
 }  // namespace
 
@@ -2844,5 +2850,17 @@ void crossing_cheb_declined() {
     std::lock_guard<std::mutex> lock(g_cheb_count_mu);
     g_cheb_counts.declined++;
 }
+
+bool crossing_cheb_in_scope(const ChebSize &size) {
+    const int64_t hook = g_cheb_min_node_pairs.load();
+    if (size.node_pairs >= (hook ? hook : CROSSING_CHEB_MIN_NODE_PAIRS) ||
+        size.plane_pairs >= (hook ? hook : CROSSING_CHEB_MIN_PLANE_PAIRS))
+        return true;
+    std::lock_guard<std::mutex> lock(g_cheb_count_mu);
+    g_cheb_counts.small++;
+    return false;
+}
+
+int64_t crossing_cheb_set_min_node_pairs(int64_t pairs) { return g_cheb_min_node_pairs.exchange(pairs); }
 
 }  // namespace ni_eval

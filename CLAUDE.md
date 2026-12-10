@@ -74,7 +74,14 @@ byte-identical.**
   `corrects` promotion: bs2's q = 6 crossing route was 5e-3 to 5e-2 off on
   radial fields, and B1 is converged. Held back on 11-15 when it was
   thought a drift-free speed-up (the WA7ARK EFHW moved 1.28e-6: that was
-  q = 6's error).
+  q = 6's error). `crossing_cheb` (#1173, reach 8) since 2026-12-09, the
+  one default with a SIZE SCOPE: a crossing fill builds its table only at
+  `ni_eval::CROSSING_CHEB_MIN_NODE_PAIRS` quadrature-node pairs or
+  `CROSSING_CHEB_MIN_PLANE_PAIRS` pairs on segments meeting the plane
+  (`_near_interface_eval.h`, with the timing that set both), and under both
+  is the shipped route bit for bit. The nec42-bs2 executable (level 9) is past its reach and withdraws
+  it, while the Python NEC-4.2 drop-in (level 4) runs it: on a crossing deck
+  over the scope the two differ by the feature's drift (1e-8).
 
 **Retirement is a third, separate step: the flag itself goes.**
 A default-on feature still carries its off path, its `MOMWIRE_X_<NAME>`

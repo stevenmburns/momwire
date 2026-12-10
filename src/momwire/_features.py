@@ -1077,7 +1077,23 @@ FEATURES: dict[str, Feature] = {
         # restricted fill or one the C++ route does not take as the fill's,
         # takes the shipped cross terms. Reach 8, as crossing_anchors: the
         # Python routes and the nec5 executables (nec5-razor2p and nec5-bs2);
-        # the nec42-bs2 executable is level 9 and refuses it.
+        # the nec42-bs2 executable is level 9: it refuses it asked, and runs
+        # without it by default (so on a deck over the scope it is the
+        # Python NEC-4.2 drop-in's answer within `drift`, not its bytes).
+        #
+        # On by default since 2026-12-09 (Steve, "turn crossing_cheb on by
+        # default with a size threshold"), within a SIZE SCOPE: a fill takes
+        # the table only when its crossing is large enough to repay one --
+        # the quadrature nodes on its above segments times those on its
+        # below segments, at bs2's near knobs (`near_axis_size`), at least
+        # `ni_eval::CROSSING_CHEB_MIN_NODE_PAIRS` (131,072), or those on
+        # segments with an end on the plane, at least
+        # `CROSSING_CHEB_MIN_PLANE_PAIRS` (4,096). Both bounds live in
+        # _near_interface_eval.h, with the measurement that set them. Under
+        # both the fill is the shipped one, bit for bit, whatever asked for
+        # the feature. The measure is a count of the deck's own quadrature, so
+        # Python and the executables (one C++ route) and every thread count
+        # place a deck the same way.
         Feature(
             name="crossing_cheb",
             reach=8,
@@ -1097,8 +1113,9 @@ FEATURES: dict[str, Feature] = {
                 "On a deck with wires both above and below the ground (a vertical "
                 "over buried radials), read the entries between them from one "
                 "table per frequency and add them up directly, instead of "
-                "computing each. Much faster on large radial fields; the input "
-                "impedance moves by about one part in a billion."
+                "computing each. On by default where the deck is large enough "
+                "for the table to pay; much faster on large radial fields; the "
+                "input impedance moves by about one part in a billion."
             ),
             # |dZin|/|Zin| against off, full precision (the nec5-razor2p
             # executable's MW_EXE_ARRAYS, Rocketlake avx2, 8 threads both
@@ -1109,7 +1126,8 @@ FEATURES: dict[str, Feature] = {
             # 3.4e-10. Every built box sat within 8e-9 (key-scaled) of the
             # column twin at sampled interior points.
             drift=1e-8,
-            offer=False,
+            offer=True,
+            default=True,
         ),
         # NEC-2's free-end condition on the point-matched sinusoidal basis
         # (momwire#2033, Steve 2026-11-18): the current runs onto the end cap,

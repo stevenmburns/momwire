@@ -1313,8 +1313,9 @@ _HAVE_RAZOR_FRONT_CXX = _acc is not None and bool(
     getattr(_acc, "razor_front_proto", False)
 )
 _CXX_FRONT_ROUTE = {}
-# The opt-in crossing_cheb's fills, by what took their cross terms: "table"
-# (the C++ table route), else why it declined (`_crossing_cheb_terms`).
+# crossing_cheb's fills, by what took their cross terms: "table" (the C++
+# table route), else why it did not (`_crossing_cheb_terms`): "small" for one
+# under the size scope (`ni_eval::crossing_cheb_in_scope`).
 _CROSSING_CHEB_ROUTE = {}
 
 # Fill-pair reuse (momwire#1971, `_razor_pair_reuse_core.h`): the binding of
@@ -6388,14 +6389,17 @@ class RazorSolver(
             del charges
 
     def _crossing_cheb_terms(self, geom, k, Z, z_of):
-        """The opt-in `crossing_cheb`: the cross blocks and node charges at k
+        """`crossing_cheb` (on by default): the cross blocks and node charges at k
         from the C++ fill's table route (`razor_crossing_cheb`), added into Z
         in place, so this fill's matrix is the nec5-razor2p executable's bit
         for bit. False, and Z untouched, for this route's own cross terms under
         its own levers: off, a restricted fill (`z_of`), the Gauss path rule
         ("path-rule": the table route tests on NEC-5's), a front the C++ route
-        does not build as this fill's, or a deck that declines the table
-        ("declined"). `_CROSSING_CHEB_ROUTE` counts which."""
+        does not build as this fill's or refuses ("front-refused": a bundle,
+        say), a jacketed wire ("insulated": the C++ front carries no
+        jacket), a fill under the size scope ("small", decided in the C++
+        route, `ni_eval::crossing_cheb_in_scope`), or a deck that declines
+        the table ("declined"). `_CROSSING_CHEB_ROUTE` counts which."""
         if not getattr(self, "_crossing_cheb", False):
             return False
         if z_of is not None:
@@ -6410,6 +6414,14 @@ class RazorSolver(
             why = "path-rule"
         elif not hasattr(_acc, "crossing_cheb_1173"):
             why = "no-kernel"
+        elif self.insulation_radius is not None and np.any(
+            np.isfinite(self.insulation_radius)
+        ):
+            # The C++ front is built from `_cxx_kwargs`, which carry no
+            # jacket, so its table would fill a jacketed wire's cross terms
+            # bare (2 ohm on test_jacket_in_soil_1154's hub4 at m = 4). The
+            # executables never meet one: the nec5 dialect refuses IS.
+            why = "insulated"
         else:
             why = _acc.razor_crossing_cheb(
                 self._cxx_kwargs,
