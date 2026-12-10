@@ -115,6 +115,7 @@ TWO_RODS = (
     "GW 1 4 0 0 -.5 0 0 0 .001\nGW 2 10 0 0 0 0 0 5 .001\n"
     "GW 3 4 {sep} 0 -.5 {sep} 0 0 .001\nGW 4 10 {sep} 0 0 {sep} 0 5 .001\n"
 )
+TWO_RODS_THICK = TWO_RODS.replace(" .001\n", " .01\n")
 
 CASES = [
     ("dipole", deck(DIPOLE, FR + "EX 0 1 6 0 1\nXQ\n"), "fronts"),
@@ -255,6 +256,25 @@ CASES = [
         ),
         "fronts",
     ),
+    # momwire#2314: 10 mm rods, where ten radii (0.1 m) binds over 0.02 m
+    (
+        "two_thick_crossing_nodes_5cm",
+        deck(
+            TWO_RODS_THICK.format(sep=0.05),
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
+    (
+        "two_thick_crossing_nodes_12cm",
+        deck(
+            TWO_RODS_THICK.format(sep=0.12),
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
     # momwire#1042: a wire listed twice is solved once, or refused by name
     (
         "duplicate_merged",
@@ -293,14 +313,21 @@ def test_a_hand_written_deck_has_the_same_front(name, text, expect, acc):
 def test_crossing_nodes_under_the_floor_refuse_with_the_floor_words(acc):
     """momwire#2209: at 1 cm the C++ half refuses on the 0.02 m crossing-node
     floor (and names the remedy), not on the one-node rule; at 5 cm it does
-    not reach the floor."""
+    not reach the floor. momwire#2314: 10 mm rods refuse at 5 cm on the
+    ten-radii term, which the sentence names, and are served at 12 cm."""
     names = dict((c[0], c[1]) for c in CASES)
     under = nc.cxx_front(names["two_crossing_nodes_1cm"], acc)
     over = nc.cxx_front(names["two_crossing_nodes_5cm"], acc)
-    floor = "from 0.02 m apart".encode().hex()
+    floor = "from max(0.02 m, 10 x the larger wire radius at either node) apart".encode().hex()
     remedy = "Move the two nodes at least 0.02 m apart".encode().hex()
     assert floor in under and remedy in under
     assert floor not in over
+    thick = nc.cxx_front(names["two_thick_crossing_nodes_5cm"], acc)
+    thick_over = nc.cxx_front(names["two_thick_crossing_nodes_12cm"], acc)
+    binds = "Here the wire radius binds: a = 0.01 m, so the floor is 10a = 0.1 m"
+    assert binds.encode().hex() in thick
+    assert "or use thinner wires at them".encode().hex() in thick
+    assert floor not in thick_over
 
 
 def _values(dump: str, name: str) -> list[str]:

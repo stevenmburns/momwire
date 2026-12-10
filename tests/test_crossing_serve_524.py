@@ -453,7 +453,11 @@ def test_g524_2_close_crossing_nodes_are_refused_by_name():
     with pytest.raises(NotImplementedError, match=_CLOSE_NODES) as exc:
         s._crossing_junctions()
     assert "at (0, 0) and (0.01, 0), stand 0.01 m apart" in str(exc.value)
-    assert "from 0.02 m apart" in str(exc.value)
+    assert "from max(0.02 m, 10 x the larger wire radius at either node) apart" in str(
+        exc.value
+    )
+    # momwire#2314: at a = 1 mm the metre term binds, and the sentence says so
+    assert "Here the 0.02 m term binds (a = 0.001 m" in str(exc.value)
     # the remedy: move them apart, or spell ONE node (the served node fan)
     assert "Move the two nodes at least 0.02 m apart" in str(exc.value)
     assert "ONE crossing node" in str(exc.value)
@@ -467,6 +471,8 @@ def test_g2209_crossing_nodes_from_two_centimetres_are_served(separation):
     run down to 1e-10 m (`scratch/2209-floor/`); moving the floor back refuses
     them."""
     assert _below_interface.MIN_CROSSING_NODE_SEPARATION_M == 0.02
+    # momwire#2314: at a = 1 mm the radius term (10a = 0.01 m) is under it
+    assert _below_interface.crossing_node_floor(A_WIRE) == 0.02
     for solver in (BSplineSolver, SinusoidalGalerkinSolver):
         s = solver(**two_node_deck(separation))
         got = (
