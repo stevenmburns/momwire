@@ -19,7 +19,7 @@ n5() { # BIN DECK T TAG
   waitq; l0=$(ld); t=$(mktemp -d /tmp/n5XXXX); cp decks/$2.nec $t/d.nec
   ( cd $t && /usr/bin/time -f "%e %M" -o tm env OMP_NUM_THREADS=$3 OPENBLAS_NUM_THREADS=$3 $1 d.nec d.out > so 2>&1 )
   read w m < $t/tm
-  z=$(grep -A4 "ANTENNA INPUT PARAMETERS" $t/d.out 2>/dev/null | tail -1 | awk "{print \$9, \$10}")
+  z=$(grep -A4 "ANTENNA INPUT PARAMETERS" $t/d.out 2>/dev/null | tail -1 | awk "{print \$8, \$9}")
   echo "$4 $2 T=$3 cold wall=$w rss_mb=$((m/1024)) Z=$z load0=$l0" >> $L; rm -rf $t; }
 pair() { # EXE DECK T TAG ENV... : cold (fresh store) then warm (same store)
   X=$1; D=$2; T=$3; TAG=$4; shift 4; C=$(mktemp -d /tmp/hca3t-XXXX)
