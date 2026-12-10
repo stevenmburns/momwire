@@ -205,3 +205,14 @@ def test_negative_control_unlabelled_spans_move_z(monkeypatch):
     z_off, spans = _z(CASES[case], monkeypatch, labels=False)
     assert spans.calls == spans.spans < spans.ends and spans.labelled == 0
     assert not np.array_equal(z_off, z_ref)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

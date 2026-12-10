@@ -256,3 +256,14 @@ def test_chunked_hub16_x2_is_the_one_call_z(monkeypatch):
     Z = s._assemble_Z(s._build_geometry(), s.k)
     assert len(served) > 1000, len(served)
     assert np.array_equal(Z, whole)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

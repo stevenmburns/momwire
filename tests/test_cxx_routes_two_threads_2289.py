@@ -124,3 +124,14 @@ def test_a_python_fill_and_a_cxx_fill_at_once_neither_leak_nor_cross():
         assert _same(z, want_cxx), ("C++ fill", i)
     assert acc.near_interface_feature_sets() == before
     assert cf._ACA_CXX and cf._DIRECT_CXX
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

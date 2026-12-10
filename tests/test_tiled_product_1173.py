@@ -251,3 +251,14 @@ def test_the_product_refuses_a_lookup_before_its_tiles_finish(monkeypatch):
     assert not hit.any()
     hit, _block = memo.lookup(held_row)
     assert hit.all()
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

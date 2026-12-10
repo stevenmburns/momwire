@@ -263,6 +263,7 @@ def _keyed_contexts(monkeypatch, deck, **env):
     for key in list(os.environ):
         if key.startswith(F.ENV_PREFIX):
             monkeypatch.delenv(key)
+    monkeypatch.setenv("MOMWIRE_X_CROSSING_CHEB", "0")  # `_shipped_crossing_route`
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     seen = []
@@ -353,6 +354,7 @@ def test_the_served_note_says_the_cross_family_was_keyed(monkeypatch, dialect):
     for key in list(os.environ):
         if key.startswith(F.ENV_PREFIX):
             monkeypatch.delenv(key)
+    monkeypatch.setenv("MOMWIRE_X_CROSSING_CHEB", "0")  # `_shipped_crossing_route`
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         off = _shell.render(_deck(n=6), basis="bs2", dialect=dialect)
@@ -379,6 +381,7 @@ def test_the_fill_report_counts_the_keyed_triples(monkeypatch):
     for key in list(os.environ):
         if key.startswith(F.ENV_PREFIX):
             monkeypatch.delenv(key)
+    monkeypatch.setenv("MOMWIRE_X_CROSSING_CHEB", "0")  # `_shipped_crossing_route`
     monkeypatch.setattr(cf, "_TRIPLE_KEY_STATS", dict.fromkeys(cf._TRIPLE_KEY_STATS, 0))
     from momwire._fill_report import PairReuseDeclined
 
@@ -556,3 +559,14 @@ def test_the_fused_asked_pass_is_the_dedup_then_the_map(monkeypatch):
         assert g == want
     assert st_fused == dict(cf._TRIPLE_KEY_STATS)
     assert len(fused) == len(split)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

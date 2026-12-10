@@ -10,6 +10,7 @@ fallback for a census whose expansion is large, and as the reference here.
 import math
 
 import numpy as np
+import pytest
 
 from momwire import _near_interface as ni
 from momwire.dropin.nec5._shell import render
@@ -90,3 +91,14 @@ def test_the_census_of_a_shallow_screen_is_unchanged(monkeypatch):
     render(_shallow_screen(300), basis="razor2p")
     assert seen, "the census never ran"
     assert all(a == b for a, b in seen), seen
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

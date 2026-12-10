@@ -198,3 +198,14 @@ def test_on_the_efhw_deck_takes_the_counterpoise_sheet_and_zin_agrees(
     assert plans and all(0.01 in p.heights.tolist() for p in plans)
     z_off, z_on = _zin(off), _zin(on)
     assert abs(z_on - z_off) <= 1e-9 * abs(z_off)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield
