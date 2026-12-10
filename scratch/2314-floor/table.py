@@ -48,8 +48,9 @@ def boundary(rows, gate, refs, **kw):
 
 def main():
     out = Path(sys.argv[1])
+    prefix = sys.argv[2] if len(sys.argv) > 2 else "c"
     cells = []
-    for p in sorted(out.glob("c_*.json")):
+    for p in sorted(out.glob(f"{prefix}_*.json")):
         j = json.loads(p.read_text())
         c = j["cell"]
         refs = {
@@ -75,14 +76,15 @@ def main():
         for g in GATES:
             b = c["boundary"][g]
             if b["d"] is None:
-                cols.append(f"{'FAIL@1m':>9s}")
+                cols.append(f"{'FAIL@top':>9s}")
             else:
                 mark = "+" if b["why"].startswith("held") else " "
-                cols.append(f"{b['d']:>8.4g}{mark}")
+                cols.append(f"{b['d']:>8.4g}{mark}" if prefix == "c" else f"{b['d'] / cc['a']:>7.3g}a{mark}")
+        cc = c["cell"]
         print(
             f"{cc['a'] * 1e3:5g} {cc['delta']:6g} {cc['f']:3g} | " + " | ".join(cols)
         )
-    (out / "boundary.json").write_text(json.dumps(cells, indent=1))
+    (out / f"boundary_{prefix}.json").write_text(json.dumps(cells, indent=1))
 
 
 if __name__ == "__main__":

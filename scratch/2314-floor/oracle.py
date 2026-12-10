@@ -29,13 +29,15 @@ N_RAD = 32
 
 
 def deck(a, delta, f, d):
+    # Amendment 2 (O-radial): #2209's 0.2 m hub, the buried piece as long
+    # as the above one (depth = hub), the node pieces graded to delta
     grade_len = 2.0 * delta
-    hub = max(0.2, 8.0 * grade_len)
+    hub = 0.2
     return decks.radial_field(
         N_RAD,
         r_cross=d / (2.0 * math.sin(math.pi / N_RAD)),
         hub_h=hub,
-        depth=hub / 2.0,
+        depth=hub,
         a_above=a,
         a_below=a,
         grade=True,

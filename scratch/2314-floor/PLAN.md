@@ -149,3 +149,43 @@ Registered now, before running them:
   it, A3-R's onset is razor2p's path quadrature, not geometry, and is
   reported so.
 - O as registered, at the boundaries the sweep and T give.
+
+## Amendment 2 (after T and R were read; before any run below)
+
+What was read. T (`out/t_*.log`): in units of a, A3-R holds to 2.25a at
+a = 10 mm and at a = 20 mm with Δ = 0.05 (at a = 20 mm, Δ = 0.0125 its
+ratios do not converge at any d, segments far shorter than a), and to
+3a-4a at 4 mm; the literal A1 bs2 boundary scatters from ≤ 2.25a to 16a
+with residuals hovering at the 1.1x bar (a = 20 mm reads 1.04-1.10x from
+16a down to 2.25a; 4 mm at 21 MHz reads 1.11x at 8a, 1.00x at 5a and 149x
+at 3.5a). R: doubling n_qp_path, or fixing it at 32 on every rung, gives
+bit-identical non-reciprocity, so the path order does not reach this route
+and (ii) measured nothing; refining the second edge 4x leaves the onset
+where it was (8 -> 16 ratio 3.53 at 1/32 m, 2.78 at 1/64 m). Prediction
+(iii) MISSED.
+
+Registered now, before running them:
+
+- **D0 (the absolute term).** A3-R at d = 0.02 m exactly (between the
+  ladder's 1/32 and 1/64), every (a ≤ 4 mm, Δ) cell, both f (`d0.py`).
+  Prediction: 8 -> 16 ratio ≥ 3.0 in at least 20 of the 24 cells.
+- **O-pair.** The oracle on the gates' own geometry, which is physical at
+  every a (a 32-radial field of 10-20 mm wires overlaps its neighbours over
+  most of each above wire near the hub, so O as registered is not run past
+  a = 1 mm): `two_node_deck`'s two rods + monopoles at (a, Δ), soil A, as a
+  NEC-5 deck (one GW per edge, knot source on rod 1's top edge at 4.25 m),
+  through the licensed NEC-5 (black box) and the drop-in's razor2p, bs2,
+  sg (`oracle_pair.py`). a ∈ {0.25, 1, 4, 10, 20} mm, Δ ∈ {0.0125, 0.05},
+  7 MHz; d ∈ {0.5, 1/16, 1/32, 0.02, 1/64, 1/128} and {8, 5, 4, 3, 2.5}·a,
+  each kept only when d > 2.25a; plus 21 MHz at (1 mm, 0.05) and
+  (10 mm, 0.05). Bar as O's: max(1.6e-4 razor2p / 0.7 % bs2 and sg,
+  1.5 × the same engine's gap at 0.5 m).
+- **O-radial.** O as registered for a ∈ {0.25, 1} mm, Δ ∈ {0.0125, 0.05},
+  7 MHz, d ∈ {0.5, 1/16, 1/32, 0.02, 1/64, 1/128}, with hub_h = depth =
+  0.2 m (#2209's hub; the buried piece then as long as the above one).
+- Predictions: O-pair and O-radial hold for every engine at d ≥ max(0.02,
+  4a); at d = 2.5a bs2 misses the bar at a ≥ 10 mm.
+- **Post-hoc readings, labelled so.** Alongside the registered bars, the
+  report gives A1 at 2x the reference residual and at #2209's absolute PB4
+  (0.05 Ω), and the A3 gaps against their own 1 m value; these are
+  readings after the data, not gates.
