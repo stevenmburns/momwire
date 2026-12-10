@@ -121,3 +121,31 @@ mesh or thin the wire (whichever binds), or one node fan. A served deck's
 bytes cannot move (the floor only serves or refuses); outcome changes are
 listed by a census of every multi-crossing-node deck the test suite and the
 nightly / golden corpora build, under the old and the new predicate.
+
+## Amendment 1 (after the 32-cell sweep was read; before any run below)
+
+What was read (`out/c_*.log`, `table.py`): the node-adjacent Δ moves no
+boundary by more than one rung in any gate; the A3-R boundary is 1/32 m for
+every a ≤ 1 mm at 7 MHz whatever Δ, and holds to the smallest rung run
+(d > 2a) at a ≥ 4 mm; at 21 MHz both A3 gap gates fail at 1 m in every cell
+(ratios 0.9-1.06), so they are inapplicable there; the A1 bars (1.1x the
+8 m / 2 m residual) are crossed at 21 MHz, and by sg at a = 0.25 mm at
+7 MHz, at levels that move non-monotonically with d. The 7 MHz thick-wire
+cells were stopped by the d > 2a cut at 3.1a (10 mm) and 3.9a (4 mm), so
+the thick-wire boundary is not yet located.
+
+Registered now, before running them:
+
+- **T (thick wires).** a ∈ {4, 10, 20} mm, Δ ∈ {0.0125, 0.05} m, f ∈ {7, 21}
+  MHz, d/a ∈ {16, 8, 6, 5, 4, 3.5, 3, 2.5, 2.25}, same gates and bars
+  (`thick.py`, same code path as `sweep.py`). Prediction: A1 bs2 and A3-R
+  hold down to d/a = 4 and at least one gate fails by d/a = 2.5, at both
+  a ≥ 10 mm, so the thick-wire boundary is c1 · a with c1 ∈ [2.5, 5].
+- **R (what sets A3-R's onset; diagnostic, not a gate).** Cell (1 mm, 0.05 m,
+  7 MHz), d ∈ {1/16, 1/32, 1/64, 1/128} m, razor2p non-reciprocity m = 1..16
+  under (i) the default, (ii) n_qp_path doubled over the derived value, (iii)
+  the second edge each side of the node (0.1-0.5 m) refined 4x. Prediction:
+  (iii) moves the onset down one rung; (ii) does not move it. If (ii) moves
+  it, A3-R's onset is razor2p's path quadrature, not geometry, and is
+  reported so.
+- O as registered, at the boundaries the sweep and T give.
