@@ -383,6 +383,9 @@ _ACCEL_HEADERS = [
     # The interface-crossing sentences' shared tail (momwire#2057), included by
     # the razor and bspline front halves.
     "src/momwire/_crossing_refusal_text.h",
+    # The crossing-node separation floor and its refusal (momwire#2314),
+    # included by the razor, bspline and sinusoidal front halves.
+    "src/momwire/_crossing_node_floor.h",
     # A buried wire's free end in the plane read into the soil (momwire#2222),
     # included by the razor, bspline and sinusoidal front halves.
     "src/momwire/_soil_ends_inline.h",

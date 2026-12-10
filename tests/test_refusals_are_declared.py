@@ -65,8 +65,9 @@ they stay out of the matrix rather than out of honesty:
   it refuses coincident wires would be a claim about a geometry no axis
   names. The deck decides, not the class.
 
-* crossing junctions CLOSER than `MIN_CROSSING_NODE_SEPARATION_M` (0.02 m
-  since momwire#2209's floor study), and a two-radius deck with several whose above
+* crossing junctions CLOSER than `crossing_node_floor` (0.02 m since
+  momwire#2209's floor study, or ten wire radii when that is more since
+  momwire#2314's), and a two-radius deck with several whose above
   members differ in radius (`_below_interface.crossing_junctions`,
   antennaknobs plan U9, momwire#2209; before U9 any second node was refused,
   antennaknobs#1464). Every trunk that serves a crossing junction serves

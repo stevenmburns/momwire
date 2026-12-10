@@ -2553,11 +2553,11 @@ def test_the_crossing_decks_print_as_python(driver, tmp_path):
     )
 
 
-def _many_radial_deck(n_rad, r_cross, label):
+def _many_radial_deck(n_rad, r_cross, label, a_rad=0.001):
     """momwire#2209's invented field: a 10 m vertical (20 mm, 5 mm top) on a
-    hub 0.2 m up, `n_rad` 1 mm radials crossing the surface at `r_cross`,
-    each dropping at 45 deg to 0.1 m and running level to 1.5 r_cross. Two
-    radii above, several crossing nodes."""
+    hub 0.2 m up, `n_rad` radials of radius `a_rad` (1 mm) crossing the
+    surface at `r_cross`, each dropping at 45 deg to 0.1 m and running level
+    to 1.5 r_cross. Two radii above, several crossing nodes."""
     lines = [f"CM momwire#2209 invented: {label}", "CE"]
     lines.append("GW 1,8,0,0,0.2,0,0,7.2,0.02")
     lines.append("GW 2,4,0,0,7.2,0,0,10.2,0.005")
@@ -2573,7 +2573,7 @@ def _many_radial_deck(n_rad, r_cross, label):
             (1, p(r_cross, 0.0), p(r_cross + 0.1, -0.1)),
             (2, p(r_cross + 0.1, -0.1), p(1.5 * r_cross, -0.1)),
         ):
-            lines.append(f"GW {tag},{n},{a},{b},0.001")
+            lines.append(f"GW {tag},{n},{a},{b},{a_rad:g}")
             tag += 1
     lines += [
         "GE -1",
@@ -2623,17 +2623,33 @@ def test_the_many_radial_crossing_decks_print_as_python(driver, tmp_path):
             )
 
 
-def test_crossing_nodes_under_the_floor_are_refused_as_python_refuses(driver, tmp_path):
-    """Six nodes 0.01 m apart, under the 0.02 m floor: bs2's and razor2p's C++
-    fronts print Python's refusal, its reason and its remedy, byte for byte."""
-    deck = tmp_path / "radials6_1cm.nec"
-    deck.write_text(_many_radial_deck(6, 0.01, "6 radials 1 cm"))
+@pytest.mark.parametrize(
+    "r_cross, a_rad, words",
+    [
+        (0.01, 0.001, b"Move the two nodes at least 0.02 m apart"),
+        # momwire#2314: 10 mm radials 8 cm apart, under ten radii (0.1 m)
+        (
+            0.08,
+            0.01,
+            b"Here the wire radius binds: a = 0.01 m, so the floor is 10a = 0.1 m",
+        ),
+    ],
+    ids=["1cm", "thick_8cm"],
+)
+def test_crossing_nodes_under_the_floor_are_refused_as_python_refuses(
+    driver, tmp_path, r_cross, a_rad, words
+):
+    """Six nodes under the floor (0.01 m apart at 1 mm, under 0.02 m; 0.08 m
+    apart at 10 mm, under ten radii): bs2's and razor2p's C++ fronts print
+    Python's refusal, its reason and its remedy, byte for byte."""
+    deck = tmp_path / "radials6.nec"
+    deck.write_text(_many_radial_deck(6, r_cross, "6 radials", a_rad=a_rad))
     for sub in ("bs2", "razor"):
         (tmp_path / sub).mkdir()
     pc = _printout_compare_module()
     ref = pc.python_printout(deck.read_bytes().decode("latin-1"))
     assert b"closer crossing nodes have no measured completion" in ref, ref[-2000:]
-    assert b"Move the two nodes at least 0.02 m apart" in ref
+    assert words in ref
     _counts, reasons = _bspline_printouts(driver, [deck], tmp_path / "bs2")
     assert not reasons, reasons
     saved = {k: os.environ.get(k) for k in _ONE_THREAD}

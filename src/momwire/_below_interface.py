@@ -239,11 +239,40 @@ def grounded_junctions(polylines, ground_z, groups):
     return frozenset(grounded)
 
 
-# The closest two crossing nodes the crossing serve completes, in metres: the
-# smallest separation at which every gate of momwire#2209 holds
-# (`scratch/2209-many-radials/` from 8 m to 0.25 m, `scratch/2209-floor/`
-# below it, both run on `two_node_deck`'s pairs, node-adjacent segments
-# 0.05 m, a = 1 mm).
+# The closest two crossing nodes the crossing serve completes:
+# `crossing_node_floor(a) = max(MIN_CROSSING_NODE_SEPARATION_M,
+# MIN_CROSSING_NODE_SEPARATION_RADII * a)`, `a` the largest wire radius among
+# both nodes' members (momwire#2314, `scratch/2314-floor/`). The C++ fronts
+# read both constants from `_crossing_node_floor.h`.
+#
+# The metre term is #2209's, and #2314 measured what moves it. Over wire
+# radius a = 0.25, 1, 4, 10 mm, node-adjacent segments 0.0125-0.1 m and 7 and
+# 21 MHz, razor2p's rate gate (below) holds at 0.02 m in 23 of 24 cells (2.99
+# in the 24th) and fails at 1/64 m in every one: neither a, nor the segment
+# at the node, nor the wavelength moves it. Refining the segments ALONG the
+# two wires' parallel run does (2x holds it to 1/64 m), so the term is a mesh
+# length on #2209's deck family, about 0.04 of its 0.5 m far segments. It
+# stays in metres here until that ratio is measured on more than one family.
+#
+# The radius term is #2314's. On the thick-wire rungs (d = 2.25a to 16a,
+# a = 4, 10, 20 mm) the two-node collapse below holds bs2 at its class floor
+# down to 8a and then climbs (a = 4 mm, 0.05 m node segments: 1.11x the floor
+# at 6a, 1.9x at 4a, 10x at 2.5a); razor2p's rate gate holds to 2.25a at
+# a >= 10 mm and to 4a at 4 mm; the soil gaps hold to 2.25a at 7 MHz. Ten
+# radii is that 8a envelope rounded up, 1.67x above the first measured
+# failure. The two terms meet at a = 2 mm, so every thinner wire keeps 0.02 m
+# as before. The metre term alone served wires whose surfaces touch (a = 10 mm
+# at 0.02 m) or overlap (thicker).
+#
+# Not a crossing limit, so not in the floor: razor2p's agreement with the
+# licensed NEC-5 (black box) on the same two rods falls as d/a does (0.3 % at
+# 8a, 1 % at 4a, 3 % at 2.5a, one curve for a = 1 to 20 mm), but it falls the
+# same way in FREE SPACE, with no crossing node at all: it is the
+# close-parallel-wire regime of the thin-wire kernel.
+#
+# #2209's gates, on `two_node_deck`'s pairs (node-adjacent segments 0.05 m,
+# a = 1 mm; `scratch/2209-many-radials/` from 8 m to 0.25 m,
+# `scratch/2209-floor/` below it):
 #
 # * The two-node ε̃ = 1 collapse (antennaknobs plan U9 (b), PB4) holds bs2's
 #   2x2 Z at its one-node class floor against the free-space two-wire truth —
@@ -259,9 +288,9 @@ def grounded_junctions(polylines, ground_z, groups):
 #   approach is slower at coarse m — the m 1 -> 2 ratio is 2.75 at 0.10 m —
 #   because the coarse non-reciprocity starts LOWER (0.17x the 0.25 m value
 #   at 0.02 m, m = 1) onto the same h² line: at every m and every rung it is
-#   within 1.12x of the 0.25 m value. The rate returns once the node mesh is
-#   fine against the separation; at 0.01 m it has not by m = 16 (2.19),
-#   which is why 0.01 m is refused.
+#   within 1.12x of the 0.25 m value. The rate returns once the mesh along the
+#   parallel run is fine against the separation (#2314); at 0.01 m it has not
+#   by m = 16 (2.19), which is why 0.01 m is refused.
 # * Against the licensed NEC-5 (black box) on a 32-radial elevated-hub field
 #   whose neighbouring nodes stand d apart, razor2p agrees to 1.6e-4
 #   relative, and bs2 and sg to 0.7 %, at d = 0.25, 0.10, 0.05 and 0.02 m:
@@ -276,6 +305,7 @@ def grounded_junctions(polylines, ground_z, groups):
 # crossing node, one above wire over its buried wires (the node fan,
 # momwire#524), which the refusal names.
 MIN_CROSSING_NODE_SEPARATION_M = 0.02
+MIN_CROSSING_NODE_SEPARATION_RADII = 10.0
 
 
 def crossing_junction_port_refusal(j_idx):
@@ -300,18 +330,74 @@ def crossing_junction_port_refusal(j_idx):
     )
 
 
-def _closest_crossing_nodes(crossing, groups, polylines):
-    """`(separation, i, j, points)` for the closest pair of crossing nodes."""
-    pts = []
+def crossing_node_floor(radius):
+    """The closest two crossing nodes the crossing serve completes, in
+    metres, when `radius` is the larger wire radius at either node:
+    `max(MIN_CROSSING_NODE_SEPARATION_M, MIN_CROSSING_NODE_SEPARATION_RADII
+    * radius)` (momwire#2314)."""
+    return max(
+        MIN_CROSSING_NODE_SEPARATION_M, MIN_CROSSING_NODE_SEPARATION_RADII * radius
+    )
+
+
+def _binding_crossing_nodes(crossing, groups, polylines, radii):
+    """`(separation, radius, floor, i, j, points)` for the pair of crossing
+    nodes that stands closest AGAINST ITS OWN FLOOR (the smallest
+    separation / `crossing_node_floor`; the first such pair in
+    `np.triu_indices` order). Each node stands at its first member's end;
+    `radius` is the largest radius among both nodes' members. With one radius
+    across the deck this is the closest pair, as before momwire#2314."""
+    pts, node_a = [], []
     for j_idx in crossing:
         w, end = groups[j_idx][0]
         pl = np.asarray(polylines[w], dtype=float)
         pts.append(pl[-1] if end == "end" else pl[0])
+        node_a.append(max(float(radii[m]) for m, _e in groups[j_idx]))
     pts = np.asarray(pts)
+    node_a = np.asarray(node_a)
     iu, ju = np.triu_indices(len(pts), 1)
     sep = np.hypot(pts[iu, 0] - pts[ju, 0], pts[iu, 1] - pts[ju, 1])
-    k = int(np.argmin(sep))
-    return float(sep[k]), int(iu[k]), int(ju[k]), pts
+    a = np.maximum(node_a[iu], node_a[ju])
+    floor = np.maximum(
+        MIN_CROSSING_NODE_SEPARATION_M, MIN_CROSSING_NODE_SEPARATION_RADII * a
+    )
+    k = int(np.argmin(sep / floor))
+    return float(sep[k]), float(a[k]), float(floor[k]), int(iu[k]), int(ju[k]), pts
+
+
+def crossing_node_floor_refusal(j_a, j_b, p_a, p_b, sep, radius):
+    """Why crossing junctions `j_a` and `j_b`, at `p_a` and `p_b`, `sep` m
+    apart with `radius` the larger wire radius at either, are refused, which
+    term of the floor binds, and what serves instead (momwire#2209,
+    momwire#2314). The C++ fronts print the same sentence."""
+    floor = crossing_node_floor(radius)
+    radius_binds = floor > MIN_CROSSING_NODE_SEPARATION_M
+    c_a = MIN_CROSSING_NODE_SEPARATION_RADII
+    if radius_binds:
+        binding = (
+            f"the wire radius binds: a = {radius:.6g} m, so the floor is "
+            f"{c_a:g}a = {floor:.6g} m, and separation / a = "
+            f"{sep / radius:.6g} is under {c_a:g}"
+        )
+    else:
+        binding = (
+            f"the {MIN_CROSSING_NODE_SEPARATION_M:g} m term binds (a = "
+            f"{radius:.6g} m, separation / a = {sep / radius:.6g})"
+        )
+    return (
+        f"crossing junctions {j_a} and {j_b}, at "
+        f"({p_a[0]:.6g}, {p_a[1]:.6g}) and ({p_b[0]:.6g}, {p_b[1]:.6g}), stand "
+        f"{sep:.6g} m apart: the crossing serve completes several crossing "
+        f"nodes per deck from max({MIN_CROSSING_NODE_SEPARATION_M:g} m, "
+        f"{c_a:g} x the larger wire radius at either node) apart, the closest "
+        "separation its two-node gates were measured to hold at (antennaknobs "
+        "plan U9, momwire#2209, momwire#2314), and closer crossing nodes have "
+        f"no measured completion. Here {binding}. Move the two nodes at least "
+        f"{floor:.6g} m apart"
+        + (", or use thinner wires at them" if radius_binds else "")
+        + ", or bring their wires to the interface as ONE crossing node: one "
+        "above wire over the buried wires (the node fan, momwire#524)"
+    )
 
 
 def crossing_junctions(
@@ -326,8 +412,9 @@ def crossing_junctions(
     the per-wire radius. The scope is what the phase-2 adjudication
     validated, refused by name past it:
 
-    * any number of crossing junctions, at least
-      `MIN_CROSSING_NODE_SEPARATION_M` apart (antennaknobs plan U9). The
+    * any number of crossing junctions, each pair at least
+      `crossing_node_floor` of the larger wire radius at either apart
+      (antennaknobs plan U9, momwire#2314). The
       by-parts end terms were always evaluated at every end-to-node distance;
       the corner is a point-charge pair term, and each end pair now reads V at
       its own separation √(ρ² + a²), so a second node is a second V rather
@@ -401,20 +488,14 @@ def crossing_junctions(
     if not crossing:
         return ()
     if len(crossing) > 1:
-        sep, i, j, pts = _closest_crossing_nodes(crossing, groups, polylines)
-        if sep < MIN_CROSSING_NODE_SEPARATION_M:
+        sep, a, floor, i, j, pts = _binding_crossing_nodes(
+            crossing, groups, polylines, radii
+        )
+        if sep < floor:
             raise NotImplementedError(
-                f"crossing junctions {crossing[i]} and {crossing[j]}, at "
-                f"({pts[i][0]:.6g}, {pts[i][1]:.6g}) and "
-                f"({pts[j][0]:.6g}, {pts[j][1]:.6g}), stand {sep:.6g} m apart: "
-                "the crossing serve completes several crossing nodes per deck "
-                f"from {MIN_CROSSING_NODE_SEPARATION_M:g} m apart, the closest "
-                "separation its two-node gates were measured to hold at "
-                "(antennaknobs plan U9, momwire#2209), and closer crossing nodes "
-                "have no measured completion. Move the two nodes at least "
-                f"{MIN_CROSSING_NODE_SEPARATION_M:g} m apart, or bring their wires "
-                "to the interface as ONE crossing node: one above wire over the "
-                "buried wires (the node fan, momwire#524)"
+                crossing_node_floor_refusal(
+                    crossing[i], crossing[j], pts[i], pts[j], sep, a
+                )
             )
     for j_idx in crossing:
         n_above = sum(1 for w, _e in groups[j_idx] if media[w] == _medium_spec.ABOVE)
