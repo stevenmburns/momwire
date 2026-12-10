@@ -932,10 +932,10 @@ def _crossing_above_remainder(
     after it. `rule_out` is the bundle's `crossing_above_rule` answer, and
     `pair_entries` and `pair_correction` its `remainder_pair_entries` and
     `remainder_pair_correction`, handed in by the routing (its seam,
-    `test_g980c_5`); `f` serves only `sub_field_galerkin`. Every pair is
-    corrected whatever the restriction, and only the entries on
-    `basis_rows` (None: all) are written, so a restricted fill's rows are
-    the full fill's."""
+    `test_g980c_5`); `f` serves only `sub_field_galerkin`. A restricted
+    fill corrects only the pairs observed on its rows (momwire#2318) and
+    writes only the entries on `basis_rows` (None: all), so its rows are
+    the full fill's bit for bit."""
     pts, tang, W, pairs, _reads = rule_out
 
     def proj(o, to, s, ts):
@@ -947,6 +947,16 @@ def _crossing_above_remainder(
     sub_field_galerkin(
         Z, f, supp_seg, polys, proj, obs_a_idx, a_idx, o, ot, oW, pts, tang, W
     )
+    if pairs is not None and basis_rows is not None:
+        # momwire#2318: a restricted fill evaluates only the pairs whose
+        # OBSERVER segment it fills. A pair writes the rows of the bases
+        # resting on its observer segment, and `basis_rows` are whole
+        # supports inside the observer set (`_crossing_basis_rows`), so a
+        # pair observed elsewhere writes no kept row. The kept pairs keep
+        # their order, so each kept entry sums the same products in the same
+        # sequence -- the `restrict=` contract of the solver's correction.
+        on = np.isin(pairs[0], obs_a_idx)
+        pairs = tuple(p[on] for p in pairs)
     if pairs is None or not pairs[0].size:
         return
     n_basis = supp_seg.shape[0]
