@@ -2851,11 +2851,14 @@ void crossing_cheb_declined() {
     g_cheb_counts.declined++;
 }
 
-bool crossing_cheb_in_scope(const ChebSize &size) {
+bool crossing_cheb_scope_holds(const ChebSize &size) {
     const int64_t hook = g_cheb_min_node_pairs.load();
-    if (size.node_pairs >= (hook ? hook : CROSSING_CHEB_MIN_NODE_PAIRS) ||
-        size.plane_pairs >= (hook ? hook : CROSSING_CHEB_MIN_PLANE_PAIRS))
-        return true;
+    return size.node_pairs >= (hook ? hook : CROSSING_CHEB_MIN_NODE_PAIRS) ||
+           size.plane_pairs >= (hook ? hook : CROSSING_CHEB_MIN_PLANE_PAIRS);
+}
+
+bool crossing_cheb_in_scope(const ChebSize &size) {
+    if (crossing_cheb_scope_holds(size)) return true;
     std::lock_guard<std::mutex> lock(g_cheb_count_mu);
     g_cheb_counts.small++;
     return false;

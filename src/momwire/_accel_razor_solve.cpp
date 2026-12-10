@@ -1040,6 +1040,27 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
     return served ? "" : "declined";
 }
 
+// Whether bs2's crossing serve over these above / below segments is inside
+// `crossing_cheb`'s size scope: the serve's own measure (`cheb_size`) and
+// bound (`ni_eval::crossing_cheb_scope_holds`), asked before any fill and
+// counted nowhere. The sector routes read it at construction (momwire#2316).
+bool bspline_crossing_cheb_in_scope(darr seg_l, darr seg_r, darr h_per_seg, iarr a_idx, iarr b_idx, double ground_z,
+                                    double a_wire) {
+    const int64_t n_seg = h_per_seg.size();
+    if (seg_l.size() != 3 * n_seg || seg_r.size() != 3 * n_seg) throw py::value_error("geometry: (n, 3) endpoints");
+    mw::bspline::Geometry g;
+    g.n_segs_total = n_seg;
+    g.seg_l.assign(seg_l.data(), seg_l.data() + seg_l.size());
+    g.seg_r.assign(seg_r.data(), seg_r.data() + seg_r.size());
+    g.h_per_seg.assign(h_per_seg.data(), h_per_seg.data() + h_per_seg.size());
+    const std::vector<int64_t> ai(a_idx.data(), a_idx.data() + a_idx.size()),
+        bi(b_idx.data(), b_idx.data() + b_idx.size());
+    for (const auto *v : {&ai, &bi})
+        for (int64_t s : *v)
+            if (s < 0 || s >= n_seg) throw py::value_error("geometry: a segment index out of range");
+    return ni_eval::crossing_cheb_scope_holds(mw::bspline::cheb_size(g, ai, bi, ground_z, a_wire));
+}
+
 py::dict crossing_cheb_counts(bool reset) {
     const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(reset);
     py::dict d;
@@ -2308,6 +2329,10 @@ void register_razor_solve(py::module_ &m) {
           py::arg("cross_keyed") = false, py::arg("factored_columns") = false, py::arg("cancel_flag") = 0,
           "The opt-in crossing_cheb on bs2: the whole crossing serve by the C++ table route, folded into Z in "
           "place; '' when served, else why not.");
+    m.def("bspline_crossing_cheb_in_scope", &bspline_crossing_cheb_in_scope, py::arg("seg_l"), py::arg("seg_r"),
+          py::arg("h_per_seg"), py::arg("a_idx"), py::arg("b_idx"), py::arg("ground_z"), py::arg("a_wire"),
+          "Whether bs2's crossing serve over these segments is inside crossing_cheb's size scope; counted "
+          "nowhere (momwire#2316).");
     m.def("crossing_cheb_set_max_built", &ni_eval::crossing_cheb_set_max_built, py::arg("boxes"),
           "TEST HOOK (crossing_cheb): the boxes a table may build before its fill declines it (0: the "
           "shipped limit); returns the previous setting.");
