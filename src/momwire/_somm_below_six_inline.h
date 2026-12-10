@@ -8,12 +8,20 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdlib>
 
 #include "_branch_cut_inline.h"
 #include "_cdiv_inline.h"
 #include "_contour_engine_inline.h"
 #include "_contour_lanes_inline.h"
 #include "_fma_inline.h"
+
+// STUDY hca3-1209 (MW_HCA3_EVFIX bit 1), a twin of somm's reader so this
+// header stands alone.
+inline int hca3_evfix_below() {
+    static const int v = [] { const char *e = std::getenv("MW_HCA3_EVFIX"); return e ? std::atoi(e) : 0; }();
+    return v;
+}
 
 namespace mw568_below {
 using mw_contour::cd;
@@ -42,6 +50,13 @@ static inline void d12(const cd &lam, const cd &k1, const cd &k2, cd &d1,
     const cd g2ks = mw_fma::mul(g2, k1s + k2s);
     // The four divides are mw_cdiv::div, libgcc's own rounding without the
     // call (momwire#1441).
+    if (hca3_evfix_below() & 1) {  // STUDY hca3-1209: stable D1/D2 (_somm_six_lanes_inline.h)
+        const cd den1 = mw_fma::mul(g1 + g2, g2ks);
+        d1 = mw_cdiv::div(2.0 * (mw_fma::mul(k1s, g2) - mw_fma::mul(k2s, g1)), den1);
+        d2 = mw_cdiv::div(2.0 * mw_fma::mul(k2s, k1s - k2s),
+                          mw_fma::mul(den1, mw_fma::mul_add(k1s, g2, mw_fma::mul(k2s, g1))));
+        return;
+    }
     d1 = mw_cdiv::div(2.0, g1 + g2) - mw_cdiv::div(2.0 * k2s, g2ks);
     d2 = mw_cdiv::div(2.0, mw_fma::mul_add(k1s, g2, mw_fma::mul(k2s, g1))) -
          mw_cdiv::div(2.0, g2ks);

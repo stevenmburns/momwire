@@ -1,0 +1,31 @@
+pa3-rz-f0 pa3-rz-f0-rf16 th=8 wall=4.16 rss_mb=226 user=23.10 sys=0.09 load=6.07 Z=60.57248499045496 56.831731321058022 | FILL= 3.880 SEC., FACTOR= 0.233 SEC.
+pa3-rzcc-f0 pa3-rzcc-f0-rf16 th=8 wall=0.83 rss_mb=61 user=5.48 sys=0.02 load=6.07 Z=60.572484971536404 56.831731307844521 | FILL= 0.590 SEC., FACTOR= 0.200 SEC.
+pa3-bs2-f0 pa3-bs2-f0-rf16 th=8 wall=6.31 rss_mb=262 user=41.34 sys=0.12 load=7.75 Z=60.119208881742132 56.782958971791878 | FILL= 6.106 SEC., FACTOR= 0.124 SEC.
+pa3-rz-f3 pa3-rz-f3-rf16 th=8 wall=4.01 rss_mb=226 user=21.97 sys=0.09 load=7.75 Z=60.572484218117324 56.831731183587259 | FILL= 3.416 SEC., FACTOR= 0.555 SEC.
+pa3-rzcc-f3 pa3-rzcc-f3-rf16 th=8 wall=1.28 rss_mb=54 user=7.67 sys=0.01 load=8.82 Z=60.572484199198982 56.831731170375072 | FILL= 1.199 SEC., FACTOR= 0.032 SEC.
+pa3-bs2-f3 pa3-bs2-f3-rf16 th=8 wall=7.04 rss_mb=268 user=45.28 sys=0.13 load=9.47 Z=60.119208129199265 56.782958827831088 | FILL= 6.710 SEC., FACTOR= 0.250 SEC.
+pa3-rz-f0 pa3-rz-f0-rf32 th=8 wall=10.16 rss_mb=377 user=53.20 sys=0.19 load=10.11 Z=51.692150992211609 44.842008339321573 | FILL= 9.798 SEC., FACTOR= 0.306 SEC.
+pa3-rzcc-f0 pa3-rzcc-f0-rf32 th=8 wall=1.62 rss_mb=136 user=10.86 sys=0.03 load=10.11 Z=51.692150977215043 44.842008323478254 | FILL= 1.346 SEC., FACTOR= 0.231 SEC.
+pa3-bs2-f0 pa3-bs2-f0-rf32 th=8 wall=17.15 rss_mb=431 user=116.42 sys=0.26 load=11.29 Z=51.533916190465369 45.072128320089035 | FILL= 16.997 SEC., FACTOR= 0.059 SEC.
+pa3-rz-f3 pa3-rz-f3-rf32 th=8 wall=6.48 rss_mb=379 user=35.15 sys=0.16 load=11.19 Z=51.692150290390387 44.842008135444793 | FILL= 6.352 SEC., FACTOR= 0.090 SEC.
+pa3-rzcc-f3 pa3-rzcc-f3-rf32 th=8 wall=0.80 rss_mb=136 user=5.97 sys=0.03 load=11.19 Z=51.692150275393857 44.842008119602063 | FILL= 0.727 SEC., FACTOR= 0.051 SEC.
+pa3-bs2-f3 pa3-bs2-f3-rf32 th=8 wall=13.20 rss_mb=432 user=92.30 sys=0.25 load=10.67 Z=51.533915504295713 45.072128112924851 | FILL= 13.070 SEC., FACTOR= 0.057 SEC.
+pa3-rz-f0 pa3-rz-f0-sr32-gn2 th=8 wall=0.21 rss_mb=56 user=1.27 sys=0.01 load=10.67 Z=44.216545062047615 29.248157015508415 | FILL= 0.067 SEC., FACTOR= 0.010 SEC.
+pa3-rzcc-f0 pa3-rzcc-f0-sr32-gn2 th=8 wall=0.22 rss_mb=56 user=1.31 sys=0.02 load=10.67 Z=44.216545062047615 29.248157015508415 | FILL= 0.072 SEC., FACTOR= 0.009 SEC.
+pa3-bs2-f0 pa3-bs2-f0-sr32-gn2 th=8 wall=0.47 rss_mb=228 user=3.37 sys=0.32 load=10.67 Z=44.453596386867822 29.775502759965025 | FILL= 0.404 SEC., FACTOR= 0.020 SEC.
+pa3-rz-f3 pa3-rz-f3-sr32-gn2 th=8 wall=0.21 rss_mb=56 user=1.31 sys=0.01 load=10.67 Z=44.216544485719929 29.248157024669272 | FILL= 0.072 SEC., FACTOR= 0.009 SEC.
+pa3-rzcc-f3 pa3-rzcc-f3-sr32-gn2 th=8 wall=0.22 rss_mb=56 user=1.30 sys=0.02 load=10.67 Z=44.216544485719929 29.248157024669272 | FILL= 0.072 SEC., FACTOR= 0.011 SEC.
+pa3-bs2-f3 pa3-bs2-f3-sr32-gn2 th=8 wall=0.45 rss_mb=229 user=3.25 sys=0.33 load=10.67 Z=44.453595814580737 29.775502775775859 | FILL= 0.394 SEC., FACTOR= 0.016 SEC.
+pa3-rz-f0 pa3-rz-f0-dip01-gn2 th=8 wall=0.03 rss_mb=14 user=0.23 sys=0.00 load=10.67 Z=103.3235991027009 90.487901652312402 | FILL= 0.002 SEC., FACTOR= 0.001 SEC.
+pa3-rzcc-f0 pa3-rzcc-f0-dip01-gn2 th=8 wall=0.03 rss_mb=15 user=0.26 sys=0.00 load=10.67 Z=103.3235991027009 90.487901652312402 | FILL= 0.006 SEC., FACTOR= 0.001 SEC.
+pa3-bs2-f0 pa3-bs2-f0-dip01-gn2 th=8 wall=0.04 rss_mb=33 user=0.39 sys=0.01 load=10.67 Z=103.62096815249976 91.724791292044898 | FILL= 0.009 SEC., FACTOR= 0.011 SEC.
+pa3-rz-f3 pa3-rz-f3-dip01-gn2 th=8 wall=0.03 rss_mb=15 user=0.22 sys=0.00 load=10.67 Z=103.32360046584171 90.487903413412226 | FILL= 0.002 SEC., FACTOR= 0.002 SEC.
+pa3-rzcc-f3 pa3-rzcc-f3-dip01-gn2 th=8 wall=0.03 rss_mb=15 user=0.22 sys=0.01 load=10.67 Z=103.32360046584171 90.487903413412226 | FILL= 0.002 SEC., FACTOR= 0.001 SEC.
+pa3-bs2-f3 pa3-bs2-f3-dip01-gn2 th=8 wall=0.04 rss_mb=32 user=0.39 sys=0.00 load=10.67 Z=103.6209695186257 91.724793058483144 | FILL= 0.009 SEC., FACTOR= 0.011 SEC.
+pa3-rz-f0 pa3-rz-f0-sea16 th=8 wall=3.67 rss_mb=271 user=25.21 sys=0.11 load=9.97 Z=50.855109902287687 56.297444284331455 | FILL= 3.440 SEC., FACTOR= 0.023 SEC.
+pa3-rzcc-f0 pa3-rzcc-f0-sea16 th=8 wall=3.53 rss_mb=651 user=25.43 sys=0.18 load=9.89 Z=50.85510990268596 56.297444283415253 | FILL= 3.282 SEC., FACTOR= 0.020 SEC.
+pa3-bs2-f0 pa3-bs2-f0-sea16 th=8 wall=0.14 rss_mb=10 user=0.24 sys=0.00 load=9.89 Z= | 
+pa3-rz-f3 pa3-rz-f3-sea16 th=8 wall=3.72 rss_mb=272 user=25.68 sys=0.10 load=9.82 Z=50.855109957380996 56.297444327520537 | FILL= 3.486 SEC., FACTOR= 0.020 SEC.
+pa3-rzcc-f3 pa3-rzcc-f3-sea16 th=8 wall=3.54 rss_mb=652 user=25.50 sys=0.20 load=9.82 Z=50.855109957779248 56.297444326604321 | FILL= 3.313 SEC., FACTOR= 0.012 SEC.
+pa3-bs2-f3 pa3-bs2-f3-sea16 th=8 wall=0.15 rss_mb=11 user=0.25 sys=0.00 load=9.82 Z= | 
+PA3DONE

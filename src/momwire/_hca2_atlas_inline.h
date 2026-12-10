@@ -110,6 +110,10 @@ struct Table {
     std::vector<Shell> sshell;
     std::vector<Cell> cells;
     double rmin = 1e300, rmax = 0;
+    // STUDY hca3-1209: core leaves, polar with a0 == 0 (R1 in [0, R0], the R1 = 0
+    // Lobatto row from NEC eqs 169-172); not in the shell index, found by theta.
+    std::vector<int> core;
+    double core_r = 0;
     // the exact evaluator's parameters (set by the engine, see set_params)
     std::atomic<bool> params{false};
     cd eps_t;
@@ -144,7 +148,8 @@ inline void index_kind(Table &t, int kind, std::vector<Shell> &sh, double &base)
     base = 1e300;
     // kind is stashed in the sign of pa during load (see load()); recover here
     for (size_t i = 0; i < t.leaves.size(); i++)
-        if ((t.leaves[i].pa >= 0) == (kind == 0)) ids.push_back(static_cast<int>(i));
+        if ((t.leaves[i].pa >= 0) == (kind == 0) && !(kind == 0 && t.leaves[i].a0 == 0.0))
+            ids.push_back(static_cast<int>(i));
     if (ids.empty()) return;
     auto lo_of = [&](const Leaf &L) { return kind == 0 ? L.a0 : std::exp(L.a0); };
     for (int i : ids) base = std::min(base, lo_of(t.leaves[i]));
@@ -369,7 +374,10 @@ inline void load(Table &t, const char *env, int want_fam) {
             std::fprintf(stderr, "HCA2: truncated %s\n", p);
             std::abort();
         }
-        if (kind == 0) {
+        if (kind == 0 && L.a0 == 0.0) {  // STUDY hca3-1209 core leaf
+            t.core.push_back(static_cast<int>(t.leaves.size()));
+            t.core_r = std::max(t.core_r, L.a1);
+        } else if (kind == 0) {
             t.rmin = std::min(t.rmin, L.a0);
             t.rmax = std::max(t.rmax, L.a1);
         }
@@ -383,6 +391,24 @@ inline void load(Table &t, const char *env, int want_fam) {
         const double eps = te && *te ? std::atof(te) : 1e-13;
         if (k > 1 || (te && *te)) retile(t.leaves, t.coef, k, eps);
     }
+    {  // STUDY hca3-1209: MW_HCA3_NOISE (see scratch/hca3/patch_noise.py)
+        const char *ne = std::getenv("MW_HCA3_NOISE");
+        const char *nc = std::getenv("MW_HCA3_NOISE_CM");
+        if (ne && *ne) {
+            const double amp = std::atof(ne) * (nc && *nc ? std::atof(nc) : 1.0);
+            const char *ns = std::getenv("MW_HCA3_NOISE_SEED");
+            unsigned long long st = 0x9E3779B97F4A7C15ULL * (ns && *ns ? std::strtoull(ns, nullptr, 10) + 1 : 1);
+            for (size_t i = 0; i < t.leaves.size(); i++)
+                for (int q = 0; q < 4; q++) {
+                    st ^= st << 13; st ^= st >> 7; st ^= st << 17;
+                    const double ph = 2.0 * M_PI * static_cast<double>(st >> 11) / 9007199254740992.0;
+                    t.coef[t.leaves[i].off + 2 * q] += amp * std::cos(ph);
+                    t.coef[t.leaves[i].off + 2 * q + 1] += amp * std::sin(ph);
+                }
+            std::fprintf(stderr, "HCA3 NOISE: %g x cm %g added to every leaf's constant term (family %d)\n",
+                         std::atof(ne), nc && *nc ? std::atof(nc) : 1.0, t.fam);
+        }
+    }
     index_kind(t, 0, t.pshell, t.p_base);
     index_kind(t, 1, t.sshell, t.s_base);
     for (Leaf &L : t.leaves)
@@ -394,6 +420,7 @@ inline void load(Table &t, const char *env, int want_fam) {
     t.on = true;
     size_t nodes = 0;
     for (const Leaf &L : t.leaves) nodes += static_cast<size_t>((L.pa + 1) * (L.pb + 1));
+    if (!t.core.empty()) std::fprintf(stderr, "HCA3: %zu core leaves, R1 in [0, %.4g]\n", t.core.size(), t.core_r);
     std::fprintf(stderr, "HCA2: %s loaded: %zu leaves, %zu nodes, %.1f KB coef, %zu polar + %zu slab shells, %zu cells, path %s\n", p,
                  t.leaves.size(), nodes, t.coef.size() * 8.0 / 1024.0, t.pshell.size(), t.sshell.size(), t.cells.size(),
                  t.path == P_AVX2 ? "avx2" : t.path == P_SSE2 ? "sse2" : "scalar");
@@ -648,6 +675,14 @@ inline void leaf_sum(const Table &t, const Leaf &L, double a, double b, double *
 
 // ---- location ---------------------------------------------------------------
 
+inline const Leaf *in_core(const Table &t, double a, double b) {  // STUDY hca3-1209
+    for (int id : t.core) {
+        const Leaf &L = t.leaves[id];
+        if (a <= L.a1 && b >= L.b0 && b <= L.b1) return &L;
+    }
+    return nullptr;
+}
+
 inline const Leaf *in_shell(const Table &t, const std::vector<Shell> &sh, int s, double a, double b) {
     if (s < 0 || s >= static_cast<int>(sh.size())) return nullptr;
     const Shell &S = sh[s];
@@ -673,6 +708,7 @@ inline const Leaf *locate(const Table &t, double rho, double hh, double &a, doub
         if (th > 0.5 * M_PI) th = 0.5 * M_PI;
         a = r1;
         b = th;
+        if (!t.core.empty() && r1 < t.p_base) return in_core(t, a, b);  // STUDY hca3-1209
         if (!(r1 > 0.0) || t.pshell.empty()) return nullptr;
         const int s = shell_of(r1, t.p_base);
         const Leaf *L = in_shell(t, t.pshell, s, a, b);
@@ -696,6 +732,7 @@ inline const Leaf *locate_rt(const Table &t, double rho, double hh, double r1, d
     if (!slab) {
         a = r1;
         b = th < 0.0 ? 0.0 : (th > 0.5 * M_PI ? 0.5 * M_PI : th);
+        if (!t.core.empty() && r1 < t.p_base) return in_core(t, a, b);  // STUDY hca3-1209
         if (!(r1 > 0.0) || t.pshell.empty()) return nullptr;
         const int s = shell_of(r1, t.p_base);
         const Leaf *L = in_shell(t, t.pshell, s, a, b);

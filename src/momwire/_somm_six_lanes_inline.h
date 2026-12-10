@@ -17,6 +17,18 @@
 #pragma once
 
 #include "_somm_lanes_inline.h"
+#include <cstdlib>
+
+// STUDY hca3-1209: MW_HCA3_EVFIX bit 1 = stable D1/D2, bit 2 = the Hankel
+// tails' first step graded to the distance from {k1, k2, 0}. Unset = shipped.
+inline int hca3_evfix() {
+    static const int v = [] { const char *e = std::getenv("MW_HCA3_EVFIX"); return e ? std::atoi(e) : 0; }();
+    return v;
+}
+inline double hca3_switch() {  // Bessel form iff rho < ratio * h (shipped 2)
+    static const double v = [] { const char *e = std::getenv("MW_HCA3_SWITCH"); return e ? std::atof(e) : 2.0; }();
+    return v;
+}
 
 namespace somm_six_lanes {
 
@@ -262,9 +274,23 @@ static inline void integrand_six(double rho, double h, const cd &k1, const cd &k
     const C g1 = gamma_cut(lam, k1);
     const C g2 = gamma_cut(lam, k2);
     const C g2ks = cmul(g2, cset1(k1s + k2s));
-    const C d1 = csub(cdiv(2.0, cadd(g1, g2)), cdiv(cset1(2.0 * k2s), g2ks));
-    const C d2 = csub(cdiv(2.0, cmul_add(cset1(k1s), g2, cmul(cset1(k2s), g1))),
-                      cdiv(2.0, g2ks));
+    C d1, d2;
+    if (hca3_evfix() & 1) {
+        // STUDY hca3-1209: NEC eqs 154-155 without the subtraction. D2 as coded
+        // is a difference of two ~1/lam terms equal to c3/lam^3 (loses
+        // (lam/k)^2 digits); over one denominator
+        //   D1 = 2 (k1^2 g2 - k2^2 g1) / ((g1+g2) g2 (k1^2+k2^2))
+        //   D2 = 2 k2^2 (k1^2-k2^2) / ((g1+g2)(k1^2 g2 + k2^2 g1) g2 (k1^2+k2^2)).
+        const C den1 = cmul(cadd(g1, g2), g2ks);
+        const C num1 = csub(cmul(cset1(k1s), g2), cmul(cset1(k2s), g1));
+        d1 = cdiv(cadd(num1, num1), den1);
+        d2 = cdiv(cset1(2.0 * k2s * (k1s - k2s)),
+                  cmul(den1, cmul_add(cset1(k1s), g2, cmul(cset1(k2s), g1))));
+    } else {
+        d1 = csub(cdiv(2.0, cadd(g1, g2)), cdiv(cset1(2.0 * k2s), g2ks));
+        d2 = csub(cdiv(2.0, cmul_add(cset1(k1s), g2, cmul(cset1(k2s), g1))),
+                  cdiv(2.0, g2ks));
+    }
     const C e = cexp(cscale(h, cneg(g2)));
     const C x = cscale(rho, lam);
     C b0, b1x;

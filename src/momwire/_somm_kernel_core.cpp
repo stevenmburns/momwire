@@ -284,9 +284,17 @@ static inline void integrand_six(const SommCtx &c, cd lam, cd out[6]) {
     const cd g2ks = mul(g2, k1s + k2s);
     // The four divides are mw_cdiv::div, libgcc's own rounding without the
     // call (momwire#1441).
-    const cd d1 = mw_cdiv::div(2.0, g1 + g2) - mw_cdiv::div(2.0 * k2s, g2ks);
-    const cd d2 = mw_cdiv::div(2.0, mw_fma::mul_add(k1s, g2, mul(k2s, g1))) -
-                  mw_cdiv::div(2.0, g2ks);
+    cd d1, d2;
+    if (hca3_evfix() & 1) {  // STUDY hca3-1209: see the lanes twin
+        const cd den1 = mul(g1 + g2, g2ks);
+        d1 = mw_cdiv::div(2.0 * (mul(k1s, g2) - mul(k2s, g1)), den1);
+        d2 = mw_cdiv::div(2.0 * mul(k2s, k1s - k2s),
+                          mul(den1, mw_fma::mul_add(k1s, g2, mul(k2s, g1))));
+    } else {
+        d1 = mw_cdiv::div(2.0, g1 + g2) - mw_cdiv::div(2.0 * k2s, g2ks);
+        d2 = mw_cdiv::div(2.0, mw_fma::mul_add(k1s, g2, mul(k2s, g1))) -
+             mw_cdiv::div(2.0, g2ks);
+    }
     const cd e = std::exp(-g2 * c.h);
     const cd x = lam * c.rho;
     cd b0, b1x;
@@ -392,7 +400,7 @@ static void six_integrals(cd eps_t, double k2d, double rho, double h,
     const double kcap = 1.2 * k2d + 50.0 / scale;
     const double kmax_eff = std::min(kmax, kcap);
     const double qtol = std::min(rtol, 1e-11);
-    const bool use_bessel = (form == 0) ? (rho < 2.0 * h) : (form == 1);
+    const bool use_bessel = (form == 0) ? (rho < hca3_switch() * h) : (form == 1);
     SommCtx c{rho, h, k1, k2, use_bessel, lanes};
     Six total;
     if (use_bessel) {
@@ -437,8 +445,20 @@ static void six_integrals(cd eps_t, double k2d, double rho, double h,
         total += adaptive_segment(c, cc, d, qtol, ADAPT_DEPTH, nullptr);
         const double ref = absmax(total);
         const double p0 = 0.5 * kmax;
-        total += tail(c, d, dir_right, panel, rtol, ref, p0);
-        total -= tail(c, a, dir_left, panel, rtol, ref, p0);
+        double p0r = p0, p0l = p0;
+        if (hca3_evfix() & 2) {
+            // STUDY hca3-1209: d sits ~1.6 % of |k1| from the k1 branch point;
+            // one 24-point rule 0.5 kmax long next to it is the Hankel form's
+            // 1/R1 floor (integrands 0/3 carry H1(2)(x)/x ~ 1/x^2). Grade the
+            // first step to the nearest singular point, then double as shipped.
+            auto dist = [&](cd z) {
+                return std::min({std::abs(z - k1), std::abs(z - k2), std::abs(z)});
+            };
+            p0r = std::min(p0, dist(d));
+            p0l = std::min(p0, dist(a));
+        }
+        total += tail(c, d, dir_right, panel, rtol, ref, p0r);
+        total -= tail(c, a, dir_left, panel, rtol, ref, p0l);
     }
     for (int i = 0; i < 6; ++i) out[i] = total.v[i];
 }
