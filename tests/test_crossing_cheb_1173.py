@@ -179,6 +179,57 @@ def test_every_box_holds_to_the_column_twin(name, tmp_path):
     assert c["check_worst"] <= BOX_BOUND, c
 
 
+def _rod_deck():
+    """Invented: a 10 m vertical into a 2 m ground rod, the junction at the
+    plane, 7 MHz over eps_r 13, 5 mS/m."""
+    return dict(
+        wires=[
+            np.array([(0.0, 0.0, -2.0), (0.0, 0.0, 0.0)]),
+            np.array([(0.0, 0.0, 0.0), (0.0, 0.0, 10.0)]),
+        ],
+        n_per_edge_per_wire=[[4], [20]],
+        feeds=[(1, 1.5, 1 + 0j)],
+        wavelength=299792458.0 / 7e6,
+        wire_radius=0.001,
+        ground_z=0.0,
+        ground_eps=(13.0, 0.005),
+        ground_model="sommerfeld",
+    )
+
+
+@pytest.mark.parametrize("nec5_quadrature", (True, False))
+def test_the_table_serves_only_nec5s_path_rule(nec5_quadrature, monkeypatch):
+    """The table route's cross blocks test on NEC-5's two-point path rule
+    (`crossing_path_axis`: one point per wing, at its centroid), whatever the
+    solver's own. Under `nec5_quadrature=False` (RazorSolver's default, the
+    Gauss path rule) it must decline ("path-rule") and leave Python's cross
+    terms: taken, it mixed two path rules in one matrix and moved Zin 1.5e-2
+    on this deck (4.6e-3 on crossing_deck(1)). Under NEC-5's rule it serves,
+    within the drift."""
+    from momwire import RazorSolver, razor
+
+    monkeypatch.delenv(ENV, raising=False)
+
+    def zin(cheb):
+        s = RazorSolver(
+            **_rod_deck(), nec5_quadrature=nec5_quadrature, crossing_cheb=cheb
+        )
+        z, _ = s.compute_impedance()
+        return complex(np.ravel(z)[0])
+
+    razor._CROSSING_CHEB_ROUTE.clear()
+    off = zin(False)
+    assert razor._CROSSING_CHEB_ROUTE == {}
+    on = zin(True)
+    rel = abs(on - off) / abs(off)
+    if nec5_quadrature:
+        assert razor._CROSSING_CHEB_ROUTE == {"table": 1}
+        assert 0.0 < rel <= FEATURE.drift, rel
+    else:
+        assert razor._CROSSING_CHEB_ROUTE == {"path-rule": 1}
+        assert on == off, rel
+
+
 # The sea-water ground's shipped fill is the slow side (its below tables).
 @pytest.mark.slow
 def test_python_declines_as_off(tmp_path):
