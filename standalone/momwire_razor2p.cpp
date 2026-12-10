@@ -122,8 +122,8 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
 inline std::string reuse_outcome() { return MW_PICK(mws, mwas, reuse_outcome()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mws, mwas, kcl_routes(reduced, schur)); }
 inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mws, mwas, cross_keyed(keyed, declined)); }
-inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w) {
-    MW_PICK(mws, mwas, crossing_cheb_rows(f, d, t, w));
+inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w, long long &s) {
+    MW_PICK(mws, mwas, crossing_cheb_rows(f, d, t, w, s));
 }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
@@ -163,8 +163,8 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
 inline std::string reuse_outcome() { return MW_PICK(mw, mwa, reuse_outcome()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mw, mwa, kcl_routes(reduced, schur)); }
 inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mw, mwa, cross_keyed(keyed, declined)); }
-inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w) {
-    MW_PICK(mw, mwa, crossing_cheb_rows(f, d, t, w));
+inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w, long long &s) {
+    MW_PICK(mw, mwa, crossing_cheb_rows(f, d, t, w, s));
 }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
@@ -211,13 +211,13 @@ static void reuse_line() {
     std::fprintf(stderr, "cxx: cross family keyed %lld, declined %lld\n", keyed_s + keyed_t,
                  cdeclined_s + cdeclined_t);
     // the crossing tables under `crossing_cheb`: fills that built one,
-    // fills that declined it, rows read from it and rows the column twin
-    // took, process totals of both copies
-    long long cf[2] = {0, 0}, cd_[2] = {0, 0}, ct[2] = {0, 0}, cw[2] = {0, 0};
-    rt_serial::crossing_cheb_rows(cf[0], cd_[0], ct[0], cw[0]);
-    rt_threads::crossing_cheb_rows(cf[1], cd_[1], ct[1], cw[1]);
-    std::fprintf(stderr, "cxx: crossing_cheb fills %lld, declined %lld, table rows %lld, twin rows %lld\n",
-                 cf[0] + cf[1], cd_[0] + cd_[1], ct[0] + ct[1], cw[0] + cw[1]);
+    // fills that declined it, rows read from it, rows the column twin took,
+    // and fills under its size scope, process totals of both copies
+    long long cf[2] = {0, 0}, cd_[2] = {0, 0}, ct[2] = {0, 0}, cw[2] = {0, 0}, cs[2] = {0, 0};
+    rt_serial::crossing_cheb_rows(cf[0], cd_[0], ct[0], cw[0], cs[0]);
+    rt_threads::crossing_cheb_rows(cf[1], cd_[1], ct[1], cw[1], cs[1]);
+    std::fprintf(stderr, "cxx: crossing_cheb fills %lld, declined %lld, table rows %lld, twin rows %lld, small %lld\n",
+                 cf[0] + cf[1], cd_[0] + cd_[1], ct[0] + ct[1], cw[0] + cw[1], cs[0] + cs[1]);
 }
 
 #if !MW_EXE_NO_PYTHON
@@ -502,7 +502,11 @@ struct ExeFeature {
 // MOMWIRE_X_KCL_NULLSPACE is set off. And bs2's above x above rule on a
 // crossing deck (`crossing_above_rule`, momwire#1860 B1; reach 9, on by
 // default since 2026-12-08, momwire#2298): the bs2 executables' crossing
-// fill takes it unless MOMWIRE_X_CROSSING_ABOVE_RULE is set off.
+// fill takes it unless MOMWIRE_X_CROSSING_ABOVE_RULE is set off. And the
+// crossing table (`crossing_cheb`, momwire#1173; reach 8, on by default since
+// 2026-12-09): the nec5 executables' crossing fills, razor2p's and bs2's,
+// build one on a fill inside its size scope (`ni_eval::crossing_cheb_in_scope`)
+// unless MOMWIRE_X_CROSSING_CHEB is set off; nec42-bs2 (level 9) withdraws it.
 const ExeFeature EXE_FEATURES[] = {
     {"pair_reuse", 11, false},
     {"factored_columns", 9, true},
@@ -511,7 +515,7 @@ const ExeFeature EXE_FEATURES[] = {
     {"crossing_above_rule", 9, true},
     {"crossing_sheet_retune", 8, false},
     {"crossing_anchors", 8, false},
-    {"crossing_cheb", 8, false},
+    {"crossing_cheb", 8, true},
     {"kcl_nullspace", 9, true},
 };
 

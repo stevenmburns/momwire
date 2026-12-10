@@ -47,9 +47,11 @@ void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t,
 // node charges from the fill's crossing table, added into z; false, and z
 // untouched, where the deck declines the table (the caller fills its own way).
 // A sweep's point on a front built at another k takes the fields the blocks
-// read formed at k as `Front::build` forms them.
+// read formed at k as `Front::build` forms them. A fill under the size scope
+// (`ni_eval::crossing_cheb_in_scope`) builds no table and returns false, with
+// `*small` (when given) set.
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                          uintptr_t cancel_flag);
+                          uintptr_t cancel_flag, bool *small = nullptr);
 
 // The opt-in feature `crossing_anchors` (`ni_eval::Features::crossing_anchors`):
 // a frequency sweep's cross blocks and node charges computed exactly at a few

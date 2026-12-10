@@ -159,8 +159,9 @@ void kcl_routes(long long &reduced, long long &schur) { reduced = schur = 0; }
 
 void cross_keyed(long long &keyed, long long &declined) { keyed = declined = 0; }
 
-void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows) {
-    fills = declined = table_rows = twin_rows = 0;
+void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows,
+                        long long &small) {
+    fills = declined = table_rows = twin_rows = small = 0;
 }
 
 void configure_grid_cache(const std::string &tag) {

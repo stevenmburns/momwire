@@ -88,10 +88,12 @@ void cross_keyed(long long &keyed, long long &declined);
 // The crossing tables under `crossing_cheb` (`ni_eval::crossing_cheb_counts`;
 // razor2p's and bs2's routes),
 // process totals: the fills that built one, those that declined it, and the
-// rows read from the table and from the column twin. The MW_EXE_TIMES gate
-// line's, so a test can tell the table route ran; zeros on the routes
+// rows read from the table and from the column twin, and the fills under its
+// size scope (`small`, `ni_eval::crossing_cheb_in_scope`). The MW_EXE_TIMES
+// gate line's, so a test can tell the table route ran; zeros on the routes
 // without one.
-void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows);
+void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows,
+                        long long &small);
 
 // The NEC-2 portal (momwire#2065; route_sin.cpp, MW_ROUTE_NEC2 only): one
 // deck body's frame as `render_deck(body)` writes it (`_nec2_printout_core.h`),

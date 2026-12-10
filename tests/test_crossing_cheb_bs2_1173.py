@@ -21,7 +21,13 @@ The gates, and why each is not green by construction:
   one leaves the matrix alone;
 * a table that declines (sea water's, or one held under a forced box limit)
   leaves the matrix to the shipped serve, bit for bit;
-* the executable writes the launcher's bytes with the feature on.
+* the executable writes the launcher's bytes with the feature on;
+* on by default since 2026-12-09 (Steve, momwire#1173), within its size
+  scope: a serve whose two crossing axes hold fewer quadrature-node pairs
+  than `CROSSING_CHEB_MIN_NODE_PAIRS` is the shipped serve bit for bit, in
+  Python and in the executable alike, and line 2 names the feature in no
+  case (it is a default). The decks under the scope (rod2r, wide_sea) reach
+  the table here through the scope's test hook.
 
 Every deck here is invented (tests/data/crossing_cheb_1173).
 """
@@ -38,7 +44,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from momwire import _aca, _features, bspline
+from momwire import _aca, _crossing_fill, _features, bspline
 from momwire._accel import acc
 
 pytestmark = [
@@ -70,6 +76,7 @@ _needs_table = pytest.mark.skipif(
 )
 
 ENV = "MOMWIRE_X_CROSSING_CHEB"
+OFF = {ENV: "0"}
 FEATURE = _features.FEATURES["crossing_cheb"]
 # hub8_one: every wire one radius (the one-radius serve); rod2r: a crossing
 # node whose two sides differ (12.7 mm above, 8 mm below); the rest carry a
@@ -88,6 +95,11 @@ TAKES_LANED = [
     pytest.param(n, marks=pytest.mark.slow) if n in _SLOW else n for n in TAKES
 ]
 DECLINES = "wide_sea"
+# The decks under the size scope (fewer node pairs than
+# `acc.crossing_cheb_min_node_pairs` and fewer plane pairs than
+# `acc.crossing_cheb_min_plane_pairs`, `test_the_scope_places_each_deck`):
+# their table tests lower the bound through the hook to reach the table.
+UNDER_SCOPE = {"rod2r", "wide_sea"}
 
 
 def _clean_env(**extra):
@@ -111,9 +123,11 @@ import numpy as np
 sys.path.insert(0, sys.argv[1])
 import printout_compare as pc
 from momwire import _accel, bspline
-cap = int(sys.argv[4])
+cap, pairs = int(sys.argv[4]), int(sys.argv[5])
 if cap:
     _accel.acc.crossing_cheb_set_max_built(cap)
+if pairs:
+    _accel.acc.crossing_cheb_set_min_node_pairs(pairs)
 runs = []
 out = pc.python_printout(
     Path(sys.argv[2]).read_text(encoding="latin-1"), basis="bs2", runs=runs
@@ -128,10 +142,23 @@ json.dump(
 """
 
 
-def _python(deck: Path, d: Path, env, cap: int = 0):
+def _python(deck: Path, d: Path, env, cap: int = 0, pairs: int | None = None):
+    """`pairs`: the size scope's bound for this run (the hook), by default 1
+    for a deck under the scope, so its table tests reach the table."""
+    if pairs is None:
+        pairs = 1 if deck.stem in UNDER_SCOPE else 0
     d.mkdir(parents=True)
     r = subprocess.run(
-        [sys.executable, "-c", _PY, str(SPLIT), str(deck), str(d), str(cap)],
+        [
+            sys.executable,
+            "-c",
+            _PY,
+            str(SPLIT),
+            str(deck),
+            str(d),
+            str(cap),
+            str(pairs),
+        ],
         env=env,
         capture_output=True,
         check=False,
@@ -147,11 +174,6 @@ def _rel(y_on, y_off):
     return float(np.max(np.abs(z_on - z_off) / np.abs(z_off)))
 
 
-def _same_but_line_2(a: bytes, b: bytes) -> bool:
-    la, lb = a.split(b"\n"), b.split(b"\n")
-    return la[:1] + la[2:] == lb[:1] + lb[2:]
-
-
 # --- the registry ---------------------------------------------------------------
 
 
@@ -159,7 +181,8 @@ def test_the_registry_names_bs2():
     f = FEATURE
     assert (f.reach, f.kind, f.env, f.kwarg) == (8, "native", ENV, "crossing_cheb")
     assert "bspline" in f.solvers
-    assert not f.default and not f.offer
+    # on by default since 2026-12-09, so offered (a front end can say no)
+    assert f.default and f.offer
     from momwire import BSplineSolver
 
     assert BSplineSolver.FEATURE_SOLVER in f.solvers
@@ -172,8 +195,9 @@ def test_the_registry_names_bs2():
 @pytest.mark.parametrize("name", TAKES_LANED)
 def test_python_takes_the_table_within_the_drift(name, tmp_path):
     deck = DECKS / f"{name}.nec"
-    off, y_off, info_off = _python(deck, tmp_path / "off", _clean_env())
-    on, y_on, info = _python(deck, tmp_path / "on", _clean_env(**{ENV: "1"}))
+    off, y_off, info_off = _python(deck, tmp_path / "off", _clean_env(**OFF))
+    # on: the default, nothing asked
+    on, y_on, info = _python(deck, tmp_path / "on", _clean_env())
     # it ran: one fill, its fresh rows read from the table, the corner's and
     # the out-of-extents ones from the twin
     assert info["routes"] == {"table": 1}, info
@@ -181,7 +205,8 @@ def test_python_takes_the_table_within_the_drift(name, tmp_path):
     assert c["fills"] == 1 and c["declined"] == 0, c
     assert c["table_rows"] > 50 * c["exact_rows"] > 0, c
     assert info_off["routes"] == {} and info_off["counts"]["fills"] == 0, info_off
-    assert on.split(b"\n")[1].rstrip().endswith(b"+crossing_cheb")
+    # a default is named on line 2 neither on nor off
+    assert b"+crossing_cheb" not in on.split(b"\n")[1]
     assert b"+crossing_cheb" not in off.split(b"\n")[1]
     rel = _rel(y_on, y_off)
     assert 0.0 < rel <= FEATURE.drift, rel
@@ -192,12 +217,12 @@ def test_python_takes_the_table_within_the_drift(name, tmp_path):
 @pytest.mark.slow
 def test_python_declines_as_off(tmp_path):
     deck = DECKS / f"{DECLINES}.nec"
-    off, y_off, _ = _python(deck, tmp_path / "off", _clean_env())
-    on, y_on, info = _python(deck, tmp_path / "on", _clean_env(**{ENV: "1"}))
+    off, y_off, _ = _python(deck, tmp_path / "off", _clean_env(**OFF))
+    on, y_on, info = _python(deck, tmp_path / "on", _clean_env())
     assert info["routes"] == {"declined": 1}, info
     assert info["counts"]["declined"] == 1 and info["counts"]["fills"] == 0, info
     assert y_on.tobytes() == y_off.tobytes()
-    assert _same_but_line_2(on, off)
+    assert on == off
 
 
 @_needs_table
@@ -206,12 +231,12 @@ def test_a_forced_decline_is_the_shipped_serve(tmp_path):
     needs ~260): the boxes and counts it built are dropped before any fold, so
     the matrix is the flag-off serve's, bit for bit."""
     deck = DECKS / "hub8.nec"
-    off, y_off, _ = _python(deck, tmp_path / "off", _clean_env())
-    on, y_on, info = _python(deck, tmp_path / "on", _clean_env(**{ENV: "1"}), cap=8)
+    off, y_off, _ = _python(deck, tmp_path / "off", _clean_env(**OFF))
+    on, y_on, info = _python(deck, tmp_path / "on", _clean_env(), cap=8)
     assert info["routes"] == {"declined": 1}, info
     assert info["counts"]["declined"] == 1 and info["counts"]["fills"] == 0, info
     assert y_on.tobytes() == y_off.tobytes()
-    assert _same_but_line_2(on, off)
+    assert on == off
 
 
 def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
@@ -236,8 +261,9 @@ def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
     text = (DECKS / "hub8.nec").read_text(encoding="latin-1")
     pc.python_printout(text, basis="bs2")
     runs_off, runs_on = [], []
+    monkeypatch.setenv(ENV, "0")
     off = pc.python_printout(text, basis="bs2", runs=runs_off)
-    monkeypatch.setenv(ENV, "1")
+    monkeypatch.delenv(ENV)  # on: the default
     routes = dict(bspline._CROSSING_CHEB_ROUTE)
     counts = acc.crossing_cheb_counts()
     on = pc.python_printout(text, basis="bs2", runs=runs_on)
@@ -252,8 +278,7 @@ def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
     y = [np.asarray(r["y"]).ravel()[0] for r in runs_off]
     y_on = [np.asarray(r["y"]).ravel()[0] for r in runs_on]
     assert np.array(y_on).tobytes() == np.array(y).tobytes()
-    assert on.split(b"\n")[1].rstrip().endswith(b"+crossing_cheb")
-    assert _same_but_line_2(on, off)
+    assert on == off
 
 
 @_needs_table
@@ -298,6 +323,92 @@ def test_the_serve_does_not_depend_on_threads(monkeypatch):
     assert np.count_nonzero(Z) == 0
 
 
+# --- the size scope -------------------------------------------------------------
+
+
+def _scope_size(ctx, a_idx, b_idx):
+    """The size scope's two counts from the Python axes: the quadrature nodes
+    `_crossing_fill.axis_data` lays on the above segments times those on the
+    below ones, and the same over the segments with an end on the plane."""
+
+    def axis(idx):
+        ax = _crossing_fill.axis_data(ctx, idx)
+        plane = 0
+        for s in idx:
+            ends = (ctx.geom.seg_l[s][2], ctx.geom.seg_r[s][2])
+            if any(abs(z - ctx.ground_z) < _crossing_fill._PLANE_TOL for z in ends):
+                plane += _crossing_fill._nodes_of(ax, [s]).size
+        return len(ax["w"]), plane
+
+    (na, pa), (nb, pb) = axis(a_idx), axis(b_idx)
+    return na * nb, pa * pb
+
+
+# hub8: over the scope on both counts; rod2r_field on its node pairs alone,
+# hub3 on its plane pairs alone (three radials sloping through the plane);
+# rod2r under both.
+@_needs_table
+@pytest.mark.parametrize("name", ("hub8", "rod2r", "rod2r_field", "hub3"))
+def test_the_scope_places_each_deck(name, monkeypatch):
+    """The C++ route's measure is the Python axes' own (`_scope_size`). Each
+    deck lands on the side of the bounds its route took -- the table over
+    either, "small" under both -- which holds the C++ counts (`cheb_size`)
+    to the Python ones at the place they matter."""
+    sys.path.insert(0, str(SPLIT))
+    import printout_compare as pc
+
+    from momwire import BSplineSolver
+
+    for k in list(os.environ):
+        if k.startswith(_features.ENV_PREFIX):
+            monkeypatch.delenv(k)
+    seen = {}
+    orig = BSplineSolver._crossing_cheb_serve
+
+    def spy(self, ctx, a_idx, b_idx, Z):
+        seen["size"] = _scope_size(ctx, a_idx, b_idx)
+        before = dict(bspline._CROSSING_CHEB_ROUTE)
+        served = orig(self, ctx, a_idx, b_idx, Z)
+        seen["route"] = {
+            k: v - before.get(k, 0)
+            for k, v in bspline._CROSSING_CHEB_ROUTE.items()
+            if v != before.get(k, 0)
+        }
+        return served
+
+    monkeypatch.setattr(BSplineSolver, "_crossing_cheb_serve", spy)
+    pc.python_printout(
+        (DECKS / f"{name}.nec").read_text(encoding="latin-1"), basis="bs2"
+    )
+    pairs, plane = seen["size"]
+    over_pairs = pairs >= acc.crossing_cheb_min_node_pairs
+    over_plane = plane >= acc.crossing_cheb_min_plane_pairs
+    assert (over_pairs, over_plane) == {
+        "hub8": (True, True),
+        "rod2r": (False, False),
+        "rod2r_field": (True, False),
+        "hub3": (False, True),
+    }[name], seen
+    under = not (over_pairs or over_plane)
+    assert under == (name in UNDER_SCOPE), seen
+    assert seen["route"] == ({"small": 1} if under else {"table": 1}), seen
+
+
+@_needs_table
+def test_python_under_the_scope_is_the_shipped_serve(tmp_path):
+    """rod2r by default: the serve is under the size scope, so no table is
+    built ("small") and Y and the printout are the flag-off ones, bit for
+    bit."""
+    deck = DECKS / "rod2r.nec"
+    off, y_off, _ = _python(deck, tmp_path / "off", _clean_env(**OFF), pairs=0)
+    on, y_on, info = _python(deck, tmp_path / "on", _clean_env(), pairs=0)
+    assert info["routes"] == {"small": 1}, info
+    c = info["counts"]
+    assert (c["small"], c["fills"], c["declined"], c["boxes"]) == (1, 0, 0, 0), c
+    assert y_on.tobytes() == y_off.tobytes()
+    assert on == off
+
+
 # --- the executable --------------------------------------------------------------
 
 
@@ -325,6 +436,7 @@ def _times(stderr: str) -> dict:
         "declined": int(f[5]),
         "table": int(f[8]),
         "twin": int(f[11]),
+        "small": int(f[13]),
     }
 
 
@@ -334,38 +446,65 @@ def _y(d: Path) -> np.ndarray:
     )
 
 
+# rod2r_field: rod2r's two unequal radii with a radial field, over the size
+# scope, so the executable (which has no hook) takes the table on it.
 @_needs_exe
-@pytest.mark.parametrize("name", ("hub8", "rod2r"))
+@pytest.mark.skipif(
+    sys.platform == "darwin",
+    reason="macOS: the bs2 serve declines the table, as numpy's no-blas Python route does",
+)
+@pytest.mark.parametrize("name", ("hub8", "rod2r_field"))
 def test_exe_takes_the_table_within_the_drift(name, tmp_path):
     deck = DECKS / f"{name}.nec"
     a_off, a_on = tmp_path / "a_off", tmp_path / "a_on"
     a_off.mkdir()
     a_on.mkdir()
-    _, err_off = _run(
+    off, err_off = _run(
         EXE,
         deck,
         tmp_path / "off",
-        _clean_env(MW_EXE_TIMES="1", MW_EXE_ARRAYS=str(a_off)),
+        _clean_env(**OFF, MW_EXE_TIMES="1", MW_EXE_ARRAYS=str(a_off)),
     )
+    # on: the default, nothing asked
     on, err = _run(
         EXE,
         deck,
         tmp_path / "on",
-        _clean_env(**{ENV: "1", "MW_EXE_TIMES": "1", "MW_EXE_ARRAYS": str(a_on)}),
+        _clean_env(MW_EXE_TIMES="1", MW_EXE_ARRAYS=str(a_on)),
     )
     t = _times(err)
     assert t["fills"] == 1 and t["declined"] == 0 and t["table"] > 50 * t["twin"] > 0, t
     assert _times(err_off)["fills"] == 0
-    assert on.split(b"\n")[1].rstrip().endswith(b"+crossing_cheb")
+    assert b"+crossing_cheb" not in on.split(b"\n")[1]
+    assert on.split(b"\n")[1] == off.split(b"\n")[1]
     rel = _rel(_y(a_on), _y(a_off))
     assert 0.0 < rel <= FEATURE.drift, rel
 
 
 @_needs_exe
+def test_exe_under_the_scope_is_the_shipped_serve(tmp_path):
+    """rod2r is under the size scope: the executable builds no table by
+    default, and its printout is the flag-off one, byte for byte, and the
+    launcher's."""
+    deck = DECKS / "rod2r.nec"
+    off, _ = _run(EXE, deck, tmp_path / "off", _clean_env(**OFF))
+    on, err = _run(EXE, deck, tmp_path / "on", _clean_env(MW_EXE_TIMES="1"))
+    t = _times(err)
+    assert (t["fills"], t["declined"], t["table"], t["small"]) == (0, 0, 0, 1), t
+    assert on == off
+    ref, _, info = _python(deck, tmp_path / "py", _clean_env(), pairs=0)
+    assert on == ref
+    # a numpy with no bundled OpenBLAS (`_needs_table`) declines before the
+    # C++ serve sizes the deck
+    has_blas = _aca.numpy_cblas(bspline._CROSSING_CHEB_BLAS) is not None
+    assert info["routes"] == ({"small": 1} if has_blas else {"no-blas": 1}), info
+
+
+@_needs_exe
 @_needs_table
-@pytest.mark.parametrize("name", ("hub8", "hub8_one", "rod2r"))
+@pytest.mark.parametrize("name", ("hub8", "hub8_one", "rod2r_field"))
 def test_exe_is_the_launcher_byte_for_byte(name, tmp_path):
-    env = _clean_env(**{ENV: "1", "MW_EXE_TIMES": "1"})
+    env = _clean_env(MW_EXE_TIMES="1")
     exe, err = _run(EXE, DECKS / f"{name}.nec", tmp_path / "exe", env)
     ref, _, info = _python(DECKS / f"{name}.nec", tmp_path / "py", env)
     assert exe == ref

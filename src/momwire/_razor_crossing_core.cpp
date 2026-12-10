@@ -1779,8 +1779,10 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
 // `cheb_only` (the table route alone, `crossing_blocks_cheb`): the table's
 // blocks whatever the active features say, and false with z untouched where
 // it declines, instead of the shipped route.
+// `small` (when given) is set where a fill is under `crossing_cheb`'s size
+// scope and so builds no table.
 bool crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                           uintptr_t cancel_flag, bool cheb_only = false) {
+                           uintptr_t cancel_flag, bool cheb_only = false, bool *small = nullptr) {
     const Ctx c = make_ctx(f);
     const int64_t n = f.n_basis;
     const RAxis A = crossing_path_axis(f, tents, false);
@@ -1811,11 +1813,25 @@ bool crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<in
         }
         return parts;
     };
-    // `crossing_cheb` (opt-in): the same blocks and charges from one table,
-    // unless the deck declines it.
+    // `crossing_cheb` (on by default): the same blocks and charges from one
+    // table, unless the fill is under its size scope or the deck declines
+    // it. The scope's measure is bs2's (`near_axis_size`, each segment at
+    // its own wire's radius) over the above and the below segments.
     if (cheb_only || ni_eval::active_features().crossing_cheb) {
-        if (cheb_blocks(c, A, P, rows_a, rows_b, {parts_of(true), parts_of(false)}, tents, z, cancel_flag))
+        const auto below = parts_of(true), above = parts_of(false);
+        auto axis = [&](const std::map<double, std::vector<int64_t>> &parts) {
+            ni_eval::ChebAxisSize size;
+            for (const auto &part : parts)
+                for (int64_t g : part.second)
+                    near_axis_size(f.seg_p0[3 * g + 2], c.seg_r[3 * g + 2], f.seg_h[static_cast<size_t>(g)], c.gz,
+                                   part.first, size);
+            return size;
+        };
+        if (!ni_eval::crossing_cheb_in_scope(ni_eval::ChebSize(axis(above), axis(below)))) {
+            if (small) *small = true;
+        } else if (cheb_blocks(c, A, P, rows_a, rows_b, {below, above}, tents, z, cancel_flag)) {
             return true;
+        }
         if (cheb_only) return false;
     }
     for (int dir = 0; dir < 2; dir++) {
@@ -2289,11 +2305,11 @@ void crossing_blocks(const Front &f, std::vector<cd> &z,
 }
 
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                          uintptr_t cancel_flag) {
-    if (k == f.k) return crossing_blocks_exact(f, z, tents, cancel_flag, true);
+                          uintptr_t cancel_flag, bool *small) {
+    if (k == f.k) return crossing_blocks_exact(f, z, tents, cancel_flag, true, small);
     Front fa;
     crossing_front_at(f, k, fa);
-    return crossing_blocks_exact(fa, z, tents, cancel_flag, true);
+    return crossing_blocks_exact(fa, z, tents, cancel_flag, true, small);
 }
 
 void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,

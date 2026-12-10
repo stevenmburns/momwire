@@ -367,6 +367,7 @@ static const char *const FEATURE_DEFAULT_ON[] = {
     "height_sheet_recal",
     "kcl_nullspace",
     "crossing_above_rule",
+    "crossing_cheb",
 };
 static const char *const FEATURE_PRAGMA[] = {
     "pair_reuse",

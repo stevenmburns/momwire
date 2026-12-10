@@ -244,8 +244,9 @@ _HAVE_FIELD_GALERKIN_ACCEL = (
     and getattr(_acc, "field_galerkin_914", False)
     and hasattr(_acc, "assemble_field_galerkin")
 )
-# The opt-in crossing_cheb's crossing serves, by what took them: "table" (the
-# C++ table route), else why it did not (`_crossing_cheb_serve`).
+# crossing_cheb's crossing serves, by what took them: "table" (the C++ table
+# route), else why it did not (`_crossing_cheb_serve`): "small" for one under
+# the size scope (`ni_eval::crossing_cheb_in_scope`).
 _CROSSING_CHEB_ROUTE = {}
 # The BLAS the C++ serve calls where numpy does (the self completions'
 # matmuls, the far blocks' ACA), as `bspline_crossing_cheb` takes them: numpy's
@@ -3314,17 +3315,20 @@ class BSplineSolver(
         )
 
     def _crossing_cheb_serve(self, ctx, a_idx, b_idx, Z):
-        """`BuriedFills.crossing_cheb` (the opt-in `crossing_cheb`): the whole
+        """`BuriedFills.crossing_cheb` (`crossing_cheb`, on by default): the whole
         crossing serve -- cross blocks and self completions -- by the C++
         serve's table route (`bspline_crossing_cheb`), folded into Z in place,
         so this fill's matrix is the bs2 executables' bit for bit. False, and
         Z untouched, for this route's own serve: a junction port's member
         ends (`ctx.port_ends`, which the C++ serve does not take), a far ACA
-        block with no numpy BLAS to replay, or a deck that declines the table
-        ("declined"). `_CROSSING_CHEB_ROUTE` counts which. What the C++ serve
-        counted of `_crossing_fill._ROUTES` / `_TRIPLE_KEY_STATS` (the keyed
-        cross family, the two-radius share, the far blocks) is added there,
-        as the Python serve would have counted it."""
+        block with no numpy BLAS to replay, a serve under the size scope
+        ("small": too few quadrature-node pairs to repay a table, decided in
+        the C++ route, `ni_eval::crossing_cheb_in_scope`), or a deck that
+        declines the table ("declined"). `_CROSSING_CHEB_ROUTE` counts
+        which. What the C++ serve counted of `_crossing_fill._ROUTES` /
+        `_TRIPLE_KEY_STATS` (the keyed cross family, the two-radius share,
+        the far blocks) is added there, as the Python serve would have
+        counted it."""
         if ctx.port_ends:
             why = "port-ends"
         elif not hasattr(_acc, "crossing_cheb_bs2"):

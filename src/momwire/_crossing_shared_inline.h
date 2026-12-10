@@ -166,6 +166,32 @@ void graded_u(double h, bool toward_hi, double a, double growth, const std::vect
     }
 }
 
+// `crossing_cheb`'s size measure (`ni_eval::crossing_cheb_in_scope`): the
+// quadrature nodes one segment puts on a crossing axis at bs2's near knobs
+// (`_crossing_fill.axis_data(ctx, seg_idx)`: 4 Gauss points, or on a segment
+// with an end on the plane 4-point panels graded from `a_wire` by 4x,
+// `graded_u`'s edges), counted from the segment's end heights and length
+// alone, into `size.nodes`, and those of a segment with an end on the plane
+// into `size.plane` as well. Both crossing fills, bs2's and razor2p's, size
+// a deck by it.
+inline void near_axis_size(double z_lo, double z_hi, double h, double gz, double a_wire, ni_eval::ChebAxisSize &size) {
+    constexpr int q = 4, panel = 4;
+    constexpr double growth = 4.0;
+    if (!(std::fabs(z_lo - gz) < PLANE_TOL || std::fabs(z_hi - gz) < PLANE_TOL)) {
+        size.nodes += q;
+        return;
+    }
+    int64_t panels = 1;
+    double edge = 0.0, step = a_wire;
+    while (edge + step < h) {
+        edge = edge + step;
+        step *= growth;
+        panels++;
+    }
+    size.nodes += panels * panel;
+    size.plane += panels * panel;
+}
+
 // `_support_rows(ax, all nodes)`.
 std::vector<int64_t> support_rows(const Axis &ax) {
     std::vector<int64_t> out;
