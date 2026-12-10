@@ -24,7 +24,6 @@ import engines  # noqa: E402
 import oracle  # noqa: E402
 
 SOIL = (13.0, 0.005)  # SOIL_A
-FEED_SEG = 8  # rod 1's top edge (0.5 -> 10 m, 19 segments): knot at 4.5 m
 
 
 def deck(a, delta, f, d):
@@ -50,7 +49,8 @@ def deck(a, delta, f, d):
         "GE -1",
         f"FR 0,1,0,0,{f:g}",
         f"GN 2,0,0,0,{SOIL[0]:g},{SOIL[1]:g}",
-        f"EX 0,1,{19 - FEED_SEG},2,1.,0.",
+        # the knot at 4.5 m on rod 1's top edge (10 -> 0.5 m, na[-1] segments)
+        f"EX 0,1,{round(5.5 * na[-1] / 9.5)},2,1.,0.",
         "XQ",
         "EN",
     ]

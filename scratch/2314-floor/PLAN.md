@@ -209,3 +209,27 @@ Registered now, before running them:
   not the crossing serve.
 - **O-pair, two more rungs** at d/a ∈ {12, 10} for a ∈ {4, 10, 20} mm,
   Δ = 0.05, 7 MHz, to bracket razor2p's boundary between 8a and 16a.
+
+## Amendment 4 (after O-pair, O-radial, F and D0 were read; before the run below)
+
+What was read: D0 holds at 0.02 m in 23 of 24 cells (2.99 at 1 mm / 0.1 m
+/ 7 MHz), so A3-R's boundary is 0.02 m at both frequencies whatever a
+(≤ 4 mm) and Δ. F: razor2p's departure from NEC-5 with d/a is there in
+free space too (0.30 % at 8a, 0.99 % at 5a, a = 1 mm), so it is the close-
+parallel-wire regime, not the crossing serve. O-pair: bs2 departs from
+NEC-5 at d = 2 mm for a = 0.25 mm (8.7 %, 8a) while at a = 1 mm it holds
+to 2.5 mm (2.5a): an absolute length again. The one mesh length this study
+never varied is the FAR segment along the two wires' parallel run (0.5 m
+on the monopoles, 0.5 m on the rods' lower edge).
+
+Registered now, before running it:
+
+- **H (diagnostic, not a gate).** Cell (a, Δ = 0.05, 7 MHz) with every edge
+  except the two node edges refined by s ∈ {1, 2, 4} (`far.py`): A3-R
+  (razor2p, m = 1..16) at d ∈ {1/16, 1/32, 0.02, 1/64, 1/128, 1/256} for
+  a = 1 mm, and O-pair bs2 / razor2p / sg against NEC-5 at a = 0.25 mm,
+  d ∈ {0.5, 0.004, 0.003, 0.002, 0.0015, 0.00125, 0.001}. Prediction: A3-R's
+  boundary halves with each doubling of s (0.02 -> 0.01 -> 0.005 m within a
+  rung), and bs2's O-pair breakdown moves down with s likewise. If so, the
+  absolute 0.02 m is d / h_far ≈ 0.04 on this deck family, and is reported
+  as the follow-up's rule, not shipped here.
