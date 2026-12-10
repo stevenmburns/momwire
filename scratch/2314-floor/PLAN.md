@@ -1,0 +1,123 @@
+# momwire#2314 — the crossing-node floor in wire radius and node mesh
+
+`_below_interface.MIN_CROSSING_NODE_SEPARATION_M = 0.02` is a length in
+metres, measured by #2209 (`scratch/2209-floor/`) on ONE geometry: wire
+radius a = 1 mm, node-adjacent segments Δ = 0.05 m, 7 MHz. The issue's
+hypothesis: near a crossing node the coupling is quasi-static, so the gates
+fail at a fixed d/a or d/Δ, not at a fixed d and not at a fixed d/λ. This
+study measures the failure boundary over a grid of (a, Δ) at two
+frequencies, and registers its predictions here BEFORE any number is read.
+A miss is reported as a miss.
+
+All decks are invented (`cells.py`). Every number names its solver (bs2 / sg
+/ razor2p). The external oracle is the licensed NEC-5, run as a black box
+(deck in, printout out, each job in a fresh short temp dir); its numbers
+are quoted as given and attributed "licensed NEC-5, black box".
+
+Records: Rocketlake, clone `~/mw-2314`, branch `feat/2314-floor-ratio` at
+d945b384 (momwire 0.103.0), threads pinned to 1 per job.
+
+## Grid
+
+- a ∈ {0.25, 1, 4, 10} mm (every wire of the deck).
+- Δ ∈ {0.0125, 0.025, 0.05, 0.1} m: the node-adjacent segment. The 0.1 m
+  edge on each side of the node (`two_node_deck`'s grade 1) is split into
+  n = 0.1/Δ = 8, 4, 2, 1 segments; every other edge is grade 1's.
+  (Δ = 0.05 IS grade 1, so the cell (1 mm, 0.05 m, 7 MHz) is #2209's deck.)
+- f ∈ {7, 21} MHz (factor 3; λ = 42.8 and 14.3 m).
+- d = 2^-k m, k = 0..10 (1 m … 0.98 mm). A rung with d ≤ 2a (the wire
+  surfaces overlap: one conductor drawn as two) is not run; it is out of
+  any scope.
+- 32 cells, 11 rungs each at most.
+
+## Gates (#2209's, same instruments, same bars)
+
+Every rung runs under #2209's P1 (`engines.floor(0.0)`); the production
+verdict (unpatched) is recorded per rung.
+
+- **A1 bs2** — the two-node ε̃ = 1 collapse: `pair_decks` (spellings A, B)
+  against the free-space two-wire truth, n_qp_pair = `_COLLAPSE_N_QP`.
+  Bar PB4s: worst |ΔZ| over the 2x2 Z ≤ 1.1 × the same cell's worst at
+  d = 8 m.
+- **A1 sg** — the same through `SinusoidalGalerkinSolver`, against its own
+  2 m reference (sg refuses 8 m on its grazing floor), bar 1.1x.
+- **A3 gap** (soil A, reference-free, ports above on rod 1 and buried on
+  rod 2, m = 1, 2, 4): every entry of |Z_razor2p − Z_bs2| shrinks
+  ≤ 0.65x per doubling (the bar #2209 registered; the code comment's
+  "≤ 0.55x" is a summary of that study's measured maxima, 0.553 at its
+  anchor, so 0.55 is reported alongside, not gated). The same for sg
+  (A3sg gap).
+- **A3-R** — razor2p |Y12 − Y21|/|Y12| at m = 1, 2, 4, 8, 16; the finest
+  doubling (8 → 16) falls ≥ 3.0x.
+- **O** — the licensed NEC-5 (black box) on the 32-radial elevated-hub field
+  (`scratch/2209-many-radials/decks.radial_field`) whose neighbouring nodes
+  stand d apart, a_above = a_below = a, the node pieces graded to Δ
+  (`grade=True`, grade_len = 2Δ, grade_n = 2), the hub raised to
+  max(0.2, 8 · grade_len) m and the buried depth half that, so both node
+  pieces stay ≥ 4 grade_len long. bs2, sg, razor2p at refine 1 against
+  NEC-5 at refine 1 (the same text). Bar: |ΔZ|/|Z| ≤ max(1.6e-4 razor2p /
+  0.7 % bs2 and sg, 1.5 × the same engine's gap at d = 0.5 m in the same
+  cell). Run at each engine's boundary rung d*, at d*/2, at 0.5 m and at
+  the old floor's rung region (d = 1/64 and 1/32 m), at 7 MHz for every
+  (a, Δ), and at 21 MHz for the Δ = 0.05 row and the a = 1 mm column.
+
+Per gate and cell, the **boundary d\*** is #2209's rule: the smallest rung at
+which the gate holds there AND at every larger rung. A gate that fails at
+1 m is recorded "inapplicable in this cell" and does not enter the fit. Per
+engine: bs2 = max(A1 bs2, A3 gap), sg = max(A1 sg, A3sg gap), razor2p =
+max(A3-R, A3 gap); O is checked at those boundaries.
+
+## Fit
+
+The rule's form is `d ≥ max(c1 · a, c2 · Δ)`, a and Δ the larger over both
+nodes' members. For each gate, c1 and c2 are the smallest constants whose
+envelope covers every measured d* over all 32 cells (the rung at d* held,
+the rung at d*/2 failed, so the envelope already stands one doubling above
+the first measured failure). The shipped constants are those, rounded up to
+a 1-2-5 value; the margin is reported as rule/d* per cell. Tightness: the
+number of cells where the rule refuses more than two rungs (4x) above d*.
+
+## Predictions (registered before any run)
+
+1. **Anchor.** Cell (1 mm, 0.05 m, 7 MHz) reproduces #2209: A1 bs2 worst at
+   0.25 m = 2.0571e-4 Ω; razor2p nonrec at 0.25 m = 1.14e-3 / 3.06e-4 /
+   7.74e-5 / 1.96e-5 / 4.95e-6. Its A3-R boundary is 1/32 or 1/64 m
+   (#2209: 0.02 held at 3.04, 0.01 failed).
+2. **A3-R binds on d/Δ.** d*/Δ ∈ [0.15, 0.7] in every cell with a ≤ 4 mm,
+   independent of a within one rung at fixed Δ.
+3. **A1 bs2 binds on d/a, with Δ in it.** #2209's miss came from bs2's
+   free-space close-wire fill on a coarse mesh, so: d*/a ∈ [4, 16] at
+   Δ ≥ 0.05 m, and d* falls with Δ at fixed a (finer node mesh, closer d).
+4. **A1 sg** holds down to d ≤ 4a in every cell (never binding).
+5. **A3 gap (bs2 and sg)** holds down to d ≤ 4a in every cell; not binding
+   where A3-R binds.
+6. **λ does not enter.** In every cell and gate, d*(21 MHz) = d*(7 MHz)
+   within one rung, with no systematic direction.
+7. **The old floor is wrong both ways.** At a = 10 mm some gate fails at
+   d = 1/32 m (3.1a), which 0.02 m serves; at a = 0.25 mm, Δ = 0.0125 m every
+   gate holds at 1/128 m (7.8 mm), which 0.02 m refuses.
+8. **O.** At every engine's d*, razor2p within the bar and bs2 / sg within
+   the bar; at d*/2 no prediction.
+
+## What falsifies the hypothesis
+
+- **λ enters** if any gate's d* moves ≥ 2 rungs between 7 and 21 MHz in
+  any cell, or ≥ 1 rung in the same direction in more than 4 of the 16
+  (a, Δ) cells. Then the rule must carry d/λ (or a/λ, Δ/λ) and says so.
+- **The (a, Δ) form is wrong** if the envelope over-refuses (more than two
+  rungs above d*) in more than 4 cells, or if d* at fixed (a, Δ) depends on
+  something the rule cannot see (an absolute length): then the rule's form
+  is reported as wrong and a better one is proposed from the data.
+- Prediction 2 and 3 can miss without falsifying the form; they say which
+  ratio binds.
+
+## Change (after the fit)
+
+Python `_below_interface` holds the two constants (one source); the three C++
+fronts mirror them with a comment naming the Python names, as today. The
+refusal names the binding ratio, both nodes, the larger radius and the
+larger node-adjacent segment, and the fixes: move apart, refine the node
+mesh or thin the wire (whichever binds), or one node fan. A served deck's
+bytes cannot move (the floor only serves or refuses); outcome changes are
+listed by a census of every multi-crossing-node deck the test suite and the
+nightly / golden corpora build, under the old and the new predicate.
