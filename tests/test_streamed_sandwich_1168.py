@@ -149,3 +149,14 @@ def test_streamed_hub16_bit_for_bit(x, budget, monkeypatch):
     got, counts = _z(_hub(x), monkeypatch, budget=budget)
     assert counts.streamed == 2 and counts.chunks > 2
     assert np.array_equal(got, ref)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

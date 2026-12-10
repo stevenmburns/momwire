@@ -664,3 +664,14 @@ def test_wa7ark_ground_rod_takes_the_below_grouped_product_to_the_bit(nec5):
     if nec5:
         assert r["cf.ends_fast"] > 400, r
     assert np.array_equal(_bits(got), _bits(ref))
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

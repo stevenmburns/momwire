@@ -94,8 +94,14 @@ def test_the_deck_takes_the_cxx_aca_and_its_z_is_the_python_fills(monkeypatch):
 def test_the_executables_crossing_serve_folds_the_same_z(monkeypatch):
     if not hasattr(acc, "bspline_buried_stages"):
         pytest.skip("needs the extension's buried stages hook")
+    # the shipped crossing serve: crossing_cheb, on by default, withdrawn
+    # for the hook's call as `_shipped_crossing_route` holds it off in Python
     stages = [
-        st for st in acc.bspline_buried_stages(DECK.read_bytes(), _blas(), True) if st
+        st
+        for st in acc.bspline_buried_stages(
+            DECK.read_bytes(), _blas(), True, ["-crossing_cheb"]
+        )
+        if st
     ]
     assert len(stages) == 1 and "stopped" not in stages[0], stages
     Zp, rp = _z(monkeypatch, False, loading=False)
@@ -103,3 +109,14 @@ def test_the_executables_crossing_serve_folds_the_same_z(monkeypatch):
     n = Zp.shape[0]
     Zx = np.asarray(stages[0]["Z"], dtype=np.complex128).reshape(n, n)
     assert _same(Zx, Zp)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

@@ -365,3 +365,14 @@ def test_the_census_takes_the_table_where_it_pays(monkeypatch, deck, taken):
     ni._CROSSING_TABLE_STATS["table_rows"] = 0
     _shell.render.__wrapped__(_deck_text(deck), basis="razor2p", dialect="nec5")
     assert (ni._CROSSING_TABLE_STATS["table_rows"] > 0) is taken
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

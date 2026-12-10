@@ -124,3 +124,14 @@ def test_a_cancel_inside_the_cxx_direct_tables_is_a_solve_aborted(monkeypatch):
     with pytest.raises(SolveAborted):
         _fill(monkeypatch, True, "radials")
     assert calls, "the fill never reached the C++ route"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield

@@ -83,7 +83,9 @@ def _served(path):
     """(solver kwargs, the C++ stages) of the deck's one buried crossing run."""
     raw = path.read_bytes()
     entries = acc.bspline_front_geometry(raw)
-    stages = acc.bspline_buried_stages(raw, _blas(), True)
+    # the shipped crossing serve (`_shipped_crossing_route`): crossing_cheb
+    # withdrawn for the hook's call
+    stages = acc.bspline_buried_stages(raw, _blas(), True, ["-crossing_cheb"])
     got = [(e, st) for e, st in zip(entries, stages, strict=False) if st]
     assert len(got) == 1, (path, len(got))
     entry, st = got[0]
@@ -134,3 +136,14 @@ def test_the_held_block_folds_to_pythons_z(path, serve, monkeypatch):
     assert 0 < live_r < n and 0 < live_c < n, (live_r, live_c, n)
     Zc = np.asarray(st["Z"], dtype=np.complex128).reshape(n, n)
     assert np.array_equal(Zp.view(np.uint64), Zc.view(np.uint64)), path
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _shipped_crossing_route():
+    """This module's subject is the crossing fill's own route: crossing_cheb,
+    on by default since 2026-12-09 (momwire#1173) on a fill over its size
+    scope, is held off, so every deck here still takes that route. Module
+    scope, so the module's own module-scoped fills see it too."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_CROSSING_CHEB", "0")
+        yield
