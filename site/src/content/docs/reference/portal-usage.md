@@ -540,8 +540,9 @@ sits on only some of them, it says so and names that wire.
 A radial field in the soil is the one deck that qualifies and is still
 solved the ordinary way. Where the crossing table (`crossing_cheb`, on by
 default) fills the entries between the wires above the ground and those in
-it, it fills the whole matrix, and the ordinary solve is then three to four
-times faster than filling one sector without it. So on such a deck the
+it, it fills the whole matrix, and the ordinary solve is then faster than
+filling one sector without it: 1.25 times at three buried radials, three
+to four and a half times at 16 to 64. So on such a deck the
 variable leaves the route off, the answer is the ordinary one to the bit,
 and the reason reads `the crossing table fills the whole matrix faster than
 one sector`, whether or not the deck would have qualified. A field too small for the table (two buried radials), an
