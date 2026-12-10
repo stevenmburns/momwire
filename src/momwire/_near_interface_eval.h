@@ -550,6 +550,10 @@ struct ChebSize {
 // test hook's bound in place of both. One that does not is counted
 // (`small`).
 bool crossing_cheb_in_scope(const ChebSize &size);
+// The same verdict, counted nowhere: for a caller that asks before any fill
+// (momwire#2316: the sector routes decline a deck whose square fill the
+// table serves).
+bool crossing_cheb_scope_holds(const ChebSize &size);
 // A test's hook: one bound, in place of both of the scope's, for every
 // later fill (0 restores the scope). Returns the previous setting.
 int64_t crossing_cheb_set_min_node_pairs(int64_t pairs);
