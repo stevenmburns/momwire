@@ -5,8 +5,8 @@ window, copies of it under the 0.96.0 names (`momwire-nec5-razor2p-avx2.exe`,
 ...). A copy reads the variant its name asks for; this compiles the header on
 its own and holds the rule. What the copies COMPUTE (an old -sse2 name on an
 avx2 runner answering the sse2 build's bytes, line 2's note) is gated on the
-Windows runner, in standalone.yml's windows-nopython job (fat_compare.py
---by-name).
+Windows runner, in standalone.yml's windows-nopython-fat job (fat_compare.py
+--by-name, on windows-nopython's staged tree).
 """
 
 from __future__ import annotations

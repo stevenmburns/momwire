@@ -132,7 +132,12 @@ def test_the_release_attach_is_tag_only_and_gated():
 
 
 def test_the_msvc_zip_does_not_wait_for_the_preview():
-    assert _jobs()["release-windows"]["needs"] == "windows-nopython"
+    # the MSVC build and its two gate jobs (momwire#2331), never the preview
+    assert _jobs()["release-windows"]["needs"] == [
+        "windows-nopython",
+        "windows-nopython-fat",
+        "windows-nopython-launcher",
+    ]
 
 
 def test_the_readme_states_the_requirement_and_that_it_is_a_preview():

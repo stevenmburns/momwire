@@ -1,5 +1,5 @@
 {
- "_source": "check runs of momwire 6d99dc315 (push to main) and 1c0adb5f3 (PR #1833 head), from GET /repos/stevenmburns/momwire/commits/<sha>/check-runs joined to /actions/runs on check_suite_id; captured 2026-11-06 for tests/test_support_matrix.py; plus one hand-added record, standalone.yml's linux-nec2c (momwire#2065), a job no CI run had made yet: its check name is its job id, as linux-nec42's is (sha 'none'); and five more (momwire#2228, sha none): standalone.yml's linux-reference, named by its job id, and linux-fat's four matrix legs, named by its name template",
+ "_source": "check runs of momwire 6d99dc315 (push to main) and 1c0adb5f3 (PR #1833 head), from GET /repos/stevenmburns/momwire/commits/<sha>/check-runs joined to /actions/runs on check_suite_id; captured 2026-11-06 for tests/test_support_matrix.py; plus one hand-added record, standalone.yml's linux-nec2c (momwire#2065), a job no CI run had made yet: its check name is its job id, as linux-nec42's is (sha 'none'); and five more (momwire#2228, sha none): standalone.yml's linux-reference, named by its job id, and linux-fat's four matrix legs, named by its name template; and four more (momwire#2331, sha none): windows-nopython's two gate jobs, windows-nopython-fat and windows-nopython-launcher, one matrix leg per basis, named as GitHub names a matrix job without a name template",
  "check_runs": [
   {
    "sha": "1c0adb5f3",
@@ -447,6 +447,34 @@
    "event": "pull_request",
    "workflow": "standalone.yml",
    "name": "linux-fat (momwire-nec42-linux)",
+   "conclusion": "success"
+  },
+  {
+   "sha": "none",
+   "event": "pull_request",
+   "workflow": "standalone.yml",
+   "name": "windows-nopython-fat (razor2p)",
+   "conclusion": "success"
+  },
+  {
+   "sha": "none",
+   "event": "pull_request",
+   "workflow": "standalone.yml",
+   "name": "windows-nopython-fat (bs2)",
+   "conclusion": "success"
+  },
+  {
+   "sha": "none",
+   "event": "pull_request",
+   "workflow": "standalone.yml",
+   "name": "windows-nopython-launcher (razor2p)",
+   "conclusion": "success"
+  },
+  {
+   "sha": "none",
+   "event": "pull_request",
+   "workflow": "standalone.yml",
+   "name": "windows-nopython-launcher (bs2)",
    "conclusion": "success"
   }
  ]

@@ -124,14 +124,65 @@ def test_the_workflow_gates_the_staged_tree_and_the_zip():
 
 def test_the_workflow_runs_no_corpus_under_sde():
     """The whole-corpus SDE Westmere pass is gone (over 2 h a program; Steve,
-    11-22); check_link.py's static instruction scan stands in its place."""
-    steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"][
-        "windows-nopython"
-    ]["steps"]
+    11-22); check_link.py's static instruction scan stands in its place.
+    The job's gates run in two jobs of their own (momwire#2331), so all
+    three are held."""
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    trio = ("windows-nopython", "windows-nopython-fat", "windows-nopython-launcher")
+    steps = [s for j in trio for s in jobs[j]["steps"]]
+    assert [s for s in steps if "--sde" in s.get("run", "")]  # the 3-deck pass
     assert not [
         s
         for s in steps
         if "--sde" in s.get("run", "") and "tests/fixtures " in s.get("run", "")
     ]
-    (link,) = [s for s in steps if s.get("name", "").startswith("the fat link")]
+    (link,) = [
+        s
+        for s in jobs["windows-nopython"]["steps"]
+        if s.get("name", "").startswith("the fat link")
+    ]
     assert "scripts/windows_fat/check_link.py" in link["run"]
+
+
+def test_the_gate_jobs_run_the_staged_tree_for_both_bases():
+    """momwire#2331: the corpus gates moved off windows-nopython's runner, one
+    runner per basis. Each gate job waits for the build, reads the tree it
+    hands over (the signed bytes, not a build of its own), and together the
+    matrix still names both bases, avx2 and sse2 inside each step."""
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    (handoff,) = [
+        s
+        for s in jobs["windows-nopython"]["steps"]
+        if s.get("name") == "hand the staged tree to the gate jobs"
+    ]
+    name = handoff["with"]["name"]
+    assert "dist/momwire-nec5-windows-x64" in handoff["with"]["path"]
+    assert "dist/one" in handoff["with"]["path"]
+    for gate in ("windows-nopython-fat", "windows-nopython-launcher"):
+        job = jobs[gate]
+        assert job["needs"] == "windows-nopython"
+        assert job["strategy"]["matrix"]["basis"] == ["razor2p", "bs2"]
+        assert job["strategy"]["fail-fast"] is False
+        fetched = [
+            s
+            for s in job["steps"]
+            if s.get("uses", "").startswith("actions/download-artifact")
+        ]
+        assert [s["with"] for s in fetched] == [{"name": name, "path": "dist"}]
+        assert not [s for s in job["steps"] if "cmake" in s.get("run", "")]
+        runs = "\n".join(s.get("run", "") for s in job["steps"])
+        assert "foreach ($v in 'avx2', 'sse2')" in runs
+    fat = "\n".join(s.get("run", "") for s in jobs["windows-nopython-fat"]["steps"])
+    # forced, by name, win7 and SDE
+    assert fat.count("scripts/windows_fat/fat_compare.py") == 4
+    assert "--by-name" in fat
+    assert "venv" not in fat  # no momwire environment on this runner
+    assert (
+        "tests/fixtures scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks"
+        in fat
+    )
+    launcher = "\n".join(
+        s.get("run", "") for s in jobs["windows-nopython-launcher"]["steps"]
+    )
+    assert "scripts/core_split/exe_compare.py" in launcher
+    assert "tests/test_standalone_nopython.py" in launcher

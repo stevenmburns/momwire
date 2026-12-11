@@ -35,6 +35,8 @@ STANDALONE_LANES = {
     "standalone.yml:linux-fat",
     "standalone.yml:windows",
     "standalone.yml:windows-nopython",
+    "standalone.yml:windows-nopython-fat",  # momwire#2331: its gates, split off
+    "standalone.yml:windows-nopython-launcher",
     "standalone.yml:macos-nopython",
 }
 ALWAYS = {"ci.yml:lint", "ci.yml:test", "ci.yml:test-pynec"}

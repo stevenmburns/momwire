@@ -71,7 +71,9 @@ id = "exe-nec5-bs2-razor2p-windows"
 description = "the nec5-bs2 and nec5-razor2p executables on Windows, avx2 and sse2"
 jobs = [
     "standalone.yml:windows",  # nec5-razor2p with its embedded-Python fallback
-    "standalone.yml:windows-nopython",  # nec5-razor2p and nec5-bs2, one fat program each (avx2 + sse2)
+    "standalone.yml:windows-nopython",  # nec5-razor2p and nec5-bs2, one fat program each (avx2 + sse2): build, link, imports, signatures
+    "standalone.yml:windows-nopython-fat",  # its fat == one-variant, old-name and SDE gates, one runner per basis (momwire#2331)
+    "standalone.yml:windows-nopython-launcher",  # its contract tests and launcher comparison, one runner per basis (momwire#2331)
 ]
 
 # The single-file MinGW-w64 (UCRT64) build, a preview beside the MSVC zip. Its
