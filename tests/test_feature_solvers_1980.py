@@ -427,12 +427,17 @@ def test_exact_kernel_series_is_named_on_razor_2p_only_when_on(no_features, valu
     with F.context_scope("python"):
         stamp = _printout.engine_stamp("razor2p")
         if value == "1":
-            # Reach 1: past it the stamp says so, and line 2's width limit may
-            # shorten the basis field to make room, so only the tail is exact.
+            # Reach 1: past it the stamp says so. Line 2's width limit gives the
+            # stamp's long uncertified wording up before the basis (momwire#2324),
+            # so the basis stays and the tail is one of the two wordings.
             tail = " +exact_kernel_series"
             if not F.certified("exact_kernel_series", "python"):
-                tail += " uncertified on this platform"
-            assert stamp.endswith(tail), stamp
+                assert stamp.endswith(
+                    (tail + " uncertified on this platform", tail + " uncertified")
+                ), stamp
+            else:
+                assert stamp.endswith(tail), stamp
+            assert " razor2p " in stamp, stamp
         else:
             assert stamp == _bare_stamp("razor2p")
         for basis in ("bs2", "sinusoidal"):
