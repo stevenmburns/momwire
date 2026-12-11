@@ -232,3 +232,30 @@ def test_the_drop_in_prints_the_dense_z(no_features):
     line2 = out.splitlines()[1]
     assert "+rotational_symmetry" in line2 or "+..." in line2, line2
     assert _z_lines(out) == _z_lines(out_ref)
+
+
+def _ring_deck(n):
+    """Invented: the buried family's vertical over `n` radials with no apex,
+    plus a free n-sided horizontal loop at 6 m, connected to nothing: its
+    corners are two-end junctions between neighbouring sectors' wires."""
+    text = _deck("buried", n, apex=False)
+    head, tail = text.split("GE -1", 1)
+    gw, t = [], 2 * n + 2
+    for i in range(n):
+        a0, a1 = 2 * math.pi * (i + 0.5) / n, 2 * math.pi * (i + 1.5) / n
+        gw.append(
+            f"GW {t},6,{math.cos(a0):.8f},{math.sin(a0):.8f},6.0,"
+            f"{math.cos(a1):.8f},{math.sin(a1):.8f},6.0,0.002"
+        )
+        t += 1
+    return head + "\n".join(gw) + "\nGE -1" + tail
+
+
+def test_a_ring_corner_is_no_apex(no_features):
+    """Under N > 2 sectors a ring's corner joins two sectors' wires but no
+    rotation carries it onto itself: no apex, and the route declines it as
+    the harmonic reading always has (the tent sits in two sectors)."""
+    no_features.setenv(ROT, "1")
+    solver, _z, _x, _out, runs = _solve(no_features, _ring_deck(16))
+    assert runs["apex"] == 0 and runs["mirror"] == 0 and runs["harmonic"] == 0
+    assert "in no sector or in two" in solver.rotational_symmetry_declined
