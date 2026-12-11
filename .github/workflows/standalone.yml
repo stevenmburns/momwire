@@ -69,7 +69,11 @@
 # signed (eznec-dropin.yml's signing mode: the real certificate on a tag or
 # an azure_sign dispatch, a self-signed rehearsal otherwise), with a win7
 # folder of the same fat pair carrying Microsoft's app-local UCRT, every
-# binary through the freeze's Windows 7 import gate. Zipped as
+# binary through the freeze's Windows 7 import gate. The corpus gates run
+# beside it, one runner per basis, on the tree it stages
+# (`windows-nopython-fat`: fat == one-variant, the old names, SDE;
+# `windows-nopython-launcher`: the contract tests and the launcher
+# comparison; momwire#2331). Zipped as
 # momwire-nec5-windows-x64.zip and attached
 # to the release on a pushed tag (`release-windows`), as a PREVIEW;
 # momwire-windows.zip is untouched.
@@ -1103,11 +1107,26 @@ jobs:
   # The no-Python executables on Windows (momwire#1558): MSVC 14.44, razor2p
   # and bs2, avx2 and sse2, against numpy's OpenBLAS DLL, signed, with a
   # Windows 7 folder: the preview release asset (see the header).
+  # The build, the signatures, the staged tree and its quick gates, and the
+  # zip. The corpus gates run on runners of their own, one per basis, from
+  # the staged tree this job hands over (windows-nopython-fat,
+  # windows-nopython-launcher; momwire#2331): on one 4-vCPU runner they took
+  # 60-100 of the job's 90-150 min.
   windows-nopython:
     if: ${{ inputs.linux_arm64 != 'only' }}
     runs-on: windows-latest
-    timeout-minutes: 240
+    timeout-minutes: 120
     steps:
+      # The runner itself (momwire#2331): the job's wall time is bimodal
+      # (about 90 and about 150 min) with every step, pip and the compile
+      # included, 1.6-1.8x slower in the slow cluster -- the VM, not the code.
+      # The CPU model says which hardware a run drew.
+      - name: the runner (CPU model, cores, memory)
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed | Format-List
+          "ProcessorCount=$([Environment]::ProcessorCount)"
+          "memory: $([math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)) GB"
       - uses: actions/checkout@v7
         with:
           submodules: recursive
@@ -1124,15 +1143,6 @@ jobs:
           python -m pip download -q --no-deps --only-binary=:all: "scipy-openblas32==$v" -d obwhl
           python -m zipfile -e (Get-ChildItem obwhl\*.whl).FullName ob
           Get-Item ob\scipy_openblas32\lib\libscipy_openblas.dll | Select-Object FullName, Length
-      # The Python reference the gates compare with: the user's own momwire,
-      # built by whatever toolset setuptools finds, as a pip install is.
-      - name: momwire environment
-        shell: pwsh
-        run: |
-          python -m venv venv
-          venv\Scripts\python -m pip install -q -U pip setuptools wheel pybind11
-          venv\Scripts\python -m pip install -q -e ".[test]"
-          venv\Scripts\python -m pip install -q pefile
       # EVERY executable is built with the MSVC 14.44 toolset, as
       # eznec-dropin.yml's Win7 leg is: from 14.5x on, MSVCP140.dll imports
       # CopyFile2, CreateFile2 and GetSystemTimePreciseAsFileTime, none of
@@ -1150,7 +1160,7 @@ jobs:
       - name: configure + build (MSVC 14.44, the fat pair and the four one-variant references)
         shell: pwsh
         run: |
-          python -m pip install -q ninja
+          python -m pip install -q ninja pefile
           $banner = (cmd /c "cl 2>&1" | Select-Object -First 1)
           $banner
           if ($banner -notmatch 'Version 19\.44\.') { throw "cl is not the 14.44 toolset: $banner" }
@@ -1186,7 +1196,7 @@ jobs:
             Copy-Item ob\scipy_openblas32\lib\libscipy_openblas.dll "build-$b-fat"
             foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$f" "build-$b-fat" }
             Copy-Item "$env:SystemRoot\System32\libomp140.x86_64.dll" "build-$b-fat"
-            venv\Scripts\python scripts/windows_fat/check_link.py "build-$b-fat\$($target[$b]).exe" "build-$b-fat\$($target[$b]).map" "build-$b-fat"
+            python scripts/windows_fat/check_link.py "build-$b-fat\$($target[$b]).exe" "build-$b-fat\$($target[$b]).map" "build-$b-fat"
             if ($LASTEXITCODE) { $fail = 1 }
           }
           exit $fail
@@ -1413,154 +1423,21 @@ jobs:
             "  stream: $n structures"
             if ($n -lt 1) { exit 1 }
           }
-      # Gate: byte for byte against the one-variant builds, both paths forced,
-      # every fixture deck and NX chain, the serial and the threaded copies
-      # (scripts/windows_fat/fat_compare.py).
-      - name: fat == one-variant, every fixture deck (razor2p and bs2, avx2 and sse2)
-        shell: pwsh
-        run: |
-          $D = "dist\momwire-nec5-windows-x64"
-          $fail = 0
-          foreach ($b in 'razor2p', 'bs2') {
-            foreach ($v in 'avx2', 'sse2') {
-              "=== momwire-nec5-$b $v"
-              venv\Scripts\python scripts/windows_fat/fat_compare.py "$D\momwire-nec5-$b.exe" $v "dist\one\momwire-nec5-$b-$v.exe" `
-                tests/fixtures scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks
-              if ($LASTEXITCODE) { $fail = 1 }
-            }
-          }
-          exit $fail
-      # Gate (momwire#2090): each deprecated name, picked by its NAME on this
-      # avx2 runner (no MOMWIRE_FORCE_VARIANT), answers every fixture deck
-      # with the one-variant build of the variant it names, byte for byte
-      # apart from line 2's rename note, which every printout must carry
-      # (fat_compare.py --by-name). So an old -sse2 path computes the sse2
-      # build's bytes here, not the CPU's avx2 pick. Then the variable wins
-      # over the name.
-      - name: the deprecated names, picked by name (every fixture deck)
-        shell: pwsh
-        run: |
-          $D = "dist\momwire-nec5-windows-x64"
-          $fail = 0
-          foreach ($b in 'razor2p', 'bs2') {
-            foreach ($v in 'avx2', 'sse2') {
-              "=== momwire-nec5-$b-$v.exe"
-              venv\Scripts\python scripts/windows_fat/fat_compare.py "$D\momwire-nec5-$b-$v.exe" $v "dist\one\momwire-nec5-$b-$v.exe" `
-                tests/fixtures scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks --by-name --copies policy
-              if ($LASTEXITCODE) { $fail = 1 }
-            }
-            # win7\ carries the fat program alone; it picks by CPU (this runner: avx2)
-            "=== win7\momwire-nec5-$b.exe"
-            venv\Scripts\python scripts/windows_fat/fat_compare.py "$D\win7\momwire-nec5-$b.exe" avx2 "dist\one\momwire-nec5-$b-avx2.exe" `
-              tests/fixtures/razor_printout_3a/node_gap_two_sources.nec tests/fixtures/bspline_printout_buried/ab_hub16.nec `
-              tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec --auto
-            if ($LASTEXITCODE) { $fail = 1 }
-            # MOMWIRE_FORCE_VARIANT wins over the name; MW_EXE_TIMES names both
-            foreach ($c in @(@('sse2', '', 'sse2'), @('sse2', 'avx2', 'avx2'), @('avx2', 'sse2', 'sse2'))) {
-              if ($c[1]) { $env:MOMWIRE_FORCE_VARIANT = $c[1] } else { Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore }
-              $env:MW_EXE_TIMES = '1'
-              $t = (& "$D\momwire-nec5-$b-$($c[0]).exe" -version 2>&1) -join ' | '
-              Remove-Item Env:MW_EXE_TIMES
-              "momwire-nec5-$b-$($c[0]).exe, MOMWIRE_FORCE_VARIANT='$($c[1])': $t"
-              if ($t -notmatch "simd $($c[2])" -or $t -notmatch "the name asks $($c[0])") { "::error::momwire-nec5-$b-$($c[0]).exe ran no $($c[2])"; $fail = 1 }
-            }
-            Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore
-          }
-          exit $fail
-      - name: contract tests (razor2p and bs2, the fat programs)
-        shell: pwsh
-        run: |
-          $D = (Resolve-Path dist\momwire-nec5-windows-x64).Path
-          $env:PATH = "$PWD\venv\Scripts;$env:PATH"
-          $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
-          $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-razor2p.exe"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
-          if ($LASTEXITCODE) { exit 1 }
-          $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-bs2.exe"
-          $env:MOMWIRE_STANDALONE_BASIS = "bs2"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
-          if ($LASTEXITCODE) { exit 1 }
-      # Every fixture deck and the NX chains, as the launcher answers them,
-      # within PRINTOUT_RTOL_WIN32; a deck a build does not serve refused by
-      # name. The fat programs: avx2 by CPU, and sse2 forced, against the
-      # launcher on the extension's sse2 variant.
-      - name: every fixture deck and the NX chains (razor2p and bs2, avx2 and sse2)
-        shell: pwsh
-        run: |
-          $D = (Resolve-Path dist\momwire-nec5-windows-x64).Path
-          $env:PATH = "$PWD\venv\Scripts;$env:PATH"
-          $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
-          $fail = 0
-          foreach ($b in 'razor2p', 'bs2') {
-            foreach ($v in 'avx2', 'sse2') {
-              if ($v -eq 'sse2') { $env:MOMWIRE_FORCE_VARIANT = 'sse2' } else { Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore }
-              $extra = @()
-              $L = "$PWD\venv\Scripts\momwire-nec5-razor2p.exe"
-              if ($b -eq 'bs2') { $extra = @('--basis', 'bs2', 'scripts/core_split/bs2_stream_decks'); $L = "$PWD\venv\Scripts\momwire-nec5-bs2.exe" }
-              "=== $b $v"
-              venv\Scripts\python scripts/core_split/exe_compare.py "exe-win-$b-$v.jsonl" --standalone --rtol win32 `
-                --exe "$D\momwire-nec5-$b.exe" --launcher $L --workers 4 @extra tests/fixtures scripts/core_split/nx_decks
-              if ($LASTEXITCODE) { $fail = 1 }
-            }
-          }
-          exit $fail
-      - name: upload the comparison
-        if: always()
+      # The staged tree and the one-variant references, for the corpus gates
+      # (momwire#2331): windows-nopython-fat and windows-nopython-launcher
+      # run them on runners of their own, one per basis, on these very
+      # (signed) bytes. Overwritten when this job is re-run; a re-run of a
+      # gate job alone reads this run's copy.
+      - name: hand the staged tree to the gate jobs
         uses: actions/upload-artifact@v7
         with:
-          name: standalone-windows-${{ github.run_id }}-${{ github.run_attempt }}
-          path: exe-win-*.jsonl
-          if-no-files-found: ignore
-      # Gate: Intel SDE emulates each CPU's CPUID and faults on any
-      # instruction it lacks -- static initialisers included. The fat program
-      # picks by CPU here (no MOMWIRE_FORCE_VARIANT); the one-variant build of
-      # the variant that CPU should get answers under the same emulated CPU
-      # (the DLLs pick their kernels by CPUID too). -chip_check_exe_only: the
-      # check covers the executable's own instructions -- where both copies
-      # live -- and not the DLLs', which are the one-variant builds' own and
-      # fault under -wsm on their own (windows-fat.yml run 44010094276: the
-      # VC++ runtime's memcpy).
-      - uses: petarpetrovt/setup-sde@v6.0
-        with:
-          environmentVariableName: SDE_PATH
-          sdeVersion: 10.13.1
-      - name: SDE (wsm, snb -> sse2; hsw -> avx2), the picked path and three decks
-        shell: pwsh
-        run: |
-          $sde = Join-Path $env:SDE_PATH 'sde.exe'
-          $D = (Resolve-Path dist\momwire-nec5-windows-x64).Path
-          $fail = 0
-          Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore
-          foreach ($b in 'razor2p', 'bs2') {
-            $fat = "$D\momwire-nec5-$b.exe"
-            foreach ($cpu in 'wsm', 'snb', 'hsw') {
-              $want = if ($cpu -eq 'hsw') { 'avx2' } else { 'sse2' }
-              $env:MW_EXE_TIMES = '1'
-              $v = (& $sde "-$cpu" -chip_check_exe_only -- $fat -version 2>&1) -join ' | '
-              $rc = $LASTEXITCODE
-              Remove-Item Env:MW_EXE_TIMES
-              "momwire-nec5-$b under -$cpu : rc=$rc $v"
-              if ($rc -or $v -notmatch "-standalone-$want " -or $v -notmatch "simd $want") { "::error::momwire-nec5-$b -$cpu picked wrong or failed"; $fail = 1; continue }
-              if ($want -eq 'sse2' -and $v -match 'avx2 initializers') { "::error::momwire-nec5-$b -$cpu ran avx2 initializers"; $fail = 1 }
-              if ($want -eq 'avx2' -and $v -notmatch 'avx2 initializers') { "::error::momwire-nec5-$b -$cpu ran no avx2 initializers"; $fail = 1 }
-              venv\Scripts\python scripts/windows_fat/fat_compare.py $fat $want "dist\one\momwire-nec5-$b-$want.exe" `
-                tests/fixtures/razor_printout_3a/node_gap_two_sources.nec tests/fixtures/bspline_printout_buried/ab_hub16.nec `
-                tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec --auto --sde $sde --cpu $cpu --sde-extra=-chip_check_exe_only
-              if ($LASTEXITCODE) { $fail = 1 }
-            }
-            # an old -avx2 name on a CPU without AVX: no fault, the avx2
-            # build's refusal in the printout, with the rename note
-            $out = "$env:RUNNER_TEMP\wsm-$b-avx2.out"
-            $o = (& $sde -wsm -chip_check_exe_only -- "$D\momwire-nec5-$b-avx2.exe" "$PWD\tests\fixtures\razor_printout_3a\node_gap_two_sources.nec" $out 2>&1) -join ' | '
-            $rc = $LASTEXITCODE
-            $text = if (Test-Path $out) { Get-Content -Raw $out } else { '' }
-            "momwire-nec5-$b-avx2.exe under -wsm: rc=$rc $o"
-            ($text -split "`n")[1]
-            if ($rc -or $o -match 'SDE-ERROR' -or $text -notmatch 'lacks AVX2 and FMA' -or $text -notmatch "\(renamed from momwire-nec5-$b-avx2\)") {
-              "::error::momwire-nec5-$b-avx2.exe under -wsm did not refuse cleanly"; $fail = 1
-            }
-          }
-          exit $fail
+          name: windows-nopython-dist
+          path: |
+            dist/momwire-nec5-windows-x64
+            dist/one
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
       # The name rides on the ZIP FILE, as eznec-dropin.yml's does: canonical
       # only on a pushed tag; a dispatch with the real certificate is a
       # SIGNTEST, and every other run a SELFSIGNED-rehearsal, so an unzipped
@@ -1584,12 +1461,246 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
 
+  # windows-nopython's byte-for-byte gates (momwire#2331), split off its
+  # runner: they need only the staged tree and the one-variant references
+  # (windows-nopython-dist) and a Python to drive fat_compare.py, which
+  # imports nothing but the standard library -- no momwire environment.
+  # One runner per basis, beside windows-nopython-launcher. These passes
+  # already ran four decks at a time on the 4-vCPU runner (fat_compare.py's
+  # --workers 4), so more runners, not more workers, is what cuts the time.
+  windows-nopython-fat:
+    needs: windows-nopython
+    if: ${{ inputs.linux_arm64 != 'only' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        basis: [razor2p, bs2]
+    env:
+      GATE_BASIS: ${{ matrix.basis }}
+    steps:
+      # The runner itself (momwire#2331): the job's wall time is bimodal
+      # (about 90 and about 150 min) with every step, pip and the compile
+      # included, 1.6-1.8x slower in the slow cluster -- the VM, not the code.
+      # The CPU model says which hardware a run drew.
+      - name: the runner (CPU model, cores, memory)
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed | Format-List
+          "ProcessorCount=$([Environment]::ProcessorCount)"
+          "memory: $([math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)) GB"
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-nopython-dist
+          path: dist
+      # Gate: byte for byte against the one-variant builds, both paths forced,
+      # every fixture deck and NX chain, the serial and the threaded copies
+      # (scripts/windows_fat/fat_compare.py).
+      - name: fat == one-variant, every fixture deck (${{ matrix.basis }}, avx2 and sse2)
+        shell: pwsh
+        run: |
+          $D = "dist\momwire-nec5-windows-x64"
+          $fail = 0
+          foreach ($b in @($env:GATE_BASIS)) {
+            foreach ($v in 'avx2', 'sse2') {
+              "=== momwire-nec5-$b $v"
+              python scripts/windows_fat/fat_compare.py "$D\momwire-nec5-$b.exe" $v "dist\one\momwire-nec5-$b-$v.exe" `
+                tests/fixtures scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks
+              if ($LASTEXITCODE) { $fail = 1 }
+            }
+          }
+          exit $fail
+      # Gate (momwire#2090): each deprecated name, picked by its NAME on this
+      # avx2 runner (no MOMWIRE_FORCE_VARIANT), answers every fixture deck
+      # with the one-variant build of the variant it names, byte for byte
+      # apart from line 2's rename note, which every printout must carry
+      # (fat_compare.py --by-name). So an old -sse2 path computes the sse2
+      # build's bytes here, not the CPU's avx2 pick. Then the variable wins
+      # over the name.
+      - name: the deprecated names, picked by name (${{ matrix.basis }}, every fixture deck)
+        shell: pwsh
+        run: |
+          $D = "dist\momwire-nec5-windows-x64"
+          $fail = 0
+          foreach ($b in @($env:GATE_BASIS)) {
+            foreach ($v in 'avx2', 'sse2') {
+              "=== momwire-nec5-$b-$v.exe"
+              python scripts/windows_fat/fat_compare.py "$D\momwire-nec5-$b-$v.exe" $v "dist\one\momwire-nec5-$b-$v.exe" `
+                tests/fixtures scripts/core_split/nx_decks scripts/core_split/bs2_stream_decks --by-name --copies policy
+              if ($LASTEXITCODE) { $fail = 1 }
+            }
+            # win7\ carries the fat program alone; it picks by CPU (this runner: avx2)
+            "=== win7\momwire-nec5-$b.exe"
+            python scripts/windows_fat/fat_compare.py "$D\win7\momwire-nec5-$b.exe" avx2 "dist\one\momwire-nec5-$b-avx2.exe" `
+              tests/fixtures/razor_printout_3a/node_gap_two_sources.nec tests/fixtures/bspline_printout_buried/ab_hub16.nec `
+              tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec --auto
+            if ($LASTEXITCODE) { $fail = 1 }
+            # MOMWIRE_FORCE_VARIANT wins over the name; MW_EXE_TIMES names both
+            foreach ($c in @(@('sse2', '', 'sse2'), @('sse2', 'avx2', 'avx2'), @('avx2', 'sse2', 'sse2'))) {
+              if ($c[1]) { $env:MOMWIRE_FORCE_VARIANT = $c[1] } else { Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore }
+              $env:MW_EXE_TIMES = '1'
+              $t = (& "$D\momwire-nec5-$b-$($c[0]).exe" -version 2>&1) -join ' | '
+              Remove-Item Env:MW_EXE_TIMES
+              "momwire-nec5-$b-$($c[0]).exe, MOMWIRE_FORCE_VARIANT='$($c[1])': $t"
+              if ($t -notmatch "simd $($c[2])" -or $t -notmatch "the name asks $($c[0])") { "::error::momwire-nec5-$b-$($c[0]).exe ran no $($c[2])"; $fail = 1 }
+            }
+            Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore
+          }
+          exit $fail
+      # Gate: Intel SDE emulates each CPU's CPUID and faults on any
+      # instruction it lacks -- static initialisers included. The fat program
+      # picks by CPU here (no MOMWIRE_FORCE_VARIANT); the one-variant build of
+      # the variant that CPU should get answers under the same emulated CPU
+      # (the DLLs pick their kernels by CPUID too). -chip_check_exe_only: the
+      # check covers the executable's own instructions -- where both copies
+      # live -- and not the DLLs', which are the one-variant builds' own and
+      # fault under -wsm on their own (windows-fat.yml run 44010094276: the
+      # VC++ runtime's memcpy).
+      - uses: petarpetrovt/setup-sde@v6.0
+        with:
+          environmentVariableName: SDE_PATH
+          sdeVersion: 10.13.1
+      - name: SDE (wsm, snb -> sse2; hsw -> avx2), the picked path and three decks (${{ matrix.basis }})
+        shell: pwsh
+        run: |
+          $sde = Join-Path $env:SDE_PATH 'sde.exe'
+          $D = (Resolve-Path dist\momwire-nec5-windows-x64).Path
+          $fail = 0
+          Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore
+          foreach ($b in @($env:GATE_BASIS)) {
+            $fat = "$D\momwire-nec5-$b.exe"
+            foreach ($cpu in 'wsm', 'snb', 'hsw') {
+              $want = if ($cpu -eq 'hsw') { 'avx2' } else { 'sse2' }
+              $env:MW_EXE_TIMES = '1'
+              $v = (& $sde "-$cpu" -chip_check_exe_only -- $fat -version 2>&1) -join ' | '
+              $rc = $LASTEXITCODE
+              Remove-Item Env:MW_EXE_TIMES
+              "momwire-nec5-$b under -$cpu : rc=$rc $v"
+              if ($rc -or $v -notmatch "-standalone-$want " -or $v -notmatch "simd $want") { "::error::momwire-nec5-$b -$cpu picked wrong or failed"; $fail = 1; continue }
+              if ($want -eq 'sse2' -and $v -match 'avx2 initializers') { "::error::momwire-nec5-$b -$cpu ran avx2 initializers"; $fail = 1 }
+              if ($want -eq 'avx2' -and $v -notmatch 'avx2 initializers') { "::error::momwire-nec5-$b -$cpu ran no avx2 initializers"; $fail = 1 }
+              python scripts/windows_fat/fat_compare.py $fat $want "dist\one\momwire-nec5-$b-$want.exe" `
+                tests/fixtures/razor_printout_3a/node_gap_two_sources.nec tests/fixtures/bspline_printout_buried/ab_hub16.nec `
+                tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec --auto --sde $sde --cpu $cpu --sde-extra=-chip_check_exe_only
+              if ($LASTEXITCODE) { $fail = 1 }
+            }
+            # an old -avx2 name on a CPU without AVX: no fault, the avx2
+            # build's refusal in the printout, with the rename note
+            $out = "$env:RUNNER_TEMP\wsm-$b-avx2.out"
+            $o = (& $sde -wsm -chip_check_exe_only -- "$D\momwire-nec5-$b-avx2.exe" "$PWD\tests\fixtures\razor_printout_3a\node_gap_two_sources.nec" $out 2>&1) -join ' | '
+            $rc = $LASTEXITCODE
+            $text = if (Test-Path $out) { Get-Content -Raw $out } else { '' }
+            "momwire-nec5-$b-avx2.exe under -wsm: rc=$rc $o"
+            ($text -split "`n")[1]
+            if ($rc -or $o -match 'SDE-ERROR' -or $text -notmatch 'lacks AVX2 and FMA' -or $text -notmatch "\(renamed from momwire-nec5-$b-avx2\)") {
+              "::error::momwire-nec5-$b-avx2.exe under -wsm did not refuse cleanly"; $fail = 1
+            }
+          }
+          exit $fail
+
+  # windows-nopython's launcher gates (momwire#2331), split off its runner:
+  # the contract tests and every fixture deck against the launcher, which
+  # need the momwire environment (the Python reference, built here as it was
+  # there) and the staged tree (windows-nopython-dist). One runner per
+  # basis, beside windows-nopython-fat.
+  windows-nopython-launcher:
+    needs: windows-nopython
+    if: ${{ inputs.linux_arm64 != 'only' }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        basis: [razor2p, bs2]
+    env:
+      GATE_BASIS: ${{ matrix.basis }}
+    steps:
+      # The runner itself (momwire#2331): the job's wall time is bimodal
+      # (about 90 and about 150 min) with every step, pip and the compile
+      # included, 1.6-1.8x slower in the slow cluster -- the VM, not the code.
+      # The CPU model says which hardware a run drew.
+      - name: the runner (CPU model, cores, memory)
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed | Format-List
+          "ProcessorCount=$([Environment]::ProcessorCount)"
+          "memory: $([math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)) GB"
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-nopython-dist
+          path: dist
+      # The Python reference the gates compare with: the user's own momwire,
+      # built by whatever toolset setuptools finds, as a pip install is.
+      - name: momwire environment
+        shell: pwsh
+        run: |
+          python -m venv venv
+          venv\Scripts\python -m pip install -q -U pip setuptools wheel pybind11
+          venv\Scripts\python -m pip install -q -e ".[test]"
+          venv\Scripts\python -m pip install -q pefile
+      - name: contract tests (${{ matrix.basis }}, the fat program)
+        shell: pwsh
+        run: |
+          $D = (Resolve-Path dist\momwire-nec5-windows-x64).Path
+          $env:PATH = "$PWD\venv\Scripts;$env:PATH"
+          $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
+          $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-$env:GATE_BASIS.exe"
+          $cheb = 'tests/test_crossing_cheb_1173.py'
+          if ($env:GATE_BASIS -eq 'bs2') { $env:MOMWIRE_STANDALONE_BASIS = "bs2"; $cheb = 'tests/test_crossing_cheb_bs2_1173.py' }
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py $cheb -rs
+          if ($LASTEXITCODE) { exit 1 }
+      # Every fixture deck and the NX chains, as the launcher answers them,
+      # within PRINTOUT_RTOL_WIN32; a deck a build does not serve refused by
+      # name. The fat programs: avx2 by CPU, and sse2 forced, against the
+      # launcher on the extension's sse2 variant.
+      - name: every fixture deck and the NX chains (${{ matrix.basis }}, avx2 and sse2)
+        shell: pwsh
+        run: |
+          $D = (Resolve-Path dist\momwire-nec5-windows-x64).Path
+          $env:PATH = "$PWD\venv\Scripts;$env:PATH"
+          $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
+          $fail = 0
+          foreach ($b in @($env:GATE_BASIS)) {
+            foreach ($v in 'avx2', 'sse2') {
+              if ($v -eq 'sse2') { $env:MOMWIRE_FORCE_VARIANT = 'sse2' } else { Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore }
+              $extra = @()
+              $L = "$PWD\venv\Scripts\momwire-nec5-razor2p.exe"
+              if ($b -eq 'bs2') { $extra = @('--basis', 'bs2', 'scripts/core_split/bs2_stream_decks'); $L = "$PWD\venv\Scripts\momwire-nec5-bs2.exe" }
+              "=== $b $v"
+              venv\Scripts\python scripts/core_split/exe_compare.py "exe-win-$b-$v.jsonl" --standalone --rtol win32 `
+                --exe "$D\momwire-nec5-$b.exe" --launcher $L --workers 4 @extra tests/fixtures scripts/core_split/nx_decks
+              if ($LASTEXITCODE) { $fail = 1 }
+            }
+          }
+          exit $fail
+      - name: upload the comparison
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: standalone-windows-${{ matrix.basis }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: exe-win-*.jsonl
+          if-no-files-found: ignore
+
   # The Windows zip, on a pushed tag only (release-linux's guard), and only
   # from a green windows-nopython: the build, the Win7 import gate, the
-  # signatures and every gate above are that job.
+  # signatures and every gate above are that job and its two gate jobs
+  # (momwire#2331), so the release waits for all three.
   release-windows:
     name: attach the Windows executables to the release (preview)
-    needs: windows-nopython
+    needs: [windows-nopython, windows-nopython-fat, windows-nopython-launcher]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:
