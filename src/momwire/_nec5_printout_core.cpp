@@ -3715,6 +3715,43 @@ std::string printout_bytes(const std::string &utf8_text) {
     return out;
 }
 
+namespace {
+
+// `_printout._shrink_fixed` (momwire#2324): the long uncertified suffix goes
+// to " uncertified", then `+name` tokens after the first become one "+...".
+std::string shrink_fixed(std::string fixed, std::size_t budget) {
+    if (fixed.size() <= budget) return fixed;
+    const std::string long_form = " uncertified on this platform";
+    const std::size_t at = fixed.find(long_form);
+    if (at != std::string::npos) fixed.replace(at, long_form.size(), " uncertified");
+    if (fixed.size() <= budget) return fixed;
+    // the first run of `+word` tokens (`\+\w+(\+\w+)*`)
+    auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    std::size_t b = 0;
+    for (; b < fixed.size(); b++) {
+        if (fixed[b] == '+' && b + 1 < fixed.size() && word(fixed[b + 1])) break;
+    }
+    if (b == fixed.size()) return fixed;
+    std::size_t e = b;
+    std::vector<std::string> names;
+    while (e < fixed.size() && fixed[e] == '+' && e + 1 < fixed.size() && word(fixed[e + 1])) {
+        std::size_t n = e + 1;
+        while (n < fixed.size() && word(fixed[n])) n++;
+        names.push_back(fixed.substr(e + 1, n - e - 1));
+        e = n;
+    }
+    const std::string head = fixed.substr(0, b), tail = fixed.substr(e);
+    for (std::size_t keep = names.size() - 1; keep >= 1; keep--) {
+        std::string words;
+        for (std::size_t i = 0; i < keep; i++) words += "+" + names[i];
+        words += "+...";
+        if (head.size() + words.size() + tail.size() <= budget) return head + words + tail;
+    }
+    return head + "+" + names[0] + (names.size() > 1 ? "+..." : "") + tail;
+}
+
+}  // namespace
+
 std::string engine_stamp(const std::string &basis, const EngineStamp &stamp) {
     std::string version = stamp_field(stamp.version);
     if (version.empty()) version = "unknown";
@@ -3751,15 +3788,24 @@ std::string engine_stamp(const std::string &basis, const EngineStamp &stamp) {
     const std::string full_name = stamp_field(basis);
     const long long fixed_cols = 9 + static_cast<long long>(version.size()) +
                                  static_cast<long long>(variant.size()) + 2;
-    const std::string steps[5][2] = {{stamp.pragma_note, stamp.rename_note},
+    const std::string steps[6][2] = {{stamp.pragma_note, stamp.rename_note},
                                      {short_pragma, stamp.rename_note},
                                      {"", stamp.rename_note},
                                      {"", short_rename},
+                                     {"", ""},
                                      {"", ""}};
     std::string tail;
     long long room = 0;
-    for (const auto &step : steps) {
+    for (int k = 0; k < 6; k++) {
+        const auto &step = steps[k];
         std::string chosen = stamp.marker;
+        if (k == 5) {  // the feature stamp's own give, once every note is gone
+            const long long budget = std::max(
+                79LL - fixed_cols - 1 - static_cast<long long>(full_name.size()), 1LL);
+            // a basis too long for any room keeps the stamp whole
+            const std::string shrunk = shrink_fixed(stamp.marker, static_cast<std::size_t>(budget));
+            if (static_cast<long long>(shrunk.size()) <= budget) chosen = shrunk;
+        }
         for (const std::string &part : step)
             if (!part.empty()) chosen += (chosen.empty() ? "" : " ") + part;
         tail = chosen.empty() ? std::string() : " " + chosen;

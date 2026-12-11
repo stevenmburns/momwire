@@ -55,6 +55,7 @@ from __future__ import annotations
 import functools
 import math
 import os
+import re
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -155,6 +156,18 @@ _STAMP_MARKER_COLUMNS = 30
 _STAMP_UNKNOWN_VERSION = "unknown"
 _STAMP_NO_VARIANT = "none"
 _STAMP_UNNAMED_BASIS = "-"
+
+# The feature stamp's own give (momwire#2324).  `_features.stamp` ends in
+# " uncertified on this platform" outside a feature's reach.  When the whole
+# line does not fit, that suffix shortens to " uncertified" (the word the
+# readers look for stays), and then the trailing `+name` tokens past the first
+# give way to one "+..." marker; each `+name` that remains is whole.  The
+# FIRST name is never cut, so a stamp that is one long token still wins over
+# the basis the way it always did (the order of sacrifice's last step).
+_STAMP_UNCERTIFIED_LONG = " uncertified on this platform"
+_STAMP_UNCERTIFIED_SHORT = " uncertified"
+_STAMP_MORE = "+..."
+_FEATURE_WORD = re.compile(r"\+\w+(?:\+\w+)*")
 
 
 @functools.cache
@@ -301,6 +314,26 @@ def _short_rename(rename: str, basis: str) -> str:
     return f"{_RENAMED_FROM}{tail})" if tail else "(renamed)"
 
 
+def _shrink_fixed(fixed: str, budget: int) -> str:
+    """``fixed`` made to fit ``budget`` columns, keeping every ``+name`` it
+    shows whole: the long uncertified suffix goes to its short form, then
+    names from the END are replaced by one ``+...`` (the first stays).  A
+    ``fixed`` that already fits is returned unchanged."""
+    if len(fixed) <= budget:
+        return fixed
+    fixed = fixed.replace(_STAMP_UNCERTIFIED_LONG, _STAMP_UNCERTIFIED_SHORT)
+    found = _FEATURE_WORD.search(fixed)
+    if len(fixed) <= budget or found is None:
+        return fixed
+    head, tail = fixed[: found.start()], fixed[found.end() :]
+    names = found.group().split("+")[1:]
+    for keep in range(len(names) - 1, 0, -1):
+        words = "".join(f"+{n}" for n in names[:keep]) + _STAMP_MORE
+        if len(head + words + tail) <= budget:
+            return head + words + tail
+    return head + f"+{names[0]}" + (_STAMP_MORE if len(names) > 1 else "") + tail
+
+
 def compose_stamp(
     basis: str,
     version: str,
@@ -312,7 +345,8 @@ def compose_stamp(
     """Line 2 from its parts, cut to :data:`_STAMP_COLUMNS` in a fixed order.
 
     ``fixed`` is the overlay marker and the feature stamp, already joined; it
-    is never cut, because it says which numbers to distrust.  When the whole
+    is cut only by step 5 below, and then only to shorter wording or whole
+    ``+name`` tokens, because it says which numbers to distrust.  When the whole
     line does not fit, the pieces that are only informational go first, so
     the BASIS NAME survives (momwire#2158: it is the field a bug report most
     needs, since it says which engine answered):
@@ -325,7 +359,11 @@ def compose_stamp(
        (momwire#2201: a deprecated executable name is long enough that the
        whole note cannot sit after a feature stamp);
     4. the rename note, which goes away by itself when the file is renamed;
-    5. only then the basis name, to whatever room is left.
+    5. the feature stamp's own give (:func:`_shrink_fixed`, momwire#2324):
+       ``uncertified on this platform`` -> ``uncertified``, then the
+       ``+name`` tokens after the first -> ``+...``;
+    6. only then the basis name, to whatever room is left (and when even
+       step 5 would not let the whole basis fit, the stamp stays whole).
 
     Each step is taken only while the whole basis still does not fit, so a
     line that fits is byte-identical to the uncut one, and a basis too long
@@ -339,14 +377,20 @@ def compose_stamp(
     name = _stamp_field(basis)
     fixed_cols = len(_STAMP_PREFIX) + len(version) + len(variant) + 2
     chosen = ""
-    for pragma, note in (
-        (pragmas, rename),
-        (short, rename),
-        ("", rename),
-        ("", short_rename),
-        ("", ""),
+    for pragma, note, shrink in (
+        (pragmas, rename, False),
+        (short, rename, False),
+        ("", rename, False),
+        ("", short_rename, False),
+        ("", "", False),
+        ("", "", True),
     ):
-        chosen = " ".join(part for part in (fixed, pragma, note) if part)
+        # step 5 is reached only once every note is gone
+        budget = _STAMP_COLUMNS - fixed_cols - 1 - len(name)
+        part = _shrink_fixed(fixed, max(budget, 1)) if shrink else fixed
+        if shrink and len(part) > budget:
+            part = fixed  # a basis too long for any room keeps the stamp whole
+        chosen = " ".join(x for x in (part, pragma, note) if x)
         tail = f" {chosen}" if chosen else ""
         if len(name) <= _STAMP_COLUMNS - fixed_cols - len(tail):
             break
