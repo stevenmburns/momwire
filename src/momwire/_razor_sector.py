@@ -49,6 +49,24 @@ A hub with no axial member has no end every element fixes: the route
 declines it, naming why. Re-spelling that hub symmetrically is momwire#1251's open
 decision ((a) / (b) / (c)), not this route's.
 
+**An apex** (momwire#1251's two-end case): an inverted V whose top is on
+the axis with nothing else there is a junction of two ends, neither axial,
+and one tent t = h_1 - h_0. The half-turn swaps the arms, so R t = -t: an
+orbit of ONE dof with character -1, which lives only in the harmonic where
+the half-turn acts as -1 (harmonic 1 of C2). No rotation of order other
+than 2 carries a two-end junction onto itself, and the route says so for
+any other N (`_cyclic_apex`). The harmonic reading has no slot for a
+fixed dof with a sign, so the rotation reads a deck that has an apex as
+the cyclic group C_N (`_cyclic_group`) on `_mirror_symmetry`'s signed tent
+action, whose projectors P = (1/|G|) sum_g conj(chi(g)) R(g) carry the sign
+like any other: the apex's P_chi e_t is e_t for the irrep with
+chi(half-turn) = -1 and zero in every other. The mirror group reads it as it
+stands (under C2v the mirror holding the V keeps t, the one across it
+reverses it). Either way the apex's own row is the only row its orbit
+has, and that row's testing path runs along both arms, so the fill adds the
+arm outside the representatives (`_apex_tents`). A deck with no
+apex never meets the cyclic group: its reading is the one it always had.
+
 **The fill.** One `_compute_Z_operator(rows=, compact=True)`, the restricted
 fill razor has served since momwire#1337 phase 2: every held row the dense
 fill's row bit for bit. A crossing deck's cross terms come from the crossing
@@ -70,7 +88,7 @@ from . import _rotational_symmetry as RS
 
 # The route's runs, per reading, for the tests' adversarial checks, and the
 # hubs it re-referenced to their axial member (`Hubs`), counted per solve.
-RUNS = {"harmonic": 0, "mirror": 0, "hubs": 0}
+RUNS = {"harmonic": 0, "mirror": 0, "hubs": 0, "apex": 0}
 
 _HUB_SENTENCE = (
     "razor2p's tents are not carried onto tents by the deck's symmetry: {what}. "
@@ -330,7 +348,7 @@ class Mirror:
     (`_mirror_symmetry.DofAction`), the representatives' observer segments
     and the tents their rows hold."""
 
-    def __init__(self, group, geom):
+    def __init__(self, group, geom, axial=()):
         n = int(geom["n_basis_total"])
         index = _tent_index(geom)
         n_w = len(geom["seg_offsets"]) - 1
@@ -346,6 +364,8 @@ class Mirror:
                 raise _refuse(f"group element {i} does not permute the tents")
         self.act = _mirror_symmetry.DofAction(perm, sign)
         reps = group.rep_wires()
+        self.apex = _apex_tents(geom, self.act, reps, axial)
+        reps = tuple(sorted({*reps, *(w for _m, ws in self.apex for w in ws)}))
         self.seg_rows = _seg_rows(geom, reps)
         self.held = _wire_tents(geom, reps)
         filled = np.zeros(n, dtype=bool)
@@ -356,6 +376,110 @@ class Mirror:
         except AssertionError as exc:
             raise _refuse(str(exc)) from None
         self.n = n
+
+
+def _apex_tents(geom, act, reps, axial):
+    """`[(tent, wires)]`: the apexes the representatives' rows leave out,
+    with the wires whose rows hold them. An apex is a two-end junction with
+    no axial member whose one tent every element carries onto plus or minus
+    itself (an inverted V's top on the axis: the half-turn swaps its arms,
+    so its through-current maps onto MINUS itself). It is an orbit of one
+    dof, so its own row is the only row the adapted basis can read for it,
+    and that row needs both arms' segments: `wires` are its arms' wires
+    outside `reps`. A junction of three or more ends with no axial member
+    is no apex here (momwire#1251's open decision)."""
+    fixed = {int(w) for w in axial}
+    reps = {int(w) for w in reps}
+    held = _wire_tents(geom, sorted(reps))
+    out = []
+    for jn in geom["junctions"]:
+        if jn["grounded"] or len(jn["ends"]) != 2:
+            continue
+        wires = [int(w) for w, _k in jn["ends"]]
+        if any(w in fixed for w in wires):
+            continue
+        m = int(jn["bases"][0])
+        if m in held or not np.all(act.perm[:, m] == m):
+            continue
+        out.append((m, tuple(sorted({w for w in wires if w not in reps}))))
+    return out
+
+
+def _cyclic_apex(smap, geom):
+    """The rotation's apexes: a two-end junction with no axial member whose
+    two ends are wires the half-turn swaps (an inverted V's top on the
+    axis). Raises where the deck's rotation is no half-turn: no rotation by
+    2 pi / N with N > 2 carries such a junction onto itself."""
+    pos = {}
+    for t, sec in enumerate(smap.sectors):
+        for c, w in enumerate(sec):
+            pos[int(w)] = (t, c)
+    n = smap.n_sectors
+    found = False
+    for jn in geom["junctions"]:
+        if jn["grounded"] or len(jn["ends"]) != 2:
+            continue
+        a, b = (int(w) for w, _k in jn["ends"])
+        if a not in pos or b not in pos:
+            continue
+        (sa, ca), (sb, cb) = pos[a], pos[b]
+        if ca != cb or sa == sb:
+            continue
+        if n != 2 or (sb - sa) % n != n // 2:
+            raise _refuse(
+                f"wires {a} and {b} meet at a two-end junction between two "
+                f"sectors, which only a half-turn carries onto itself, and "
+                f"the deck's rotation has {n} sectors"
+            )
+        found = True
+    return found
+
+
+def _cyclic_group(smap, n_w):
+    """The rotation as `_mirror_symmetry.MirrorGroup` C_N, no mirror: element
+    k carries sector t's wire c onto sector t+k's (the harmonic reading's
+    labelling), every axial wire onto itself. Its irreps are the N
+    harmonics, and its signed tent action reads an apex's tent as an orbit
+    of one with character -1 on the half-turn: harmonic 1 of C2 alone."""
+    n = smap.n_sectors
+    rev = smap.reversed
+    pos = {}
+    for t, sec in enumerate(smap.sectors):
+        for c, w in enumerate(sec):
+            pos[int(w)] = (t, c)
+    perms, flips = [], []
+    for k in range(n):
+        p, f = list(range(n_w)), [False] * n_w
+        for w, (t, c) in pos.items():
+            u = (t + k) % n
+            p[w] = int(smap.sectors[u][c])
+            f[w] = bool(rev and rev[u][c]) != bool(rev and rev[t][c])
+        perms.append(tuple(p))
+        flips.append(tuple(f))
+    return _mirror_symmetry.MirrorGroup(
+        name=_mirror_symmetry.group_name(n, None),
+        axis=tuple(smap.axis),
+        n_rot=n,
+        mirror=None,
+        elements=tuple((k, 0) for k in range(n)),
+        wire_perm=tuple(perms),
+        wire_flip=tuple(flips),
+        wire_rep=tuple(
+            int(smap.sectors[0][pos[w][1]]) if w in pos else w for w in range(n_w)
+        ),
+        wire_elem=tuple(pos[w][0] if w in pos else 0 for w in range(n_w)),
+    )
+
+
+def _group_of(smap, geom):
+    """The group the mirror reading solves on: the deck's mirror group, or
+    for the rotation the cyclic group when (and only when) the deck has an
+    apex (`_cyclic_apex`); None for the harmonic reading."""
+    if smap.group is not None:
+        return smap.group
+    if _cyclic_apex(smap, geom):
+        return _cyclic_group(smap, len(geom["seg_offsets"]) - 1)
+    return None
 
 
 def reading(solver, smap, geom):
@@ -372,8 +496,9 @@ def reading(solver, smap, geom):
             "(momwire#2238)."
         )
     geom = Hubs(solver, smap, geom).geom
-    if smap.group is not None:
-        return Mirror(smap.group, geom)
+    group = _group_of(smap, geom)
+    if group is not None:
+        return Mirror(group, geom, smap.axial)
     return Harmonic(smap, geom)
 
 
@@ -409,9 +534,17 @@ def _setup(solver):
     smap = solver._rotational_map
     hubs = Hubs(solver, smap, geom)
     RUNS["hubs"] += len(hubs.hubs)
-    if smap.group is not None:
-        group, stats = _mirror_symmetry._begin(solver)
-        r = Mirror(group, hubs.geom)
+    group = _group_of(smap, hubs.geom)
+    if group is not None:
+        if smap.group is not None:
+            group, stats = _mirror_symmetry._begin(solver)
+        else:
+            stats = {"group": group.name, "order": group.order}
+            solver.rotational_symmetry_stats = stats
+        r = Mirror(group, hubs.geom, smap.axial)
+        RUNS["apex"] += len(r.apex)
+        if r.apex:
+            stats["apex"] = len(r.apex)
         stats["fill_rows"] = int(r.held.size)
         stats["n"] = int(r.n)
         stats["irreps"] = _mirror_symmetry.irrep_sizes(r.adapted)
