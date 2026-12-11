@@ -2742,9 +2742,9 @@ class BSplineSolver(
         every above x below pair whatever rows it is asked for. Measured
         (Rocketlake avx2, 8 threads): 16 buried radials took 1.19 s under
         the route against 0.34 s dense. Without `pair_reuse` the route is
-        the faster on every deck measured -- 3 to 64 buried radials, bare
-        and under a flat head: 1.07-1.3x headed or below 8 radials, 1.4x at
-        8, 1.9x at 16, 2.6x at 32, 3.0x at 64 (scratch/2320-rows) -- and a
+        never the slower on the decks measured -- 3 to 64 buried radials,
+        bare and under a flat head: 1.0-1.2x headed or at 3 radials, 1.9x
+        at 16, 2.6x at 32, 3.1x at 64 (scratch/2320-rows) -- and a
         deck whose square fill keeps the shipped serve (under the size
         scope, no crossing, the feature off) keeps the route as before."""
         if not (self._reuse_on and self._crossing_table_serves()):
