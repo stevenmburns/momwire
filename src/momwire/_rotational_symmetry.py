@@ -134,6 +134,7 @@ def resolve(
     partial=None,
     partial_bound=False,
     readings=None,
+    slower=None,
 ):
     """`(on, sector map)` for a constructor's `rotational_symmetry` and
     `partial_rotational_symmetry` (momwire#1338, #2238).
@@ -159,7 +160,18 @@ def resolve(
     True insists as `rotational_symmetry=True` does, whatever that keyword
     says; its variable tries the route unless `rotational_symmetry=False`
     says no. Off, `readings` is None and everything below is the harmonic
-    route's, as before the switch existed."""
+    route's, as before the switch existed.
+
+    `slower()` (momwire#2316, momwire#2323) is asked where the variable
+    TRIES the route, BEFORE the deck is read: a sentence declines it,
+    because the dense fill is the faster one there whatever the reading
+    (razor2p's small crossing deck, whose table replay does not shrink with
+    the rows, `RazorSolver._sector_route_slower`), and None goes on to the
+    reading.
+    First, because a declined deck then pays no reading: the readings
+    `partial_rotational_symmetry` compares cost up to 0.3 s a construction
+    at 64 radials, a tenth of that deck's solve. The keyword is not asked: it
+    insists on the route, which is exact either way."""
     solver.rotational_symmetry_declined = None
     solver.rotational_symmetry_idealised = None
     on_partial = bool(partial_bound) and readings is not None
@@ -188,12 +200,14 @@ def resolve(
     elif extra_refusal is not None:
         reason = extra_refusal
     else:
-        try:
-            smap = check()
-        except RotationalSymmetryRefused as exc:
-            reason = str(exc)
-        else:
-            return True, _adopt(solver, smap)
+        reason = None if slower is None else slower()
+        if reason is None:
+            try:
+                smap = check()
+            except RotationalSymmetryRefused as exc:
+                reason = str(exc)
+            else:
+                return True, _adopt(solver, smap)
     if reason.endswith(_DECLINED_TAIL):
         reason = reason[: -len(_DECLINED_TAIL)]
     solver.rotational_symmetry_declined = reason
