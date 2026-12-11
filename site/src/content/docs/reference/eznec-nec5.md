@@ -538,10 +538,9 @@ A model whose rotated copies agree only to the digits they were typed with
 version, and the note says how far the model was moved, for example
 `rotational_symmetry used (32 sectors, deck snapped by up to 4.6e-07 m)`.
 
-A radial field in the soil under `+pair_reuse` reads `rotational_symmetry
-not used - under pair_reuse the crossing table fills the whole matrix faster
-than one sector`: there the ordinary solve is the faster one, and its
-answer is the ordinary one.
+A radial field in the soil takes the route under `+pair_reuse` as well; one
+sector's fill reads no reuse plan, so its reuse note reads `pair_reuse not
+used - the buried fill does not read the hint`.
 
 `+partial_rotational_symmetry`, the same route for a model that is only
 partly symmetric (a radial field under a flat head, or beside a feed line),
