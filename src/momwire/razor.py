@@ -2812,18 +2812,21 @@ class RazorSolver(
         this sentence.
 
         The one such deck: a small crossing deck whose fill the crossing
-        table serves (`_crossing_table_serves`). The table's restricted serve
-        replays every mark and prepare the square fill makes (that is what
-        keeps a kept row the square fill's bits), so that share of the fill
-        does not shrink with the rows, and under ~160 segments what the rows
-        save does not pay for the route's own work. Measured (Rocketlake
-        avx2, 8 threads, the NEC-5 drop-in, median of 7; scratch/2323-razor-
-        sym step3, step6): 3 buried radials (78 segments) 0.95x, 6 under a
-        flat head (148) 0.93x and 0.85x under partial_rotational_symmetry;
-        8 (168) 1.07x, 10 1.13x, 12 1.19x, 16 1.23x, 32 1.63x, 64 1.64x.
-        A deck under the table's size scope (2 radials, 60 segments: 1.03x)
-        or with no crossing (16 elevated radials, 248 segments: 1.14x) keeps
-        the route."""
+        table serves (`_crossing_table_serves`). A sector's rows read the
+        same boxes of the table as the whole deck's (by the symmetry), so
+        building them does not shrink with the rows, and under ~160 segments
+        what the rows save does not pay for that and the route's own work.
+        Measured (Rocketlake avx2, 8 threads, the NEC-5 drop-in, median of
+        5 under 16 radials and of 3 from 16, the route marking its own rows;
+        scratch/2323-razor-sym/rzrep t2b_small, t2b_after): 3 buried radials (78 segments) 0.97x, 6 under
+        a flat head (148) 0.98x and 0.87x under partial_rotational_symmetry;
+        8 (168) 1.12x, 10 1.14x, 12 1.16x, 16 1.43x, 32 2.22x, 64 3.64x.
+        Before the remainder's pairs and the table's marks shrank
+        (momwire#2323 follow-up) the curve crossed at the same place: 0.95x,
+        0.93x / 0.85x, then 1.07x at 8 radials, 1.64x at 64. A deck under the
+        table's size scope (2 radials, 60 segments: 1.03x) or with no
+        crossing (16 elevated radials, 248 segments: 1.14x) keeps the
+        route."""
         if not self._crossing_table_serves():
             return None
         if self._total_segments() >= _SECTOR_MIN_TABLE_SEGMENTS:

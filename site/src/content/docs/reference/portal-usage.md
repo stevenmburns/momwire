@@ -548,10 +548,10 @@ One sector's fill reads no reuse plan, so the printout's reuse note reads
 `pair_reuse not used - the buried fill does not read the hint`.
 
 On `razor2p` the table fills one sector's rows with or without
-`pair_reuse`, but it still does the whole table's preparation, so the
-route gains less: 1.2 times at 16 buried radials, 1.6 times at 32 and 64,
-and 1.1 to 1.4 times under a flat head. A field in the soil of fewer than
-160 segments, where the route measured slower (0.85 to 0.95 times), is
+`pair_reuse`, but it still builds the whole table, so the route gains
+less: 1.4 times at 16 buried radials, 2.2 times at 32 and 3.6 times at 64,
+and 1.1 to 1.9 times under a flat head. A field in the soil of fewer than
+160 segments, where the route measured slower (0.87 to 0.98 times), is
 solved the ordinary way, and the reason reads `the crossing table fills
 this small a deck faster whole than one sector`. A small field the table
 does not serve, and an elevated screen, keep the route.

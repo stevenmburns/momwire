@@ -376,7 +376,8 @@ def test_a_hub_spelled_from_a_radial_is_served(no_features):
 
 
 def test_the_cost_rule_threshold():
-    # measured: 148 segments the slower (r6h), 168 the faster (8 radials)
+    # measured: 148 segments the slower (r6h), 168 the faster (8 radials),
+    # both before and after the route's table marked its own rows alone
     assert razor._SECTOR_MIN_TABLE_SEGMENTS == 160
 
 
@@ -389,10 +390,10 @@ def test_the_cost_rule_threshold():
     ],
 )
 def test_the_cost_rule_declines_a_small_table_deck(no_features, name, var):
-    """Measured the slower (scratch/2323-razor-sym step3): r3 0.95x, r6h
-    0.93x, and 0.85x under partial. The table serves their square fill and
-    they are under 160 segments, so the variable declines: dense, to the
-    bit, and the note says why."""
+    """Measured the slower (scratch/2323-razor-sym/rzrep t2b_small): r3
+    0.97x, r6h 0.98x, and 0.87x under partial. The table serves their square
+    fill and they are under 160 segments, so the variable declines: dense,
+    to the bit, and the note says why."""
     _s, z_ref, _routes, out_ref = _solve(no_features, _deck(name))
     no_features.setenv(var, "1")
     solver, z, routes, out = _solve(no_features, _deck(name))
@@ -407,8 +408,9 @@ def test_the_cost_rule_declines_a_small_table_deck(no_features, name, var):
 
 @pytest.mark.parametrize("reuse", [False, True], ids=["alone", "pair-reuse"])
 def test_the_cost_rule_takes_the_route(no_features, reuse):
-    """Measured the faster: 16 buried radials (312 segments) 1.23x, 1.26x
-    with `pair_reuse` (the rows table serves the restricted fill unkeyed);
+    """Measured the faster: 16 buried radials (312 segments) 1.43x (1.23x
+    before the route marked its own rows), 1.26x with `pair_reuse` then
+    (the rows table serves the restricted fill unkeyed);
     a deck under the table's size scope (r2, 1.03x) keeps the route too
     (`test_under_the_scope_the_route_serves_as_before`)."""
     if reuse:
