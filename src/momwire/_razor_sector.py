@@ -406,10 +406,11 @@ def _apex_tents(geom, act, reps, axial):
 
 
 def _cyclic_apex(smap, geom):
-    """The rotation's apexes: a two-end junction with no axial member whose
-    two ends are wires the half-turn swaps (an inverted V's top on the
-    axis). Raises where the deck's rotation is no half-turn: no rotation by
-    2 pi / N with N > 2 carries such a junction onto itself."""
+    """Whether the rotation has an apex: a two-end junction with no axial
+    member whose two ends are wires the half-turn swaps (an inverted V's top
+    on the axis). Only a half-turn carries a two-end junction onto itself,
+    so under N > 2 sectors a junction between two sectors' wires (a ring's
+    corner) is no apex: the harmonic reading declines it as it always has."""
     pos = {}
     for t, sec in enumerate(smap.sectors):
         for c, w in enumerate(sec):
@@ -425,13 +426,8 @@ def _cyclic_apex(smap, geom):
         (sa, ca), (sb, cb) = pos[a], pos[b]
         if ca != cb or sa == sb:
             continue
-        if n != 2 or (sb - sa) % n != n // 2:
-            raise _refuse(
-                f"wires {a} and {b} meet at a two-end junction between two "
-                f"sectors, which only a half-turn carries onto itself, and "
-                f"the deck's rotation has {n} sectors"
-            )
-        found = True
+        if n == 2:
+            found = True
     return found
 
 
