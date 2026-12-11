@@ -143,6 +143,14 @@ def _checked(monkeypatch):
     return seen
 
 
+def _no_cost_rule(monkeypatch):
+    """The cost rule set aside (`_sector_route_slower`), so the small decks
+    still exercise the route they would decline: r3 and r6h, whose fills
+    are seconds-cheap and whose tents and table rows are the cases worth
+    checking bit for bit."""
+    monkeypatch.setattr(razor, "_SECTOR_MIN_TABLE_SEGMENTS", 0)
+
+
 # (deck, variable, sectors, mirror group); the 32-radial pair are the slow
 # lane's
 DECKS = [
@@ -172,6 +180,7 @@ DECKS = [
 @_linux
 @pytest.mark.parametrize("name, var, sectors, group", DECKS)
 def test_the_rows_are_the_square_serves(no_features, name, var, sectors, group):
+    _no_cost_rule(no_features)
     seen = _checked(no_features)
     no_features.setenv(var, "1")
     runs = dict(_razor_sector.RUNS)
@@ -214,6 +223,7 @@ def test_the_check_reads_the_replays_bits(no_features, replay):
 def test_without_the_rows_serve_no_serve_is_checked(no_features):
     """The accelerator without the rows serve: the restricted fill counts
     "restricted" (razor's own cross terms) and the check sees no serve."""
+    _no_cost_rule(no_features)
     seen = _checked(no_features)
     no_features.setenv(ROT, "1")
     no_features.delattr(acc, "razor_crossing_cheb_rows_2323")
@@ -249,6 +259,7 @@ def test_the_route_answers_within_drift(no_features, name, var, reuse):
     """The route against the default solve (or, with `pair_reuse`, against
     `pair_reuse` alone): port Z within the switches' drift, the table
     serving both, and line 2 stamping the switch."""
+    _no_cost_rule(no_features)
     if reuse:
         no_features.setenv(REUSE, "1")
     _s, z_ref, routes_ref, _out = _solve(no_features, _deck(name))
@@ -293,6 +304,7 @@ def test_a_hub_spelled_from_a_radial_is_declined(no_features):
     radials listed before the mast that is a radial, whose through-currents
     no rotation permutes: the variable declines, naming momwire#1251, and
     the deck is solved densely."""
+    _no_cost_rule(no_features)
     text = _mast_last(_deck("r3"))
     no_features.setenv(ROT, "1")
     solver, _z, routes, _out = _solve(no_features, text)
@@ -302,18 +314,57 @@ def test_a_hub_spelled_from_a_radial_is_declined(no_features):
     assert routes == {"table": 1}
 
 
-def test_the_cost_rule_takes_the_route(no_features):
-    """razor2p's route is never the slower one on the decks measured
-    (scratch/2323-razor-sym), with or without `pair_reuse`: the rows table
-    serves the restricted fill unkeyed, so the variable takes it."""
-    for reuse in (False, True):
-        if reuse:
-            no_features.setenv(REUSE, "1")
-        no_features.setenv(ROT, "1")
-        solver, _z, routes, _out = _solve(no_features, _deck("r16"))
-        assert solver._sector_route_slower() is None
-        assert solver._rotational_map is not None
-        assert routes == {"table_rows": 1}
+def test_the_cost_rule_threshold():
+    # measured: 148 segments the slower (r6h), 168 the faster (8 radials)
+    assert razor._SECTOR_MIN_TABLE_SEGMENTS == 160
+
+
+@pytest.mark.parametrize(
+    "name, var",
+    [
+        pytest.param("r3", ROT, id="r3-rotational"),
+        pytest.param("r6h", ROT, id="r6h-rotational"),
+        pytest.param("r6h", PARTIAL, id="r6h-partial", marks=pytest.mark.reach(1)),
+    ],
+)
+def test_the_cost_rule_declines_a_small_table_deck(no_features, name, var):
+    """Measured the slower (scratch/2323-razor-sym step3): r3 0.95x, r6h
+    0.93x, and 0.85x under partial. The table serves their square fill and
+    they are under 160 segments, so the variable declines: dense, to the
+    bit, and the note says why."""
+    _s, z_ref, _routes, out_ref = _solve(no_features, _deck(name))
+    no_features.setenv(var, "1")
+    solver, z, routes, out = _solve(no_features, _deck(name))
+    assert solver._crossing_table_serves()
+    assert solver._rotational_map is None
+    assert "faster whole than one sector" in solver.rotational_symmetry_declined
+    assert routes == {"table": 1}
+    assert np.array_equal(z, z_ref)
+    feature = "partial_rotational_symmetry" if var == PARTIAL else "rotational_symmetry"
+    assert out.splitlines()[2].startswith(f" momwire: {feature} not used - ")
+
+
+@pytest.mark.parametrize("reuse", [False, True], ids=["alone", "pair-reuse"])
+def test_the_cost_rule_takes_the_route(no_features, reuse):
+    """Measured the faster: 16 buried radials (312 segments) 1.23x, 1.26x
+    with `pair_reuse` (the rows table serves the restricted fill unkeyed);
+    a deck under the table's size scope (r2, 1.03x) keeps the route too
+    (`test_under_the_scope_the_route_serves_as_before`)."""
+    if reuse:
+        no_features.setenv(REUSE, "1")
+    no_features.setenv(ROT, "1")
+    solver, _z, routes, _out = _solve(no_features, _deck("r16"))
+    assert solver._crossing_table_serves()
+    assert solver._sector_route_slower() is None
+    assert solver._rotational_map is not None
+    assert routes == {"table_rows": 1}
+
+
+def test_under_the_scope_the_cost_rule_is_not_asked(no_features):
+    no_features.setenv(ROT, "1")
+    solver, _z, _routes, _out = _solve(no_features, _deck("r2"))
+    assert not solver._crossing_table_serves()
+    assert solver._sector_route_slower() is None
 
 
 def test_the_executables_carry_no_symmetry():
