@@ -1274,7 +1274,7 @@ class BuriedFills(NamedTuple):
     # opt-in feature `transmitted_anchors`); False is the exact grid.
     transmitted_anchors: bool = False
     # momwire#1860 B1 (the opt-in feature `crossing_above_rule`): `(geom,
-    # a_idx) -> (points, tangents, W, pairs, reads)`, the solver's own
+    # a_idx, obs_idx) -> (points, tangents, W, pairs, reads)`, the solver's own
     # above-ground remainder rule over the above segments -- its base-order
     # nodes and moment weights, the segment pairs it raises (global indices,
     # as `remainder_pair_correction` takes them, or None), and every point
@@ -1282,7 +1282,8 @@ class BuriedFills(NamedTuple):
     # CROSSING deck's above/above remainder is filled at that rule instead of
     # at the cross block's `n_qp_buried_field`, unless that would fill more
     # grid than the shipped route (`crossing_above_grid`); None is the
-    # shipped fill.
+    # shipped fill. `obs_idx` (momwire#2318) is a restricted fill's above
+    # observers, whose pairs alone are listed; None lists every pair.
     crossing_above_rule: Callable | None = None
     # With `crossing_above_rule`: `(supp_seg, polys, n_seg, I, J) -> E` and
     # `(side, geom, supp_seg, polys, grid, pairs, entries=E)`, the raised
@@ -2152,7 +2153,10 @@ def compute_Z_operator_buried(
         and crossing_j
         and f.crossing_above_rule is not None
     ):
-        b1_rule = f.crossing_above_rule(geom, a_idx)
+        # momwire#2318: a restricted fill's rule lists only its observed pairs
+        b1_rule = f.crossing_above_rule(
+            geom, a_idx, None if rows is None else obs_a_idx
+        )
         grid_b1 = crossing_above_grid(
             somm_grid_fn, eps_t, plan["r1_above"], obs_a, b1_rule[4], gz, cancel_flag
         )

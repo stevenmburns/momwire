@@ -26,15 +26,20 @@ are pinned against the full fill by
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from momwire import _below_interface, _features, bspline
+from momwire import _below_interface, _features, _rotational_symmetry, bspline
+from momwire._accel import acc
 from momwire.deck import build_solver, parse
 
+_linux = pytest.mark.skipif(
+    sys.platform != "linux", reason="bit identity is Linux's contract alone"
+)
 
 N_SEG = 6  # one basis per segment in the stand-ins: basis m rests on segment m
 
@@ -128,6 +133,7 @@ def test_a_restriction_with_no_observed_pair_corrects_nothing():
 # production seam, where the route's compact Z is compared byte for byte with
 # the same fill with the cut taken out (the pre-#2318 code path).
 
+ROT = "MOMWIRE_X_ROTATIONAL_SYMMETRY"
 _DATA = Path(__file__).resolve().parent / "data" / "symmetry_rows_2320"
 
 
@@ -150,6 +156,108 @@ def no_features(monkeypatch):
 def _above(solver):
     geom = solver._build_geometry()
     return geom, np.flatnonzero(~solver._below_segments(geom))
+
+
+@pytest.mark.parametrize("name", ["r16", "r16h"])
+def test_the_rules_observed_pairs_are_the_full_lists(name):
+    s = _solver(name)
+    geom, a_idx = _above(s)
+    seg_l, seg_r = geom["seg_l"][a_idx], geom["seg_r"][a_idx]
+    I, J, Q = s._remainder_qp_pairs(seg_l, seg_r, s.ground_z)
+    assert I.size > 0, "the deck lists no raised pair: nothing is pinned"
+    rng = np.random.default_rng(2318)
+    # the vertical's segments (a route's axial rows), a scattered subset that
+    # no route takes, and one segment: the cut must not lean on whole wires
+    subsets = [
+        np.arange(24),
+        np.sort(rng.choice(a_idx.size, a_idx.size // 5, replace=False)),
+        np.array([30]),
+    ]
+    for obs in subsets:
+        got = s._remainder_qp_pairs(seg_l, seg_r, s.ground_z, obs=obs)
+        on = np.isin(I, obs)
+        assert on.any() and not on.all()
+        for g, w in zip(got, (I[on], J[on], Q[on]), strict=True):
+            assert g.dtype == w.dtype and np.array_equal(g, w)
+    # and the B1 rule that reads it: the observed pairs of the full rule's
+    pts, tang, W, pairs, _reads = s._crossing_above_remainder_rule(geom, a_idx)
+    obs_idx = a_idx[subsets[1]]
+    p2, t2, W2, pairs2, _reads2 = s._crossing_above_remainder_rule(geom, a_idx, obs_idx)
+    assert np.array_equal(p2, pts) and np.array_equal(t2, tang)
+    assert np.array_equal(W2, W)
+    on = np.isin(pairs[0], obs_idx)
+    for g, w in zip(pairs2, (p[on] for p in pairs), strict=True):
+        assert np.array_equal(g, w)
+
+
+def _route_fill(name, *, full_rule=False, no_probe=False):
+    """The route's compact Z (the production seam, `sector_fill`), its row
+    map and the port admittance, with either cut taken out on request."""
+    cap = {}
+    orig = _rotational_symmetry.sector_fill
+
+    def grab(*a, **k):
+        Z, row_of = orig(*a, **k)
+        cap["Z"], cap["row_of"] = np.array(Z), row_of
+        return Z, row_of
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(_rotational_symmetry, "sector_fill", grab)
+        if full_rule:
+            rule = bspline.BSplineSolver._crossing_above_remainder_rule
+            mp.setattr(
+                bspline.BSplineSolver,
+                "_crossing_above_remainder_rule",
+                lambda self, geom, a_idx, obs_idx=None: rule(self, geom, a_idx),
+            )
+        if no_probe:
+            mp.setattr(_below_interface, "grazing_certain", lambda *a: False)
+        s = _solver(name)
+        y = np.array(s.compute_port_solution().y)
+    assert s._rotational_map is not None, "the route did not serve"
+    return cap["Z"], cap["row_of"], y
+
+
+@_linux
+@pytest.mark.reach(4)
+@pytest.mark.skipif(acc is None, reason="needs the accelerator")
+@pytest.mark.filterwarnings("ignore::momwire._crossing_fill.CoarseCrossingNode")
+@pytest.mark.parametrize("name", ["r16", pytest.param("r16h", marks=pytest.mark.slow)])
+def test_the_routes_rows_are_the_uncut_fills_bit_for_bit(no_features, name):
+    no_features.setenv(ROT, "1")
+    calls = []
+    real = _below_interface.grazing_certain
+
+    def counted(*a):
+        v = real(*a)
+        calls.append(v)
+        return v
+
+    no_features.setattr(_below_interface, "grazing_certain", counted)
+    rule_calls = []
+    real_rule = bspline.BSplineSolver._crossing_above_remainder_rule
+
+    def rule(self, geom, a_idx, obs_idx=None):
+        out = real_rule(self, geom, a_idx, obs_idx)
+        rule_calls.append(
+            (obs_idx is not None, 0 if out[3] is None else out[3][0].size)
+        )
+        return out
+
+    no_features.setattr(bspline.BSplineSolver, "_crossing_above_remainder_rule", rule)
+    Z, row_of, y = _route_fill(name)
+    # both cuts ran on this fill: passes decided by the probe, and a rule
+    # restricted to the route's observers
+    assert any(calls), calls
+    assert rule_calls and all(r for r, _n in rule_calls), rule_calls
+    no_features.setattr(_below_interface, "grazing_certain", real)
+    no_features.setattr(
+        bspline.BSplineSolver, "_crossing_above_remainder_rule", real_rule
+    )
+    Z0, row_of0, y0 = _route_fill(name, full_rule=True, no_probe=True)
+    assert np.array_equal(row_of, row_of0)
+    assert Z.tobytes() == Z0.tobytes()
+    assert np.array_equal(y, y0)
 
 
 def test_a_certain_refusal_is_one_the_full_plan_raises(no_features):
