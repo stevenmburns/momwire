@@ -65,6 +65,14 @@ struct KeptRows {
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
                           uintptr_t cancel_flag, bool *small = nullptr, const KeptRows *kept = nullptr);
 
+// Whether a crossing fill over these segments is inside `crossing_cheb`'s
+// size scope, by the measure `crossing_blocks_exact` takes (`near_axis_size`,
+// each segment from its start's z to its end's at its own wire's radius,
+// above and below summed apart), counted nowhere: asked before any fill
+// (momwire#2323, the sector routes' cost rule).
+bool crossing_cheb_scope_of(const double *z_lo, const double *z_hi, const double *h, const double *radius,
+                            const char *below, int64_t n_seg, double gz);
+
 // The opt-in feature `crossing_anchors` (`ni_eval::Features::crossing_anchors`):
 // a frequency sweep's cross blocks and node charges computed exactly at a few
 // anchor wavenumbers spanning the sweep, and every other sweep point's

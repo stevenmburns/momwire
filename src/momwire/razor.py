@@ -1320,6 +1320,11 @@ _CXX_FRONT_ROUTE = {}
 # under the size scope (`ni_eval::crossing_cheb_in_scope`).
 _CROSSING_CHEB_ROUTE = {}
 
+# The sector routes' cost rule (`RazorSolver._sector_route_slower`,
+# momwire#2323): under this many segments a deck whose crossing terms the
+# table serves is filled faster whole than through one sector.
+_SECTOR_MIN_TABLE_SEGMENTS = 160
+
 # Fill-pair reuse (momwire#1971, `_razor_pair_reuse_core.h`): the binding of
 # the C++ core the solve core runs too, and which fill each solve with
 # `razor_pair_reuse` on took: "reuse", or the first thing it does not serve
@@ -2778,8 +2783,97 @@ class RazorSolver(
     def _sector_route_slower(self):
         """The sentence a sector route TRIED under its variable declines with
         when it would be slower than the dense fill, or None
-        (`_rotational_symmetry.resolve`)."""
-        return None
+        (`_rotational_symmetry.resolve`). Asked before the deck is read for
+        sectors, so a deck that would not qualify either is declined with
+        this sentence.
+
+        The one such deck: a small crossing deck whose fill the crossing
+        table serves (`_crossing_table_serves`). The table's restricted serve
+        replays every mark and prepare the square fill makes (that is what
+        keeps a kept row the square fill's bits), so that share of the fill
+        does not shrink with the rows, and under ~160 segments what the rows
+        save does not pay for the route's own work. Measured (Rocketlake
+        avx2, 8 threads, the NEC-5 drop-in, median of 7; scratch/2323-razor-
+        sym step3, step6): 3 buried radials (78 segments) 0.95x, 6 under a
+        flat head (148) 0.93x and 0.85x under partial_rotational_symmetry;
+        8 (168) 1.07x, 10 1.13x, 12 1.19x, 16 1.23x, 32 1.63x, 64 1.64x.
+        A deck under the table's size scope (2 radials, 60 segments: 1.03x)
+        or with no crossing (16 elevated radials, 248 segments: 1.14x) keeps
+        the route."""
+        if not self._crossing_table_serves():
+            return None
+        if self._total_segments() >= _SECTOR_MIN_TABLE_SEGMENTS:
+            return None
+        # one printout line: the served note cuts at `_served.WIDTH` (132)
+        return (
+            "rotational symmetry: the crossing table fills this small a deck "
+            "faster whole than one sector (momwire#2323)."
+        )
+
+    def _total_segments(self):
+        """The deck's segment count, its geometry read and left uncached."""
+        held = self._cached_geometry
+        try:
+            return int(self._build_geometry()["n_segs_total"])
+        finally:
+            self._cached_geometry = held
+
+    def _crossing_table_serves(self):
+        """Whether the dense fill's cross terms would come from the
+        `crossing_cheb` table (`_crossing_cheb_terms`): the feature on, the
+        NEC-5 path rule, the kernel built, no jacket, a deck with a tent
+        across the plane, inside the table's size scope (asked of the C++
+        route's own measure, `razor_crossing_cheb_in_scope`). A table that
+        declines inside the fill cannot be known here. Reads the deck's own
+        geometry and leaves none cached: the sector route may yet swap in
+        its idealised polylines."""
+        if not getattr(self, "_crossing_cheb", False) or not self.nec5_quadrature:
+            return False
+        if not hasattr(_acc, "crossing_cheb_1173") or not hasattr(
+            _acc, "razor_crossing_cheb_in_scope"
+        ):
+            return False
+        if self.insulation_radius is not None and np.any(
+            np.isfinite(self.insulation_radius)
+        ):
+            return False
+        if self.ground_z is None:
+            return False
+        try:
+            media = self._wire_media()
+        except (ValueError, NotImplementedError):
+            return False  # refused there, in its own words
+        if _medium_spec.BELOW not in media:
+            return False
+        held = self._cached_geometry
+        try:
+            geom = self._build_geometry()
+            if not self._crossing_tents(geom):
+                return False
+        finally:
+            self._cached_geometry = held
+        off = np.asarray(geom["seg_offsets"], dtype=np.int64)
+        per_wire = np.diff(off)
+        below = np.repeat(
+            np.array([m == _medium_spec.BELOW for m in media], dtype=np.int64),
+            per_wire,
+        )
+        radius = np.repeat(
+            np.asarray(self._radius_per_wire, dtype=np.float64), per_wire
+        )
+        p0 = np.asarray(geom["seg_p0"], dtype=np.float64)
+        h = np.asarray(geom["seg_h"], dtype=np.float64)
+        t = np.asarray(geom["seg_t"], dtype=np.float64)
+        return bool(
+            _acc.razor_crossing_cheb_in_scope(
+                np.ascontiguousarray(p0[:, 2]),
+                np.ascontiguousarray(p0[:, 2] + h * t[:, 2]),
+                np.ascontiguousarray(h),
+                radius,
+                below,
+                float(self.ground_z),
+            )
+        )
 
     # -- the exact-kernel option's hooks (`_exact_kernel_seam`, momwire#1433)
     # Razor's feeds are knots: no gap of fixed width to offer.

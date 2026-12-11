@@ -1112,6 +1112,20 @@ bool bspline_crossing_cheb_in_scope(darr seg_l, darr seg_r, darr h_per_seg, iarr
     return ni_eval::crossing_cheb_scope_holds(mw::bspline::cheb_size(g, ai, bi, ground_z, a_wire));
 }
 
+// Whether razor's crossing serve over these segments is inside
+// `crossing_cheb`'s size scope (`mw::razor::crossing_cheb_scope_of`), asked
+// before any fill and counted nowhere: the sector routes' cost rule reads it
+// at construction (momwire#2323).
+bool razor_crossing_cheb_in_scope(darr z_lo, darr z_hi, darr seg_h, darr radius, iarr below, double ground_z) {
+    const int64_t n = seg_h.size();
+    if (z_lo.size() != n || z_hi.size() != n || radius.size() != n || below.size() != n)
+        throw py::value_error("geometry: one value per segment");
+    std::vector<char> b(static_cast<size_t>(n));
+    for (int64_t g = 0; g < n; g++) b[static_cast<size_t>(g)] = below.data()[g] != 0;
+    return mw::razor::crossing_cheb_scope_of(z_lo.data(), z_hi.data(), seg_h.data(), radius.data(), b.data(), n,
+                                             ground_z);
+}
+
 py::dict crossing_cheb_counts(bool reset) {
     const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(reset);
     py::dict d;
@@ -2388,6 +2402,10 @@ void register_razor_solve(py::module_ &m) {
           py::arg("h_per_seg"), py::arg("a_idx"), py::arg("b_idx"), py::arg("ground_z"), py::arg("a_wire"),
           "Whether bs2's crossing serve over these segments is inside crossing_cheb's size scope; counted "
           "nowhere (momwire#2316).");
+    m.def("razor_crossing_cheb_in_scope", &razor_crossing_cheb_in_scope, py::arg("z_lo"), py::arg("z_hi"),
+          py::arg("seg_h"), py::arg("radius"), py::arg("below"), py::arg("ground_z"),
+          "Whether razor's crossing serve over these segments is inside crossing_cheb's size scope; counted "
+          "nowhere (momwire#2323).");
     m.def("crossing_cheb_set_max_built", &ni_eval::crossing_cheb_set_max_built, py::arg("boxes"),
           "TEST HOOK (crossing_cheb): the boxes a table may build before its fill declines it (0: the "
           "shipped limit); returns the previous setting.");

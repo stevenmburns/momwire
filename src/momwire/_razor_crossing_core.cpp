@@ -2468,5 +2468,13 @@ void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t,
     anchor_trace(how == 0 ? "copied" : "interpolated", s);
 }
 
+bool crossing_cheb_scope_of(const double *z_lo, const double *z_hi, const double *h, const double *radius,
+                            const char *below, int64_t n_seg, double gz) {
+    ni_eval::ChebAxisSize above_size, below_size;
+    for (int64_t g = 0; g < n_seg; g++)
+        near_axis_size(z_lo[g], z_hi[g], h[g], gz, radius[g], below[g] ? below_size : above_size);
+    return ni_eval::crossing_cheb_scope_holds(ni_eval::ChebSize(above_size, below_size));
+}
+
 }  // namespace razor
 }  // namespace mw
