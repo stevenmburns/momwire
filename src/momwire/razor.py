@@ -6608,7 +6608,9 @@ class RazorSolver(
         A restricted fill (`z_of`, a sector route's rows, momwire#2323) is
         served by the same table: every table call the square fill makes is
         made, and only the points a kept row reads are read, so each kept
-        row is the square fill's bit for bit. It counts under its reason
+        row is the square fill's bit for bit -- unless the fill asked for no
+        replay (`_table_replay_kw`, the sector routes' own rows), when only
+        the kept rows' points are marked. It counts under its reason
         suffixed "_rows" ("table_rows" where it served)."""
         if not getattr(self, "_crossing_cheb", False):
             return False
@@ -6645,7 +6647,10 @@ class RazorSolver(
                 **(
                     {}
                     if z_of is None
-                    else {"z_rows": np.ascontiguousarray(z_of, dtype=np.int64)}
+                    else {
+                        "z_rows": np.ascontiguousarray(z_of, dtype=np.int64),
+                        **self._table_replay_kw(),
+                    }
                 ),
             )
         # "restricted" names the restricted fill itself: no suffix
@@ -6653,6 +6658,25 @@ class RazorSolver(
         route = (why or "table") + ("_rows" if rows else "")
         _CROSSING_CHEB_ROUTE[route] = _CROSSING_CHEB_ROUTE.get(route, 0) + 1
         return not why
+
+    # Whether a restricted table serve replays the square fill's marks (the
+    # default) or marks its kept rows alone: the sector routes set it False
+    # for their one fill (`_razor_sector._fill`), see `_table_replay_kw`.
+    _table_replay = True
+
+    def _table_replay_kw(self):
+        """The restricted serve's `replay` argument: `{}` (replay, the
+        exact default) unless a sector route's fill asked for none and the
+        accelerator takes it. A sector's rows (or a mirror group's
+        representatives') ask the table for the same boxes, in the same
+        calls, as the whole deck's by the symmetry itself, so on those rows
+        the replay is redundant: kept rows the square fill's bit for bit on
+        every deck measured (momwire#2323 follow-up). Rows that are no
+        sector keep the replay, which is what makes them exact
+        (`test_the_check_reads_the_replays_bits`)."""
+        if self._table_replay or not hasattr(_acc, "razor_crossing_cheb_rows_noreplay"):
+            return {}
+        return {"replay": False}
 
     def _crossing_anchors_now(self, geom, tents, k, Z, restrict, rows_a, rows_b):
         """The opt-in `crossing_anchors` (`_razor_crossing_core.h`): when it

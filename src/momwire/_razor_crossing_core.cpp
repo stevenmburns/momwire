@@ -1085,7 +1085,8 @@ void cheb_line_rows(const Ctx &c, double a_wire, const double *x, double xz, boo
 // (`crossing_cheb_set_preload`, a test's hook) the mark pass takes the held
 // rows' nodes alone, as a restricted fill would that did not replay.
 void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire, const Axis &A,
-               const Axis &B, Block &T, bool transposed, const Axis &Sc, bool restricted = false) {
+               const Axis &B, Block &T, bool transposed, const Axis &Sc, bool restricted = false,
+               bool replay_rows = true) {
     const Axis &S = transposed ? A : B;  // the source (graded) line
     const Axis &X = transposed ? B : A;  // the test (path) axis
     const bool x_above = !transposed;
@@ -1115,7 +1116,7 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
     // The mark pass: every test node's rows, once, then one prepare.
     {
         std::vector<size_t> tnodes;
-        const bool replay = !restricted || ni_eval::crossing_cheb_preload_on();
+        const bool replay = !restricted || (replay_rows && ni_eval::crossing_cheb_preload_on());
         for (size_t i = 0; i < rX.size(); i++)
             for (int k = 0; k < 4; k++) {
                 if (!replay && T.rpos[static_cast<size_t>(rX[i])] < 0) break;
@@ -1266,7 +1267,7 @@ template <class P, class Fn>
 void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire,
                       const std::vector<End> &ends, const Axis &line, const Axis *coarse, bool end_above,
                       const Fn &fn, const std::vector<char> *need_end = nullptr,
-                      const std::vector<char> *need_node = nullptr) {
+                      const std::vector<char> *need_node = nullptr, bool replay_rows = true) {
     // `need_end` / `need_node` (momwire#2323, a restricted fill): every end's
     // rows are still marked and prepared, so the table is the square fill's;
     // an end `need_end` leaves out gets zero vectors (no kept entry reads
@@ -1310,7 +1311,8 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
     const int64_t nf = static_cast<int64_t>(line.n_nodes());
     // One end's rows (and each row's slot: a line node, or nf + a coarse one).
     // With the replay off (a test's hook) the marks are only the asked rows.
-    const bool replay = (need_end == nullptr && need_node == nullptr) || ni_eval::crossing_cheb_preload_on();
+    const bool replay =
+        (need_end == nullptr && need_node == nullptr) || (replay_rows && ni_eval::crossing_cheb_preload_on());
     auto end_rows = [&](size_t e, std::vector<double> &rows, std::vector<int64_t> *slot) {
         const End &E = ends[e];
         if (coarse) {
@@ -1457,7 +1459,7 @@ template <class P>
 // node of R no held row reads, are not evaluated (`end_vectors_cheb`).
 void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis &R, const RAxis &C,
                         bool r_above, Block &T, ni_eval::CrossingCheb *cheb = nullptr,
-                        const Axis *coarse = nullptr, bool restricted = false) {
+                        const Axis *coarse = nullptr, bool restricted = false, bool replay_rows = true) {
     const int64_t nR = R.n_basis, nC = C.n_basis;
     auto live = [](const RAxis &ax) {
         std::set<int64_t> s;
@@ -1528,7 +1530,7 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
     }
     if (cheb)
         end_vectors_cheb<P>(c, *cheb, be, a_wire, R.ends, C, coarse, r_above, row_fold,
-                            restricted ? &need_end : nullptr);
+                            restricted ? &need_end : nullptr, nullptr, replay_rows);
     else
         end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold);
     // Column loop: C's ends against R's line (W, then V), batched the same way.
@@ -1578,7 +1580,7 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
     };
     if (cheb)
         end_vectors_cheb<P>(c, *cheb, be, a_wire, C.ends, R, nullptr, !r_above, col_fold, nullptr,
-                            restricted ? &need_node : nullptr);
+                            restricted ? &need_node : nullptr, replay_rows);
     else
         end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold);
     // `answer`: E_c[LA, :] = 0; dest[LA, :] += E_r; dest[:, LB] += E_c.
@@ -1611,7 +1613,8 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
 // marked and prepared, and only an end whose row is kept is read and added.
 std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
                              const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag,
-                             ni_eval::CrossingCheb *cheb = nullptr, const std::vector<char> *keep = nullptr) {
+                             ni_eval::CrossingCheb *cheb = nullptr, const std::vector<char> *keep = nullptr,
+                             bool replay_rows = true) {
     if (keep != nullptr && cheb == nullptr) throw std::logic_error("crossing: restricted charges need the table");
     const Front &f = *c.f;
     const size_t T = tents.size();
@@ -1711,7 +1714,7 @@ std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
                 std::vector<double> rows;
                 for (size_t i = 0; i < rr.size(); i++) rows.insert(rows.end(), {std::hypot(rr[i], r), zz[i], zzp[i]});
                 ni_eval::CrossingCheb::Need need = cheb->need();
-                if (keep == nullptr || ni_eval::crossing_cheb_preload_on()) {
+                if (keep == nullptr || (replay_rows && ni_eval::crossing_cheb_preload_on())) {
                     cheb->mark(rows.data(), rr.size(), need);
                 } else {
                     // the replay off (a test's hook): the kept ends' rows alone
@@ -1820,16 +1823,17 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
                     t.shape(n, kept_rows, cols);
                 }
                 const bool rs = keep != nullptr;
+                const bool rp = kr == nullptr || kr->replay;
                 if (src_below) {
-                    main_cheb(c, cheb, be, r, A, ax, t, false, axc, rs);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc, rs);
+                    main_cheb(c, cheb, be, r, A, ax, t, false, axc, rs, rp);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc, rs, rp);
                 } else {
-                    main_cheb(c, cheb, be, r, ax, P, t, true, axc, rs);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc, rs);
+                    main_cheb(c, cheb, be, r, ax, P, t, true, axc, rs, rp);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc, rs, rp);
                 }
             }
         }
-        if (!tents.empty()) ch = node_charges(c, A, P, tents, cancel_flag, &cheb, keep);
+        if (!tents.empty()) ch = node_charges(c, A, P, tents, cancel_flag, &cheb, keep, kr == nullptr || kr->replay);
         cheb.finish();
     } catch (const ni_eval::CrossingCheb::Declined &) {
         ni_eval::crossing_cheb_declined();

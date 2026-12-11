@@ -875,7 +875,7 @@ py::dict razor_buried_stages(py::dict kw, int64_t chunk_elems, std::string below
 // (`crossing_blocks_cheb`'s `KeptRows`).
 std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<double> seg_p0,
                                 py::array_t<int64_t> wing_seg, bool factored_columns, int64_t chunk_elems,
-                                uintptr_t cancel_flag, py::object z_rows) {
+                                uintptr_t cancel_flag, py::object z_rows, bool replay) {
     mw::razor::FrontInputs in;
     try {
         in = front_inputs(kw);
@@ -923,6 +923,7 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
         kr.zrow = zrow.data();
         kr.ds0 = s0 / sz;
         kr.ds1 = s1 / sz;
+        kr.replay = replay;
     } else if (!py::isinstance<py::array_t<cd>>(Z) || Z.ndim() != 2 || Z.shape(0) != n || Z.shape(1) != n ||
                !(Z.flags() & py::array::f_style) || !Z.writeable()) {
         return "matrix";
@@ -2382,10 +2383,12 @@ void register_razor_solve(py::module_ &m) {
     m.def("razor_crossing_cheb", &razor_crossing_cheb, py::arg("kwargs"), py::arg("k"), py::arg("Z"),
           py::arg("seg_p0"), py::arg("wing_seg"), py::arg("factored_columns"),
           py::arg("chunk_elems") = 2000000, py::arg("cancel_flag") = 0, py::arg("z_rows") = py::none(),
+          py::arg("replay") = true,
           "The opt-in crossing_cheb: the cross blocks and node charges from the C++ table route, "
           "added into Z in place; '' when added, else why not. z_rows: a restricted fill's row map "
           "(basis row -> its row of Z, -1 off the kept rows), Z then (m, n_basis) of any strides.");
     m.attr("razor_crossing_cheb_rows_2323") = true;
+    m.attr("razor_crossing_cheb_rows_noreplay") = true;
     m.def("crossing_cheb_counts", &crossing_cheb_counts, py::arg("reset") = false,
           "TEST HOOK (crossing_cheb): what the crossing tables did, per process.");
     m.def("bspline_crossing_cheb", &bspline_crossing_cheb, py::arg("Z"), py::arg("seg_l"), py::arg("seg_r"),
