@@ -1104,15 +1104,39 @@ def _remainder_qp(obs_pts, src_l, src_r, ground_z, base, cap=None):
     )
 
 
+# `_remainder_qp_per_source`'s last answer and what it was asked: a fill asks
+# it twice with the same arguments (`_below_remainder_pairs`, then the below
+# remainder's windows), and on a 64-radial field one ask is ~45 ms.
+_QP_PER_SOURCE_LAST = []
+_QP_PER_SOURCE_LOCK = threading.Lock()
+
+
 def _remainder_qp_per_source(obs_pts, src_l, src_r, ground_z, base, cap=None):
     """`_remainder_qp` per source segment (momwire#1688): one order each,
     whose maximum is `_remainder_qp`. The below remainder fills at these
     orders, so four hub segments of a shallow screen no longer set the order
-    of the whole fill. Same cap and constant, read at call time."""
+    of the whole fill. Same cap and constant, read at call time.
+
+    The answer is a function of the arguments alone, so a repeat of the last
+    call (every array equal, element for element) is answered from it."""
     cap = _REMAINDER_QP_CAP if cap is None else cap
-    return _quadrature.remainder_qp_per_source(
-        obs_pts, src_l, src_r, ground_z, base, cap, _REMAINDER_QP_C
-    )
+    arrays = tuple(np.array(a, dtype=float, copy=True) for a in (obs_pts, src_l, src_r))
+    scalars = (float(ground_z), int(base), int(cap), float(_REMAINDER_QP_C))
+    with _QP_PER_SOURCE_LOCK:
+        last = _QP_PER_SOURCE_LAST[0] if _QP_PER_SOURCE_LAST else None
+    if (
+        last is not None
+        and last[0] == scalars
+        and all(
+            a.shape == b.shape and np.array_equal(a, b)
+            for a, b in zip(last[1], arrays, strict=True)
+        )
+    ):
+        return last[2].copy()
+    out = _quadrature.remainder_qp_per_source(*arrays, *scalars)
+    with _QP_PER_SOURCE_LOCK:
+        _QP_PER_SOURCE_LAST[:] = [(scalars, arrays, out.copy())]
+    return out
 
 
 def _path_segments(s_a, s_b, n_obs):
