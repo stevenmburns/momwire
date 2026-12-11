@@ -1235,6 +1235,14 @@ def _pair_extents_below(x, y, d_b, rows=256, *, r1_cap=None, floor=None):
     return r1_max, _pair_extents_below_numpy(x, y, d_b, rows, r1_cap)[1]
 
 
+def _plan_pair_extents(x, y, d_b, **kw):
+    """`_pair_extents_below` looked up at call time, so a test that
+    monkeypatches it here reaches the buried plan's grazing probe too
+    (`_below_interface.grazing_certain`, momwire#2318) as it reaches the
+    serve plan."""
+    return _pair_extents_below(x, y, d_b, **kw)
+
+
 # The AVX2 lanes of the accelerated walk (perf item 9): bit-identical to its
 # scalar loop, which `False` selects (tests/test_pair_extents_lanes_1290.py).
 _PAIR_EXTENTS_LANES = True
@@ -9428,6 +9436,7 @@ class BSplineSolver(
                 below_pairs_fn=self._below_remainder_pairs,
                 ground_z=self.ground_z,
                 remainder_nodes=self._buried_remainder_nodes,
+                pair_extents=_plan_pair_extents,
             )
         except (ValueError, NotImplementedError) as exc:
             return str(exc)
@@ -9512,6 +9521,7 @@ class BSplineSolver(
                 apply_loading=self._apply_loading,
                 compact_ok=_HAVE_WINDOWED_ROW_OF and _HAVE_FIELD_GALERKIN_ROW_OF,
                 below_remainder_pairs=self._below_remainder_pairs,
+                pair_extents=_plan_pair_extents,
                 remainder_nodes=self._buried_remainder_nodes,
                 transmitted_anchors=self._transmitted_anchors,
                 crossing_above_rule=(

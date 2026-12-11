@@ -1261,6 +1261,11 @@ class BuriedFills(NamedTuple):
     # pairs whose remainder needs more than the base order, keyed to grazing
     # height (momwire#1672), local to the below segments; None lists none.
     below_remainder_pairs: Callable | None = None
+    # `(x, y, d_b, *, r1_cap, floor) -> (r1_max, th_min)`: the extents the
+    # serve plan reads (bspline's `_pair_extents_below`), so the plan can
+    # decide a grazing pass on a subset first (`grazing_certain`,
+    # momwire#2318); None runs every pass in full.
+    pair_extents: Callable | None = None
     # `(geom, seg_idx) -> (points, tangents, W)` at the below/below
     # remainder's own order (momwire#1752 S1); None reads `nodes`' (the
     # cross block's) for it, as before.
@@ -1332,6 +1337,49 @@ class BuriedPlan(NamedTuple):
     W_bb: object = None
 
 
+# `grazing_certain` (momwire#2318): the shallowest nodes of a plan's below
+# cloud it walks, and the relative margin its verdict keeps from the floor and
+# the cap.
+_GRAZING_PROBE_NODES = 1024
+_GRAZING_PROBE_MARGIN = 1e-6
+
+
+def grazing_certain(points, ground_z, k_m, pair_extents):
+    """Whether `serve_plan` over the below cloud `points` certainly refuses
+    at the below/below grazing floor (momwire#2318), decided on the cloud's
+    `_GRAZING_PROBE_NODES` shallowest nodes.
+
+    The subset's pairs are pairs of the cloud, each computed by the same
+    arithmetic, so the cloud's shallowest angle is at most the subset's. A
+    verdict of True needs the subset under the floor, and every subset pair
+    inside the R1 cap, each by `_GRAZING_PROBE_MARGIN` relative: then the
+    full walk refuses whichever of its routes it takes -- the accelerated
+    all-pairs walk, or (a cloud reaching past the cap) the capped numpy
+    walk, whose per-pair rounding can differ from the accelerated one's in
+    the last bits, which the margin covers. False promises nothing: the
+    caller runs the full plan, as it always did. Shallow nodes are where the
+    floor is reached (a depth sum near zero across a plane-wide spacing),
+    which is why the raised nodes beside a crossing node refuse here.
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    d = ground_z - pts[:, 2]
+    if d.size > _GRAZING_PROBE_NODES:
+        take = np.argpartition(d, _GRAZING_PROBE_NODES)[:_GRAZING_PROBE_NODES]
+        take.sort()
+        pts, d = pts[take], d[take]
+    floor = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
+    cap = plan_r1_cap(_sommerfeld_below.below_r1_cap(k_m))
+    r1_max, th_min = pair_extents(
+        np.ascontiguousarray(pts[:, 0]),
+        np.ascontiguousarray(pts[:, 1]),
+        d,
+        r1_cap=cap,
+        floor=floor,
+    )
+    keep = 1.0 - _GRAZING_PROBE_MARGIN
+    return bool(r1_max <= cap * keep and th_min < floor * keep)
+
+
 def plan_buried(
     geom,
     *,
@@ -1344,6 +1392,7 @@ def plan_buried(
     below_pairs_fn=None,
     ground_z=None,
     remainder_nodes=None,
+    pair_extents=None,
 ):
     """Everything the buried fill decides before it fills a grid, in the
     order it decides it: the solver's out-of-scope configurations, the
@@ -1357,6 +1406,11 @@ def plan_buried(
     A second copy of this sequence would be a verdict that can part from
     the fill's; `below_reach_refusal` over polyline vertices is the
     conservative approximation it replaces for callers that have a solver.
+
+    `pair_extents` is the extents `serve_plan_fn` reads (bspline's
+    `_pair_extents_below`), handed in so the grazing passes can be decided
+    on a subset first (`grazing_certain`); None decides every pass by the
+    full call.
     """
     below = below_segments(geom)
     b_idx = np.nonzero(below)[0]
@@ -1448,11 +1502,23 @@ def plan_buried(
     # Only when nothing is left to halve does a CROSSING deck take the floor
     # clamp (momwire#2209 G1, `grazing_clamp_rule`): every deck served before
     # it is served by the same sequence and keeps its bytes.
+    #
+    # A refusal the plan would raise is decided first on the cloud's
+    # shallowest nodes where it can be (`grazing_certain`, momwire#2318): the
+    # first lists put thousands of raised nodes in the cloud, and each
+    # refused pass walked every pair of it only to be thrown away. Only a
+    # certain refusal is skipped, so every pass that is not refused is the
+    # full call it always was, and the plan is the same bytes.
     clamp = False
     while True:
         pb = plan_b
         if bb_pairs is not None:
             pb = np.vstack([plan_b, _raised_nodes(geom, b_idx, bb_pairs)])
+            if pair_extents is not None and grazing_certain(
+                pb, ground_z, k_m, pair_extents
+            ):
+                bb_pairs = _halved(bb_pairs, q_base)
+                continue
         try:
             kw = {"clamp_grazing": True} if clamp else {}
             plan = serve_plan_fn(
@@ -1929,6 +1995,7 @@ def compute_Z_operator_buried(
         below_pairs_fn=f.below_remainder_pairs,
         ground_z=ground_z,
         remainder_nodes=f.remainder_nodes,
+        pair_extents=f.pair_extents,
     )
     gz = ground_z
     # momwire#1132: the row-compact target, resolved before any fill so a
