@@ -35,6 +35,7 @@ import numpy as np
 import pytest
 
 from momwire import BSplineSolver, bspline
+from momwire import _aca
 from momwire import _mirror_symmetry as ms
 from momwire import _rotational_symmetry as rs
 from momwire import _substructure as ss
@@ -199,7 +200,21 @@ def test_a_feed_line_off_one_side_is_split(monkeypatch, ground):
     assert rel(c, cd) <= C_TOL
 
 
-@pytest.mark.parametrize("table", [True, False], ids=["table", "no-table"])
+@pytest.mark.parametrize(
+    "table",
+    [
+        pytest.param(
+            True,
+            id="table",
+            # the table route needs numpy's own OpenBLAS (`bspline._CROSSING_CHEB_BLAS`)
+            marks=pytest.mark.skipif(
+                _aca.numpy_cblas(bspline._CROSSING_CHEB_BLAS) is None,
+                reason="numpy bundles no OpenBLAS: the table route does not serve",
+            ),
+        ),
+        pytest.param(False, id="no-table"),
+    ],
+)
 def test_the_route_composes_with_pair_reuse(monkeypatch, table):
     """Under pair_reuse the route agrees with the dense solve, which keys
     its cross family (eight radials: at four it repeats too little to key).

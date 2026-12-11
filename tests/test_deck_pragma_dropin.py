@@ -300,7 +300,12 @@ def test_razor2p_takes_the_rotational_symmetry_pragma_as_the_variable(no_feature
     deck = _rot("nec5")
     text, probe, declined = _rot_run(no_features, "nec5", "razor2p", deck)
     assert probe.sector_solves > 0 and declined == []
-    assert text.splitlines()[1].endswith(stamp_as_variable(ROT, "razor2p"))
+    # below the feature's reach line 2 may shorten the stamp's tail to
+    # " uncertified" (momwire#2324)
+    line2 = text.splitlines()[1].replace(" on this platform", "")
+    assert line2.endswith(
+        stamp_as_variable(ROT, "razor2p").replace(" on this platform", "")
+    )
     no_features.setenv(ROT, "1")
     by_var, _probe, _ = _rot_run(no_features, "nec5", "razor2p", deck)
     assert unclocked(by_var) == unclocked(text)
