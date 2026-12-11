@@ -22,11 +22,32 @@ image's sign is read off one wing (and checked on the other).
 
 That holds on the deck every sector route is for: a mast listed before its
 radials, so the hub's reference end is the axial mast and its tents run
-mast -> radial i, which the rotation permutes. A hub whose reference end is
-itself a sector wire (radials listed before the mast, or a hub with no
-axial member) spells its through-currents from one sector's wire, which no
-rotation permutes; the route declines it, naming why. Re-spelling that hub
-symmetrically is momwire#1251's open decision, not this route's.
+mast -> radial i, which the rotation permutes.
+
+**A hub listed from a radial** (momwire#1251's remaining case): radials
+listed before the mast make the reference end a sector wire, whose
+through-currents no rotation permutes. When the hub has an axial member (a
+wire every element fixes, unflipped), the route solves in the same tents
+re-referenced to it (`Hubs`): the hub's ends with the axial end swapped
+into first place, its wings rebuilt by `RazorSolver._junction_wings`. That
+is a change of basis on the hub's K-1 dofs and nothing else -- the same
+function space, the deck's own convention restored for every readout.
+Writing h_e for a unit current leaving the node along end e, the deck's
+tents are t_j = h_j - h_0 (slot j-1 for end j >= 1) and the
+route's u_j = h_j - h_a, with u_0 = h_0 - h_a landing in end a's slot. So
+x = C y with C the identity except end a's slot, which reads
+x_a = -(sum of every hub slot of y); C is an involution. The route's rows
+are tested by the u's, and the testing paths are additive along their
+wings, so they ARE the t's rows recombined: Z_u = C^T Z_t C, B_u = C^T B_t.
+The route never fills the u's: it fills the deck's own rows (its sector's,
+plus the old reference wire, whose tent t_a every hub row needs) and
+recombines them (`Hubs.route_rows`). So the crossing table, which serves
+the deck's tents and refuses any other spelling, serves the route too, and
+the route's matrix is the dense one's rows to round-off. `Hubs.geom`, the
+u's spelled as wings, is what the reading checks the symmetry against.
+A hub with no axial member has no end every element fixes: the route
+declines it, naming why. Re-spelling that hub symmetrically is momwire#1251's open
+decision ((a) / (b) / (c)), not this route's.
 
 **The fill.** One `_compute_Z_operator(rows=, compact=True)`, the restricted
 fill razor has served since momwire#1337 phase 2: every held row the dense
@@ -47,14 +68,15 @@ import numpy as np
 from . import _fill_report, _lapack, _mirror_symmetry
 from . import _rotational_symmetry as RS
 
-# The route's runs, per reading, for the tests' adversarial checks.
-RUNS = {"harmonic": 0, "mirror": 0}
+# The route's runs, per reading, for the tests' adversarial checks, and the
+# hubs it re-referenced to their axial member (`Hubs`), counted per solve.
+RUNS = {"harmonic": 0, "mirror": 0, "hubs": 0}
 
 _HUB_SENTENCE = (
     "razor2p's tents are not carried onto tents by the deck's symmetry: {what}. "
-    "A junction's through-currents run from its first listed end, so a hub "
-    "must list its axial wire (the mast) first for the rotation to permute "
-    "them (momwire#1251)."
+    "A junction's through-currents run from one of its ends, and the route "
+    "spells a hub's from its axial wire (the mast); a hub with no axial "
+    "member has no end the rotation fixes (momwire#1251)."
 )
 
 
@@ -135,6 +157,112 @@ def _seg_rows(geom, wires):
     return np.sort(
         np.concatenate([np.arange(off[w], off[w + 1], dtype=np.int64) for w in wires])
     )
+
+
+class Hubs:
+    """The route's tents: the deck's, with every free junction whose first
+    end is not axial but which has an axial end re-referenced to its first
+    axial end (the module docstring's algebra). `geom` is the route's
+    geometry -- the deck's own dict, the very object, when no hub moves --
+    and `hubs` each moved junction's `(bases, slot)`, `slot` the position in
+    `bases` that now holds the tent into the deck's old reference end."""
+
+    def __init__(self, solver, smap, geom):
+        fixed = {int(w) for w in smap.axial}
+        hubs, moved, ref = [], [], set()
+        for j, jn in enumerate(geom["junctions"]):
+            ends = list(jn["ends"])
+            if jn["grounded"] or len(ends) < 2 or int(ends[0][0]) in fixed:
+                continue
+            p = next((i for i, (w, _k) in enumerate(ends) if int(w) in fixed), None)
+            if p is None:
+                continue
+            ends[0], ends[p] = ends[p], ends[0]
+            moved.append((j, dict(jn, ends=ends)))
+            ref.add(int(ends[p][0]))
+            hubs.append((np.asarray(jn["bases"], dtype=np.int64), p - 1))
+        self.hubs = hubs
+        self.ref_wires = tuple(sorted(ref))
+        if not hubs:
+            self.geom = geom
+            return
+        ws = np.array(geom["wing_seg"], copy=True)
+        wr = np.array(geom["wing_rise"], copy=True)
+        wg = np.array(geom["wing_sigma"], copy=True)
+        junctions = list(geom["junctions"])
+        off = geom["seg_offsets"]
+        for j, jn in moved:
+            wings = list(solver._junction_wings(off, jn))
+            for m, (sa, ra, ga, sb, rb, gb) in zip(jn["bases"], wings, strict=True):
+                ws[m] = (sa, sb)
+                wr[m] = (ra, rb)
+                wg[m] = (ga, gb)
+            junctions[j] = jn
+        self.geom = dict(
+            geom, wing_seg=ws, wing_rise=wr, wing_sigma=wg, junctions=junctions
+        )
+
+    def to_route(self, B):
+        """C^T B: the deck's tents' right-hand sides tested by the route's."""
+        if not self.hubs:
+            return B
+        B = np.array(B, copy=True)
+        for bases, s in self.hubs:
+            b_a = B[bases[s]].copy()
+            B[bases] -= b_a
+            B[bases[s]] = -b_a
+        return B
+
+    def fill_rows(self, geom, seg_rows):
+        """The observer segments the deck's fill holds for the route: the
+        route's own, plus each moved hub's old reference wire, whose tent
+        into the axial end every route row of the hub is recombined from."""
+        if not self.hubs:
+            return seg_rows
+        return np.union1d(seg_rows, _seg_rows(geom, self.ref_wires))
+
+    def route_rows(self, Z, held, want):
+        """`(C^T Z C)[want]` from the deck's row-compact fill `(Z, held)`:
+        the route's rows (tents `want`, sorted) recombined from the deck's,
+        the columns re-referenced. Rows of the deck's own fill, so every
+        table and every restricted serve is the one the deck's tents get."""
+        n = Z.shape[1]
+        row_of = np.full(n, -1, dtype=np.int64)
+        row_of[held] = np.arange(held.size, dtype=np.int64)
+        src = row_of[want]
+        if np.any(src < 0):
+            raise AssertionError("the deck's fill lacks a row the route recombines")
+        order = "F" if Z.flags.f_contiguous and not Z.flags.c_contiguous else "C"
+        out = np.empty((want.size, n), dtype=Z.dtype, order=order)
+        out[...] = Z[src]
+        for bases, s in self.hubs:
+            ra = int(row_of[bases[s]])
+            if ra < 0:
+                raise AssertionError("the deck's fill lacks a hub's reference row")
+            for m in bases:
+                i = int(np.searchsorted(want, m))
+                if i == want.size or want[i] != m:
+                    continue
+                if m == bases[s]:
+                    out[i] = -Z[ra]
+                else:
+                    out[i] -= Z[ra]
+        # every hub's rows first: they read Z's columns, which the column
+        # pass below re-references
+        for bases, s in self.hubs:
+            c_a = out[:, bases[s]].copy()
+            out[:, bases] -= c_a[:, None]
+            out[:, bases[s]] = -c_a
+        return out
+
+    def to_deck(self, Y):
+        """C Y: the route's coefficients as the deck's own tents."""
+        if not self.hubs:
+            return Y
+        X = np.array(Y, copy=True)
+        for bases, s in self.hubs:
+            X[bases[s]] = -Y[bases].sum(axis=0)
+        return X
 
 
 class Harmonic:
@@ -231,9 +359,10 @@ class Mirror:
 
 
 def reading(solver, smap, geom):
-    """The route's tent reading of `smap` on `geom`: `Mirror` for a group,
-    else `Harmonic`. Raises RotationalSymmetryRefused where the tents are not
-    equivariant (the construction-time check reads it too)."""
+    """The route's tent reading of `smap` on the deck's `geom`, its hubs
+    re-referenced (`Hubs`): `Mirror` for a group, else `Harmonic`. Raises
+    RotationalSymmetryRefused where the tents are not equivariant (the
+    construction-time check reads it too)."""
     if smap.split is not None:
         # Unreachable through `resolve`, which offers razor2p only the
         # harmonic and mirror readings: a guard, not a refusal a deck meets.
@@ -242,16 +371,23 @@ def reading(solver, smap, geom):
             "rotation and the mirror group only; the split is bs2's "
             "(momwire#2238)."
         )
+    geom = Hubs(solver, smap, geom).geom
     if smap.group is not None:
         return Mirror(smap.group, geom)
     return Harmonic(smap, geom)
 
 
-def _fill(solver, geom, r):
-    """The route's one fill: `(Z, row_of)`, Z row-compact over `r.held`."""
-    _fill_report.note_sector_rows(solver, r.seg_rows.size, geom["n_segs_total"])
+def _fill(solver, geom, r, hubs):
+    """The route's one fill: `(Z, row_of)`, Z row-compact over `r.held`.
+    `geom` is the deck's: a moved hub's rows are the deck's recombined
+    (`Hubs.route_rows`), never a fill of the route's own tents."""
+    seg_rows = hubs.fill_rows(geom, r.seg_rows)
+    _fill_report.note_sector_rows(solver, seg_rows.size, geom["n_segs_total"])
     t0 = time.perf_counter()
-    Z, held = solver._compute_Z_operator(geom, rows=r.seg_rows, compact=True)
+    Z, held = solver._compute_Z_operator(geom, rows=seg_rows, compact=True)
+    if hubs.hubs:
+        Z = hubs.route_rows(Z, held, r.held)
+        held = r.held
     stats = getattr(solver, "rotational_symmetry_stats", None)
     if isinstance(stats, dict):
         stats["fill_s"] = time.perf_counter() - t0
@@ -266,26 +402,31 @@ def _fill(solver, geom, r):
 
 
 def _setup(solver):
+    """`(geom, hubs, r)`: the deck's geometry, its re-referenced hubs
+    (`hubs.geom` the route's tents) and the reading of those tents."""
     geom = solver._build_geometry()
     solver._refuse_coincident_segments(geom)
     smap = solver._rotational_map
+    hubs = Hubs(solver, smap, geom)
+    RUNS["hubs"] += len(hubs.hubs)
     if smap.group is not None:
         group, stats = _mirror_symmetry._begin(solver)
-        r = Mirror(group, geom)
+        r = Mirror(group, hubs.geom)
         stats["fill_rows"] = int(r.held.size)
         stats["n"] = int(r.n)
         stats["irreps"] = _mirror_symmetry.irrep_sizes(r.adapted)
     else:
-        r = Harmonic(smap, geom)
-    return geom, r
+        r = Harmonic(smap, hubs.geom)
+    return geom, hubs, r
 
 
-def _solve_columns(solver, geom, r, B, invariant_only):
-    """X with Z X = B, through the route: `B` (n, n_cols) in the deck's tents."""
+def _solve_columns(solver, geom, hubs, r, B, invariant_only):
+    """Y with (C^T Z C) Y = B, through the route: `B` (n, n_cols) tested by
+    the route's tents (`Hubs.to_route`), Y in them; `geom` the deck's."""
     no_kcl = np.zeros((0, r.n), dtype=np.float64)
     if isinstance(r, Mirror):
         solver._checkpoint()  # before the representatives' fill
-        Z, row_of = _fill(solver, geom, r)
+        Z, row_of = _fill(solver, geom, r, hubs)
         Zr = Z[row_of[r.adapted.reps]]
         del Z
         solver._checkpoint()  # before the irreps' solves
@@ -301,7 +442,7 @@ def _solve_columns(solver, geom, r, B, invariant_only):
     else:
         harmonics = RS.harmonics_needed(Bt, no_kcl, r.sectors)
     solver._checkpoint()  # after geometry and drive, before the one-sector fill
-    Z, row_of = _fill(solver, geom, r)
+    Z, row_of = _fill(solver, geom, r, hubs)
     if D is not None:
         Z *= D[None, :]
     solver._checkpoint()  # before the harmonic solves
@@ -324,11 +465,12 @@ def compute_impedance(solver):
     """`RazorSolver.compute_impedance` on the route: `(z, coeffs)`."""
     from ._port_solution import port_impedances
 
-    geom, r = _setup(solver)
+    geom, hubs, r = _setup(solver)
     cols = solver._port_columns(geom)
     voltages = solver._port_voltages()
     rhs = (cols @ voltages).astype(np.complex128)
-    coeffs = _solve_columns(solver, geom, r, rhs[:, None], True)[:, 0]
+    B = hubs.to_route(rhs[:, None])
+    coeffs = hubs.to_deck(_solve_columns(solver, geom, hubs, r, B, True))[:, 0]
     solver.Z_factors = None
     port_currents = cols.T @ coeffs
     z_per_port = port_impedances(voltages, port_currents)
@@ -337,7 +479,8 @@ def compute_impedance(solver):
 
 def compute_port_solution(solver):
     """`(Y, X, geom)` for `RazorSolver.compute_port_solution` on the route."""
-    geom, r = _setup(solver)
+    geom, hubs, r = _setup(solver)
     cols = solver._port_columns(geom)
-    X = _solve_columns(solver, geom, r, cols.astype(np.complex128), False)
+    B = hubs.to_route(cols.astype(np.complex128))
+    X = hubs.to_deck(_solve_columns(solver, geom, hubs, r, B, False))
     return _lapack.matmul(cols.T, X), X, geom
