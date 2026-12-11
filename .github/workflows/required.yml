@@ -34,11 +34,13 @@ concurrency:
 jobs:
   required:
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
-    # The waiter's own deadline is 150 min (scripts/support_matrix.py wait);
-    # the longest PR lane, standalone.yml, took a median 65 min wall time
-    # over its last 25 successful PR runs (43-80 min, two queue outliers at
-    # 122 and 168). This bound only catches a hung waiter.
-    timeout-minutes: 165
+    # The waiter's own deadline is 255 min (scripts/support_matrix.py wait),
+    # past standalone.yml's windows-nopython job timeout (240 min): that lane
+    # ran ~2.5 h on PRs in 2026-12 and the old 150-min deadline failed
+    # `required` while it was still running and then passed. (Before that,
+    # standalone.yml took a median 65 min over 25 PR runs.) This bound only
+    # catches a hung waiter.
+    timeout-minutes: 270
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,4 +70,4 @@ jobs:
           --own-run-id ${{ github.run_id }}
           --interval 180
           --appear-minutes 30
-          --deadline-minutes 150
+          --deadline-minutes 255
