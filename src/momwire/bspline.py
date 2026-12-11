@@ -2729,30 +2729,30 @@ class BSplineSolver(
 
     def _sector_route_slower(self):
         """The sentence a sector route TRIED under its variable declines with
-        when it would be slower than the dense fill (momwire#2316), or None.
-        Asked before the deck is read for sectors, so a deck that would not
-        qualify either is declined with this sentence.
+        when it would be slower than the dense fill, or None. Asked before
+        the deck is read for sectors, so a deck that would not qualify
+        either is declined with this sentence.
 
         The one such deck: a crossing deck whose square fill `crossing_cheb`
-        takes (`_crossing_table_serves`). The table serves the square fill
-        only; a sector route's `rows=` fill takes the shipped crossing serve,
-        and that serve's cost does not shrink with the rows -- it evaluates
-        every above x below kernel pair to answer any of them
-        (`_crossing_fill.cross_complete_block_split`). Measured on the
-        momwire#2316 decks (16 and 32 buried radials, with and without a
-        flat head; Rocketlake avx2, 8 threads): the restricted serve alone
-        took 1.2-4.0 s where the table's whole serve took 0.17-0.60 s, and
-        the rest of the fill under the route was within 0.13 s of the dense
-        fill's rest, so every reading of every deck was 3.3-4.6x slower
-        (and 3.6x at 64 radials: 11.0 s against 3.0 s). A
+        takes (`_crossing_table_serves`) under `pair_reuse`. The table serves
+        a sector's restricted rows too (momwire#2320), at a cost that shrinks
+        with them, but not under `pair_reuse`'s keyed cross family, whose
+        class map is the square fill's (the binding declines, "keyed"); that
+        restricted fill takes the shipped per-pair serve, which evaluates
+        every above x below pair whatever rows it is asked for. Measured
+        (Rocketlake avx2, 8 threads): 16 buried radials took 1.19 s under
+        the route against 0.34 s dense. Without `pair_reuse` the route is
+        the faster on every deck measured -- 3 to 64 buried radials, bare
+        and under a flat head: 1.07-1.3x headed or below 8 radials, 1.4x at
+        8, 1.9x at 16, 2.6x at 32, 3.0x at 64 (scratch/2320-rows) -- and a
         deck whose square fill keeps the shipped serve (under the size
         scope, no crossing, the feature off) keeps the route as before."""
-        if not self._crossing_table_serves():
+        if not (self._reuse_on and self._crossing_table_serves()):
             return None
         # one printout line: the served note cuts at `_served.WIDTH` (132)
         return (
-            "rotational symmetry: the crossing table fills the whole matrix "
-            "faster than one sector (momwire#2316)."
+            "rotational symmetry: under pair_reuse the crossing table fills the "
+            "whole matrix faster than one sector (momwire#2320)."
         )
 
     def _crossing_table_serves(self):

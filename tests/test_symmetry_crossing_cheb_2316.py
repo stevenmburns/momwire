@@ -1,12 +1,14 @@
 """The sector routes against bs2's crossing table (momwire#2316).
 
-`crossing_cheb` serves a crossing deck's SQUARE fill only; a sector route
-(`rotational_symmetry`, `partial_rotational_symmetry`) fills a restricted
-set of rows, which takes the shipped crossing serve, and that serve
-evaluates every above x below kernel pair whatever rows it is asked for. On
-a deck the table serves, the route was therefore 3-4.6x slower than the
-default solve (scratch/2316-symcheb). The variable now declines the route
-there, with a reason, and the dense solve is the default solve bit for bit.
+A sector route (`rotational_symmetry`, `partial_rotational_symmetry`) fills
+a restricted set of rows. Under `pair_reuse` the table's keyed class map
+serves a crossing deck's SQUARE fill only, so that restricted fill takes the
+shipped crossing serve, which evaluates every above x below kernel pair
+whatever rows it is asked for: 3.6-4.4x slower than the default solve
+(scratch/2320-rows; without `pair_reuse` the table serves the rows, and the
+route is the faster, test_sector_rows_cheb_2320). The variable declines the
+route there, with a reason, and the dense solve is the default solve bit
+for bit. Every test here runs under `pair_reuse`.
 
 The gates, and why each is not green by construction:
 
@@ -46,6 +48,7 @@ DECKS = Path(__file__).resolve().parent / "data" / "symmetry_cheb_2316"
 ROT = "MOMWIRE_X_ROTATIONAL_SYMMETRY"
 PARTIAL = "MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY"
 CHEB = "MOMWIRE_X_CROSSING_CHEB"
+REUSE = "MOMWIRE_X_PAIR_REUSE"
 # `crossing_cheb`'s registry drift (|dZ|/|Z| against off)
 DRIFT = _features.FEATURES["crossing_cheb"].drift
 
@@ -71,10 +74,11 @@ ROUTES = [
 
 @pytest.fixture
 def no_features(monkeypatch):
-    """Every feature variable (and alias) unset."""
+    """Every feature variable (and alias) unset but `pair_reuse`, on."""
     for f in _features.FEATURES.values():
         for var in (f.env, *f.aliases):
             monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv(REUSE, "1")
     return monkeypatch
 
 
@@ -110,7 +114,7 @@ def test_the_variable_declines_where_the_table_serves(
     assert solver._rotational_map is None
     assert solver.rotational_symmetry is False
     assert "crossing table" in solver.rotational_symmetry_declined
-    assert "momwire#2316" in solver.rotational_symmetry_declined
+    assert "momwire#2320" in solver.rotational_symmetry_declined
     assert solver.fill_report()["sector"]["declined"] == (
         solver.rotational_symmetry_declined
     )
@@ -143,10 +147,12 @@ def test_a_declined_deck_is_not_read(no_features, name, var, order, group):
 
 
 @_needs_table
+@pytest.mark.slow  # four solves through the shipped per-pair serve
 @pytest.mark.parametrize("name, var, order, group", ROUTES)
 def test_the_route_it_replaced_answers_the_deck(no_features, name, var, order, group):
-    """Forced past the decline, the route is 0.103.0's: it serves (no
-    table), and its answer is the dense solve's within the table's drift --
+    """Forced past the decline, the binding declines the keyed rows and
+    the route serves them the shipped way, and its answer is the dense
+    solve's within the table's drift --
     and with the table off on both sides, the shipped serve's to 1e-9 (the
     readings' exactness, `partial_rotational_symmetry`'s docs)."""
     _s, y_default, _w, _r = _solve(name)
@@ -158,7 +164,7 @@ def test_the_route_it_replaced_answers_the_deck(no_features, name, var, order, g
     assert solver._rotational_map is not None
     assert solver._rotational_map.n_sectors == order
     assert getattr(solver._rotational_map.group, "name", None) == group
-    assert routes == {}, "a restricted fill never reaches the table"
+    assert routes == {"keyed_rows": 1}, "a keyed restricted fill is declined"
     assert 0.0 < _rel(y_route, y_default) < DRIFT
     no_features.setenv(CHEB, "0")
     _s, y_route_off, _w, _r = _solve(name)
@@ -189,7 +195,8 @@ def test_the_decision_is_the_fills_own(no_features, name, hook, expect):
         assert (solver._rotational_map is None) is expect
         if not expect:
             assert solver.rotational_symmetry_declined is None
-            assert routes == {}
+            # the binding asks for the keyed class map before the scope
+            assert routes == {"keyed_rows": 1}
     finally:
         acc.crossing_cheb_set_min_node_pairs(old)
 

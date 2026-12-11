@@ -162,10 +162,11 @@ def resolve(
     says no. Off, `readings` is None and everything below is the harmonic
     route's, as before the switch existed.
 
-    `slower()` (momwire#2316) is asked where the variable TRIES the route,
-    BEFORE the deck is read: a sentence declines it, because the dense fill
-    is the faster one there whatever the reading (bs2's crossing table,
-    which serves the square fill only), and None goes on to the reading.
+    `slower()` (momwire#2316, momwire#2320) is asked where the variable
+    TRIES the route, BEFORE the deck is read: a sentence declines it,
+    because the dense fill is the faster one there whatever the reading
+    (bs2's crossing table under `pair_reuse`, whose keyed class map serves
+    the square fill only), and None goes on to the reading.
     First, because a declined deck then pays no reading: the readings
     `partial_rotational_symmetry` compares cost up to 0.3 s a construction
     at 64 radials, a tenth of that deck's solve. The keyword is not asked: it
