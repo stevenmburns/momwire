@@ -3864,7 +3864,7 @@ class BSplineSolver(
             ratio=_REMAINDER_LOWER_RATIO,
         )
 
-    def _remainder_qp_pairs(self, seg_l, seg_r, gz, cap=None, c=None):
+    def _remainder_qp_pairs(self, seg_l, seg_r, gz, cap=None, c=None, obs=None):
         """The segment pairs whose remainder order is above the base.
 
         momwire#1189: `_remainder_qp` per pair — the same observers (each
@@ -3886,6 +3886,16 @@ class BSplineSolver(
         listed pairs are filled at their keyed order, `_REMAINDER_GRADED_C`
         when they go on graded panels (momwire#1201), where Q only decides
         which pairs are listed.
+
+        `obs` (momwire#2318, a restricted fill's observers: sorted local
+        indices, None for all) lists only the pairs observed there, and they
+        are the full list's pairs with those observers, orders and order
+        alike. A listed pair's observer is a segment touching the observer of
+        a symmetrised reading (the one-ring below moves the observer side
+        first, then only the source side), so the readings whose observer
+        touches `obs` carry every order those pairs take; the rest, the bulk
+        of a sector route's list, are dropped before the dilation's
+        `unique`, which was most of this call.
         """
         cap = _REMAINDER_QP_CAP if cap is None else cap
         if c is None:
@@ -3903,6 +3913,15 @@ class BSplineSolver(
         n = int(seg_l.shape[0])
         I, J = np.concatenate([I, J]), np.concatenate([J, I])
         Q = np.concatenate([Q, Q])
+        ptr = idx = None
+        if obs is not None:
+            obs = np.asarray(obs, dtype=np.int64)
+            reach = obs
+            if _REMAINDER_PAIR_DILATE:
+                ptr, idx = _segment_touch_lists(seg_l, seg_r)
+                reach = np.unique(_csr_expand(ptr, idx, obs)[1])
+            on = np.isin(I, reach)
+            I, J, Q = I[on], J[on], Q[on]
         if _REMAINDER_PAIR_DILATE:
             # A pair's ridge does not stop at a segment boundary: the
             # near-image ridge of pair (i, j) runs on into the pairs whose
@@ -3920,12 +3939,17 @@ class BSplineSolver(
             # |touch(i)|·|touch(j)| entries per listed pair, 49 x 49 at a
             # 48-radial hub, and its unique() was seconds. The set and the
             # per-pair maximum are the same either way.
-            ptr, idx = _segment_touch_lists(seg_l, seg_r)
+            if ptr is None:
+                ptr, idx = _segment_touch_lists(seg_l, seg_r)
             k1, ii = _csr_expand(ptr, idx, I)
             I, J, Q = _pair_max(ii, J[k1], Q[k1], n)
             k2, jj = _csr_expand(ptr, idx, J)
             I, J, Q = I[k2], jj, Q[k2]
-        return _pair_max(I, J, Q, n)
+        I, J, Q = _pair_max(I, J, Q, n)
+        if obs is not None:
+            on = np.isin(I, obs)
+            I, J, Q = I[on], J[on], Q[on]
+        return I, J, Q
 
     def _below_remainder_pairs(self, seg_l, seg_r, gz, base):
         """The below/below segment pairs whose remainder needs more than the
@@ -9555,7 +9579,7 @@ class BSplineSolver(
             compact=compact,
         )
 
-    def _crossing_above_remainder_rule(self, geom, a_idx):
+    def _crossing_above_remainder_rule(self, geom, a_idx, obs_idx=None):
         """`BuriedFills.crossing_above_rule` (momwire#1860 B1): the above
         segments' remainder rule as `_remainder_prep` takes it for the whole
         of an all-above deck -- the base order `n_qp_sommerfeld` and
@@ -9576,13 +9600,20 @@ class BSplineSolver(
         0.009 ohm (1.3e-4) with the node's own segment alone; with both
         segments each is the shipped route's Zin again. The band is raised
         against the segments within `_B1_NODE_REACH` band lengths of the
-        node only; against every segment it cost the Beverage its saving."""
+        node only; against every segment it cost the Beverage its saving.
+
+        `obs_idx` (momwire#2318, a restricted fill's above observers, global
+        and inside `a_idx`; None for all) lists only the pairs observed on
+        them, each at the full rule's order, so `reads` names the points
+        those pairs read: every node holds the whole grid's value, so the
+        census reads the same floats for the rows kept."""
         gz = self.ground_z
         seg_l, seg_r = geom["seg_l"][a_idx], geom["seg_r"][a_idx]
+        obs = None if obs_idx is None else np.searchsorted(a_idx, obs_idx)
         I = J = Qp = np.zeros(0, dtype=np.int64)
         if _REMAINDER_PER_PAIR:
             q = int(self.n_qp_sommerfeld)
-            I, J, Qp = self._remainder_qp_pairs(seg_l, seg_r, gz)
+            I, J, Qp = self._remainder_qp_pairs(seg_l, seg_r, gz, obs=obs)
         else:
             q = self._remainder_qp(seg_l, seg_r, gz)
         q_node = int(self._n_qp_buried_field())
@@ -9620,6 +9651,9 @@ class BSplineSolver(
             first = np.ones(I.size, dtype=bool)
             first[1:] = (I[1:] != I[:-1]) | (J[1:] != J[:-1])
             I, J, Qp = I[first], J[first], Qp[first]
+            if obs is not None:
+                on = np.isin(I, obs)
+                I, J, Qp = I[on], J[on], Qp[on]
         pairs = (a_idx[I], a_idx[J], Qp) if I.size else None
         tang_a = geom["tangents"][a_idx]
         pts, tang, u, w = _below_interface.field_nodes(seg_l, seg_r, tang_a, h_a, q)
