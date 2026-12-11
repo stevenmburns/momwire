@@ -542,11 +542,10 @@ by default) fills the entries between the wires above the ground and those
 in it, fills one sector through the same table, and the route is the
 faster solve: 1.0 to 1.2 times on a small or headed field, and two to
 three times at 16 to 64 buried radials. Its answer agrees with the ordinary
-solve's within the table's own bound. Under `pair_reuse` the table fills
-only the whole matrix, so there the variable leaves the route off, the
-answer is the ordinary one to the bit, and the reason reads `under
-pair_reuse the crossing table fills the whole matrix faster than one
-sector`, whether or not the deck would have qualified.
+solve's within the table's own bound. Under `pair_reuse` the route is
+taken the same way, and is faster than `pair_reuse` alone by about as much.
+One sector's fill reads no reuse plan, so the printout's reuse note reads
+`pair_reuse not used - the buried fill does not read the hint`.
 
 The copies must agree to 1e-6 of the deck's largest dimension, which a model
 typed by hand to seven significant digits does. A deck whose copies agree to
@@ -606,9 +605,7 @@ The fill is the rows of the matrix a reading computes, against every source.
 When two readings fill the same rows the rotated sectors are taken, then the
 split, then the mirror group, so a deck that is N copies of one sector as a
 whole is solved exactly as `rotational_symmetry` solves it. A deck no reading serves is solved the
-ordinary way, and the reason is given as for `rotational_symmetry`; so is a
-radial field in the soil under `pair_reuse`, for the same reason as
-there. The split
+ordinary way, and the reason is given as for `rotational_symmetry`. The split
 needs the radial field and the rest of the deck to carry one wire radius and
 one insulation; a mast of another radius than its radials goes to one of the
 other two readings. Only the vertical mirrors and rotations a horizontal
