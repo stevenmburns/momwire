@@ -354,10 +354,17 @@ struct NeverKeyed {
 // any far block is routed -- `_main_split`'s `_keyed_pays` -- and answers
 // the triple key's bits when the fill keys (the far blocks' route then
 // counts keyed rho, `_dense_beats_aca(keyed=True)`), 0 when it does not.
+// `n_threads`: the team the far blocks' route decisions are split over. Each
+// decision reads its own block alone (`dense_beats_aca`: every rho of the
+// block, sorted, counted), and the blocks are routed in their own order
+// after, so the partition is the serial one's whatever the team; on a
+// 64-radial field the serial decisions were a fifth of the table route's
+// fill (0.39 s of 2.1 s, Rocketlake avx2).
 template <class AX, class K = NeverKeyed>
 void split_specs(const std::vector<Cluster> &TA, const std::vector<Cluster> &TB, const AX &A, const AX &B,
                  const AX &Ac, const AX &Bc, const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
-                 double a_wire, std::vector<Spec> &direct, std::vector<Spec> &far_aca, K &&keyed = K()) {
+                 double a_wire, std::vector<Spec> &direct, std::vector<Spec> &far_aca, K &&keyed = K(),
+                 int n_threads = 1) {
     std::vector<std::pair<int, int>> far, near;
     block_tree(TA, TB, far, near);
     const auto runA = runs_of(A), runB = runs_of(B);
@@ -375,16 +382,33 @@ void split_specs(const std::vector<Cluster> &TA, const std::vector<Cluster> &TB,
     const int key_bits = keyed(static_cast<const std::vector<Spec> &>(direct));
     // the far blocks ride the coarse axes, the same sampling as the dense
     // ones at these knobs (`axis_data(coarse=True, share_from=)`)
+    std::vector<Spec> blocks;
     for (const auto &pr : far) {
         Spec sp{nodes_of(Ac, runAc, segs_of(TA[static_cast<size_t>(pr.first)], a_idx)),
                 nodes_of(Bc, runBc, segs_of(TB[static_cast<size_t>(pr.second)], b_idx))};
         sp.coarse = true;
         if (sp.iA.empty() || sp.iB.empty()) continue;
+        blocks.push_back(std::move(sp));
+    }
+    std::vector<char> aca(blocks.size(), 0);
+    const std::ptrdiff_t nblk = static_cast<std::ptrdiff_t>(blocks.size());
+#if defined(_OPENMP)
+    const int nt = std::max(1, std::min(n_threads, omp_get_max_threads()));
+    #pragma omp parallel for schedule(dynamic) num_threads(nt) if (nt > 1)
+#else
+    (void)n_threads;
+#endif
+    for (std::ptrdiff_t k = 0; k < nblk; k++) {
+        const Spec &sp = blocks[static_cast<size_t>(k)];
         const double na = static_cast<double>(sp.iA.size()), nb = static_cast<double>(sp.iB.size());
-        if (na * nb > ACA_COST_GUARD * (na + nb) && !dense_beats_aca(Ac, Bc, sp, a_wire, key_bits))
-            far_aca.push_back(std::move(sp));
+        aca[static_cast<size_t>(k)] =
+            na * nb > ACA_COST_GUARD * (na + nb) && !dense_beats_aca(Ac, Bc, sp, a_wire, key_bits);
+    }
+    for (size_t k = 0; k < blocks.size(); k++) {
+        if (aca[k])
+            far_aca.push_back(std::move(blocks[k]));
         else
-            direct.push_back(std::move(sp));
+            direct.push_back(std::move(blocks[k]));
     }
 }
 
@@ -585,9 +609,14 @@ bool dense_beats_aca(const AX &Ac, const AX &Bc, const Spec &sp, double a_wire, 
 inline cd g_of_r(cd mjk, double R) { return nec5::replay::np_cdiv(std::exp(nec5::replay::np_cmul(mjk, cd(R, 0.0))), cd(R, 0.0)); }
 
 // `_ends_to_nodes(k, a2, obs, src, Fsp)`: (E, n) row-major
+// `e_keep` / `r_keep` (momwire#2320, a restricted fill): only the entries
+// (e, r) with e_keep[e] and r_keep[r] are formed, each by the very sum the
+// whole table forms it with; the others are left +0, and the kernel is
+// evaluated only at the (end, node) pairs a formed entry reads.
 template <class W>
 std::vector<cd> ends_to_nodes(cd mjk, double a2, const std::vector<double> &obs, const std::vector<double> &src,
-                              const CSRT<W> &Fsp, const std::vector<double> *a2_node = nullptr) {
+                              const CSRT<W> &Fsp, const std::vector<double> *a2_node = nullptr,
+                              const std::vector<char> *e_keep = nullptr, const std::vector<char> *r_keep = nullptr) {
     const int64_t E = static_cast<int64_t>(obs.size() / 3), P = static_cast<int64_t>(src.size() / 3), n = Fsp.n_rows;
     const int64_t per_node = std::max<int64_t>(E * ENDS_TO_NODES_BYTES_PER_PAIR, 1);
     const int64_t block = std::max<int64_t>(
@@ -600,6 +629,71 @@ std::vector<cd> ends_to_nodes(cd mjk, double a2, const std::vector<double> &obs,
         return g_of_r(mjk, std::sqrt(a2p + ((d0 * d0 + d2 * d2) + d1 * d1)));
     };
     std::vector<cd> Gt(static_cast<size_t>(E * n), cd(0.0, 0.0));
+    if (e_keep != nullptr || r_keep != nullptr) {
+        auto e_in = [&](int64_t e) { return e_keep == nullptr || (*e_keep)[static_cast<size_t>(e)]; };
+        auto r_in = [&](int64_t r) { return r_keep == nullptr || (*r_keep)[static_cast<size_t>(r)]; };
+        // the nodes a formed row reads
+        std::vector<char> p_in(static_cast<size_t>(P), r_keep == nullptr ? 1 : 0);
+        if (r_keep != nullptr)
+            for (int64_t r = 0; r < n; r++)
+                if (r_in(r))
+                    for (int64_t jj = Fsp.indptr[static_cast<size_t>(r)]; jj < Fsp.indptr[static_cast<size_t>(r) + 1]; jj++)
+                        p_in[static_cast<size_t>(Fsp.indices[static_cast<size_t>(jj)])] = 1;
+        if (block >= P) {
+            std::vector<cd> G(static_cast<size_t>(E * P), cd(0.0, 0.0));
+            for (int64_t e = 0; e < E; e++)
+                if (e_in(e))
+                    for (int64_t p = 0; p < P; p++)
+                        if (p_in[static_cast<size_t>(p)]) G[static_cast<size_t>(e * P + p)] = Ge(e, p);
+            for (int64_t r = 0; r < n; r++) {
+                if (!r_in(r)) continue;
+                for (int64_t jj = Fsp.indptr[static_cast<size_t>(r)]; jj < Fsp.indptr[static_cast<size_t>(r) + 1]; jj++) {
+                    const W a = Fsp.data[static_cast<size_t>(jj)];
+                    const int64_t p = Fsp.indices[static_cast<size_t>(jj)];
+                    for (int64_t e = 0; e < E; e++) {
+                        if (!e_in(e)) continue;
+                        const cd x = G[static_cast<size_t>(e * P + p)];
+                        cd &y = Gt[static_cast<size_t>(e * n + r)];
+                        y = axpy_w(y, a, x);
+                    }
+                }
+            }
+            return Gt;
+        }
+        std::vector<std::vector<std::pair<int64_t, W>>> cols(static_cast<size_t>(P));
+        for (int64_t r = 0; r < n; r++)
+            for (int64_t jj = Fsp.indptr[static_cast<size_t>(r)]; jj < Fsp.indptr[static_cast<size_t>(r) + 1]; jj++)
+                cols[static_cast<size_t>(Fsp.indices[static_cast<size_t>(jj)])].push_back({r, Fsp.data[static_cast<size_t>(jj)]});
+        std::vector<cd> res(static_cast<size_t>(n * E));
+        for (int64_t p0 = 0; p0 < P; p0 += block) {
+            const int64_t p1 = std::min(p0 + block, P);
+            std::fill(res.begin(), res.end(), cd(0.0, 0.0));
+            for (int64_t p = p0; p < p1; p++) {
+                if (!p_in[static_cast<size_t>(p)]) continue;
+                std::vector<cd> gcol(static_cast<size_t>(E), cd(0.0, 0.0));
+                for (int64_t e = 0; e < E; e++)
+                    if (e_in(e)) gcol[static_cast<size_t>(e)] = Ge(e, p);
+                for (const auto &rc : cols[static_cast<size_t>(p)]) {
+                    if (!r_in(rc.first)) continue;
+                    for (int64_t e = 0; e < E; e++) {
+                        if (!e_in(e)) continue;
+                        const cd x = gcol[static_cast<size_t>(e)];
+                        cd &y = res[static_cast<size_t>(rc.first * E + e)];
+                        y = axpy_w(y, rc.second, x);
+                    }
+                }
+            }
+            for (int64_t r = 0; r < n; r++) {
+                if (!r_in(r)) continue;
+                for (int64_t e = 0; e < E; e++) {
+                    if (!e_in(e)) continue;
+                    cd &y = Gt[static_cast<size_t>(e * n + r)];
+                    y = c_add(y, res[static_cast<size_t>(r * E + e)]);
+                }
+            }
+        }
+        return Gt;
+    }
     if (block >= P) {
         std::vector<cd> G(static_cast<size_t>(E * P));
         for (int64_t e = 0; e < E; e++)
@@ -653,11 +747,15 @@ std::vector<cd> ends_to_nodes(cd mjk, double a2, const std::vector<double> &obs,
 // a two-radius node (`self_completions_two_radius`, whose second
 // `_bnd_and_corner` call is the column term's alone). `a_col_node`, when
 // given, is that radius per NODE (`below_node_radii`, momwire#2192).
+// `keep` (momwire#2320, a restricted fill): the row term's sums are formed
+// for the ends whose live rows meet the kept rows (another end's sf column
+// is zero on every kept row), the column term's for the kept rows; the
+// products keep their shapes, so every kept entry is the whole one's.
 template <class W>
 void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mirror, cd beta,
                     const nec5::NumpyLinalg &np, const std::vector<int64_t> &posL, const std::vector<int64_t> &Lu,
                     std::vector<cd> &E_r, std::vector<cd> &E_c, double a_col = -1.0,
-                    const std::vector<double> *a_col_node = nullptr) {
+                    const std::vector<double> *a_col_node = nullptr, const std::vector<char> *keep = nullptr) {
     const int64_t n = ax.n_basis;
     const int64_t E = static_cast<int64_t>(ax.ends.size());
     if (E == 0) return;
@@ -695,14 +793,18 @@ void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mir
             const double d0 = ptE[3 * i] - pe[3 * j], d1 = ptE[3 * i + 1] - pe[3 * j + 1], d2 = ptE[3 * i + 2] - pe[3 * j + 2];
             Gee[static_cast<size_t>(i * E + j)] = g_of_r(mjk, std::sqrt(a2 + ((d0 * d0 + d2 * d2) + d1 * d1)));
         }
-    const std::vector<cd> Gt = ends_to_nodes(mjk, a2, ptE, src, Fsp);  // (E, n)
+    std::vector<char> e_keep;
+    if (keep != nullptr)
+        for (int64_t e = 0; e < E; e++) e_keep.push_back(end_kept(ax.ends[static_cast<size_t>(e)], *keep));
+    const std::vector<cd> Gt =
+        ends_to_nodes(mjk, a2, ptE, src, Fsp, nullptr, keep != nullptr ? &e_keep : nullptr);  // (E, n)
     std::vector<double> a2_col;
     if (a_col_node != nullptr) {
         a2_col.reserve(a_col_node->size());
         for (double r : *a_col_node) a2_col.push_back(r * r);
     }
     const std::vector<cd> Gs = ends_to_nodes(mjk, a_col < 0.0 ? a2 : a_col * a_col, pe, pts, Fsp,
-                                             a_col_node != nullptr ? &a2_col : nullptr);  // (E, n)
+                                             a_col_node != nullptr ? &a2_col : nullptr, nullptr, keep);  // (E, n)
     using nec5::Op;
     // row_term = -(sf.T @ Gt) (L, n); col_term = -(Gs.T @ sf) (n, L);
     // corner = (sf.T @ Gee) @ sf (L, L)
@@ -749,11 +851,14 @@ void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mir
 // row term and corner at `a_below`, each family's column term at its own
 // radius (`a_above` for the above family).
 // `dest` element (r, c) at r * ds0 + c * ds1 (C order: (n, 1)).
+// `zrow` (momwire#2320, a restricted fill): basis row r's row of dest,
+// -1 for a row the fill does not keep, whose writes are dropped; every kept
+// row's entries are the square fill's sums.
 template <class W, class Med>
 void self_completions(cd *dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, const AxisT<W> &A,
                       const Med &bm, double a_wire, double gz, double omega, double eps0,
                       const nec5::NumpyLinalg &np, double a_above = 0.0, double a_below = 0.0,
-                      const std::vector<double> *r_below_node = nullptr) {
+                      const std::vector<double> *r_below_node = nullptr, const int64_t *zrow = nullptr) {
     const int64_t n = B.n_basis;
     std::set<int64_t> lu;
     for (const AxisT<W> *ax : {&B, &A})
@@ -765,6 +870,10 @@ void self_completions(cd *dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, con
     for (size_t i = 0; i < Lu.size(); i++) posL[static_cast<size_t>(Lu[i])] = static_cast<int64_t>(i);
     const int64_t nL = static_cast<int64_t>(Lu.size());
     std::vector<cd> E_r(static_cast<size_t>(nL * n), cd(0.0, 0.0)), E_c(static_cast<size_t>(n * nL), cd(0.0, 0.0));
+    std::vector<char> kept;
+    if (zrow != nullptr)
+        for (int64_t r = 0; r < n; r++) kept.push_back(zrow[r] >= 0);
+    const std::vector<char> *kp = zrow != nullptr ? &kept : nullptr;
     for (int fam = 0; fam < 2; fam++) {
         const AxisT<W> &ax = fam == 0 ? B : A;
         const cd k = fam == 0 ? bm.k_m : cd(bm.k_p, 0.0);
@@ -785,17 +894,37 @@ void self_completions(cd *dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, con
             // the below family's line observers at their own wires' radii
             // when those are not all `a_below` (momwire#2192)
             const std::vector<double> *node_r = fam == 0 ? r_below_node : nullptr;
-            bnd_and_corner(ax, kk, a_below, gz, false, beta_dir, np, posL, Lu, E_r, E_c, a_col, node_r);
+            bnd_and_corner(ax, kk, a_below, gz, false, beta_dir, np, posL, Lu, E_r, E_c, a_col, node_r, kp);
             bnd_and_corner(ax, kk, a_below, gz, true, cd(-beta_img.real(), -beta_img.imag()), np, posL, Lu, E_r,
-                           E_c, a_col, node_r);
+                           E_c, a_col, node_r, kp);
         } else {
-            bnd_and_corner(ax, kk, a_wire, gz, false, beta_dir, np, posL, Lu, E_r, E_c);
-            bnd_and_corner(ax, kk, a_wire, gz, true, cd(-beta_img.real(), -beta_img.imag()), np, posL, Lu, E_r, E_c);
+            bnd_and_corner(ax, kk, a_wire, gz, false, beta_dir, np, posL, Lu, E_r, E_c, -1.0, nullptr, kp);
+            bnd_and_corner(ax, kk, a_wire, gz, true, cd(-beta_img.real(), -beta_img.imag()), np, posL, Lu, E_r, E_c,
+                           -1.0, nullptr, kp);
         }
     }
     // `flush`: E_c[L, :] = 0; dest[L, :] += E_r; dest[:, L] += E_c
     for (int64_t i = 0; i < nL; i++)
         for (int64_t l = 0; l < nL; l++) E_c[static_cast<size_t>(Lu[static_cast<size_t>(i)] * nL + l)] = cd(0.0, 0.0);
+    if (zrow != nullptr) {
+        for (int64_t i = 0; i < nL; i++) {
+            const int64_t zr = zrow[Lu[static_cast<size_t>(i)]];
+            if (zr < 0) continue;
+            for (int64_t j = 0; j < n; j++) {
+                cd &d = dest[static_cast<size_t>(zr * ds0 + j * ds1)];
+                d = c_add(d, E_r[static_cast<size_t>(i * n + j)]);
+            }
+        }
+        for (int64_t r = 0; r < n; r++) {
+            const int64_t zr = zrow[r];
+            if (zr < 0) continue;
+            for (int64_t l = 0; l < nL; l++) {
+                cd &d = dest[static_cast<size_t>(zr * ds0 + Lu[static_cast<size_t>(l)] * ds1)];
+                d = c_add(d, E_c[static_cast<size_t>(r * nL + l)]);
+            }
+        }
+        return;
+    }
     for (int64_t i = 0; i < nL; i++)
         for (int64_t j = 0; j < n; j++) {
             cd &d = dest[static_cast<size_t>(Lu[static_cast<size_t>(i)] * ds0 + j * ds1)];

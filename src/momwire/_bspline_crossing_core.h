@@ -53,11 +53,21 @@ void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, 
 // calls with `ni_core::Aborted`. A serve under the size scope
 // (`ni_eval::crossing_cheb_in_scope` over `cheb_size`) builds no table
 // and returns false too, with `*small` (when given) set.
+//
+// A RESTRICTED fill (momwire#2320, the sector routes' `rows=`): `keep[r]`
+// marks the basis rows the fill keeps and `zrow[r]` is row r's row of Z (-1
+// off them), so Z may hold the kept rows alone. Every kept row is the square
+// serve's row bit for bit, and only the kernel pairs a kept row reads are
+// looked up and contracted; every pair the square serve asks still reaches
+// the table's `preload`, because what the table builds, and so every value it
+// returns, depends on what each call asks. Never keyed (`pair_reuse`'s class
+// map): the caller declines that.
 bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, double a_wire,
                          const BuriedMedium &bm, double ground_z, double omega, double mu, double eps,
                          const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                          const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above, double a_below,
-                         const std::vector<double> *wire_radius, uintptr_t cancel_flag, bool *small = nullptr);
+                         const std::vector<double> *wire_radius, uintptr_t cancel_flag, bool *small = nullptr,
+                         const std::vector<char> *keep = nullptr, const int64_t *zrow = nullptr);
 
 // `crossing_cheb`'s size measure for bs2's serve: the quadrature nodes
 // `axis_of` lays on the above segments and on the below segments

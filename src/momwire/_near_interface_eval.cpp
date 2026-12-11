@@ -2550,6 +2550,7 @@ CrossingChebCounts g_cheb_counts;
 std::atomic<int> g_cheb_check_per_box{0};
 std::atomic<size_t> g_cheb_max_built{0};  // 0: `xcheb::MAX_BUILT`
 std::atomic<int64_t> g_cheb_min_node_pairs{0};  // 0: the scope (CROSSING_CHEB_MIN_*)
+std::atomic<bool> g_cheb_preload{true};  // TEST-ONLY false: `preload` builds nothing
 
 }  // namespace
 
@@ -2747,6 +2748,73 @@ void CrossingCheb::serve(const double *rows, size_t m, Six *out) {
     p_->exact_rows.fetch_add(static_cast<int64_t>(m) - from_table, std::memory_order_relaxed);
 }
 
+void CrossingCheb::preload(const double *re, const double *z, const double *zp, size_t n) {
+    if (n == 0 || !g_cheb_preload.load()) return;
+    const xcheb::Table &T = p_->tab;
+    // `serve`'s classification, row for row: a non-finite row goes to the
+    // twin unkept (no state), a located one reads its box, the rest are the
+    // twin's rows. Each chunk of the rows collects its own, and the twin's
+    // rows are joined in chunk order: the rows' order, which decides which
+    // of two spellings of one key (-0.0 / 0.0) the twin is handed.
+    int nt = 1;
+#if defined(_OPENMP)
+    nt = omp_get_max_threads();
+    if (p_->ev.n_threads > 0) nt = std::min(nt, p_->ev.n_threads);
+    if (n < 4096) nt = 1;
+#endif
+    std::vector<std::vector<size_t>> fresh_c(static_cast<size_t>(nt));
+    std::vector<std::vector<double>> twin_c(static_cast<size_t>(nt));
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static, 1) num_threads(nt) if (nt > 1)
+#endif
+    for (int c = 0; c < nt; c++) {
+        const size_t i0 = n * static_cast<size_t>(c) / static_cast<size_t>(nt);
+        const size_t i1 = n * static_cast<size_t>(c + 1) / static_cast<size_t>(nt);
+        std::vector<size_t> &fr = fresh_c[static_cast<size_t>(c)];
+        std::vector<double> &tw = twin_c[static_cast<size_t>(c)];
+        size_t last = ~size_t(0);
+        for (size_t i = i0; i < i1; i++) {
+            if (!(std::isfinite(re[i]) && std::isfinite(z[i]) && std::isfinite(zp[i]))) continue;
+            size_t b = 0;
+            double t[3];
+            if (z[i] >= 0.0 && zp[i] <= 0.0 && T.locate(re[i], z[i], -zp[i], b, t)) {
+                if (b != last && !T.built(b)) fr.push_back(b);
+                last = b;
+            } else {
+                tw.push_back(re[i]);
+                tw.push_back(z[i]);
+                tw.push_back(zp[i]);
+            }
+        }
+    }
+    std::vector<size_t> fresh;
+    std::vector<double> twin;
+    for (int c = 0; c < nt; c++) {
+        fresh.insert(fresh.end(), fresh_c[static_cast<size_t>(c)].begin(), fresh_c[static_cast<size_t>(c)].end());
+        twin.insert(twin.end(), twin_c[static_cast<size_t>(c)].begin(), twin_c[static_cast<size_t>(c)].end());
+    }
+    std::sort(fresh.begin(), fresh.end());
+    fresh.erase(std::unique(fresh.begin(), fresh.end()), fresh.end());
+    p_->build(fresh);
+    p_->twin_rows(twin);
+}
+
+bool CrossingCheb::settled(const double *re, const double *z, const double *zp, size_t n) const {
+    const xcheb::Table &T = p_->tab;
+    for (size_t i = 0; i < n; i++) {
+        if (!(std::isfinite(re[i]) && std::isfinite(z[i]) && std::isfinite(zp[i]))) continue;
+        size_t b = 0;
+        double t[3];
+        if (z[i] >= 0.0 && zp[i] <= 0.0 && T.locate(re[i], z[i], -zp[i], b, t)) {
+            if (!T.built(b)) return false;
+            continue;
+        }
+        const double r[3] = {re[i], z[i], zp[i]};
+        if (!p_->exact.count(row_key(r))) return false;
+    }
+    return true;
+}
+
 void CrossingCheb::rows(const double *rows, size_t m, Six *out) const {
     const xcheb::Table &T = p_->tab;
     int64_t from_table = 0;
@@ -2836,6 +2904,8 @@ void CrossingCheb::finish() {
 }
 
 int crossing_cheb_set_check(int per_box) { return g_cheb_check_per_box.exchange(per_box); }
+
+bool crossing_cheb_set_preload(bool on) { return g_cheb_preload.exchange(on); }
 
 size_t crossing_cheb_set_max_built(size_t boxes) { return g_cheb_max_built.exchange(boxes); }
 
