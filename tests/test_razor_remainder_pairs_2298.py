@@ -129,13 +129,20 @@ def _hub(n_rad=6, h=0.02, n=8):
     return np.concatenate(seg_l), np.concatenate(seg_r)
 
 
-@pytest.mark.parametrize("with_segments", [False, True])
+@pytest.mark.parametrize("with_segments", [False, True, "mixed"])
 def test_the_numpy_listing_is_the_extension_listing(monkeypatch, with_segments):
     if not _remainder_graded._acc_has("remainder_point_pairs"):
         pytest.skip("the accelerator is not loaded")
     sl, sr = _hub()
     obs = 0.5 * (sl + sr)  # each segment's centroid, as razor's path points
     obs_seg = np.arange(sl.shape[0]) if with_segments else None
+    if with_segments == "mixed":
+        # two observers a segment (razor's two half-paths), every third on
+        # no segment: the C++ dilation forms one row per segment and a lone
+        # observer's own (momwire#2323 follow-up)
+        obs = np.concatenate([obs, 0.25 * sl + 0.75 * sr])
+        obs_seg = np.concatenate([obs_seg, obs_seg])
+        obs_seg[::3] = -1
     got = _remainder_graded.point_pairs(obs, sl, sr, 0.0, 3, obs_seg=obs_seg)
     monkeypatch.setattr(_remainder_graded, "_acc_has", lambda name: False)
     want = _remainder_graded.point_pairs(obs, sl, sr, 0.0, 3, obs_seg=obs_seg)

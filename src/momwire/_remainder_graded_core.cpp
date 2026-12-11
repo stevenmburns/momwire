@@ -385,33 +385,96 @@ void point_pairs(const double *obs, int64_t n_obs, const int64_t *obs_seg, const
     // j, each pair at the largest q that reaches it. Grouped by observer,
     // each group ordered by source: the list is sorted by I then J.
     const std::vector<std::set<int64_t>> touch = touch_lists(sl, sr, n_src, lengths.data());
-    std::vector<std::vector<int64_t>> on_seg(ns);
-    if (obs_seg != nullptr)
-        for (int64_t o = 0; o < n_obs; o++)
-            if (obs_seg[o] >= 0 && obs_seg[o] < n_src) on_seg[static_cast<size_t>(obs_seg[o])].push_back(o);
-    std::vector<std::map<int64_t, int64_t>> row(static_cast<size_t>(n_obs));
-    const auto raise = [&](int64_t o, size_t j, int64_t q) {
-        for (int64_t jj : touch[j]) {
-            int64_t &v = row[static_cast<size_t>(o)][jj];
-            v = std::max(v, q);
-        }
-    };
+    // The dilation, factored (momwire#2323 follow-up): a hit (o, j, q) on an
+    // observer of segment s0 reaches every observer of every segment t
+    // touching s0, and touching is symmetric, so all the observers of one
+    // segment t take the same row -- the max over s in touch[t] of the hits
+    // on s's observers, each spread over the sources touching its j. Formed
+    // once per segment instead of once per hit and observer (the hub of N
+    // radials made that N^4 map inserts: 0.7 s at 64). Every entry is the
+    // same integer max over the same (hit, target) set, so I, J, Q are
+    // unchanged.
+    const auto valid = [&](int64_t s) { return s >= 0 && s < n_src; };
+    std::vector<std::vector<std::pair<int64_t, int64_t>>> seg_hits(ns);
+    std::vector<std::vector<std::pair<int64_t, int64_t>>> lone_hits;  // an observer on no segment: itself only
     for (size_t j = 0; j < ns; j++)
         for (const auto &h : hits[j]) {
             const int64_t s0 = obs_seg != nullptr ? obs_seg[h.row] : -1;
-            if (s0 < 0 || s0 >= n_src) {
-                raise(h.row, j, h.q);
-                continue;
+            if (valid(s0)) {
+                seg_hits[static_cast<size_t>(s0)].push_back({static_cast<int64_t>(j), h.q});
+            } else {
+                if (lone_hits.empty()) lone_hits.resize(static_cast<size_t>(n_obs));
+                lone_hits[static_cast<size_t>(h.row)].push_back({static_cast<int64_t>(j), h.q});
             }
-            for (int64_t t : touch[static_cast<size_t>(s0)])
-                for (int64_t o : on_seg[static_cast<size_t>(t)]) raise(o, j, h.q);
         }
-    for (int64_t o = 0; o < n_obs; o++)
-        for (const auto &kv : row[static_cast<size_t>(o)]) {
+    // One row: the hits of `from` (each segment's list), spread over the
+    // sources touching each hit's j, max per source, ascending.
+    std::vector<int64_t> v1(ns, 0), v2(ns, 0);
+    std::vector<char> on1(ns, 0), on2(ns, 0);
+    std::vector<int64_t> l1, l2;
+    const auto row_of = [&](const std::vector<const std::vector<std::pair<int64_t, int64_t>> *> &from,
+                            std::vector<std::pair<int64_t, int64_t>> &out) {
+        out.clear();
+        for (const auto *hs : from)
+            for (const auto &jq : *hs) {
+                const size_t j = static_cast<size_t>(jq.first);
+                if (!on1[j]) {
+                    on1[j] = 1;
+                    v1[j] = 0;
+                    l1.push_back(jq.first);
+                }
+                v1[j] = std::max(v1[j], jq.second);
+            }
+        for (int64_t j : l1) {
+            for (int64_t jj : touch[static_cast<size_t>(j)]) {
+                const size_t u = static_cast<size_t>(jj);
+                if (!on2[u]) {
+                    on2[u] = 1;
+                    v2[u] = 0;
+                    l2.push_back(jj);
+                }
+                v2[u] = std::max(v2[u], v1[static_cast<size_t>(j)]);
+            }
+            on1[static_cast<size_t>(j)] = 0;
+        }
+        l1.clear();
+        std::sort(l2.begin(), l2.end());
+        for (int64_t jj : l2) {
+            out.push_back({jj, v2[static_cast<size_t>(jj)]});
+            on2[static_cast<size_t>(jj)] = 0;
+        }
+        l2.clear();
+    };
+    // each observed segment's row, formed on first use
+    std::vector<std::vector<std::pair<int64_t, int64_t>>> seg_row(ns);
+    std::vector<char> seg_done(ns, 0);
+    std::vector<const std::vector<std::pair<int64_t, int64_t>> *> from;
+    std::vector<std::pair<int64_t, int64_t>> lone_row;
+    for (int64_t o = 0; o < n_obs; o++) {
+        const int64_t s = obs_seg != nullptr ? obs_seg[o] : -1;
+        const std::vector<std::pair<int64_t, int64_t>> *r = nullptr;
+        if (valid(s)) {
+            const size_t t = static_cast<size_t>(s);
+            if (!seg_done[t]) {
+                seg_done[t] = 1;
+                from.clear();
+                for (int64_t u : touch[t])
+                    if (!seg_hits[static_cast<size_t>(u)].empty()) from.push_back(&seg_hits[static_cast<size_t>(u)]);
+                row_of(from, seg_row[t]);
+            }
+            r = &seg_row[t];
+        } else {
+            if (lone_hits.empty() || lone_hits[static_cast<size_t>(o)].empty()) continue;
+            from.assign(1, &lone_hits[static_cast<size_t>(o)]);
+            row_of(from, lone_row);
+            r = &lone_row;
+        }
+        for (const auto &kv : *r) {
             I.push_back(o);
             J.push_back(kv.first);
             Q.push_back(kv.second);
         }
+    }
 }
 
 void point_moments(const somm_proj::GridView &G, size_t n_reg, double gz, double k, const double *obs,
