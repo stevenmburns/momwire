@@ -50,8 +50,20 @@ void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t,
 // read formed at k as `Front::build` forms them. A fill under the size scope
 // (`ni_eval::crossing_cheb_in_scope`) builds no table and returns false, with
 // `*small` (when given) set.
+//
+// `kept` (momwire#2323, a sector route's RESTRICTED fill): only the basis rows
+// `keep` marks are formed, each folded into z's row `zrow[r]`, z's element
+// (i, j) at `z[i * ds0 + j * ds1]`. Every table call the square fill makes is
+// still made (marked and prepared over every point), so the table builds what
+// the square fill's builds, and only the points a kept row reads are then
+// read from it: every kept row the square fill's, bit for bit.
+struct KeptRows {
+    const std::vector<char> *keep = nullptr;
+    const int64_t *zrow = nullptr;
+    int64_t ds0 = 0, ds1 = 0;
+};
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                          uintptr_t cancel_flag, bool *small = nullptr);
+                          uintptr_t cancel_flag, bool *small = nullptr, const KeptRows *kept = nullptr);
 
 // The opt-in feature `crossing_anchors` (`ni_eval::Features::crossing_anchors`):
 // a frequency sweep's cross blocks and node charges computed exactly at a few

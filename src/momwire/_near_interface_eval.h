@@ -516,6 +516,9 @@ int crossing_cheb_set_check(int per_box);
 // its own calls (the replay a restricted fill's bits rest on, off).
 // Returns the previous setting.
 bool crossing_cheb_set_preload(bool on);
+// The same hook's state: razor2p's restricted serve (momwire#2323) replays the
+// square fill's marks only while it is on.
+bool crossing_cheb_preload_on();
 // A test's hook: the boxes a table may build before its fill declines it
 // (`xcheb::MAX_BUILT`; 0 restores it). Returns the previous setting.
 size_t crossing_cheb_set_max_built(size_t boxes);

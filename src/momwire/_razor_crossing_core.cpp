@@ -1079,8 +1079,13 @@ void cheb_line_rows(const Ctx &c, double a_wire, const double *x, double xz, boo
 // multiplies (the combine is symmetric in which axis is the test one, so the
 // reversed block needs no other form). Slots of graded nodes no test node of
 // the row took are zero and skipped. Times c1.
+// `restricted` (momwire#2323): T holds a restricted fill's kept rows only; the
+// mark pass still takes every test node (the table's state is the square
+// fill's), and a row T does not hold is not contracted. With the replay off
+// (`crossing_cheb_set_preload`, a test's hook) the mark pass takes the held
+// rows' nodes alone, as a restricted fill would that did not replay.
 void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire, const Axis &A,
-               const Axis &B, Block &T, bool transposed, const Axis &Sc) {
+               const Axis &B, Block &T, bool transposed, const Axis &Sc, bool restricted = false) {
     const Axis &S = transposed ? A : B;  // the source (graded) line
     const Axis &X = transposed ? B : A;  // the test (path) axis
     const bool x_above = !transposed;
@@ -1110,8 +1115,10 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
     // The mark pass: every test node's rows, once, then one prepare.
     {
         std::vector<size_t> tnodes;
+        const bool replay = !restricted || ni_eval::crossing_cheb_preload_on();
         for (size_t i = 0; i < rX.size(); i++)
             for (int k = 0; k < 4; k++) {
+                if (!replay && T.rpos[static_cast<size_t>(rX[i])] < 0) break;
                 const CSR &M = PX[static_cast<size_t>(k)];
                 for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++)
                     tnodes.push_back(static_cast<size_t>(M.indices[static_cast<size_t>(jj)]));
@@ -1163,6 +1170,7 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
                 continue;
             }
             const size_t i = static_cast<size_t>(ip);
+            if (restricted && T.rpos[static_cast<size_t>(rX[i])] < 0) continue;
             // the row's test nodes, ascending, each with its four weights
             tw.clear();
             for (int k = 0; k < 4; k++) {
@@ -1257,7 +1265,15 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
 template <class P, class Fn>
 void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire,
                       const std::vector<End> &ends, const Axis &line, const Axis *coarse, bool end_above,
-                      const Fn &fn) {
+                      const Fn &fn, const std::vector<char> *need_end = nullptr,
+                      const std::vector<char> *need_node = nullptr) {
+    // `need_end` / `need_node` (momwire#2323, a restricted fill): every end's
+    // rows are still marked and prepared, so the table is the square fill's;
+    // an end `need_end` leaves out gets zero vectors (no kept entry reads
+    // them), and a line node `need_node` leaves out is not read (a kept row's
+    // entries sum only its own nodes, in the same order).
+    if (need_node != nullptr && coarse != nullptr)
+        throw std::logic_error("crossing: need_node restricts a path-test line only");
     if (ends.empty()) return;
     const std::vector<double> line_z = end_line_z<P>(c, line, end_above);
     const std::vector<double> coarse_z = coarse ? end_line_z<P>(c, *coarse, end_above) : std::vector<double>{};
@@ -1293,6 +1309,8 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
     const Csc cFd = coarse ? csc_of(coarse->Fd, coarse->n_nodes()) : Csc{};
     const int64_t nf = static_cast<int64_t>(line.n_nodes());
     // One end's rows (and each row's slot: a line node, or nf + a coarse one).
+    // With the replay off (a test's hook) the marks are only the asked rows.
+    const bool replay = (need_end == nullptr && need_node == nullptr) || ni_eval::crossing_cheb_preload_on();
     auto end_rows = [&](size_t e, std::vector<double> &rows, std::vector<int64_t> *slot) {
         const End &E = ends[e];
         if (coarse) {
@@ -1301,6 +1319,8 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
             return;
         }
         for (size_t k = 0; k < line.n_nodes(); k++) {
+            // the mark pass (slot null) takes every node, unless the replay is off
+            if ((slot != nullptr || !replay) && need_node != nullptr && !(*need_node)[k]) continue;
             const double *q = &line.nodes[3 * k];
             rows.push_back(std::hypot(std::hypot(E.pt[0] - q[0], E.pt[1] - q[1]), a_wire));
             rows.push_back(end_above ? end_z[e] : line_z[k]);
@@ -1342,6 +1362,12 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
                 #pragma omp for schedule(dynamic, 4) nowait
 #endif
                 for (std::ptrdiff_t ep = 0; ep < ne; ep++) {
+                    if (!replay && need_end != nullptr) {
+                        bool any = false;
+                        for (size_t e = g0; e < g1; e++)
+                            if (rep[e - g0] == static_cast<size_t>(ep) && (*need_end)[e]) any = true;
+                        if (!any) continue;
+                    }
                     rows.clear();
                     end_rows(uniq[static_cast<size_t>(ep)], rows, nullptr);
                     cheb.mark(rows.data(), rows.size() / 3, mine);
@@ -1354,6 +1380,10 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
             cheb.prepare(all);
         }
         std::vector<EndVec> uv(uniq.size());
+        std::vector<char> uneed(uniq.size(), need_end == nullptr ? 1 : 0);
+        if (need_end != nullptr)
+            for (size_t e = g0; e < g1; e++)
+                if ((*need_end)[e]) uneed[rep[e - g0]] = 1;
 #if defined(_OPENMP)
         #pragma omp parallel num_threads(nt) if (nt > 1)
 #endif
@@ -1367,6 +1397,12 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
             for (std::ptrdiff_t ep = 0; ep < ne; ep++) {
                 if (stop.load(std::memory_order_relaxed) || cheb_cancelled(cancel)) {
                     stop.store(true, std::memory_order_relaxed);
+                    continue;
+                }
+                if (!uneed[static_cast<size_t>(ep)]) {
+                    EndVec &ev = uv[static_cast<size_t>(ep)];
+                    ev.vV.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
+                    ev.vW.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
                     continue;
                 }
                 rows.clear();
@@ -1416,9 +1452,12 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
 // (`end_vectors_cheb`; `coarse`, C's coarse line, serves the row loop), the
 // folds unchanged.
 template <class P>
+// `restricted` (momwire#2323, with `cheb`): T holds a restricted fill's kept
+// rows only, so a row-loop end none of whose live rows T holds, and a line
+// node of R no held row reads, are not evaluated (`end_vectors_cheb`).
 void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis &R, const RAxis &C,
                         bool r_above, Block &T, ni_eval::CrossingCheb *cheb = nullptr,
-                        const Axis *coarse = nullptr) {
+                        const Axis *coarse = nullptr, bool restricted = false) {
     const int64_t nR = R.n_basis, nC = C.n_basis;
     auto live = [](const RAxis &ax) {
         std::set<int64_t> s;
@@ -1474,8 +1513,22 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
             }
         }
     };
+    std::vector<char> need_end, need_node;
+    if (restricted) {
+        if (cheb == nullptr) throw std::logic_error("crossing: a restricted block needs the table");
+        need_end.assign(R.ends.size(), 0);
+        for (size_t e = 0; e < R.ends.size(); e++)
+            for (int64_t a : R.nz[e].idx)
+                if (posLA[static_cast<size_t>(a)] >= 0) need_end[e] = 1;
+        need_node.assign(R.n_nodes(), 0);
+        for (int64_t r : T.rows)
+            for (const CSR *M : {&R.F, &R.Fd})
+                for (int64_t jj = M->indptr[static_cast<size_t>(r)]; jj < M->indptr[static_cast<size_t>(r) + 1]; jj++)
+                    need_node[static_cast<size_t>(M->indices[static_cast<size_t>(jj)])] = 1;
+    }
     if (cheb)
-        end_vectors_cheb<P>(c, *cheb, be, a_wire, R.ends, C, coarse, r_above, row_fold);
+        end_vectors_cheb<P>(c, *cheb, be, a_wire, R.ends, C, coarse, r_above, row_fold,
+                            restricted ? &need_end : nullptr);
     else
         end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold);
     // Column loop: C's ends against R's line (W, then V), batched the same way.
@@ -1524,7 +1577,8 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
         }
     };
     if (cheb)
-        end_vectors_cheb<P>(c, *cheb, be, a_wire, C.ends, R, nullptr, !r_above, col_fold);
+        end_vectors_cheb<P>(c, *cheb, be, a_wire, C.ends, R, nullptr, !r_above, col_fold, nullptr,
+                            restricted ? &need_node : nullptr);
     else
         end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold);
     // `answer`: E_c[LA, :] = 0; dest[LA, :] += E_r; dest[:, LB] += E_c.
@@ -1552,9 +1606,13 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
 // each T2 endpoint of A (above rows) and P (below rows), np.add.at'ed.
 //
 // With `cheb` (`crossing_cheb`) V is read from the fill's table.
+//
+// `keep` (momwire#2323, a restricted fill, with `cheb`): every end's rows are
+// marked and prepared, and only an end whose row is kept is read and added.
 std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
                              const std::vector<std::pair<int64_t, int>> &tents, uintptr_t cancel_flag,
-                             ni_eval::CrossingCheb *cheb = nullptr) {
+                             ni_eval::CrossingCheb *cheb = nullptr, const std::vector<char> *keep = nullptr) {
+    if (keep != nullptr && cheb == nullptr) throw std::logic_error("crossing: restricted charges need the table");
     const Front &f = *c.f;
     const size_t T = tents.size();
     const int64_t n = f.n_basis;
@@ -1653,10 +1711,34 @@ std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
                 std::vector<double> rows;
                 for (size_t i = 0; i < rr.size(); i++) rows.insert(rows.end(), {std::hypot(rr[i], r), zz[i], zzp[i]});
                 ni_eval::CrossingCheb::Need need = cheb->need();
-                cheb->mark(rows.data(), rr.size(), need);
+                if (keep == nullptr || ni_eval::crossing_cheb_preload_on()) {
+                    cheb->mark(rows.data(), rr.size(), need);
+                } else {
+                    // the replay off (a test's hook): the kept ends' rows alone
+                    for (size_t e = 0; e < E; e++)
+                        if ((*keep)[static_cast<size_t>(row[e])])
+                            cheb->mark(&rows[3 * e * ts.size()], ts.size(), need);
+                }
                 cheb->prepare(need);
                 te.resize(rr.size());
-                cheb->rows(rows.data(), rr.size(), te.data());
+                if (keep == nullptr) {
+                    cheb->rows(rows.data(), rr.size(), te.data());
+                } else {
+                    // the kept ends' rows alone (the table is read only)
+                    std::vector<double> sub;
+                    std::vector<size_t> at;
+                    for (size_t e = 0; e < E; e++) {
+                        if (!(*keep)[static_cast<size_t>(row[e])]) continue;
+                        for (size_t q = 0; q < ts.size(); q++) {
+                            const size_t i = e * ts.size() + q;
+                            sub.insert(sub.end(), {rows[3 * i], rows[3 * i + 1], rows[3 * i + 2]});
+                            at.push_back(i);
+                        }
+                    }
+                    std::vector<Six> got(at.size());
+                    if (!at.empty()) cheb->rows(sub.data(), at.size(), got.data());
+                    for (size_t q = 0; q < at.size(); q++) te[at[q]] = got[q];
+                }
             } else {
                 tables(be, r, rr, zz, zzp, nullptr, te);
             }
@@ -1666,6 +1748,7 @@ std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
         }
         const std::vector<double> &qq = above ? q_a : q_b;
         for (size_t e = 0; e < E; e++) {
+            if (keep != nullptr && !(*keep)[static_cast<size_t>(row[e])]) continue;
             const double sg = ax.ends[e].sign;
             for (size_t t = 0; t < T; t++) {
                 const cd cv = np_cmul(c.c1, V[e * T + t]);
@@ -1687,9 +1770,15 @@ std::vector<cd> node_charges(const Ctx &c, const RAxis &A, const RAxis &P,
 // a table holds (`CrossingCheb::Declined`, which can come at any prepare --
 // so every block is held until all are formed, then folded). `parts`: the
 // below sources' radius partition, then the above sources'.
+//
+// `kr` (momwire#2323): a restricted fill's kept rows (`KeptRows`). Each block
+// holds only its kept test rows and the charges only the kept rows; every
+// table call is the square fill's, and the folds write the kept rows of z.
 bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector<int64_t> &rows_a,
                  const std::vector<int64_t> &rows_b, const std::array<std::map<double, std::vector<int64_t>>, 2> &parts,
-                 const std::vector<std::pair<int64_t, int>> &tents, cd *z, uintptr_t cancel_flag) {
+                 const std::vector<std::pair<int64_t, int>> &tents, cd *z, uintptr_t cancel_flag,
+                 const KeptRows *kr = nullptr) {
+    const std::vector<char> *keep = kr != nullptr ? kr->keep : nullptr;
     const int64_t n = c.f->n_basis;
     ni_eval::Evaluator ev;
     ev.k_p = c.k_p;
@@ -1722,17 +1811,25 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
                 const RAxis axc = axis_coarse(c, part.second);
                 held.push_back(Held{src_below, Block()});
                 Block &t = held.back().t;
-                t.shape(n, rows, cols);
-                if (src_below) {
-                    main_cheb(c, cheb, be, r, A, ax, t, false, axc);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc);
+                if (keep == nullptr) {
+                    t.shape(n, rows, cols);
                 } else {
-                    main_cheb(c, cheb, be, r, ax, P, t, true, axc);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc);
+                    std::vector<int64_t> kept_rows;
+                    for (int64_t ri : rows)
+                        if ((*keep)[static_cast<size_t>(ri)]) kept_rows.push_back(ri);
+                    t.shape(n, kept_rows, cols);
+                }
+                const bool rs = keep != nullptr;
+                if (src_below) {
+                    main_cheb(c, cheb, be, r, A, ax, t, false, axc, rs);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc, rs);
+                } else {
+                    main_cheb(c, cheb, be, r, ax, P, t, true, axc, rs);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc, rs);
                 }
             }
         }
-        if (!tents.empty()) ch = node_charges(c, A, P, tents, cancel_flag, &cheb);
+        if (!tents.empty()) ch = node_charges(c, A, P, tents, cancel_flag, &cheb, keep);
         cheb.finish();
     } catch (const ni_eval::CrossingCheb::Declined &) {
         ni_eval::crossing_cheb_declined();
@@ -1740,6 +1837,35 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
     }
     // The folds, `Z[rows, cols] -= t` then `Z[:, cols] += charges`, as the
     // shipped route spells them.
+    if (kr != nullptr) {
+        // into the kept rows of the restricted target, entry for entry the
+        // same subtraction and addition
+        const int64_t s0 = kr->ds0, s1 = kr->ds1;
+        for (const Held &h : held) {
+            const std::vector<int64_t> &rows = h.t.rows;
+            const std::vector<int64_t> &cols = h.t.cols;
+            const size_t ncols = cols.size();
+            for (size_t rq = 0; rq < rows.size(); rq++) {
+                const int64_t zr = kr->zrow[rows[rq]];
+                for (size_t cq = 0; cq < ncols; cq++) {
+                    cd &e = z[zr * s0 + cols[cq] * s1];
+                    const cd v = h.t.v[rq * ncols + cq];
+                    e = cd(e.real() - v.real(), e.imag() - v.imag());
+                }
+            }
+        }
+        const size_t T = tents.size();
+        for (size_t t = 0; t < T; t++) {
+            const int64_t col = tents[t].first;
+            for (int64_t i = 0; i < n; i++) {
+                if (!(*keep)[static_cast<size_t>(i)]) continue;
+                cd &e = z[kr->zrow[i] * s0 + col * s1];
+                const cd v = ch[static_cast<size_t>(i) * T + t];
+                e = cd(e.real() + v.real(), e.imag() + v.imag());
+            }
+        }
+        return true;
+    }
     for (const Held &h : held) {
         const std::vector<int64_t> &rows = h.src_below ? rows_a : rows_b;
         const std::vector<int64_t> &cols = h.src_below ? rows_b : rows_a;
@@ -1782,7 +1908,9 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
 // `small` (when given) is set where a fill is under `crossing_cheb`'s size
 // scope and so builds no table.
 bool crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                           uintptr_t cancel_flag, bool cheb_only = false, bool *small = nullptr) {
+                           uintptr_t cancel_flag, bool cheb_only = false, bool *small = nullptr,
+                           const KeptRows *kr = nullptr) {
+    if (kr != nullptr && !cheb_only) throw std::logic_error("crossing: a restricted fill is the table's alone");
     const Ctx c = make_ctx(f);
     const int64_t n = f.n_basis;
     const RAxis A = crossing_path_axis(f, tents, false);
@@ -1829,7 +1957,7 @@ bool crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<in
         };
         if (!ni_eval::crossing_cheb_in_scope(ni_eval::ChebSize(axis(above), axis(below)))) {
             if (small) *small = true;
-        } else if (cheb_blocks(c, A, P, rows_a, rows_b, {below, above}, tents, z, cancel_flag)) {
+        } else if (cheb_blocks(c, A, P, rows_a, rows_b, {below, above}, tents, z, cancel_flag, kr)) {
             return true;
         }
         if (cheb_only) return false;
@@ -2305,11 +2433,11 @@ void crossing_blocks(const Front &f, std::vector<cd> &z,
 }
 
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
-                          uintptr_t cancel_flag, bool *small) {
-    if (k == f.k) return crossing_blocks_exact(f, z, tents, cancel_flag, true, small);
+                          uintptr_t cancel_flag, bool *small, const KeptRows *kept) {
+    if (k == f.k) return crossing_blocks_exact(f, z, tents, cancel_flag, true, small, kept);
     Front fa;
     crossing_front_at(f, k, fa);
-    return crossing_blocks_exact(fa, z, tents, cancel_flag, true, small);
+    return crossing_blocks_exact(fa, z, tents, cancel_flag, true, small, kept);
 }
 
 void crossing_blocks(const Front &f, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
