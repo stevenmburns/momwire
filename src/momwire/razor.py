@@ -6393,16 +6393,23 @@ class RazorSolver(
         from the C++ fill's table route (`razor_crossing_cheb`), added into Z
         in place, so this fill's matrix is the nec5-razor2p executable's bit
         for bit. False, and Z untouched, for this route's own cross terms under
-        its own levers: off, a restricted fill (`z_of`), the Gauss path rule
+        its own levers: off, a restricted fill (`z_of`) on an accelerator
+        without the restricted serve, the Gauss path rule
         ("path-rule": the table route tests on NEC-5's), a front the C++ route
         does not build as this fill's or refuses ("front-refused": a bundle,
         say), a jacketed wire ("insulated": the C++ front carries no
         jacket), a fill under the size scope ("small", decided in the C++
         route, `ni_eval::crossing_cheb_in_scope`), or a deck that declines
-        the table ("declined"). `_CROSSING_CHEB_ROUTE` counts which."""
+        the table ("declined"). `_CROSSING_CHEB_ROUTE` counts which.
+
+        A restricted fill (`z_of`, a sector route's rows, momwire#2323) is
+        served by the same table: every table call the square fill makes is
+        made, and only the points a kept row reads are read, so each kept
+        row is the square fill's bit for bit. It counts under its reason
+        suffixed "_rows" ("table_rows" where it served)."""
         if not getattr(self, "_crossing_cheb", False):
             return False
-        if z_of is not None:
+        if z_of is not None and not hasattr(_acc, "razor_crossing_cheb_rows_2323"):
             why = "restricted"
         elif not self.nec5_quadrature:
             # The C++ route tests on NEC-5's two-point path rule (its
@@ -6432,10 +6439,17 @@ class RazorSolver(
                 bool(_near_interface._FACTORED_COLUMNS.get()),
                 _CHUNK_ELEMS,
                 self._cancel_flag,
+                **(
+                    {}
+                    if z_of is None
+                    else {"z_rows": np.ascontiguousarray(z_of, dtype=np.int64)}
+                ),
             )
-        route = why or "table"
+        # "restricted" names the restricted fill itself: no suffix
+        rows = z_of is not None and why != "restricted"
+        route = (why or "table") + ("_rows" if rows else "")
         _CROSSING_CHEB_ROUTE[route] = _CROSSING_CHEB_ROUTE.get(route, 0) + 1
-        return route == "table"
+        return not why
 
     def _crossing_anchors_now(self, geom, tents, k, Z, restrict, rows_a, rows_b):
         """The opt-in `crossing_anchors` (`_razor_crossing_core.h`): when it

@@ -68,7 +68,10 @@ std::string fill_buried(const Front &f, std::vector<cd> &out, BuriedStages *stag
 // untouched, for a Front with no wire on each side or a deck that declines
 // the table, or one under its size scope (`*small`, when given, then set).
 // RazorSolver's route to the feature (`razor_crossing_cheb`).
-bool crossing_terms_cheb(const Front &f, double k, cd *z, uintptr_t cancel_flag, bool *small = nullptr);
+// `kept` (momwire#2323): a restricted fill's rows (`crossing_blocks_cheb`).
+struct KeptRows;
+bool crossing_terms_cheb(const Front &f, double k, cd *z, uintptr_t cancel_flag, bool *small = nullptr,
+                         const KeptRows *kept = nullptr);
 
 }  // namespace razor
 }  // namespace mw

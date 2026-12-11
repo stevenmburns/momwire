@@ -2907,6 +2907,8 @@ int crossing_cheb_set_check(int per_box) { return g_cheb_check_per_box.exchange(
 
 bool crossing_cheb_set_preload(bool on) { return g_cheb_preload.exchange(on); }
 
+bool crossing_cheb_preload_on() { return g_cheb_preload.load(); }
+
 size_t crossing_cheb_set_max_built(size_t boxes) { return g_cheb_max_built.exchange(boxes); }
 
 CrossingChebCounts crossing_cheb_counts(bool reset) {
