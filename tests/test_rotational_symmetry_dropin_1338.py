@@ -19,8 +19,8 @@ What is held here:
   solved densely to the bit, the reason on `rotational_symmetry_declined`,
   in the fill report's `sector.declined`, and warned as
   RotationalSymmetryDeclined;
-- razor2p, which has no sector route (momwire#1251), runs as with the
-  variable off and line 2 does not name it.
+- razor2p takes its sector route (momwire#2323, `_razor_sector`) on a deck
+  whose hub lists its mast first, and line 2 names it.
 """
 
 from __future__ import annotations
@@ -176,7 +176,7 @@ def test_the_registry_entry():
     assert FEATURE.kwarg == "rotational_symmetry"
     assert FEATURE.kind == "python"
     assert FEATURE.reach == F._level("dropin-linux-windows") == 4
-    assert FEATURE.solvers == ("bspline", "sinusoidal")
+    assert FEATURE.solvers == ("bspline", "razor", "sinusoidal")
     assert not FEATURE.default and not FEATURE.offer
     assert FEATURE.drift <= F.DEFAULT_DRIFT_MAX
     for platform in ("linux", "win32"):
@@ -187,10 +187,10 @@ def test_the_registry_entry():
     assert FEATURE.reach < F._level("exe-nec5-bs2-razor2p-windows")
 
 
-def test_razor2p_does_not_honour_it():
-    # momwire#1251: no sector route on razor2p yet, so the variable is not
-    # read there and line 2 does not name it.
-    assert not F.honours("rotational_symmetry", "razor")
+def test_razor2p_honours_it():
+    # momwire#2323: razor2p's sector route (`_razor_sector`); the Galerkin
+    # subclass still refuses the keyword by name.
+    assert F.honours("rotational_symmetry", "razor")
     assert not F.honours("rotational_symmetry", "sinusoidal_galerkin")
 
 
@@ -407,13 +407,15 @@ def test_the_nec42_sinusoidal_slot_declines_by_its_junction_rule(no_features):
     assert declined and "NEC-4 junction rule" in declined[0]
 
 
-def test_razor2p_runs_as_with_it_off(no_features):
+def test_razor2p_takes_the_route(no_features):
+    # momwire#2323: the hub lists its mast first, so razor2p's tents are
+    # carried onto tents and the route serves; line 2 names it.
     deck = screen("nec5")
-    off_text, _, _ = run(no_features, "nec5", "razor2p", deck, None)
+    off_text, off, _ = run(no_features, "nec5", "razor2p", deck, None)
     on_text, on, declined = run(no_features, "nec5", "razor2p", deck, "1")
-    assert on.sector_solves == 0 and not declined
-    assert unclocked(on_text) == unclocked(off_text)
-    assert "+rotational_symmetry" not in on_text.splitlines()[1]
+    assert off.sector_solves == 0
+    assert on.sector_solves > 0 and not declined
+    assert on_text.splitlines()[1].endswith("+rotational_symmetry")
 
 
 def test_line_2_says_uncertified_on_macos(no_features, monkeypatch):
@@ -424,4 +426,5 @@ def test_line_2_says_uncertified_on_macos(no_features, monkeypatch):
     )
     monkeypatch.setattr(F.sys, "platform", "linux")
     assert F.stamp("dropin", solver="bspline") == "+rotational_symmetry"
-    assert F.stamp("dropin", solver="razor") == ""
+    assert F.stamp("dropin", solver="razor") == "+rotational_symmetry"
+    assert F.stamp("dropin", solver="sinusoidal_galerkin") == ""

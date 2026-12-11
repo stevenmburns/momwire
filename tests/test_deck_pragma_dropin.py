@@ -294,13 +294,16 @@ def test_rotational_symmetry_pragma_declines_a_deck_it_cannot_serve(
     assert declined_var == declined
 
 
-def test_razor2p_ignores_the_rotational_symmetry_pragma_as_the_variable(no_features):
-    # razor2p does not honour it: not run and not named, and not "ignored"
-    # either (it is a pragma feature here; the solver is what ignores it).
-    text, probe, _ = _rot_run(no_features, "nec5", "razor2p", _rot("nec5"))
-    assert probe.sector_solves == 0
-    line2 = text.splitlines()[1]
-    assert "+" not in line2 and "pragma" not in line2
+def test_razor2p_takes_the_rotational_symmetry_pragma_as_the_variable(no_features):
+    # razor2p honours it (momwire#2323): the pragma runs the route as the
+    # variable does, and line 2 names it as the variable's.
+    deck = _rot("nec5")
+    text, probe, declined = _rot_run(no_features, "nec5", "razor2p", deck)
+    assert probe.sector_solves > 0 and declined == []
+    assert text.splitlines()[1].endswith(stamp_as_variable(ROT, "razor2p"))
+    no_features.setenv(ROT, "1")
+    by_var, _probe, _ = _rot_run(no_features, "nec5", "razor2p", deck)
+    assert unclocked(by_var) == unclocked(text)
 
 
 # --- names it does not take --------------------------------------------------------
