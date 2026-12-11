@@ -537,16 +537,16 @@ is written to stderr as an advisory (on the NEC-5 and NEC-4.2 drop-ins when
 `GW` tags, and when the wires are N copies of a sector but a load or source
 sits on only some of them, it says so and names that wire.
 
-A radial field in the soil is the one deck that qualifies and is still
-solved the ordinary way. Where the crossing table (`crossing_cheb`, on by
-default) fills the entries between the wires above the ground and those in
-it, it fills the whole matrix, and the ordinary solve is then faster than
-filling one sector without it: 1.25 times at three buried radials, three
-to four and a half times at 16 to 64. So on such a deck the
-variable leaves the route off, the answer is the ordinary one to the bit,
-and the reason reads `the crossing table fills the whole matrix faster than
-one sector`, whether or not the deck would have qualified. A field too small for the table (two buried radials), an
-elevated screen, or `MOMWIRE_X_CROSSING_CHEB=0` keeps the route.
+A radial field in the soil, where the crossing table (`crossing_cheb`, on
+by default) fills the entries between the wires above the ground and those
+in it, fills one sector through the same table, and the route is the
+faster solve: 1.0 to 1.2 times on a small or headed field, and two to
+three times at 16 to 64 buried radials. Its answer agrees with the ordinary
+solve's within the table's own bound. Under `pair_reuse` the table fills
+only the whole matrix, so there the variable leaves the route off, the
+answer is the ordinary one to the bit, and the reason reads `under
+pair_reuse the crossing table fills the whole matrix faster than one
+sector`, whether or not the deck would have qualified.
 
 The copies must agree to 1e-6 of the deck's largest dimension, which a model
 typed by hand to seven significant digits does. A deck whose copies agree to
@@ -607,8 +607,8 @@ When two readings fill the same rows the rotated sectors are taken, then the
 split, then the mirror group, so a deck that is N copies of one sector as a
 whole is solved exactly as `rotational_symmetry` solves it. A deck no reading serves is solved the
 ordinary way, and the reason is given as for `rotational_symmetry`; so is a
-radial field in the soil that the crossing table serves, for the same
-reason as there. The split
+radial field in the soil under `pair_reuse`, for the same reason as
+there. The split
 needs the radial field and the rest of the deck to carry one wire radius and
 one insulation; a mast of another radius than its radials goes to one of the
 other two readings. Only the vertical mirrors and rotations a horizontal
