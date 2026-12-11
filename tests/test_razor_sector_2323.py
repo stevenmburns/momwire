@@ -24,8 +24,8 @@ The gates, and why each is not green by construction:
 * the route's port Z is the default (square table) solve's within the
   switches' registry drift, `pair_reuse` with it within drift of
   `pair_reuse` alone;
-* the tents: a hub whose first listed end is a sector wire is declined,
-  naming momwire#1251;
+* the tents: a hub whose first listed end is a sector wire is served,
+  re-referenced to its mast (momwire#1251, test_razor_sector_hubs_1251);
 * the cost rule: the variable takes the route on every deck measured
   (`RazorSolver._sector_route_slower`).
 
@@ -303,19 +303,23 @@ def _mast_last(text):
     return "\n".join(lines) + "\n"
 
 
-def test_a_hub_spelled_from_a_radial_is_declined(no_features):
+def test_a_hub_spelled_from_a_radial_is_served(no_features):
     """razor's hub tents run from the junction's first listed end. With the
     radials listed before the mast that is a radial, whose through-currents
-    no rotation permutes: the variable declines, naming momwire#1251, and
-    the deck is solved densely."""
+    no rotation permutes: the route re-references the hub to the mast
+    (`_razor_sector.Hubs`, momwire#1251) and serves, the restricted table
+    with it. The answer gates are test_razor_sector_hubs_1251's."""
     _no_cost_rule(no_features)
     text = _mast_last(_deck("r3"))
+    _s, z_ref, _routes, _out = _solve(no_features, text)
     no_features.setenv(ROT, "1")
-    solver, _z, routes, _out = _solve(no_features, text)
-    assert solver._rotational_map is None
-    reason = solver.rotational_symmetry_declined
-    assert reason is not None and "momwire#1251" in reason and "tents" in reason
-    assert routes == {"table": 1}
+    hubs = _razor_sector.RUNS["hubs"]
+    solver, z, routes, _out = _solve(no_features, text)
+    assert solver._rotational_map is not None
+    assert solver.rotational_symmetry_declined is None
+    assert _razor_sector.RUNS["hubs"] == hubs + 1
+    assert routes == {"table_rows": 1}
+    assert float(np.max(np.abs(z - z_ref)) / np.max(np.abs(z_ref))) < 1e-9
 
 
 def test_the_cost_rule_threshold():
