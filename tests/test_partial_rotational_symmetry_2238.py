@@ -159,7 +159,7 @@ def test_the_registry_entry():
     assert f.default is False and f.pragma is False
     assert f.drift <= F.DEFAULT_DRIFT_MAX
     assert f.label and f.summary
-    assert set(f.solvers) == {"bspline", "sinusoidal"}
+    assert set(f.solvers) == {"bspline", "razor", "sinusoidal"}
     assert not F.enabled(NAME, None, solver="bspline")
 
 

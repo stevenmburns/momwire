@@ -379,6 +379,8 @@ from . import (
     _near_surface,
     _potential_ground,
     _razor_class,
+    _razor_sector,
+    _rotational_symmetry,
     _razor_exact_plan,
     _schedule,
     _sommerfeld,
@@ -1981,7 +1983,7 @@ class RazorSolver(
             "charge_support": ("basis-implied",),
             "kernel": ("reduced", "extended"),
             "quadrature": ("converged", "nec5"),
-            "solve_strategy": ("dense",),
+            "solve_strategy": ("dense", "sector"),
             "feed_model": ("node-port",),
         },
         grounds=frozenset({"pec", "refl-coef", "sommerfeld"}),
@@ -2102,6 +2104,8 @@ class RazorSolver(
         crossing_anchors=None,
         crossing_cheb=None,
         mixed_lu=None,
+        rotational_symmetry=None,
+        partial_rotational_symmetry=None,
         cancel=None,
         wire_labels=None,
         **unsupported,
@@ -2199,6 +2203,14 @@ class RazorSolver(
             crossing_cheb=crossing_cheb,
             pair_reuse=None if pair_reuse is None else bool(pair_reuse),
             mixed_lu=mixed_lu,
+            rotational_symmetry=(
+                None if rotational_symmetry is None else bool(rotational_symmetry)
+            ),
+            partial_rotational_symmetry=(
+                None
+                if partial_rotational_symmetry is None
+                else bool(partial_rotational_symmetry)
+            ),
         )
         # momwire#1860 L1: the near-interface columns' factored route. None
         # defers to MOMWIRE_X_FACTORED_COLUMNS (`_features`, reach 1, native);
@@ -2498,6 +2510,14 @@ class RazorSolver(
         # not about a basis.  Validated here rather than at first solve so a
         # malformed gap is a constructor error like every sibling's.
         groups = self._find_junctions()
+        # The ungrounded junctions as the other families spell them (each a
+        # list of `(wire, end)`), which the sector routes' deck rule reads
+        # (`_rotational_symmetry.sector_map`, momwire#2323).
+        self.junctions = [
+            [(int(w), str(e)) for w, e in g["ends"]]
+            for g in groups
+            if not g["grounded"]
+        ]
 
         # ---- the one-segment wire (momwire#608) --------------------------
         # A one-segment wire used to be refused outright, on the grounds that
@@ -2695,6 +2715,71 @@ class RazorSolver(
                 RuntimeWarning,
                 stacklevel=2,
             )
+        # momwire#2323: the sector routes (`_razor_sector`), the harmonic
+        # reading and the mirror group, as on the point-matched sinusoidal
+        # solver. LAST: the check reads the junctions, ports and loading
+        # above, and refuses (keyword) or declines (variable) here. None is
+        # the whole of the default path: no attribute the dense fill or
+        # solve reads changes, and no route code runs.
+        self._rotational_map = None
+        self._rotational_copy_spread = None
+        self.rotational_symmetry, self._rotational_map = _rotational_symmetry.resolve(
+            self,
+            rotational_symmetry,
+            bound["rotational_symmetry"],
+            self._rotational_check,
+            extra_refusal=(
+                "rotational symmetry: the exact kernel does not serve the sector"
+                " route's restricted rows (momwire#1408)."
+                if self.exact_kernel
+                else None
+            ),
+            partial=(
+                None
+                if partial_rotational_symmetry is None
+                else bool(partial_rotational_symmetry)
+            ),
+            partial_bound=bound["partial_rotational_symmetry"],
+            # The split is bs2's alone (momwire#2238 step 2).
+            readings=("harmonic", "mirror"),
+            slower=self._sector_route_slower,
+        )
+        if self._rotational_map is not None and self._rotational_map.symmetric:
+            # The idealised polylines `_adopt` swapped in are the deck the
+            # C++ routes must build too (the crossing table checks its
+            # front's segments against the fill's).
+            self._cxx_kwargs["wires"] = list(self.wires_polylines)
+
+    # -- the sector routes (momwire#2323, `_razor_sector`) -------------------
+
+    def _rotational_ground_kind(self):
+        """The ground's name for the rotational-symmetry rule, as the other
+        families answer it: every ground razor fills is invariant under a
+        rotation about a vertical axis."""
+        if self.ground_z is None:
+            return "free"
+        if self.ground_eps is None:
+            return "pec"
+        return self.ground_model
+
+    def _rotational_check(self):
+        """The deck rule (`_rotational_symmetry.sector_map`) and razor's own:
+        its tents carried onto tents by the reading (`_razor_sector.reading`).
+        Reads the deck's geometry without caching it: `_adopt` may yet swap
+        in the idealised polylines."""
+        smap = _rotational_symmetry.sector_map(self)
+        held = self._cached_geometry
+        try:
+            _razor_sector.reading(self, smap, self._build_geometry())
+        finally:
+            self._cached_geometry = held
+        return smap
+
+    def _sector_route_slower(self):
+        """The sentence a sector route TRIED under its variable declines with
+        when it would be slower than the dense fill, or None
+        (`_rotational_symmetry.resolve`)."""
+        return None
 
     # -- the exact-kernel option's hooks (`_exact_kernel_seam`, momwire#1433)
     # Razor's feeds are knots: no gap of fixed width to offer.
@@ -7675,6 +7760,8 @@ class RazorSolver(
         into that end.
         """
         refuse_undriven(self._port_voltages())  # momwire#1164
+        if self._rotational_map is not None:
+            return _razor_sector.compute_impedance(self)
         geom = self._build_geometry()
         self._checkpoint()
         Z = self._assemble_Z(geom, self.k)
@@ -7777,6 +7864,16 @@ class RazorSolver(
         `basis` is an opaque `_RazorBasis` handle, stable across the ports
         of this one solution and NOT across solves.
         """
+        if self._rotational_map is not None:
+            # The sector routes (momwire#2323) fill one sector's rows; a
+            # sweep's prepared square stencils are not theirs to read.
+            Y, X, geom = _razor_sector.compute_port_solution(self)
+            return PortSolution(
+                y=Y,
+                coeffs=X,
+                port_currents=Y,
+                basis=_RazorBasis(geom=geom, k=self.k),
+            )
         if prepared is None and _CXX_FRONT and _razor_cxx_wanted():
             solution = self._cxx_front_port_solution()
             if solution is not None:
@@ -8514,6 +8611,17 @@ class RazorSolver(
         """
         k_array = np.asarray(k_array, dtype=np.float64)
         refuse_undriven(self._port_voltages())  # momwire#1164, before any fill
+        if self._rotational_map is not None:
+            # The sector routes (momwire#2323): one sector fill and solve per
+            # k, as `_rotational_symmetry.compute_impedance_swept` loops.
+            n_p = self._port_count()
+            out = np.empty((k_array.shape[0], n_p), dtype=np.complex128)
+            with self._k_restored():
+                for i, kk in enumerate(k_array):
+                    self._checkpoint()
+                    self._set_k(float(kk))
+                    out[i] = np.atleast_1d(_razor_sector.compute_impedance(self)[0])
+            return out[:, 0] if len(self.feeds) == 1 else out
         geom = self._build_geometry()
         self._refuse_coincident_segments(geom)
         self._checkpoint()
@@ -8566,7 +8674,10 @@ class RazorSolver(
         geom = self._build_geometry()
         self._refuse_coincident_segments(geom)
         self._checkpoint()
-        prepared = self._assemble_Z_prepare(geom)
+        # The sector routes read no square stencils (momwire#2323).
+        prepared = (
+            None if self._rotational_map is not None else self._assemble_Z_prepare(geom)
+        )
         with self._k_restored():
             for kk in k_array:
                 self._checkpoint()

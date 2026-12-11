@@ -1344,11 +1344,12 @@ FEATURES: dict[str, Feature] = {
         # `sector.declined`, a RotationalSymmetryDeclined warning). Never
         # auto-selected and off by default.
         #
-        # bs2 / bs1 and the point-matched sinusoidal solver honour it. razor2p
-        # has no sector route yet (momwire#1251), so it is not in `solvers`:
-        # there the variable is accepted, unread and unstamped, and the deck
-        # is solved as with it off. Nor is the Galerkin subclass, whose
-        # keyword refuses by name.
+        # bs2 / bs1, the point-matched sinusoidal solver and razor2p
+        # (momwire#2323, `_razor_sector`) honour it. razor2p serves a deck
+        # whose tents the rotation permutes: a hub's through-currents run from
+        # its first listed end, so a hub listing its mast first; a hub
+        # spelled from a sector wire is declined, naming momwire#1251. Not the
+        # Galerkin subclass, whose keyword refuses by name.
         #
         # Reach 4, `dropin-linux-windows`, as pair_reuse: the drop-in on
         # Linux and Windows is the route asked for, and the levels above it
@@ -1395,11 +1396,16 @@ FEATURES: dict[str, Feature] = {
         # to promise for every deck, which is why it is said rather than
         # registered; the typed deck itself sits 1.9e-8 and 9.5e-9 from the
         # same screen at full precision.
+        # razor2p (Rocketlake, avx2, 2026-12-10; scratch/2323-razor-sym, the
+        # NEC-5 drop-in): invented buried screens of 2 to 32 radials, bare
+        # and under a flat head, and elevated ones of 16 and 32, against the
+        # dense solve: 3.6e-10 at most (3 radials, which bs2's route moves by
+        # the same 3.6e-10), 1e-10 or less on every other deck.
         Feature(
             name="rotational_symmetry",
             reach=4,
             env="MOMWIRE_X_ROTATIONAL_SYMMETRY",
-            solvers=("bspline", "sinusoidal"),
+            solvers=("bspline", "razor", "sinusoidal"),
             kind="python",
             issue=1338,
             since="2026-11-24",
@@ -1432,10 +1438,10 @@ FEATURES: dict[str, Feature] = {
         # chosen per solver (`_rotational_readings`), never process-wide.
         #
         # bs2 / bs1 take all three readings; the point-matched sinusoidal
-        # solver the rotation and the mirror group (the split is bs2's
-        # alone). Reach 1, the hosted app: a new feature, and offering it
-        # further is the maintainer's call. Python-kind, so a drop-in runs it
-        # stamped uncertified; no executable carries it.
+        # solver and razor2p (momwire#2323) the rotation and the mirror group
+        # (the split is bs2's alone). Reach 1, the hosted app: a new feature,
+        # and offering it further is the maintainer's call. Python-kind, so a
+        # drop-in runs it stamped uncertified; no executable carries it.
         #
         # `drift`: every served reading against the dense solve of the same
         # deck, |dZin|/|Zin| (Rocketlake, avx2, 2026-12-07;
@@ -1450,12 +1456,15 @@ FEATURES: dict[str, Feature] = {
         # route: with it off (MOMWIRE_CROSSING_FORCE_DENSE=1) they are 8.9e-14
         # and 2.3e-13. On momwire's nec_portal corpus (71 decks, 27 served)
         # the port admittance moves 2.8e-12 (bs2) and 3.4e-11 (sinusoidal) at
-        # most. 1e-9 is the route's own bar, as rotational_symmetry's.
+        # most. razor2p (2026-12-10, scratch/2323-razor-sym): the harmonic
+        # reading and the C2v group on the invented buried screens, 3.6e-10
+        # at most (3 radials, as its rotational_symmetry). 1e-9 is the
+        # route's own bar, as rotational_symmetry's.
         Feature(
             name="partial_rotational_symmetry",
             reach=1,
             env="MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY",
-            solvers=("bspline", "sinusoidal"),
+            solvers=("bspline", "razor", "sinusoidal"),
             kind="python",
             issue=2238,
             since="2026-12-07",

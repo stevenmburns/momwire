@@ -174,10 +174,10 @@ def test_a_deck_that_tries_nothing_has_no_note(features):
 
 
 def test_a_switch_the_basis_ignores_gets_no_note(features):
-    """razor2p ignores rotational symmetry: line 2 does not name it, so no
-    note does either."""
+    """sg (the Galerkin sinusoidal) ignores rotational symmetry: line 2
+    does not name it, so no note does either."""
     features(ROT)
-    text = _shell.render(vertical(), basis="razor2p")
+    text = _shell.render(vertical(), basis="sg")
     assert "+rotational_symmetry" not in head(text)[1]
     assert head(text, 5)[2:5] == ["", "", ""]
 
