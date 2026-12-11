@@ -2627,7 +2627,6 @@ class BSplineSolver(
             ),
             partial_bound=bound["partial_rotational_symmetry"],
             readings=_rotational_symmetry.READINGS,
-            slower=self._sector_route_slower,
         )
         if self.exact_kernel_requested == "auto":
             self.exact_kernel = self._resolve_exact_kernel_auto()
@@ -2726,84 +2725,6 @@ class BSplineSolver(
         if self.ground_eps is None:
             return "pec"
         return self.ground_model
-
-    def _sector_route_slower(self):
-        """The sentence a sector route TRIED under its variable declines with
-        when it would be slower than the dense fill, or None. Asked before
-        the deck is read for sectors, so a deck that would not qualify
-        either is declined with this sentence.
-
-        The one such deck: a crossing deck whose square fill `crossing_cheb`
-        takes (`_crossing_table_serves`) under `pair_reuse`. The table serves
-        a sector's restricted rows too (momwire#2320), at a cost that shrinks
-        with them, but not under `pair_reuse`'s keyed cross family, whose
-        class map is the square fill's (the binding declines, "keyed"); that
-        restricted fill takes the shipped per-pair serve, which evaluates
-        every above x below pair whatever rows it is asked for. Measured
-        (Rocketlake avx2, 8 threads): 16 buried radials took 1.19 s under
-        the route against 0.34 s dense. Without `pair_reuse` the route is
-        never the slower on the decks measured -- 3 to 64 buried radials,
-        bare and under a flat head: 1.0-1.2x headed or at 3 radials, 1.9x
-        at 16, 2.6x at 32, 3.1x at 64 (scratch/2320-rows) -- and a
-        deck whose square fill keeps the shipped serve (under the size
-        scope, no crossing, the feature off) keeps the route as before."""
-        if not (self._reuse_on and self._crossing_table_serves()):
-            return None
-        # one printout line: the served note cuts at `_served.WIDTH` (132)
-        return (
-            "rotational symmetry: under pair_reuse the crossing table fills the "
-            "whole matrix faster than one sector (momwire#2320)."
-        )
-
-    def _crossing_table_serves(self):
-        """Whether the dense fill's crossing serve would take the
-        `crossing_cheb` table: the feature on, a deck with wires on both
-        sides of a crossing junction, the serve's own readiness
-        (`_crossing_cheb_unready`) and its size scope, asked of the C++
-        route itself (`bspline_crossing_cheb_in_scope`). A table that
-        declines inside the fill (its box limit) cannot be known here; that
-        fill serves the shipped way, as any declined table's does.
-
-        Reads the deck's own geometry, and leaves no geometry cached: the
-        sector route may yet swap in its idealised polylines (`_adopt`)."""
-        if not getattr(self, "_crossing_cheb", False):
-            return False
-        if self.ground_z is None or not self._has_buried_wires():
-            return False
-        if not hasattr(_acc, "bspline_crossing_cheb_in_scope"):
-            return False
-        if _crossing_cheb_unready(bool(self.junction_ports)):
-            return False
-        try:
-            if not self._crossing_junctions():
-                return False
-            two = self._two_radius_crossing()
-        except (ValueError, NotImplementedError):
-            # a deck the fill refuses: it refuses there, in its own words
-            return False
-        held = self._cached_geometry
-        try:
-            geom = self._build_geometry()
-        finally:
-            self._cached_geometry = held
-        below = self._below_segments(geom)
-        a_idx = np.nonzero(~below)[0]
-        b_idx = np.nonzero(below)[0]
-        if not (a_idx.size and b_idx.size):
-            return False
-        # `_crossing_context`'s `a_wire`: the axes' radius
-        a_wire = float(self._radius_per_wire[0]) if two is None else min(two)
-        return bool(
-            _acc.bspline_crossing_cheb_in_scope(
-                np.ascontiguousarray(geom["seg_l"], dtype=np.float64),
-                np.ascontiguousarray(geom["seg_r"], dtype=np.float64),
-                np.ascontiguousarray(geom["h_per_seg"], dtype=np.float64),
-                a_idx.astype(np.int64),
-                b_idx.astype(np.int64),
-                float(self.ground_z),
-                a_wire,
-            )
-        )
 
     def _rotational_check(self):
         """The §3 rule plus the scope condition that is about THIS route
@@ -3426,10 +3347,12 @@ class BSplineSolver(
         counted it.
 
         `z_rows` (momwire#2320): a restricted fill's row map, per basis row
-        its row of Z or -1 off the kept rows. The kept rows are the square
-        serve's bit for bit, and the serve contracts only the kernel pairs
-        they read; a fill under `pair_reuse`'s keyed cross family declines
-        ("keyed"). Counted under the reason suffixed "_rows"."""
+        its row of Z or -1 off the kept rows. The kept rows are the UNKEYED
+        square serve's bit for bit, and the serve contracts only the kernel
+        pairs they read. A restricted fill takes the unkeyed table under
+        `pair_reuse` too (momwire#2322): a keyed class map's representatives
+        depend on the rows asked, so the binding refuses one ("keyed").
+        Counted under the reason suffixed "_rows"."""
         why = _crossing_cheb_unready(bool(ctx.port_ends))
         if not why:
             blas = _aca.numpy_cblas(_CROSSING_CHEB_BLAS)
@@ -3458,7 +3381,8 @@ class BSplineSolver(
                 0.0 if ctx.a_below is None else float(ctx.a_below),
                 [] if ctx.wire_radius is None else [float(r) for r in ctx.wire_radius],
                 list(blas),
-                bool(ctx.cross_keyed),
+                # a restricted fill reads no class map (momwire#2322)
+                bool(ctx.cross_keyed) and z_rows is None,
                 bool(_near_interface._FACTORED_COLUMNS.get()),
                 int(self._cancel_flag),
                 z_rows=None

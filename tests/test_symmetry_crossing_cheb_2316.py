@@ -1,29 +1,33 @@
-"""The sector routes against bs2's crossing table (momwire#2316).
+"""The sector routes against bs2's crossing table under `pair_reuse`
+(momwire#2316, momwire#2322).
 
 A sector route (`rotational_symmetry`, `partial_rotational_symmetry`) fills
-a restricted set of rows. Under `pair_reuse` the table's keyed class map
-serves a crossing deck's SQUARE fill only, so that restricted fill takes the
-shipped crossing serve, which evaluates every above x below kernel pair
-whatever rows it is asked for: 3.6-4.4x slower than the default solve
-(scratch/2320-rows; without `pair_reuse` the table serves the rows, and the
-route is the faster, test_sector_rows_cheb_2320). The variable declines the
-route there, with a reason, and the dense solve is the default solve bit
-for bit. Every test here runs under `pair_reuse`.
+a restricted set of rows. Where the crossing table serves the square fill,
+it serves those rows too (momwire#2320), and under `pair_reuse` it serves
+them UNKEYED: the keyed cross family's class map is built over the rows
+asked, so a restricted fill reads none (`_crossing_cheb_serve`). The
+variable therefore takes the route under `pair_reuse` as it does without
+it. Every test here runs under `pair_reuse`.
 
 The gates, and why each is not green by construction:
 
-* the decline is proved by the solve, not the flag: no sector map, the
-  reason on the solver and in its fill report, a `RotationalSymmetryDeclined`
-  warning, and the dense fill's crossing serve counted as "table";
-* the declined solve's admittance equals the default solve's to the bit;
-* the route the decline replaced still answers the deck (adversarial: the
-  decline is not hiding a wrong answer): forced past the decline it agrees
-  with the dense solve within the table's own drift, and with the table off
-  as well it agrees with the dense shipped serve to 1e-9;
-* the decision is the fill's own: `_crossing_table_serves` is asked of the
-  C++ scope, and agrees with what the dense fill took on a deck under the
-  scope, one in it, one the hook moves out of it, and with the feature off;
-* where the table does not serve, the route serves as before.
+* the route is proved by the solve, not the flag: a sector map of the
+  reading's order and group, no decline, no `RotationalSymmetryDeclined`
+  warning, and the restricted fill's crossing serve counted as
+  "table_rows" (the C++ table, `_CROSSING_CHEB_ROUTE`);
+* the binding is asked for the unkeyed table: every call into
+  `bspline_crossing_cheb` is recorded, the square fill's with the cross
+  family keyed and the restricted one's without;
+* the route's port Z against `pair_reuse` alone within the route's
+  registry drift, and against the route alone within `pair_reuse`'s; with
+  `pair_reuse`'s one remaining lever on the route's fill (the same-edge
+  offset moments) turned off, the route alone to the bit on Linux, so the
+  crossing it took is the unkeyed table's and nothing else;
+* where the table does not serve (under its size scope, moved out of it by
+  the hook, or the feature off) the route serves the crossing the shipped
+  way, which keys it on the restricted rows; with the table off on both
+  sides it agrees with the dense shipped serve to 1e-9 (the readings'
+  exactness, `partial_rotational_symmetry`'s docs).
 
 Every deck is invented (tests/data/symmetry_cheb_2316, from
 scratch/2316-symcheb/gen.py: an 8 m vertical over N radials sloping into
@@ -32,7 +36,7 @@ the soil, `h` adding a flat two-arm head).
 
 from __future__ import annotations
 
-import types
+import sys
 import warnings
 from pathlib import Path
 
@@ -49,8 +53,9 @@ ROT = "MOMWIRE_X_ROTATIONAL_SYMMETRY"
 PARTIAL = "MOMWIRE_X_PARTIAL_ROTATIONAL_SYMMETRY"
 CHEB = "MOMWIRE_X_CROSSING_CHEB"
 REUSE = "MOMWIRE_X_PAIR_REUSE"
-# `crossing_cheb`'s registry drift (|dZ|/|Z| against off)
-DRIFT = _features.FEATURES["crossing_cheb"].drift
+# the registry drifts (|dZ|/|Z| against off) of the two switches composed
+ROUTE_DRIFT = _features.FEATURES["rotational_symmetry"].drift
+REUSE_DRIFT = _features.FEATURES["pair_reuse"].drift
 
 pytestmark = [
     pytest.mark.reach(4),
@@ -60,6 +65,9 @@ pytestmark = [
 _needs_table = pytest.mark.skipif(
     _aca.numpy_cblas(bspline._CROSSING_CHEB_BLAS) is None,
     reason="numpy bundles no OpenBLAS: the Python table route serves the shipped way",
+)
+_linux = pytest.mark.skipif(
+    sys.platform != "linux", reason="bit identity is Linux's contract alone"
 )
 
 # (deck, variable, the reading 0.103.0 took: its order and its mirror group)
@@ -82,121 +90,132 @@ def no_features(monkeypatch):
     return monkeypatch
 
 
-def _solve(name):
-    """`(solver, y, warnings, crossing_cheb routes this solve took)`."""
+def _solve(name, before_solve=None):
+    """`(solver, port Z, warnings, crossing_cheb routes this solve took)`;
+    `before_solve(solver)` runs between construction and the solve."""
     text = (DECKS / f"{name}.nec").read_text()
     before = dict(bspline._CROSSING_CHEB_ROUTE)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         solver = build_solver(parse(text), basis="bs2").solver
+        if before_solve is not None:
+            before_solve(solver)
         y = np.array(solver.compute_port_solution().y)
     routes = {
         k: v - before.get(k, 0)
         for k, v in bspline._CROSSING_CHEB_ROUTE.items()
         if v != before.get(k, 0)
     }
-    return solver, y, caught, routes
+    return solver, np.linalg.inv(y), caught, routes
 
 
 def _rel(a, b):
     return float(np.max(np.abs(a - b)) / np.max(np.abs(b)))
 
 
+def _no_offset_moments(solver):
+    solver._offset_reuse = False
+
+
 @_needs_table
 @pytest.mark.parametrize("name, var, order, group", ROUTES)
-def test_the_variable_declines_where_the_table_serves(
+def test_the_variable_takes_the_route_under_pair_reuse(
     no_features, name, var, order, group
 ):
-    _s, y_default, _w, routes_default = _solve(name)
-    assert routes_default == {"table": 1}, "the default solve must take the table"
+    calls = []
+    binding = bspline._acc.bspline_crossing_cheb
+
+    def recorded(*args, **kwargs):
+        # (restricted, cross_keyed): `cross_keyed` is the 22nd positional
+        calls.append((kwargs.get("z_rows") is not None, args[21]))
+        return binding(*args, **kwargs)
+
+    _s, z_reuse, _w, routes_reuse = _solve(name)
+    assert routes_reuse == {"table": 1}, "the dense solve must take the table"
     no_features.setenv(var, "1")
-    solver, y, caught, routes = _solve(name)
-    assert solver._rotational_map is None
-    assert solver.rotational_symmetry is False
-    assert "crossing table" in solver.rotational_symmetry_declined
-    assert "momwire#2320" in solver.rotational_symmetry_declined
-    assert solver.fill_report()["sector"]["declined"] == (
-        solver.rotational_symmetry_declined
+    no_features.setattr(bspline._acc, "bspline_crossing_cheb", recorded)
+    solver, z, caught, routes = _solve(name)
+    assert solver._reuse_on
+    assert solver._rotational_map is not None
+    assert solver._rotational_map.n_sectors == order
+    assert getattr(solver._rotational_map.group, "name", None) == group
+    assert solver.rotational_symmetry_declined is None
+    assert not any(
+        issubclass(w.category, rs.RotationalSymmetryDeclined) for w in caught
     )
-    assert any(
-        issubclass(w.category, rs.RotationalSymmetryDeclined)
-        and "crossing table" in str(w.message)
-        for w in caught
+    assert routes == {"table_rows": 1}
+    assert calls == [(True, False)], (
+        "the restricted fill must ask for the unkeyed table"
     )
-    assert routes == {"table": 1}
-    # the dense solve the decline takes IS the default solve
-    assert np.array_equal(y, y_default)
+    assert solver._fill_cross_keyed is None
+    assert solver.pair_reuse_declined == bspline.BURIED_REUSE_UNREAD
+    assert _rel(z, z_reuse) < ROUTE_DRIFT
+    no_features.delenv(REUSE)
+    _s, z_route, _w, routes_route = _solve(name)
+    assert routes_route == {"table_rows": 1}
+    assert _rel(z, z_route) < REUSE_DRIFT
 
 
+@_linux
 @_needs_table
 @pytest.mark.parametrize("name, var, order, group", ROUTES)
-def test_a_declined_deck_is_not_read(no_features, name, var, order, group):
-    """The decline is asked before the sector reading, so a declined deck
-    pays none (`partial_rotational_symmetry` compares every reading)."""
-    calls = []
-    check = bspline.BSplineSolver._rotational_check
-
-    def counted(solver):
-        calls.append(1)
-        return check(solver)
-
-    no_features.setattr(bspline.BSplineSolver, "_rotational_check", counted)
+def test_the_crossing_is_the_unkeyed_tables_to_the_bit(
+    no_features, name, var, order, group
+):
+    """`pair_reuse` reaches the route's fill through the same-edge offset
+    moments alone; with those off the solve is the route without
+    `pair_reuse`, bit for bit. Adversarial: with them on, it is not (the
+    offset moments move the last bits), so the comparison reads them."""
     no_features.setenv(var, "1")
-    solver, _y, _w, _r = _solve(name)
-    assert solver._rotational_map is None and calls == []
+    _s, z_offset, _w, _r = _solve(name)
+    solver, z, _w, routes = _solve(name, _no_offset_moments)
+    assert solver._reuse_on and routes == {"table_rows": 1}
+    no_features.delenv(REUSE)
+    _s, z_route, _w, routes = _solve(name)
+    assert routes == {"table_rows": 1}
+    assert np.array_equal(z, z_route)
+    assert not np.array_equal(z_offset, z_route)
 
 
 @_needs_table
 @pytest.mark.slow  # four solves through the shipped per-pair serve
 @pytest.mark.parametrize("name, var, order, group", ROUTES)
-def test_the_route_it_replaced_answers_the_deck(no_features, name, var, order, group):
-    """Forced past the decline, the binding declines the keyed rows and
-    the route serves them the shipped way, and its answer is the dense
-    solve's within the table's drift --
-    and with the table off on both sides, the shipped serve's to 1e-9 (the
-    readings' exactness, `partial_rotational_symmetry`'s docs)."""
-    _s, y_default, _w, _r = _solve(name)
-    no_features.setattr(
-        bspline.BSplineSolver, "_sector_route_slower", lambda _self: None
-    )
-    no_features.setenv(var, "1")
-    solver, y_route, _w, routes = _solve(name)
-    assert solver._rotational_map is not None
-    assert solver._rotational_map.n_sectors == order
-    assert getattr(solver._rotational_map.group, "name", None) == group
-    assert routes == {"keyed_rows": 1}, "a keyed restricted fill is declined"
-    assert 0.0 < _rel(y_route, y_default) < DRIFT
+def test_the_table_off_route_answers_the_deck(no_features, name, var, order, group):
+    """With the table off on both sides the route's crossing is the shipped
+    serve's, keyed on the restricted rows, and agrees with the dense
+    shipped serve to 1e-9."""
     no_features.setenv(CHEB, "0")
-    _s, y_route_off, _w, _r = _solve(name)
+    no_features.setenv(var, "1")
+    solver, z_route, _w, routes = _solve(name)
+    assert solver._rotational_map is not None and routes == {}
     no_features.delenv(var)
-    _s, y_dense_off, _w, routes_off = _solve(name)
-    assert routes_off == {}
-    assert _rel(y_route_off, y_dense_off) < 1e-9
+    _s, z_dense, _w, routes = _solve(name)
+    assert routes == {}
+    assert _rel(z_route, z_dense) < 1e-9
 
 
 @pytest.mark.parametrize(
     "name, hook, expect",
     [
-        pytest.param("r2", 0, False, id="r2-under-the-scope"),
-        pytest.param("r3", 0, True, id="r3-in-the-scope"),
-        pytest.param("r3", 1 << 40, False, id="r3-hook-out-of-the-scope"),
+        pytest.param("r2", 0, "small", id="r2-under-the-scope"),
+        pytest.param("r3", 1 << 40, "small", id="r3-hook-out-of-the-scope"),
+        pytest.param("r3", 0, "table", id="r3-in-the-scope"),
     ],
 )
 @_needs_table
-def test_the_decision_is_the_fills_own(no_features, name, hook, expect):
+def test_the_route_follows_the_tables_scope(no_features, name, hook, expect):
+    """The restricted fill's serve follows the square fill's: the table
+    where it serves the square, the shipped serve where it does not
+    ("small", under the size scope)."""
     old = acc.crossing_cheb_set_min_node_pairs(hook)
     try:
-        solver, _y, _w, routes = _solve(name)
-        assert solver._crossing_table_serves() is expect
-        assert routes == ({"table": 1} if expect else {"small": 1})
+        _s, _z, _w, routes = _solve(name)
+        assert routes == {expect: 1}
         no_features.setenv(ROT, "1")
-        solver, _y, _w, routes = _solve(name)
-        # where the table does not serve, the route serves as before
-        assert (solver._rotational_map is None) is expect
-        if not expect:
-            assert solver.rotational_symmetry_declined is None
-            # the binding asks for the keyed class map before the scope
-            assert routes == {"keyed_rows": 1}
+        solver, _z, _w, routes = _solve(name)
+        assert solver._rotational_map is not None
+        assert solver.rotational_symmetry_declined is None
+        assert routes == {expect + "_rows": 1}
     finally:
         acc.crossing_cheb_set_min_node_pairs(old)
 
@@ -204,18 +223,5 @@ def test_the_decision_is_the_fills_own(no_features, name, hook, expect):
 def test_the_feature_off_keeps_the_route(no_features):
     no_features.setenv(CHEB, "0")
     no_features.setenv(ROT, "1")
-    solver, _y, _w, routes = _solve("r3")
-    assert solver._crossing_table_serves() is False
+    solver, _z, _w, routes = _solve("r3")
     assert solver._rotational_map is not None and routes == {}
-
-
-def test_the_keyword_insists():
-    """`rotational_symmetry=True` takes the route without asking `slower`:
-    it is exact either way, and the keyword's contract is the route."""
-    asked = []
-    smap = types.SimpleNamespace(symmetric=None)
-    solver = types.SimpleNamespace()
-    on, got = rs.resolve(
-        solver, True, False, lambda: smap, slower=lambda: asked.append(1) or "no"
-    )
-    assert on is True and got is smap and asked == []

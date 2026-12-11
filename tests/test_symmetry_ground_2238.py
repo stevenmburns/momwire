@@ -34,7 +34,7 @@ import warnings
 import numpy as np
 import pytest
 
-from momwire import BSplineSolver
+from momwire import BSplineSolver, bspline
 from momwire import _mirror_symmetry as ms
 from momwire import _rotational_symmetry as rs
 from momwire import _substructure as ss
@@ -199,22 +199,34 @@ def test_a_feed_line_off_one_side_is_split(monkeypatch, ground):
     assert rel(c, cd) <= C_TOL
 
 
-def test_the_buried_fill_keys_its_cross_family_on_the_route(monkeypatch):
-    """momwire#2237's keyed cross family composes with the route: under
-    pair_reuse the route's restricted fill keys the cross family as the
-    dense fill does, and agrees with it. Eight radials: at four the cross
-    family repeats too little to key, on either route."""
+@pytest.mark.parametrize("table", [True, False], ids=["table", "no-table"])
+def test_the_route_composes_with_pair_reuse(monkeypatch, table):
+    """Under pair_reuse the route agrees with the dense solve, which keys
+    its cross family (eight radials: at four it repeats too little to key).
+    The route's crossing is the unkeyed table's where the table serves
+    (momwire#2322: a restricted fill reads no class map), counted as
+    "table_rows"; with the table off it is the shipped serve's, which keys
+    the cross family on the restricted rows."""
     kw = deck("buried", n=8)
-    d = build(kw, rot=False, pair_reuse=True)
+    d = build(kw, rot=False, pair_reuse=True, crossing_cheb=table)
     zd, cd = d.compute_impedance()
     assert d._fill_cross_keyed is not None
     switch(monkeypatch, "mirror")
-    s = build(kw, pair_reuse=True)
-    before = runs()
+    s = build(kw, pair_reuse=True, crossing_cheb=table)
+    before, routes = runs(), dict(bspline._CROSSING_CHEB_ROUTE)
     z, c = s.compute_impedance()
     assert runs() == before + 1
-    assert s._fill_cross_keyed is not None and s._fill_cross_keyed["keyed"] >= 1
-    assert s.pair_reuse_declined is None
+    rows = bspline._CROSSING_CHEB_ROUTE.get("table_rows", 0) - routes.get(
+        "table_rows", 0
+    )
+    if table:
+        assert rows == 1
+        assert s._fill_cross_keyed is None
+        assert s.pair_reuse_declined == bspline.BURIED_REUSE_UNREAD
+    else:
+        assert rows == 0
+        assert s._fill_cross_keyed is not None and s._fill_cross_keyed["keyed"] >= 1
+        assert s.pair_reuse_declined is None
     assert rel(z, zd) <= Z_TOL
     assert rel(c, cd) <= C_TOL
 
