@@ -582,6 +582,15 @@ says which, under line 2, as it does for pair reuse:
 one line. With both switches on, the two notes take the first two of the
 blank lines. The standalone executables refuse it.
 
+### Line 2 when the stamp is long
+
+Line 2 is cut to 79 columns, and the basis name is the last field to give.
+When the feature stamp is long, `uncertified on this platform` shortens to
+`uncertified`; if that is not enough, the `+name` tokens after the first are
+replaced by one `+...`. Every `+name` that remains is whole, and
+`momwire <version> <basis> <isa>` is never cut for it. A line that fits is
+unchanged.
+
 ### Partial rotational symmetry
 
 Many verticals are a symmetric radial field under something that is not: a
