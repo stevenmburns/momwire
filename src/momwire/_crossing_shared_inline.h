@@ -331,6 +331,71 @@ void table_index(BlockEval &be, const std::vector<double> &re, const std::vector
                             labels ? labels->data() : nullptr, idx.data(), team(be, re.size()));
 }
 
+// A restricted fill's kept rows (momwire#2320): `keep[r]` for basis row r.
+// A cross block t enters Z as `Z -= t; Z -= t.T`, so its entry (i, j)
+// reaches a kept row exactly when i or j is kept, and an evaluation is needed
+// only where one of its two points rests on a kept row's support.
+using Keep = std::vector<char>;
+
+// Per node of `ax`: whether a kept row has a live wing on its segment (a
+// superset of the rows whose samples read the node, `seg_rows`).
+template <class AX>
+std::vector<char> nodes_kept(const AX &ax, const Keep &keep) {
+    std::vector<char> out(ax.segof.size(), 0);
+    std::map<int64_t, char> seg;
+    for (size_t k = 0; k < ax.segof.size(); k++) {
+        const int64_t s = ax.segof[k];
+        auto it = seg.find(s);
+        if (it == seg.end()) {
+            char any = 0;
+            auto r = ax.seg_rows.find(s);
+            if (r != ax.seg_rows.end())
+                for (int64_t m : r->second) any = any || keep[static_cast<size_t>(m)];
+            it = seg.emplace(s, any).first;
+        }
+        out[k] = it->second;
+    }
+    return out;
+}
+
+// Whether an end's live rows meet the kept set: its rank-1 terms then reach a
+// kept row on its own axis, against every node of the other one.
+template <class W>
+bool end_kept(const EndT<W> &e, const Keep &keep) {
+    for (size_t i = 0; i < e.fv.size(); i++)
+        if (e.fv[i] != 0.0 && keep[i]) return true;
+    return false;
+}
+
+// A table call of a restricted fill: every point (re, z, zp) the square
+// fill's call asks goes to the table's `preload`, so what the table builds
+// is the square fill's, call for call (`CrossingCheb::preload`); then only
+// `sel`'s points are asked of the memo, their indices into `idx` at their
+// places, and every other place left `UNASKED`.
+constexpr uint32_t UNASKED = 0xffffffffu;
+inline void table_index_kept(BlockEval &be, const std::vector<double> &re, const std::vector<double> &z,
+                             const std::vector<double> &zp, const std::vector<int64_t> *labels,
+                             const std::vector<char> &sel, std::vector<uint32_t> &idx) {
+    if (be.memo.cheb == nullptr || be.keys != nullptr)
+        throw std::logic_error("crossing: a restricted serve needs the table and no class map");
+    be.memo.cheb->preload(re.data(), z.data(), zp.data(), re.size());
+    std::vector<double> r2, z2, zp2;
+    std::vector<int64_t> l2;
+    for (size_t i = 0; i < re.size(); i++) {
+        if (!sel[i]) continue;
+        r2.push_back(re[i]);
+        z2.push_back(z[i]);
+        zp2.push_back(zp[i]);
+        if (labels) l2.push_back((*labels)[i]);
+    }
+    std::vector<uint32_t> got;
+    table_index(be, r2, z2, zp2, labels ? &l2 : nullptr, got);
+    idx.assign(re.size(), UNASKED);
+    size_t q = 0;
+    for (size_t i = 0; i < re.size(); i++)
+        if (sel[i]) idx[i] = got[q++];
+}
+
 // One key of every memo value, contiguous (the contractions' gathers).
 std::vector<cd> key_plane(const ni_eval::Memo &memo, int key) {
     std::vector<cd> out(memo.size());
@@ -533,9 +598,15 @@ inline size_t memo_restricted(const ni_eval::Memo &memo, const std::vector<doubl
 // `fn(batch)` takes each batch of END_BATCH_PAIRS pairs in end order, so a
 // caller that folds the ends in order holds one batch's vectors, not every
 // end's (two basis-length complex rows each).
+// `keep` (momwire#2320, a restricted fill's kept rows): an end whose live rows
+// meet it is asked at every line node, any other end only at the nodes a kept
+// row's support reads (`nodes_kept`) -- a vector's entry for a kept row sums
+// those nodes alone, and an end off the kept rows reaches Z only through the
+// kept rows' entries. The vectors' other entries are partial sums that no
+// kept row reads.
 template <class P, class CX, class WT, class Fn>
 void end_vectors_each(const CX &c, BlockEval &be, double a_wire, const std::vector<EndT<WT>> &ends,
-                      const AxisT<WT> &line, bool end_above, const Fn &fn) {
+                      const AxisT<WT> &line, bool end_above, const Fn &fn, const Keep *keep = nullptr) {
     const size_t n = line.n_nodes();
     if (ends.empty()) return;
     const std::vector<double> line_z = end_line_z<P>(c, line, end_above);
@@ -549,6 +620,8 @@ void end_vectors_each(const CX &c, BlockEval &be, double a_wire, const std::vect
     std::vector<double> re, z, zp;
     std::vector<int64_t> lab;
     std::vector<uint32_t> te;
+    std::vector<char> line_kept, sel;
+    if (keep != nullptr) line_kept = nodes_kept(line, *keep);
     for (size_t g0 = 0; g0 < ends.size(); g0 += per) {
         const size_t g1 = std::min(ends.size(), g0 + per);
         const size_t ne = g1 - g0;
@@ -557,6 +630,43 @@ void end_vectors_each(const CX &c, BlockEval &be, double a_wire, const std::vect
         end_batch_points<P>(c, be, a_wire, ends, g0, g1, line, end_above, line_z, re, z, zp, lab);
         const std::ptrdiff_t nep = static_cast<std::ptrdiff_t>(ne);
         const int nt = team(be, ne * n);
+        if (keep != nullptr) {
+            sel.assign(ne * n, 0);
+            for (size_t e = 0; e < ne; e++) {
+                const bool all = end_kept(ends[g0 + e], *keep);
+                for (size_t k = 0; k < n; k++) sel[e * n + k] = all || line_kept[k];
+            }
+            table_index_kept(be, re, z, zp, ne > 1 ? &lab : nullptr, sel, te);
+#if defined(_OPENMP)
+            #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+            {
+            std::vector<cd> V(n), W(n);
+#if defined(_OPENMP)
+            #pragma omp for schedule(dynamic)
+#endif
+            for (std::ptrdiff_t ep = 0; ep < nep; ep++) {
+                const size_t e = static_cast<size_t>(ep);
+                for (size_t k = 0; k < n; k++) {
+                    const uint32_t at = te[e * n + k];
+                    if (at == UNASKED) {
+                        V[k] = W[k] = cd(0.0, 0.0);
+                        continue;
+                    }
+                    const Six &s = be.memo.at(at);
+                    V[k] = np_cmul(cd(w[k], 0.0), s[K_V]);
+                    W[k] = np_cmul(cd(w_tz[k], 0.0), s[K_W]);
+                }
+                EndVecT<WT> &ev = out[e];
+                ev.sign = ends[g0 + e].sign;
+                ev.fv = &ends[g0 + e].fv;
+                ev.vV = real_matvec(line.Fd, V);
+                ev.vW = real_matvec(line.F, W);
+            }
+            }
+            fn(static_cast<const std::vector<EndVecT<WT>> &>(out));
+            continue;
+        }
         table_index(be, re, z, zp, ne > 1 ? &lab : nullptr, te);
 #if defined(_OPENMP)
         #pragma omp parallel num_threads(nt) if (nt > 1)
@@ -663,10 +773,13 @@ struct NoCorner {
 // `row_ends` / `col_ends` (`_ends_and_corner`'s `test_ends` / `source_ends`):
 // either loop skipped, its live set still the axis's (a two-radius node runs
 // the two loops at two radii, `cross_complete_blocks_two_radius`).
+// `keep` (momwire#2320): a restricted fill's kept rows, each loop's ends
+// asked as `end_vectors_each` restricts them; every entry of t a kept row
+// reads is the unrestricted one's, the others are partial.
 template <class P, class CX, class CornerFn = NoCorner>
 void add_end_terms(const CX &c, BlockEval &be, double a_wire, const Axis &R, const Axis &C,
                    bool r_above, Held &t, const CornerFn &corner = CornerFn(),
-                   bool row_ends = true, bool col_ends = true) {
+                   bool row_ends = true, bool col_ends = true, const Keep *keep = nullptr) {
     const int64_t nR = R.n_basis, nC = C.n_basis;
     auto live = [](const Axis &ax) {
         std::set<int64_t> s;
@@ -711,7 +824,7 @@ void add_end_terms(const CX &c, BlockEval &be, double a_wire, const Axis &R, con
             }
         }
     };
-    if (row_ends) end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold);
+    if (row_ends) end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold, keep);
     // Column loop: C's ends against R's line (W, then V), batched the same way.
     auto col_fold = [&](const std::vector<EndVec> &evs) {
         // Rows split over the team (E_r's rows LA and E_c's rows apart);
@@ -749,7 +862,7 @@ void add_end_terms(const CX &c, BlockEval &be, double a_wire, const Axis &R, con
             }
         }
     };
-    if (col_ends) end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold);
+    if (col_ends) end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold, keep);
     corner(E_r, posLA, nC);
     // `answer`: E_c[LA, :] = 0; dest[LA, :] += E_r; dest[:, LB] += E_c.
     for (int64_t a : LA)

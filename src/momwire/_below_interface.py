@@ -2223,21 +2223,26 @@ def compute_Z_operator_buried(
         # the fill with no constraint row and no merged dof.
         f.checkpoint()
         ctx = f.crossing_context(geom, supp_seg, polys)
-        # `crossing_cheb`: the square Z only (a restricted fill serves below)
-        served = (
-            rows is None
-            and f.crossing_cheb is not None
-            and f.crossing_cheb(ctx, a_idx, b_idx, Z)
+        cross_rows = (
+            None if rows is None else _crossing_basis_rows(supp_seg, polys, rows)
         )
+        # Where those rows live in Z: themselves on the square target, their
+        # compact rows on the row-compact one (momwire#1132).
+        z_rows = cross_rows if row_of is None else row_of[cross_rows]
+        served = False
+        if f.crossing_cheb is not None:
+            if cross_rows is None:
+                served = f.crossing_cheb(ctx, a_idx, b_idx, Z)
+            else:
+                # `crossing_cheb` on a restricted fill (momwire#2320): the kept
+                # rows are the square table serve's, and only the kernel pairs
+                # they read are contracted.
+                z_row_of = np.full(supp_seg.shape[0], -1, dtype=np.int64)
+                z_row_of[cross_rows] = z_rows
+                served = f.crossing_cheb(ctx, a_idx, b_idx, Z, z_rows=z_row_of)
         if not served:
             ax_a = _crossing_fill.axis_data(ctx, a_idx)
             ax_b = _crossing_fill.axis_data(ctx, b_idx)
-            cross_rows = (
-                None if rows is None else _crossing_basis_rows(supp_seg, polys, rows)
-            )
-            # Where those rows live in Z: themselves on the square target, their
-            # compact rows on the row-compact one (momwire#1132).
-            z_rows = cross_rows if row_of is None else row_of[cross_rows]
             if ctx.a_below is not None:
                 # A TWO-RADIUS node (antennaknobs plan U5): the two cross blocks
                 # are no longer transposes — above rows test lines at the above

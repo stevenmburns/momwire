@@ -27,6 +27,10 @@
 #include <thread>
 #include <vector>
 
+#if defined(_OPENMP)
+#include <omp.h>
+#endif
+
 namespace mw {
 namespace bspline {
 
@@ -49,6 +53,9 @@ std::atomic<int64_t> g_k_calls{0}, g_k_asked{0}, g_k_distinct{0}, g_k_classes{0}
 // TEST-ONLY false: a `pair_reuse` fill without the keyed cross family, every
 // `main_split` exact (`_crossing_fill._KEYED_CROSS`).
 std::atomic<bool> g_keyed_cross{true};
+// momwire#2320: far blocks a restricted fill skipped (no kept row reads them,
+// and every point they could sample was settled in the table).
+std::atomic<int64_t> g_far_skipped{0};
 
 namespace cx = mw::crossing;
 using cd = std::complex<double>;
@@ -301,18 +308,205 @@ void sandwich(const cx::Axis &A, const cx::Axis &B, const Spec &sp, const uint32
     }
 }
 
+// `sandwich` for a restricted fill (momwire#2320): an entry (i, j) is formed
+// only where row i or column j is kept, each with the square fill's sums --
+// a kept row's left product over every column, any other row's over the
+// columns a kept column's samples read (`kB`, per node of B), each element
+// the same one product and one sum. `K` holds the indices of the points
+// those entries read (`table_index_kept`).
+void sandwich_kept(const cx::Axis &A, const cx::Axis &B, const Spec &sp, const uint32_t *K,
+                   const std::vector<cd> &KU, const std::vector<cd> &KX, const std::vector<cd> &KW,
+                   const std::vector<cd> &KV, cx::Held &t, const cx::Keep &keep, const std::vector<char> &kB) {
+    const size_t nB = sp.iB.size();
+    const std::vector<int64_t> rA = support_rows_of(A, sp.iA), rB = support_rows_of(B, sp.iB);
+    bool any_col = false;
+    for (int64_t r : rB) any_col = any_col || keep[static_cast<size_t>(r)];
+    std::vector<size_t> bpos;
+    for (size_t j = 0; j < nB; j++)
+        if (kB[static_cast<size_t>(sp.iB[j])]) bpos.push_back(j);
+    std::vector<int64_t> pc(rB.size());
+    for (size_t j = 0; j < rB.size(); j++) pc[j] = t.col_of(rB[j]);
+    const std::array<cx::CSR, 4> P = row_weights_of(A, sp.iA, rA), Q = row_weights_of(B, sp.iB, rB);
+    static const int qsel[6] = {0, 1, 2, 3, 2, 3};
+    std::vector<cd> Lrow(6 * nB);
+    // `axpy_gather` on the columns `bpos` alone: each element's arithmetic
+    auto gather = [&](cd *y, const std::vector<cd> &tab, const uint32_t *ix, double a, bool full) {
+        if (full) {
+            cx::axpy_gather(y, tab.data(), ix, a, nB);
+            return;
+        }
+        double *yd = reinterpret_cast<double *>(y);
+        const double *td = reinterpret_cast<const double *>(tab.data());
+        for (size_t cc : bpos) {
+            const size_t k = 2 * static_cast<size_t>(ix[cc]);
+            yd[2 * cc] = yd[2 * cc] + a * td[k];
+            yd[2 * cc + 1] = yd[2 * cc + 1] + a * td[k + 1];
+        }
+    };
+    for (size_t i = 0; i < rA.size(); i++) {
+        const bool full = keep[static_cast<size_t>(rA[i])] != 0;
+        if (!full && !any_col) continue;
+        const int64_t pr = t.row_of(rA[i]);
+        std::fill(Lrow.begin(), Lrow.end(), cd(0.0, 0.0));
+        cd *L[6];
+        for (int m = 0; m < 6; m++) L[m] = &Lrow[static_cast<size_t>(m) * nB];
+        for (int pm = 0; pm < 3; pm++) {
+            const cx::CSR &M = P[static_cast<size_t>(pm)];
+            for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++) {
+                const double a = M.data[static_cast<size_t>(jj)];
+                const uint32_t *kx = &K[static_cast<size_t>(M.indices[static_cast<size_t>(jj)]) * nB];
+                if (pm < 2) {
+                    gather(L[pm], KU, kx, a, full);
+                } else {
+                    gather(L[2], KX, kx, a, full);
+                    gather(L[3], KW, kx, a, full);
+                }
+            }
+        }
+        const cx::CSR &M = P[3];
+        for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++) {
+            const double a = M.data[static_cast<size_t>(jj)];
+            const uint32_t *kx = &K[static_cast<size_t>(M.indices[static_cast<size_t>(jj)]) * nB];
+            gather(L[4], KW, kx, a, full);
+            gather(L[5], KV, kx, a, full);
+        }
+        for (size_t j = 0; j < rB.size(); j++) {
+            if (!full && !keep[static_cast<size_t>(rB[j])]) continue;
+            double tr[6], ti[6];
+            for (int m = 0; m < 6; m++) {
+                const cx::CSR &Mq = Q[static_cast<size_t>(qsel[m])];
+                cx::csr_row_dot(Mq.indices.data(), Mq.data.data(), Mq.indptr[j], Mq.indptr[j + 1],
+                                reinterpret_cast<const double *>(L[m]), tr[m], ti[m]);
+            }
+            const cd v(((((tr[0] + tr[1]) + tr[2]) + tr[3]) + tr[4]) - tr[5],
+                       ((((ti[0] + ti[1]) + ti[2]) + ti[3]) + ti[4]) - ti[5]);
+            cd &e = t.at(pr, pc[j]);
+            e = c_add(e, v);
+        }
+    }
+}
+
+// `direct_groups` for a restricted fill (momwire#2320): the same groups and
+// the same points, every one handed the table (`table_index_kept`), and the
+// memo asked only those a kept entry reads -- a point whose A node or B node
+// a kept row's support reads (`nodes_kept`).
+template <class F>
+void direct_groups_kept(cx::BlockEval &be, const std::vector<Spec> &direct, const cx::Axis &A, const cx::Axis &B,
+                        const cx::Axis &Ac, const cx::Axis &Bc, const std::vector<char> &kA,
+                        const std::vector<char> &kB, const std::vector<char> &kAc, const std::vector<char> &kBc,
+                        double gz, double a_wire, int64_t budget, F &&group) {
+    size_t start = 0;
+    while (start < direct.size()) {
+        size_t stop = start;
+        int64_t run = 0;
+        while (stop < direct.size()) {
+            const int64_t n = static_cast<int64_t>(direct[stop].iA.size() * direct[stop].iB.size());
+            if (run && run + n > budget) break;
+            run += n;
+            stop++;
+        }
+        // the group's points, spec after spec, row a * |iB| + b: each spec
+        // at its offset, so any team forms the serial order's arrays
+        std::vector<size_t> at(stop - start + 1, 0);
+        for (size_t k = start; k < stop; k++) at[k - start + 1] = at[k - start] + direct[k].iA.size() * direct[k].iB.size();
+        std::vector<double> re(at.back()), z(at.back()), zp(at.back());
+        std::vector<char> sel(at.back());
+        const std::ptrdiff_t ns = static_cast<std::ptrdiff_t>(stop - start);
+        const int nt = cx::team(be, at.back());
+#if defined(_OPENMP)
+        #pragma omp parallel for schedule(dynamic) num_threads(nt) if (nt > 1)
+#else
+        (void)nt;
+#endif
+        for (std::ptrdiff_t q = 0; q < ns; q++) {
+            const Spec &sp = direct[start + static_cast<size_t>(q)];
+            const cx::Axis &SA = sp.coarse ? Ac : A, &SB = sp.coarse ? Bc : B;
+            const std::vector<char> &ka = sp.coarse ? kAc : kA, &kb = sp.coarse ? kBc : kB;
+            size_t i = at[static_cast<size_t>(q)];
+            for (int64_t ia : sp.iA)
+                for (int64_t ib : sp.iB) {
+                    const double *pa = &SA.nodes[3 * static_cast<size_t>(ia)];
+                    const double *pb = &SB.nodes[3 * static_cast<size_t>(ib)];
+                    const double rho = std::hypot(pa[0] - pb[0], pa[1] - pb[1]);
+                    re[i] = std::hypot(rho, a_wire);
+                    z[i] = pa[2] - gz;
+                    zp[i] = pb[2] - gz;
+                    sel[i] = ka[static_cast<size_t>(ia)] || kb[static_cast<size_t>(ib)];
+                    i++;
+                }
+        }
+        std::vector<uint32_t> K;
+        cx::table_index_kept(be, re, z, zp, nullptr, sel, K);
+        group(start, stop, K);
+        start = stop;
+    }
+}
+
 // One far block (`_main_split`'s ACA branch): per kernel a low-rank
 // factorisation over the block's designed rows / columns (sampled once,
 // through the fill's memo, cached across the four kernels), then the
 // seven terms `P_i @ U_f @ V_f @ Q_j.T` added into t at (rA, rB).
+// Whether every point of block `sp` (its whole (m, n) set, as `aca_factors`
+// forms each sample) is settled in the table (`CrossingCheb::settled`): then
+// no subset of them the factorisation could ask builds anything.
+bool block_settled(const ni_eval::CrossingCheb &cheb, const cx::Axis &A, const cx::Axis &B, const Spec &sp,
+                   double gz, double a_wire, int n_threads) {
+    const size_t n = sp.iB.size();
+    std::vector<double> zp(n);
+    for (size_t j = 0; j < n; j++) zp[j] = B.nodes[3 * static_cast<size_t>(sp.iB[j]) + 2] - gz;
+    const std::ptrdiff_t m = static_cast<std::ptrdiff_t>(sp.iA.size());
+    std::atomic<bool> all{true};
+#if defined(_OPENMP)
+    int nt = std::max(1, std::min(omp_get_max_threads(), n_threads > 0 ? n_threads : omp_get_max_threads()));
+    if (static_cast<size_t>(m) * n < 4096) nt = 1;
+    #pragma omp parallel num_threads(nt) if (nt > 1)
+#else
+    (void)n_threads;
+#endif
+    {
+        std::vector<double> re(n), z(n);
+#if defined(_OPENMP)
+        #pragma omp for schedule(static)
+#endif
+        for (std::ptrdiff_t i = 0; i < m; i++) {
+            if (!all.load(std::memory_order_relaxed)) continue;
+            const double *pa = &A.nodes[3 * static_cast<size_t>(sp.iA[static_cast<size_t>(i)])];
+            for (size_t j = 0; j < n; j++) {
+                const double *pb = &B.nodes[3 * static_cast<size_t>(sp.iB[j])];
+                re[j] = std::hypot(std::hypot(pa[0] - pb[0], pa[1] - pb[1]), a_wire);
+                z[j] = pa[2] - gz;
+            }
+            if (!cheb.settled(re.data(), z.data(), zp.data(), n)) all.store(false, std::memory_order_relaxed);
+        }
+    }
+    return all.load();
+}
+
+// `keep` (momwire#2320, a restricted fill): a block a kept row or column
+// reads is factored and formed whole, as the square fill forms it. Any other
+// block is still factored -- its samples are table calls of the square fill,
+// and what a call builds decides later calls' bits (`CrossingCheb::preload`)
+// -- unless every point it could sample is already settled in the table,
+// when no sample of it could build anything and it is skipped.
 void far_block(const nec5::NumpyLinalg &np, const cx::Axis &A, const cx::Axis &B, const Spec &sp, cx::BlockEval &be,
-               double gz, double a_wire, double k2sq, cx::Held &t) {
+               double gz, double a_wire, double k2sq, cx::Held &t, const cx::Keep *keep = nullptr) {
     const int64_t n = static_cast<int64_t>(sp.iB.size());
+    const std::vector<int64_t> rA = support_rows_of(A, sp.iA), rB = support_rows_of(B, sp.iB);
+    bool read = true;
+    if (keep != nullptr) {
+        read = false;
+        for (const std::vector<int64_t> *rr : {&rA, &rB})
+            for (int64_t r : *rr) read = read || (*keep)[static_cast<size_t>(r)];
+        if (!read && block_settled(*be.memo.cheb, A, B, sp, gz, a_wire, be.ev.n_threads)) {
+            g_far_skipped++;
+            return;
+        }
+    }
     // Uf (m, r) and Vf (r, n), C order, per kernel
     std::array<std::vector<cd>, 4> Uf, Vf;
     std::array<int64_t, 4> rk{};
     cx::aca_factors(np, A, B, sp, be, gz, a_wire, Uf, Vf, rk);
-    const std::vector<int64_t> rA = support_rows_of(A, sp.iA), rB = support_rows_of(B, sp.iB);
+    if (!read) return;
     const std::array<cx::CSR, 4> Pw = row_weights_of(A, sp.iA, rA), Qw = row_weights_of(B, sp.iB, rB);
     const int64_t nrA = static_cast<int64_t>(rA.size()), nrB = static_cast<int64_t>(rB.size());
     std::vector<int64_t> pr(rA.size()), pc(rB.size());
@@ -386,7 +580,7 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
                     const cx::Axis &Bc, const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                     cx::BlockEval &be, double gz, double k_p, cd c1, double a_wire,
                     const nec5::NumpyLinalg &np, const std::vector<int64_t> &rows,
-                    const std::vector<int64_t> &cols) {
+                    const std::vector<int64_t> &cols, const cx::Keep *keep = nullptr) {
     const std::vector<Cluster> TA = segment_tree(g, a_idx), TB = segment_tree(g, b_idx);
     std::vector<Spec> direct, far_aca;
     // Under `pair_reuse` (momwire#2237 step 6, `_main_split` under
@@ -396,7 +590,10 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
     // declined fill is the exact one, bit for bit), then one class map for
     // this call, the far blocks routed on keyed rho, the direct groups and
     // the ACA samples asked by representative (`be.keys`), and no sheets.
-    const bool keyed_on = ni_eval::active_features().pair_reuse && g_keyed_cross.load();
+    // A restricted fill (`keep`, momwire#2320) is never keyed: a class map's
+    // representatives are the asked points', so asking fewer moves bits (its
+    // caller declines it, `bspline_crossing_cheb`).
+    const bool keyed_on = keep == nullptr && ni_eval::active_features().pair_reuse && g_keyed_cross.load();
     std::unique_ptr<triple_keys::TripleKeyMap> keys;
     cx::split_specs(TA, TB, A, B, Ac, Bc, a_idx, b_idx, a_wire, direct, far_aca,
                     [&](const std::vector<Spec> &near) {
@@ -413,7 +610,8 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
                         keys.reset(new triple_keys::TripleKeyMap(reuse::KEY_BITS));
                         g_keyed++;
                         return reuse::KEY_BITS;
-                    });
+                    },
+                    physical_threads());
     for (const Spec &sp : direct)
         if (sp.coarse) g_far_dense++;
     g_far_aca += static_cast<int64_t>(far_aca.size());
@@ -450,6 +648,29 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
     be.keys = keys.get();
     cx::Held t(rows, cols, A.n_basis, B.n_basis);
     const double k2sq = k_p * k_p;
+    if (keep != nullptr) {
+        const std::vector<char> kA = cx::nodes_kept(A, *keep), kB = cx::nodes_kept(B, *keep),
+                                kAc = cx::nodes_kept(Ac, *keep), kBc = cx::nodes_kept(Bc, *keep);
+        direct_groups_kept(be, direct, A, B, Ac, Bc, kA, kB, kAc, kBc, gz, a_wire, PAIR_GROUP_BUDGET,
+                           [&](size_t start, size_t stop, const std::vector<uint32_t> &K) {
+            const std::vector<cd> KU = cx::key_plane(be.memo, cx::K_U), KV = cx::key_plane(be.memo, cx::K_V),
+                                  KW = cx::key_plane(be.memo, cx::K_W), KD = cx::key_plane(be.memo, cx::K_DZPW);
+            std::vector<cd> KX(KV.size());
+            for (size_t j = 0; j < KX.size(); j++)
+                KX[j] = cd(k2sq * KV[j].real() + KD[j].real(), k2sq * KV[j].imag() + KD[j].imag());
+            size_t off = 0;
+            for (size_t k = start; k < stop; k++) {
+                const bool co = direct[k].coarse;
+                sandwich_kept(co ? Ac : A, co ? Bc : B, direct[k], &K[off], KU, KX, KW, KV, t, *keep, co ? kBc : kB);
+                off += direct[k].iA.size() * direct[k].iB.size();
+            }
+        });
+        if (!far_aca.empty() && (np.ddot == nullptr || np.zdotc_sub == nullptr))
+            throw FrontNotPorted("no BLAS for the crossing ACA");
+        for (const Spec &sp : far_aca) far_block(np, Ac, Bc, sp, be, gz, a_wire, k2sq, t, keep);
+        for (cd &v : t.v) v = np_cmul(c1, v);
+        return t;
+    }
     cx::direct_groups(be, direct, A, B, Ac, Bc, gz, a_wire, PAIR_GROUP_BUDGET,
                       [&](size_t start, size_t stop, const std::vector<uint32_t> &K) {
         const std::vector<cd> KU = cx::key_plane(be.memo, cx::K_U), KV = cx::key_plane(be.memo, cx::K_V),
@@ -473,10 +694,14 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
 
 // `_corner_terms`: every in-plane end pair, -sig_a sig_b c1 V(rho_eff) times
 // the outer product of the two ends' values, into E_r.
+// `keep` (momwire#2320, a restricted fill): a pair whose two ends' live rows
+// both miss the kept rows writes only entries no kept row reads, and is
+// skipped; every other pair adds its terms in the square loop's order.
 struct Corner {
     const cx::Axis *R, *C;
     double gz, a_wire, k_p;
     cd k_m, c1;
+    const cx::Keep *keep = nullptr;
     void operator()(std::vector<cd> &E_r, const std::vector<int64_t> &posLA, int64_t nC) const {
         std::map<double, cd> v_at;
         std::vector<double> gx, gw;
@@ -495,8 +720,10 @@ struct Corner {
         };
         for (const cx::End &ea : R->ends) {
             if (std::fabs(ea.pt[2] - gz) > 1e-12) continue;
+            const bool a_kept = keep != nullptr && cx::end_kept(ea, *keep);
             for (const cx::End &eb : C->ends) {
                 if (std::fabs(eb.pt[2] - gz) > 1e-12) continue;
+                if (keep != nullptr && !a_kept && !cx::end_kept(eb, *keep)) continue;
                 const double rho = std::hypot(ea.pt[0] - eb.pt[0], ea.pt[1] - eb.pt[1]);
                 const cd v = corner_v(rho);
                 const cd scale = py_prod(py_prod(cd((-ea.sign) * eb.sign, 0.0), c1), v);
@@ -554,6 +781,34 @@ void fold_pair(cd *Z, int64_t ds0, int64_t ds1, const cx::Held &t_ab, const cx::
         }
 }
 
+// `fold_pair` into a restricted fill's rows (momwire#2320): `zrow[r]` is basis
+// row r's row of Z, -1 for a row it does not keep. Each kept entry takes
+// its two folds in the square fold's order (the first pass, then the second).
+void fold_pair_kept(cd *Z, int64_t ds0, int64_t ds1, const int64_t *zrow, const cx::Held &t_ab,
+                    const cx::Held &t_ba_t) {
+    if (t_ab.rows != t_ba_t.rows || t_ab.cols != t_ba_t.cols)
+        throw std::logic_error("crossing fold: the two blocks are held on different supports");
+    const std::vector<int64_t> &R = t_ab.rows, &C = t_ab.cols;
+    const size_t nc = C.size();
+    for (size_t p = 0; p < R.size(); p++) {
+        const int64_t zr = zrow[R[p]];
+        if (zr < 0) continue;
+        const cd *v = &t_ab.v[p * nc];
+        for (size_t q = 0; q < nc; q++) {
+            cd &z = Z[static_cast<size_t>(zr * ds0 + C[q] * ds1)];
+            z = c_sub(z, v[q]);
+        }
+    }
+    for (size_t q = 0; q < nc; q++) {
+        const int64_t zr = zrow[C[q]];
+        if (zr < 0) continue;
+        for (size_t p = 0; p < R.size(); p++) {
+            cd &z = Z[static_cast<size_t>(zr * ds0 + R[p] * ds1)];
+            z = c_sub(z, t_ba_t.v[p * nc + q]);
+        }
+    }
+}
+
 // `crossing_cheb`'s table extents (rho_eff, z, d): every row the serve forms
 // pairs a point of an above segment with one of a below segment (quadrature
 // nodes on the dense and coarse axes, wire ends, the node's point tests), so
@@ -599,7 +854,8 @@ namespace {
 void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, double a_wire, const BuriedMedium &bm,
            double ground_z, double omega, double mu, double eps, const std::vector<int64_t> &a_idx,
            const std::vector<int64_t> &b_idx, const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above,
-           double a_below, const std::vector<double> *wire_radius, ni_eval::CrossingCheb *cheb) {
+           double a_below, const std::vector<double> *wire_radius, ni_eval::CrossingCheb *cheb,
+           const cx::Keep *keep = nullptr, const int64_t *zrow = nullptr) {
     const int64_t n = b.n_basis;
     const double gz = ground_z;
     const cx::Axis A = axis_of(g, b, a_idx, gz, a_wire), B = axis_of(g, b, b_idx, gz, a_wire);
@@ -665,8 +921,8 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
             be.ev.k_m = bm.k_m;
             be.ev.n_threads = physical_threads();
             cx::Held t(rows, cols, A.n_basis, B.n_basis);
-            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1};
-            cx::add_end_terms<Raise>(xc, be, a_below, A, B, true, t, corner, false, true);
+            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1, keep};
+            cx::add_end_terms<Raise>(xc, be, a_below, A, B, true, t, corner, false, true, keep);
             for (const auto &gr : groups) {
                 const double r = gr.first;
                 cx::BlockEval be_r;
@@ -677,8 +933,8 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
                 const cx::Axis B_r = axis_of(g, b, gr.second, gz, a_wire);
                 const cx::Axis Ac = axis_of(g, b, a_idx, gz, r), Bc = axis_of(g, b, gr.second, gz, r);
                 cx::Held part = main_split(g, A, B_r, Ac, Bc, a_idx, gr.second, be_r, gz, bm.k_p, c1, r, np, rows,
-                                           cols);
-                cx::add_end_terms<Raise>(xc, be_r, r, A, B_r, true, part, cx::NoCorner(), true, false);
+                                           cols, keep);
+                cx::add_end_terms<Raise>(xc, be_r, r, A, B_r, true, part, cx::NoCorner(), true, false, keep);
                 for (size_t i = 0; i < t.v.size(); i++) t.v[i] = c_add(t.v[i], part.v[i]);
             }
             return t;
@@ -691,7 +947,7 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
             be.ev.k_m = bm.k_m;
             be.ev.n_threads = physical_threads();
             const cx::Axis Ac = axis_of(g, b, a_idx, gz, a_below), Bc = axis_of(g, b, b_idx, gz, a_below);
-            cx::Held t = main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_below, np, rows, cols);
+            cx::Held t = main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_below, np, rows, cols, keep);
             if (share) {
                 // the above block's source-end loop's points: `add_end_terms`'
                 // column loop (B's ends against A's line, below the plane)
@@ -710,8 +966,8 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
                     main_shared.reset(new cx::Held(t));
                 }
             }
-            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1};
-            cx::add_end_terms<Raise>(xc, be, a_below, A, B, true, t, corner);
+            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1, keep};
+            cx::add_end_terms<Raise>(xc, be, a_below, A, B, true, t, corner, true, true, keep);
             return t;
         }();
         cx::Held t_above = [&] {
@@ -723,13 +979,14 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
             cx::Held t = main_shared ? std::move(*main_shared) : [&] {
                 g_main_twice++;
                 const cx::Axis Ac = axis_of(g, b, a_idx, gz, a_above), Bc = axis_of(g, b, b_idx, gz, a_above);
-                return main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_above, np, rows, cols);
+                return main_split(g, A, B, Ac, Bc, a_idx, b_idx, be, gz, bm.k_p, c1, a_above, np, rows, cols,
+                                  keep);
             }();
             if (main_shared) g_main_shared++;
             main_shared.reset();
             // the source ends at `a_above` (no corner, no test ends) ...
             cx::add_end_terms<Raise>(xc, be_shared ? *be_shared : be, a_above, A, B, true, t, cx::NoCorner(), false,
-                                     true);
+                                     true, keep);
             be_shared.reset();
             // ... the test ends and the corner at `a_below`, a fresh memo
             cx::BlockEval be2;
@@ -737,12 +994,18 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
             be2.ev.k_p = bm.k_p;
             be2.ev.k_m = bm.k_m;
             be2.ev.n_threads = physical_threads();
-            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1};
-            cx::add_end_terms<Raise>(xc, be2, a_below, A, B, true, t, corner, true, false);
+            const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1, keep};
+            cx::add_end_terms<Raise>(xc, be2, a_below, A, B, true, t, corner, true, false, keep);
             return t;
         }();
         if (stages) stages->t_ab = t_above.dense();
         // `Z -= t_above; Z -= t_below.T`
+        if (zrow != nullptr) {
+            fold_pair_kept(Z, ds0, ds1, zrow, t_above, t_below);
+            self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below,
+                             r_node.empty() ? nullptr : &r_node, zrow);
+            return;
+        }
         fold_pair(Z, ds0, ds1, t_above, t_below);
         const std::vector<double> *rb = r_node.empty() ? nullptr : &r_node;
         if (stages) {
@@ -758,10 +1021,15 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
     be.ev.k_p = bm.k_p;
     be.ev.k_m = bm.k_m;
     be.ev.n_threads = physical_threads();
-    cx::Held t = main_split(g, A, B, A, B, a_idx, b_idx, be, gz, bm.k_p, c1, a_wire, np, rows, cols);
+    cx::Held t = main_split(g, A, B, A, B, a_idx, b_idx, be, gz, bm.k_p, c1, a_wire, np, rows, cols, keep);
     if (stages) stages->t_main = t.dense();
-    const Corner corner{&A, &B, gz, a_wire, bm.k_p, bm.k_m, c1};
-    cx::add_end_terms<Raise>(xc, be, a_wire, A, B, true, t, corner);
+    const Corner corner{&A, &B, gz, a_wire, bm.k_p, bm.k_m, c1, keep};
+    cx::add_end_terms<Raise>(xc, be, a_wire, A, B, true, t, corner, true, true, keep);
+    if (zrow != nullptr) {
+        fold_pair_kept(Z, ds0, ds1, zrow, t, t);
+        self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, 0.0, 0.0, nullptr, zrow);
+        return;
+    }
     if (stages) stages->t_ab = t.dense();
     // `Z -= t_ab; Z -= t_ab.T`
     fold_pair(Z, ds0, ds1, t, t);
@@ -804,7 +1072,10 @@ bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g
                          const BuriedMedium &bm, double ground_z, double omega, double mu, double eps,
                          const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                          const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above, double a_below,
-                         const std::vector<double> *wire_radius, uintptr_t cancel_flag, bool *small) {
+                         const std::vector<double> *wire_radius, uintptr_t cancel_flag, bool *small,
+                         const std::vector<char> *keep, const int64_t *zrow) {
+    if ((keep == nullptr) != (zrow == nullptr) || (keep != nullptr && stages != nullptr))
+        throw std::invalid_argument("crossing_serve_cheb: a restricted serve takes keep and zrow, and no stages");
     // the size scope: a serve too small to repay a table keeps the shipped
     // route, before any table work
     if (!ni_eval::crossing_cheb_in_scope(cheb_size(g, a_idx, b_idx, ground_z, a_wire))) {
@@ -834,7 +1105,7 @@ bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g
     }
     try {
         serve(Z, ds0, ds1, g, b, a_wire, bm, ground_z, omega, mu, eps, a_idx, b_idx, np, stages, a_above, a_below,
-              wire_radius, &cheb);
+              wire_radius, &cheb, keep, zrow);
     } catch (const ni_eval::CrossingCheb::Declined &) {
         ni_eval::crossing_cheb_declined();
         return false;

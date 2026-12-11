@@ -458,6 +458,23 @@ class CrossingCheb {
     // outside z >= 0 >= z', or not finite, is the twin's. Throws Declined
     // past a limit, and the twin's abort on the evaluator's cancel flag.
     void serve(const double *rows, size_t m, Six *out);
+    // What `serve` would build for these n rows (rho_eff, z, z' as three
+    // arrays) handed it as one memo's fresh rows -- the boxes they read, in
+    // one twin call, and the twin's rows among them -- built, and nothing
+    // read (momwire#2320). A box's nodes are a function of the boxes built
+    // in the same twin call (`xcheb::Table::build`: one column per rho node,
+    // every box on it a member), and a twin row's of the rows evaluated
+    // with it; so a restricted fill that hands this every row the square
+    // fill's call asks, call for call, then asks its memo only the rows its
+    // kept matrix rows read, reads the square fill's values. A memo's hits
+    // do not move what is built: a row a memo held was served before, so its
+    // box is built and its twin row held.
+    void preload(const double *re, const double *z, const double *zp, size_t n);
+    // Whether asking these n rows (as `preload` takes them) could build
+    // nothing: every finite row in a built box, or among the twin's rows
+    // held. A call whose every possible row is settled moves no state of the
+    // table, whatever subset of them it asks. Read only (any thread).
+    bool settled(const double *re, const double *z, const double *zp, size_t n) const;
     // Every built box against the column twin at `per_box` fixed interior
     // points (not nodes): the worst error over the six keys scaled by the
     // point's largest key, where it was, and the points over 1e-8. Serial;
@@ -494,6 +511,11 @@ void crossing_cheb_declined();
 // A test's hook: every later fill's table checked at `per_box` points a box
 // as it finishes (0: none, the default). Returns the previous setting.
 int crossing_cheb_set_check(int per_box);
+// A test's hook: false makes every later `CrossingCheb::preload` build
+// nothing, so a restricted fill's table builds what its own asks need, in
+// its own calls (the replay a restricted fill's bits rest on, off).
+// Returns the previous setting.
+bool crossing_cheb_set_preload(bool on);
 // A test's hook: the boxes a table may build before its fill declines it
 // (`xcheb::MAX_BUILT`; 0 restores it). Returns the previous setting.
 size_t crossing_cheb_set_max_built(size_t boxes);
