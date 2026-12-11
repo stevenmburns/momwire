@@ -1,0 +1,6 @@
+test rc=0
+integration rc=0
+slow rc=2
+ruff_check rc=1
+ruff_format rc=1
+ALLDONE

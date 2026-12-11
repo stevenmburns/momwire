@@ -1,0 +1,5 @@
+{"deck": "r2.nec", "n": 59, "square_sha": "d27faf645dfe1a7a", "routes_square": {"small": 1}, "exe_sha": "0b2391ab47d389cb", "exe_vs_py_max": 2.7796603079190454e-09, "exe_route": "filled"}
+{"deck": "r3.nec", "n": 77, "square_sha": "56df96623ff65bd6", "routes_square": {"table": 1}, "exe_sha": "c5b301ade929e423", "exe_vs_py_max": 2.7796603079190454e-09, "exe_route": "filled"}
+{"deck": "r6h.nec", "n": 147, "square_sha": "0c73eecf1a7a4cb5", "routes_square": {"table": 1}, "exe_sha": "47b20990909542bb", "exe_vs_py_max": 2.7796603079190454e-09, "exe_route": "filled"}
+{"deck": "r16.nec", "n": 311, "square_sha": "2a8dec727fbe79da", "routes_square": {"table": 1}, "exe_sha": "13947c89fb72a974", "exe_vs_py_max": 2.7796603079190454e-09, "exe_route": "filled"}
+{"deck": "r32.nec", "n": 599, "square_sha": "ce66f89643a0df31", "routes_square": {"table": 1}, "exe_sha": "ba6f494df2cb0cd7", "exe_vs_py_max": 2.7796603079190454e-09, "exe_route": "filled"}
