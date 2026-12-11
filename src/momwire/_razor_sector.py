@@ -505,7 +505,19 @@ def _fill(solver, geom, r, hubs):
     seg_rows = hubs.fill_rows(geom, r.seg_rows)
     _fill_report.note_sector_rows(solver, seg_rows.size, geom["n_segs_total"])
     t0 = time.perf_counter()
-    Z, held = solver._compute_Z_operator(geom, rows=seg_rows, compact=True)
+    # The crossing table marks the route's own rows only where they are a
+    # sector's (or the representatives'): by the symmetry they ask what the
+    # whole deck's do (`RazorSolver._table_replay_kw`). A re-referenced hub's
+    # old reference wire or an apex's outer arm is no sector row, so a deck
+    # with either keeps the replay, exact by construction.
+    sector_rows = not hubs.hubs and not getattr(r, "apex", None)
+    if sector_rows:
+        solver._table_replay = False
+    try:
+        Z, held = solver._compute_Z_operator(geom, rows=seg_rows, compact=True)
+    finally:
+        if sector_rows:
+            del solver._table_replay
     if hubs.hubs:
         Z = hubs.route_rows(Z, held, r.held)
         held = r.held

@@ -6,9 +6,13 @@ through the harmonic reading and the mirror group (`_razor_sector`): one
 sector's rows (or the representatives') filled, the blocks solved. An
 acceleration only: the same deck, the same answer within the switches'
 drift. razor2p's crossing table (`_crossing_cheb_terms`,
-`razor_crossing_cheb`) serves the restricted rows: every table call the
-square fill makes is still made, and only the points a kept row reads are
-read, so each kept row is the square fill's bit for bit.
+`razor_crossing_cheb`) serves the restricted rows. A sector's rows ask the
+table for the same boxes, in the same calls, as the whole deck's, by the
+symmetry itself, so the route marks its own rows alone (`replay=False`) and
+each kept row is still the square fill's bit for bit -- held here on every
+deck below, as it was measured on every invented radial field; rows that
+are no sector keep the replay of every square-fill mark, which is what
+makes them exact.
 
 The gates, and why each is not green by construction:
 
@@ -218,6 +222,55 @@ def test_the_check_reads_the_replays_bits(no_features, replay):
         acc.crossing_cheb_set_preload(old)
     assert len(seen) == 1 and seen[0]["moved"]
     assert seen[0]["same"] is replay
+
+
+def test_the_routes_fill_marks_its_own_rows(no_features):
+    """The route's one fill asks the table for its own rows' marks alone
+    (`replay=False`, `RazorSolver._table_replay_kw`): proven at the binding,
+    so a route that silently replayed again would fail here, while
+    `test_the_rows_are_the_square_serves` holds its rows to the square
+    serve's bits."""
+    if not hasattr(acc, "razor_crossing_cheb_rows_noreplay"):
+        pytest.skip("the accelerator's rows serve always replays")
+    _no_cost_rule(no_features)
+    calls = []
+    orig = acc.razor_crossing_cheb
+
+    def spy(*a, **kw):
+        calls.append({k: kw[k] for k in ("z_rows", "replay") if k in kw})
+        return orig(*a, **kw)
+
+    no_features.setattr(acc, "razor_crossing_cheb", spy)
+    no_features.setenv(ROT, "1")
+    solver, _z, routes, _out = _solve(no_features, _deck("r16"))
+    assert solver._rotational_map is not None
+    assert routes == {"table_rows": 1}
+    restricted = [c for c in calls if "z_rows" in c]
+    assert len(restricted) == 1 and restricted[0]["replay"] is False
+    # and the flag does not outlive the route's fill
+    assert solver._table_replay is True
+
+
+@_linux
+def test_rows_that_are_no_sector_need_the_replay(no_features):
+    """The `replay=False` argument reaches the table: on rows that are no
+    sector (one stub and its radial of r16h, as in
+    `test_the_check_reads_the_replays_bits`) a fill asked for no replay is
+    off the square serve's bits, exactly as with the replay hook off."""
+    if not hasattr(acc, "razor_crossing_cheb_rows_noreplay"):
+        pytest.skip("the accelerator's rows serve always replays")
+    solver, _z, _routes, _out = _solve(no_features, _deck("r16h"))
+    seen = _checked(no_features)
+    geom = solver._build_geometry()
+    off = np.asarray(geom["seg_offsets"])
+    rows = np.arange(off[1], off[3], dtype=np.int64)
+    solver._table_replay = False
+    try:
+        solver._compute_Z_operator(geom, rows=rows, compact=True)
+    finally:
+        del solver._table_replay
+    assert len(seen) == 1 and seen[0]["moved"]
+    assert seen[0]["same"] is False
 
 
 def test_without_the_rows_serve_no_serve_is_checked(no_features):

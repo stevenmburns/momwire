@@ -61,6 +61,9 @@ struct KeptRows {
     const std::vector<char> *keep = nullptr;
     const int64_t *zrow = nullptr;
     int64_t ds0 = 0, ds1 = 0;
+    // false (the sector routes, momwire#2323 follow-up): mark the kept rows'
+    // points alone, not every point the square fill marks (`replay`).
+    bool replay = true;
 };
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
                           uintptr_t cancel_flag, bool *small = nullptr, const KeptRows *kept = nullptr);
