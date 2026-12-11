@@ -6,13 +6,16 @@ route there, whose cost does not shrink with the rows, so the variable
 declined the route wherever the table served the square fill (momwire#2316).
 The table now serves the rows too: it builds what the square fill's call
 sequence would have built (`CrossingCheb::preload`), so a box's nodes are
-the square fill's, then forms only the entries a kept row reads.
+the square fill's, then forms only the entries a kept row reads. Under
+`pair_reuse` the rows take the UNKEYED table (momwire#2322): a keyed class
+map is built over the rows asked, so a restricted fill reads none.
 
 The gates, and why each is not green by construction:
 
 * the rows are the square serve's, bit for bit, on Linux: inside the
   route's own fill (the production seam, `_crossing_cheb_serve`), every
-  restricted serve is checked against the square serve of the same Z rows;
+  restricted serve is checked against the unkeyed square serve of the same
+  Z rows, with and without `pair_reuse`;
   the check counts the serves it saw and asserts the serve moved Z, and the
   route counter says "table_rows" took them;
 * adversarial: with the table's replay off (`crossing_cheb_set_preload`) a
@@ -21,9 +24,8 @@ The gates, and why each is not green by construction:
   the restricted fill counts "small_rows" and no serve is checked;
 * the route's port Z is the default (square table) solve's within the
   table's registry drift;
-* the cost rule: the variable takes the route where the table serves, and
-  declines it only under `pair_reuse`, whose keyed class map the rows
-  cannot take (pinned with the decline's own sentence).
+* the variable takes the route where the table serves, with or without
+  `pair_reuse` (the route counted, no decline).
 
 Every deck is invented: tests/data/symmetry_cheb_2316 (r2, r3, r6h) and
 tests/data/symmetry_rows_2320 (scratch/2318-rest/gen.py, 16 and 32 radials,
@@ -81,12 +83,15 @@ def no_features(monkeypatch):
     return monkeypatch
 
 
-def _solve(name):
-    """`(solver, port Z, crossing_cheb routes this solve took)`."""
+def _solve(name, before_solve=None):
+    """`(solver, port Z, crossing_cheb routes this solve took)`;
+    `before_solve(solver)` runs between construction and the solve."""
     before = dict(bspline._CROSSING_CHEB_ROUTE)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         solver = build_solver(parse(_deck(name)), basis="bs2").solver
+        if before_solve is not None:
+            before_solve(solver)
         y = np.array(solver.compute_port_solution().y)
     routes = {
         k: v - before.get(k, 0)
@@ -98,8 +103,10 @@ def _solve(name):
 
 def _checked(monkeypatch):
     """Wrap the production seam: each restricted serve's kept rows are also
-    folded by the square serve into a square copy of those Z rows, and the
-    two are compared. Returns the list each check appends to."""
+    folded by the UNKEYED square serve (`cross_keyed` off, what a restricted
+    fill takes under `pair_reuse`, momwire#2322) into a square copy of those
+    Z rows, and the two are compared. Returns the list each check appends
+    to."""
     orig = bspline.BSplineSolver._crossing_cheb_serve
     seen = []
 
@@ -110,7 +117,7 @@ def _checked(monkeypatch):
         sq = np.zeros((z_rows.size, z_rows.size), dtype=complex)
         sq[kept] = Z[z_rows[kept]]
         before = sq[kept].copy()
-        square = orig(self, ctx, a_idx, b_idx, sq)
+        square = orig(self, ctx._replace(cross_keyed=False), a_idx, b_idx, sq)
         served = orig(self, ctx, a_idx, b_idx, Z, z_rows=z_rows)
         if served and square:
             seen.append(
@@ -222,41 +229,46 @@ def test_under_the_scope_the_route_serves_as_before(no_features):
     assert routes == {"small_rows": 1}
 
 
-@pytest.mark.parametrize(
-    "reuse, taken",
-    [
-        pytest.param(False, True, id="table-rows-faster"),
-        pytest.param(True, False, id="pair-reuse-declines"),
-    ],
-)
-def test_the_cost_rule(no_features, reuse, taken):
-    """The variable takes the route where the rows table serves it, and
-    declines it under `pair_reuse`: the keyed class map is the square
-    fill's, so that restricted fill would take the shipped per-pair serve
-    (3.6-4.4x slower than dense, scratch/2320-rows)."""
+@pytest.mark.parametrize("reuse", [False, True], ids=["alone", "pair-reuse"])
+def test_the_variable_takes_the_route(no_features, reuse):
+    """The variable takes the route where the rows table serves it, with or
+    without `pair_reuse`: under it the restricted fill takes the unkeyed
+    table (momwire#2322), and the route is the faster solve on every deck
+    measured (scratch/2322-reuse-sym)."""
     if reuse:
         no_features.setenv(REUSE, "1")
     no_features.setenv(ROT, "1")
     solver, _z, routes = _solve("r16")
-    if taken:
-        assert solver._rotational_map is not None
-        assert solver._sector_route_slower() is None
-        assert routes == {"table_rows": 1}
-    else:
-        assert solver._rotational_map is None
-        assert "pair_reuse" in solver.rotational_symmetry_declined
-        assert "momwire#2320" in solver.rotational_symmetry_declined
-        assert routes == {"table": 1}
-
-
-def test_a_restricted_keyed_fill_is_declined_by_the_binding(no_features):
-    """Forced past the decline under `pair_reuse`, the binding declines the
-    rows ("keyed") and the fill serves them the shipped way."""
-    no_features.setenv(REUSE, "1")
-    no_features.setattr(
-        bspline.BSplineSolver, "_sector_route_slower", lambda _self: None
-    )
-    no_features.setenv(ROT, "1")
-    solver, _z, routes = _solve("r3")
+    assert solver._reuse_on is reuse
     assert solver._rotational_map is not None
-    assert routes == {"keyed_rows": 1}
+    assert solver.rotational_symmetry_declined is None
+    assert routes == {"table_rows": 1}
+
+
+# (deck, variable); the 32-radial pair are the slow lane's
+REUSE_DECKS = [
+    pytest.param("r3", ROT, id="r3-rotational"),
+    pytest.param("r16", ROT, id="r16-rotational"),
+    pytest.param("r16h", PARTIAL, id="r16h-partial", marks=pytest.mark.reach(1)),
+    pytest.param(
+        "r32", PARTIAL, id="r32-partial", marks=[pytest.mark.reach(1), pytest.mark.slow]
+    ),
+    pytest.param("r32h", ROT, id="r32h-rotational", marks=pytest.mark.slow),
+]
+
+
+@_linux
+@pytest.mark.parametrize("name, var", REUSE_DECKS)
+def test_under_pair_reuse_the_rows_are_the_unkeyed_square_serves(
+    no_features, name, var
+):
+    """Under `pair_reuse` the restricted serve is the unkeyed square serve's
+    rows, bit for bit (momwire#2322), checked inside the route's own fill."""
+    no_features.setenv(REUSE, "1")
+    seen = _checked(no_features)
+    no_features.setenv(var, "1")
+    solver, _z, routes = _solve(name)
+    assert solver._reuse_on and solver._rotational_map is not None
+    assert routes == {"table_rows": 1, "table": 1}
+    assert len(seen) == 1 and seen[0]["moved"] and seen[0]["kept"] > 0
+    assert seen[0]["same"], "the restricted table's rows moved off the square serve's"
