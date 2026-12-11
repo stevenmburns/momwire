@@ -272,7 +272,11 @@ def test_the_route_answers_within_drift(no_features, name, var, reuse):
     rel = float(np.max(np.abs(z_route - z_ref)) / np.max(np.abs(z_ref)))
     assert rel < DRIFT
     stamp = "+partial_rotational_symmetry" if var == PARTIAL else "+rotational_symmetry"
-    assert stamp in out.splitlines()[1]
+    line2 = out.splitlines()[1]
+    # A long stamp gives way before the basis (momwire#2324): past the first
+    # `+name`, the names become one "+..." when the line runs out of room.
+    assert stamp in line2 or "+..." in line2, line2
+    assert " razor2p " in line2, line2
 
 
 def test_under_the_scope_the_route_serves_as_before(no_features):
