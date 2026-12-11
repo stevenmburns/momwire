@@ -415,7 +415,10 @@ def test_razor2p_takes_the_route(no_features):
     on_text, on, declined = run(no_features, "nec5", "razor2p", deck, "1")
     assert off.sector_solves == 0
     assert on.sector_solves > 0 and not declined
-    assert on_text.splitlines()[1].endswith("+rotational_symmetry")
+    # below the feature's reach line 2 adds " uncertified", shortened
+    # from "uncertified on this platform" where it runs out of room (#2324)
+    line2 = on_text.splitlines()[1].removesuffix(" on this platform")
+    assert line2.removesuffix(" uncertified").endswith("+rotational_symmetry")
 
 
 def test_line_2_says_uncertified_on_macos(no_features, monkeypatch):
