@@ -547,6 +547,15 @@ taken the same way, and is faster than `pair_reuse` alone by about as much.
 One sector's fill reads no reuse plan, so the printout's reuse note reads
 `pair_reuse not used - the buried fill does not read the hint`.
 
+On `razor2p` the table fills one sector's rows with or without
+`pair_reuse`, but it still does the whole table's preparation, so the
+route gains less: 1.2 times at 16 buried radials, 1.6 times at 32 and 64,
+and 1.1 to 1.4 times under a flat head. A field in the soil of fewer than
+160 segments, where the route measured slower (0.85 to 0.95 times), is
+solved the ordinary way, and the reason reads `the crossing table fills
+this small a deck faster whole than one sector`. A small field the table
+does not serve, and an elevated screen, keep the route.
+
 The copies must agree to 1e-6 of the deck's largest dimension, which a model
 typed by hand to seven significant digits does. A deck whose copies agree to
 1e-9 is solved as written, and the route moves Z by at most about 1e-9
@@ -561,11 +570,15 @@ seven digits, Z agreed with the deck's own ordinary solve to 2e-14. The
 route refuses a deck where that averaging would join or part two
 wire ends, or move a wire end on or off the ground.
 
-It runs on `bs2` and `bs1` (the NEC-5, NEC-4.2 and NEC-2 drop-ins) and on
-`sinusoidal` through the NEC-2 drop-in (`momwire-nec2c-sinusoidal`). The
-NEC-4.2 drop-in's `sinusoidal` engine solves every deck the ordinary way,
-because this route does not serve the NEC-4.2 junction yet, and `razor2p`
-ignores the variable. It is certified for the drop-ins on Linux and Windows;
+It runs on `bs2` and `bs1` (the NEC-5, NEC-4.2 and NEC-2 drop-ins), on
+`sinusoidal` through the NEC-2 drop-in (`momwire-nec2c-sinusoidal`), and
+on `razor2p` through the NEC-5 drop-in. `razor2p` counts the currents
+through a junction from the wire listed first at it, so the vertical must
+be listed before its radials, as a model usually lists it; a model whose
+hub lists a radial first is solved the ordinary way, and the reason says
+so. The NEC-4.2 drop-in's `sinusoidal` engine solves every deck the
+ordinary way, because this route does not serve the NEC-4.2 junction yet.
+It is certified for the drop-ins on Linux and Windows;
 on macOS it runs the same code, not yet certified there. The NEC-2 drop-in's
 printout keeps nec2c's layout and does not name it; the NEC-4.2 and NEC-5
 drop-ins name it on printout line 2 (`+rotational_symmetry`, followed by
@@ -624,9 +637,11 @@ only symmetry is a horizontal or tilted mirror is solved the ordinary way.
 Each reading is exact: on the decks it was measured on, Z differed from the
 ordinary solve by at most about 1e-10 relative, far below the printed digits.
 
-It runs on `bs2` and `bs1` with all three readings, and on `sinusoidal`
-through the NEC-2 drop-in with the rotated sectors and the mirror group. It
-is certified for the hosted antennaknobs app; the drop-ins run the same code
+It runs on `bs2` and `bs1` with all three readings, and with the rotated
+sectors and the mirror group on `sinusoidal` through the NEC-2 drop-in and
+on `razor2p` through the NEC-5 drop-in (there with the vertical listed
+first, and not on a small field in the soil, as for `rotational_symmetry`).
+It is certified for the hosted antennaknobs app; the drop-ins run the same code
 and name it on line 2 as `+partial_rotational_symmetry uncertified on this
 platform`. The note under line 2 says which reading served:
 ` momwire: partial_rotational_symmetry used (C2v group)`,
