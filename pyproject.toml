@@ -64,7 +64,11 @@ test = [
     # numerical zero, which moved with process history under load; the
     # components are floored at NEC's own _FIELD_FLOOR2 since). Measured
     # after both: ~2m00s, 3710 green.
-    "pytest-xdist",
+    # <3.9 beside pytest<9.2: xdist 3.9.0 (2026-12-11) rewrites the grouped
+    # nodeid the pytest-9.2 way, so on pytest 9.1 grouping lapses again
+    # (3318 of 3318 grouped items unsuffixed on the macOS lane). Lift the
+    # two pins together, with test_loadgroup_groups green on the pair.
+    "pytest-xdist<3.9",
     "matplotlib",
     "scikit-rf",
     # tests/test_makefile_lanes.py YAML-parses ci.yml (the #716 review: its
