@@ -2367,6 +2367,13 @@ void register_razor_solve(py::module_ &m) {
     m.attr("razor_reuse_key_bits") = mw::razor::reuse::KEY_BITS;
 
     m.attr("razor_front_proto") = true;
+    m.def("bessel_ive01", [](py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> z) {
+        py::array_t<std::complex<double>> a0(z.request().shape), a1(z.request().shape);
+        mw::razor::bessel_ive01(z.data(), a0.mutable_data(), a1.mutable_data(), static_cast<std::size_t>(z.size()));
+        return py::make_tuple(a0, a1);
+    }, py::arg("z"),
+          "scipy.special.ive(0, z), ive(1, z) elementwise (xsf's cyl_bessel_ie, scipy's own code); "
+          "`_wire_loading.wire_internal_impedance` reads them here to keep scipy.special unimported.");
     m.def("near_interface_eval_cone_table", &near_interface_eval_cone_table, py::arg("k_p"), py::arg("k_m"),
           py::arg("d"), py::arg("zf"), py::arg("beta"), py::arg("a"), py::arg("zs"), py::arg("p"),
           py::arg("u_max"), "TEST-ONLY (momwire#1595): one C++ cone surface's (u edges, values).");
