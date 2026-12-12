@@ -497,6 +497,9 @@ _CANCELLABLE_KERNELS = (
     # serve from the C++ table route.
     "razor_crossing_cheb",
     "bspline_crossing_cheb",
+    # momwire#2351 B1: a buried deck's restricted fill (the sector routes'
+    # rows) in C++.
+    "razor_buried_rows",
 )
 
 # Methods of the extension's classes that take `cancel_flag`, as (class,

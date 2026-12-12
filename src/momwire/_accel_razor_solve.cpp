@@ -956,6 +956,109 @@ std::string razor_crossing_cheb(py::dict kw, double k, py::array Z, py::array_t<
     return served ? "" : "declined";
 }
 
+// momwire#2351 B1: the below/below table source the restricted buried fill
+// reads -- exact grids only, memoised for the process. The caller declines a
+// fill the Python route would read from blended (anchor) grids
+// (`RazorSolver._buried_rows_below_ok`), so every grid read here is the one
+// Python's `get_grid_below` would hand its own fill.
+std::shared_ptr<somm_below::Source> &buried_rows_source() {
+    static std::shared_ptr<somm_below::Source> s = somm_below::fill_source("off");
+    return s;
+}
+
+// RazorSolver's restricted fill on a buried deck (`_compute_Z_operator(rows=,
+// compact=True)`, the sector routes' one fill) in C++: `fill_buried_rows` on
+// the front built from the constructor's arguments (`_cxx_kwargs`), which
+// must be the Python fill's (the same segments and wings, at the same k).
+// `z_rows` is the restriction's `loading_map` (per basis row its compact row,
+// -1 off the kept rows) and `m` the kept row count; `direct` false declines
+// a fill whose cross terms the crossing table does not serve. Returns {"decline": None,
+// "Z": (m, n_basis) complex C order, "cross": what took the cross terms,
+// "below_r1": the below grid's radius}, or {"decline": why} where this route
+// does not take the fill and Python's restricted fill should. FrontError
+// raises as the Python fill raises (the grazing refusal, a capped tail).
+py::dict razor_buried_rows(py::dict kw, double k, py::array_t<int64_t> z_rows, int64_t m,
+                           py::array_t<double> seg_p0, py::array_t<int64_t> wing_seg, bool cheb, bool replay,
+                           bool loading, bool direct, bool factored_columns, bool height_sheet_recal,
+                           bool crossing_sheet_retune, int64_t chunk_elems, uintptr_t cancel_flag) {
+    py::dict out;
+    out["decline"] = py::none();
+    const auto decline = [&](const std::string &why) {
+        out["decline"] = why;
+        return out;
+    };
+    mw::razor::FrontInputs in;
+    try {
+        in = front_inputs(kw);
+    } catch (Malformed &) {
+        return decline("malformed-args");
+    }
+    in.chunk_elems = chunk_elems;
+    mw::razor::Front f;
+    std::string why;
+    bool refused = false;
+    {
+        py::gil_scoped_release release;
+        try {
+            why = f.build(in);
+        } catch (const mw::razor::FrontError &) {
+            refused = true;
+        }
+    }
+    if (refused) return decline("front-refused");
+    if (!why.empty() && why != mw::razor::BURIED_FILL_PENDING) return decline(why);
+    if (f.buried == mw::razor::Buried::none) return decline("not-buried");
+    if (k != f.k) return decline("other-k");
+    const ptrdiff_t n = f.n_basis;
+    const auto p0 = seg_p0.unchecked<2>();
+    const auto ws = wing_seg.unchecked<2>();
+    if (p0.shape(0) != f.n_seg || p0.shape(1) != 3 || ws.shape(0) != n || ws.shape(1) != 2)
+        return decline("other-geometry");
+    for (ptrdiff_t g = 0; g < f.n_seg; g++)
+        for (ptrdiff_t q = 0; q < 3; q++)
+            if (p0(g, q) != f.seg_p0[static_cast<size_t>(3 * g + q)]) return decline("other-geometry");
+    for (ptrdiff_t b = 0; b < n; b++)
+        for (ptrdiff_t q = 0; q < 2; q++)
+            if (ws(b, q) != f.wing_seg[static_cast<size_t>(2 * b + q)]) return decline("other-geometry");
+    if (z_rows.ndim() != 1 || z_rows.shape(0) != n || m < 0) return decline("rows");
+    std::vector<int64_t> zrow(z_rows.data(), z_rows.data() + n);
+    for (int64_t v : zrow)
+        if (v < -1 || v >= m) return decline("rows");
+    if (somm_below::source() != nullptr) return decline("below-source-busy");
+    py::array_t<cd> Z({static_cast<ptrdiff_t>(m), n});
+    std::fill(Z.mutable_data(), Z.mutable_data() + m * n, cd(0.0, 0.0));
+    mw::razor::BuriedRows r;
+    r.zrow = zrow.data();
+    r.m = m;
+    r.cheb = cheb;
+    r.replay = replay;
+    r.loading = loading;
+    r.direct = direct;
+    r.factored_columns = factored_columns;
+    r.height_sheet_recal = height_sheet_recal;
+    r.crossing_sheet_retune = crossing_sheet_retune;
+    cd *z = Z.mutable_data();
+    bool aborted = false;
+    {
+        py::gil_scoped_release release;
+        struct Restore {
+            ~Restore() { somm_below::set_source(nullptr); }
+        } restore;
+        somm_below::set_source(buried_rows_source());
+        try {
+            why = mw::razor::fill_buried_rows(f, r, z, cancel_flag);
+        } catch (const ni_core::Aborted &) {
+            aborted = true;  // the table loops' abort
+        }
+    }
+    if (aborted) throw AbortedError{};
+    if (!why.empty()) return decline(why);
+    out["Z"] = Z;
+    out["cross"] = r.cross;
+    out["below_r1"] = r.below_r1;
+    return out;
+}
+
 // BSplineSolver's opt-in `crossing_cheb` (`_below_interface`'s crossing
 // branch, `BuriedFills.crossing_cheb`): bs2's whole crossing serve -- the
 // cross blocks and the self completions -- by the C++ serve's table route
@@ -2396,6 +2499,13 @@ void register_razor_solve(py::module_ &m) {
           "(basis row -> its row of Z, -1 off the kept rows), Z then (m, n_basis) of any strides.");
     m.attr("razor_crossing_cheb_rows_2323") = true;
     m.attr("razor_crossing_cheb_rows_noreplay") = true;
+    m.def("razor_buried_rows", &razor_buried_rows, py::arg("kwargs"), py::arg("k"), py::arg("z_rows"),
+          py::arg("m"), py::arg("seg_p0"), py::arg("wing_seg"), py::arg("cheb"), py::arg("replay"),
+          py::arg("loading"), py::arg("direct"), py::arg("factored_columns"), py::arg("height_sheet_recal"),
+          py::arg("crossing_sheet_retune"), py::arg("chunk_elems") = 2000000, py::arg("cancel_flag") = 0,
+          "momwire#2351 B1: a buried deck's restricted fill (the sector routes' rows) in C++, "
+          "row-compact; {'decline': why} where the Python restricted fill should take it.");
+    m.attr("razor_buried_rows_2351") = true;
     m.def("crossing_cheb_counts", &crossing_cheb_counts, py::arg("reset") = false,
           "TEST HOOK (crossing_cheb): what the crossing tables did, per process.");
     m.def("bspline_crossing_cheb", &bspline_crossing_cheb, py::arg("Z"), py::arg("seg_l"), py::arg("seg_r"),
