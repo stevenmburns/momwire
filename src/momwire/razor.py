@@ -733,9 +733,14 @@ _IX_SLAB_BYTES = 8 * 2**20
 # False is the in-process reference (the whole below block, then one fold);
 # `_BELOW_FOLD_CONTROL = "shift"` is TEST-ONLY and subtracts each window's
 # image rows one row out of step — the lockstep pairing gone wrong.
-_BELOW_FOLD_ROUTES = {"windows": 0}
+_BELOW_FOLD_ROUTES = {"windows": 0, "fused": 0}
 _BELOW_FOLD_INTO = True
 _BELOW_FOLD_CONTROL = None
+# momwire#2345: each window's `D − I` and its fold into Z in one threaded
+# pass (`razor_fold_rows_diff`); False is the numpy pair it replaced, the
+# in-process reference. "fused" counts the windows that took the kernel.
+_HAVE_RAZOR_FOLD_ACCEL = _acc is not None and hasattr(_acc, "razor_fold_rows_diff")
+_BELOW_FOLD_FUSED = True
 
 
 # Hand the heap's free pages back to the OS after each crossing block
@@ -6096,6 +6101,14 @@ class RazorSolver(
                 eps=eps_m,
                 restrict=restrict,
             )
+            # The kernel takes `Z[z_rows[lo:hi], rows] += D − I` whole: the
+            # same two componentwise operations on the same operands, each
+            # entry written once (`razor_fold_rows_diff`), so no thread
+            # count moves a bit.
+            fused = _HAVE_RAZOR_FOLD_ACCEL and _BELOW_FOLD_FUSED and not _FORCE_NUMPY
+            if fused:
+                z_rows = np.ascontiguousarray(z_rows, dtype=np.int64)
+                cols = np.ascontiguousarray(rows, dtype=np.int64)
             for (lo, hi, d_rows), (lo_i, hi_i, i_rows) in zip(
                 direct, image, strict=True
             ):
@@ -6103,11 +6116,14 @@ class RazorSolver(
                     raise AssertionError("the image walks other row windows")
                 if _BELOW_FOLD_CONTROL == "shift":
                     i_rows = np.roll(i_rows, 1, axis=0)  # TEST-ONLY: misaligned
-                d_rows -= i_rows
-                del i_rows
                 _BELOW_FOLD_ROUTES["windows"] += 1
-                _ix_accumulate(Z, z_rows[lo:hi], rows, d_rows)
-                del d_rows
+                if fused:
+                    _acc.razor_fold_rows_diff(Z, z_rows[lo:hi], cols, d_rows, i_rows)
+                    _BELOW_FOLD_ROUTES["fused"] += 1
+                else:
+                    d_rows -= i_rows
+                    _ix_accumulate(Z, z_rows[lo:hi], rows, d_rows)
+                del d_rows, i_rows
             return None
         Z = self._assemble_Z_source_block(
             geom, prepared, prepared, k_m, omega, eps=eps_m, restrict=restrict

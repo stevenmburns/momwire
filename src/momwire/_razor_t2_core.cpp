@@ -314,5 +314,69 @@ void q_rows(view<const cd, 3> f, view<const int64_t, 1> obs_row,
     }
 }
 
+
+// momwire#2345: one row window of the below block folded into Z,
+//
+//     Z[z_rows[r], cols[c]] += d[r, c] - i[r, c],
+//
+// the two numpy statements `RazorSolver._assemble_Z_below_plane(into=)` ran
+// per window (`d_rows -= i_rows`, then `_ix_accumulate`), threaded. Both are
+// componentwise IEEE arithmetic with no product, so there is nothing to
+// contract: the difference rounds once per part and the fold adds it to Z's
+// entry once per part, numpy's two operations on numpy's two operands. The
+// index sets carry no repeats (checked here), so each Z entry is written by
+// one iteration, and the thread count and the walk order move no bit.
+void fold_rows_diff(view<cd, 2> z_v, view<const int64_t, 1> z_rows,
+                    view<const int64_t, 1> cols, view<const cd, 2> d_v,
+                    view<const cd, 2> i_v) {
+    const View z = as_view(z_v);
+    const View d = as_view(d_v);
+    const View im = as_view(i_v);
+    const ptrdiff_t n_r = z_rows.shape(0), n_c = cols.shape(0);
+    const char *who = "razor_fold_rows_diff";
+    if (d.rows != n_r || d.cols != n_c || im.rows != n_r || im.cols != n_c)
+        throw std::invalid_argument(
+            "razor_fold_rows_diff: d and i must be (len(z_rows), len(cols))");
+    require_contiguous(z_rows, who, "z_rows");
+    require_contiguous(cols, who, "cols");
+    const int64_t *zr = z_rows.data(), *cc = cols.data();
+    // In range and distinct: a repeated index would have two iterations
+    // write one entry, which numpy's fancy `+=` leaves to write order and
+    // this loop would leave to the threads.
+    std::vector<char> seen_r(static_cast<size_t>(z.rows), 0);
+    for (ptrdiff_t r = 0; r < n_r; r++)
+        if (zr[r] < 0 || zr[r] >= z.rows || seen_r[zr[r]]++)
+            throw std::invalid_argument(
+                "razor_fold_rows_diff: z_rows must be distinct rows of Z");
+    std::vector<char> seen_c(static_cast<size_t>(z.cols), 0);
+    for (ptrdiff_t c = 0; c < n_c; c++)
+        if (cc[c] < 0 || cc[c] >= z.cols || seen_c[cc[c]]++)
+            throw std::invalid_argument(
+                "razor_fold_rows_diff: cols must be distinct columns of Z");
+
+    auto one = [&](ptrdiff_t r, ptrdiff_t c) {
+        const double *a = d.at(r, c);
+        const double *b = im.at(r, c);
+        const double dr = a[0] - b[0];
+        const double di = a[1] - b[1];
+        double *y = z.at(zr[r], cc[c]);
+        y[0] = y[0] + dr;
+        y[1] = y[1] + di;
+    };
+    // Z's short stride innermost: under the column-major Z each thread walks
+    // whole columns, so two threads share a cache line of Z only at a
+    // column's ends.
+    if (std::llabs(static_cast<long long>(z.s0)) <
+        std::llabs(static_cast<long long>(z.s1))) {
+#pragma omp parallel for schedule(static)
+        for (ptrdiff_t c = 0; c < n_c; c++)
+            for (ptrdiff_t r = 0; r < n_r; r++) one(r, c);
+    } else {
+#pragma omp parallel for schedule(static)
+        for (ptrdiff_t r = 0; r < n_r; r++)
+            for (ptrdiff_t c = 0; c < n_c; c++) one(r, c);
+    }
+}
+
 }  // namespace razor
 }  // namespace mw
