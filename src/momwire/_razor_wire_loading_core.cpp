@@ -118,5 +118,12 @@ std::vector<cd> series_impedance_per_wire(double omega, const std::vector<double
     return out;
 }
 
+void bessel_ive01(const cd *z, cd *ive0, cd *ive1, std::size_t n) {
+    for (std::size_t i = 0; i < n; i++) {
+        ive0[i] = xsf::cyl_bessel_ie(0.0, z[i]);
+        ive1[i] = xsf::cyl_bessel_ie(1.0, z[i]);
+    }
+}
+
 }  // namespace razor
 }  // namespace mw

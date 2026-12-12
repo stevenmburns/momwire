@@ -40,5 +40,11 @@ struct WireLoading {
 std::vector<cd> series_impedance_per_wire(double omega, const std::vector<double> &radius,
                                           const WireLoading &loading);
 
+// `scipy.special.ive(0, z)` and `ive(1, z)` elementwise, through the same xsf
+// `cyl_bessel_ie` the loading above calls: the Python wire-loading path
+// takes its Bessel pair from here so that it need not import scipy.special
+// (momwire#2346).
+void bessel_ive01(const cd *z, cd *ive0, cd *ive1, std::size_t n);
+
 }  // namespace razor
 }  // namespace mw

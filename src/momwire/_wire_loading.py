@@ -124,8 +124,28 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import _ground_refl, _medium_spec, _near_surface, _wire_spec
+from ._accel import acc as _acc
 
 MU0 = 1.25663706127e-6
+
+
+def _ive01(z):
+    """(ive(0, z), ive(1, z)) for complex `z`, without importing scipy.special
+    when the accelerator is built (momwire#2346: the import is paid once per
+    process by every deck with an LD 5 card; ~0.03 s warm on an i7-11700K,
+    more from a cold disk).
+
+    The accelerator's pair is xsf's `cyl_bessel_ie`, which is the code
+    `scipy.special.ive` runs for a complex argument, so the two agree bit for
+    bit (tests/test_wire_loading_bessel_2346.py). Without the accelerator
+    (pure-Python install) scipy is the implementation.
+    """
+    fn = getattr(_acc, "bessel_ive01", None)
+    if fn is not None:
+        return fn(np.asarray(z, dtype=np.complex128))
+    from scipy.special import ive
+
+    return ive(0, z), ive(1, z)
 
 
 def wire_internal_impedance(omega, radius, sigma):
@@ -134,8 +154,6 @@ def wire_internal_impedance(omega, radius, sigma):
     Exact for all skin depths (DC through strong skin effect). `omega` may
     be a scalar or an array; the result broadcasts accordingly.
     """
-    from scipy.special import ive
-
     omega = np.asarray(omega, dtype=float)
     if radius <= 0.0:
         raise ValueError(f"wire radius must be > 0, got {radius}")
@@ -145,7 +163,8 @@ def wire_internal_impedance(omega, radius, sigma):
     z = kc * radius
     # ive(v, z) = iv(v, z)·exp(-|Re z|): the scale factor is common to both
     # orders, so the ratio equals I0/I1 exactly without overflow.
-    ratio = ive(0, z) / ive(1, z)
+    i0e, i1e = _ive01(z)
+    ratio = i0e / i1e
     return kc / (2.0 * np.pi * radius * sigma) * ratio
 
 
