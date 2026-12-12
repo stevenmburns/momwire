@@ -644,22 +644,40 @@ void below_field_proj_nodes(const somm_proj::GridView &G, double th_min, double 
     // is the same address lane by lane). The extremes are the batch's, with
     // its comparisons from its starting values. A pair `_zero_past_cap`
     // zeroes (`below_past_cap`) is marked in `past`, the rest in `kept`.
+    //
+    // Threaded over observers (momwire#2345: serial, it was a fixed ~8 ms of
+    // a buried fill at every thread count). The marks only ever store 1
+    // (`mark_shared`), and a max or min over the same values is the same
+    // value in any order -- each thread's from the batch's starting values,
+    // then combined by the same comparisons -- so the outputs are the serial
+    // loop's bit for bit.
     double mx_r1 = 0.0, mn_th = 0.5 * M_PI, mx_th = 0.0;
-    for (std::ptrdiff_t m = 0; m < M; ++m) {
-        const double ox = obs[3 * m], oy = obs[3 * m + 1], oz = obs[3 * m + 2];
-        for (std::ptrdiff_t n = 0; n < S; ++n) {
-            double dx, dy, rho, hh, fr, ft;
-            int i0, j0;
-            below_pair_geometry(ground_z, ox, oy, oz, src[3 * n], src[3 * n + 1], src[3 * n + 2],
-                                dx, dy, rho, hh);
-            const double r1 = below_pair_r1(rho, hh);
-            const double th = std::atan2(hh, rho);
-            if (r1 > mx_r1) mx_r1 = r1;
-            if (th < mn_th) mn_th = th;
-            if (th > mx_th) mx_th = th;
-            const int reg = below_address(G, th_min, th_band_floor_hi, th_band_lo_hi, th_band_hi,
-                                          r1, th, fr, ft, i0, j0);
-            (below_past_cap(rho, hh, r1_cap) ? past : kept).mark(reg, i0, j0);
+#pragma omp parallel
+    {
+        double t_r1 = 0.0, t_lo = 0.5 * M_PI, t_hi = 0.0;
+#pragma omp for schedule(static)
+        for (std::ptrdiff_t m = 0; m < M; ++m) {
+            const double ox = obs[3 * m], oy = obs[3 * m + 1], oz = obs[3 * m + 2];
+            for (std::ptrdiff_t n = 0; n < S; ++n) {
+                double dx, dy, rho, hh, fr, ft;
+                int i0, j0;
+                below_pair_geometry(ground_z, ox, oy, oz, src[3 * n], src[3 * n + 1],
+                                    src[3 * n + 2], dx, dy, rho, hh);
+                const double r1 = below_pair_r1(rho, hh);
+                const double th = std::atan2(hh, rho);
+                if (r1 > t_r1) t_r1 = r1;
+                if (th < t_lo) t_lo = th;
+                if (th > t_hi) t_hi = th;
+                const int reg = below_address(G, th_min, th_band_floor_hi, th_band_lo_hi,
+                                              th_band_hi, r1, th, fr, ft, i0, j0);
+                (below_past_cap(rho, hh, r1_cap) ? past : kept).mark_shared(reg, i0, j0);
+            }
+        }
+#pragma omp critical(mw_below_census_extremes)
+        {
+            if (t_r1 > mx_r1) mx_r1 = t_r1;
+            if (t_lo < mn_th) mn_th = t_lo;
+            if (t_hi > mx_th) mx_th = t_hi;
         }
     }
     mx_r1_out = mx_r1;
