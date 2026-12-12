@@ -26,6 +26,7 @@
 #include "_mw_core.h"
 #include "_razor_pair_reuse_core.h"
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <stdexcept>
@@ -209,6 +210,52 @@ class SolveContext {
         std::vector<cd> z;
         z.swap(z_);
         return z;
+    }
+
+    // `fill(in)` restricted to the basis rows of `runs` (sorted, disjoint
+    // [r0, r1) ranges; momwire#2351, a sector route's kept rows): the dense
+    // fill's windows, each cut to the rows of `runs` inside it and filled as
+    // a window of its own, as Python's restricted prepare cuts them
+    // (`_schedule.ObserverRows.basis_windows`). Only those rows of Z are
+    // written; every other row holds whatever the buffer held. No `between`:
+    // the exact kernel's correction is the dense fill's alone.
+    // Inline here for take_z's reason.
+    void fill_rows(const SolveInputs &in, const std::vector<std::pair<ptrdiff_t, ptrdiff_t>> &runs) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const ptrdiff_t n = in.s_a.shape(0);
+        if (in.n_path != 2 || in.window_rows < 1)
+            throw std::invalid_argument("razor_solve: fill_rows needs the NEC-5 path rule and a window");
+        if (in.chop_rows.shape(0) > 0) {
+            knot_moments(in, in.real, false, m0k_);
+            if (in.has_image) knot_moments(in, in.image, true, m0k_img_);
+        } else {
+            m0k_.clear();
+            m0k_img_.clear();
+        }
+        reuse_begin(in);
+        n_ = n;
+        const size_t nn = static_cast<size_t>(n * n);
+        if (z_.size() < nn) {
+            z_.resize(nn);
+            counters.pool_grows++;
+        }
+        const volatile int32_t *flag = reinterpret_cast<const volatile int32_t *>(in.cancel_flag);
+        size_t r = 0;
+        for (ptrdiff_t lo = 0; lo < n && r < runs.size(); lo += in.window_rows) {
+            const ptrdiff_t hi = std::min(n, lo + in.window_rows);
+            while (r < runs.size() && runs[r].second <= lo) r++;
+            for (size_t q = r; q < runs.size() && runs[q].first < hi; q++) {
+                const ptrdiff_t a = std::max(lo, runs[q].first), b = std::min(hi, runs[q].second);
+                if (a >= b) continue;
+                if (flag && *flag) throw AbortedError{};
+                window(in, in.real, a, b, false);
+                if (in.has_image) window(in, in.image, a, b, true);
+                counters.windows++;
+            }
+        }
+        counters.solves++;
+        counters.fill_seconds +=
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     }
 
     // Free Z and the window pool (a big solve's buffers are not held until

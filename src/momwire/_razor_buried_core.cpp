@@ -179,6 +179,7 @@ struct RazorRaise {
 };
 struct BelowRemainder : somm_below::Remainder<RazorRaise> {
     const Front *f = nullptr;
+    double r1 = 0.0;  // the radius the grid was asked for (momwire#2351)
 };
 
 // The path points (each wing's centroid, `_testing_paths`' NEC-5 branch).
@@ -439,6 +440,7 @@ void prepare_below(Front &s, const BelowMedium &bm, BelowRemainder &rem) {
     const double r1 = r1_max_below(s.obs_pts, ends, d_o, d_s, bm.eps_t, s.k);
     somm_below::Source *src = somm_below::source();
     if (src == nullptr) throw std::runtime_error(BELOW_TABLE_MISSING);
+    rem.r1 = r1;
     rem.grid = &src->get(bm.eps_t, s.k, r1, s.omega, MU, somm_below::SPACING_FILL);
     rem.build_view();
     // `leggauss(n_qp)`, the nodes `seg_l + tq * span`, `W = w_node * u ** p`,
@@ -883,6 +885,196 @@ std::string fill_buried(const Front &f, std::vector<cd> &out, BuriedStages *stag
     const ni_eval::FeatureFill features_on;
     try {
         return fill_buried_inner(f, out, stages, cancel_flag);
+    } catch (const somm_below::TailCapped &e) {
+        throw FrontError(FrontErrorKind::value_error, e.what(), true);
+    }
+}
+
+namespace {
+
+// One medium front's block on its kept rows `runs` (`fill_part` restricted,
+// `SolveContext::fill_rows`): rows outside them are not written.
+const cd *fill_part_rows(const Front &s, SolveContext &ctx, uintptr_t cancel_flag, const BelowMedium *bm,
+                         BelowRemainder *rem, const std::vector<std::pair<ptrdiff_t, ptrdiff_t>> &runs) {
+    if (s.exact) throw std::logic_error("buried rows: the exact kernel's correction is the dense fill's alone");
+    SolveInputs in = s.solve_inputs(cancel_flag);
+    const ptrdiff_t nc = static_cast<ptrdiff_t>(s.chop_rows.size());
+    if (nc) {
+        in.chop_rows = view<const int64_t, 1>::contiguous(s.chop_rows.data(), {nc});
+        in.chop_keep_a = view<const bool, 1>::contiguous(s.chop_keep_a.data(), {nc});
+        in.chop_pts = view<const double, 2>::contiguous(s.chop_pts.data(), {nc, 3});
+    }
+    if (bm != nullptr) {
+        in.k_complex = true;
+        in.k_c = bm->k_m;
+        in.unfused = true;
+        in.c_a = bm->c_a;
+        in.c_phi = bm->c_phi;
+        in.comp.proj = [rem](const double *pts, const double *tans, ptrdiff_t m, cd *out) {
+            rem->project(pts, tans, m, out);
+        };
+    }
+    ctx.fill_rows(in, runs);
+    return ctx.z();
+}
+
+// The sub-rows of medium part `p` whose full row `zrow` keeps (`_medium_
+// restriction`'s `sub_rows`), and their runs.
+std::vector<int64_t> kept_sub_rows(const MediumPart &p, const int64_t *zrow,
+                                   std::vector<std::pair<ptrdiff_t, ptrdiff_t>> &runs) {
+    std::vector<int64_t> sub;
+    runs.clear();
+    for (size_t i = 0; i < p.rows.size(); i++) {
+        if (zrow[static_cast<size_t>(p.rows[i])] < 0) continue;
+        const ptrdiff_t ii = static_cast<ptrdiff_t>(i);
+        if (!runs.empty() && runs.back().second == ii)
+            runs.back().second = ii + 1;
+        else
+            runs.emplace_back(ii, ii + 1);
+        sub.push_back(static_cast<int64_t>(i));
+    }
+    return sub;
+}
+
+std::string fill_buried_rows_inner(const Front &f, BuriedRows &r, cd *out, const ni_eval::Features &outer,
+                                   uintptr_t cancel_flag) {
+    const int64_t n = f.n_basis;
+    const int64_t *zrow = r.zrow;
+    for (int64_t m = 0; m < n; m++)
+        if (zrow[m] < -1 || zrow[m] >= r.m) throw std::invalid_argument("buried rows: a compact row out of range");
+    if (somm_below::source() == nullptr) return BELOW_TABLE_MISSING;
+    const BelowMedium bm = below_medium(f);
+    std::vector<std::pair<ptrdiff_t, ptrdiff_t>> runs;
+    r.cross = "none";
+    if (f.buried == Buried::below_plane) {
+        // `_assemble_Z_below_plane(restrict=)`: the block written straight
+        // into its target rows, as the dense fill moves its block in.
+        const ni_eval::FeatureFill features_on;
+        MediumPart b = medium_part(f, true);
+        if (b.front->n_basis != n) throw std::logic_error("buried rows: a wholly-below deck's medium is not the deck");
+        prepare_paths(*b.front);
+        const std::string why = grazing_refusal(*b.front, {}, bm.k_m, nullptr);
+        if (!why.empty()) raise_value(why);
+        BelowRemainder rem;
+        prepare_below(*b.front, bm, rem);
+        r.below_r1 = rem.r1;
+        const std::vector<int64_t> sub = kept_sub_rows(b, zrow, runs);
+        SolveContext ctx;
+        const cd *zb = fill_part_rows(*b.front, ctx, cancel_flag, &bm, &rem, runs);
+        for (int64_t i : sub) {
+            cd *dst = out + static_cast<size_t>(zrow[b.rows[static_cast<size_t>(i)]]) * static_cast<size_t>(n);
+            for (int64_t j = 0; j < n; j++)
+                dst[b.rows[static_cast<size_t>(j)]] = zb[static_cast<size_t>(j * n + i)];
+        }
+    } else {
+        // Steps 1-3 on the kept rows: `Z = 0; Z[a, a] += Z_a; Z[b, b] += Z_b`.
+        const ni_eval::FeatureFill features_on;
+        const auto scatter = [&](const MediumPart &p, const std::vector<int64_t> &sub, const cd *zp) {
+            const int64_t np_ = p.front->n_basis;
+            for (int64_t i : sub) {
+                cd *dst = out + static_cast<size_t>(zrow[p.rows[static_cast<size_t>(i)]]) * static_cast<size_t>(n);
+                for (int64_t j = 0; j < np_; j++) {
+                    cd &e = dst[p.rows[static_cast<size_t>(j)]];
+                    const cd v = zp[static_cast<size_t>(j * np_ + i)];
+                    e = cd(e.real() + v.real(), e.imag() + v.imag());
+                }
+            }
+        };
+        {
+            MediumPart a = medium_part(f, false);
+            const std::vector<int64_t> sub = kept_sub_rows(a, zrow, runs);
+            if (!sub.empty()) {
+                SolveContext ctx;
+                scatter(a, sub, fill_part_rows(*a.front, ctx, cancel_flag, nullptr, nullptr, runs));
+            }
+        }
+        {
+            // The grazing refusal and the grid's radius are the whole
+            // medium's, as Python's restricted fill asks them.
+            BelowRemainder rem;
+            MediumPart b = below_part(f, bm, rem);
+            r.below_r1 = rem.r1;
+            const std::vector<int64_t> sub = kept_sub_rows(b, zrow, runs);
+            if (!sub.empty()) {
+                SolveContext ctx;
+                scatter(b, sub, fill_part_rows(*b.front, ctx, cancel_flag, &bm, &rem, runs));
+            }
+        }
+    }
+    if (f.buried == Buried::crossing || f.buried == Buried::detached) {
+        // Steps 4-5 on the kept rows.
+        const std::vector<std::pair<int64_t, int>> tents = crossing_tents(f);
+        std::vector<char> keep(static_cast<size_t>(n));
+        for (int64_t m = 0; m < n; m++) keep[static_cast<size_t>(m)] = zrow[m] >= 0;
+        bool served = false;
+        r.cross = "off";
+        if (r.cheb) {
+            // `razor_crossing_cheb`'s scope: the features on outside the
+            // fill, the column twin's L1 the fill's own.
+            ni_eval::Features lever = outer;
+            lever.factored_columns = r.factored_columns;
+            const ni_eval::ActiveFeatures scope(lever);
+            KeptRows kr;
+            kr.keep = &keep;
+            kr.zrow = zrow;
+            kr.ds0 = n;
+            kr.ds1 = 1;
+            kr.replay = r.replay;
+            bool small = false;
+            served = crossing_blocks_cheb(f, f.k, out, tents, cancel_flag, &small, &kr);
+            r.cross = served ? "table" : small ? "small" : "declined";
+        }
+        if (!served && !r.direct) return "cross-" + r.cross;
+        if (!served) {
+            // The shipped cross blocks, which form every row: the kept rows
+            // put into a square scratch at their own places (every other row
+            // zero), the blocks and charges folded in, the kept rows taken
+            // back. Each kept entry takes the dense fill's operations in its
+            // order; the others are never read.
+            std::vector<cd> sq(static_cast<size_t>(n * n), cd(0.0, 0.0));
+            for (int64_t m = 0; m < n; m++) {
+                if (zrow[m] < 0) continue;
+                const cd *src = out + static_cast<size_t>(zrow[m]) * static_cast<size_t>(n);
+                for (int64_t c = 0; c < n; c++) sq[static_cast<size_t>(c * n + m)] = src[c];
+            }
+            ni_eval::Features lever = outer;
+            lever.factored_columns = r.factored_columns;
+            lever.height_sheet_recal = r.height_sheet_recal;
+            lever.crossing_sheet_retune = r.crossing_sheet_retune;
+            lever.crossing_table = false;
+            lever.crossing_cheb = false;
+            lever.crossing_anchors = false;
+            {
+                const ni_eval::ActiveFeatures scope(lever);
+                crossing_blocks(f, sq.data(), tents, cancel_flag);
+            }
+            for (int64_t m = 0; m < n; m++) {
+                if (zrow[m] < 0) continue;
+                cd *dst = out + static_cast<size_t>(zrow[m]) * static_cast<size_t>(n);
+                for (int64_t c = 0; c < n; c++) dst[c] = sq[static_cast<size_t>(c * n + m)];
+            }
+        }
+    }
+    // Step 6, `_load_in_place(restrict=)`: the stencil's kept entries, in its
+    // order.
+    if (r.loading)
+        for (size_t i = 0; i < f.load_rows.size(); i++) {
+            const int64_t zr = zrow[f.load_rows[i]];
+            if (zr < 0) continue;
+            cd &e = out[static_cast<size_t>(zr) * static_cast<size_t>(n) + static_cast<size_t>(f.load_cols[i])];
+            e = cd(e.real() + f.load_vals[i].real(), e.imag() + f.load_vals[i].imag());
+        }
+    return "";
+}
+
+}  // namespace
+
+std::string fill_buried_rows(const Front &f, BuriedRows &r, cd *out, uintptr_t cancel_flag) {
+    if (f.buried == Buried::none) throw std::invalid_argument("fill_buried_rows: not a buried deck");
+    if (r.zrow == nullptr) throw std::invalid_argument("fill_buried_rows: no rows");
+    const ni_eval::Features outer = ni_eval::active_features();
+    try {
+        return fill_buried_rows_inner(f, r, out, outer, cancel_flag);
     } catch (const somm_below::TailCapped &e) {
         throw FrontError(FrontErrorKind::value_error, e.what(), true);
     }

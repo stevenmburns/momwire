@@ -62,6 +62,46 @@ struct BuriedStages {
 std::string fill_buried(const Front &f, std::vector<cd> &out, BuriedStages *stages,
                         uintptr_t cancel_flag);
 
+// A RESTRICTED buried fill (momwire#2351, the sector routes' rows): only the
+// basis rows `zrow` keeps (`zrow[m]` the compact row of basis m, -1 where it
+// is not kept; `zrow` has n_basis entries), into `out`, (m, n_basis) row-
+// major and zeroed by the caller -- `RazorSolver._compute_Z_operator(rows=,
+// compact=True)`'s layout. Every kept row is the dense fill's (`fill_buried`)
+// row bit for bit, so Python's restricted fill's: each medium's own block is
+// filled on the medium rows whose full row is kept (the dense windows cut to
+// them, `SolveContext::fill_rows`) and added into the zero target above then
+// below; the cross blocks and node charges come from the crossing table's
+// restricted serve (`KeptRows`, `replay` as Python's `_table_replay_kw`)
+// when `cheb` asks for it and the table serves, else -- when `direct` -- from
+// the shipped cross blocks over the kept rows (`cross` then says why), or the
+// fill stops with "cross-" + why; the loading last, when `loading` (False
+// leaves it to the caller's `_load_in_place`).
+//
+// The shipped blocks' kept rows are the DENSE fill's; Python's own restricted
+// cross blocks (the table off or not serving) are not those bit for bit on
+// every deck (1.5e-15 of Z on test_razor_sector_2323's r3), so RazorSolver
+// asks `direct` false and leaves those fills to its own route.
+struct BuriedRows {
+    const int64_t *zrow = nullptr;
+    int64_t m = 0;
+    bool cheb = true;
+    bool replay = true;
+    bool loading = true;
+    bool direct = true;
+    // The shipped cross blocks' near-interface levers, as the Python fill's
+    // scopes set them (`_near_interface.levers_scope`), and the column
+    // twin's L1 for the table route (`razor_crossing_cheb`'s).
+    bool factored_columns = false, height_sheet_recal = false, crossing_sheet_retune = false;
+    // Out: what took the cross terms ("table", "small", "declined", "off" --
+    // the last three then took the shipped blocks; "none" on a deck with no
+    // cross terms) and the below table's radius the remainder asked for.
+    std::string cross;
+    double below_r1 = 0.0;
+};
+// "" when `out` was filled, else why not: what is missing (the below table),
+// or the table not serving the cross terms under `direct` false.
+std::string fill_buried_rows(const Front &f, BuriedRows &r, cd *out, uintptr_t cancel_flag);
+
 // Steps 4-5 alone on a built crossing Front, at wavenumber `k`, by the opt-in
 // `crossing_cheb`'s table route (`crossing_blocks_cheb`): the cross blocks and
 // the node charges added into `z` (column-major, n_basis^2). False, and `z`
