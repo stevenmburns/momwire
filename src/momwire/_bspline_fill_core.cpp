@@ -4147,51 +4147,17 @@ void raised_pairs_on(const std::vector<double> &sl, const std::vector<double> &s
     Is.insert(Is.end(), J0.begin(), J0.end());
     Js.insert(Js.end(), I0.begin(), I0.end());
     Qs.insert(Qs.end(), Q0.begin(), Q0.end());
-    // `_pair_max`: the distinct pairs, sorted by I then J, each its largest Q
-    const auto pair_max = [n](const std::vector<int64_t> &a, const std::vector<int64_t> &b, const std::vector<int64_t> &qv,
-                              std::vector<int64_t> &oa, std::vector<int64_t> &ob, std::vector<int64_t> &oq) {
-        std::map<int64_t, int64_t> m;
-        for (size_t t = 0; t < a.size(); t++) {
-            const int64_t kkey = a[t] * n + b[t];
-            auto it = m.find(kkey);
-            if (it == m.end())
-                m[kkey] = std::max<int64_t>(0, qv[t]);
-            else
-                it->second = std::max(it->second, qv[t]);
-        }
-        oa.clear();
-        ob.clear();
-        oq.clear();
-        for (const auto &kv : m) {
-            oa.push_back(kv.first / n);
-            ob.push_back(kv.first % n);
-            oq.push_back(kv.second);
-        }
-    };
-    // `_segment_touch_lists` (the shared core's, momwire#2298)
+    // `_segment_touch_lists` (the shared core's, momwire#2298), as CSR
     const std::vector<std::set<int64_t>> touch = graded::touch_lists(sl.data(), sr.data(), n, lengths.data());
-    // dilate: rows, then columns (`_csr_expand` + `_pair_max` each)
-    std::vector<int64_t> a1, b1, q1;
-    {
-        std::vector<int64_t> ea, eb, eq;
-        for (size_t t = 0; t < Is.size(); t++)
-            for (int64_t m : touch[Is[t]]) {
-                ea.push_back(m);
-                eb.push_back(Js[t]);
-                eq.push_back(Qs[t]);
-            }
-        pair_max(ea, eb, eq, a1, b1, q1);
+    std::vector<int64_t> tptr(static_cast<size_t>(n) + 1, 0), tidx;
+    for (int64_t s = 0; s < n; s++) {
+        tidx.insert(tidx.end(), touch[static_cast<size_t>(s)].begin(), touch[static_cast<size_t>(s)].end());
+        tptr[static_cast<size_t>(s) + 1] = static_cast<int64_t>(tidx.size());
     }
-    {
-        std::vector<int64_t> ea, eb, eq;
-        for (size_t t = 0; t < a1.size(); t++)
-            for (int64_t m : touch[b1[t]]) {
-                ea.push_back(a1[t]);
-                eb.push_back(m);
-                eq.push_back(q1[t]);
-            }
-        pair_max(ea, eb, eq, I, J, Q);
-    }
+    // dilate: rows, then columns (`_csr_expand` + `_pair_max` each), each
+    // pair at its largest Q -- formed a row at a time (momwire#2337)
+    graded::dilate_pairs(tptr.data(), tidx.data(), n, Is.data(), Js.data(), Qs.data(), Is.size(), nullptr, 0, I, J,
+                         Q);
 }
 
 

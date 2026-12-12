@@ -548,5 +548,80 @@ void point_moments(const somm_proj::GridView &G, size_t n_reg, double gz, double
     }
 }
 
+void dilate_pairs(const int64_t *ptr, const int64_t *idx, int64_t n, const int64_t *I, const int64_t *J,
+                  const int64_t *Q, size_t m, const int64_t *rows, size_t n_rows, std::vector<int64_t> &oI,
+                  std::vector<int64_t> &oJ, std::vector<int64_t> &oQ) {
+    oI.clear();
+    oJ.clear();
+    oQ.clear();
+    if (m == 0 || n <= 0) return;
+    // The dilation, factored as `point_pairs`' (momwire#2335): the old form
+    // spread every listed pair over |touch(I)| rows, reduced, then over
+    // |touch(J)| columns, a map insert each -- at a hub of N radials, N^3
+    // entries per side (37.6M at 256 for 861k distinct pairs). Touching is
+    // symmetric, so output row a is the hits on the rows touching a, each
+    // spread over the segments touching its source, max per column: formed
+    // once per row with dense scratch rows. Every entry is the same integer
+    // max over the same (pair, target) set, so (I, J, Q) are unchanged.
+    const size_t un = static_cast<size_t>(n);
+    // the listed pairs grouped by row (a counting sort; order within a row
+    // is irrelevant to a max)
+    std::vector<int64_t> hp(un + 1, 0), hj(m), hq(m);
+    for (size_t t = 0; t < m; t++) hp[static_cast<size_t>(I[t]) + 1]++;
+    for (size_t s = 0; s < un; s++) hp[s + 1] += hp[s];
+    {
+        std::vector<int64_t> at(hp.begin(), hp.end() - 1);
+        for (size_t t = 0; t < m; t++) {
+            const size_t w = static_cast<size_t>(at[static_cast<size_t>(I[t])]++);
+            hj[w] = J[t];
+            hq[w] = Q[t];
+        }
+    }
+    std::vector<int64_t> v1(un, 0), v2(un, 0), l1, l2;
+    std::vector<char> on1(un, 0), on2(un, 0);
+    const auto row = [&](int64_t a) {
+        // the columns this row's touching rows hit, each at its largest Q
+        for (int64_t k = ptr[a]; k < ptr[a + 1]; k++) {
+            const size_t i = static_cast<size_t>(idx[k]);
+            for (int64_t h = hp[i]; h < hp[i + 1]; h++) {
+                const size_t j = static_cast<size_t>(hj[static_cast<size_t>(h)]);
+                if (!on1[j]) {
+                    on1[j] = 1;
+                    v1[j] = 0;
+                    l1.push_back(static_cast<int64_t>(j));
+                }
+                v1[j] = std::max(v1[j], hq[static_cast<size_t>(h)]);
+            }
+        }
+        // ...spread over the segments touching each column
+        for (int64_t j : l1) {
+            const size_t uj = static_cast<size_t>(j);
+            for (int64_t k = ptr[j]; k < ptr[j + 1]; k++) {
+                const size_t b = static_cast<size_t>(idx[k]);
+                if (!on2[b]) {
+                    on2[b] = 1;
+                    v2[b] = 0;
+                    l2.push_back(static_cast<int64_t>(b));
+                }
+                v2[b] = std::max(v2[b], v1[uj]);
+            }
+            on1[uj] = 0;
+        }
+        l1.clear();
+        std::sort(l2.begin(), l2.end());
+        for (int64_t b : l2) {
+            oI.push_back(a);
+            oJ.push_back(b);
+            oQ.push_back(v2[static_cast<size_t>(b)]);
+            on2[static_cast<size_t>(b)] = 0;
+        }
+        l2.clear();
+    };
+    if (rows == nullptr)
+        for (int64_t a = 0; a < n; a++) row(a);
+    else
+        for (size_t r = 0; r < n_rows; r++) row(rows[r]);
+}
+
 }  // namespace graded
 }  // namespace mw
