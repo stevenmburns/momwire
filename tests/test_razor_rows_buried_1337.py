@@ -332,6 +332,9 @@ def test_the_restricted_crossing_fill_builds_only_requested_rows(deck, monkeypat
 
 @pytest.mark.filterwarnings("ignore")
 def test_the_all_below_fill_builds_only_requested_rows(monkeypatch):
+    # The Python restricted fill's prepares (the C++ rows of momwire#2351
+    # take this deck otherwise: test_buried_rows_cxx_2351).
+    monkeypatch.setattr(_razor, "_BURIED_ROWS_CXX", False)
     s = solver("below")
     geom = s._build_geometry()
     spies = _Spies(monkeypatch)

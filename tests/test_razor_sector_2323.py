@@ -119,7 +119,10 @@ def _solve(monkeypatch, text):
 def _checked(monkeypatch):
     """Wrap the production seam: each restricted serve's kept rows are also
     served square into a square copy of those Z rows, and the two compared.
-    Returns the list each check appends to."""
+    Returns the list each check appends to. The seam is the Python
+    restricted fill's, so the C++ rows (momwire#2351, which hold the same
+    bits: test_buried_rows_cxx_2351) are set aside."""
+    monkeypatch.setattr(razor, "_BURIED_ROWS_CXX", False)
     orig = razor.RazorSolver._crossing_cheb_terms
     seen = []
 
@@ -241,6 +244,9 @@ def test_the_routes_fill_marks_its_own_rows(no_features):
         return orig(*a, **kw)
 
     no_features.setattr(acc, "razor_crossing_cheb", spy)
+    # the Python restricted fill's call (the C++ rows' twin of this check is
+    # test_buried_rows_cxx_2351's)
+    no_features.setattr(razor, "_BURIED_ROWS_CXX", False)
     no_features.setenv(ROT, "1")
     solver, _z, routes, _out = _solve(no_features, _deck("r16"))
     assert solver._rotational_map is not None
