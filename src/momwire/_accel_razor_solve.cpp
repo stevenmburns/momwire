@@ -15,6 +15,8 @@
 #include "_razor_solve_core.h"
 #include "_near_interface_eval.h"
 
+#include <chrono>
+#include <mutex>
 #include <optional>
 
 // The binding half of `_razor_solve_core.cpp`: `RazorSolveContext`, a Python
@@ -1143,9 +1145,58 @@ py::dict crossing_cheb_counts(bool reset) {
     return d;
 }
 
+// The process's below/below table for the front route's buried fill
+// (momwire#2344): `fill_source`'s in-process memo of exact and blended
+// grids, the executable's table with no store, installed while any front
+// route call needs it. Counted, so two Python threads on this route never
+// take it away from each other; a caller that already installed one (a
+// test bridge) keeps its own.
+class FrontBelowSource {
+  public:
+    FrontBelowSource() {
+        std::lock_guard<std::mutex> lock(mu());
+        if (users()++ == 0) {
+            if (somm_below::source() == nullptr) {
+                somm_below::set_source(memo());
+                mine() = true;
+            }
+        }
+    }
+    ~FrontBelowSource() {
+        std::lock_guard<std::mutex> lock(mu());
+        if (--users() == 0 && mine()) {
+            somm_below::set_source(nullptr);
+            mine() = false;
+        }
+    }
+    FrontBelowSource(const FrontBelowSource &) = delete;
+    FrontBelowSource &operator=(const FrontBelowSource &) = delete;
+
+  private:
+    static std::mutex &mu() {
+        static std::mutex m;
+        return m;
+    }
+    static int &users() {
+        static int u = 0;
+        return u;
+    }
+    static bool &mine() {
+        static bool b = false;
+        return b;
+    }
+    static const std::shared_ptr<somm_below::Source> &memo() {
+        static const std::shared_ptr<somm_below::Source> s = somm_below::fill_source();
+        return s;
+    }
+};
+
 py::dict front_port_solution(mw::razor::SolveContext &ctx, py::dict kw, int64_t chunk_elems,
                              uintptr_t cancel_flag, bool want_z, bool want_front) {
     py::dict out;
+    // Before the build: `Front::build` declines a buried deck while no
+    // below table has a source (BURIED_FILL_PENDING).
+    FrontBelowSource below;
     auto built = build_front(kw, chunk_elems);
     if (!built.first.empty()) {
         out["decline"] = built.first;
@@ -1156,12 +1207,25 @@ py::dict front_port_solution(mw::razor::SolveContext &ctx, py::dict kw, int64_t 
     const mw::razor::Lapack &lp = scipy_lapack();  // with the GIL: it may import
     py::array_t<cd, py::array::f_style> X({n, m});
     int info = 0;
+    const bool buried = f.buried != mw::razor::Buried::none;
     {
         cd *x = X.mutable_data();
         py::gil_scoped_release release;
         for (ptrdiff_t j = 0; j < m; j++)
             for (ptrdiff_t i = 0; i < n; i++) x[j * n + i] = cd(f.cols[i * m + j], 0.0);
-        mw::razor::fill_front(f, ctx, cancel_flag);
+        if (buried) {
+            // `solve_ports`' buried branch (the executable's): the buried
+            // fill, its loading included, moved into the context for the LU.
+            const auto t0 = std::chrono::steady_clock::now();
+            std::vector<cd> z;
+            const std::string why = mw::razor::fill_buried(f, z, nullptr, cancel_flag);
+            if (!why.empty()) throw std::runtime_error("the buried fill stopped at " + why);
+            ctx.take_z(std::move(z), n);
+            ctx.counters.fill_seconds +=
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        } else {
+            mw::razor::fill_front(f, ctx, cancel_flag);
+        }
     }
     if (want_z) {
         py::array_t<cd, py::array::f_style> Zc({n, n});
@@ -1174,6 +1238,10 @@ py::dict front_port_solution(mw::razor::SolveContext &ctx, py::dict kw, int64_t 
         info = ctx.lu_solve(lp, x, static_cast<int>(m));
     }
     out["decline"] = py::none();
+    out["buried"] = buried ? py::object(py::str(f.buried == mw::razor::Buried::crossing   ? "crossing"
+                                                : f.buried == mw::razor::Buried::detached ? "detached"
+                                                                                           : "below_plane"))
+                           : py::none();
     out["X"] = X;
     out["info"] = info;
     out["cols"] = np2(f.cols, n, m);
@@ -2241,7 +2309,10 @@ void register_razor_solve(py::module_ &m) {
              "a dict: 'decline' names what the front half does not cover (and "
              "nothing else is set), else X (n_basis, n_ports) column-major, "
              "info (> 0: U(info, info) exactly zero), cols, geom "
-             "(`_build_geometry`'s dict), ties, and Z / front on request.");
+             "(`_build_geometry`'s dict), ties, buried (None, or the buried deck's "
+             "kind -- 'crossing', 'detached', 'below_plane' -- filled by the buried "
+             "fill over the in-process below table, momwire#2344), and Z / front "
+             "on request.");
 
     // crossing_anchors for the Python route (`_razor_crossing_core.h`).
     m.attr("crossing_anchors_1117") = true;
