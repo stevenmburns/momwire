@@ -1,0 +1,24 @@
+py-spy> Sampling process 100 times a second. Press Control-C to exit.
+
+{"deck": "buried064", "basis": "bs2", "cfg": "dense", "threads": "1", "wall_s": 7.081, "import_s": 0.182, "err": null, "n_solvers": 1, "times": {"fill_s": 6.884441243018955, "factor_s": 0.1022876740898937, "census_s": 0.0}, "route": "dense", "sector": {"n_sectors": null, "axial": null, "computed_pairs": null, "pairs": null, "declined": null}, "routes": {"table": 1}, "cc_counts": {"fills": 1, "declined": 0, "boxes": 376, "nodes": 47000, "table_rows": 1353005, "exact_rows": 1467, "small": 0, "check_points": 0, "check_over_1e8": 0, "check_worst": 0.0}, "line2": " momwire 0.103.0 bs2 avx2", "refused": false}
+
+py-spy> Stopped sampling because process exited
+py-spy> Wrote raw flamegraph data to 'prof/c1.buried064.dense.txt'. Samples: 690 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+{"deck": "buried064", "basis": "bs2", "cfg": "dense", "threads": "8", "wall_s": 6.4946, "import_s": 0.127, "err": null, "n_solvers": 1, "times": {"fill_s": 6.386459311936051, "factor_s": 0.018854219932109118, "census_s": 0.0}, "route": "dense", "sector": {"n_sectors": null, "axial": null, "computed_pairs": null, "pairs": null, "declined": null}, "routes": {"table": 1}, "cc_counts": {"fills": 1, "declined": 0, "boxes": 376, "nodes": 47000, "table_rows": 1353005, "exact_rows": 1467, "small": 0, "check_points": 0, "check_over_1e8": 0, "check_worst": 0.0}, "line2": " momwire 0.103.0 bs2 avx2", "refused": false}
+py-spy> Sampling process 100 times a second. Press Control-C to exit.
+
+{"deck": "buried128", "basis": "bs2", "cfg": "dense", "threads": "1", "wall_s": 25.6415, "import_s": 0.175, "err": null, "n_solvers": 1, "times": {"fill_s": 24.70751192700118, "factor_s": 0.6984760200139135, "census_s": 0.0}, "route": "dense", "sector": {"n_sectors": null, "axial": null, "computed_pairs": null, "pairs": null, "declined": null}, "routes": {"table": 1}, "cc_counts": {"fills": 1, "declined": 0, "boxes": 376, "nodes": 47000, "table_rows": 4280417, "exact_rows": 2771, "small": 0, "check_points": 0, "check_over_1e8": 0, "check_worst": 0.0}, "line2": " momwire 0.103.0 bs2 avx2", "refused": false}
+
+py-spy> Stopped sampling because process exited
+py-spy> Wrote raw flamegraph data to 'prof/c1.buried128.dense.txt'. Samples: 2554 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+{"deck": "buried128", "basis": "bs2", "cfg": "dense", "threads": "8", "wall_s": 24.1552, "import_s": 0.127, "err": null, "n_solvers": 1, "times": {"fill_s": 23.825993889942765, "factor_s": 0.1124631060520187, "census_s": 0.0}, "route": "dense", "sector": {"n_sectors": null, "axial": null, "computed_pairs": null, "pairs": null, "declined": null}, "routes": {"table": 1}, "cc_counts": {"fills": 1, "declined": 0, "boxes": 376, "nodes": 47000, "table_rows": 4280417, "exact_rows": 2771, "small": 0, "check_points": 0, "check_over_1e8": 0, "check_worst": 0.0}, "line2": " momwire 0.103.0 bs2 avx2", "refused": false}
+py-spy> Sampling process 100 times a second. Press Control-C to exit.
+
+{"deck": "buried256", "basis": "bs2", "cfg": "dense", "threads": "1", "wall_s": 104.1768, "import_s": 0.141, "err": null, "n_solvers": 1, "times": {"fill_s": 98.25590014702175, "factor_s": 5.275328575982712, "census_s": 0.0}, "route": "dense", "sector": {"n_sectors": null, "axial": null, "computed_pairs": null, "pairs": null, "declined": null}, "routes": {"table": 1}, "cc_counts": {"fills": 1, "declined": 0, "boxes": 376, "nodes": 47000, "table_rows": 13264767, "exact_rows": 5379, "small": 0, "check_points": 0, "check_over_1e8": 0, "check_worst": 0.0}, "line2": " momwire 0.103.0 bs2 avx2", "refused": false}
+
+py-spy> Stopped sampling because process exited
+py-spy> Wrote raw flamegraph data to 'prof/c1.buried256.dense.txt'. Samples: 10399 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+{"deck": "buried256", "basis": "bs2", "cfg": "dense", "threads": "8", "wall_s": 99.5589, "import_s": 0.145, "err": null, "n_solvers": 1, "times": {"fill_s": 98.13785875600297, "factor_s": 0.8020258489996195, "census_s": 0.0}, "route": "dense", "sector": {"n_sectors": null, "axial": null, "computed_pairs": null, "pairs": null, "declined": null}, "routes": {"table": 1}, "cc_counts": {"fills": 1, "declined": 0, "boxes": 376, "nodes": 47000, "table_rows": 13264767, "exact_rows": 5379, "small": 0, "check_points": 0, "check_over_1e8": 0, "check_worst": 0.0}, "line2": " momwire 0.103.0 bs2 avx2", "refused": false}
