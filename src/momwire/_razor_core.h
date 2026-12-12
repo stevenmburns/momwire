@@ -84,6 +84,12 @@ void t2_rows(view<cd, 2> out, const view<const cd, 2> *t1,
              view<const double, 1> q_a, view<const double, 1> q_b,
              double c_a_imag, double c_phi_imag);
 
+// Z[z_rows[r], cols[c]] += d[r, c] - i[r, c] (momwire#2345): Z, d and i
+// through their strides, z_rows and cols distinct (checked).
+void fold_rows_diff(view<cd, 2> z, view<const int64_t, 1> z_rows,
+                    view<const int64_t, 1> cols, view<const cd, 2> d,
+                    view<const cd, 2> i);
+
 // The composing ground's remainder rows Q: f is C-contiguous (n_u, n_seg, 2);
 // out is C-contiguous (n_obs / n_path, n_basis).
 void q_rows(view<const cd, 3> f, view<const int64_t, 1> obs_row,

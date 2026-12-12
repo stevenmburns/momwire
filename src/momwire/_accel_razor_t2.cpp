@@ -56,6 +56,26 @@ static void razor_t2_rows(py::array out, py::object t1_obj, py::array m0w, py::a
                        c_phi_imag);
 }
 
+// `Z` is written in place through its strides (the column-major Z itself);
+// `d` and `i` are read through theirs.
+static void razor_fold_rows_diff(py::array z, iarr z_rows, iarr cols, py::array d,
+                                 py::array i) {
+    for (const py::array *a : {&z, &d, &i})
+        if (!py::isinstance<py::array_t<cd>>(*a) || a->ndim() != 2)
+            throw std::invalid_argument(
+                "razor_fold_rows_diff: Z, d and i must be 2-D complex128 arrays");
+    if (!z.writeable())
+        throw std::invalid_argument("razor_fold_rows_diff: Z must be writeable");
+    if (z_rows.ndim() != 1 || cols.ndim() != 1)
+        throw std::invalid_argument("razor_fold_rows_diff: z_rows and cols must be 1-D");
+    const mw::view<cd, 2> vz = view_of(z, "Z", true);
+    const mw::view<const cd, 2> vd = view_of(d, "d", false);
+    const mw::view<const cd, 2> vi = view_of(i, "i", false);
+    auto vr = in<int64_t, 1>(z_rows), vc = in<int64_t, 1>(cols);
+    py::gil_scoped_release nogil;
+    mw::razor::fold_rows_diff(vz, vr, vc, vd, vi);
+}
+
 static py::array_t<cd> razor_q_rows(
     py::array_t<cd, py::array::c_style | py::array::forcecast> f, iarr obs_row, iarr s_a,
     iarr s_b, darr h_a, darr h_b,
@@ -106,5 +126,12 @@ void register_razor_t2(py::module_ &m) {
           py::arg("q_a"), py::arg("q_b"), py::arg("c_a_imag"),
           py::arg("c_phi_imag"));
     m.attr("razor_t2_1290") = true;
+    m.def("razor_fold_rows_diff", &razor_fold_rows_diff,
+          "Z[z_rows[r], cols[c]] += d[r, c] - i[r, c] in place (momwire#2345): "
+          "one row window of razor's below block folded into Z, numpy's "
+          "`d -= i` then `Z[np.ix_(z_rows, cols)] += d` bit for bit, threaded "
+          "with each Z entry written once. z_rows and cols must be distinct.",
+          py::arg("Z"), py::arg("z_rows"), py::arg("cols"), py::arg("d"),
+          py::arg("i"));
 }
 
