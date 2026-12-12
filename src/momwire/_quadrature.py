@@ -262,6 +262,11 @@ def remainder_fill_order(obs_pts, src_l, src_r, ground_z, k, base, *, lower, rat
     return base
 
 
+# Which route `remainder_qp_per_source` took: "cpp" calls, and the sources the
+# scan left to the loop as "unsure". Read by the tests; never reset here.
+_QP_PER_SOURCE_ROUTES = {"cpp": 0, "unsure": 0}
+
+
 def remainder_qp_per_source(obs_pts, src_l, src_r, ground_z, base, cap, c):
     """`remainder_qp` per SOURCE segment: an int array, one order each.
 
@@ -296,7 +301,33 @@ def remainder_qp_per_source(obs_pts, src_l, src_r, ground_z, base, cap, c):
         bound = float(np.max(lengths)) / (2.0 * h_min)
         if int(np.ceil(c * bound)) <= int(base):
             return out
-    for j in range(n):
+    sources = range(n)
+    scan = _qp_pairs_scan()
+    if scan is not None:
+        # momwire#2347: the per-source scan `remainder_qp_pairs` runs, with
+        # ALL observers as ONE observer segment, so a source's R_min is the
+        # one below and its single hit row is the order returned. It answers
+        # a source only when every float its decisions read is clear of
+        # numpy's (the BLAS projection below can differ in the last bits) and
+        # names the rest; those take the loop, so the array is this
+        # function's on every build. A source not listed keeps `base`.
+        _rows, j_c, q_c, unsure = scan(
+            obs,
+            int(obs.shape[0]),
+            mir_l,
+            d,
+            dd,
+            lengths,
+            int(base),
+            int(cap),
+            float(c),
+            0.0,
+        )
+        out[j_c] = q_c
+        _QP_PER_SOURCE_ROUTES["cpp"] += 1
+        _QP_PER_SOURCE_ROUTES["unsure"] += int(unsure.size)
+        sources = unsure.tolist()
+    for j in sources:
         if lengths[j] <= 0.0 or dd[j] <= 0.0:
             continue
         ap = obs - mir_l[j]
