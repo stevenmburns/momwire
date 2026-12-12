@@ -121,6 +121,17 @@ void inner_panels(const Lattice &lat, double gz, const std::vector<V3> &obs, con
 // endpoint with it (within 1e-9 of the longest), itself included.
 std::vector<std::set<int64_t>> touch_lists(const double *sl, const double *sr, int64_t n, const double *lengths);
 
+// bs2's one-ring dilation of its listed segment pairs (`_remainder_qp_pairs`,
+// `raised_pairs_on`; momwire#2337): the pairs (I, J, Q), m of them over n
+// segments, each spread to (a, b) for every a touching I and b touching J,
+// reduced to the distinct pairs at max(0, the largest Q reaching each),
+// sorted by a then b. The touch lists are CSR (ptr, n + 1; idx) and must be
+// symmetric, as `touch_lists` and `_segment_touch_lists` are. `rows` (sorted,
+// distinct; nullptr for every segment) keeps only those output rows.
+void dilate_pairs(const int64_t *ptr, const int64_t *idx, int64_t n, const int64_t *I, const int64_t *J,
+                  const int64_t *Q, size_t m, const int64_t *rows, size_t n_rows, std::vector<int64_t> &oI,
+                  std::vector<int64_t> &oJ, std::vector<int64_t> &oQ);
+
 // razor2p's point observers (momwire#2298). The pairs (I, J, Q), sorted by I
 // then J: observer point I (obs, (n_obs, 3), on segment obs_seg[I] or -1)
 // against source segment J (sl -> sr, (n_src, 3)), listed when its keyed
