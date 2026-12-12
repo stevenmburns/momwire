@@ -1349,6 +1349,20 @@ _CXX_FRONT_ROUTE = {}
 # under the size scope (`ni_eval::crossing_cheb_in_scope`).
 _CROSSING_CHEB_ROUTE = {}
 
+# momwire#2351 B1: a buried deck's row-compact restricted fill (the sector
+# routes' one fill, `_compute_Z_operator(rows=, compact=True)`) in C++
+# (`_acc.razor_buried_rows`, `_razor_buried_core`'s `fill_buried_rows`), every
+# kept row the Python restricted fill's bit for bit. False keeps the Python
+# restricted fill (the tests of its own seams set it so). Which way each such
+# fill went: "cxx", or the reason it stayed on Python
+# (`RazorSolver._buried_rows_refusal`, or the core's decline). Tests read it,
+# so a gate can prove the C++ branch RAN.
+_HAVE_BURIED_ROWS_CXX = _acc is not None and bool(
+    getattr(_acc, "razor_buried_rows_2351", False)
+)
+_BURIED_ROWS_CXX = True
+_BURIED_ROWS_ROUTE = {}
+
 # The sector routes' cost rule (`RazorSolver._sector_route_slower`,
 # momwire#2323): under this many segments a deck whose crossing terms the
 # table serves is filled faster whole than through one sector.
@@ -1444,6 +1458,26 @@ def _geometry_key(geom):
 
     walk(geom)
     return h.hexdigest()
+
+
+def _seen_on_disk(family):
+    """The frequencies the disk cache's seen list holds for `family`
+    (`_somm_disk_cache.note_seen`'s file), read only: `[]` when the cache
+    is off or the file is absent or unreadable, as `note_seen` reads it."""
+    from . import _somm_disk_cache
+    import hashlib
+    import json
+
+    if not _somm_disk_cache.enabled():
+        return []
+    digest = hashlib.sha256(family.encode()).hexdigest()[:40]
+    path = _somm_disk_cache.cache_dir() / f"seen-{digest}.json"
+    try:
+        return [
+            tuple(float.fromhex(v) for v in row) for row in json.loads(path.read_text())
+        ]
+    except (OSError, ValueError, TypeError):
+        return []
 
 
 def _crossing_anchor_trace(what, sweep):
@@ -2884,6 +2918,12 @@ class RazorSolver(
                 return False
         finally:
             self._cached_geometry = held
+        return self._crossing_cheb_in_scope(geom, media)
+
+    def _crossing_cheb_in_scope(self, geom, media):
+        """Whether a crossing fill of `geom` (its wires' `media`) is inside
+        the crossing table's size scope, by the C++ route's own measure
+        (`razor_crossing_cheb_in_scope`)."""
         off = np.asarray(geom["seg_offsets"], dtype=np.int64)
         per_wire = np.diff(off)
         below = np.repeat(
@@ -7858,11 +7898,262 @@ class RazorSolver(
                 raise ValueError("compact=True restricts rows: pass rows= as well")
             return self._assemble_Z(geom, self.k)
         restrict = _ObserverRows(rows, geom, compact=compact)
+        if compact:
+            # momwire#2351 B1: a buried deck's rows in C++, when it serves.
+            Z = self._buried_rows_cxx(geom, restrict)
+            if Z is not None:
+                return Z, restrict.basis_rows
         prepared = self._assemble_Z_prepare(geom, restrict=restrict)
         Z = self._assemble_Z_from_prepared(
             geom, prepared, self.k, self.c * self.k, restrict=restrict
         )
         return (Z, restrict.basis_rows) if compact else Z
+
+    def _buried_rows_refusal(self):
+        """Why the C++ restricted buried fill (momwire#2351 B1) does not take
+        this solver's row-compact fill, or None. Read off the constructed
+        solver: the C++ front half's scope (`_cxx_front_refusal`) less its
+        buried and loading refusals -- the loading stays Python's
+        `_load_in_place`, after the C++ rows -- and the levers the C++ rows
+        do not carry, each left to the Python restricted fill."""
+        if not _HAVE_BURIED_ROWS_CXX:
+            return "no-kernel"
+        if not _BURIED_ROWS_CXX:
+            return "off"
+        if not (
+            getattr(self, "_crossing", False)
+            or getattr(self, "_detached", False)
+            or getattr(self, "_below_plane", False)
+        ):
+            return "not-buried"
+        if _FORCE_NUMPY or not (
+            _use_razor_fill_accel()
+            and _use_razor_assemble_accel()
+            and _use_razor_t2_accel()
+            and _HAVE_RAZOR_T1_ROWS_ACCEL
+        ):
+            return "numpy-route"
+        if type(self) is not RazorSolver:
+            return "subclass"
+        if not (self.nec5_quadrature and _CENTROID_SHARE):
+            return "path-rule"
+        if self.eps != RazorSolver.eps or self.mu != RazorSolver.mu:
+            return "medium"
+        if self._has_jacket_charge() or (
+            self.insulation_radius is not None
+            and np.any(np.isfinite(self.insulation_radius))
+        ):
+            # `_cxx_kwargs` carry no jacket (`_crossing_cheb_terms`' reason)
+            return "insulated"
+        if self.ground_eps is None or self.ground_model != "sommerfeld":
+            return "finite-ground"
+        if not (
+            _use_razor_weighted_accel()
+            and _use_razor_q_accel()
+            and _sommerfeld._PROJ_LANES
+            and _potential_ground._MOMENT_REDUCE
+        ):
+            return "numpy-route"
+        if self.ground_phi_mode != "normal":
+            return "ground-phi-mode"
+        if self._wire_dedup is not None:
+            return "duplicated-wire"
+        if self._declared_junctions is not None:
+            return "declared-junctions"
+        if _complex_k(self.k):
+            return "complex-k"
+        if self.exact_kernel:
+            return "exact-kernel"
+        if getattr(self, "_crossing_anchors", False):
+            return "crossing-anchors"
+        if _near_interface.solver_levers(self)["crossing_table"]:
+            return "crossing-table"
+        if os.environ.get(_feed_snap._TAP):
+            return "snap-tally"
+        return None
+
+    def _buried_rows_below_refusal(self):
+        """The reason "below-anchors" where the Python restricted fill could
+        read a BLENDED below/below grid (momwire#1471's anchors) at this
+        frequency, else None. The C++ rows read exact grids only, so they take a fill
+        only where Python's `get_grid_below` is sure to hand its fill the
+        exact grid too: anchors off, a lossless soil (no plan), or under
+        "auto" a soil with no blended grid held, no anchors held (in this
+        process or on disk) and fewer than the trigger's nearby frequencies
+        seen -- this one counted, at any table size, so the count is a
+        bound on what `_is_sweep` would count. Read only: nothing is noted."""
+        SB = _sommerfeld_below
+        mode = SB.anchor_mode()
+        if mode == "off":
+            return None
+        if mode == "on":
+            return "below-anchors"
+        eps_t = complex(
+            _ground_refl.eps_tilde(self.ground_eps, self.c * self.k, self.eps)
+        )
+        plan = SB._anchor_plan(eps_t, SB._SOMM_BELOW_SPACING_FILL)
+        if plan is None:
+            return None
+        for key in list(SB._GRID_CACHE):
+            if (
+                key[-1:] == SB._BLENDED_KEY
+                and key[0] == "below"
+                and complex(key[1]) == eps_t
+            ):
+                return "below-anchors"
+        for j in range(len(plan.rungs)):
+            key = plan.key(j)
+            if key in SB._ANCHOR_CACHE or SB._somm_disk_cache.present(key):
+                return "below-anchors"
+        seen = list(SB._SWEEP_SEEN.get(plan.family, ())) + _seen_on_disk(plan.family)
+        window = SB._SOMM_BELOW_ANCHOR_WINDOW_STEPS * SB._SOMM_BELOW_ANCHOR_STEP
+        near = {
+            s
+            for s, _r in seen
+            if s > 0.0 and s != plan.s and abs(math.log(s / plan.s)) <= window
+        }
+        if len(near) + 1 >= SB._SOMM_BELOW_ANCHOR_TRIGGER:
+            return "below-anchors"
+        return None
+
+    def _buried_rows_note_seen(self, r1_max):
+        """What Python's `get_grid_below` notes of this frequency on its exact
+        fill (`_is_sweep`, under "auto" with a plan): the same entry, so a
+        later Python fill counts this one as it would have. True when that
+        count reaches the trigger, which `_buried_rows_below_refusal`'s bound
+        rules out unless another process noted frequencies in between."""
+        SB = _sommerfeld_below
+        if SB.anchor_mode() != "auto":
+            return False
+        eps_t = complex(
+            _ground_refl.eps_tilde(self.ground_eps, self.c * self.k, self.eps)
+        )
+        plan = SB._anchor_plan(eps_t, SB._SOMM_BELOW_SPACING_FILL)
+        if plan is None:
+            return False
+        k2 = float(self.k)
+        lam_m = SB._lambda_m(eps_t, k2)
+        r1b_wl = SB._r1_bucket_below_wl(r1_max, lam_m)
+        # A grid the Python cache holds is served without a note.
+        key = (
+            "below",
+            eps_t,
+            k2,
+            r1b_wl,
+            float(self.c * self.k),
+            float(self.mu),
+            SB._spacing(SB._SOMM_BELOW_SPACING_FILL),
+            SB._tail_rule(),
+        )
+        if key in SB._GRID_CACHE or key + ("lazy",) in SB._GRID_CACHE:
+            return False
+        r1_wl = min(max(r1b_wl, 0.35), SB._SOMM_BELOW_R1_CAP_LAMBDA_M)
+        return bool(SB._is_sweep(plan, r1_wl))
+
+    def _buried_rows_cxx(self, geom, restrict):
+        """`_compute_Z_operator(rows=, compact=True)`'s Z on a buried deck
+        from the C++ restricted fill (momwire#2351 B1), or None (counted in
+        `_BURIED_ROWS_ROUTE`) for the Python restricted fill. The C++ rows
+        are the Python fill's to the bit: the same medium blocks on the kept
+        rows, the crossing table's restricted serve under this fill's replay
+        (`_table_replay_kw`) where `_crossing_cheb_terms` would ask it, and
+        this method adds the loading through `_load_in_place` as the Python
+        fill does. Its advisories are raised first, as the Python fill's are;
+        the crossing table's serve is counted in `_CROSSING_CHEB_ROUTE` as
+        `_crossing_cheb_terms` counts it."""
+        reason = self._buried_rows_refusal()
+        if reason is None:
+            reason = self._buried_rows_below_refusal()
+        if reason is not None:
+            _BURIED_ROWS_ROUTE[reason] = _BURIED_ROWS_ROUTE.get(reason, 0) + 1
+            return None
+        crossing = getattr(self, "_crossing", False) or getattr(
+            self, "_detached", False
+        )
+        if crossing:
+            # The cross terms are taken here only from the crossing table's
+            # restricted serve. Where `_crossing_cheb_terms` would not serve
+            # them from it, the Python fill's own restricted cross blocks are
+            # not the dense fill's bit for bit on every deck (1.5e-15 of Z
+            # on test_razor_sector_2323's r3 with the table off, momwire#2351),
+            # while the C++ shipped blocks are; so that fill stays Python's,
+            # and the route's answer what it was.
+            reason = None
+            if not getattr(self, "_crossing_cheb", False):
+                reason = "cross-off"
+            elif not (
+                hasattr(_acc, "razor_crossing_cheb_rows_2323")
+                and hasattr(_acc, "crossing_cheb_1173")
+                and hasattr(_acc, "razor_crossing_cheb_in_scope")
+            ):
+                reason = "cross-no-kernel"
+            elif not self._crossing_cheb_in_scope(geom, self._wire_media()):
+                reason = "cross-small"
+            if reason is not None:
+                _BURIED_ROWS_ROUTE[reason] = _BURIED_ROWS_ROUTE.get(reason, 0) + 1
+                return None
+        self._checkpoint()
+        if crossing:
+            if self._crossing_tents(geom):
+                _crossing_fill.warn_coarse_node(
+                    self._crossing_node_members(),
+                    worth=_RAZOR_NODE_WORTH,
+                    levers=_RAZOR_NODE_LEVERS,
+                )
+        self._advise_ek_above()
+        z_of = np.ascontiguousarray(restrict.loading_map, dtype=np.int64)
+        # Under this solver's levers, read inside them, as
+        # `_assemble_Z_from_prepared` (`under_levers`) puts the Python fill.
+        with (
+            _fill_report.fill_clock(self),
+            _near_interface.levers_scope(_near_interface.solver_levers(self)),
+        ):
+            out = _acc.razor_buried_rows(
+                self._cxx_kwargs,
+                float(self.k),
+                z_of,
+                int(restrict.basis_rows.size),
+                np.ascontiguousarray(geom["seg_p0"], dtype=np.float64),
+                np.ascontiguousarray(geom["wing_seg"], dtype=np.int64),
+                cheb=True,
+                replay=not self._table_replay_kw(),
+                loading=False,
+                direct=False,
+                factored_columns=bool(_near_interface._FACTORED_COLUMNS.get()),
+                height_sheet_recal=bool(_near_interface._HEIGHT_SHEET_RECAL.get()),
+                crossing_sheet_retune=bool(
+                    _near_interface._CROSSING_SHEET_RETUNE.get()
+                ),
+                chunk_elems=_CHUNK_ELEMS,
+                cancel_flag=self._cancel_flag,
+            )
+        reason = out["decline"]
+        if reason is not None:
+            _BURIED_ROWS_ROUTE[reason] = _BURIED_ROWS_ROUTE.get(reason, 0) + 1
+            return None
+        if self._buried_rows_note_seen(out["below_r1"]):
+            # Ruled out by the refusal's bound within this process; a crew
+            # sharing the disk cache's seen list can still cross the trigger
+            # in between. The Python fill would then blend: it takes the fill.
+            reason = "below-anchors-late"
+            _BURIED_ROWS_ROUTE[reason] = _BURIED_ROWS_ROUTE.get(reason, 0) + 1
+            return None
+        if crossing:
+            # `_crossing_cheb_terms`' count for a restricted table serve
+            _CROSSING_CHEB_ROUTE["table_rows"] = (
+                _CROSSING_CHEB_ROUTE.get("table_rows", 0) + 1
+            )
+        Z = out["Z"]
+        if self._loading_active or self.lumped_loads:
+            self._load_in_place(
+                Z,
+                {"loading": self._loading_stencil(geom), "charge": None},
+                geom,
+                self.c * self.k,
+                restrict=restrict,
+            )
+        _BURIED_ROWS_ROUTE["cxx"] = _BURIED_ROWS_ROUTE.get("cxx", 0) + 1
+        return Z
 
     # ------------------------------------------------------------------
     # solve
