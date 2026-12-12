@@ -1203,10 +1203,7 @@ def remainder_raised_pairs(nodes, seg_l, seg_r, gz, q, n_seg):
     I, J = np.concatenate([I, J]), np.concatenate([J, I])
     Qp = np.concatenate([Qp, Qp])
     ptr, idx = bspline._segment_touch_lists(seg_l, seg_r)
-    k1, ii = bspline._csr_expand(ptr, idx, I)
-    I, J, Qp = bspline._pair_max(ii, J[k1], Qp[k1], n_seg)
-    k2, jj = bspline._csr_expand(ptr, idx, J)
-    return bspline._pair_max(I[k2], jj, Qp[k2], n_seg)
+    return bspline._dilate_pairs(ptr, idx, I, J, Qp, n_seg)
 
 
 def remainder_Q_above(
@@ -1299,10 +1296,7 @@ def remainder_Q_above(
     I, J = np.concatenate([I, J]), np.concatenate([J, I])
     Qp = np.concatenate([_Qp, _Qp])
     ptr, idx = bspline._segment_touch_lists(seg_l, seg_r)
-    k1, ii = bspline._csr_expand(ptr, idx, I)
-    I, J, Qp = bspline._pair_max(ii, J[k1], Qp[k1], n_seg)
-    k2, jj = bspline._csr_expand(ptr, idx, J)
-    I, J, Qp = bspline._pair_max(I[k2], jj, Qp[k2], n_seg)
+    I, J, Qp = bspline._dilate_pairs(ptr, idx, I, J, Qp, n_seg)
     D1 = REMAINDER_TAYLOR_DEGREE + 1
     dJ_mono = _remainder_graded.pair_moments(
         seg_l,

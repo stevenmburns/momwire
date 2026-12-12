@@ -915,6 +915,39 @@ def _csr_expand(ptr, idx, rows):
     return k, idx[ptr[rows][k] + off]
 
 
+def _dilate_pairs(ptr, idx, I, J, Q, n, rows=None):
+    """The one-ring of listed pairs: each (I, J, Q) spread to every (a, b)
+    with a touching I and b touching J (CSR touch lists `ptr`, `idx`), then
+    the distinct pairs, sorted by I then J, each at its largest Q. `rows`
+    (sorted local indices, None for all) keeps only those output rows.
+
+    Rows, then columns, reducing to the distinct pairs in between: the
+    product of both touch lists at once is |touch(i)|·|touch(j)| entries per
+    listed pair (momwire#1201). Even so, at a hub of N radials each side is
+    N^3 entries (37.6M at 256 for 861k distinct pairs, 4.6 s), so the
+    accelerator forms the same answer a row at a time
+    (`graded::dilate_pairs`, momwire#2337): touching is symmetric, so row a
+    is the pairs on the rows touching a, spread over their sources' touch
+    lists. The same integer max over the same set; this body is the
+    reference it is tested against.
+    """
+    if _remainder_graded._acc_has("remainder_dilate_pairs"):
+        # over the touch lists' own segments: `n` may count more (SG keys its
+        # pairs over the whole class list), which only the numpy body's
+        # `I * n + J` key reads
+        return _sommerfeld._acc.remainder_dilate_pairs(
+            ptr, idx, I, J, Q, ptr.size - 1, rows
+        )
+    k1, ii = _csr_expand(ptr, idx, I)
+    I, J, Q = _pair_max(ii, J[k1], Q[k1], n)
+    k2, jj = _csr_expand(ptr, idx, J)
+    I, J, Q = _pair_max(I[k2], jj, Q[k2], n)
+    if rows is not None:
+        on = np.isin(I, rows)
+        I, J, Q = I[on], J[on], Q[on]
+    return I, J, Q
+
+
 # Pairs per chunk when a per-pair correction is scattered into Q, bounding the
 # (pairs, wings, wings) transient whatever the number of elevated pairs.
 _PAIR_SCATTER_CHUNK = 1 << 15
@@ -3941,10 +3974,7 @@ class BSplineSolver(
             # per-pair maximum are the same either way.
             if ptr is None:
                 ptr, idx = _segment_touch_lists(seg_l, seg_r)
-            k1, ii = _csr_expand(ptr, idx, I)
-            I, J, Q = _pair_max(ii, J[k1], Q[k1], n)
-            k2, jj = _csr_expand(ptr, idx, J)
-            I, J, Q = I[k2], jj, Q[k2]
+            return _dilate_pairs(ptr, idx, I, J, Q, n, obs)
         I, J, Q = _pair_max(I, J, Q, n)
         if obs is not None:
             on = np.isin(I, obs)
@@ -3974,10 +4004,7 @@ class BSplineSolver(
         I, J = np.concatenate([I, J]), np.concatenate([J, I])
         Q = np.concatenate([Q, Q])
         ptr, idx = _segment_touch_lists(seg_l, seg_r)
-        k1, ii = _csr_expand(ptr, idx, I)
-        I, J, Q = _pair_max(ii, J[k1], Q[k1], n)
-        k2, jj = _csr_expand(ptr, idx, J)
-        return _pair_max(I[k2], jj, Q[k2], n)
+        return _dilate_pairs(ptr, idx, I, J, Q, n)
 
     def _remainder_runs_batched(self, geom, grid, requests):
         """`_remainder_pair_moments(geom, obs, [src], q, grid)[:, 0]` for each
