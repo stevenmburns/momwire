@@ -143,6 +143,44 @@ def runs(idx):
     return [(int(idx[s0]), int(idx[s1 - 1]) + 1) for s0, s1 in zip(starts, stops)]
 
 
+def pieces(spans, chunk):
+    """`chunks` without the checkpoint or the tally: each ``(r0, r1)`` of
+    `spans` cut into `chunk`-row pieces at ``r0 + k * chunk``."""
+    return [
+        (i0, min(i0 + chunk, r1)) for r0, r1 in spans for i0 in range(r0, r1, chunk)
+    ]
+
+
+def pack(units, apart, chunk=None):
+    """Merge consecutive `units` (ascending ``(c0, c1)``) into spans.
+
+    A unit joins the open span when it continues it (``c0`` is the span's
+    stop), the span stays within `chunk` rows (None: no bound), and
+    ``apart[u]`` -- the last earlier unit that must not share a span with
+    unit ``u``, -1 for none -- lies before the span's first unit.
+
+    What `apart` encodes is the caller's; the windowed B-spline fill
+    (momwire#2336) names, per unit, the last earlier unit a basis also
+    touches. An entry of Z is summed inside one window and added once, so a
+    basis whose support met two windows took two adds, and merging those
+    windows would fuse them into one sum. Kept apart, every entry's addends
+    and their order are the unmerged walk's, and the spans move no float."""
+    spans = []
+    first = 0
+    for u, (c0, c1) in enumerate(units):
+        if (
+            spans
+            and c0 == spans[-1][1]
+            and (chunk is None or c1 - spans[-1][0] <= chunk)
+            and apart[u] < first
+        ):
+            spans[-1] = (spans[-1][0], c1)
+        else:
+            spans.append((c0, c1))
+            first = u
+    return spans
+
+
 def chunks(spans, chunk, checkpoint=None):
     """Yield ``(i0, i1)``: each ``(r0, r1)`` of `spans` cut into `chunk`-row
     chunks, in order, with `checkpoint` called at the top of each."""

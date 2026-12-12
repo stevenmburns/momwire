@@ -9156,10 +9156,15 @@ class BSplineSolver(
         (momwire#915) — the buried fill's twin of `_compute_Z_dense_chunked`
         and `_accumulate_Z_image_chunked`.
 
-        `seg_idx` is a union of whole wires, so it is a few contiguous runs
-        of global segment index; every (observer chunk × source run)
-        rectangle is one off-edge window handed to the windowed assembler
-        with the bases that touch it. `weight` is None for a direct block
+        `seg_idx` is a union of whole wires: contiguous runs of global
+        segment index, one per wire on a radial field (momwire#2336). The
+        windows are numbered in the subset's own compact index, where runs
+        are adjacent, and `_schedule.pack` merges adjacent runs into one
+        span unless a basis's support meets both (the walk then adds that
+        basis's entries exactly as one window per run did, so Z moves no
+        bit). Every (observer span × source span) rectangle is one off-edge
+        window handed to the windowed assembler with the bases that touch
+        it. `weight` is None for a direct block
         (the assembler forms t_m·t_n itself, as `_assemble_Z`'s default
         `td_all` does) or the scalar the image block multiplies
         (t_m·t_image_n, 1) by — C₂ above, A_m below — produced per window so
@@ -9190,9 +9195,24 @@ class BSplineSolver(
             src_l = self._image_positions(seg_l)
             src_r = self._image_positions(seg_r)
             src_t = _ground_mirror.mirror_tangents(tangents)
-        supp_c = np.ascontiguousarray(supp_seg, dtype=np.int64)
+        seg_idx = np.asarray(seg_idx, dtype=np.int64)
+        # Every window below is numbered in the COMPACT space `sub`, the
+        # union of both axes' segments in global order (momwire#2336). A
+        # subset of whole wires is contiguous there however its wires
+        # interleave with the rest of the deck, so one window can hold many
+        # of its runs: a buried radial field (each buried leg its own run)
+        # made ~N^2 single-run windows, 1-thread at 256 radials. A support
+        # slot names `pos` of its segment, -1 off the subset, which the
+        # assemblers skip as they skip a segment outside the window.
+        sub = seg_idx if obs_idx is None else np.union1d(seg_idx, obs_idx)
+        pos = np.full(int(geom["n_segs_total"]), -1, dtype=np.int64)
+        pos[sub] = np.arange(sub.size, dtype=np.int64)
+        supp_k = np.ascontiguousarray(pos[np.asarray(supp_seg, dtype=np.int64)])
         polys_c = np.ascontiguousarray(polys, dtype=np.float64)
-        tan_c = np.ascontiguousarray(tangents, dtype=np.float64)
+        seg_l_k, seg_r_k, a_k = seg_l[sub], seg_r[sub], a_row[sub]
+        src_l_k, src_r_k = src_l[sub], src_r[sub]
+        tan_k = np.ascontiguousarray(tangents[sub], dtype=np.float64)
+        src_t_k = np.ascontiguousarray(src_t[sub], dtype=np.float64)
         in_medium = np.iscomplexobj(eps)
         eps_arg = complex(eps) if in_medium else float(eps)
         if weight is None:
@@ -9225,10 +9245,12 @@ class BSplineSolver(
         )
         ek_se_kw = {} if ek_se is None else {"ek": ek_se}
 
-        def _ek_kw(rows, cols):
-            return {} if ek is None else {"ek": _ek_slice(ek, rows=rows, cols=cols)}
+        def _ek_kw(i0, i1, j0, j1):
+            if ek is None:
+                return {}
+            return {"ek": _ek_slice(ek, rows=sub[i0:i1], cols=sub[j0:j1])}
 
-        _bases_touching = _support_lookup(supp_c, int(geom["n_segs_total"]))
+        _bases_touching = _support_lookup(supp_k, int(sub.size))
 
         # Passed only when set, so the square fill's call is the shipped one.
         row_kw = {} if row_of is None else {"row_of": row_of}
@@ -9244,7 +9266,7 @@ class BSplineSolver(
             if keep.all():
                 return m_idx
             drop = m_idx[~keep]
-            sd = supp_c[drop]
+            sd = supp_k[drop]
             if np.any((sd >= i0) & (sd < i1) & live_c[drop]):
                 raise ValueError(
                     "row_of: a basis with live support in this observer window "
@@ -9265,9 +9287,9 @@ class BSplineSolver(
                     J_win = J_win * scale
                 fn(
                     J_win,
-                    supp_c,
+                    supp_k,
                     polys_c,
-                    tan_c,
+                    tan_k,
                     m_idx,
                     n_idx,
                     int(i0),
@@ -9283,12 +9305,12 @@ class BSplineSolver(
                 )
             else:
                 w_A = np.ascontiguousarray(
-                    weight * (tangents[i0:i1] @ src_t[j0:j1].T), dtype=np.complex128
+                    weight * _tangent_dots(i0, i1, j0, j1), dtype=np.complex128
                 )
                 w_Phi = np.full((i1 - i0, j1 - j0), weight, dtype=np.complex128)
                 fn(
                     J_win,
-                    supp_c,
+                    supp_k,
                     polys_c,
                     w_A,
                     w_Phi,
@@ -9307,26 +9329,76 @@ class BSplineSolver(
                     **row_kw,
                 )
 
-        runs = _schedule.runs(seg_idx)
-        # momwire#1029: the OBSERVER axis may be narrowed; sources stay
-        # `seg_idx`, and `chunk` is sized off the source axis as before.
-        obs_runs = runs if obs_idx is None else _schedule.runs(obs_idx)
         n_sub = int(seg_idx.size)
         row_bytes = (d + 1) ** 2 * n_sub * 16
         chunk = _schedule.mb_rows(self.swept_mem_mb, row_bytes)
 
+        def _compact(spans):
+            return [(int(pos[a]), int(pos[b - 1]) + 1) for a, b in spans]
+
+        def _apart(units):
+            """Per unit, the last earlier unit a basis also touches, -1 for
+            none (`_schedule.pack`). Padded slots count: the assemblers read
+            a padded slot that names an in-window segment, as the mask did."""
+            unit_of = np.full(sub.size + 1, -1, dtype=np.int64)  # [-1]: off-subset
+            for u, (c0, c1) in enumerate(units):
+                unit_of[c0:c1] = u
+            t = np.sort(unit_of[supp_k], axis=1)
+            apart = np.full(len(units), -1, dtype=np.int64)
+            for c in range(1, t.shape[1]):
+                prev, nxt = t[:, c - 1], t[:, c]
+                hit = (prev >= 0) & (nxt > prev)
+                np.maximum.at(apart, nxt[hit], prev[hit])
+            return apart
+
+        # The unmerged walk's windows, in compact numbering: each source run
+        # whole, and the observer runs (momwire#1029: the OBSERVER axis may
+        # be narrowed; sources stay `seg_idx`, and `chunk` is sized off the
+        # source axis) cut every `chunk` rows from each run's start. Packed,
+        # an observer span is at most `chunk` rows, so a window's moments
+        # are at most `swept_mem_mb` whatever the source span's width.
+        src_units = _compact(_schedule.runs(seg_idx))
+        obs_units = _schedule.pieces(
+            _compact(_schedule.runs(seg_idx if obs_idx is None else obs_idx)), chunk
+        )
+        runs = _schedule.pack(src_units, _apart(src_units))
+        obs_runs = _schedule.pack(obs_units, _apart(obs_units), chunk)
+
+        def _tangent_dots(i0, i1, j0, j1):
+            """t_m . t_image_n over a window, one matmul per (observer unit x
+            source unit) rectangle -- the unmerged walk's window shapes. The
+            k = 3 dgemm is not shape-blind: OpenBLAS rounds a few entries
+            differently in a wider block (measured: 4 of a 64-radial image
+            block, up to 5.5e-16 relative), so one matmul over the merged
+            window would move bits the merge itself does not."""
+            out = np.empty((i1 - i0, j1 - j0), dtype=np.float64)
+            cols = [
+                (max(b0, j0), min(b1, j1))
+                for b0, b1 in src_units
+                if b0 < j1 and b1 > j0
+            ]
+            for a0, a1 in obs_units:
+                if a0 >= i1 or a1 <= i0:
+                    continue
+                a0, a1 = max(a0, i0), min(a1, i1)
+                for b0, b1 in cols:
+                    out[a0 - i0 : a1 - i0, b0 - j0 : b1 - j0] = (
+                        tan_k[a0:a1] @ src_t_k[b0:b1].T
+                    )
+            return out
+
         def _window(i0, i1, j0, j1):
             J_win = _seg_seg_full_moments_offedge(
-                seg_l[i0:i1],
-                seg_r[i0:i1],
-                src_l[j0:j1],
-                src_r[j0:j1],
-                a_row[i0:i1],
+                seg_l_k[i0:i1],
+                seg_r_k[i0:i1],
+                src_l_k[j0:j1],
+                src_r_k[j0:j1],
+                a_k[i0:i1],
                 k,
                 d,
                 self.n_qp_pair,
                 ladder=ladder,
-                **_ek_kw(slice(i0, i1), slice(j0, j1)),
+                **_ek_kw(i0, i1, j0, j1),
             )
             _accumulate(J_win, i0, i1, j0, j1)
 
@@ -9343,6 +9415,12 @@ class BSplineSolver(
         def _fixed(e):
             return on_subset[seg_off[e[0]]] and on_obs[seg_off[e[0]]]
 
+        def _span(sl):
+            """A fixed edge's compact `[c0, c1)`: its wire is whole on the
+            subset, so its segments are consecutive there too."""
+            c0 = int(pos[sl.start])
+            return c0, c0 + (sl.stop - sl.start)
+
         edges = self._edge_ingredients(geom)
         # momwire#1752 L2: a direct block's sweep leaves those edges' own
         # blocks out, and the fixup adds `A_st + A_reg` instead of
@@ -9354,12 +9432,13 @@ class BSplineSolver(
         # 9e-16 of max|Z| on eight buried decks).
         skip = not mirror_sources and _SUBSET_SKIP_SAME_EDGE
         if skip:
-            edge_lo = np.full(int(geom["n_segs_total"]), -1, dtype=np.int64)
-            edge_hi = np.full(int(geom["n_segs_total"]), -1, dtype=np.int64)
+            edge_lo = np.full(sub.size, -1, dtype=np.int64)
+            edge_hi = np.full(sub.size, -1, dtype=np.int64)
             for e in edges:
                 if _fixed(e):
-                    edge_lo[e[1]] = e[1].start
-                    edge_hi[e[1]] = e[1].stop
+                    c0, c1 = _span(e[1])
+                    edge_lo[c0:c1] = c0
+                    edge_hi[c0:c1] = c1
 
         def _subset_block(i0, i1, j0, j1):
             if not skip:
@@ -9386,8 +9465,8 @@ class BSplineSolver(
                     _window(r, r1, max(j0, hi), j1)
                 r = r1
 
-        # Every (observer chunk x source run) rectangle, one window live at a
-        # time (#338), a checkpoint per observer chunk.
+        # Every (observer span x source span) rectangle, one window live at a
+        # time (#338), a checkpoint per observer span.
         _schedule.sweep(
             obs_runs, chunk, _subset_block, sources=runs, checkpoint=self._checkpoint
         )
@@ -9398,12 +9477,13 @@ class BSplineSolver(
         # overwrite, as a correction window).
 
         def _fix_edge(w, sl, arc, a_w):
+            c0, c1 = _span(sl)
             A_st = _seg_seg_static_moments(arc, a_w, max_d=d, **ek_se_kw)
             A_reg = _seg_seg_reg_moments(
                 arc, a_w, k, max_d=d, n_qp=self.n_qp_pair_same_edge, **ek_se_kw
             )
             if skip:  # the sweep left this block out (momwire#1752 L2)
-                _accumulate(A_st + A_reg, sl.start, sl.stop, sl.start, sl.stop)
+                _accumulate(A_st + A_reg, c0, c1, c0, c1)
                 return
             J_edge = _seg_seg_full_moments_offedge(
                 seg_l[sl],
@@ -9415,11 +9495,11 @@ class BSplineSolver(
                 d,
                 self.n_qp_pair,
                 ladder=ladder,
-                **_ek_kw(sl, sl),
+                **_ek_kw(c0, c1, c0, c1),
             )
             corr = (A_st + A_reg) - J_edge
             del J_edge
-            _accumulate(corr, sl.start, sl.stop, sl.start, sl.stop)
+            _accumulate(corr, c0, c1, c0, c1)
 
         # The same-edge correction is a DIAGONAL block, so it is written only
         # where the wire is on both axes (momwire#1029).
