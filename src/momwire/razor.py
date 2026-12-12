@@ -2163,6 +2163,10 @@ class RazorSolver(
             "wavelength": wavelength,
             "extended_kernel": extended_kernel,
             "exact_kernel": exact_kernel,
+            # "auto"'s skipped wires (momwire#1649), which the core reads as
+            # the constructor does; without them it engaged the exact kernel
+            # on a deck whose only short segments were the skipped wires'.
+            "exact_kernel_auto_skip": exact_kernel_auto_skip,
             "n_qp_path": n_qp_path,
             "n_qp_source": n_qp_source,
             "n_qp_sommerfeld": n_qp_sommerfeld,
