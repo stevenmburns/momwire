@@ -1,0 +1,12 @@
+prof/base.buried064.dense.txt: total 7.6 s, subset fill 3.4 s, lookup 0.78 s
+prof/base.buried128.dense.txt: total 30.4 s, subset fill 15.6 s, lookup 5.03 s
+prof/base.buried256.dense.txt: total 139.0 s, subset fill 80.4 s, lookup 38.01 s
+prof/c1.buried064.dense.txt: total 6.9 s, subset fill 2.6 s, lookup 0.13 s
+prof/c1.buried128.dense.txt: total 25.5 s, subset fill 11.6 s, lookup 0.79 s
+prof/c1.buried256.dense.txt: total 104.0 s, subset fill 45.2 s, lookup 3.24 s
+prof/c2.buried064.dense.txt: total 5.4 s, subset fill 0.8 s, lookup 0.01 s
+prof/c2.buried128.dense.txt: total 17.2 s, subset fill 3.1 s, lookup 0.05 s
+prof/c2.buried256.dense.txt: total 69.8 s, subset fill 11.1 s, lookup 0.23 s
+prof/c3.buried064.dense.txt: total 5.5 s, subset fill 0.8 s, lookup 0.00 s
+prof/c3.buried128.dense.txt: total 18.3 s, subset fill 3.0 s, lookup 0.04 s
+prof/c3.buried256.dense.txt: total 71.5 s, subset fill 11.3 s, lookup 0.24 s
