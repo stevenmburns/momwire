@@ -442,6 +442,19 @@ struct NodeMarks {
             p[3] = 1;
         }
     }
+    // `mark` for a census whose threads share the marks (momwire#2345):
+    // every write stores the same 1, so the marks after the loop are the
+    // serial loop's whatever the threads' interleaving; the atomic write
+    // only makes the concurrent stores defined.
+    inline void mark_shared(int reg, int i0, int j0) {
+        uint8_t *p = m[reg] + (std::ptrdiff_t)i0 * nTh[reg] + j0;
+        for (int i = 0; i < 4; ++i, p += nTh[reg]) {
+            for (int j = 0; j < 4; ++j) {
+#pragma omp atomic write
+                p[j] = 1;
+            }
+        }
+    }
 };
 
 // Decompose a tangent (tx,ty,tz) into (horizontal unit x,y; horizontal
