@@ -1376,6 +1376,32 @@ def _pair_extents_below_rect(obs, src, d_obs, d_src, pairs=1 << 20, *, r1_cap=No
 _contiguous_runs = _schedule.runs
 
 
+def _support_lookup(supp, n_segs):
+    """`touching(lo, hi)`: the bases with a support slot naming a segment in
+    ``[lo, hi)``, ascending -- `np.nonzero` of ``((supp >= lo) & (supp < hi))
+    .any(axis=1)``, the set and the order, at a cost of the slots in the
+    window rather than of `supp` whole (momwire#2336).
+
+    `supp` is (n_basis, d+1) segment ids, padded slots included (a padded
+    slot names segment 0, and the mask counted it, so this does too); an id
+    outside ``[0, n_segs)`` names no segment and is in no window. The slots
+    are sorted once by segment, so a window's slots are one slice of that
+    order: the mask scanned all n_basis rows per window, which a buried
+    radial field's ~N^2 windows made cubic (36 s of a 256-radial fill)."""
+    supp = np.asarray(supp, dtype=np.int64)
+    flat = supp.ravel()
+    order = np.argsort(flat, kind="stable")
+    owner = order // max(supp.shape[1], 1)
+    cut = np.searchsorted(flat[order], np.arange(n_segs + 1, dtype=np.int64))
+
+    def touching(lo, hi):
+        lo = min(max(int(lo), 0), n_segs)
+        hi = min(max(int(hi), lo), n_segs)
+        return np.unique(owner[cut[lo] : cut[hi]])
+
+    return touching
+
+
 class _ObserverRows(_schedule.ObserverRows):
     """The observer restriction of the ABOVE-GROUND fill (momwire#1131) --
     the twin of the buried fill's `rows=` / `compact=` (momwire#1029, #1132),
@@ -9229,9 +9255,7 @@ class BSplineSolver(
         def _ek_kw(rows, cols):
             return {} if ek is None else {"ek": _ek_slice(ek, rows=rows, cols=cols)}
 
-        def _bases_touching(lo, hi):
-            mask = ((supp_c >= lo) & (supp_c < hi)).any(axis=1)
-            return np.nonzero(mask)[0].astype(np.int64)
+        _bases_touching = _support_lookup(supp_c, int(geom["n_segs_total"]))
 
         # Passed only when set, so the square fill's call is the shipped one.
         row_kw = {} if row_of is None else {"row_of": row_of}
