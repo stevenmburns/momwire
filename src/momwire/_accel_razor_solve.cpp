@@ -984,7 +984,7 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
                                   double ground_z, double omega, double mu, double eps, iarr a_idx, iarr b_idx,
                                   double a_wire, double a_above, double a_below, std::vector<double> wire_radius,
                                   std::vector<uintptr_t> blas, bool cross_keyed, bool factored_columns,
-                                  uintptr_t cancel_flag, py::object z_rows) {
+                                  uintptr_t cancel_flag, py::object z_rows, bool detached) {
     if (degree < 1 || supp_seg.ndim() != 2 || supp_seg.shape(1) != degree + 1 || polys.ndim() != 3 ||
         polys.shape(0) != supp_seg.shape(0) || polys.shape(1) != degree + 1 || polys.shape(2) != degree + 1)
         return "basis";
@@ -1079,7 +1079,7 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
                                                       np, nullptr, a_above, a_below,
                                                       wire_radius.empty() ? nullptr : &wire_radius, cancel_flag,
                                                       &small, zrow.empty() ? nullptr : &keep,
-                                                      zrow.empty() ? nullptr : zrow.data());
+                                                      zrow.empty() ? nullptr : zrow.data(), detached);
         } catch (const ni_core::Aborted &) {
             aborted = true;  // the table's twin calls saw the cancel flag
         } catch (const mw::bspline::FrontNotPorted &e) {
@@ -2480,10 +2480,11 @@ void register_razor_solve(py::module_ &m) {
           py::arg("a_idx"), py::arg("b_idx"), py::arg("a_wire"), py::arg("a_above") = 0.0, py::arg("a_below") = 0.0,
           py::arg("wire_radius") = std::vector<double>(), py::arg("blas") = std::vector<uintptr_t>(),
           py::arg("cross_keyed") = false, py::arg("factored_columns") = false, py::arg("cancel_flag") = 0,
-          py::arg("z_rows") = py::none(),
+          py::arg("z_rows") = py::none(), py::arg("detached") = false,
           "The opt-in crossing_cheb on bs2: the whole crossing serve by the C++ table route, folded into Z in "
           "place; '' when served, else why not. z_rows: a restricted fill's row map (basis row -> its row of Z, "
-          "-1 off the kept rows).");
+          "-1 off the kept rows). detached: a deck with no crossing node (momwire#2354), whose above wires "
+          "off a_above are filled one radius group at a time.");
     m.def("bspline_crossing_cheb_in_scope", &bspline_crossing_cheb_in_scope, py::arg("seg_l"), py::arg("seg_r"),
           py::arg("h_per_seg"), py::arg("a_idx"), py::arg("b_idx"), py::arg("ground_z"), py::arg("a_wire"),
           "Whether bs2's crossing serve over these segments is inside crossing_cheb's size scope; counted "

@@ -311,6 +311,12 @@ class CrossingContext(NamedTuple):
     (momwire#2192, `_below_interface.crossing_side_radii`), and `a_wire` is
     then their minimum, the node grading's radius. `None` on every one-radius
     deck, which keeps the shipped spelling.
+
+    A DETACHED deck (no crossing node, momwire#2354) with more than one
+    radius sets them too: each side's smallest radius
+    (`BSplineSolver._detached_radii`), with `wire_radius` always given, so a
+    side whose wires differ is filled one radius group at a time
+    (`above_line_groups`, `below_line_groups`).
     """
 
     basis: BasisSampler
@@ -343,7 +349,9 @@ class CrossingContext(NamedTuple):
     # the node member's far end — so that their line tests keep their own
     # radius while the node's point tests take `a_below`
     # (`below_line_groups`). A deck whose below wires all sit at `a_below`
-    # never reads it and keeps its bytes.
+    # never reads it and keeps its bytes. On a multi-radius DETACHED deck
+    # (momwire#2354) an ABOVE wire off `a_above` is read the same way
+    # (`above_line_groups`).
     wire_radius: tuple | None = None
     # Key the main sandwich's node-pair triples (momwire#2237 step 6,
     # `_main_split`, `_TripleKeys`): bs2's `pair_reuse` on
@@ -351,6 +359,11 @@ class CrossingContext(NamedTuple):
     # fill and bs2 with the switch off -- which is the exact-triple memo, bit
     # for bit.
     cross_keyed: bool = False
+    # A DETACHED deck's context (momwire#2354): no crossing node, so an above
+    # wire whose radius is not `a_above` keeps its own for its line tests
+    # (`above_line_groups`). At a node every above row takes `a_above` (the
+    # node member's, momwire#1140) whatever `wire_radius` says, so False there.
+    detached: bool = False
 
 
 # WHAT IS GATED, and why it is not the node-adjacent segment.
@@ -8548,6 +8561,133 @@ def below_node_radii(ctx, ax):
     return None if bool(np.all(r_node == float(ctx.a_below))) else r_node
 
 
+def above_line_groups(ctx, a_idx):
+    """`[(radius, segments)]` -- the above axis's segments grouped by their
+    wire's radius -- when some above wire's radius differs from
+    `ctx.a_above`, else None (momwire#2354).
+
+    `below_line_groups`' mirror. Only a DETACHED deck reaches it with
+    groups: at a crossing node every above row takes the node member's
+    radius (momwire#1140, `_below_interface.crossing_side_radii`), and
+    `wire_radius` is read there for the below side alone. A detached deck
+    has no node to hold the above side at one radius, so each above wire's
+    line tests keep its own radius, the observer-radius rule every bs2 pair
+    takes (`_bspline_kernels`). The above axis's own ends -- point tests --
+    stay at `ctx.a_below`, as at a two-radius node.
+
+    None on every crossing deck (`ctx.detached` False), which keeps the
+    two-radius node's spelling: there `a_above` is the node member's radius
+    and every above row takes it, whatever the other above wires' radii."""
+    if not ctx.detached or ctx.wire_radius is None or ctx.a_above is None:
+        return None
+    a_idx = np.asarray(a_idx, dtype=np.int64)
+    seg_off = np.asarray(ctx.geom.seg_offsets)
+    wire_of = np.searchsorted(seg_off, a_idx, side="right") - 1
+    r_seg = np.asarray(ctx.wire_radius, dtype=float)[wire_of]
+    a_above = float(ctx.a_above)
+    if bool(np.all(r_seg == a_above)):
+        return None
+    return [(float(r), a_idx[r_seg == r]) for r in np.unique(r_seg)]
+
+
+def above_node_radii(ctx, ax):
+    """The radius at each of an above axis's quadrature nodes (its segment's
+    wire), when `above_line_groups` says the above side is not one radius,
+    else None (momwire#2354): the above family's line observers in
+    `self_completions_two_radius`' column terms, `below_node_radii`'
+    mirror."""
+    if not ctx.detached or ctx.wire_radius is None or ctx.a_above is None:
+        return None
+    seg_off = np.asarray(ctx.geom.seg_offsets)
+    wire_of = np.searchsorted(seg_off, np.asarray(ax["segof"]), side="right") - 1
+    r_node = np.asarray(ctx.wire_radius, dtype=float)[wire_of]
+    return None if bool(np.all(r_node == float(ctx.a_above))) else r_node
+
+
+def _above_block_per_radius(ctx, b_idx, A, B, groups, *, rows=None, support=None):
+    """The above rows' main sandwich and their source ends (the below axis's
+    by-parts ends seen from the above line), one radius group at a time,
+    when the above wires carry more than one radius (momwire#2354,
+    `above_line_groups`): `_below_block_per_radius`' mirror, in the forward
+    orientation the caller reads by row.
+
+    Each group's segments take their own radius, on a sub-axis of those
+    segments alone; the sub-axes partition `A`'s nodes (`axis_data` samples
+    a segment by itself), so the sum is the whole-axis product regrouped.
+    The above axis's own ends -- point tests -- and the corner are the
+    caller's, at `ctx.a_below` on the whole axis. Each group opens from
+    zeros and adds into a running total that also opens from zeros, the
+    order the C++ serve sums in.
+
+    `rows` answers the row half `t[rows, :]`; `support` the block on that
+    sub-block, as `cross_complete_block_split` does."""
+    t = None
+    for r, a_sub in groups:
+        ctx_r = ctx._replace(a_wire=r)
+        A_r = axis_data(ctx, a_sub)
+        eps_t, k_p, gz, c1, memo_r = _block_preamble(ctx_r)
+        if _WHOLE_AXIS_NO_ACA:
+            part = _main_sandwich(
+                ctx_r, A_r, B, eps_t, k_p, c1, gz, memo=memo_r, support=support
+            )
+            if rows is not None:
+                part = part[rows]
+        else:
+            _refuse_path_tested(A_r, B)
+            part = _main_split(
+                ctx_r,
+                a_sub,
+                b_idx,
+                A_r,
+                B,
+                eps_t,
+                k_p,
+                c1,
+                gz,
+                memo_r,
+                rows=rows,
+                later=lambda ctx_r=ctx_r, A_r=A_r, gz=gz: _end_loop_keys(
+                    ctx_r, A_r, B, gz, row_ends=False
+                ),
+                support=support,
+            )
+            if rows is not None:
+                part = part[0]
+        if rows is None:
+            _ends_and_corner(
+                ctx_r,
+                A_r,
+                B,
+                eps_t,
+                k_p,
+                c1,
+                gz,
+                memo=memo_r,
+                corner=False,
+                test_ends=False,
+                out=part,
+                support=support,
+            )
+        else:
+            part += _ends_and_corner(
+                ctx_r,
+                A_r,
+                B,
+                eps_t,
+                k_p,
+                c1,
+                gz,
+                memo=memo_r,
+                corner=False,
+                test_ends=False,
+                rows=rows,
+            )[0]
+        if t is None:
+            t = np.zeros_like(part)
+        t += part
+    return t
+
+
 def _below_block_per_radius(ctx, a_idx, A, B, groups, *, rows=None, support=None):
     """The below rows' cross block (in the forward A-row orientation, as
     `cross_complete_block_split(ctx_below, ...)` answers it) when the below
@@ -8726,7 +8866,7 @@ def cross_complete_blocks_two_radius(
 _SHARE_TWO_RADIUS_MAIN = True
 
 
-def _shared_main_keys(ctx, ctx_above, A, B, groups):
+def _shared_main_keys(ctx, ctx_above, A, B, groups, groups_a=None):
     """The rows the above block's memo is asked after its main sandwich, when
     the two-radius pair can share one main sandwich between its blocks
     (momwire#2237), else None.
@@ -8751,9 +8891,15 @@ def _shared_main_keys(ctx, ctx_above, A, B, groups):
     hits with the same floats, the same fresh rows.
 
     None (two evaluations, today's path) at two radii, with per-radius below
-    groups, under the whole-axis switch, when the switch above is off, or
-    when the promise cannot be made (an end refuses: `_end_loop_rows`)."""
-    if not _SHARE_TWO_RADIUS_MAIN or _WHOLE_AXIS_NO_ACA or groups is not None:
+    or above groups (`groups_a`, a detached deck, momwire#2354), under the
+    whole-axis switch, when the switch above is off, or when the promise
+    cannot be made (an end refuses: `_end_loop_rows`)."""
+    if (
+        not _SHARE_TWO_RADIUS_MAIN
+        or _WHOLE_AXIS_NO_ACA
+        or groups is not None
+        or groups_a is not None
+    ):
         return None
     if float(ctx.a_above) != float(ctx.a_below):
         return None
@@ -8770,9 +8916,12 @@ def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
     ctx_above = ctx._replace(a_wire=float(ctx.a_above))
     ctx_below = ctx._replace(a_wire=float(ctx.a_below))
     groups = below_line_groups(ctx, b_idx)
+    # A detached deck's above wires at several radii (momwire#2354): the
+    # above rows' main and source ends one radius group at a time.
+    groups_a = above_line_groups(ctx, a_idx)
     # One main sandwich for both blocks at one radius (momwire#2237): see
     # `_shared_main_keys`. None: two radii, or a switch, or no promise.
-    shared_keys = _shared_main_keys(ctx, ctx_above, A, B, groups)
+    shared_keys = _shared_main_keys(ctx, ctx_above, A, B, groups, groups_a)
     held = {}
     if groups is None:
         t_below = cross_complete_block_split(
@@ -8807,6 +8956,12 @@ def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
         # `sheet_plan_shared`: the below fill's, for another fill.
         plan = held["plan"]
         memo.sheet_plan = None if plan is None else plan.for_another_fill()
+    elif groups_a is not None:
+        # main and source ends per group; the point tests and the corner
+        # below, at `a_below` on the whole axis
+        t_above = _above_block_per_radius(
+            ctx, b_idx, A, B, groups_a, rows=rows, support=sup
+        )
     elif _WHOLE_AXIS_NO_ACA:
         t_above = _main_sandwich(
             ctx_above, A, B, eps_t, k_p, c1, gz, memo=memo, support=sup
@@ -8834,10 +8989,14 @@ def _two_radius_pair(ctx, a_idx, b_idx, A, B, *, rows, below_half, into):
         )
         if rows is not None:
             t_above = t_above[0]
-    for ctx_e, memo_e, corner_e, kw in (
+    passes = (
         (ctx_above, memo, False, {"test_ends": False}),
         (ctx_below, _near_interface.TripleMemo(), True, {"source_ends": False}),
-    ):
+    )
+    if groups_a is not None:
+        # the source ends rode each group (`_above_block_per_radius`)
+        passes = passes[1:]
+    for ctx_e, memo_e, corner_e, kw in passes:
         if rows is None:
             _ends_and_corner(
                 ctx_e,
@@ -9862,7 +10021,9 @@ def self_completions_two_radius(ctx, ax_b, ax_a, *, rows=None, out=None):
     that is its own radius, so it is `self_completions`' spelling at
     `a_below`; only the above family splits — and the below family too when
     its far wires carry other radii (momwire#2192), whose line observers then
-    take their own radius node by node (`below_node_radii`).
+    take their own radius node by node (`below_node_radii`). On a detached
+    deck (momwire#2354) the above family's line observers do the same when
+    its wires differ (`above_node_radii`).
     """
     _eps_t, eps_m, k_p, k_m, c2, a_m = ctx.medium
     gz = float(ctx.ground_z)
@@ -9880,9 +10041,11 @@ def self_completions_two_radius(ctx, ax_b, ax_a, *, rows=None, out=None):
         np.union1d(_end_live_rows(ax_b), _end_live_rows(ax_a)),
     )
     r_below = below_node_radii(ctx, ax_b)
+    # a detached deck's above wires at several radii (momwire#2354)
+    r_above = above_node_radii(ctx, ax_a)
     for ax, k, wgt, eps, a_line in (
         (ax_b, k_m, a_m, eps_m, a_below if r_below is None else r_below),
-        (ax_a, k_p, c2, eps0, a_above),
+        (ax_a, k_p, c2, eps0, a_above if r_above is None else r_above),
     ):
         beta_dir = 1.0 / (1j * omega * eps * 4 * np.pi)
         beta_img = wgt / (1j * omega * eps * 4 * np.pi)

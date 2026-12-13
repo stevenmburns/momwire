@@ -5323,10 +5323,13 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
             below[static_cast<size_t>(s2)] = b.below_wire[w];
     std::vector<int64_t> a_idx, b_idx;
     for (int64_t s2 = 0; s2 < N; s2++) (below[static_cast<size_t>(s2)] ? b_idx : a_idx).push_back(s2);
-    const bool crossing = !a_idx.empty() && !b.crossing.empty();
-    // wires on both sides with no crossing node (momwire#1718 S12): the two
-    // transmitted blocks over the below->above grid (`_somm_transmitted_core`)
-    const bool mixed = !a_idx.empty() && !crossing;
+    // `crossing_plan`: every deck with wires on both sides takes the crossing
+    // serve -- a DETACHED one (no crossing node) too since momwire#2354, where
+    // it took the two field-form transmitted blocks over the below->above
+    // grid (momwire#1718 S12). `junction`: the deck has a crossing node, which
+    // the grazing clamp and B1 are still keyed on.
+    const bool junction = !a_idx.empty() && !b.crossing.empty();
+    const bool crossing = !a_idx.empty();
     const int64_t q = std::max<int64_t>(n_qp_sommerfeld, 6);  // `n_qp_buried_field`
     std::vector<double> obs_a, t_a, W_a, obs_b, t_b, W_b;
     buried_nodes(g, a_idx, q, nd, obs_a, t_a, W_a);
@@ -5337,24 +5340,6 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     const int64_t q_bb = std::max<int64_t>(n_qp_sommerfeld, 3);
     std::vector<double> obs_bb, t_bb, W_bb;
     buried_nodes(g, b_idx, q_bb, nd, obs_bb, t_bb, W_bb);
-    // the cross block's own order (`near_q_factor` over `cross_pair_
-    // separation`, momwire#1004): the raised nodes join the plan
-    int64_t q_x = q;
-    std::vector<double> obs_ax, t_ax, W_ax, obs_bx, t_bx, W_bx;
-    if (mixed) {
-        int64_t qf = 1;
-        try {
-            qf = somm_trans::near_q_factor(g.seg_l.data(), g.seg_r.data(), a_idx, b_idx);
-        } catch (const somm_trans::Refused &e) {
-            throw FrontNotPorted(std::string("buried-") + e.what());
-        }
-        q_x = q * qf;
-        if (qf > 1) {
-            buried_nodes(g, a_idx, q_x, nd, obs_ax, t_ax, W_ax);
-            buried_nodes(g, b_idx, q_x, nd, obs_bx, t_bx, W_bx);
-        }
-    }
-    const bool raised_x = q_x != q;
     // momwire#1672 (`BSplineSolver._below_remainder_pairs`): the below/below
     // pairs the remainder needs more than the base order for, a buried wire
     // within a segment of the surface; their raised-order nodes join the
@@ -5390,12 +5375,10 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     const double floor = (0.05 - 2.0 * (0.05 / 3.0)) * (PI_ / 180.0);
     double r1_max = 0.0, th_min = 0.0;
     bool grazing_clamped = false;
-    somm_trans::CrossPlan cross_plan;
     // `plan_buried`'s backoff: the raised pairs halve until the plan's
     // grazing floor serves them (`_halved`), the base fill when none remain
     for (;;) {
         std::vector<double> plan_b(obs_b);
-        if (raised_x) plan_b.insert(plan_b.end(), obs_bx.begin(), obs_bx.end());
         if (!bbI.empty()) {
             std::vector<int64_t> qmax(b_idx.size(), 0);
             for (size_t t = 0; t < bbI.size(); t++) {
@@ -5430,31 +5413,16 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
             th_min = capped_th_min(plan_b, d_b, r1_cap);
             if (!(th_min < floor)) throw FrontNotPorted("buried-capped-plan");
         }
-        bool graze = th_min < floor;
-        if (!graze && mixed) {
-            // `serve_plan`'s cross-medium section over the union of both
-            // rules' nodes; its grazing refusal backs the raised pairs off
-            // like the below one (`_is_grazing_refusal`)
-            std::vector<double> plan_a(obs_a);
-            if (raised_x) plan_a.insert(plan_a.end(), obs_ax.begin(), obs_ax.end());
-            try {
-                cross_plan = somm_trans::cross_extents(plan_a.data(), plan_a.size() / 3, plan_b.data(), n_obs, gz,
-                                                       bm.k_p, bm.k_m);
-            } catch (const somm_trans::Refused &e) {
-                if (std::string(e.what()) != "buried-cross-grazing")
-                    throw FrontNotPorted(std::string("buried-refusal: ") + e.what());
-                if (bbI.empty()) throw FrontNotPorted("buried-cross-grazing-refusal");
-                graze = true;
-            }
-        }
+        const bool graze = th_min < floor;
         if (!graze) break;
         // `plan_buried` with no raised pairs left to halve: the plan's own
         // grazing refusal, in Python's words (census 11-17) -- except on a
-        // crossing deck, which serves its sub-floor pairs AT the floor
-        // (`grazing_clamp_rule`, momwire#2209 G1); the projection kernel
+        // deck with a crossing node, which serves its sub-floor pairs AT the
+        // floor (`grazing_clamp_rule`, momwire#2209 G1, keyed on the junctions
+        // so a detached deck keeps its refusal); the projection kernel
         // already reads theta clamped into the table
         if (bbI.empty()) {
-            if (crossing && th_min > 0.0) {
+            if (junction && th_min > 0.0) {
                 grazing_clamped = true;
                 break;
             }
@@ -5532,7 +5500,7 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     // (`_crossing_above_remainder`). A pair on graded panels (no listable
     // reads) reads the whole view: B1 declined it until momwire#2298.
     bool b1 = false;
-    if (ni_eval::active_features().crossing_above_rule && crossing && a_idx.size() >= B1_MIN_ABOVE_SEGS) {
+    if (ni_eval::active_features().crossing_above_rule && junction && a_idx.size() >= B1_MIN_ABOVE_SEGS) {
         const int64_t q1 = n_qp_sommerfeld, q_node = q;
         const int64_t n_a = static_cast<int64_t>(a_idx.size());
         std::vector<double> sl, sr;
@@ -5958,50 +5926,30 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
     }
     if (!bbI.empty())
         below_pair_correction(Z, g, b, b_idx, bbI, bbJ, bbQ, q_bb, nd, obs_bb, t_bb, W_bb, rem);
-    // the two transmitted blocks (`compute_Z_operator_buried`'s mixed
-    // branch): `_field_galerkin_block` over the below->above table, observer
-    // chunks of `_FIELD_GALERKIN_CHUNK_ELEMS / (n_src q q)`, each upward pair
-    // read by `transmitted_field_proj_below_to_above` and each downward one by
-    // the reciprocity transpose over the same grid
-    if (mixed) {
-        TransmittedSide up{raised_x ? &obs_ax : &obs_a, raised_x ? &t_ax : &t_a, raised_x ? &W_ax : &W_a, &pos_a,
-                           static_cast<int64_t>(a_idx.size())};
-        TransmittedSide down{raised_x ? &obs_bx : &obs_b, raised_x ? &t_bx : &t_b, raised_x ? &W_bx : &W_b, &pos,
-                             n_b};
-        // Both blocks project the above nodes against the below ones (the
-        // downward one in role order), so the grid fills only the nodes
-        // those pairs read: every value read is the whole grid's.
-        // `transmitted_anchors` (momwire#1847) on: the grid blended from
-        // frequency anchors where they serve it, else the exact one, as
-        // `get_grid_below_above(anchors=True)` falls back.
-        // `held` keeps an anchored grid alive past its store's eviction.
-        const somm_trans::Grid *gt = nullptr;
-        std::shared_ptr<const somm_trans::Grid> held;
-        try {
-            if (ni_eval::active_features().transmitted_anchors) {
-                held = somm_trans::anchored_grid_reading(
-                    bm.eps_t, bm.k_p, cross_plan.r_cross_max, cross_plan.zp_min, cross_plan.zp_max, omega, mu,
-                    cross_plan.r_cross_min, up.nodes->data(), static_cast<size_t>(up.n * q_x), down.nodes->data(),
-                    static_cast<size_t>(down.n * q_x), gz);
-                gt = held.get();
-            }
-            if (gt == nullptr)
-                gt = &somm_trans::get_grid_reading(
-                    bm.eps_t, bm.k_p, cross_plan.r_cross_max, cross_plan.zp_min, cross_plan.zp_max, omega, mu,
-                    cross_plan.r_cross_min, up.nodes->data(), static_cast<size_t>(up.n * q_x), down.nodes->data(),
-                    static_cast<size_t>(down.n * q_x), gz);
-        } catch (const somm_trans::Refused &e) {
-            throw FrontNotPorted(std::string("buried-") + e.what());
-        }
-        try {
-            transmitted_blocks(Z, b.polys, b.supp_seg, nd, n_basis, q_x, *gt, gz, bm.k_p, bm.k_m, up, down);
-        } catch (const somm_trans::Refused &e) {
-            throw FrontNotPorted(std::string("buried-") + e.what());
-        }
-    }
     // the crossing serve (`_crossing_fill`, momwire#524 phase 2): the cross
     // block's split fill and the self completions, on a one-radius deck
-    if (crossing && !stop_before_cross) {
+    if (crossing && !stop_before_cross && !junction) {
+        // a DETACHED deck (momwire#2354, `BSplineSolver._detached_radii`):
+        // with radii that differ, each side's smallest radius, the two-radius
+        // spelling with no node, every wire's line tests at its own radius
+        // (`above_line_groups` / `below_line_groups`); one radius is the
+        // shipped one-radius serve
+        bool have[2] = {false, false};
+        double side_min[2] = {0.0, 0.0}, rmin = radius_per_wire[0], rmax = radius_per_wire[0];
+        for (size_t w = 0; w < radius_per_wire.size(); w++) {
+            const double r = radius_per_wire[w];
+            rmin = std::min(rmin, r);
+            rmax = std::max(rmax, r);
+            const int side = b.below_wire[w] ? 1 : 0;
+            side_min[side] = have[side] ? std::min(side_min[side], r) : r;
+            have[side] = true;
+        }
+        if (rmax - rmin > 0.0 && have[0] && have[1])
+            crossing_serve(Z, g, b, std::min(side_min[0], side_min[1]), bm, gz, omega, mu, eps, a_idx, b_idx, np,
+                           stages, side_min[0], side_min[1], &radius_per_wire, true);
+        else
+            crossing_serve(Z, g, b, radius_per_wire[0], bm, gz, omega, mu, eps, a_idx, b_idx, np, stages);
+    } else if (crossing && !stop_before_cross) {
         // `_two_radius_crossing` (antennaknobs plan U5): with radii that
         // differ, `crossing_side_radii(media, radii, crossing_above_member(
         // ...))` -- the above member at the node's radius and the buried

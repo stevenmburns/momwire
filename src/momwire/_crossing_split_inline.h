@@ -849,7 +849,8 @@ void bnd_and_corner(const AxisT<W> &ax, cd k, double a_wire, double gz, bool mir
 // `self_completions(ctx, ax_b, ax_a, out=Z)`
 // At a two-radius node (`a_below` > 0): `self_completions_two_radius`, every
 // row term and corner at `a_below`, each family's column term at its own
-// radius (`a_above` for the above family).
+// radius (`a_above` for the above family), or node by node
+// (`r_below_node` / `r_above_node`) where a side's wires differ.
 // `dest` element (r, c) at r * ds0 + c * ds1 (C order: (n, 1)).
 // `zrow` (momwire#2320, a restricted fill): basis row r's row of dest,
 // -1 for a row the fill does not keep, whose writes are dropped; every kept
@@ -858,7 +859,8 @@ template <class W, class Med>
 void self_completions(cd *dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, const AxisT<W> &A,
                       const Med &bm, double a_wire, double gz, double omega, double eps0,
                       const nec5::NumpyLinalg &np, double a_above = 0.0, double a_below = 0.0,
-                      const std::vector<double> *r_below_node = nullptr, const int64_t *zrow = nullptr) {
+                      const std::vector<double> *r_below_node = nullptr, const int64_t *zrow = nullptr,
+                      const std::vector<double> *r_above_node = nullptr) {
     const int64_t n = B.n_basis;
     std::set<int64_t> lu;
     for (const AxisT<W> *ax : {&B, &A})
@@ -892,8 +894,10 @@ void self_completions(cd *dest, int64_t ds0, int64_t ds1, const AxisT<W> &B, con
             const double a_line = fam == 0 ? a_below : a_above;
             const double a_col = a_line != a_below ? a_line : -1.0;
             // the below family's line observers at their own wires' radii
-            // when those are not all `a_below` (momwire#2192)
-            const std::vector<double> *node_r = fam == 0 ? r_below_node : nullptr;
+            // when those are not all `a_below` (momwire#2192), and a detached
+            // deck's above family's when those are not all `a_above`
+            // (momwire#2354, `above_node_radii`)
+            const std::vector<double> *node_r = fam == 0 ? r_below_node : r_above_node;
             bnd_and_corner(ax, kk, a_below, gz, false, beta_dir, np, posL, Lu, E_r, E_c, a_col, node_r, kp);
             bnd_and_corner(ax, kk, a_below, gz, true, cd(-beta_img.real(), -beta_img.imag()), np, posL, Lu, E_r,
                            E_c, a_col, node_r, kp);

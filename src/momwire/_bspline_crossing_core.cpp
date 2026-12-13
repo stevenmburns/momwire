@@ -855,7 +855,7 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
            double ground_z, double omega, double mu, double eps, const std::vector<int64_t> &a_idx,
            const std::vector<int64_t> &b_idx, const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above,
            double a_below, const std::vector<double> *wire_radius, ni_eval::CrossingCheb *cheb,
-           const cx::Keep *keep = nullptr, const int64_t *zrow = nullptr) {
+           const cx::Keep *keep = nullptr, const int64_t *zrow = nullptr, bool detached = false) {
     const int64_t n = b.n_basis;
     const double gz = ground_z;
     const cx::Axis A = axis_of(g, b, a_idx, gz, a_wire), B = axis_of(g, b, b_idx, gz, a_wire);
@@ -877,6 +877,10 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
         // as numpy's `unique`
         std::vector<std::pair<double, std::vector<int64_t>>> groups;
         std::vector<double> r_node;  // `below_node_radii`, over B's nodes
+        // `above_line_groups` / `above_node_radii` (momwire#2354): a detached
+        // deck's above wires at several radii, off `a_above`
+        std::vector<std::pair<double, std::vector<int64_t>>> groups_a;
+        std::vector<double> ra_node;
         if (wire_radius != nullptr) {
             auto r_of = [&](int64_t s) {
                 const auto it = std::upper_bound(g.seg_offsets.begin(), g.seg_offsets.end(), s);
@@ -890,6 +894,17 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
                 for (auto &kv : by_r) groups.emplace_back(kv.first, std::move(kv.second));
                 r_node.reserve(B.segof.size());
                 for (int64_t s : B.segof) r_node.push_back(r_of(s));
+            }
+            // a detached deck only: at a node every above row takes `a_above`
+            bool spread_a = false;
+            if (detached)
+                for (int64_t s : a_idx) spread_a = spread_a || r_of(s) != a_above;
+            if (spread_a) {
+                std::map<double, std::vector<int64_t>> by_r;
+                for (int64_t s : a_idx) by_r[r_of(s)].push_back(s);
+                for (auto &kv : by_r) groups_a.emplace_back(kv.first, std::move(kv.second));
+                ra_node.reserve(A.segof.size());
+                for (int64_t s : A.segof) ra_node.push_back(r_of(s));
             }
         }
         // One main sandwich for both blocks at one radius (momwire#2237 step
@@ -907,7 +922,8 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
         // fresh rows, as the above block's own memo would have given. An end
         // that refuses declines the share (the below block's ends raise that
         // refusal first, in its own words, as before).
-        const bool share = groups.empty() && a_above == a_below && g_share_two_radius_main.load();
+        const bool share =
+            groups.empty() && groups_a.empty() && a_above == a_below && g_share_two_radius_main.load();
         std::unique_ptr<cx::BlockEval> be_shared;
         std::unique_ptr<cx::Held> main_shared;
         cx::Held t_below = !groups.empty() ? [&] {
@@ -976,6 +992,36 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
             be.ev.k_p = bm.k_p;
             be.ev.k_m = bm.k_m;
             be.ev.n_threads = physical_threads();
+            if (!groups_a.empty()) {
+                // `_above_block_per_radius` (momwire#2354): per above radius
+                // group, the main sandwich and the source ends seen from that
+                // group's line, at the group's radius, each from zeros into a
+                // running total from zeros
+                cx::Held t(rows, cols, A.n_basis, B.n_basis);
+                for (const auto &gr : groups_a) {
+                    const double r = gr.first;
+                    cx::BlockEval be_r;
+                    be_r.memo.cheb = cheb;
+                    be_r.ev.k_p = bm.k_p;
+                    be_r.ev.k_m = bm.k_m;
+                    be_r.ev.n_threads = physical_threads();
+                    const cx::Axis A_r = axis_of(g, b, gr.second, gz, a_wire);
+                    const cx::Axis Ac = axis_of(g, b, gr.second, gz, r), Bc = axis_of(g, b, b_idx, gz, r);
+                    cx::Held part = main_split(g, A_r, B, Ac, Bc, gr.second, b_idx, be_r, gz, bm.k_p, c1, r, np, rows,
+                                               cols, keep);
+                    cx::add_end_terms<Raise>(xc, be_r, r, A_r, B, true, part, cx::NoCorner(), false, true, keep);
+                    for (size_t i = 0; i < t.v.size(); i++) t.v[i] = c_add(t.v[i], part.v[i]);
+                }
+                // ... the test ends and the corner at `a_below`, a fresh memo
+                cx::BlockEval be2;
+                be2.memo.cheb = cheb;
+                be2.ev.k_p = bm.k_p;
+                be2.ev.k_m = bm.k_m;
+                be2.ev.n_threads = physical_threads();
+                const Corner corner{&A, &B, gz, a_below, bm.k_p, bm.k_m, c1, keep};
+                cx::add_end_terms<Raise>(xc, be2, a_below, A, B, true, t, corner, true, false, keep);
+                return t;
+            }
             cx::Held t = main_shared ? std::move(*main_shared) : [&] {
                 g_main_twice++;
                 const cx::Axis Ac = axis_of(g, b, a_idx, gz, a_above), Bc = axis_of(g, b, b_idx, gz, a_above);
@@ -1003,17 +1049,19 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
         if (zrow != nullptr) {
             fold_pair_kept(Z, ds0, ds1, zrow, t_above, t_below);
             self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below,
-                             r_node.empty() ? nullptr : &r_node, zrow);
+                             r_node.empty() ? nullptr : &r_node, zrow, ra_node.empty() ? nullptr : &ra_node);
             return;
         }
         fold_pair(Z, ds0, ds1, t_above, t_below);
         const std::vector<double> *rb = r_node.empty() ? nullptr : &r_node;
+        const std::vector<double> *ra = ra_node.empty() ? nullptr : &ra_node;
         if (stages) {
             std::vector<cd> only(static_cast<size_t>(n * n), cd(0.0, 0.0));
-            self_completions(only.data(), n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb);
+            self_completions(only.data(), n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb, nullptr,
+                             ra);
             stages->completions = only;
         }
-        self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb);
+        self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb, nullptr, ra);
         return;
     }
     cx::BlockEval be;
@@ -1046,14 +1094,14 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
 void crossing_serve(std::vector<cdouble> &Z, const Geometry &g, const Basis &b, double a_wire, const BuriedMedium &bm,
                     double ground_z, double omega, double mu, double eps, const std::vector<int64_t> &a_idx,
                     const std::vector<int64_t> &b_idx, const nec5::NumpyLinalg &np, CrossingStages *stages,
-                    double a_above, double a_below, const std::vector<double> *wire_radius) {
+                    double a_above, double a_below, const std::vector<double> *wire_radius, bool detached) {
     const int64_t n = b.n_basis;
     if (ni_eval::active_features().crossing_cheb &&
         crossing_serve_cheb(Z.data(), n, 1, g, b, a_wire, bm, ground_z, omega, mu, eps, a_idx, b_idx, np, stages,
-                            a_above, a_below, wire_radius, 0))
+                            a_above, a_below, wire_radius, 0, nullptr, nullptr, nullptr, detached))
         return;
     serve(Z.data(), n, 1, g, b, a_wire, bm, ground_z, omega, mu, eps, a_idx, b_idx, np, stages, a_above, a_below,
-          wire_radius, nullptr);
+          wire_radius, nullptr, nullptr, nullptr, detached);
 }
 
 ni_eval::ChebSize cheb_size(const Geometry &g, const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
@@ -1073,7 +1121,7 @@ bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g
                          const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                          const nec5::NumpyLinalg &np, CrossingStages *stages, double a_above, double a_below,
                          const std::vector<double> *wire_radius, uintptr_t cancel_flag, bool *small,
-                         const std::vector<char> *keep, const int64_t *zrow) {
+                         const std::vector<char> *keep, const int64_t *zrow, bool detached) {
     if ((keep == nullptr) != (zrow == nullptr) || (keep != nullptr && stages != nullptr))
         throw std::invalid_argument("crossing_serve_cheb: a restricted serve takes keep and zrow, and no stages");
     // the size scope: a serve too small to repay a table keeps the shipped
@@ -1105,7 +1153,7 @@ bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g
     }
     try {
         serve(Z, ds0, ds1, g, b, a_wire, bm, ground_z, omega, mu, eps, a_idx, b_idx, np, stages, a_above, a_below,
-              wire_radius, &cheb, keep, zrow);
+              wire_radius, &cheb, keep, zrow, detached);
     } catch (const ni_eval::CrossingCheb::Declined &) {
         ni_eval::crossing_cheb_declined();
         return false;
