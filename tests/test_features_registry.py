@@ -566,16 +566,18 @@ def _assert_stamped(line, basis, tail):
 
 def test_the_stamp_shows_only_when_a_feature_is_on(no_features):
     assert F.stamp() == "" and F.stamp("dropin") == ""
-    assert _printout.engine_stamp("bs2") == _bare_stamp("bs2")
+    assert _printout.engine_stamp("sg") == _bare_stamp("sg")
     no_features.setenv("MOMWIRE_X_TRANSMITTED_ANCHORS", "1")
     # The drop-in is past reach 1 everywhere, so the platform is named.
     with F.context_scope("dropin"):
         assert F.stamp() == "+transmitted_anchors uncertified on this platform"
         _assert_stamped(
-            _printout.engine_stamp("bs2"),
-            "bs2",
+            _printout.engine_stamp("sg"),
+            "sg",
             "+transmitted_anchors uncertified on this platform",
         )
+        # bs2 does not honour it (momwire#2354), so its line 2 names nothing
+        assert _printout.engine_stamp("bs2") == _bare_stamp("bs2")
     # Outside a drop-in entry the route is Python's: level 1 on Linux avx2.
     plain = (
         "" if F.certified("transmitted_anchors") else " uncertified on this platform"
@@ -593,8 +595,8 @@ def test_the_dropin_entry_runs_as_the_dropin(no_features):
 
     no_features.setenv("MOMWIRE_X_TRANSMITTED_ANCHORS", "1")
     deck = (ROOT / "tests" / "fixtures" / _GOLDEN_CASES[0][0]).read_text("latin-1")
-    line2 = _shell.render(deck, basis="bs2").split("\n")[1]
-    _assert_stamped(line2, "bs2", "+transmitted_anchors uncertified on this platform")
+    line2 = _shell.render(deck, basis="sg").split("\n")[1]
+    _assert_stamped(line2, "sg", "+transmitted_anchors uncertified on this platform")
 
 
 def test_a_long_basis_keeps_the_feature_tail(no_features):

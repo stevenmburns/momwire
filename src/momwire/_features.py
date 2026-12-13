@@ -547,11 +547,16 @@ FEATURES: dict[str, Feature] = {
         #
         # Crossing decks never reach this grid. A long deck over a very
         # shallow source declines, and the exact grid serves it.
+        #
+        # bs2 is no longer named (momwire#2354): its detached decks take the
+        # crossing serve, which reads no transmitted grid, so the feature had
+        # nothing left to act on there. BSplineSolver still takes the
+        # keyword, bound off (`bind`'s "not honoured").
         Feature(
             name="transmitted_anchors",
             reach=1,
             env="MOMWIRE_X_TRANSMITTED_ANCHORS",
-            solvers=("bspline", "sinusoidal", "sinusoidal_galerkin"),
+            solvers=("sinusoidal", "sinusoidal_galerkin"),
             kind="python",
             issue=1847,
             since="2026-11-07",

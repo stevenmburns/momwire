@@ -24,13 +24,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from momwire import _below_interface, _features, _somm_disk_cache
+from momwire import _features, _somm_disk_cache
 from momwire import _sommerfeld as som
 from momwire import _sommerfeld_transmitted as trans
 from momwire import _transmitted_anchors as anchors
 from momwire._constants import C_LIGHT
 from momwire._ground_refl import eps_tilde
-from momwire.bspline import BSplineSolver
 from momwire.deck import build_solver, parse_nec2
 
 # An experimental feature (`momwire._features`, reach 1).
@@ -249,39 +248,38 @@ def test_the_soil_curve_is_one_family_across_a_sweep():
     assert len(keys) == 1
 
 
-def _served(transmitted_anchors, f_hz=F0):
-    """An elevated 10 m monopole over a detached buried radial: the
-    above/below pair class, so the transmitted grid is on the path."""
-    wl = C_LIGHT / f_hz
-    return BSplineSolver(
-        wires=[
-            np.array([(0.0, 0.0, 11.0), (0.0, 0.0, 1.0)]),
-            np.array([(0.0, 0.0, -0.15), (5.0, 0.0, -0.15)]),
-        ],
-        n_per_edge_per_wire=[[15], [10]],
-        feeds=[(0, (round(0.4333 * 15) - 0.5) / 15 * 10.0, 1 + 0j)],
-        wavelength=wl,
-        wire_radius=0.001,
-        ground_z=0.0,
-        ground_eps=SOIL,
-        ground_model="sommerfeld",
-        transmitted_anchors=transmitted_anchors,
-    )
+# An elevated 10 m monopole over a detached buried radial: the above/below
+# pair class, so the transmitted grid is on the path. Filled by the
+# sinusoidal solver: bs2 reads the grid nowhere since momwire#2354 (its
+# detached decks take the crossing serve) and no longer takes the keyword.
+SERVED = """CM served
+CE
+GW 1,15,0.,0.,11.,0.,0.,1.,.001
+GW 2,10,0.,0.,-.15,5.,0.,-.15,.001
+GE -1,-1
+FR 0,1,0,0,7.1,0.
+GN 2,0,0,0,13.,.005
+EX 0,1,6,0,1.,0.
+XQ 0
+EN
+"""
+
+
+def _zin(text, f_mhz, on, monkeypatch, basis="sinusoidal"):
+    """1/Y of `text` with the feature's variable set to `on`, fresh caches."""
+    som._GRID_CACHE.clear()
+    anchors.reset()
+    monkeypatch.setenv("MOMWIRE_X_TRANSMITTED_ANCHORS", "1" if on else "0")
+    s = build_solver(parse_nec2(text), basis=basis, frequency_mhz=f_mhz).solver
+    return 1.0 / complex(s.compute_port_solution().y.ravel()[0])
 
 
 # Slow lane at the 0.88.0 pre-tag check: 11.6 s median on the Linux test job.
 @pytest.mark.slow
 def test_z_with_anchors_agrees_with_the_exact_grid(monkeypatch):
-    # bspline's field form, the transmitted grid's reader on this detached
-    # deck since momwire#2354 (the shipped route is the crossing serve)
-    monkeypatch.setattr(_below_interface, "DETACHED_CROSSING", False)
-    anchors.reset()
-    som._GRID_CACHE.clear()
-    z_off = 1.0 / complex(_served(False).compute_port_solution().y.ravel()[0])
-    som._GRID_CACHE.clear()
-    s = _served(True)
-    assert s._transmitted_anchors
-    z_on = 1.0 / complex(s.compute_port_solution().y.ravel()[0])
+    z_off = _zin(SERVED, 7.1, False, monkeypatch)
+    assert anchors.STATS["blends"] == 0
+    z_on = _zin(SERVED, 7.1, True, monkeypatch)
     assert anchors.STATS["blends"] == 1
     assert abs(z_on - z_off) < 1e-8 * abs(z_off)
     som._GRID_CACHE.clear()
@@ -315,21 +313,10 @@ EN
 )
 def test_the_declared_drift_holds_where_it_used_to_break(text, f_mhz, monkeypatch):
     """momwire#2022: these moved Zin 2.2e-6 and 1.8e-6 on the metres lattice.
-    On bspline's field form, the grid's reader on these detached decks since
-    momwire#2354 (the shipped route is the crossing serve)."""
-    monkeypatch.setattr(_below_interface, "DETACHED_CROSSING", False)
-    model = parse_nec2(text)
-
-    def zin(on):
-        som._GRID_CACHE.clear()
-        anchors.reset()
-        monkeypatch.setenv("MOMWIRE_X_TRANSMITTED_ANCHORS", "1" if on else "0")
-        s = build_solver(model, basis="bs2", frequency_mhz=f_mhz).solver
-        return 1.0 / complex(s.compute_port_solution().y.ravel()[0])
-
-    off = zin(False)
+    On the sinusoidal fill: bs2 reads the grid nowhere since momwire#2354."""
+    off = _zin(text, f_mhz, False, monkeypatch)
     assert anchors.STATS["blends"] == 0
-    on = zin(True)
+    on = _zin(text, f_mhz, True, monkeypatch)
     # The anchored route really ran: a declined deck would measure zero.
     assert anchors.STATS["blends"] == 1 and anchors.STATS["declined"] == 0
     assert abs(on - off) < 1e-7 * abs(off)

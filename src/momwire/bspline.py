@@ -2030,7 +2030,6 @@ class BSplineSolver(
         rotational_symmetry=None,
         partial_rotational_symmetry=None,
         pair_reuse=None,
-        transmitted_anchors=None,
         mixed_lu=None,
         factored_columns=None,
         height_sheet_recal=None,
@@ -2098,7 +2097,6 @@ class BSplineSolver(
             self,
             self.FEATURE_SOLVER,
             pair_reuse=reuse,
-            transmitted_anchors=transmitted_anchors,
             factored_columns=factored_columns,
             height_sheet_recal=height_sheet_recal,
             crossing_table=crossing_table,
@@ -2151,10 +2149,9 @@ class BSplineSolver(
         self._offset_reuse = self._reuse_on
         # Whether the fill report has reuse to speak of (momwire#2016).
         self._fill_reuse_asked = self._reuse_on
-        # momwire#1847: the below->above grid from frequency anchors, so a
-        # sweep shares it. None defers to MOMWIRE_X_TRANSMITTED_ANCHORS
-        # (`_features`, reach 1); off is the exact grid, bit for bit.
-        self._transmitted_anchors = bound["transmitted_anchors"]
+        # momwire#1847's `transmitted_anchors` is not taken here since
+        # momwire#2354: bs2's detached decks take the crossing serve, which
+        # reads no transmitted grid.
         # momwire#1860 L1: the near-interface columns' factored route. None
         # defers to MOMWIRE_X_FACTORED_COLUMNS (`_features`, reach 1, native);
         # off is the member route, bit for bit.
@@ -9736,7 +9733,6 @@ class BSplineSolver(
                 below_remainder_pairs=self._below_remainder_pairs,
                 pair_extents=_plan_pair_extents,
                 remainder_nodes=self._buried_remainder_nodes,
-                transmitted_anchors=self._transmitted_anchors,
                 crossing_above_rule=(
                     self._crossing_above_remainder_rule
                     if getattr(self, "_crossing_above_rule", False)
