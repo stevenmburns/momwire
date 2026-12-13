@@ -1,0 +1,50 @@
+momwire#2225 results (Rocketlake, avx2, branch fix/2225-bs2-air-stub; decks
+from scratch/2222-free-end/decks.py, all invented; NEC-5 = the licensed
+nec5cl, black box, fresh temp dir per run)
+
+Feed-point Z (ohm) at z_end = -0.1 mm | +0.1 mm | +1 mm, and step |Z(+0.1)-Z(-0.1)|/|Z(-0.1)|
+
+deck engine         -0.1 mm              +0.1 mm              +1 mm                step
+A    bs2 before     218.1991+j43.6221    227.0985+j79.1886    227.0987+j79.1886    1.65e-1
+A    bs2 after      218.1991+j43.6221    218.1993+j43.6221    218.1994+j43.6220    9.5e-7
+A    razor2p        221.7230+j52.1898    221.7251+j52.1880    221.7246+j52.1885    1.2e-5
+A    NEC-5          221.69+j52.20        221.69+j52.198       221.69+j52.191       ~1e-5
+B    bs2 before     220.9101+j188.5333   192.2496+j197.8678   192.2514+j197.8724   1.04e-1
+B    bs2 after      220.9101+j188.5333   220.9173+j188.5489   220.9203+j188.5536   5.9e-5
+B    razor2p        207.5443+j188.0373   207.5902+j188.1132   207.5834+j188.1085   3.2e-4
+B    NEC-5          207.60+j188.02       207.61+j188.03       207.66+j188.08       5e-5
+C    bs2 before     56.5558+j31.5102     59.9646+j46.2041     59.9646+j46.2041     2.33e-1
+C    bs2 after      56.5558+j31.5102     56.5558+j31.5102     56.5558+j31.5102     2.8e-10
+C    razor2p        refused (grazing)    57.7301+j34.4330     57.7301+j34.4330     -
+C    NEC-5          57.728+j34.457       57.728+j34.457       57.728+j34.457       0
+D    bs2 before     56.5552+j31.5105     59.9637+j46.2042     59.9637+j46.2042     2.33e-1
+D    bs2 after      56.5552+j31.5105     56.5552+j31.5105     56.5552+j31.5105     1.9e-10
+D    razor2p        57.7292+j34.4335     57.7292+j34.4335     57.7292+j34.4335     8.5e-9
+D    NEC-5          57.727+j34.458       57.727+j34.458       57.727+j34.458       0
+
+bs2 with the stub growing (after): A +1e-2 2.1e-5, +1e-1 3.1e-4; B +1e-2
+5.8e-4, +1e-1 7.9e-3 (the stub is real geometry by then).
+
+The two feed spellings on a buried ladder (probe4, z_end = -1 mm, bs2):
+A cut   x1 218.1980+j43.6242  x3 218.0683+j42.3854  x9 217.5629+j41.5344
+A uncut x1 227.0964+j79.1906  x3 223.0579+j56.9052  x9 220.1666+j48.2956
+B cut   x1 220.8883+j188.5072 x3 225.3040+j187.6137 x9 228.8204+j186.6415
+B uncut x1 192.2309+j197.8260 x3 211.9251+j193.0469 x9 221.7731+j189.8444
+
+Crossing decks with an interior feed (probe8):
+G (buried feed) bs2 cut   x1 207.2234-j5.6247  x3 207.0753-j7.0279  x9 206.3831-j8.2638
+G               bs2 uncut x1 223.8183+j97.0782 x3 220.8913+j28.5025 x9 213.7654+j6.2672
+G               razor2p   x1 230.4360+j4.1775  x3 210.8966-j0.8460  x9 208.2935-j4.6236
+H (air feed)    bs2 cut   x1 157.0949-j8.7048  x3 156.9677-j8.3964  x9 156.9530-j8.2730
+H               bs2 uncut x1 157.2846-j6.8005  x3 157.0522-j7.5673  x9 156.9939-j7.8762
+H               razor2p   x1 164.4217-j24.4695 x3 157.9079-j10.5769 x9 157.2043-j8.7735
+F1 (riser lands mid-segment of the radial, buried feed)
+                bs2 cut   x1 239.0042+j22.5314 x3 239.0502+j20.8882 x9 238.6363+j19.2230
+                bs2 uncut x1 220.9505+j138.0456 x3 244.1393+j66.3841 x9 243.0253+j38.8058
+                razor2p   x1 227.0279+j89.8807 x3 241.9123+j40.5853 x9 240.5490+j27.9351
+                NEC-5     x1 227.15+j88.995
+
+The moved stable golden, rf8_crossing.nec (probe9, air feed at node 1):
+bs2 cut x1 62.2687+j28.6182 x3 66.2483+j30.6018; uncut x1 61.8768+j28.9242
+x3 65.9150+j30.8828; razor2p x1 67.5901+j32.0119 x3 67.7619+j31.9306;
+NEC-5 x1 67.582+j32.088.
