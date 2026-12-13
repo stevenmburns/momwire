@@ -984,7 +984,7 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
                                   double ground_z, double omega, double mu, double eps, iarr a_idx, iarr b_idx,
                                   double a_wire, double a_above, double a_below, std::vector<double> wire_radius,
                                   std::vector<uintptr_t> blas, bool cross_keyed, bool factored_columns,
-                                  uintptr_t cancel_flag, py::object z_rows, bool detached) {
+                                  uintptr_t cancel_flag, py::object z_rows, bool detached, py::object near_factor) {
     if (degree < 1 || supp_seg.ndim() != 2 || supp_seg.shape(1) != degree + 1 || polys.ndim() != 3 ||
         polys.shape(0) != supp_seg.shape(0) || polys.shape(1) != degree + 1 || polys.shape(2) != degree + 1)
         return "basis";
@@ -1035,6 +1035,13 @@ std::string bspline_crossing_cheb(py::array Z, darr seg_l, darr seg_r, darr h_pe
     g.seg_r.assign(seg_r.data(), seg_r.data() + seg_r.size());
     g.h_per_seg.assign(h_per_seg.data(), h_per_seg.data() + h_per_seg.size());
     g.tangents.assign(tangents.data(), tangents.data() + tangents.size());
+    if (!near_factor.is_none()) {
+        const iarr nf = py::cast<iarr>(near_factor);
+        if (nf.ndim() != 1 || nf.shape(0) != n_seg) return "geometry";
+        g.near_factor.assign(nf.data(), nf.data() + n_seg);
+        for (int64_t f : g.near_factor)
+            if (f < 1 || f > 16) return "geometry";
+    }
     mw::bspline::Basis b;
     b.degree = degree;
     b.n_basis = n;
@@ -2480,11 +2487,12 @@ void register_razor_solve(py::module_ &m) {
           py::arg("a_idx"), py::arg("b_idx"), py::arg("a_wire"), py::arg("a_above") = 0.0, py::arg("a_below") = 0.0,
           py::arg("wire_radius") = std::vector<double>(), py::arg("blas") = std::vector<uintptr_t>(),
           py::arg("cross_keyed") = false, py::arg("factored_columns") = false, py::arg("cancel_flag") = 0,
-          py::arg("z_rows") = py::none(), py::arg("detached") = false,
+          py::arg("z_rows") = py::none(), py::arg("detached") = false, py::arg("near_factor") = py::none(),
           "The opt-in crossing_cheb on bs2: the whole crossing serve by the C++ table route, folded into Z in "
           "place; '' when served, else why not. z_rows: a restricted fill's row map (basis row -> its row of Z, "
           "-1 off the kept rows). detached: a deck with no crossing node (momwire#2354), whose above wires "
-          "off a_above are filled one radius group at a time.");
+          "off a_above are filled one radius group at a time. near_factor: per segment, the factor on the axes' "
+          "plain Gauss order (CrossingContext.near_factor, momwire#2354 follow-up), or None.");
     m.def("bspline_crossing_cheb_in_scope", &bspline_crossing_cheb_in_scope, py::arg("seg_l"), py::arg("seg_r"),
           py::arg("h_per_seg"), py::arg("a_idx"), py::arg("b_idx"), py::arg("ground_z"), py::arg("a_wire"),
           "Whether bs2's crossing serve over these segments is inside crossing_cheb's size scope; counted "

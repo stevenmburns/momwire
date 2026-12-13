@@ -5944,11 +5944,25 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
             side_min[side] = have[side] ? std::min(side_min[side], r) : r;
             have[side] = true;
         }
+        // and a segment nearer the other medium than its own length takes the
+        // field form's raised order on the crossing axes (momwire#2354
+        // follow-up, `BSplineSolver._near_plane_factor`)
+        std::vector<char> below_seg(static_cast<size_t>(g.n_segs_total), 0);
+        for (size_t w = 0; w + 1 < g.seg_offsets.size(); w++)
+            for (int64_t s = g.seg_offsets[w]; s < g.seg_offsets[w + 1]; s++)
+                below_seg[static_cast<size_t>(s)] = b.below_wire[w] ? 1 : 0;
+        std::vector<int64_t> factor = near_plane_factor(g, below_seg, gz);
+        Geometry g_raised;
+        if (!factor.empty()) {
+            g_raised = g;
+            g_raised.near_factor = std::move(factor);
+        }
+        const Geometry &gx = g_raised.near_factor.empty() ? g : g_raised;
         if (rmax - rmin > 0.0 && have[0] && have[1])
-            crossing_serve(Z, g, b, std::min(side_min[0], side_min[1]), bm, gz, omega, mu, eps, a_idx, b_idx, np,
+            crossing_serve(Z, gx, b, std::min(side_min[0], side_min[1]), bm, gz, omega, mu, eps, a_idx, b_idx, np,
                            stages, side_min[0], side_min[1], &radius_per_wire, true);
         else
-            crossing_serve(Z, g, b, radius_per_wire[0], bm, gz, omega, mu, eps, a_idx, b_idx, np, stages);
+            crossing_serve(Z, gx, b, radius_per_wire[0], bm, gz, omega, mu, eps, a_idx, b_idx, np, stages);
     } else if (crossing && !stop_before_cross) {
         // `_two_radius_crossing` (antennaknobs plan U5): with radii that
         // differ, `crossing_side_radii(media, radii, crossing_above_member(

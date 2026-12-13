@@ -139,8 +139,18 @@ cx::Axis axis_of(const Geometry &g, const Basis &b, const std::vector<int64_t> &
         const bool touch_lo = std::fabs(sl[2] - gz) < PLANE_TOL;
         const bool touch_hi = std::fabs(sr[2] - gz) < PLANE_TOL;
         std::vector<double> u, w;
+        const int64_t factor = g.near_factor.empty() ? 1 : g.near_factor[static_cast<size_t>(s)];
         if (touch_lo || touch_hi) {
             cx::graded_u(h, !touch_lo, a_wire, NEAR_GROWTH, gx, gw, u, w);
+        } else if (factor > 1) {
+            // momwire#2354 follow-up: a plain segment near the other medium
+            // takes the field form's raised order (`near_plane_factor`)
+            std::vector<double> xr, wr;
+            razor::leggauss(NEAR_Q * factor, xr, wr);
+            for (size_t k = 0; k < xr.size(); k++) {
+                u.push_back(h * (0.5 * (xr[k] + 1.0)));
+                w.push_back(0.5 * h * wr[k]);
+            }
         } else {
             for (size_t k = 0; k < xg.size(); k++) {
                 const double tq = 0.5 * (xg[k] + 1.0);
@@ -1114,6 +1124,11 @@ ni_eval::ChebSize cheb_size(const Geometry &g, const std::vector<int64_t> &a_idx
         return size;
     };
     return ni_eval::ChebSize(axis(a_idx), axis(b_idx));
+}
+
+std::vector<int64_t> near_plane_factor(const Geometry &g, const std::vector<char> &below, double ground_z) {
+    if (below.size() != g.h_per_seg.size()) throw std::invalid_argument("near_plane_factor: one flag per segment");
+    return cx::near_plane_factor(g.seg_l.data(), g.seg_r.data(), g.h_per_seg.data(), below, ground_z);
 }
 
 bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, double a_wire,

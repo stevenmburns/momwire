@@ -5749,6 +5749,28 @@ class RazorSolver(
             mu=self.mu,
             eps=self.eps,
             cancel=self._cancel,
+            near_factor=self._near_plane_factor(geom),
+        )
+
+    def _near_plane_factor(self, geom):
+        """`_crossing_fill.near_plane_factor` on a deck with both media and
+        no crossing node (momwire#2354 follow-up, shared with bs2): a source
+        segment nearer the other medium than its own length takes the field
+        form's raised order. None on every other deck, so a crossing deck's
+        fill is the shipped one bit for bit. The C++ route computes the same
+        factors from its front (`_razor_crossing_core.cpp`)."""
+        if self.ground_z is None or self._crossing_junctions():
+            return None
+        media = self._wire_media()
+        wire_of = self._wire_of_seg(geom)
+        below = np.array([media[w] == _medium_spec.BELOW for w in wire_of], dtype=bool)
+        seg_p0, seg_h = geom["seg_p0"], geom["seg_h"]
+        return _crossing_fill.near_plane_factor(
+            seg_p0,
+            seg_p0 + seg_h[:, None] * geom["seg_t"],
+            seg_h,
+            below,
+            float(self.ground_z),
         )
 
     def _path_test_rows(

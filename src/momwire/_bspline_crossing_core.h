@@ -77,9 +77,16 @@ bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g
 // `axis_of` lays on the above segments and on the below segments
 // (`_crossing_fill.axis_data(ctx, a_idx)` and `(ctx, b_idx)` in Python),
 // and those of each on segments with an end on the plane, counted without
-// building either axis.
+// building either axis. Counted at the axes' own orders, without
+// `Geometry::near_factor`'s raise (momwire#2354 follow-up), so the raise
+// moves no deck between the table and the shipped route.
 ni_eval::ChebSize cheb_size(const Geometry &g, const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx,
                             double ground_z, double a_wire);
+
+// `_crossing_fill.near_plane_factor` over the geometry's segments, `below`
+// per segment: the value for `Geometry::near_factor` (momwire#2354
+// follow-up) on a deck with no crossing node; empty when nothing is raised.
+std::vector<int64_t> near_plane_factor(const Geometry &g, const std::vector<char> &below, double ground_z);
 
 // momwire#2237 step 1b: the two-radius pairs whose above block took the
 // below block's main sandwich (one radius, every below wire at it), those

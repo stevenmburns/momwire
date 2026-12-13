@@ -29,6 +29,13 @@ Measured 2026-12-13 on Rocketlake (`scratch/2354/` in the momwire tree):
   with every cross block at wire 0's radius (the rule this replaced), so
   the collapse discriminates the rule.
 
+Since the follow-up, a segment nearer the other medium than its own length
+takes the field form's raised Gauss order on the crossing axes, per segment
+(`_crossing_fill.near_plane_factor`, shared with razor2p): on
+test_near_plane_collapse_1004's 2 mm pair bs2's eps~ = 1 cross quadrants
+went 1.0e-1 -> 3.7e-9 against a converged free fill, razor2p's Z collapse
+3.8e-3 -> 1.5e-10.
+
 Every deck here is invented.
 """
 
@@ -230,6 +237,132 @@ def test_eps_one_collapses_onto_bs2s_free_space_fill(monkeypatch, mk):
     assert _rel(_z(mk(eps=(1.0, 0.0))), Z_free) < 1e-10
     monkeypatch.setattr(BSplineSolver, "_detached_radii", lambda self: None)
     assert _rel(_z(mk(eps=(1.0, 0.0))), Z_free) > 1e-10
+
+
+# ----------------------------------------------------------------------
+# the near-plane raise (momwire#2354 follow-up)
+# ----------------------------------------------------------------------
+
+
+def _segments(gap, n=15, length=0.6):
+    """test_near_plane_collapse_1004's pair as segment arrays: one wire at
+    +gap, one at -gap, `n` segments each."""
+    x = np.linspace(0.0, length, n + 1)
+    out = []
+    for z in (gap, -gap):
+        p = np.stack([x, np.zeros_like(x), np.full_like(x, z)], axis=1)
+        out.append((p[:-1], p[1:]))
+    seg_l = np.concatenate([o[0] for o in out])
+    seg_r = np.concatenate([o[1] for o in out])
+    h = np.linalg.norm(seg_r - seg_l, axis=1)
+    below = np.repeat([False, True], n)
+    return seg_l, seg_r, h, below
+
+
+def test_the_near_plane_factor_is_the_field_forms_rule_per_segment():
+    """`near_plane_factor`: None with one medium or with the media a segment
+    or more apart; past that `near_q_factor(d, h)` per segment of the
+    distance d to the nearest centre across the plane, capped at 16, and 1
+    on a segment touching the plane (its panels are graded already)."""
+    seg_l, seg_r, h, below = _segments(0.5)
+    assert _crossing_fill.near_plane_factor(seg_l, seg_r, h, below, 0.0) is None
+    seg_l, seg_r, h, below = _segments(0.02)  # h / d = 0.04 / 0.04: one segment
+    assert _crossing_fill.near_plane_factor(seg_l, seg_r, h, below, 0.0) is None
+    seg_l, seg_r, h, _ = _segments(0.002)
+    none_below = np.zeros(len(h), dtype=bool)
+    assert _crossing_fill.near_plane_factor(seg_l, seg_r, h, none_below, 0.0) is None
+    seg_l, seg_r, h, below = _segments(0.002)  # h / d = 0.04 / 0.004
+    f = _crossing_fill.near_plane_factor(seg_l, seg_r, h, below, 0.0)
+    assert f.dtype == np.int64 and set(f.tolist()) == {10}
+    seg_l, seg_r, h, below = _segments(0.0005)  # h / d = 40, capped
+    f = _crossing_fill.near_plane_factor(seg_l, seg_r, h, below, 0.0)
+    assert set(f.tolist()) == {16}
+    # a segment with an end on the plane keeps its graded panels
+    seg_l, seg_r, h, below = _segments(0.002)
+    seg_l[0, 2] = 0.0
+    f = _crossing_fill.near_plane_factor(seg_l, seg_r, h, below, 0.0)
+    # (the other above segments read the below wire's centres as before)
+    assert f[0] == 1 and set(f[1:15].tolist()) == {10}
+
+
+def test_a_crossing_deck_takes_no_raise():
+    """A deck with a crossing node keeps the shipped axes, bit for bit: the
+    raise is the detached decks' alone (`_near_plane_factor` None)."""
+    from momwire.deck import build_solver, parse_nec2
+
+    text = (
+        ROOT / "fixtures" / "crossing_below_member_2192" / "stub_radials_ctrl.nec"
+    ).read_text(encoding="latin-1")
+    s = build_solver(parse_nec2(text), basis="bs2").solver
+    assert s._crossing_junctions()
+    assert s._near_plane_factor(s._build_geometry()) is None
+
+
+_EPS1 = dict(ground_z=0.0, ground_eps=(1.0, 0.0), ground_model="sommerfeld")
+# Invented decks whose media come nearer than a segment, and no node:
+# test_near_plane_collapse_1004's pair at 2 mm, and a vertical 20 mm over a
+# collinear buried stub (the 32-radial deck's feed region).
+_NEAR = {
+    "pair_2mm": (
+        [
+            np.array([(0.0, 0.0, 0.002), (0.6, 0.0, 0.002)]),
+            np.array([(0.0, 0.0, -0.002), (0.6, 0.0, -0.002)]),
+        ],
+        [[15], [15]],
+        1e-6,
+        1e-2,
+    ),
+    "collinear_20mm": (
+        [
+            np.array([(0.0, 0.0, 0.02), (0.0, 0.0, 2.0)]),
+            np.array([(0.0, 0.0, 0.0), (0.0, 0.0, -0.15)]),
+        ],
+        [[15], [3]],
+        5e-4,
+        5e-3,
+    ),
+}
+
+
+def _near_G(wires, nper, ground, **kw):
+    s = BSplineSolver(
+        wires=wires,
+        n_per_edge_per_wire=nper,
+        feeds=[(0, 0.3, 1 + 0j)],
+        wavelength=299792458.0 / 7e6,
+        wire_radius=0.001,
+        **ground,
+        **kw,
+    )
+    geom = s._build_geometry()
+    supp, polys, *_ = s._build_basis_polynomials(geom)
+    return s, s._compute_Z_operator(geom, supp, polys)
+
+
+# Push lane: four buried and two free fills a deck, ~6 s.
+@pytest.mark.slow
+@pytest.mark.parametrize("name", sorted(_NEAR))
+def test_the_raise_collapses_a_near_plane_deck_onto_the_converged_free_fill(
+    monkeypatch, name
+):
+    """At eps~ = 1 the cross quadrants must be bs2's free-space blocks over
+    the same pairs; graded against a CONVERGED free fill (n_qp_pair = 64),
+    since at 2 mm the default one is itself 1.0e-2 off. Measured 2026-12-13:
+    the pair 1.0e-1 -> 3.7e-9 with the raise, the collinear gap
+    7.1e-3 -> 2.3e-4 (its factor is 2: h / d = 1.2). Pinning the factor
+    away is the before, so the gate discriminates the raise."""
+    import test_near_plane_collapse_1004 as NP
+
+    wires, nper, bar_on, bar_off = _NEAR[name]
+    s, G_on = _near_G(wires, nper, _EPS1)
+    assert s._near_plane_factor(s._build_geometry()) is not None
+    is_a = NP.above_mask_bs(s)
+    _, G64 = _near_G(wires, nper, {}, n_qp_pair=64)
+    on = NP.cross_residuals(G_on, G64, is_a)[0]
+    monkeypatch.setattr(BSplineSolver, "_near_plane_factor", lambda self, geom: None)
+    off = NP.cross_residuals(_near_G(wires, nper, _EPS1)[1], G64, is_a)[0]
+    assert on < bar_on, (on, off)
+    assert off > bar_off, (on, off)
 
 
 # ----------------------------------------------------------------------
