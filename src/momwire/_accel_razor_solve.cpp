@@ -1139,6 +1139,8 @@ py::dict crossing_cheb_counts(bool reset) {
     d["table_rows"] = c.table_rows;
     d["exact_rows"] = c.exact_rows;
     d["small"] = c.small;
+    d["depth_hits"] = c.depth_hits;
+    d["depth_misses"] = c.depth_misses;
     d["check_points"] = c.check_points;
     d["check_over_1e8"] = c.check_over_1e8;
     d["check_worst"] = c.check_worst;
@@ -2469,6 +2471,9 @@ void register_razor_solve(py::module_ &m) {
     m.attr("razor_crossing_cheb_rows_noreplay") = true;
     m.def("crossing_cheb_counts", &crossing_cheb_counts, py::arg("reset") = false,
           "TEST HOOK (crossing_cheb): what the crossing tables did, per process.");
+    m.def("crossing_cheb_set_depth_cache", &ni_eval::crossing_cheb_set_depth_cache, py::arg("on"),
+          "TEST HOOK (crossing_cheb): False contracts every table row whole, the reference the per-thread "
+          "depth-sum cache is held to bit for bit. Returns the previous setting.");
     m.def("bspline_crossing_cheb", &bspline_crossing_cheb, py::arg("Z"), py::arg("seg_l"), py::arg("seg_r"),
           py::arg("h_per_seg"), py::arg("tangents"), py::arg("seg_offsets"), py::arg("supp_seg"), py::arg("polys"),
           py::arg("degree"), py::arg("medium"), py::arg("ground_z"), py::arg("omega"), py::arg("mu"), py::arg("eps"),

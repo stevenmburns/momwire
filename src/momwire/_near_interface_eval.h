@@ -503,6 +503,9 @@ class CrossingCheb {
 // built none and took the shipped route.
 struct CrossingChebCounts {
     int64_t fills = 0, declined = 0, boxes = 0, nodes = 0, table_rows = 0, exact_rows = 0, small = 0;
+    // Table rows whose depth sums a thread held (`xcheb::DepthCache`), and
+    // those that formed them; both 0 with the cache off.
+    int64_t depth_hits = 0, depth_misses = 0;
     int64_t check_points = 0, check_over_1e8 = 0;
     double check_worst = 0.0;
 };
@@ -519,6 +522,10 @@ bool crossing_cheb_set_preload(bool on);
 // The same hook's state: razor2p's restricted serve (momwire#2323) replays the
 // square fill's marks only while it is on.
 bool crossing_cheb_preload_on();
+// A test's hook: false makes every later table row contract its box whole
+// (`xcheb::contract`), not from a thread's held depth sums -- the reference
+// the cache's bits are held to. Returns the previous setting.
+bool crossing_cheb_set_depth_cache(bool on);
 // A test's hook: the boxes a table may build before its fill declines it
 // (`xcheb::MAX_BUILT`; 0 restores it). Returns the previous setting.
 size_t crossing_cheb_set_max_built(size_t boxes);

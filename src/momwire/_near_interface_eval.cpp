@@ -2551,6 +2551,7 @@ std::atomic<int> g_cheb_check_per_box{0};
 std::atomic<size_t> g_cheb_max_built{0};  // 0: `xcheb::MAX_BUILT`
 std::atomic<int64_t> g_cheb_min_node_pairs{0};  // 0: the scope (CROSSING_CHEB_MIN_*)
 std::atomic<bool> g_cheb_preload{true};  // TEST-ONLY false: `preload` builds nothing
+std::atomic<bool> g_cheb_depth_cache{true};  // TEST-ONLY false: `contract` whole, the reference
 
 }  // namespace
 
@@ -2560,8 +2561,15 @@ struct CrossingCheb::Impl {
     std::unordered_map<RowKey, Six, RowKeyHash> exact;  // the twin's rows
     int64_t boxes = 0, nodes = 0;
     bool declined = false;  // a prepare threw Declined: no fill of the table's
-    mutable std::atomic<int64_t> table_rows{0}, exact_rows{0};
+    mutable std::atomic<int64_t> table_rows{0}, exact_rows{0}, depth_hits{0}, depth_misses{0};
     Impl(const Evaluator &e, const double ext[3]) : ev(e), tab(e.k_p, e.k_m, ext) {}
+
+    // `n` table rows read, `hits` of them on a thread's held depth sums.
+    void count_depth(bool cached, int64_t hits, int64_t n) const {
+        if (!cached) return;
+        depth_hits.fetch_add(hits, std::memory_order_relaxed);
+        depth_misses.fetch_add(n - hits, std::memory_order_relaxed);
+    }
 
     // The boxes `need` (ascending, none built) in one twin call, or Declined
     // past the table's limit.
@@ -2641,6 +2649,8 @@ CrossingCheb::~CrossingCheb() {
     c.nodes += p_->nodes;
     c.table_rows += p_->table_rows.load();
     c.exact_rows += p_->exact_rows.load();
+    c.depth_hits += p_->depth_hits.load();
+    c.depth_misses += p_->depth_misses.load();
 }
 
 bool CrossingCheb::ok() const { return p_->tab.ok(); }
@@ -2725,13 +2735,15 @@ void CrossingCheb::serve(const double *rows, size_t m, Six *out) {
     p_->twin_rows(twin);
     std::vector<Six> raw_out(raw.size() / 3);
     if (!raw_out.empty()) column_twin(p_->ev, raw.data(), raw_out.size(), nullptr, nullptr, raw_out.data());
+    const bool cached = g_cheb_depth_cache.load(std::memory_order_relaxed);
+    int64_t hits = 0;
 #if defined(_OPENMP)
-    #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+    #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1) reduction(+ : hits)
 #endif
     for (std::ptrdiff_t ip = 0; ip < mm; ip++) {
         const size_t i = static_cast<size_t>(ip);
         const double *r = rows + 3 * i;
-        if (box[i] < RAW) T.lookup(box[i], &tt[3 * i], r[0], r[1], r[2], out[i]);
+        if (box[i] < RAW) hits += T.lookup(box[i], &tt[3 * i], r[0], r[1], r[2], out[i], cached);
     }
     int64_t from_table = 0;
     size_t q = 0;
@@ -2746,6 +2758,7 @@ void CrossingCheb::serve(const double *rows, size_t m, Six *out) {
     }
     p_->table_rows.fetch_add(from_table, std::memory_order_relaxed);
     p_->exact_rows.fetch_add(static_cast<int64_t>(m) - from_table, std::memory_order_relaxed);
+    p_->count_depth(cached, hits, from_table);
 }
 
 void CrossingCheb::preload(const double *re, const double *z, const double *zp, size_t n) {
@@ -2817,14 +2830,15 @@ bool CrossingCheb::settled(const double *re, const double *z, const double *zp, 
 
 void CrossingCheb::rows(const double *rows, size_t m, Six *out) const {
     const xcheb::Table &T = p_->tab;
-    int64_t from_table = 0;
+    const bool cached = g_cheb_depth_cache.load(std::memory_order_relaxed);
+    int64_t from_table = 0, hits = 0;
     for (size_t i = 0; i < m; i++) {
         const double *r = rows + 3 * i;
         size_t b;
         double t[3];
         if (T.locate(r[0], r[1], -r[2], b, t)) {
             if (!T.built(b)) throw std::logic_error("crossing_cheb: a row read from a box no prepare built");
-            T.lookup(b, t, r[0], r[1], r[2], out[i]);
+            hits += T.lookup(b, t, r[0], r[1], r[2], out[i], cached);
             from_table++;
             continue;
         }
@@ -2834,6 +2848,7 @@ void CrossingCheb::rows(const double *rows, size_t m, Six *out) const {
     }
     p_->table_rows.fetch_add(from_table, std::memory_order_relaxed);
     p_->exact_rows.fetch_add(static_cast<int64_t>(m) - from_table, std::memory_order_relaxed);
+    p_->count_depth(cached, hits, from_table);
 }
 
 CrossingCheb::Check CrossingCheb::check(int per_box) {
@@ -2876,7 +2891,7 @@ CrossingCheb::Check CrossingCheb::check(int per_box) {
     twin_call(p_->ev, rho_c, off, zs, zps, nullptr, f.data());
     for (size_t i = 0; i < m; i++) {
         Six tv;
-        T.lookup(owner[i], &ts[3 * i], pts[3 * i], pts[3 * i + 1], pts[3 * i + 2], tv);
+        T.lookup(owner[i], &ts[3 * i], pts[3 * i], pts[3 * i + 1], pts[3 * i + 2], tv, false);
         double emax = 0.0, dmax = 0.0;
         for (int k = 0; k < N_KEYS; k++) {
             emax = std::max(emax, std::abs(f[i * N_KEYS + k]));
@@ -2908,6 +2923,8 @@ int crossing_cheb_set_check(int per_box) { return g_cheb_check_per_box.exchange(
 bool crossing_cheb_set_preload(bool on) { return g_cheb_preload.exchange(on); }
 
 bool crossing_cheb_preload_on() { return g_cheb_preload.load(); }
+
+bool crossing_cheb_set_depth_cache(bool on) { return g_cheb_depth_cache.exchange(on); }
 
 size_t crossing_cheb_set_max_built(size_t boxes) { return g_cheb_max_built.exchange(boxes); }
 

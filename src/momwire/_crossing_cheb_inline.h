@@ -167,10 +167,125 @@ inline void contract(const double *v, const double *lr, const double *lz, const 
 #endif
 }
 
+// `contract` cut at its own inner loop, for a caller that holds the depth
+// sums: `contract_depth` stores h(a, b) = sum_c ld[c] v[(a NR + b) ND + c]
+// for the NR NR (a, b), and `contract_rz` sums lr[a] lz[b] h(a, b) into g.
+// Each is `contract`'s own loop, the same operations on the same operands in
+// the same order, so the pair gives `contract`'s bits: h is exactly the
+// register `contract` forms, and a double stored and loaded is unchanged.
+inline void contract_depth(const double *v, const double *ld, double *h) {
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+    for (int ab = 0; ab < NR * NR; ab++) {
+        const double *row = v + static_cast<size_t>(ab) * ND * NDBL;
+        __m256d h0 = _mm256_setzero_pd(), h1 = _mm256_setzero_pd(), h2 = _mm256_setzero_pd();
+        for (int c = 0; c < ND; c++) {
+            const __m256d w = _mm256_set1_pd(ld[c]);
+            const double *r = row + c * NDBL;
+            h0 = _mm256_fmadd_pd(w, _mm256_loadu_pd(r), h0);
+            h1 = _mm256_fmadd_pd(w, _mm256_loadu_pd(r + 4), h1);
+            h2 = _mm256_fmadd_pd(w, _mm256_loadu_pd(r + 8), h2);
+        }
+        double *o = h + static_cast<size_t>(ab) * NDBL;
+        _mm256_storeu_pd(o, h0);
+        _mm256_storeu_pd(o + 4, h1);
+        _mm256_storeu_pd(o + 8, h2);
+    }
+#elif defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+    for (int ab = 0; ab < NR * NR; ab++) {
+        const double *row = v + static_cast<size_t>(ab) * ND * NDBL;
+        __m128d hh[6];
+        for (int q = 0; q < 6; q++) hh[q] = _mm_setzero_pd();
+        for (int c = 0; c < ND; c++) {
+            const __m128d w = _mm_set1_pd(ld[c]);
+            const double *r = row + c * NDBL;
+            for (int q = 0; q < 6; q++) hh[q] = _mm_add_pd(hh[q], _mm_mul_pd(w, _mm_loadu_pd(r + 2 * q)));
+        }
+        double *o = h + static_cast<size_t>(ab) * NDBL;
+        for (int q = 0; q < 6; q++) _mm_storeu_pd(o + 2 * q, hh[q]);
+    }
+#else
+    for (int ab = 0; ab < NR * NR; ab++) {
+        const double *row = v + static_cast<size_t>(ab) * ND * NDBL;
+        double *o = h + static_cast<size_t>(ab) * NDBL;
+        for (int q = 0; q < NDBL; q++) o[q] = 0.0;
+        for (int c = 0; c < ND; c++) {
+            const double *r = row + c * NDBL;
+            for (int q = 0; q < NDBL; q++) o[q] = o[q] + ld[c] * r[q];
+        }
+    }
+#endif
+}
+
+inline void contract_rz(const double *h, const double *lr, const double *lz, double *g) {
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+    __m256d g0 = _mm256_setzero_pd(), g1 = _mm256_setzero_pd(), g2 = _mm256_setzero_pd();
+    for (int a = 0; a < NR; a++)
+        for (int b = 0; b < NR; b++) {
+            const double *r = h + static_cast<size_t>(a * NR + b) * NDBL;
+            const __m256d w2 = _mm256_set1_pd(lr[a] * lz[b]);
+            g0 = _mm256_fmadd_pd(w2, _mm256_loadu_pd(r), g0);
+            g1 = _mm256_fmadd_pd(w2, _mm256_loadu_pd(r + 4), g1);
+            g2 = _mm256_fmadd_pd(w2, _mm256_loadu_pd(r + 8), g2);
+        }
+    _mm256_storeu_pd(g, g0);
+    _mm256_storeu_pd(g + 4, g1);
+    _mm256_storeu_pd(g + 8, g2);
+#elif defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+    __m128d gg[6];
+    for (int q = 0; q < 6; q++) gg[q] = _mm_setzero_pd();
+    for (int a = 0; a < NR; a++)
+        for (int b = 0; b < NR; b++) {
+            const double *r = h + static_cast<size_t>(a * NR + b) * NDBL;
+            const __m128d w2 = _mm_set1_pd(lr[a] * lz[b]);
+            for (int q = 0; q < 6; q++) gg[q] = _mm_add_pd(gg[q], _mm_mul_pd(w2, _mm_loadu_pd(r + 2 * q)));
+        }
+    for (int q = 0; q < 6; q++) _mm_storeu_pd(g + 2 * q, gg[q]);
+#else
+    for (int q = 0; q < NDBL; q++) g[q] = 0.0;
+    for (int a = 0; a < NR; a++)
+        for (int b = 0; b < NR; b++) {
+            const double *r = h + static_cast<size_t>(a * NR + b) * NDBL;
+            const double w2 = lr[a] * lz[b];
+            for (int q = 0; q < NDBL; q++) g[q] = g[q] + w2 * r[q];
+        }
+#endif
+}
+
+// A thread's depth sums of the boxes it read last (`Table::lookup`): every
+// row at one depth z' -- every node of a horizontal buried wire, against
+// every test node, in both directions of the crossing -- has the same t[2]
+// in a box, so the same h(a, b), which is 100 of `contract`'s 150 FMA
+// groups. Direct-mapped on (box, t[2]); keyed by the table's id as well,
+// since a table freed and another made at the same address would otherwise
+// read the old one's sums. Plain data, zero-initialised (id 0 is no table's),
+// so a thread's copy needs no constructor or destructor: the fat
+// executables' private copies and MinGW's emulated TLS take it as they take
+// any other `thread_local` of this file. Bounded: DEPTH_SLOTS x 2.4 KB a
+// thread, whatever the deck.
+constexpr int NH = NR * NR * NDBL;  // one box's depth sums, doubles
+constexpr int DEPTH_BITS = 6;
+constexpr size_t DEPTH_SLOTS = size_t(1) << DEPTH_BITS;
+struct DepthSlot {
+    uint64_t table, box, t2;
+    double h[NH];
+};
+struct DepthCache {
+    DepthSlot slot[DEPTH_SLOTS];
+};
+inline DepthCache &depth_cache() {
+    static thread_local DepthCache c;
+    return c;
+}
+inline std::atomic<uint64_t> &table_ids() {
+    static std::atomic<uint64_t> n{1};
+    return n;
+}
+
 class Table {
   public:
     // `ext`: the fill's extents in (rho_eff, z, d), metres.
-    Table(double k_p, cd k_m, const double ext[3]) : k_p_(k_p), k_m_(k_m), cr_(P), cd_(PD) {
+    Table(double k_p, cd k_m, const double ext[3])
+        : id_(table_ids().fetch_add(1, std::memory_order_relaxed)), k_p_(k_p), k_m_(k_m), cr_(P), cd_(PD) {
         const double cap[3] = {C_CAP / std::abs(k_m), C_CAP / std::abs(k_m), C_CAP_D / std::abs(k_m)};
         double mmax = 0.0;
         for (int a = 0; a < 3; a++) {
@@ -203,6 +318,11 @@ class Table {
         s_C_ = (be - s_al_) / sum;
         s_c3k_ = s_al_ * be / sum - 0.5 * sum;
     }
+
+    // One id, one set of boxes: a copy that built on its own would key
+    // different sums by the same id.
+    Table(const Table &) = delete;
+    Table &operator=(const Table &) = delete;
 
     bool ok() const { return ok_; }
     size_t n_boxes() const { return slot_.size(); }
@@ -304,18 +424,42 @@ class Table {
         return zs.size();
     }
 
-    // The row (rho, z, z') of the built box b at coordinates t.
-    void lookup(size_t b, const double t[3], double rho, double z, double zp, Six &out) const {
-        double lr[NR], lz[NR], ld[ND];
+    // The row (rho, z, z') of the built box b at coordinates t. `cached`:
+    // the depth sums from this thread's `DepthCache`, else `contract` whole
+    // (the same bits; a test's reference). Returns whether the sums were
+    // the cache's.
+    bool lookup(size_t b, const double t[3], double rho, double z, double zp, Six &out, bool cached = true) const {
+        double lr[NR], lz[NR];
         cr_.basis(t[0], lr);
         cr_.basis(t[1], lz);
-        cd_.basis(t[2], ld);
         double g[NDBL];
-        contract(&vals_[static_cast<size_t>(slot_[b]) * NPER * NDBL], lr, lz, ld, g);
+        const double *v = &vals_[static_cast<size_t>(slot_[b]) * NPER * NDBL];
+        bool hit = false;
+        if (cached) {
+            uint64_t t2;
+            std::memcpy(&t2, &t[2], sizeof t2);
+            const uint64_t key = (b * 0x9E3779B97F4A7C15ull) ^ (t2 * 0xC2B2AE3D27D4EB4Full);
+            DepthSlot &e = depth_cache().slot[key >> (64 - DEPTH_BITS)];
+            hit = e.table == id_ && e.box == b && e.t2 == t2;
+            if (!hit) {
+                double ld[ND];
+                cd_.basis(t[2], ld);
+                contract_depth(v, ld, e.h);
+                e.table = id_;
+                e.box = b;
+                e.t2 = t2;
+            }
+            contract_rz(e.h, lr, lz, g);
+        } else {
+            double ld[ND];
+            cd_.basis(t[2], ld);
+            contract(v, lr, lz, ld, g);
+        }
         cd S[N_KEYS];
         singular(rho, z, zp, S);
         const cd ph = std::polar(1.0, -k_p_ * std::hypot(rho, z - zp));
         for (int q = 0; q < N_KEYS; q++) out[static_cast<size_t>(q)] = cd(g[2 * q], g[2 * q + 1]) * ph + S[q];
+        return hit;
     }
 
   private:
@@ -356,6 +500,7 @@ class Table {
         S[5] = s_C_ * iR + s_C_ * tL;
     }
 
+    uint64_t id_;  // this table's key in every thread's `DepthCache`
     double k_p_;
     cd k_m_;
     double ext_[3];
