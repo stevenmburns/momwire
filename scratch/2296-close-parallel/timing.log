@@ -1,0 +1,4 @@
+tests/fixtures/eznec/decks/0035_five-element-yagi.nec: off 0.242 s, on 0.213 s, delta -0.030 s (-12.2 %)
+tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec: off 0.018 s, on 0.019 s, delta +0.000 s (+1.7 %)
+tests/fixtures/bs2_buried_cross_reuse_2237/radial8_pair_reuse.nec: off 0.434 s, on 0.409 s, delta -0.025 s (-5.7 %)
+tests/fixtures/crossing_below_member_2192/stub_radials_r8.nec: off 0.355 s, on 0.340 s, delta -0.016 s (-4.4 %)
