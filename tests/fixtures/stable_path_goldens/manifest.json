@@ -765,9 +765,9 @@
    "basis": "bs2",
    "golden": "nec5-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "43b0bf6e0507a7bf2f8bf236e21a3a08c2a030885fb089e1d0f0a715982863d5",
+   "printout_sha256": "726928df7211016b0dc0709e3c9bad775039f3d9ba71727a260915ba34c54724",
    "written": {
-    "commit": "025bf927a11ca4bb6dc8c7415c179f57cdb4768c",
+    "commit": "83bbe4f453bbc728959be2289ac351d1f0ac7a9d",
     "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"
    }
   },
