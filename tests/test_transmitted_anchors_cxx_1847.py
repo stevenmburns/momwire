@@ -604,29 +604,33 @@ FEATURE = ["transmitted_anchors"]  # requested per call: `ni_eval::FeatureReques
 @pytest.mark.parametrize(
     "deck", ["m2_dipole_over_buried.nec", "m3_two_radii.nec"], ids=lambda s: s[:2]
 )
-def test_the_bs2_buried_fill_with_anchors_is_pythons(fresh, deck):
-    """`bspline_buried_stages` (the executables' `fill_buried`) with the
-    feature requested, against `BSplineSolver(transmitted_anchors=True)`'s
-    buried operator; and the C++ route's Z with it off differs, by the
-    anchors' interpolation (~1e-10), so the anchored grid is what ran."""
+def test_the_bs2_buried_fill_reads_no_anchors(fresh, deck):
+    """Since momwire#2354 bs2's detached decks take the crossing serve, so
+    bs2 reads the transmitted grid nowhere and the feature is inert on it:
+    `bspline_buried_stages` (the executables' `fill_buried`) with the feature
+    requested blends nothing and writes the bits it writes without it, and
+    both are `BSplineSolver(transmitted_anchors=True)`'s buried operator.
+    The sinusoidal fills above still read the anchored grid. Until #2354
+    this test held the anchored C++ fill to Python's (blends == 1)."""
     if not hasattr(acc, "bspline_buried_stages"):
         pytest.skip("needs the extension's buried stages hook")
     sys.path.insert(0, str(ROOT / "tests"))
     try:
-        from test_bspline_buried_stages_1517 import _blas
+        from test_bspline_buried_stages_1517 import _blas_complex
     finally:
         sys.path.pop(0)
     from momwire import BSplineSolver
 
-    blas = _blas()
+    blas = _blas_complex()
     raw = (FIX / "transmitted_mixed" / deck).read_bytes()
     entry = acc.bspline_front_geometry(raw)[0]
-    on = acc.bspline_buried_stages(raw, blas, features=FEATURE)[0]
+    # cross=True: the cross blocks are the crossing serve's now, a stage the
+    # hook leaves out by default
+    on = acc.bspline_buried_stages(raw, blas, True, features=FEATURE)[0]
     assert "stopped" not in on, on.get("stopped")
     st = acc.transmitted_anchors_stats()
-    assert st["blends"] == 1 and st["anchor_fills"] == anchors.ANCHOR_POINTS, st
-    off = acc.bspline_buried_stages(raw, blas)[0]
-    assert acc.transmitted_anchors_stats()["blends"] == 1
+    assert st["blends"] == 0 and st["anchor_fills"] == 0, st
+    off = acc.bspline_buried_stages(raw, blas, True)[0]
 
     kw = dict(entry["kwargs"], transmitted_anchors=True)
     s = BSplineSolver(**kw)
@@ -636,15 +640,14 @@ def test_the_bs2_buried_fill_with_anchors_is_pythons(fresh, deck):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         Zp = np.ascontiguousarray(s._compute_Z_operator(g, supp, polys))
-    assert anchors.STATS["blends"] == 1
+    assert anchors.STATS["blends"] == 0
     Zc = np.asarray(on["Z"], dtype=np.complex128).reshape(Zp.shape)
     Zx = np.asarray(off["Z"], dtype=np.complex128).reshape(Zp.shape)
+    assert np.array_equal(_bits(Zc), _bits(Zx))
     if SAME_BITS:
         assert np.array_equal(_bits(Zc), _bits(Zp))
     else:
         assert float(np.max(np.abs(Zc - Zp))) < DRIFT * float(np.max(np.abs(Zp)))
-    assert not np.array_equal(_bits(Zc), _bits(Zx))
-    assert float(np.max(np.abs(Zc - Zx))) < DRIFT * float(np.max(np.abs(Zx)))
 
 
 def _sin_printout(rc, text, blas, features=()):

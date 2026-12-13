@@ -718,20 +718,30 @@ def test_gu5_6_a_grazing_buried_pair_refuses_with_the_lateral_wave():
 
 
 @pytest.mark.slow
-def test_gu5_6_a_source_deeper_than_the_zprime_ladder_refuses():
-    s = BSplineSolver(
-        wires=[_mono(), _radial(length=1.0, depth=4.0)],
-        n_per_edge_per_wire=[[15], [10]],
-        feeds=[(0, 5.0, 1 + 0j)],
-        wavelength=WL7,
-        wire_radius=0.001,
-        ground_z=0.0,
-        ground_eps=SOIL_A,
-        ground_model="sommerfeld",
-    )
-    with pytest.raises(ValueError) as exc:
-        s.compute_impedance()
-    assert "z' ladder" in str(exc.value)
+def test_gu5_6_a_source_deeper_than_the_zprime_ladder_is_served():
+    """A detached radial 4 m down used to refuse: its cross blocks read the
+    transmitted grid, whose z' ladder stops short of it. Since momwire#2354
+    a detached deck takes the crossing serve, which has no z' ladder, so the
+    deck solves -- and smoothly: 2 m and 4 m down agree to 1e-8 of |Z|
+    (measured 1.1e-8 on 2026-12-13; razor2p's crossing assembly moves by the
+    same amount between the two)."""
+
+    def z(depth):
+        s = BSplineSolver(
+            wires=[_mono(), _radial(length=1.0, depth=depth)],
+            n_per_edge_per_wire=[[15], [10]],
+            feeds=[(0, 5.0, 1 + 0j)],
+            wavelength=WL7,
+            wire_radius=0.001,
+            ground_z=0.0,
+            ground_eps=SOIL_A,
+            ground_model="sommerfeld",
+        )
+        return complex(np.asarray(s.compute_impedance()[0]).ravel()[0])
+
+    deep, mid = z(4.0), z(2.0)
+    assert np.isfinite(deep)
+    assert abs(deep - mid) < 1e-7 * abs(mid), (deep, mid)
 
 
 def test_gu5_6_the_serve_plan_reads_the_domain_the_grid_will_have():
@@ -1116,8 +1126,10 @@ def test_gu5_11_the_grids_are_shared_across_a_ladder(record_property):
 
     Asked of the cache, not the clock: this was `warm < 0.5 * cold` in wall
     seconds, which a loaded box can fail with the keys intact and a fast one
-    could pass with a cheap re-fill. The first rung must fill the buried grids
-    (else nothing here is measured) and the second must add or re-fill none."""
+    could pass with a cheap re-fill. Since momwire#2354 this detached deck's
+    cross blocks take the crossing serve, so the first rung fills whichever
+    buried grids it reads (at least one, else nothing here is measured) and
+    the second must add or re-fill none."""
     from momwire._sommerfeld import _GRID_CACHE
 
     def buried():
@@ -1131,7 +1143,7 @@ def test_gu5_11_the_grids_are_shared_across_a_ladder(record_property):
     served_deck(2).compute_impedance()
     warm = buried()
     record_property("buried_grids", len(cold))
-    assert {k[0] for k in cold} == {"below", "below-above"}, list(cold)
+    assert cold, "the first rung filled no buried grid: this measures nothing"
     assert warm.keys() == cold.keys(), f"the second rung keyed its own: {list(warm)}"
     # The very objects: a key the second rung re-filled holds a new grid.
     assert all(warm[k] is cold[k] for k in cold), "the second rung re-filled a grid"
