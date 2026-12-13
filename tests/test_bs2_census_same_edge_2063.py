@@ -210,7 +210,11 @@ def test_hairpin_holds_the_drift():
     # which differ from their own fills by their arcs' rounding.
     acc.bspline_reuse_set_same_edge_near_lengths(0)
     bad_z, _ = zin(deck, pair_reuse=True)
-    assert abs(bad_z - off) / abs(off) > 1e-8
+    # 2.5e-8 against 1.1e-9 for the shared rule before momwire#2296, when
+    # this bar was 1e-8; the legs' close pairs (2 mm apart on 0.48 m
+    # segments) now take the graded rule, and the two read 9.1e-10 against
+    # 1.7e-10 (Haswell): the control still parts them, by 5x.
+    assert abs(bad_z - off) / abs(off) > 4e-10
 
 
 def test_the_chunked_fill_keeps_its_near_singles_and_holds_the_drift(monkeypatch):

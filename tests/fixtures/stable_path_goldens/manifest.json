@@ -733,7 +733,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/eznec__decks__0080_k5rp.out",
    "deck_sha256": "60a0cd028acd9d57ec758d5c30dee05761d3ace4ef79185de8860d1cb58bba27",
-   "printout_sha256": "758184743e0753574d461107a914a51a68cb8b9ed60d62f1fd75e8f4739da71d"
+   "printout_sha256": "97c7561e191204370141cac2b7b05ae5a28f46d7241dc88623a37341e616cbf7"
   },
   {
    "deck": "eznec/decks/0080_k5rp.nec",
