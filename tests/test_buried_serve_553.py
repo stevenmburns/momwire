@@ -38,7 +38,6 @@ oracles that ARE available instead.
 """
 
 import math
-import time
 
 import numpy as np
 import pytest
@@ -1113,19 +1112,29 @@ def test_gu5_10_the_cross_block_needs_the_higher_order(record_property):
 def test_gu5_11_the_grids_are_shared_across_a_ladder(record_property):
     """The two buried grids are the whole cost of a buried solve (~50 s of
     numpy at the anchor scale), and they are keyed so a convergence ladder
-    pays for them ONCE. A rung that re-fills is a cache-key regression."""
+    pays for them ONCE. A rung that re-fills is a cache-key regression.
+
+    Asked of the cache, not the clock: this was `warm < 0.5 * cold` in wall
+    seconds, which a loaded box can fail with the keys intact and a fast one
+    could pass with a cheap re-fill. The first rung must fill the buried grids
+    (else nothing here is measured) and the second must add or re-fill none."""
     from momwire._sommerfeld import _GRID_CACHE
 
+    def buried():
+        return {
+            k: v for k, v in _GRID_CACHE.items() if k[0] in ("below", "below-above")
+        }
+
     _GRID_CACHE.clear()
-    t0 = time.time()
     served_deck(1).compute_impedance()
-    cold = time.time() - t0
-    t0 = time.time()
+    cold = buried()
     served_deck(2).compute_impedance()
-    warm = time.time() - t0
-    record_property("cold_s", cold)
-    record_property("warm_s", warm)
-    assert warm < 0.5 * cold, f"the second rung re-filled a grid: {warm:.1f}s"
+    warm = buried()
+    record_property("buried_grids", len(cold))
+    assert {k[0] for k in cold} == {"below", "below-above"}, list(cold)
+    assert warm.keys() == cold.keys(), f"the second rung keyed its own: {list(warm)}"
+    # The very objects: a key the second rung re-filled holds a new grid.
+    assert all(warm[k] is cold[k] for k in cold), "the second rung re-filled a grid"
 
 
 # ======================================================================
