@@ -21,6 +21,7 @@ import warnings
 from pathlib import Path
 
 import pytest
+from printout_clock import mask_clocks
 
 import momwire_eznec_client as eznec_client
 import momwire_nec2c_client as nec2c_client
@@ -49,12 +50,9 @@ NEC5_DECK = FIXTURES / "eznec" / "decks" / "0036_dipole-in-free-space.nec"
 NEC4_DECK = FIXTURES / "eznec_nec42" / "0228_dipole-10m-free.nec"
 NEC2_DECK = FIXTURES / "nec_portal" / "catalog_dipoles_invvee.deck"
 
-# The NEC-4.2 slot (`golden_printouts._CLOCK`, FILL= / FACTOR= / RUN TIME =
-# seconds) and the NEC-2 printout (FILL: / FACTOR: msec) print wall-clock
-# readings; nothing else differs run to run.
-_CLOCK = re.compile(
-    r"(FILL=|FACTOR=|^ RUN TIME =|FILL:|FACTOR:)( *)\d+(?:\.\d+)?", re.M
-)
+# The NEC-4.2 slot (FILL= / FACTOR= / RUN TIME = seconds) and the NEC-2
+# printout (FILL: / FACTOR: msec) print wall-clock readings; nothing else
+# differs run to run. `printout_clock.mask_clocks` masks them, padding and all.
 
 
 def _note(old: str) -> str:
@@ -201,9 +199,7 @@ def test_a_nec42_launcher_named_by_an_alias_answers_as_the_canonical_one(old, tm
     printed_old = _launcher_render(f"momwire-nec42-{old}", NEC4_DECK, tmp_path)
     printed_new = _launcher_render(f"momwire-nec42-{new}", NEC4_DECK, tmp_path)
     assert "NEC ERROR" not in printed_new
-    assert _CLOCK.sub(r"\1", _without_note(printed_old, old)) == _CLOCK.sub(
-        r"\1", printed_new
-    )
+    assert mask_clocks(_without_note(printed_old, old)) == mask_clocks(printed_new)
 
 
 @pytest.mark.parametrize("old", ["razor-2p"])
@@ -234,9 +230,7 @@ def test_a_nec2_launcher_named_by_an_alias_answers_as_the_canonical_one(old, tmp
     printed_old = _nec2_render(f"momwire-nec2c-{old}", tmp_path)
     printed_new = _nec2_render(f"momwire-nec2c-{new}", tmp_path)
     assert "ERROR" not in printed_new
-    assert _CLOCK.sub(r"\1", _without_note(printed_old, old)) == _CLOCK.sub(
-        r"\1", printed_new
-    )
+    assert mask_clocks(_without_note(printed_old, old)) == mask_clocks(printed_new)
 
 
 @pytest.mark.parametrize("old", _nec2_aliases())
@@ -363,7 +357,7 @@ def test_a_process_named_by_an_alias_answers_as_the_canonical_one(
         name: _process_render(f"{family}-{name}", deck, tmp_path / f"{name}.out")
         for name in (old, new)
     }
-    clock = (lambda t: _CLOCK.sub(r"\1", t)) if family != "momwire-nec5" else str
+    clock = mask_clocks if family != "momwire-nec5" else str
     assert "ERROR" not in printed[new]
     assert clock(_without_note(printed[old], old)) == clock(printed[new])
 

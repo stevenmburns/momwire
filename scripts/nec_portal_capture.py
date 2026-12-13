@@ -1320,18 +1320,22 @@ def find_oracle(explicit: str | None = None) -> Path:
 
 
 # Wall-clock values the oracle prints.  Canonicalised to zero so the capture is
-# reproducible; the surrounding column layout is preserved verbatim.
+# reproducible; the surrounding column layout is preserved verbatim, EXCEPT
+# in the two fixed-width fields: 4nec2's NEC-2 printout (`_nec2d`) prints
+# FILL= / FACTOR= as F9.3 and RUN TIME as F10.3, where a reading trades
+# padding for digits, so keeping the padding kept the clock's magnitude and
+# two runs either side of 10 s compared unequal. Those collapse to one space.
 _TIMING_SUBS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(r"(FILL:\s*)\d+(\s*msec\s+FACTOR:\s*)\d+(\s*msec)"),
         r"\g<1>0\g<2>0\g<3>",
     ),
     (
-        re.compile(r"(FILL=\s*)[\d.eE+-]+(\s*SEC\.,\s*FACTOR=\s*)[\d.eE+-]+"),
-        r"\g<1>0\g<2>0",
+        re.compile(r"FILL= *[\d.eE+-]+( *SEC\., *)FACTOR= *[\d.eE+-]+"),
+        r"FILL= 0\g<1>FACTOR= 0",
     ),
     (re.compile(r"(TOTAL RUN TIME:\s*)\d+"), r"\g<1>0"),
-    (re.compile(r"(RUN TIME\s*=\s*)[\d.eE+-]+"), r"\g<1>0"),
+    (re.compile(r"RUN TIME *= *[\d.eE+-]+"), "RUN TIME = 0"),
     (re.compile(r"(Somnec Computation Time\s+)[\d.eE+-]+"), r"\g<1>0"),
     (re.compile(r"(Radiation Compute Time\s+)[\d.eE+-]+"), r"\g<1>0"),
     (re.compile(r"(Near Field Compute Time\s+)[\d.eE+-]+"), r"\g<1>0"),

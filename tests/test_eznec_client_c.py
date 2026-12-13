@@ -38,6 +38,7 @@ import time
 from pathlib import Path
 
 import pytest
+from printout_clock import mask_clocks
 
 import momwire_serve_client as mech
 from momwire.dropin.nec5 import _shell
@@ -646,15 +647,10 @@ NEC42_DECK = (
 
 
 def _unclocked(printout: bytes) -> bytes:
-    """The NEC-4.2 printout carries this engine's own timings — the fill in
-    MATRIX TIMING and the wall time in RUN TIME — so two runs of one deck
-    differ there only."""
-    import re
-
-    printout = re.sub(rb"FILL= *\d+\.\d+ SEC\.", b"FILL= - SEC.", printout)
-    # FACTOR= is measured too since momwire#1896 (the LU apart from the fill)
-    printout = re.sub(rb"FACTOR= *\d+\.\d+ SEC\.", b"FACTOR= - SEC.", printout)
-    return re.sub(rb"RUN TIME = *\d+\.\d+", b"RUN TIME = -", printout)
+    """The NEC-4.2 printout carries this engine's own timings — the fill and
+    the LU (momwire#1896) in MATRIX TIMING and the wall time in RUN TIME — so
+    two runs of one deck differ there only. Masked by the shared helper."""
+    return mask_clocks(printout)
 
 
 def _nec4_oracle(tmp_path: Path) -> bytes:
@@ -1752,7 +1748,7 @@ def test_momwire_times_through_the_c_launcher_times_a_warm_answer(
             # Timed, RUN TIME also names its clock ("SEC. (WALL CLOCK)").
             unclocked = _unclocked(out.read_bytes())
             printouts.append(
-                re.sub(rb"RUN TIME = -[^\r\n]*", b"RUN TIME = -", unclocked)
+                re.sub(rb"RUN TIME = <clock>[^\r\n]*", b"RUN TIME = <clock>", unclocked)
             )
     finally:
         _stop(room)

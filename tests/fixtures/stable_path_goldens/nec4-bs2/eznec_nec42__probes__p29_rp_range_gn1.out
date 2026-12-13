@@ -113,7 +113,7 @@
 
                                 - - - MATRIX TIMING - - -
 
-                        FILL=    <clock> SEC.,  FACTOR=    <clock> SEC.
+                        FILL= <clock> SEC.,  FACTOR= <clock> SEC.
 
 
 
@@ -223,4 +223,4 @@
 
  ***** INPUT LINE  5  EN   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
 
- RUN TIME =     <clock>
+ RUN TIME = <clock>
