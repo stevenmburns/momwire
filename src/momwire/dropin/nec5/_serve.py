@@ -2544,7 +2544,7 @@ def build_mesh(
     # crossing serve then refused any OTHER junction on the above side, which
     # cutting an above wire at its addressed node manufactures; momwire#1133
     # serves those joins. The switch was not free: under bs2 the knot gap on a
-    # BURIED wire is far from converged (deck A of #2225, 13 S/m-class soil at
+    # BURIED wire is far from converged (deck A of #2225, eps_r 13 and 5 mS/m soil at
     # 7.1 MHz: 227.10 + j79.19 uncut against 218.20 + j43.62 cut at x1; x9
     # uncut is still 220.17 + j48.30 while cut sits at 217.56 + j41.53), so a
     # riser whose top rose a hair through the plane jumped 10-23 %.
