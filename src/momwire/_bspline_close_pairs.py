@@ -18,15 +18,31 @@ This module re-integrates exactly those pairs and adds the difference to Z:
 
     Z += assemble(J_graded - J_product)
 
-over the CLOSE pairs: on different edges, not touching (closest approach
-above `TOUCH_REL` of the longer segment: a shared node is left to the fill,
-whose a^2-regularised product rule is what every junction and kink has always
-had), not near-coaxial (`COAXIAL_SIN`: the exact-kernel correction owns the
-coaxial pairs, and reads the fill's own moments as its base), with closest
-approach under `CLOSE_FACTOR` times the longer segment. Every other pair
-keeps its bits, and a deck with no close pair is untouched. Under
-`extended_kernel` both rules carry the fill's EK factor, so the difference
-is the same kernel's quadrature error and nothing else.
+over the CLOSE pairs: on different edges, with closest approach under
+`CLOSE_FACTOR` times the longer segment. Near-coaxial pairs (`COAXIAL_SIN`:
+two collinear wires, a feed split or a mast in sections) are among them
+unless the exact ring kernel runs, which replaces their moments whole and
+reads the fill's own as its base: a dipole split at its feed sits 8.4e-4
+off its q -> 128 limit at q = 8, 1.3e-13 corrected
+(`scratch/2296-close-parallel/probe11.py`). That includes TOUCHING pairs, the two segments at a kink, a
+junction or a hub: their kernel peaks at the shared node, which the product
+rule samples no better than a close pair's ridge (a V dipole at q = 8 sits
+6.2e-4 off its q -> 128 limit; corrected, 8.9e-10:
+`scratch/2296-close-parallel/probe6.py`). Every other pair keeps its bits,
+and a deck with no close pair is untouched. Under `extended_kernel` both
+rules carry the fill's EK factor, so the difference is the same kernel's
+quadrature error and nothing else.
+
+The same correction covers the IMAGE pairs (`close_pair_census_image`: a
+segment near the mirror image of another, or of itself, through a ground
+plane), weighted as the ground weights its image term and subtracted, and
+the buried fill's pairs in each medium (`BSplineSolver.
+_add_close_pair_buried_correction`). Image pairs leave out a pair touching
+its mirror (a wire in contact with the ground, which the ground-junction
+basis owns) and the pairs the #631 near-image analytic edge blocks compute
+in closed form; they keep the coaxial ones (a vertical and its image), which
+no exact kernel serves. A pair spanning the buried interface is the
+field-form blocks', and is left to them.
 
 The graded rule. Outer variable u on the observer segment, panels of
 `N_QP` Gauss points whose widths grow by 2 away from the closest approach and
@@ -59,7 +75,8 @@ from ._quadrature import leggauss
 # length, up to rounding) would sit on the cut.
 CLOSE_FACTOR = 0.75
 # Closest approach at or under this fraction of the longer segment is a
-# touching pair (a shared node, up to rounding): left to the fill.
+# touching pair (a shared node, up to rounding): a direct pair is corrected
+# all the same, an image pair (a wire in contact with the ground) is not.
 TOUCH_REL = 1e-9
 # Two segments are NEAR-COAXIAL, and left to the fill, when their directions
 # agree to COAXIAL_SIN (|sin|) and the source's centre lies within
@@ -79,6 +96,7 @@ N_QP = 8
 GROWTH = 2.0
 
 _HAVE_ACCEL = _acc is not None and hasattr(_acc, "bspline_close_pair_census")
+_HAVE_ACCEL_IMAGE = _acc is not None and hasattr(_acc, "bspline_close_pair_terms")
 
 
 def _gl01(n):
@@ -119,9 +137,10 @@ def _coaxial(li, ri, lj, rj, lmax, amax):
     return (sin <= COAXIAL_SIN) & (perp <= COAXIAL_REL * lmax + COAXIAL_A * amax)
 
 
-def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048):
+def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coaxial=False):
     """The close pairs (i, j), i < j, as two int64 arrays in row-major
-    order (the C++ census's order)."""
+    order (the C++ census's order). `coaxial` keeps the near-coaxial pairs,
+    for a deck no exact kernel runs on (which would own them)."""
     seg_l, seg_r = np.asarray(seg_l, float), np.asarray(seg_r, float)
     a_row = np.asarray(a_row, float)
     n = seg_l.shape[0]
@@ -143,9 +162,10 @@ def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048):
         ii = ii + r0
         lm = np.maximum(L[ii], L[jj])
         _s, _t, dm = _closest(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj])
-        keep = (dm > TOUCH_REL * lm) & (dm < CLOSE_FACTOR * lm)
-        am = np.maximum(a_row[ii], a_row[jj])
-        keep &= ~_coaxial(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj], lm, am)
+        keep = dm < CLOSE_FACTOR * lm
+        if not coaxial:
+            am = np.maximum(a_row[ii], a_row[jj])
+            keep &= ~_coaxial(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj], lm, am)
         out_i.append(ii[keep])
         out_j.append(jj[keep])
     if not out_i:
@@ -245,19 +265,40 @@ def _product_pair(li, ri, lj, rj, a, b, k, ek, d, t, w):
     return U @ G @ V.T
 
 
-def close_pair_moments_numpy(seg_l, seg_r, a_row, I, J, k, d, n_qp_pair, ek):
+def _pair_order(li, ri, lj, rj, n_qp_pair, ladder):
+    """The fill's order for one pair: the ladder's tier by centre distance
+    over the longer segment (`_bspline_kernels._pair_ratio`), else the base."""
+    ratio = np.linalg.norm(0.5 * (li + ri) - 0.5 * (lj + rj)) / max(
+        np.linalg.norm(ri - li), np.linalg.norm(rj - lj)
+    )
+    order = n_qp_pair
+    for r, n in ladder:
+        if ratio >= r:
+            order = n
+    return int(order)
+
+
+def close_pair_moments_numpy(
+    seg_l, seg_r, a_row, I, J, k, d, n_qp_pair, ek, src_l=None, src_r=None, ladder=()
+):
     """(P, d+1, d+1) complex: graded minus product moments of each ordered
     pair (I[p] observing, J[p] the source), observer radius a_row[I], the
-    source tube a_row[J] under EK."""
+    source tube a_row[J] under EK. `src_l` / `src_r` are the sources' own
+    endpoints (the mirrored ones for an image term); default the segments'.
+    `k` may be complex (a lossy lower medium; the reduced kernel only)."""
+    src_l = seg_l if src_l is None else src_l
+    src_r = seg_r if src_r is None else src_r
     tg, wg = _gl01(N_QP)
-    tp, wp = _gl01(n_qp_pair)
     out = np.empty((len(I), d + 1, d + 1), complex)
     for n, (i, j) in enumerate(zip(I, J)):
+        tp, wp = _gl01(
+            _pair_order(seg_l[i], seg_r[i], src_l[j], src_r[j], n_qp_pair, ladder)
+        )
         g = (
             seg_l[i],
             seg_r[i],
-            seg_l[j],
-            seg_r[j],
+            src_l[j],
+            src_r[j],
             float(a_row[i]),
             float(a_row[j]),
             k,
@@ -349,7 +390,7 @@ def close_pair_triplets_numpy(
     )
 
 
-def close_pair_census(seg_l, seg_r, edge_of, a_row):
+def close_pair_census(seg_l, seg_r, edge_of, a_row, coaxial=False):
     """The close pairs (i, j), i < j: C++ where served, else numpy."""
     if _HAVE_ACCEL:
         I, J = _acc.bspline_close_pair_census(
@@ -357,9 +398,10 @@ def close_pair_census(seg_l, seg_r, edge_of, a_row):
             np.ascontiguousarray(seg_r, dtype=np.float64),
             np.ascontiguousarray(edge_of, dtype=np.int64),
             np.ascontiguousarray(a_row, dtype=np.float64),
+            bool(coaxial),
         )
         return np.asarray(I, dtype=np.int64), np.asarray(J, dtype=np.int64)
-    return close_pair_census_numpy(seg_l, seg_r, edge_of, a_row)
+    return close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, coaxial=coaxial)
 
 
 def close_pair_triplets(
@@ -416,13 +458,271 @@ def close_pair_triplets(
     )
 
 
+class TripletSink(list):
+    """A `scatter` target that keeps the (rows, cols, vals) triplets instead
+    of adding them to a dense Z: the H-matrix operator folds them into its
+    own blocks (`HMatrixSolver._fold_close_pairs`)."""
+
+
 def scatter(Z, rows, cols, vals, row_of=None):
     """Z[rows, cols] += vals in triplet order (`np.add.at`: repeated entries
     accumulate one by one, as the C++ scatter does). `row_of` maps a basis
     row to Z's row, -1 for a row Z does not hold (an observer-restricted
-    fill, `_schedule.ObserverRows.loading_map`)."""
+    fill, `_schedule.ObserverRows.loading_map`). A `TripletSink` Z keeps
+    the triplets."""
     if row_of is not None:
         r = np.asarray(row_of)[rows]
         keep = r >= 0
         rows, cols, vals = r[keep], cols[keep], vals[keep]
+    if isinstance(Z, TripletSink):
+        Z.append((np.asarray(rows), np.asarray(cols), np.asarray(vals)))
+        return
     np.add.at(Z, (rows, cols), vals)
+
+
+# ---------------------------------------------------------------------------
+# The general term: a lower medium's direct pairs and every image pair
+# ---------------------------------------------------------------------------
+
+
+def mirror(points, gz):
+    """`_ground_mirror.mirror_positions`: reflect points through z = gz."""
+    out = np.array(points, dtype=np.float64, copy=True)
+    out[..., 2] = 2 * gz - out[..., 2]
+    return out
+
+
+def close_pair_census_image_numpy(
+    seg_l, seg_r, a_row, gz, skip_edge, rows=2048, coaxial=False
+):
+    """The close IMAGE pairs (i, j), i <= j: segment i close to the mirror
+    of segment j through z = gz (the same relation as j to the mirror of i,
+    so one order suffices; i == j is a segment and its own image). Left out:
+    touching pairs (a wire ending on the plane meets its image there), the
+    near-coaxial ones unless `coaxial` (a vertical wire and its image: the
+    solver keeps them, no exact kernel serving an image), and the pairs
+    inside one `skip_edge` id >= 0, an edge whose own image block the fill
+    already computes in closed form (`_near_image_edge_blocks`, momwire#631).
+    Row-major order, the C++ census's."""
+    seg_l, seg_r = np.asarray(seg_l, float), np.asarray(seg_r, float)
+    a_row = np.asarray(a_row, float)
+    skip_edge = np.asarray(skip_edge, np.int64)
+    src_l, src_r = mirror(seg_l, gz), mirror(seg_r, gz)
+    n = seg_l.shape[0]
+    L = np.linalg.norm(seg_r - seg_l, axis=1)
+    c = 0.5 * (seg_l + seg_r)
+    cm = 0.5 * (src_l + src_r)
+    out_i, out_j = [], []
+    for r0 in range(0, n, rows):
+        r1 = min(n, r0 + rows)
+        i = np.arange(r0, r1)[:, None]
+        j = np.arange(n)[None, :]
+        lmax = np.maximum(L[r0:r1, None], L[None, :])
+        cd = np.linalg.norm(c[r0:r1, None] - cm[None], axis=-1)
+        cand = (j >= i) & (cd < (CLOSE_FACTOR + 1.0) * lmax)
+        sk = skip_edge[r0:r1, None]
+        cand &= ~((sk >= 0) & (sk == skip_edge[None, :]))
+        ii, jj = np.nonzero(cand)
+        if ii.size == 0:
+            continue
+        ii = ii + r0
+        lm = np.maximum(L[ii], L[jj])
+        _s, _t, dm = _closest(seg_l[ii], seg_r[ii], src_l[jj], src_r[jj])
+        keep = (dm > TOUCH_REL * lm) & (dm < CLOSE_FACTOR * lm)
+        am = np.maximum(a_row[ii], a_row[jj])
+        if not coaxial:
+            keep &= ~_coaxial(seg_l[ii], seg_r[ii], src_l[jj], src_r[jj], lm, am)
+        out_i.append(ii[keep])
+        out_j.append(jj[keep])
+    if not out_i:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    return np.concatenate(out_i).astype(np.int64), np.concatenate(out_j).astype(
+        np.int64
+    )
+
+
+def close_pair_terms_numpy(
+    seg_l,
+    seg_r,
+    src_l,
+    src_r,
+    a_row,
+    I,
+    J,
+    supp_seg,
+    polys,
+    k,
+    n_qp_pair,
+    ek,
+    ladder=(),
+):
+    """The UNWEIGHTED Z addends of the graded-minus-product moments over the
+    census pairs (I, J), I <= J, in both orders, sources at src_l / src_r
+    (the mirrored endpoints for an image term).
+
+    Returns (pi, pj, rows, cols, pidx, sA, sP): the ordered pairs; per
+    triplet its basis row and column, the index of its ordered pair, the A
+    sum pa . D . pb and the charge sum (p pa') . D . (q pb'). The caller
+    weights them (`combine`). Order: every census pair, then the computed
+    reverses (radii differ), then the transposed reverses (equal radii:
+    G(|r_i(u) - M r_j(v)|) is symmetric in the swap for a mirror M too); a
+    pair i == j has no reverse."""
+    d = polys.shape[1] - 1
+    nw = d + 1
+    diag = I == J
+    same = a_row[I] == a_row[J]
+    rev = ~same & ~diag
+    tr = same & ~diag
+    oi = np.concatenate([I, J[rev]])
+    oj = np.concatenate([J, I[rev]])
+    dJ = close_pair_moments_numpy(
+        seg_l, seg_r, a_row, oi, oj, k, d, n_qp_pair, ek, src_l, src_r, ladder
+    )
+    pi = np.concatenate([oi, J[tr]])
+    pj = np.concatenate([oj, I[tr]])
+    pdJ = np.concatenate([dJ, np.transpose(dJ[: len(I)][tr], (0, 2, 1))])
+    starts, order = _seg_entries(supp_seg, polys, seg_l.shape[0])
+    p_vec = np.arange(1, d + 1, dtype=float)
+    rows, cols, pidx, sA, sP = [], [], [], [], []
+    for n in range(len(pi)):
+        i, j = pi[n], pj[n]
+        D = pdJ[n]
+        for e in order[starts[i] : starts[i + 1]]:
+            m, a = divmod(int(e), nw)
+            pa = polys[m, a]
+            for f in order[starts[j] : starts[j + 1]]:
+                q, b = divmod(int(f), nw)
+                pb = polys[q, b]
+                rows.append(m)
+                cols.append(q)
+                pidx.append(n)
+                sA.append(pa @ D @ pb)
+                sP.append(
+                    (pa[1:] * p_vec) @ D[:d, :d] @ (pb[1:] * p_vec) if d >= 1 else 0.0
+                )
+    return (
+        np.asarray(pi, dtype=np.int64),
+        np.asarray(pj, dtype=np.int64),
+        np.asarray(rows, dtype=np.int64),
+        np.asarray(cols, dtype=np.int64),
+        np.asarray(pidx, dtype=np.int64),
+        np.asarray(sA, dtype=np.complex128),
+        np.asarray(sP, dtype=np.complex128),
+    )
+
+
+def close_pair_census_image(seg_l, seg_r, a_row, gz, skip_edge, coaxial=False):
+    """`close_pair_census_image_numpy`: C++ where served."""
+    if _HAVE_ACCEL_IMAGE:
+        I, J = _acc.bspline_close_pair_census_image(
+            np.ascontiguousarray(seg_l, dtype=np.float64),
+            np.ascontiguousarray(seg_r, dtype=np.float64),
+            np.ascontiguousarray(a_row, dtype=np.float64),
+            float(gz),
+            np.ascontiguousarray(skip_edge, dtype=np.int64),
+            bool(coaxial),
+        )
+        return np.asarray(I, dtype=np.int64), np.asarray(J, dtype=np.int64)
+    return close_pair_census_image_numpy(
+        seg_l, seg_r, a_row, gz, skip_edge, coaxial=coaxial
+    )
+
+
+def close_pair_terms(
+    seg_l,
+    seg_r,
+    src_l,
+    src_r,
+    a_row,
+    I,
+    J,
+    supp_seg,
+    polys,
+    k,
+    n_qp_pair,
+    ek,
+    ladder=(),
+):
+    """`close_pair_terms_numpy`: C++ where served (real or complex k).
+    `ladder` is the fill's (`_fill_ladder`): a pair's product rule runs at
+    its tier's order, as the fill ran it."""
+    ladder = tuple(ladder)
+    if _HAVE_ACCEL_IMAGE:
+        out = _acc.bspline_close_pair_terms(
+            np.ascontiguousarray(seg_l, dtype=np.float64),
+            np.ascontiguousarray(seg_r, dtype=np.float64),
+            np.ascontiguousarray(src_l, dtype=np.float64),
+            np.ascontiguousarray(src_r, dtype=np.float64),
+            np.ascontiguousarray(a_row, dtype=np.float64),
+            np.ascontiguousarray(I, dtype=np.int64),
+            np.ascontiguousarray(J, dtype=np.int64),
+            np.ascontiguousarray(supp_seg, dtype=np.int64),
+            np.ascontiguousarray(polys, dtype=np.float64),
+            complex(k),
+            int(n_qp_pair),
+            np.asarray([r for r, _n in ladder], dtype=np.float64),
+            np.asarray([n for _r, n in ladder], dtype=np.int64),
+            bool(ek),
+        )
+        return tuple(np.asarray(x) for x in out)
+    return close_pair_terms_numpy(
+        seg_l,
+        seg_r,
+        src_l,
+        src_r,
+        a_row,
+        I,
+        J,
+        supp_seg,
+        polys,
+        k,
+        n_qp_pair,
+        ek,
+        ladder,
+    )
+
+
+def weights(tangents, pi, pj, mirror_source, coef):
+    """(w_A, w_Phi) per ordered pair: coef (t_i . t_j), the source tangent
+    mirrored for an image, and coef. C++ where served (the exe's own
+    arithmetic, so the two routes add the same bits)."""
+    if _HAVE_ACCEL_IMAGE:
+        w_A, w_P = _acc.bspline_close_pair_weights(
+            np.ascontiguousarray(tangents, dtype=np.float64),
+            np.ascontiguousarray(pi, dtype=np.int64),
+            np.ascontiguousarray(pj, dtype=np.int64),
+            bool(mirror_source),
+            complex(coef),
+        )
+        return np.asarray(w_A), np.asarray(w_P)
+    tj = np.array(tangents[pj], dtype=np.float64, copy=True)
+    if mirror_source:
+        tj[:, 2] = -tj[:, 2]
+    td = (tangents[pi, 0] * tj[:, 0] + tangents[pi, 1] * tj[:, 1]) + tangents[
+        pi, 2
+    ] * tj[:, 2]
+    return complex(coef) * td, np.full(len(pi), complex(coef))
+
+
+def combine(pidx, sA, sP, w_A, w_Phi, omega, eps, mu, scale=1.0):
+    """The weighted addends: scale (jwmu w_A sA + w_Phi sP / (jw eps)), with
+    w_A / w_Phi per ORDERED pair (the direct term's tangent dot and 1; an
+    image's mirrored dot and its ground's coefficient). `eps` may be
+    complex (the lower medium's eps0 eps~). C++ where served."""
+    if _HAVE_ACCEL_IMAGE:
+        return np.asarray(
+            _acc.bspline_close_pair_combine(
+                np.ascontiguousarray(pidx, dtype=np.int64),
+                np.ascontiguousarray(sA, dtype=np.complex128),
+                np.ascontiguousarray(sP, dtype=np.complex128),
+                np.ascontiguousarray(w_A, dtype=np.complex128),
+                np.ascontiguousarray(w_Phi, dtype=np.complex128),
+                float(omega),
+                complex(eps),
+                float(mu),
+                float(scale),
+            )
+        )
+    cA = 1j * omega * mu
+    cP = 1.0 / (1j * omega * eps)
+    return scale * (cA * (w_A[pidx] * sA) + cP * (w_Phi[pidx] * sP))

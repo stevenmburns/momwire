@@ -65,7 +65,8 @@ void add_close_pairs(std::vector<cd> &Z, const BSplineFront &fr, const bspline::
         for (int64_t s = 0; s < pw.n_total; s++) a_row[static_cast<size_t>(base + s)] = fr.radii[w];
     }
     std::vector<int64_t> I, J;
-    bspline::close_pairs::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J);
+    bspline::close_pairs::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J,
+                                 fp.close_pairs_coaxial);
     if (I.empty()) return;
     std::vector<int64_t> rows, cols;
     std::vector<cd> vals;
@@ -74,6 +75,104 @@ void add_close_pairs(std::vector<cd> &Z, const BSplineFront &fr, const bspline::
                                    fr.basis.degree, fp.k, fp.n_qp_pair, fp.extended_kernel, fr.omega, BSPLINE_EPS,
                                    BSPLINE_MU, rows, cols, vals);
     bspline::close_pairs::scatter(Z.data(), fr.basis.n_basis, rows, cols, vals);
+}
+
+// Each segment's edge label and radius, as `add_close_pairs` reads them.
+void close_pair_labels(const BSplineFront &fr, std::vector<int64_t> &edge_of, std::vector<double> &a_row) {
+    const bspline::Geometry &g = fr.geom;
+    edge_of.assign(static_cast<size_t>(g.n_segs_total), 0);
+    a_row.assign(static_cast<size_t>(g.n_segs_total), 0.0);
+    int64_t e = 0;
+    for (size_t w = 0; w < g.per_wire.size(); w++) {
+        const bspline::WireGeometry &pw = g.per_wire[w];
+        const int64_t base = g.seg_offsets[w];
+        for (size_t ie = 0; ie + 1 < pw.edge_offsets.size(); ie++, e++)
+            for (int64_t s = pw.edge_offsets[ie]; s < pw.edge_offsets[ie + 1]; s++)
+                edge_of[static_cast<size_t>(base + s)] = e;
+        for (int64_t s = 0; s < pw.n_total; s++) a_row[static_cast<size_t>(base + s)] = fr.radii[w];
+    }
+}
+
+// `_near_image_edge_blocks`' rule (the fill core's `near_image_edge`):
+// each segment of an edge flat above the plane whose image is nearer than
+// half its shortest segment is labelled with the edge's first segment.
+std::vector<int64_t> near_image_skip(const BSplineFront &fr, double gz) {
+    const bspline::Geometry &g = fr.geom;
+    std::vector<int64_t> skip(static_cast<size_t>(g.n_segs_total), -1);
+    for (size_t w = 0; w < g.per_wire.size(); w++) {
+        const bspline::WireGeometry &pw = g.per_wire[w];
+        const double a_w = fr.radii[w];
+        for (size_t e = 0; e + 1 < pw.edge_offsets.size(); e++) {
+            const int64_t s0 = g.seg_offsets[w] + pw.edge_offsets[e], s1 = g.seg_offsets[w] + pw.edge_offsets[e + 1];
+            const std::vector<double> &arc = pw.edge_arc_edges[e];
+            const double h = g.seg_l[3 * static_cast<size_t>(s0) + 2] - gz;
+            const double atol = std::max(a_w, 1e-12);
+            bool flat = true;
+            for (int64_t s = s0; s < s1; s++)
+                for (double z : {g.seg_l[3 * static_cast<size_t>(s) + 2], g.seg_r[3 * static_cast<size_t>(s) + 2]})
+                    if (!(std::fabs((z - gz) - h) <= atol + 0.0 * std::fabs(h))) flat = false;
+            if (!flat || h <= 0.0) continue;
+            double delta = arc[1] - arc[0];
+            for (size_t i = 1; i + 1 < arc.size(); i++) delta = std::min(delta, arc[i + 1] - arc[i]);
+            if (delta <= 0.5 * (2.0 * h)) continue;
+            for (int64_t s = s0; s < s1; s++) skip[static_cast<size_t>(s)] = s0;
+        }
+    }
+    return skip;
+}
+
+// One class of `_add_close_pair_buried_correction` / the image correction:
+// the census pairs whose two segments `keep` admits, their terms at k
+// (real when its imaginary part is zero, as the Python binding dispatches),
+// weighted, combined and scattered.
+void close_pair_class(std::vector<cd> &Z, const BSplineFront &fr, const bspline::FillParams &fp,
+                      const std::vector<double> &a_row, const std::vector<int64_t> &I0,
+                      const std::vector<int64_t> &J0, const std::vector<uint8_t> *keep, bool image, cd k, cd eps,
+                      bool ek, cd coef, double scale) {
+    const bspline::Geometry &g = fr.geom;
+    std::vector<int64_t> I, J;
+    for (size_t p = 0; p < I0.size(); p++)
+        if (keep == nullptr || ((*keep)[static_cast<size_t>(I0[p])] && (*keep)[static_cast<size_t>(J0[p])])) {
+            I.push_back(I0[p]);
+            J.push_back(J0[p]);
+        }
+    if (I.empty()) return;
+    std::vector<double> src_l(g.seg_l), src_r(g.seg_r);
+    if (image)
+        for (size_t s = 0; s < a_row.size(); s++) {
+            src_l[3 * s + 2] = 2 * fr.ground_z - g.seg_l[3 * s + 2];
+            src_r[3 * s + 2] = 2 * fr.ground_z - g.seg_r[3 * s + 2];
+        }
+    std::vector<int64_t> pi, pj, rows, cols, pidx;
+    std::vector<cd> sA, sP, w_A, w_P, vals;
+    const int64_t n = g.n_segs_total;
+    if (k.imag() == 0.0)
+        bspline::close_pairs::terms(g.seg_l.data(), g.seg_r.data(), src_l.data(), src_r.data(), a_row.data(), n, I,
+                                    J, fr.basis.supp_seg.data(), fr.basis.polys.data(), fr.basis.n_basis,
+                                    fr.basis.degree, k.real(), fp.n_qp_pair, fp.ladder, ek, pi, pj, rows, cols, pidx,
+                                    sA, sP);
+    else
+        bspline::close_pairs::terms(g.seg_l.data(), g.seg_r.data(), src_l.data(), src_r.data(), a_row.data(), n, I,
+                                    J, fr.basis.supp_seg.data(), fr.basis.polys.data(), fr.basis.n_basis,
+                                    fr.basis.degree, k, fp.n_qp_pair, fp.ladder, ek, pi, pj, rows, cols, pidx, sA,
+                                    sP);
+    bspline::close_pairs::weights(g.tangents.data(), pi, pj, image, coef, w_A, w_P);
+    bspline::close_pairs::combine(pidx, sA, sP, w_A, w_P, fr.omega, eps, BSPLINE_MU, scale, vals);
+    bspline::close_pairs::scatter(Z.data(), fr.basis.n_basis, rows, cols, vals);
+}
+
+// `_add_close_pair_image_correction` over a PEC ground or the Sommerfeld
+// composition's exact image (C2), after the image term.
+void add_close_pair_images(std::vector<cd> &Z, const BSplineFront &fr, const bspline::FillParams &fp, cd coef) {
+    std::vector<int64_t> edge_of;
+    std::vector<double> a_row;
+    close_pair_labels(fr, edge_of, a_row);
+    const std::vector<int64_t> skip = near_image_skip(fr, fr.ground_z);
+    std::vector<int64_t> I, J;
+    bspline::close_pairs::census_image(fr.geom.seg_l.data(), fr.geom.seg_r.data(), a_row.data(),
+                                       fr.geom.n_segs_total, fr.ground_z, skip.data(), I, J, true);
+    close_pair_class(Z, fr, fp, a_row, I, J, nullptr, true, cd(fp.k, 0.0), cd(BSPLINE_EPS, 0.0),
+                     fp.extended_kernel, coef, -1.0);
 }
 
 }  // namespace
@@ -90,6 +189,7 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
     fp.ladder = bspline::default_ladder(8);
     fp.n_qp_same_edge = 4;
     fp.extended_kernel = fr.extended_kernel;
+    fp.close_pairs_coaxial = !fr.exact_kernel;
     // the one fill-reuse switch, as the executable requested it: the census
     // and the same-edge Toeplitz form together (momwire#2063, #1809), as
     // `BSplineSolver` sets `_reuse_on` and `_offset_reuse`
@@ -185,6 +285,8 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
         if (fr.compose)
             bspline::subtract_sommerfeld_remainder(Z, fr.geom, fr.basis, fr.ground_z, eps_t, fr.k, fr.omega,
                                                    BSPLINE_MU, 3, np, &fp, &fr.radii);
+        // `_add_close_pair_image_correction` (momwire#2296)
+        add_close_pair_images(Z, fr, fp, fr.compose ? gr.c2 : cd(1.0, 0.0));
     }
     // `_apply_loading(Z)`: the distributed series loading, last
     if (fr.loading.active()) {

@@ -2484,6 +2484,7 @@ class BSplineSolver(
         self._n_qp_pair_resolved = None
         # momwire#2296: (geometry key, close off-edge pairs)
         self._close_pair_cache = None
+        self._close_pair_image_cache = None
         self.n_qp_pair_same_edge = int(n_qp_pair_same_edge)
         # Same contract as `n_qp_pair`: None defers to the deck, an explicit
         # ladder (including the empty one) always wins (momwire#906).
@@ -9732,6 +9733,11 @@ class BSplineSolver(
                 field_galerkin_block=self._field_galerkin_block,
                 field_galerkin_out_ok=_HAVE_FIELD_GALERKIN_STRIDED,
                 apply_loading=self._apply_loading,
+                close_pairs=lambda Z, row_of=None: (
+                    self._add_close_pair_buried_correction(
+                        Z, geom, supp_seg, polys, row_of=row_of
+                    )
+                ),
                 compact_ok=_HAVE_WINDOWED_ROW_OF and _HAVE_FIELD_GALERKIN_ROW_OF,
                 below_remainder_pairs=self._below_remainder_pairs,
                 pair_extents=_plan_pair_extents,
@@ -10015,6 +10021,10 @@ class BSplineSolver(
                 # matrices at once. `Z -=` folds the subtraction into Z's
                 # own buffer, holding two.
                 Z -= self._ground_finite_Z(J_img, supp_seg, polys, geom, ground=ground)
+            # momwire#2296: the close image pairs the image fill misses
+            self._add_close_pair_image_correction(
+                Z, geom, supp_seg, polys, self.k, ground=ground
+            )
         # A direct fill's class values not taken by an image fill.
         self._held_reuse_values = None
 
@@ -10365,8 +10375,12 @@ class BSplineSolver(
 
     def _close_pair_census(self, geom):
         """The close off-edge pairs of this geometry (momwire#2296), i < j:
-        `_bspline_close_pairs.close_pair_census`, cached with the geometry."""
-        key = self._geometry_cache_key()
+        `_bspline_close_pairs.close_pair_census`, cached with the geometry.
+        The near-coaxial pairs (two collinear wires: a feed split, a mast in
+        sections) are kept unless the exact ring kernel runs, which replaces
+        their moments whole."""
+        coaxial = not self._exact_kernel_resolved()[0]
+        key = (self._geometry_cache_key(), coaxial)
         hit = self._close_pair_cache
         if hit is not None and hit[0] == key:
             return hit[1]
@@ -10374,7 +10388,11 @@ class BSplineSolver(
         for e, sl in enumerate(self._same_edge_slices(geom)):
             edge_of[sl] = e
         pairs = _bspline_close_pairs.close_pair_census(
-            geom["seg_l"], geom["seg_r"], edge_of, self._seg_radius(geom)
+            geom["seg_l"],
+            geom["seg_r"],
+            edge_of,
+            self._seg_radius(geom),
+            coaxial=coaxial,
         )
         self._close_pair_cache = (key, pairs)
         return pairs
@@ -10395,6 +10413,27 @@ class BSplineSolver(
         if I.size == 0:
             return
         self._checkpoint()
+        ladder = self._fill_ladder(k, geom["seg_l"], geom["seg_r"], None)
+        if any(r < _bspline_close_pairs.CLOSE_FACTOR + 1.0 for r, _n in ladder):
+            # a tier inside the close range: each pair at its own order
+            pi, pj, rows, cols, pidx, sA, sP = self._close_pair_terms(
+                geom, I, J, supp_seg, polys, k, bool(self.extended_kernel), False
+            )
+            w_A, w_P = _bspline_close_pairs.weights(
+                geom["tangents"], pi, pj, False, 1.0
+            )
+            vals = _bspline_close_pairs.combine(
+                pidx,
+                sA,
+                sP,
+                w_A,
+                w_P,
+                self.omega if omega is None else omega,
+                self.eps,
+                self.mu,
+            )
+            _bspline_close_pairs.scatter(Z, rows, cols, vals, row_of=row_of)
+            return
         rows, cols, vals = _bspline_close_pairs.close_pair_triplets(
             geom["seg_l"],
             geom["seg_r"],
@@ -10410,6 +10449,193 @@ class BSplineSolver(
             self.omega if omega is None else omega,
             self.eps,
             self.mu,
+        )
+        _bspline_close_pairs.scatter(Z, rows, cols, vals, row_of=row_of)
+
+    def _close_pair_image_census(self, geom, skip_near_image):
+        """The close IMAGE pairs (i, j), i <= j, through z = ground_z
+        (momwire#2296, `close_pair_census_image`), cached with the geometry.
+        `skip_near_image` leaves out the pairs inside each edge whose own
+        image block the above-ground fill computes in closed form
+        (`_near_image_edge_blocks`); the buried fill has no such block.
+        Near-coaxial image pairs (a vertical's segments and their images)
+        are kept: no exact kernel acts on an image."""
+        key = (self._geometry_cache_key(), float(self.ground_z), bool(skip_near_image))
+        hit = self._close_pair_image_cache
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        skip = np.full(int(geom["n_segs_total"]), -1, dtype=np.int64)
+        if skip_near_image:
+            for sl, _arc, _a in self._near_image_edge_blocks(geom):
+                skip[sl] = sl.start
+        pairs = _bspline_close_pairs.close_pair_census_image(
+            geom["seg_l"],
+            geom["seg_r"],
+            self._seg_radius(geom),
+            self.ground_z,
+            skip,
+            coaxial=True,
+        )
+        self._close_pair_image_cache = (key, pairs)
+        return pairs
+
+    def _close_pair_terms(self, geom, I, J, supp_seg, polys, k, ek, image):
+        """`close_pair_terms` over (I, J), sources mirrored for an image, each
+        pair's product rule at the order the fill gave it (`_fill_ladder`,
+        `_image_fill_ladder`)."""
+        seg_l, seg_r = geom["seg_l"], geom["seg_r"]
+        src_l, src_r = seg_l, seg_r
+        if image:
+            src_l = _bspline_close_pairs.mirror(seg_l, self.ground_z)
+            src_r = _bspline_close_pairs.mirror(seg_r, self.ground_z)
+            ladder = self._image_fill_ladder(k, seg_l, seg_r, None)
+        else:
+            ladder = self._fill_ladder(k, seg_l, seg_r, None)
+        return _bspline_close_pairs.close_pair_terms(
+            seg_l,
+            seg_r,
+            src_l,
+            src_r,
+            self._seg_radius(geom),
+            I,
+            J,
+            supp_seg,
+            polys,
+            k,
+            self.n_qp_pair,
+            ek,
+            ladder,
+        )
+
+    def _add_close_pair_image_correction(
+        self, Z, geom, supp_seg, polys, k, ground=None, omega=None, row_of=None
+    ):
+        """Z -= the weighted graded-minus-product IMAGE moments of every close
+        image pair (momwire#2296), after the image term. A segment near the
+        plane is near the images of its neighbours (and of itself), where the
+        image fill's product rule misses the same ridge the direct fill does.
+
+        The weights per ordered pair are the ground's own
+        (`weight_windows` over the pairs' observers and sources: PEC's
+        mirrored tangent dot and 1, refl-coef's Fresnel tables, the
+        Sommerfeld composition's C2 times those); `ground=None` is PEC (the
+        swept fill's image term)."""
+        if not _bspline_close_pairs.ENABLED:
+            return
+        I, J = self._close_pair_image_census(geom, skip_near_image=True)
+        if I.size == 0:
+            return
+        self._checkpoint()
+        pi, pj, rows, cols, pidx, sA, sP = self._close_pair_terms(
+            geom, I, J, supp_seg, polys, k, bool(self.extended_kernel), image=True
+        )
+        tangents = geom["tangents"]
+        if ground is None or ground.eps_tilde is None:
+            # PEC: the mirrored dot and 1 (the exe's arithmetic)
+            w_A, w_P = _bspline_close_pairs.weights(tangents, pi, pj, True, 1.0)
+        elif ground.mode == "compose":
+            # the Sommerfeld composition's exact image: C2 times PEC's
+            w_A, w_P = _bspline_close_pairs.weights(
+                tangents, pi, pj, True, ground.image_coefficient
+            )
+        else:
+            U, iu = np.unique(pi, return_inverse=True)
+            V, iv = np.unique(pj, return_inverse=True)
+            centres, tans = ground.own_segments()
+            fn = ground.weight_windows(
+                observers=(centres[U], tans[U]), sources=(centres[V], tans[V])
+            )
+            wA_win, wP_win = fn(0, U.size)
+            w_A, w_P = wA_win[iu, iv], wP_win[iu, iv]
+        vals = _bspline_close_pairs.combine(
+            pidx,
+            sA,
+            sP,
+            w_A,
+            w_P,
+            self.omega if omega is None else omega,
+            self.eps,
+            self.mu,
+            scale=-1.0,
+        )
+        _bspline_close_pairs.scatter(Z, rows, cols, vals, row_of=row_of)
+
+    def _add_close_pair_buried_correction(self, Z, geom, supp_seg, polys, row_of=None):
+        """The buried fill's close pairs (momwire#2296): each medium's direct
+        pairs at its own k and permittivity (below: k_m, eps0 eps~; above:
+        k_p, eps0), plus their images with the buried fill's coefficients
+        (below: A_m at k_m; above: C2 at k_p), all at the buried fill's own
+        pair order. A pair spanning the interface is the field-form blocks'
+        and is left to them; the extended kernel acts on above/above pairs
+        only, as in the fill (`_ek_subset`)."""
+        if not _bspline_close_pairs.ENABLED:
+            return
+        below = np.asarray(self._below_segments(geom), dtype=bool)
+        _eps_t, eps_m, k_p, k_m, c2, a_m = self._buried_medium()
+        ek_above = bool(self.extended_kernel)
+        classes = (
+            (below, k_m, eps_m, False, a_m),
+            (~below, k_p, self.eps, ek_above, c2),
+        )
+        I, J = self._close_pair_census(geom)
+        Ii, Ji = self._close_pair_image_census(geom, skip_near_image=False)
+        for mask, k, eps, ek, coef in classes:
+            for image, (P, Q) in ((False, (I, J)), (True, (Ii, Ji))):
+                sel = mask[P] & mask[Q]
+                if np.any(sel):
+                    self._add_close_pair_class(
+                        Z,
+                        geom,
+                        supp_seg,
+                        polys,
+                        P[sel],
+                        Q[sel],
+                        k,
+                        eps,
+                        ek,
+                        image=image,
+                        coef=coef,
+                        row_of=row_of,
+                    )
+
+    def _add_close_pair_class(
+        self,
+        Z,
+        geom,
+        supp_seg,
+        polys,
+        P,
+        Q,
+        k,
+        eps,
+        ek,
+        *,
+        image=False,
+        coef=1.0,
+        row_of=None,
+    ):
+        """Z += one class of close pairs (P, Q) at wavenumber `k` (complex
+        in a lossy medium) and permittivity `eps`, each pair at its own
+        order: direct pairs added, image pairs (`image`, weighted by `coef`)
+        subtracted (momwire#2296). The buried correction's unit, and an
+        oracle's that fills its own direct block in a medium."""
+        self._checkpoint()
+        pi, pj, rows, cols, pidx, sA, sP = self._close_pair_terms(
+            geom, P, Q, supp_seg, polys, k, ek, image
+        )
+        w_A, w_P = _bspline_close_pairs.weights(
+            geom["tangents"], pi, pj, image, coef if image else 1.0
+        )
+        vals = _bspline_close_pairs.combine(
+            pidx,
+            sA,
+            sP,
+            w_A,
+            w_P,
+            self.omega,
+            eps,
+            self.mu,
+            scale=-1.0 if image else 1.0,
         )
         _bspline_close_pairs.scatter(Z, rows, cols, vals, row_of=row_of)
 
@@ -10578,6 +10804,15 @@ class BSplineSolver(
                 else:
                     Z[R] -= Q
                 del Q
+            self._add_close_pair_image_correction(
+                Z,
+                geom,
+                supp_seg,
+                polys,
+                self.k,
+                ground=ground,
+                row_of=restrict.loading_map,
+            )
         self._apply_loading(Z, row_of=restrict.loading_map)
         return (Z, R) if compact else Z
 
@@ -11680,6 +11915,16 @@ class BSplineSolver(
                 # (chunk, n_basis, n_basis) complex stacks at the sweep's
                 # peak moment. `Z -=` holds two.
                 Z -= _assemble_swept(J_img, tangents, tangents_mirror, omega_chunk)
+                # momwire#2296: the PEC image's close pairs, per frequency
+                for i_k in range(ks.shape[0]):
+                    self._add_close_pair_image_correction(
+                        Z[i_k],
+                        geom,
+                        supp_seg,
+                        polys,
+                        ks[i_k],
+                        omega=omega_chunk[i_k],
+                    )
                 # (#347) same rebind-before-del gap #338 fixed on the other
                 # two chunked fills: this is a GENERATOR, so `J_img` stays
                 # bound across the `yield` below and into the top of the

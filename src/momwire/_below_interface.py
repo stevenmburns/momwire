@@ -1297,6 +1297,10 @@ class BuriedFills(NamedTuple):
     # table route, or False with Z untouched and the serve below runs. None
     # (off, or a formulation without one) is the serve below, bit for bit.
     crossing_cheb: Callable | None = None
+    # momwire#2296: each medium's close pairs and their images, added just
+    # before the loading (`BSplineSolver._add_close_pair_buried_correction`,
+    # with `row_of` the fill's observer-row map); None adds nothing.
+    close_pairs: Callable | None = None
 
 
 class BuriedPlan(NamedTuple):
@@ -2445,6 +2449,19 @@ def compute_Z_operator_buried(
             W_ax,
         )
 
+    if f.close_pairs is not None:
+        if row_of is not None:
+            f.close_pairs(Z, row_of=row_of)
+        elif rows is not None and not compact:
+            # the square target: only the restricted rows are filled
+            held = _crossing_basis_rows(
+                supp_seg, polys, np.asarray(rows, dtype=np.int64)
+            )
+            keep = np.full(supp_seg.shape[0], -1, dtype=np.int64)
+            keep[held] = held
+            f.close_pairs(Z, row_of=keep)
+        else:
+            f.close_pairs(Z)
     if row_of is not None:
         return f.apply_loading(Z, row_of=row_of), compact_rows
     Z = f.apply_loading(Z)

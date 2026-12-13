@@ -991,7 +991,7 @@ bspline_close_pair_census(
     py::array_t<double, py::array::c_style | py::array::forcecast> seg_l,
     py::array_t<double, py::array::c_style | py::array::forcecast> seg_r,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> edge_of,
-    py::array_t<double, py::array::c_style | py::array::forcecast> a_row) {
+    py::array_t<double, py::array::c_style | py::array::forcecast> a_row, bool coaxial) {
     const int64_t n = static_cast<int64_t>(edge_of.shape(0));
     if (seg_l.ndim() != 2 || seg_l.shape(0) != n || seg_l.shape(1) != 3 || seg_r.ndim() != 2 ||
         seg_r.shape(0) != n || seg_r.shape(1) != 3 || a_row.ndim() != 1 || a_row.shape(0) != n)
@@ -1000,7 +1000,8 @@ bspline_close_pair_census(
     std::vector<int64_t> I, J;
     {
         py::gil_scoped_release release;
-        mw::bspline::close_pairs::census(seg_l.data(), seg_r.data(), edge_of.data(), a_row.data(), n, I, J);
+        mw::bspline::close_pairs::census(seg_l.data(), seg_r.data(), edge_of.data(), a_row.data(), n, I, J,
+                                         coaxial);
     }
     py::array_t<int64_t> Ia(static_cast<py::ssize_t>(I.size())), Ja(static_cast<py::ssize_t>(J.size()));
     std::copy(I.begin(), I.end(), Ia.mutable_data());
@@ -1049,6 +1050,110 @@ bspline_close_pair_triplets(
     std::copy(cols.begin(), cols.end(), ca.mutable_data());
     std::copy(vals.begin(), vals.end(), va.mutable_data());
     return py::make_tuple(ra, ca, va);
+}
+
+using CArrD = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using CArrI = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
+using CArrC = py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast>;
+
+template <class T>
+static py::array_t<T> close_pairs_out(const std::vector<T> &v) {
+    py::array_t<T> a(static_cast<py::ssize_t>(v.size()));
+    std::copy(v.begin(), v.end(), a.mutable_data());
+    return a;
+}
+
+static void close_pairs_check_segs(const CArrD &x, int64_t n, const char *what) {
+    if (x.ndim() != 2 || x.shape(0) != n || x.shape(1) != 3)
+        throw std::invalid_argument(std::string(what) + " must be (n_segs, 3)");
+}
+
+static py::tuple bspline_close_pair_census_image(CArrD seg_l, CArrD seg_r, CArrD a_row, double gz, CArrI skip,
+                                                 bool coaxial) {
+    const int64_t n = static_cast<int64_t>(a_row.shape(0));
+    close_pairs_check_segs(seg_l, n, "bspline_close_pair_census_image: seg_l");
+    close_pairs_check_segs(seg_r, n, "bspline_close_pair_census_image: seg_r");
+    if (skip.ndim() != 1 || skip.shape(0) != n)
+        throw std::invalid_argument("bspline_close_pair_census_image: skip must be (n_segs,)");
+    std::vector<int64_t> I, J;
+    {
+        py::gil_scoped_release release;
+        mw::bspline::close_pairs::census_image(seg_l.data(), seg_r.data(), a_row.data(), n, gz, skip.data(), I, J,
+                                               coaxial);
+    }
+    return py::make_tuple(close_pairs_out(I), close_pairs_out(J));
+}
+
+static py::tuple bspline_close_pair_terms(CArrD seg_l, CArrD seg_r, CArrD src_l, CArrD src_r, CArrD a_row, CArrI I,
+                                          CArrI J, CArrI supp_seg, CArrD polys, std::complex<double> k,
+                                          int64_t n_qp_pair, CArrD ladder_ratio, CArrI ladder_n, bool ek) {
+    if (ladder_ratio.shape(0) != ladder_n.shape(0))
+        throw std::invalid_argument("bspline_close_pair_terms: ladder ratios and orders differ in length");
+    std::vector<std::pair<double, int64_t>> ladder;
+    for (py::ssize_t t = 0; t < ladder_ratio.shape(0); t++) ladder.emplace_back(ladder_ratio.data()[t], ladder_n.data()[t]);
+    const int64_t n = static_cast<int64_t>(a_row.shape(0));
+    close_pairs_check_segs(seg_l, n, "bspline_close_pair_terms: seg_l");
+    close_pairs_check_segs(seg_r, n, "bspline_close_pair_terms: seg_r");
+    close_pairs_check_segs(src_l, n, "bspline_close_pair_terms: src_l");
+    close_pairs_check_segs(src_r, n, "bspline_close_pair_terms: src_r");
+    if (supp_seg.ndim() != 2 || polys.ndim() != 3 || polys.shape(0) != supp_seg.shape(0) ||
+        polys.shape(1) != supp_seg.shape(1) || polys.shape(2) != supp_seg.shape(1) || supp_seg.shape(1) < 1)
+        throw std::invalid_argument("bspline_close_pair_terms: supp_seg (n_basis, d+1), polys (n_basis, d+1, d+1)");
+    if (I.shape(0) != J.shape(0)) throw std::invalid_argument("bspline_close_pair_terms: I and J differ in length");
+    std::vector<int64_t> Iv(I.data(), I.data() + I.shape(0)), Jv(J.data(), J.data() + J.shape(0));
+    for (size_t p = 0; p < Iv.size(); p++)
+        if (Iv[p] < 0 || Iv[p] >= n || Jv[p] < 0 || Jv[p] >= n || Iv[p] > Jv[p])
+            throw std::invalid_argument("bspline_close_pair_terms: a pair names no segment or is not i <= j");
+    if (k.imag() != 0.0 && ek)
+        throw std::invalid_argument("bspline_close_pair_terms: the extended kernel takes a real k");
+    const int64_t n_basis = static_cast<int64_t>(supp_seg.shape(0));
+    const int d = static_cast<int>(supp_seg.shape(1)) - 1;
+    std::vector<int64_t> pi, pj, rows, cols, pidx;
+    std::vector<std::complex<double>> sA, sP;
+    {
+        py::gil_scoped_release release;
+        if (k.imag() == 0.0)
+            mw::bspline::close_pairs::terms(seg_l.data(), seg_r.data(), src_l.data(), src_r.data(), a_row.data(), n,
+                                            Iv, Jv, supp_seg.data(), polys.data(), n_basis, d, k.real(), n_qp_pair,
+                                            ladder, ek, pi, pj, rows, cols, pidx, sA, sP);
+        else
+            mw::bspline::close_pairs::terms(seg_l.data(), seg_r.data(), src_l.data(), src_r.data(), a_row.data(), n,
+                                            Iv, Jv, supp_seg.data(), polys.data(), n_basis, d, k, n_qp_pair, ladder, ek, pi,
+                                            pj, rows, cols, pidx, sA, sP);
+    }
+    return py::make_tuple(close_pairs_out(pi), close_pairs_out(pj), close_pairs_out(rows), close_pairs_out(cols),
+                          close_pairs_out(pidx), close_pairs_out(sA), close_pairs_out(sP));
+}
+
+static py::tuple bspline_close_pair_weights(CArrD tangents, CArrI pi, CArrI pj, bool mirror,
+                                            std::complex<double> coef) {
+    const int64_t n = tangents.ndim() == 2 ? static_cast<int64_t>(tangents.shape(0)) : 0;
+    close_pairs_check_segs(tangents, n, "bspline_close_pair_weights: tangents");
+    if (pi.shape(0) != pj.shape(0)) throw std::invalid_argument("bspline_close_pair_weights: pi and pj differ");
+    std::vector<int64_t> a(pi.data(), pi.data() + pi.shape(0)), b(pj.data(), pj.data() + pj.shape(0));
+    for (size_t t = 0; t < a.size(); t++)
+        if (a[t] < 0 || a[t] >= n || b[t] < 0 || b[t] >= n)
+            throw std::invalid_argument("bspline_close_pair_weights: a pair names no segment");
+    std::vector<std::complex<double>> w_A, w_P;
+    mw::bspline::close_pairs::weights(tangents.data(), a, b, mirror, coef, w_A, w_P);
+    return py::make_tuple(close_pairs_out(w_A), close_pairs_out(w_P));
+}
+
+static py::array_t<std::complex<double>> bspline_close_pair_combine(CArrI pidx, CArrC sA, CArrC sP, CArrC w_A,
+                                                                    CArrC w_P, double omega,
+                                                                    std::complex<double> eps, double mu,
+                                                                    double scale) {
+    const auto nt = pidx.shape(0);
+    if (sA.shape(0) != nt || sP.shape(0) != nt || w_A.shape(0) != w_P.shape(0))
+        throw std::invalid_argument("bspline_close_pair_combine: lengths differ");
+    std::vector<int64_t> pv(pidx.data(), pidx.data() + nt);
+    for (int64_t q : pv)
+        if (q < 0 || q >= w_A.shape(0)) throw std::invalid_argument("bspline_close_pair_combine: pidx out of range");
+    std::vector<std::complex<double>> a(sA.data(), sA.data() + nt), p(sP.data(), sP.data() + nt);
+    std::vector<std::complex<double>> wa(w_A.data(), w_A.data() + w_A.shape(0)),
+        wp(w_P.data(), w_P.data() + w_P.shape(0)), vals;
+    mw::bspline::close_pairs::combine(pv, a, p, wa, wp, omega, eps, mu, scale, vals);
+    return close_pairs_out(vals);
 }
 
 void register_bspline(py::module_ &m) {
@@ -1651,7 +1756,7 @@ void register_bspline(py::module_ &m) {
           "row-major -- `_bspline_close_pairs.close_pair_census_numpy`'s "
           "pairs.",
           py::arg("seg_l"), py::arg("seg_r"), py::arg("edge_of"),
-          py::arg("a_row"));
+          py::arg("a_row"), py::arg("coaxial") = false);
     m.def("bspline_close_pair_triplets", &bspline_close_pair_triplets,
           "The Z addends (rows, cols, vals) of the graded-minus-product "
           "moments over the close pairs in both orders (momwire#2296) -- "
@@ -1662,4 +1767,29 @@ void register_bspline(py::module_ &m) {
           py::arg("supp_seg"), py::arg("polys"), py::arg("k"),
           py::arg("n_qp_pair"), py::arg("ek"), py::arg("omega"),
           py::arg("eps"), py::arg("mu"));
+    m.def("bspline_close_pair_census_image", &bspline_close_pair_census_image,
+          "The close IMAGE pairs (i, j), i <= j, through z = gz (momwire#2296) "
+          "-- `_bspline_close_pairs.close_pair_census_image_numpy`.",
+          py::arg("seg_l"), py::arg("seg_r"), py::arg("a_row"), py::arg("gz"),
+          py::arg("skip"), py::arg("coaxial") = false);
+    m.def("bspline_close_pair_terms", &bspline_close_pair_terms,
+          "(pi, pj, rows, cols, pidx, sA, sP): the unweighted graded-minus-"
+          "product addends over close pairs in both orders, sources at "
+          "src_l / src_r, real or complex k (momwire#2296) -- "
+          "`_bspline_close_pairs.close_pair_terms_numpy`.",
+          py::arg("seg_l"), py::arg("seg_r"), py::arg("src_l"), py::arg("src_r"),
+          py::arg("a_row"), py::arg("I"), py::arg("J"), py::arg("supp_seg"),
+          py::arg("polys"), py::arg("k"), py::arg("n_qp_pair"),
+          py::arg("ladder_ratio"), py::arg("ladder_n"), py::arg("ek"));
+    m.def("bspline_close_pair_weights", &bspline_close_pair_weights,
+          "(w_A, w_Phi) per ordered pair: coef (t_i . t_j), the source "
+          "tangent mirrored for an image, and coef (momwire#2296).",
+          py::arg("tangents"), py::arg("pi"), py::arg("pj"), py::arg("mirror"),
+          py::arg("coef"));
+    m.def("bspline_close_pair_combine", &bspline_close_pair_combine,
+          "scale (j w mu w_A sA + w_Phi sP / (j w eps)) per triplet "
+          "(momwire#2296).",
+          py::arg("pidx"), py::arg("sA"), py::arg("sP"), py::arg("w_A"),
+          py::arg("w_P"), py::arg("omega"), py::arg("eps"), py::arg("mu"),
+          py::arg("scale"));
 }
