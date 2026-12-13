@@ -375,24 +375,31 @@ def _crew_of_two(pool):
         assert time.monotonic() < deadline
 
 
-def _threads_beside_a_busy_worker(pool, log) -> dict:
+def _threads_beside_a_busy_worker(pool, log, tmp_path) -> dict:
     """A THREADS frame answered while another worker is busy, and the share
     its trace line records. The pool divides by BUSY workers (momwire#1932),
-    so a crew is only a crew while its frames overlap."""
+    so a crew is only a crew while its frames overlap.
+
+    The busy frame is a HOLD the test releases only after THREADS has been
+    answered, not a SLEEP of a guessed length: under load a THREADS frame
+    dispatched after a 2 s sleeper had finished saw no crew at all."""
     _crew_of_two(pool)
-    sleeper = threading.Thread(target=_ask_pool, args=(pool, "SLEEP 2.0"))
-    sleeper.start()
+    release = tmp_path / "release-the-holder"
+    holder = threading.Thread(target=_ask_pool, args=(pool, f"HOLD {release}"))
+    holder.start()
     try:
         deadline = time.monotonic() + _DEADLINE
         while True:
             with pool.cond:
                 if any(w.busy for w in pool.workers):
                     break
-            assert time.monotonic() < deadline, "the sleeper never took a worker"
+            assert time.monotonic() < deadline, "the holder never took a worker"
             time.sleep(0.01)
         crew = json.loads(_ask_pool(pool, "THREADS")[0])
     finally:
-        sleeper.join(timeout=60)
+        release.touch()
+        holder.join(timeout=60)
+    assert not holder.is_alive(), "the held frame never came back"
     shares = re.findall(
         rf"worker pid={crew['pid']} t0=\S+ t1=\S+ threads=(\S+)", log.text()
     )
@@ -409,7 +416,7 @@ def _wide_env(width: str) -> dict[str, str]:
 
 
 @pytest.mark.integration
-def test_a_lone_worker_keeps_its_threads_and_a_crew_divides_them(make_pool):
+def test_a_lone_worker_keeps_its_threads_and_a_crew_divides_them(make_pool, tmp_path):
     pool, log = make_pool(max_workers=2, cores=8, trace=True, env=_wide_env("8"))
     lone = json.loads(_ask_pool(pool, "THREADS")[0])
     assert re.search(r"worker pid=\d+ t0=\S+ t1=\S+ threads=None", log.text())
@@ -417,7 +424,7 @@ def test_a_lone_worker_keeps_its_threads_and_a_crew_divides_them(make_pool):
     # assumed (and macOS numpy's Accelerate is not a pool threadpoolctl
     # reports at all); OpenMP takes the environment's 8 as given.
     assert lone["openmp"] == [8] * len(lone["openmp"])
-    crew = _threads_beside_a_busy_worker(pool, log)
+    crew = _threads_beside_a_busy_worker(pool, log, tmp_path)
     assert crew["share"] == "4"
     assert crew["blas"] == [min(4, n) for n in lone["blas"]]
     assert crew["openmp"] == [4] * len(lone["openmp"])
@@ -432,12 +439,12 @@ def test_a_lone_worker_keeps_its_threads_and_a_crew_divides_them(make_pool):
 
 
 @pytest.mark.integration
-def test_a_share_of_one_keeps_blas_on_its_threaded_path(make_pool):
+def test_a_share_of_one_keeps_blas_on_its_threaded_path(make_pool, tmp_path):
     """OpenBLAS's one-thread path rounds differently from its threaded one,
     so BLAS is never limited below two; OpenMP takes the share of one."""
     pool, log = make_pool(max_workers=2, cores=2, trace=True, env=_wide_env("8"))
     lone = json.loads(_ask_pool(pool, "THREADS")[0])
-    crew = _threads_beside_a_busy_worker(pool, log)
+    crew = _threads_beside_a_busy_worker(pool, log, tmp_path)
     assert crew["share"] == "1"
     assert crew["blas"] == [min(2, n) for n in lone["blas"]]
     assert crew["openmp"] == [1] * len(lone["openmp"])
@@ -445,11 +452,11 @@ def test_a_share_of_one_keeps_blas_on_its_threaded_path(make_pool):
 
 
 @pytest.mark.integration
-def test_a_share_never_raises_a_pinned_thread_count(make_pool):
+def test_a_share_never_raises_a_pinned_thread_count(make_pool, tmp_path):
     """A server started under a one-thread pin keeps one thread in a crew:
     thread count moves round-off, so raising it would move answers."""
     pool, log = make_pool(max_workers=2, cores=8, trace=True, env=_wide_env("1"))
-    crew = _threads_beside_a_busy_worker(pool, log)
+    crew = _threads_beside_a_busy_worker(pool, log, tmp_path)
     assert crew["share"] == "4"
     assert crew["blas"] or crew["openmp"], "no thread pool seen at all"
     assert all(n == 1 for n in crew["blas"])

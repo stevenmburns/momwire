@@ -8,6 +8,9 @@ worker process imports this file exactly as a real worker imports
 ``stub`` answers by command, one per body:
 
 * ``SLEEP <s>`` -- sleep, then report who answered and when (wall clock);
+* ``HOLD <path>`` -- stay busy until ``path`` exists (the test creates it
+  when it is done with the busy worker), so a frame is busy for exactly as
+  long as the test needs and not for a guessed number of seconds;
 * ``CRASH`` -- the process dies mid-frame, as a segfault or an OOM kill would;
 * ``RAISE`` -- ``answer`` raises (a seam breaking its contract);
 * ``THREADS`` -- the BLAS pool's thread count as this frame sees it;
@@ -37,6 +40,12 @@ def stub() -> Seam:
                 json.dumps({"pid": os.getpid(), "t0": t0, "t1": time.time()}),
                 f"slept {arg}\n",
             )
+        if word == "HOLD":
+            # A hang guard only: the test releases it in milliseconds.
+            deadline = time.monotonic() + 300.0
+            while not os.path.exists(arg) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            return json.dumps({"pid": os.getpid(), "released": os.path.exists(arg)}), ""
         if word == "CRASH":
             os._exit(17)
         if word == "RAISE":
