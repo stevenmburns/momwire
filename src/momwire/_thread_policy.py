@@ -149,13 +149,19 @@ def _take_pool_start() -> None:
     has loaded, and remove them: from here on the count is this module's, and
     the printout's environment block says what the user set."""
     global _started_small
+    # Load SciPy's OpenBLAS BEFORE any pool is sized, on every platform. It
+    # loads with `scipy.linalg` (a first bs2 solve reached it through
+    # `scipy.spatial` in `_remainder_graded.segment_touch_lists`), and a
+    # library that loads after the answer's pools were set starts at its own
+    # default width, so a process's first solve ran SciPy's BLAS wider than
+    # every later one (momwire#2306).
+    import scipy.linalg  # noqa: F401
+
     if os.environ.get(_mech.BLAS_POOL_ENV) == _mech.BLAS_POOL_SMALL:
         # scipy.linalg loads at first use (momwire#1494), and so do the
-        # packages that bring it in (special, fft, spatial). Load it HERE,
-        # while the start pin still stands, so its OpenBLAS starts small like
-        # numpy's and every later loader finds it already started.
-        import scipy.linalg  # noqa: F401
-
+        # packages that bring it in (special, fft, spatial). It is loaded
+        # above, while the start pin still stands, so its OpenBLAS starts
+        # small like numpy's and every later loader finds it already started.
         del os.environ[_mech.BLAS_POOL_ENV]
         os.environ.pop(BLAS_ENV, None)
         _started_small = True
