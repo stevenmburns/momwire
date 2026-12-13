@@ -1,0 +1,10 @@
+segments 60, close pairs 100, cross-wire 100
+d_min/L in [0, 0.05):  78 pairs, product-rule error median 2.63e-03 max 1.02e+00
+d_min/L in [0.05, 0.1):  10 pairs, product-rule error median 2.20e-05 max 1.05e-02
+d_min/L in [0.25, 0.5):   8 pairs, product-rule error median 2.27e-08 max 4.44e-08
+d_min/L in [0.5, 0.75):   4 pairs, product-rule error median 2.41e-10 max 2.41e-10
+Z block wire0-wire0: max |dZ| 0.000e+00 (max |Z| there 2.759e+04)
+Z block wire0-wire1: max |dZ| 3.799e+03 (max |Z| there 1.556e+04)
+Z block wire1-wire0: max |dZ| 3.799e+03 (max |Z| there 1.556e+04)
+Z block wire1-wire1: max |dZ| 0.000e+00 (max |Z| there 2.759e+04)
+largest change at basis (29, 59): 0.0478-7564.7942j -> 0.0478-3765.6717j
