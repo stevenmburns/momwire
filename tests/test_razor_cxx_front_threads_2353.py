@@ -24,11 +24,19 @@ from pathlib import Path
 
 import pytest
 
-from momwire import razor
+from momwire import _features, razor
 
-pytestmark = pytest.mark.skipif(
-    not razor._HAVE_RAZOR_FRONT_CXX, reason="accelerator without razor_front_proto"
-)
+pytestmark = [
+    pytest.mark.skipif(
+        not razor._HAVE_RAZOR_FRONT_CXX, reason="accelerator without razor_front_proto"
+    ),
+    # The children turn the native feature on by env, and it refuses outside
+    # its reach (macOS, Windows), so the test runs only where it is certified.
+    pytest.mark.skipif(
+        not _features.certified("razor_cxx"),
+        reason="razor_cxx is not certified on this platform",
+    ),
+]
 
 CHILD = r"""
 import hashlib, json, warnings
