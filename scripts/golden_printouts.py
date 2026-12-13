@@ -52,7 +52,6 @@ import hashlib
 import json
 import os
 import platform
-import re
 import subprocess
 import sys
 import time
@@ -153,15 +152,18 @@ STAMP_MASK = "<engine stamp>"
 STABLE = FIXTURES / "stable_path_goldens"
 STABLE_MANIFEST = STABLE / "manifest.json"
 VERSION_MASK = "<version>"
-CLOCK_MASK = "<clock>"
 
 # The NEC-4.2 slot prints the wall clock, as the licensed engine does: the
 # FILL= and FACTOR= seconds under MATRIX TIMING and the RUN TIME trailer (the
 # NEC-5 seam prints those as fixed zeros, and its corpus keeps them). A clock
 # is not a number of the solve, so in this slot's printouts those three
 # readings, and nothing else, are masked (`_timeless` in
-# tests/test_eznec_nec42_printout_1295.py blanks the same two lines).
-_CLOCK = re.compile(r"(FILL=|FACTOR=|^ RUN TIME =)( *)\d+\.\d+", re.MULTILINE)
+# tests/test_eznec_nec42_printout_1295.py blanks the same two lines). The mask
+# is `tests/printout_clock.py`'s, shared with every test that masks a clock:
+# it takes the field's padding with its digits, so a fill that crosses 10 s
+# on a loaded box masks the same as one that does not.
+sys.path.insert(0, str(ROOT / "tests"))
+from printout_clock import mask_clocks  # noqa: E402
 
 # The NEC-4.2 slot, sin42 and bs42 alike: fifteen of the slot's seventeen
 # captures (0226 and 0236 repeat 0225 and 0223), its two multi-source decks,
@@ -307,7 +309,7 @@ def render_stable(deck: str, dialect: str, basis: str) -> str:
             f"{deck} [{dialect} {basis}] refused: the corpus holds served decks only"
         )
     if dialect == "nec4":
-        printout = _CLOCK.sub(rf"\1\2{CLOCK_MASK}", printout)
+        printout = mask_clocks(printout)
     return mask_version(printout, basis)
 
 

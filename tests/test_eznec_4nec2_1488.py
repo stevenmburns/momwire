@@ -24,6 +24,7 @@ import os
 from pathlib import Path
 
 import pytest
+from printout_clock import mask_clocks
 
 import momwire_eznec_client as eznec_client
 import momwire_serve_client as mech
@@ -583,13 +584,9 @@ def test_the_nec42_slot_reads_4nec2s_names_from_stdin(tmp_path, monkeypatch, cap
 
 
 def _unclocked(printout: str) -> str:
-    """The printout without this engine's two measured times."""
-    import re
-
-    printout = re.sub(r"FILL= *\d+\.\d+ SEC\.", "FILL= - SEC.", printout)
-    # FACTOR= is measured too since momwire#1896 (the LU apart from the fill)
-    printout = re.sub(r"FACTOR= *\d+\.\d+ SEC\.", "FACTOR= - SEC.", printout)
-    return re.sub(r"RUN TIME = *\d+\.\d+", "RUN TIME = -", printout)
+    """The printout without this engine's measured times (FILL=, FACTOR=
+    since momwire#1896, RUN TIME), masked by the shared helper."""
+    return mask_clocks(printout)
 
 
 def test_the_two_argument_form_writes_the_gmo_too(tmp_path):
