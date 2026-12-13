@@ -1429,14 +1429,25 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
             }
         }
         if (stop.load()) throw ni_core::Aborted();
+        // A distinct end's vectors go to the last end of the batch at its
+        // point by move, to any earlier one by copy: `uv` is not read after
+        // this, and a moved vector holds the same values. Serial, two
+        // basis-length vectors an end.
+        std::vector<size_t> last(uniq.size());
+        for (size_t e = g0; e < g1; e++) last[rep[e - g0]] = e;
         out.assign(g1 - g0, EndVec{});
         for (size_t e = g0; e < g1; e++) {
             EndVec &o = out[e - g0];
-            const EndVec &u = uv[rep[e - g0]];
+            EndVec &u = uv[rep[e - g0]];
             o.sign = ends[e].sign;
             o.fv = &ends[e].fv;
-            o.vV = u.vV;
-            o.vW = u.vW;
+            if (last[rep[e - g0]] == e) {
+                o.vV = std::move(u.vV);
+                o.vW = std::move(u.vW);
+            } else {
+                o.vV = u.vV;
+                o.vW = u.vW;
+            }
         }
         fn(static_cast<const std::vector<EndVec> &>(out));
     }
