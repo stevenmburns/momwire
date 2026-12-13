@@ -45,7 +45,7 @@ import numpy as np
 from .bspline import BSplineSolver, _SplineBasis, _EK_SAME_EDGE, _ek_slice
 from ._port_solution import PortSolution, port_impedances, refuse_undriven
 
-from . import _fill_report
+from . import _bspline_close_pairs, _fill_report
 from . import _ground_mirror, _ground_refl, _potential_ground, _schedule, _sommerfeld
 from ._bspline_kernels import (
     _LADDER_PHASE_LIMITED_BELOW,
@@ -1781,6 +1781,8 @@ class HMatrixSolver(BSplineSolver):
 
         _schedule.walk(part["far"], far_fill, checkpoint=self._checkpoint)
 
+        self._fold_close_pairs(near_blocks, ctx, k)
+
         if somm:
             # The smooth remainder as ONE extra global low-rank far block
             # (Z subtracts Q, so the factors carry the minus). Not in the
@@ -1793,6 +1795,62 @@ class HMatrixSolver(BSplineSolver):
         return HMatrix(
             n, near_blocks, far_blocks, precond_extra=precond_extra, cancel=self._cancel
         )
+
+    def _close_pair_triplets(self, ctx, k):
+        """(rows, cols, vals): every entry the dense fill's close-pair
+        correction adds at wavenumber `k` (momwire#2296: the direct pairs,
+        then the image pairs on a ground), or None when there are none."""
+        if not _bspline_close_pairs.ENABLED:
+            return None
+        geom, supp_seg, polys = ctx["geom"], ctx["supp_seg"], ctx["polys"]
+        sink = _bspline_close_pairs.TripletSink()
+        omega = float(k) * self.omega / float(self.k)
+        self._add_close_pair_correction(sink, geom, supp_seg, polys, k, omega=omega)
+        if self.ground_z is not None:
+            ground = _potential_ground.potential_ground_for(self, geom, k, omega)
+            self._add_close_pair_image_correction(
+                sink, geom, supp_seg, polys, k, ground=ground, omega=omega
+            )
+        if not sink:
+            return None
+        rows = np.concatenate([t[0] for t in sink]).astype(np.int64)
+        cols = np.concatenate([t[1] for t in sink]).astype(np.int64)
+        vals = np.concatenate([t[2] for t in sink])
+        return rows, cols, vals
+
+    def _fold_close_pairs(self, near_blocks, ctx, k):
+        """The dense fill's close-pair correction (momwire#2296: the direct
+        pairs, then the image pairs on a ground) folded into the operator:
+        each entry added to the near block that holds it, the rest (an entry
+        an admissible block holds) as one extra near block of its own. The
+        same triplets the dense route adds (`_add_close_pair_correction`,
+        `_add_close_pair_image_correction`), so the two operators agree."""
+        trip = self._close_pair_triplets(ctx, k)
+        if trip is None:
+            return
+        rows, cols, vals = trip
+        n = ctx["n_basis"]
+        left = np.ones(rows.size, dtype=bool)
+        r_loc = np.full(n, -1, dtype=np.int64)
+        c_loc = np.full(n, -1, dtype=np.int64)
+        for I, J, D in near_blocks:
+            r_loc[I] = np.arange(I.size)
+            c_loc[J] = np.arange(J.size)
+            ri, cj = r_loc[rows], c_loc[cols]
+            hit = left & (ri >= 0) & (cj >= 0)
+            if np.any(hit):
+                np.add.at(D, (ri[hit], cj[hit]), vals[hit])
+                left &= ~hit
+            r_loc[I] = -1
+            c_loc[J] = -1
+        if np.any(left):
+            # admissible-block entries: one extra dense block, which the
+            # preconditioner reads too (the near band's)
+            ur, ir = np.unique(rows[left], return_inverse=True)
+            uc, ic = np.unique(cols[left], return_inverse=True)
+            D = np.zeros((ur.size, uc.size), dtype=np.complex128)
+            np.add.at(D, (ir, ic), vals[left])
+            near_blocks.append((ur, uc, D))
 
     def _hm_ek_ladder(self, k, seg_l, seg_r, image):
         """The pair-order ladder an H-matrix fill runs: the deck's, under the
