@@ -1,0 +1,12 @@
+12 radials n_qp_pair=8 rule=off: 60.1169670157+15.3956559447j (5 s)
+12 radials n_qp_pair=8 rule=on: 60.1163644057+15.3938186428j (1 s)
+12 radials n_qp_pair=16 rule=off: 60.1548690556+15.4792360795j (1 s)
+12 radials n_qp_pair=16 rule=on: 60.1548797159+15.4792691199j (1 s)
+12 radials n_qp_pair=32 rule=off: 60.1652996345+15.4940707907j (1 s)
+12 radials n_qp_pair=32 rule=on: 60.1652996436+15.4940708095j (1 s)
+  (8, False): |dZ|/|Z| vs (32, off) 1.76e-03
+  (8, True): |dZ|/|Z| vs (32, off) 1.80e-03
+  (16, False): |dZ|/|Z| vs (32, off) 2.92e-04
+  (16, True): |dZ|/|Z| vs (32, off) 2.91e-04
+  (32, False): |dZ|/|Z| vs (32, off) 0.00e+00
+  (32, True): |dZ|/|Z| vs (32, off) 3.37e-10
