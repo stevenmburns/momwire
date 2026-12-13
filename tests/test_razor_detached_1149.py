@@ -285,8 +285,19 @@ def test_loading_is_the_full_geometry_stencil_applied_once():
 # ----------------------------------------------------------------------
 
 
+@pytest.fixture
+def bspline_field_form(monkeypatch):
+    """bspline's detached decks on the field form (the transmitted grid).
+    Since momwire#2354 bspline fills them with the crossing serve, which
+    shares `_crossing_fill` with razor; the gates below are worth something
+    only against the spelling that shares no cross-block code."""
+    monkeypatch.setattr(_below_interface, "DETACHED_CROSSING", False)
+
+
 @pytest.mark.slow
-def test_z_converges_onto_bsplines_transmitted_grid_route(record_property):
+def test_z_converges_onto_bsplines_transmitted_grid_route(
+    record_property, bspline_field_form
+):
     """Equal-mesh gap shrinking per doubling, not equality at one mesh
     (razor's first-order walk against a converging Galerkin answer). Measured
     ratios 0.53-0.61; x8/x1 0.16-0.18."""
@@ -315,7 +326,7 @@ def test_the_stand_off_ladder_decays(gap, dx):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("dx", [0.5, 0.0])
-def test_the_shallowest_stand_off_is_within_bsplines_reach(dx):
+def test_the_shallowest_stand_off_is_within_bsplines_reach(dx, bspline_field_form):
     """gap = 0.01 m at x4, against bspline's transmitted grid: measured
     |dZ12| 0.29 (dx 0.5) / 0.58 (dx 0) ohm and |dZ11| 7.4 on |Z11| ~ 965,
     against 0.16 / 8.3 at gap 0.3 — the gap moves with the geometry and
@@ -599,7 +610,7 @@ def test_the_collapse_discriminates_the_radius_rule(monkeypatch, name):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", list(MIXED_DECKS))
-def test_mixed_radii_converge_onto_bspline(name, record_property):
+def test_mixed_radii_converge_onto_bspline(name, record_property, bspline_field_form):
     """Equal-mesh gap to bspline's transmitted-grid route shrinking per
     doubling on Z11, Z22 and Z12. Measured ratios 0.45-0.60 (one rung of
     the four-radius deck's Z11 at 0.25)."""

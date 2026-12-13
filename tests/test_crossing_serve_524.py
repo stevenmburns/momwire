@@ -221,9 +221,14 @@ def test_g524_1_touching_end_without_a_junction_is_no_crossing():
     assert s._wire_media() == (_medium_spec.BELOW,)
 
 
-def test_g524_1_detached_buried_screen_is_untouched():
-    """The momwire#553 serve class must not route through the crossing
-    fill: a detached buried wire has no crossing junction."""
+def test_g524_1_detached_buried_screen_takes_the_crossing_serve(monkeypatch):
+    """A detached buried wire has no crossing junction, and since momwire#2354
+    its deck takes the crossing serve all the same, with no node: the cross
+    block is the split fill's, filled once, and the transmitted grid the
+    field form read is never asked for. #524 phase 2 scoped the serve to
+    junction decks and this test pinned that scope until then."""
+    from momwire import _crossing_fill, _sommerfeld_transmitted
+
     build = crossing_deck()
     build["wires"] = [
         np.array([(0.0, 0.0, -0.5), (5.0, 0.0, -0.5)]),
@@ -234,6 +239,22 @@ def test_g524_1_detached_buried_screen_is_untouched():
     s = BSplineSolver(**build)
     assert s._wire_media() == (_medium_spec.BELOW, _medium_spec.ABOVE)
     assert s._crossing_junctions() == ()
+
+    split = _crossing_fill.cross_complete_block_split
+    calls = []
+
+    def counted(*a, **k):
+        calls.append(1)
+        return split(*a, **k)
+
+    def no_grid(*a, **k):
+        raise AssertionError("a detached deck asked for the transmitted grid")
+
+    monkeypatch.setattr(_crossing_fill, "cross_complete_block_split", counted)
+    monkeypatch.setattr(_sommerfeld_transmitted, "get_grid_below_above", no_grid)
+    z, _ = s.compute_impedance()
+    assert np.isfinite(complex(np.asarray(z).ravel()[0]))
+    assert calls == [1]
 
 
 # ----------------------------------------------------------------------
