@@ -111,7 +111,13 @@ _CHILD = textwrap.dedent(
 
     z = {{}}
     if "served" in {decks!r}:
+        # bspline's field form, the transmitted grid's reader: since
+        # momwire#2354 this detached deck takes the crossing serve unless
+        # the test-only switch says otherwise, and this test is of the store
+        from momwire import _below_interface
+        _below_interface.DETACHED_CROSSING = False
         z["served"] = complex(served_deck().compute_impedance()[0])
+        _below_interface.DETACHED_CROSSING = True
     if "hub" in {decks!r}:
         z["hub"] = complex(
             BSplineSolver(**hub_deck(n_radials=4)).compute_impedance()[0]

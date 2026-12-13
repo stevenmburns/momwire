@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from momwire import _features, _somm_disk_cache
+from momwire import _below_interface, _features, _somm_disk_cache
 from momwire import _sommerfeld as som
 from momwire import _sommerfeld_transmitted as trans
 from momwire import _transmitted_anchors as anchors
@@ -271,7 +271,10 @@ def _served(transmitted_anchors, f_hz=F0):
 
 # Slow lane at the 0.88.0 pre-tag check: 11.6 s median on the Linux test job.
 @pytest.mark.slow
-def test_z_with_anchors_agrees_with_the_exact_grid():
+def test_z_with_anchors_agrees_with_the_exact_grid(monkeypatch):
+    # bspline's field form, the transmitted grid's reader on this detached
+    # deck since momwire#2354 (the shipped route is the crossing serve)
+    monkeypatch.setattr(_below_interface, "DETACHED_CROSSING", False)
     anchors.reset()
     som._GRID_CACHE.clear()
     z_off = 1.0 / complex(_served(False).compute_port_solution().y.ravel()[0])
@@ -311,7 +314,10 @@ EN
     ids=["m6_close", "dipole_over_buried"],
 )
 def test_the_declared_drift_holds_where_it_used_to_break(text, f_mhz, monkeypatch):
-    """momwire#2022: these moved Zin 2.2e-6 and 1.8e-6 on the metres lattice."""
+    """momwire#2022: these moved Zin 2.2e-6 and 1.8e-6 on the metres lattice.
+    On bspline's field form, the grid's reader on these detached decks since
+    momwire#2354 (the shipped route is the crossing serve)."""
+    monkeypatch.setattr(_below_interface, "DETACHED_CROSSING", False)
     model = parse_nec2(text)
 
     def zin(on):
