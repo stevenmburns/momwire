@@ -138,7 +138,6 @@ def _mesh(text: str):
     return deck, _serve.build_mesh(
         deck,
         _serve.structure_of(deck),
-        crossing=bool(_serve._crossing_nodes(deck)),
     )
 
 

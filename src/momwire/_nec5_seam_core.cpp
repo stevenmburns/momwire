@@ -1130,12 +1130,13 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
     // A phantom GW becomes NO piece (momwire#1139): its elements stay in
     // `element_of` against piece -1, and its addressed nodes are virtual. A
     // card crossing the plane is cut there (`_wire_runs`, momwire#1281).
-    // `cut = issubclass(solver_class, _CUT_SPELLING) and not crossing`: a
-    // basis whose series EMF is a node gap has its GW cut at every node a
-    // card addresses inside it (`bounds`), and a K = 2 junction's source is
-    // that node gap (`_site_for`'s `node_gaps=cut`).
+    // `cut = issubclass(solver_class, _CUT_SPELLING)`: a basis whose series
+    // EMF is a node gap has its GW cut at every node a card addresses inside
+    // it (`bounds`), and a K = 2 junction's source is that node gap
+    // (`_site_for`'s `node_gaps=cut`). A crossing deck cuts too (momwire#2225:
+    // bs2's knot gap on a buried wire is far from converged).
     const SeamBasis &basis = engine.basis();
-    const bool cut = basis.cut_spelling && crossing_nodes(d).empty();
+    const bool cut = basis.cut_spelling;
     p.phantom_tags = phantom_tags(d, p.wavelength);
     const auto is_phantom = [&](const Int &tag) {
         for (const Int &t : p.phantom_tags)

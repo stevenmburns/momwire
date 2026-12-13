@@ -114,5 +114,4 @@ def test_a_parked_wire_an_nt_connects_to_is_still_the_phantom_and_is_named():
         _serve.build_mesh(
             d,
             _serve.structure_of(d),
-            crossing=bool(_serve._crossing_nodes(d)),
         )

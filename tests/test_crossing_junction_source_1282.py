@@ -192,7 +192,6 @@ def _site(text: str, solver_class: type, tag: int = 1, node: int = 0):
         deck,
         _serve.structure_of(deck),
         solver_class=solver_class,
-        crossing=bool(_serve._crossing_nodes(deck)),
     )
     return mesh, next(s for s in mesh.sites if s.at.tag == tag and s.at.node == node)
 
