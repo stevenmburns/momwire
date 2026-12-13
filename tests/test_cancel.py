@@ -13,8 +13,6 @@ threads, so the tests are not timing-flaky. The Phase 2 tests neutralize the
 Python checkpoints entirely, so an abort can only come from the C++ kernels.
 """
 
-import time
-
 import numpy as np
 import pytest
 
@@ -98,32 +96,33 @@ def test_precancelled_array_solver_raises(cls):
         _dipole_array(cls, cancel=token).compute_impedance()
 
 
-def test_precancel_is_fast_relative_to_full_solve():
-    # The pre-cancelled solve raises at the first checkpoint (after geometry,
-    # before the fill), so it must be a small fraction of a full solve. Each
-    # side is the best of three: at 120 segments the C++ fill made a full solve
-    # ~20 ms on a macOS runner, where one sample of each flipped the ratio
-    # (15.0 vs 19.3 ms on main). 400 segments keeps the fill dominant.
-    def best(fn):
-        times = []
-        for _ in range(3):
-            t0 = time.perf_counter()
-            fn()
-            times.append(time.perf_counter() - t0)
-        return min(times)
+def test_precancel_raises_before_the_fill(monkeypatch):
+    """The pre-cancelled solve raises at the first checkpoint (after geometry,
+    before the fill), so it never pays for the fill.
 
-    full = best(lambda: _dipole(SinusoidalSolver, nsegs=400).compute_impedance())
+    This used to be a wall-clock ratio (the aborted solve under half a full
+    one, best of three), which flipped on a loaded runner: 15.0 vs 19.3 ms on
+    a macOS runner at 120 segments. The ratio was only ever a stand-in for the
+    fact asserted here, that the fill never starts. A spy on the fill counts
+    its calls; the uncancelled solve proves the spy sits on the route a solve
+    takes, so a fill moved off `_assemble_Z` cannot leave this passing on
+    nothing."""
+    calls = []
+    real = SinusoidalSolver._assemble_Z
 
-    def aborted_solve():
-        token = CancelToken()
-        token.cancel()
-        with pytest.raises(SolveAborted):
-            _dipole(SinusoidalSolver, cancel=token, nsegs=400).compute_impedance()
+    def counted(self, *args, **kwargs):
+        calls.append(self)
+        return real(self, *args, **kwargs)
 
-    aborted = best(aborted_solve)
-    assert aborted < 0.5 * full, (
-        f"abort {aborted * 1e3:.1f}ms vs full {full * 1e3:.1f}ms"
-    )
+    monkeypatch.setattr(SinusoidalSolver, "_assemble_Z", counted)
+    _dipole(SinusoidalSolver).compute_impedance()
+    assert len(calls) == 1, "the spy is not on the solve's fill route"
+
+    token = CancelToken()
+    token.cancel()
+    with pytest.raises(SolveAborted):
+        _dipole(SinusoidalSolver, cancel=token).compute_impedance()
+    assert len(calls) == 1, "the pre-cancelled solve entered the fill"
 
 
 # --------------------------------------------------------------------------

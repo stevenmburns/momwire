@@ -31,6 +31,7 @@ order, complex division is libgcc's rather than numpy's, and the Bessel pair
 is a different algorithm entirely.
 """
 
+import os
 import time
 
 import numpy as np
@@ -736,9 +737,17 @@ def test_g5686_the_engine_is_stateless_across_calls():
     assert first[1:] == second[1:]
 
 
+@pytest.mark.skipif(
+    not os.environ.get("MOMWIRE_SPEED_RATIOS"),
+    reason="wall-clock speed ratio: CI wall time never gates (a ratio of two "
+    "timings moves with the box's load), so it runs by hand "
+    "(MOMWIRE_SPEED_RATIOS=1) on a quiet machine, as the cancel-latency gates do",
+)
 def test_g5686_the_cpp_engine_beats_numpy(record_property):
     """Informational, but pinned loosely so a catastrophic regression (an
-    accidental O(n^2), a dropped fast path) cannot pass unnoticed.
+    accidental O(n^2), a dropped fast path) cannot pass unnoticed. By hand
+    only: two timings taken in one process under someone else's load are not
+    a measurement, and this one had nothing but timings to assert.
 
     MEASURED 17-20x single-threaded over the four PARITY_GEOMS on an i7-8550U
     (19.3x aggregate, 77.4 ms of numpy against 4.0 ms of C++). The bar here is
