@@ -254,7 +254,11 @@ def test_the_raised_order_is_what_buys_it(base, monkeypatch, record_property):
     measured floors pass whatever the code does as long as it does not get
     worse. Pinning the factor to 1 restores the pre-#1004 order exactly, so
     this is the fix's own before-number, re-measured on every run.
+
+    bspline on its field form, the raised order's reader: since momwire#2354
+    this detached deck takes the crossing serve, which has no such factor.
     """
+    monkeypatch.setattr(BI, "DETACHED_CROSSING", False)
     gap = 0.005
     fixed, _ = collapse(base, gap)
     monkeypatch.setattr(BI, "near_q_factor", lambda separation, seg_h: 1)
@@ -273,10 +277,14 @@ def test_the_raised_order_is_what_buys_it(base, monkeypatch, record_property):
 
 # Default-lane budget is 5 s; CI median 5.7 s Linux (momwire 0.85.0 release prep).
 @pytest.mark.slow
-def test_the_two_bases_agree_on_the_near_plane_deck(record_property):
+def test_the_two_bases_agree_on_the_near_plane_deck(record_property, monkeypatch):
     """The arbiter the suite uses to adjudicate this family, at the rung the
     fix is for. Before the fix the two disagreed by 6x (bspline 4.24 against
-    SG 0.719 on the same deck); they now agree to 2 %."""
+    SG 0.719 on the same deck); they now agree to 2 %. Both on the field
+    form, the family this adjudicates: since momwire#2354 bspline fills this
+    detached deck with the crossing serve unless the test-only switch says
+    otherwise."""
+    monkeypatch.setattr(BI, "DETACHED_CROSSING", False)
     gap = 0.005
     with warnings.catch_warnings():
         _quiet()
@@ -440,9 +448,14 @@ def test_a_crossing_deck_does_not_raise_the_order_on_either_trunk():
     assert seen and set(seen) == {1}, seen
 
 
-def test_a_near_plane_deck_does_raise_it_on_the_bspline_trunk():
+def test_a_near_plane_deck_does_raise_it_on_the_bspline_trunk(monkeypatch):
     """The positive half of the gate above: the same spy on the deck the fix
-    is for sees the raised factor, and sees it ONLY on the cross node sets."""
+    is for sees the raised factor, and sees it ONLY on the cross node sets.
+
+    On bspline's field form: since momwire#2354 this detached deck takes the
+    crossing serve, and the field form (the raised order's only reader on
+    this trunk) is reached through the test-only switch."""
+    monkeypatch.setattr(BI, "DETACHED_CROSSING", False)
     seen = []
     s = mk(BSplineSolver, 0.005)
     real = BSplineSolver._buried_nodes
@@ -482,8 +495,12 @@ def test_a_near_plane_deck_does_raise_it_on_the_bspline_trunk():
         pytest.param(0.002, 10, marks=pytest.mark.slow),
     ],
 )
-def test_the_cpp_and_numpy_assemblies_agree_at_the_raised_order(gap, factor):
-    """momwire#914's parity gate, at an order it has never seen.
+def test_the_cpp_and_numpy_assemblies_agree_at_the_raised_order(
+    gap, factor, monkeypatch
+):
+    """momwire#914's parity gate, at an order it has never seen. On bspline's
+    field form, which since momwire#2354 only the test-only switch reaches
+    on this detached deck.
 
     q enters `_field_galerkin_block` twice — the reshape AND the chunk width,
     `(1 << 19) // (n_src * q * q)` — so raising it by 10x narrows the chunk by
@@ -491,6 +508,7 @@ def test_the_cpp_and_numpy_assemblies_agree_at_the_raised_order(gap, factor):
     reaches on a deck this small. #914's own decks are all factor 1, so
     without this the raised order rides whichever route happens to be built.
     """
+    monkeypatch.setattr(BI, "DETACHED_CROSSING", False)
     seen = []
     real = BSplineSolver._field_galerkin_block
 
