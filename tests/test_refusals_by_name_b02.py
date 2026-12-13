@@ -49,7 +49,12 @@ def _python_line(deck: str, basis: str) -> str:
 @pytest.mark.parametrize("basis", sorted(SEAMS))
 @pytest.mark.parametrize("deck", sorted(DECKS))
 def test_python_refuses_by_name(deck, basis):
-    assert _python_line(deck, basis).startswith(DECKS[deck])
+    expected = DECKS[deck]
+    if deck == "ends_in_plane_no_junction.nec" and basis == "bs2":
+        # the sentence names the solver polyline, and bs2 cuts the fed GW 1
+        # at its addressed node (momwire#2225), so GW 2 is polyline 2 there
+        expected = expected.replace("wire 1 ", "wire 2 ", 1)
+    assert _python_line(deck, basis).startswith(expected)
 
 
 @pytest.mark.parametrize("basis", sorted(SEAMS))
