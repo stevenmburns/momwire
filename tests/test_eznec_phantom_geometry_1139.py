@@ -70,7 +70,6 @@ def built(deck):
         deck,
         structure,
         solver_class=solver_class,
-        crossing=bool(_serve._crossing_nodes(deck)),
     )
     wavelength = _serve.SPEED_OF_LIGHT_MHZ_M / deck.frequency_mhz
     with warnings.catch_warnings():

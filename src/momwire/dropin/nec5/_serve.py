@@ -2475,7 +2475,6 @@ def build_mesh(
     structure: Structure,
     *,
     solver_class: type = BSplineSolver,
-    crossing: bool = False,
 ) -> _Mesh:
     """The deck's wires as momwire polylines, with one port per address.
 
@@ -2540,14 +2539,16 @@ def build_mesh(
     :func:`_site_for` as deck ports reaching no momwire port at all.
     """
     mesh = _Mesh()
-    # momwire#667: a deck with a crossing junction takes the delta-gap
-    # spelling on every basis. The crossing serve (momwire#524 phase 2)
-    # completes the below axis only, and refuses a deck with any OTHER
-    # junction on the above side — which is exactly what cutting the above
-    # wire at its addressed node would manufacture. The two spellings are
-    # two discretisations of one source (see above), and the uncut one is
-    # the one this deck can be served with.
-    cut = issubclass(solver_class, _CUT_SPELLING) and not crossing
+    # A deck with a crossing junction cuts like any other (momwire#2225).
+    # momwire#667 gave it the delta-gap spelling on every basis because the
+    # crossing serve then refused any OTHER junction on the above side, which
+    # cutting an above wire at its addressed node manufactures; momwire#1133
+    # serves those joins. The switch was not free: under bs2 the knot gap on a
+    # BURIED wire is far from converged (deck A of #2225, 13 S/m-class soil at
+    # 7.1 MHz: 227.10 + j79.19 uncut against 218.20 + j43.62 cut at x1; x9
+    # uncut is still 220.17 + j48.30 while cut sits at 217.56 + j41.53), so a
+    # riser whose top rose a hair through the plane jumped 10-23 %.
+    cut = issubclass(solver_class, _CUT_SPELLING)
     # Asked of the DECK rather than taken as an argument: the wavelength the
     # thresholds are in is the deck's own `FR`, and a caller that had to pass
     # it is a caller that can forget to.  A deck with no `FR` has already been
@@ -5436,9 +5437,7 @@ def _prepare(
             )
 
     structure = structure_of(deck)
-    mesh = build_mesh(
-        deck, structure, solver_class=solver_class, crossing=bool(_crossing_nodes(deck))
-    )
+    mesh = build_mesh(deck, structure, solver_class=solver_class)
     # Read before the loads loop below (nec2's own `_lumped_loads` reads it
     # the same way): a load's `LoadSpec` is SYMBOLIC on the deck model — `LD`
     # may precede `FR` in card order — so it is stamped at the frequency
