@@ -44,8 +44,14 @@ DEPTH = 0.15
 # the gate allows rounding so it holds on every platform's BLAS.
 # SinusoidalSolver is not here: it read 32.75 - 342.05j on Skylake and
 # -158.42 ohm on some CI runners, so it refuses the spelling instead.
+#
+# momwire#2296 moved it 1.8e-9 relative: the radials leave the hub 45 degrees
+# apart, so their node-adjacent segments are close pairs the graded rule now
+# re-integrates. Before that fix the pin read 32.94864673320206 -
+# 337.2324201391893j, the pre-#1042 Z to the bit; this is the same fill with
+# the close pairs' quadrature error removed, measured on Haswell.
 PRE_1042 = {
-    BSplineSolver: 32.94864673320206 - 337.2324201391893j,
+    BSplineSolver: 32.948646755966706 - 337.2324195399761j,
 }
 
 
