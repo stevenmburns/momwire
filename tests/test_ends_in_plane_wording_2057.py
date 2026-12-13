@@ -33,7 +33,11 @@ EN
 
 
 def test_a_wire_ending_in_the_plane_is_not_said_to_cross_it():
-    """bs2 says it in Python, razor2p in C++: one sentence."""
+    """bs2 says it in Python, razor2p in C++: one sentence.
+
+    Each names the buried wire by its SOLVER polyline index (zero-based).
+    Since momwire#2225 bs2 cuts this deck's fed GW 1 at its addressed node,
+    as it cuts every deck, so GW 2 is bs2's polyline 2 and razor2p's 1."""
     said = {}
     for basis in ("bs2", "razor2p"):
         # a refusal by name since the second half of momwire#2057: the seam
@@ -41,8 +45,8 @@ def test_a_wire_ending_in_the_plane_is_not_said_to_cross_it():
         with pytest.raises(_serve.ServeRefusal) as exc:
             _serve.serve(parse_nec5(_ENDS), basis=basis)
         said[basis] = str(exc.value)
-    assert said["bs2"] == said["razor2p"]
-    out = " ".join(said["bs2"].split())
+    assert said["bs2"] == said["razor2p"].replace("wire 1 ", "wire 2 ", 1)
+    out = " ".join(said["razor2p"].split())
     assert out.startswith(
         "wire 1 ends in the ground plane with no crossing junction there "
         "(polyline z runs -0.3 to 0 to ground_z = 0): "
