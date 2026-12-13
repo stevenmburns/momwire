@@ -488,6 +488,11 @@ class ArrayBlock(_Cancelable):
             (g, g, shape_blocks[int(shape_of_elem[e])]) for e, g in enumerate(groups)
         ]
         self.precond_extra = []
+        # The close-pair correction (momwire#2296) as one sparse (n, n) term,
+        # set by `build_array_blocks`; None adds nothing. Not in `near`: the
+        # shared shape blocks stay the self-blocks, and the block-Jacobi
+        # preconditioner converges through it.
+        self.extra_sparse = None
 
     def matvec(self, x):
         self._checkpoint()  # one check per GMRES matvec (no-op without a token)
@@ -499,6 +504,8 @@ class ArrayBlock(_Cancelable):
             y[self.groups[a]] += U @ (V @ x[self.groups[b]])
         for I, J, U, V in self.extra_lowrank:
             y[I] += U @ (V @ x[J])
+        if self.extra_sparse is not None:
+            y += self.extra_sparse @ x
         return y
 
     def matmat(self, X):
@@ -517,6 +524,8 @@ class ArrayBlock(_Cancelable):
             Y[self.groups[a]] += U @ (V @ X[self.groups[b]])
         for I, J, U, V in self.extra_lowrank:
             Y[I] += U @ (V @ X[J])
+        if self.extra_sparse is not None:
+            Y += self.extra_sparse @ X
         return Y
 
     def storage(self):
@@ -549,6 +558,8 @@ class ArrayBlock(_Cancelable):
             Z[np.ix_(self.groups[a], self.groups[b])] = U @ V
         for I, J, U, V in self.extra_lowrank:
             Z[np.ix_(I, J)] += U @ V
+        if self.extra_sparse is not None:
+            Z += self.extra_sparse.toarray()
         return Z
 
 
@@ -671,6 +682,8 @@ class LatticeArrayBlock(ArrayBlock):
         Y[self.G] += Ygrid[self._site_idx]
         for I, J, U, V in self.extra_lowrank:
             Y[I] += U @ (V @ X[J])
+        if self.extra_sparse is not None:
+            Y += self.extra_sparse @ X
         return Y
 
     def matvec(self, x):
@@ -711,6 +724,8 @@ class LatticeArrayBlock(ArrayBlock):
                 Z[np.ix_(self.groups[a], self.groups[b])] = Kgrid[idx]
         for I, J, U, V in self.extra_lowrank:
             Z[np.ix_(I, J)] += U @ V
+        if self.extra_sparse is not None:
+            Z += self.extra_sparse.toarray()
         return Z
 
 
@@ -1597,6 +1612,7 @@ class ArrayBlockSolver(HMatrixSolver):
                     extra_lowrank,
                 )
                 op._fft_reason = None
+                op.extra_sparse = self._close_pair_sparse(ctx, k, n)
                 return op
             fft_reason = "element centroids don't fit a regular lattice"
             fft_hint = "Lay the elements out on a regular (possibly sparse) grid"
@@ -1655,7 +1671,19 @@ class ArrayBlockSolver(HMatrixSolver):
         )
         op._fft_reason = fft_reason
         op._fft_hint = fft_hint
+        op.extra_sparse = self._close_pair_sparse(ctx, k, n)
         return op
+
+    def _close_pair_sparse(self, ctx, k, n):
+        """The dense fill's close-pair correction (momwire#2296) as one
+        sparse (n, n) matrix, or None (`HMatrixSolver._close_pair_triplets`)."""
+        trip = self._close_pair_triplets(ctx, k)
+        if trip is None:
+            return None
+        import scipy.sparse as sp
+
+        rows, cols, vals = trip
+        return sp.coo_matrix((vals, (rows, cols)), shape=(n, n)).tocsr()
 
     def solver_diag(self):
         """Advisory diagnostics for which coupling path the last solve used
