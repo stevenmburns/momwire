@@ -77,12 +77,13 @@ inline bool coaxial(V3 li, V3 ri, V3 lj, V3 rj, double lmax, double amax) {
     return norm(w - dot(w, ti) * ti) <= COAXIAL_REL * lmax + COAXIAL_A * amax;
 }
 
-// `close_pair_census_numpy`: the close pairs (i, j), i < j, row-major.
+// `close_pair_census_numpy`: the close pairs (i, j), i < j, row-major;
+// `coaxial_too` keeps the near-coaxial ones (no exact kernel owns them).
 // Candidates by sweep and prune over each segment's box grown by
 // CLOSE_FACTOR times its own length (a close pair's two grown boxes always
 // meet), then the exact test.
 inline void census(const double *seg_l, const double *seg_r, const int64_t *edge_of, const double *a_row,
-                   int64_t n, std::vector<int64_t> &I, std::vector<int64_t> &J) {
+                   int64_t n, std::vector<int64_t> &I, std::vector<int64_t> &J, bool coaxial_too = false) {
     I.clear();
     J.clear();
     std::vector<double> lo(3 * n), hi(3 * n), L(n);
@@ -113,8 +114,8 @@ inline void census(const double *seg_l, const double *seg_r, const int64_t *edge
             const V3 lq = v3(seg_l + 3 * q), rq = v3(seg_r + 3 * q);
             const double lm = std::max(L[p], L[q]);
             const double dm = closest(lp, rp, lq, rq).dist;
-            if (!(dm > TOUCH_REL * lm && dm < CLOSE_FACTOR * lm)) continue;
-            if (coaxial(lp, rp, lq, rq, lm, std::max(a_row[p], a_row[q]))) continue;
+            if (!(dm < CLOSE_FACTOR * lm)) continue;
+            if (!coaxial_too && coaxial(lp, rp, lq, rq, lm, std::max(a_row[p], a_row[q]))) continue;
             out.emplace_back(p, q);
         }
     }
@@ -214,8 +215,19 @@ inline std::complex<double> kernel(double R, double a, double b, double k, bool 
     return g;
 }
 
-// `_graded_pair` minus `_product_pair`, (d+1)^2 row-major into `out`.
-inline void pair_delta(V3 li, V3 ri, V3 lj, V3 rj, double a, double b, double k, bool ek, int d,
+// `_kernel` at a complex k (a lossy lower medium): the reduced kernel only,
+// numpy's exp(-1j * k * R) / (4 pi R).
+inline std::complex<double> kernel(double R, double a, double b, std::complex<double> k, bool ek) {
+    (void)a;
+    (void)b;
+    (void)ek;
+    return std::exp(std::complex<double>(0.0, -1.0) * k * R) / (4.0 * 3.141592653589793 * R);
+}
+
+// `_graded_pair` minus `_product_pair`, (d+1)^2 row-major into `out`; K is
+// double (free space, above ground) or std::complex<double> (below).
+template <class K>
+inline void pair_delta(V3 li, V3 ri, V3 lj, V3 rj, double a, double b, K k, bool ek, int d,
                        const std::vector<double> &tg,
                        const std::vector<double> &wg, const std::vector<double> &tp, const std::vector<double> &wp,
                        std::complex<double> *out) {
@@ -374,6 +386,209 @@ inline void triplets(const double *seg_l, const double *seg_r, const double *tan
                 vals.push_back(cA * (td * sA) + (d >= 1 ? cP * sP : std::complex<double>(0.0)));
             }
         }
+    }
+}
+
+// `_seg_entries`: per segment, its live (basis, wing) entries in basis order
+inline void seg_entries(const int64_t *supp_seg, const double *polys, int64_t n_basis, int nd, int64_t n_segs,
+                        std::vector<int64_t> &starts, std::vector<int64_t> &entries) {
+    starts.assign(static_cast<size_t>(n_segs) + 1, 0);
+    entries.clear();
+    std::vector<std::vector<int64_t>> per(static_cast<size_t>(n_segs));
+    for (int64_t e = 0; e < n_basis * nd; e++) {
+        const int64_t s = supp_seg[e];
+        if (s < 0 || s >= n_segs) continue;
+        bool live = false;
+        for (int q = 0; q < nd; q++) live = live || polys[e * nd + q] != 0.0;
+        if (live) per[static_cast<size_t>(s)].push_back(e);
+    }
+    for (int64_t s = 0; s < n_segs; s++) {
+        starts[s + 1] = starts[s] + static_cast<int64_t>(per[s].size());
+        entries.insert(entries.end(), per[s].begin(), per[s].end());
+    }
+}
+
+// `close_pair_census_image_numpy`: the close IMAGE pairs (i, j), i <= j,
+// segment i against the mirror of segment j through z = gz, row-major.
+// Touching pairs (ground contact) are left out, near-coaxial ones unless
+// `coaxial_too`, and so are the pairs inside one `skip` id >= 0 (an edge
+// whose own image block the fill computes in closed form).
+inline void census_image(const double *seg_l, const double *seg_r, const double *a_row, int64_t n, double gz,
+                         const int64_t *skip, std::vector<int64_t> &I, std::vector<int64_t> &J,
+                         bool coaxial_too = false) {
+    I.clear();
+    J.clear();
+    std::vector<double> ml(3 * n), mr(3 * n), L(n), lo(3 * n), hi(3 * n), mlo(3 * n), mhi(3 * n);
+    for (int64_t i = 0; i < n; i++) {
+        for (int ax = 0; ax < 3; ax++) {
+            ml[3 * i + ax] = seg_l[3 * i + ax];
+            mr[3 * i + ax] = seg_r[3 * i + ax];
+        }
+        ml[3 * i + 2] = 2 * gz - seg_l[3 * i + 2];
+        mr[3 * i + 2] = 2 * gz - seg_r[3 * i + 2];
+        L[i] = norm(v3(seg_r + 3 * i) - v3(seg_l + 3 * i));
+        const double g = CLOSE_FACTOR * L[i];
+        for (int ax = 0; ax < 3; ax++) {
+            lo[3 * i + ax] = std::min(seg_l[3 * i + ax], seg_r[3 * i + ax]) - g;
+            hi[3 * i + ax] = std::max(seg_l[3 * i + ax], seg_r[3 * i + ax]) + g;
+            mlo[3 * i + ax] = std::min(ml[3 * i + ax], mr[3 * i + ax]) - g;
+            mhi[3 * i + ax] = std::max(ml[3 * i + ax], mr[3 * i + ax]) + g;
+        }
+    }
+    std::vector<int64_t> ord(n);
+    for (int64_t j = 0; j < n; j++) ord[j] = j;
+    std::stable_sort(ord.begin(), ord.end(), [&](int64_t a, int64_t b) { return mlo[3 * a] < mlo[3 * b]; });
+    std::vector<double> key(n);
+    for (int64_t b = 0; b < n; b++) key[b] = mlo[3 * ord[b]];
+    std::vector<std::pair<int64_t, int64_t>> out;
+    for (int64_t i = 0; i < n; i++) {
+        const int64_t end = std::upper_bound(key.begin(), key.end(), hi[3 * i]) - key.begin();
+        for (int64_t b = 0; b < end; b++) {
+            const int64_t j = ord[b];
+            if (j < i) continue;
+            if (mhi[3 * j] < lo[3 * i]) continue;
+            if (mlo[3 * j + 1] > hi[3 * i + 1] || lo[3 * i + 1] > mhi[3 * j + 1]) continue;
+            if (mlo[3 * j + 2] > hi[3 * i + 2] || lo[3 * i + 2] > mhi[3 * j + 2]) continue;
+            if (skip[i] >= 0 && skip[i] == skip[j]) continue;
+            const V3 li = v3(seg_l + 3 * i), ri = v3(seg_r + 3 * i);
+            const V3 lj = v3(ml.data() + 3 * j), rj = v3(mr.data() + 3 * j);
+            const double lm = std::max(L[i], L[j]);
+            const double dm = closest(li, ri, lj, rj).dist;
+            if (!(dm > TOUCH_REL * lm && dm < CLOSE_FACTOR * lm)) continue;
+            if (!coaxial_too && coaxial(li, ri, lj, rj, lm, std::max(a_row[i], a_row[j]))) continue;
+            out.emplace_back(i, j);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    for (const auto &pq : out) {
+        I.push_back(pq.first);
+        J.push_back(pq.second);
+    }
+}
+
+// `close_pair_terms_numpy`: the unweighted A and charge sums per triplet over
+// the census pairs (I <= J) in both orders, sources at src_l / src_r (the
+// mirrored endpoints for an image term), in its order.
+template <class K>
+inline void terms(const double *seg_l, const double *seg_r, const double *src_l, const double *src_r,
+                  const double *a_row, int64_t n_segs, const std::vector<int64_t> &I, const std::vector<int64_t> &J,
+                  const int64_t *supp_seg, const double *polys, int64_t n_basis, int d, K k, int64_t n_qp_pair,
+                  const std::vector<std::pair<double, int64_t>> &ladder, bool ek, std::vector<int64_t> &pi, std::vector<int64_t> &pj, std::vector<int64_t> &rows,
+                  std::vector<int64_t> &cols, std::vector<int64_t> &pidx, std::vector<std::complex<double>> &sA,
+                  std::vector<std::complex<double>> &sP) {
+    pi.clear();
+    pj.clear();
+    rows.clear();
+    cols.clear();
+    pidx.clear();
+    sA.clear();
+    sP.clear();
+    const int nd = d + 1;
+    const size_t nI = I.size();
+    std::vector<int64_t> oi(I), oj(J);
+    std::vector<char> tr(nI, 0);
+    for (size_t p = 0; p < nI; p++) {
+        if (I[p] == J[p]) continue;
+        if (a_row[I[p]] == a_row[J[p]]) {
+            tr[p] = 1;
+        } else {
+            oi.push_back(J[p]);
+            oj.push_back(I[p]);
+        }
+    }
+    std::vector<double> tg, wg;
+    gl01(N_QP, tg, wg);
+    // the fill's own order per pair: the ladder's tier by centre distance
+    // over the longer segment (`_pair_ratio`), else the base
+    std::vector<std::vector<double>> tps(ladder.size() + 1), wps(ladder.size() + 1);
+    gl01(n_qp_pair, tps[0], wps[0]);
+    for (size_t t = 0; t < ladder.size(); t++) gl01(ladder[t].second, tps[t + 1], wps[t + 1]);
+    const int64_t n_ord = static_cast<int64_t>(oi.size());
+    std::vector<std::complex<double>> dJ(static_cast<size_t>(n_ord) * nd * nd);
+#pragma omp parallel for schedule(dynamic, 1)
+    for (int64_t p = 0; p < n_ord; p++) {
+        const int64_t i = oi[p], j = oj[p];
+        const V3 li = v3(seg_l + 3 * i), ri = v3(seg_r + 3 * i), lj = v3(src_l + 3 * j), rj = v3(src_r + 3 * j);
+        const V3 gap = 0.5 * (li + ri) - 0.5 * (lj + rj);
+        const double ratio = norm(gap) / std::max(norm(ri - li), norm(rj - lj));
+        size_t tier = 0;
+        for (size_t t = 0; t < ladder.size(); t++)
+            if (ratio >= ladder[t].first) tier = t + 1;
+        pair_delta(li, ri, lj, rj, a_row[i], a_row[j], k, ek, d, tg, wg, tps[tier], wps[tier],
+                   dJ.data() + static_cast<size_t>(p) * nd * nd);
+    }
+    pi = oi;
+    pj = oj;
+    std::vector<int64_t> src(n_ord);
+    std::vector<char> flip(n_ord, 0);
+    for (int64_t p = 0; p < n_ord; p++) src[p] = p;
+    for (size_t p = 0; p < nI; p++)
+        if (tr[p]) {
+            pi.push_back(J[p]);
+            pj.push_back(I[p]);
+            src.push_back(static_cast<int64_t>(p));
+            flip.push_back(1);
+        }
+    std::vector<int64_t> starts, entries;
+    seg_entries(supp_seg, polys, n_basis, nd, n_segs, starts, entries);
+    std::vector<std::complex<double>> D(nd * nd);
+    for (size_t n = 0; n < pi.size(); n++) {
+        const int64_t i = pi[n], j = pj[n];
+        const std::complex<double> *S = dJ.data() + static_cast<size_t>(src[n]) * nd * nd;
+        for (int p = 0; p < nd; p++)
+            for (int q = 0; q < nd; q++) D[p * nd + q] = flip[n] ? S[q * nd + p] : S[p * nd + q];
+        for (int64_t ea = starts[i]; ea < starts[i + 1]; ea++) {
+            const int64_t e = entries[ea];
+            const double *pa = polys + e * nd;
+            for (int64_t fb = starts[j]; fb < starts[j + 1]; fb++) {
+                const int64_t f = entries[fb];
+                const double *pb = polys + f * nd;
+                std::complex<double> a_ = 0.0, p_ = 0.0;
+                for (int p = 0; p < nd; p++) {
+                    std::complex<double> row = 0.0;
+                    for (int q = 0; q < nd; q++) row += D[p * nd + q] * pb[q];
+                    a_ += pa[p] * row;
+                }
+                for (int p = 1; p < nd; p++) {
+                    std::complex<double> row = 0.0;
+                    for (int q = 1; q < nd; q++) row += D[(p - 1) * nd + (q - 1)] * (pb[q] * q);
+                    p_ += (pa[p] * p) * row;
+                }
+                rows.push_back(e / nd);
+                cols.push_back(f / nd);
+                pidx.push_back(static_cast<int64_t>(n));
+                sA.push_back(a_);
+                sP.push_back(p_);
+            }
+        }
+    }
+}
+
+// The weights of a term per ordered pair: w_A = coef (t_i . t_j), the
+// source tangent mirrored (z flipped) for an image; w_Phi = coef.
+inline void weights(const double *tangents, const std::vector<int64_t> &pi, const std::vector<int64_t> &pj,
+                    bool mirror, std::complex<double> coef, std::vector<std::complex<double>> &w_A,
+                    std::vector<std::complex<double>> &w_P) {
+    w_A.resize(pi.size());
+    w_P.assign(pi.size(), coef);
+    for (size_t n = 0; n < pi.size(); n++) {
+        V3 tj = v3(tangents + 3 * pj[n]);
+        if (mirror) tj.z = -tj.z;
+        w_A[n] = coef * dot(v3(tangents + 3 * pi[n]), tj);
+    }
+}
+
+// `combine`: scale (j w mu w_A sA + w_Phi sP / (j w eps)) per triplet.
+inline void combine(const std::vector<int64_t> &pidx, const std::vector<std::complex<double>> &sA,
+                    const std::vector<std::complex<double>> &sP, const std::vector<std::complex<double>> &w_A,
+                    const std::vector<std::complex<double>> &w_P, double omega, std::complex<double> eps, double mu,
+                    double scale, std::vector<std::complex<double>> &vals) {
+    const std::complex<double> cA(0.0, omega * mu);
+    const std::complex<double> cP = 1.0 / (std::complex<double>(0.0, omega) * eps);
+    vals.resize(pidx.size());
+    for (size_t t = 0; t < pidx.size(); t++) {
+        const int64_t n = pidx[t];
+        vals[t] = scale * (cA * (w_A[n] * sA[t]) + cP * (w_P[n] * sP[t]));
     }
 }
 

@@ -22,6 +22,7 @@
 #include "_fma_inline.h"
 #include "_libm_complex_inline.h"  // the in-medium reg kernel's libm  // the BLAS products of the remainder fold
 #include "_near_interface_eval.h"  // FeatureFill (momwire#1860)
+#include "_bspline_close_pairs_inline.h"  // momwire#2296
 #include "_razor_front_core.h"  // `leggauss`: `_quadrature.leggauss`'s frozen table
 
 #if defined(_MSC_VER)
@@ -5305,6 +5306,71 @@ static void plan_extents(const std::vector<double> &plan_b, const std::vector<do
         "recorded follow-up)");
 }
 
+namespace {
+// `BSplineSolver._add_close_pair_buried_correction` (momwire#2296): per
+// medium (below, then above), the close direct pairs then their images, at
+// the buried fill's order and ladder, the below ones at k_m in eps0 eps~
+// with A_m, the above ones at k_p with C2 (the extended kernel on those
+// only). After the whole fill, before the loading, as Python adds it.
+void add_close_pairs_buried(std::vector<cdouble> &Z, const Geometry &g, const Basis &b,
+                            const std::vector<double> &radius_per_wire, const FillParams &fp, double omega,
+                            double eps, double mu, double gz, const BuriedMedium &bm,
+                            const std::vector<uint8_t> &below) {
+    namespace cp = close_pairs;
+    const int64_t n = g.n_segs_total;
+    std::vector<int64_t> edge_of(static_cast<size_t>(n));
+    std::vector<double> a_row(static_cast<size_t>(n));
+    int64_t e = 0;
+    for (size_t w = 0; w < g.per_wire.size(); w++) {
+        const WireGeometry &pw = g.per_wire[w];
+        const int64_t base = g.seg_offsets[w];
+        for (size_t ie = 0; ie + 1 < pw.edge_offsets.size(); ie++, e++)
+            for (int64_t s = pw.edge_offsets[ie]; s < pw.edge_offsets[ie + 1]; s++)
+                edge_of[static_cast<size_t>(base + s)] = e;
+        for (int64_t s = 0; s < pw.n_total; s++) a_row[static_cast<size_t>(base + s)] = radius_per_wire[w];
+    }
+    std::vector<int64_t> I, J, Ii, Ji;
+    cp::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J, fp.close_pairs_coaxial);
+    const std::vector<int64_t> none(static_cast<size_t>(n), -1);
+    cp::census_image(g.seg_l.data(), g.seg_r.data(), a_row.data(), n, gz, none.data(), Ii, Ji, true);
+    std::vector<double> ml(g.seg_l), mr(g.seg_r);
+    for (int64_t s = 0; s < n; s++) {
+        ml[3 * static_cast<size_t>(s) + 2] = 2 * gz - g.seg_l[3 * static_cast<size_t>(s) + 2];
+        mr[3 * static_cast<size_t>(s) + 2] = 2 * gz - g.seg_r[3 * static_cast<size_t>(s) + 2];
+    }
+    const auto cls = [&](const std::vector<int64_t> &I0, const std::vector<int64_t> &J0, bool want_below, bool image,
+                         cdouble k, cdouble epsc, bool ek, cdouble coef, double scale) {
+        std::vector<int64_t> P, Q;
+        for (size_t p = 0; p < I0.size(); p++)
+            if ((below[static_cast<size_t>(I0[p])] != 0) == want_below &&
+                (below[static_cast<size_t>(J0[p])] != 0) == want_below) {
+                P.push_back(I0[p]);
+                Q.push_back(J0[p]);
+            }
+        if (P.empty()) return;
+        const double *sl = image ? ml.data() : g.seg_l.data();
+        const double *sr = image ? mr.data() : g.seg_r.data();
+        std::vector<int64_t> pi, pj, rows, cols, pidx;
+        std::vector<cdouble> sA, sP, w_A, w_P, vals;
+        if (k.imag() == 0.0)
+            cp::terms(g.seg_l.data(), g.seg_r.data(), sl, sr, a_row.data(), n, P, Q, b.supp_seg.data(),
+                      b.polys.data(), b.n_basis, b.degree, k.real(), fp.n_qp_pair, fp.ladder, ek, pi, pj, rows, cols,
+                      pidx, sA, sP);
+        else
+            cp::terms(g.seg_l.data(), g.seg_r.data(), sl, sr, a_row.data(), n, P, Q, b.supp_seg.data(),
+                      b.polys.data(), b.n_basis, b.degree, k, fp.n_qp_pair, fp.ladder, ek, pi, pj, rows, cols, pidx,
+                      sA, sP);
+        cp::weights(g.tangents.data(), pi, pj, image, coef, w_A, w_P);
+        cp::combine(pidx, sA, sP, w_A, w_P, omega, epsc, mu, scale, vals);
+        cp::scatter(Z.data(), b.n_basis, rows, cols, vals);
+    };
+    cls(I, J, true, false, bm.k_m, bm.eps_m, false, cdouble(1.0, 0.0), 1.0);
+    cls(Ii, Ji, true, true, bm.k_m, bm.eps_m, false, bm.a_m, -1.0);
+    cls(I, J, false, false, cdouble(bm.k_p, 0.0), cdouble(eps, 0.0), fp.extended_kernel, cdouble(1.0, 0.0), 1.0);
+    cls(Ii, Ji, false, true, cdouble(bm.k_p, 0.0), cdouble(eps, 0.0), fp.extended_kernel, bm.c2, -1.0);
+}
+}  // namespace
+
 std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::vector<double> &radius_per_wire,
                                  const FillParams &fp, double omega, double eps, double mu, double ground_z,
                                  double eps_r, double sigma, int64_t n_qp_sommerfeld, int64_t swept_mem_mb,
@@ -6019,6 +6085,7 @@ std::vector<cdouble> fill_buried(const Geometry &g, const Basis &b, const std::v
             crossing_serve(Z, g, b, radius_per_wire[0], bm, gz, omega, mu, eps, a_idx, b_idx, np, stages);
         }
     }
+    add_close_pairs_buried(Z, g, b, radius_per_wire, fp, omega, eps, mu, gz, bm, below);
     return Z;
 }
 }  // namespace bspline
