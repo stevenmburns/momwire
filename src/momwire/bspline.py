@@ -86,6 +86,7 @@ from ._quadrature import leggauss
 from . import _aca
 from . import _below_interface
 from . import _buried_quadrature
+from . import _bspline_close_pairs
 from . import _bspline_kernels
 from . import _crossing_fill
 from . import _exact_kernel
@@ -2481,6 +2482,8 @@ class BSplineSolver(
         # explicit value always wins and is never second-guessed.
         self._n_qp_pair_arg = None if n_qp_pair is None else int(n_qp_pair)
         self._n_qp_pair_resolved = None
+        # momwire#2296: (geometry key, close off-edge pairs)
+        self._close_pair_cache = None
         self.n_qp_pair_same_edge = int(n_qp_pair_same_edge)
         # Same contract as `n_qp_pair`: None defers to the deck, an explicit
         # ladder (including the empty one) always wins (momwire#906).
@@ -9962,6 +9965,9 @@ class BSplineSolver(
                 Z = self._assemble_Z(J, supp_seg, polys, geom)
                 del J
 
+        # momwire#2296: the close off-edge pairs the product rule misses
+        self._add_close_pair_correction(Z, geom, supp_seg, polys, self.k)
+
         if use_exact:
             self._checkpoint()
             self._add_exact_kernel_correction(Z, geom, supp_seg, polys, self.k)
@@ -10357,6 +10363,56 @@ class BSplineSolver(
                     )
                 del dJ
 
+    def _close_pair_census(self, geom):
+        """The close off-edge pairs of this geometry (momwire#2296), i < j:
+        `_bspline_close_pairs.close_pair_census`, cached with the geometry."""
+        key = self._geometry_cache_key()
+        hit = self._close_pair_cache
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        edge_of = np.empty(int(geom["n_segs_total"]), dtype=np.int64)
+        for e, sl in enumerate(self._same_edge_slices(geom)):
+            edge_of[sl] = e
+        pairs = _bspline_close_pairs.close_pair_census(
+            geom["seg_l"], geom["seg_r"], edge_of, self._seg_radius(geom)
+        )
+        self._close_pair_cache = (key, pairs)
+        return pairs
+
+    def _add_close_pair_correction(
+        self, Z, geom, supp_seg, polys, k, omega=None, row_of=None
+    ):
+        """Z += the graded-minus-product moments of every close off-edge pair,
+        assembled (momwire#2296, `_bspline_close_pairs`), after the direct
+        fill and before the image term, the exact kernel and the loading. A
+        deck with no close pair is left as it was, bit for bit.
+
+        `omega` is k's (the swept fill passes each frequency's); `row_of`
+        an observer restriction's row map (`_ObserverRows.loading_map`)."""
+        if not _bspline_close_pairs.ENABLED:
+            return
+        I, J = self._close_pair_census(geom)
+        if I.size == 0:
+            return
+        self._checkpoint()
+        rows, cols, vals = _bspline_close_pairs.close_pair_triplets(
+            geom["seg_l"],
+            geom["seg_r"],
+            geom["tangents"],
+            self._seg_radius(geom),
+            I,
+            J,
+            supp_seg,
+            polys,
+            k,
+            self.n_qp_pair,
+            bool(self.extended_kernel),
+            self.omega if omega is None else omega,
+            self.eps,
+            self.mu,
+        )
+        _bspline_close_pairs.scatter(Z, rows, cols, vals, row_of=row_of)
+
     def _assemble_Z_window_numpy(self, Z, J, supp, polys, tan, M, N, r0, r1, n):
         """Z[M, N] += the assembly of one observer-row window J (d+1, d+1,
         r1 - r0, n) whose source window is [0, n): the numpy twin of
@@ -10498,6 +10554,10 @@ class BSplineSolver(
             polys,
             same_edge_prep=same_edge_prep,
             restrict=restrict,
+        )
+        # momwire#2296, on the requested rows
+        self._add_close_pair_correction(
+            Z, geom, supp_seg, polys, self.k, row_of=restrict.loading_map
         )
         if ground is not None:
             self._checkpoint()  # between fills: before the image J-block fill
@@ -11580,6 +11640,11 @@ class BSplineSolver(
                     None
                 ] + _seg_seg_reg_moments_from_geometry_swept(reg_geo, ks)
             Z = _assemble_swept(J, tangents, tangents, omega_chunk)
+            # momwire#2296: per frequency, as the per-k fill adds it
+            for i_k in range(ks.shape[0]):
+                self._add_close_pair_correction(
+                    Z[i_k], geom, supp_seg, polys, ks[i_k], omega=omega_chunk[i_k]
+                )
             if self.ground_z is not None:
                 del J  # let the image tensor reuse J's footprint
                 J_img = _seg_seg_full_moments_offedge_swept(

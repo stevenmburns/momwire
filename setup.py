@@ -508,6 +508,9 @@ _ACCEL_HEADERS = [
     "src/momwire/_nec5_bspline_seam_core.h",
     "src/momwire/_bspline_front_core.h",
     "src/momwire/_bspline_fill_core.h",
+    # bs2's close off-edge pairs (momwire#2296), included by
+    # `_accel_bspline.cpp` and `_nec5_bspline_printout_core.cpp`.
+    "src/momwire/_bspline_close_pairs_inline.h",
     "src/momwire/_bspline_transmitted_core.h",
     "src/momwire/_bspline_crossing_core.h",
     "src/momwire/_nec5_bspline_printout_core.h",

@@ -12,6 +12,7 @@
 #include "_near_interface_eval.h"  // the requested fill-reuse features
 #include "_served_note.h"
 #include "_bspline_crossing_core.h"  // the keyed cross family's counters (momwire#2237)
+#include "_bspline_close_pairs_inline.h"  // the close off-edge pairs (momwire#2296)
 
 #include <algorithm>
 #include <cstdint>
@@ -44,6 +45,36 @@ class SplineSampler final : public CurrentSampler {
     const BSplineFront &fr_;
     const std::vector<cd> coeffs_;
 };
+
+// `BSplineSolver._add_close_pair_correction` (momwire#2296): the close
+// off-edge pairs' graded-minus-product moments, assembled into Z after the
+// direct fill (`_close_pair_census` labels each segment with its edge, as
+// `_same_edge_slices` orders them, and reads `_seg_radius`).
+void add_close_pairs(std::vector<cd> &Z, const BSplineFront &fr, const bspline::FillParams &fp) {
+    const bspline::Geometry &g = fr.geom;
+    const int64_t n = g.n_segs_total;
+    std::vector<int64_t> edge_of(static_cast<size_t>(n));
+    std::vector<double> a_row(static_cast<size_t>(n));
+    int64_t e = 0;
+    for (size_t w = 0; w < g.per_wire.size(); w++) {
+        const bspline::WireGeometry &pw = g.per_wire[w];
+        const int64_t base = g.seg_offsets[w];
+        for (size_t ie = 0; ie + 1 < pw.edge_offsets.size(); ie++, e++)
+            for (int64_t s = pw.edge_offsets[ie]; s < pw.edge_offsets[ie + 1]; s++)
+                edge_of[static_cast<size_t>(base + s)] = e;
+        for (int64_t s = 0; s < pw.n_total; s++) a_row[static_cast<size_t>(base + s)] = fr.radii[w];
+    }
+    std::vector<int64_t> I, J;
+    bspline::close_pairs::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J);
+    if (I.empty()) return;
+    std::vector<int64_t> rows, cols;
+    std::vector<cd> vals;
+    bspline::close_pairs::triplets(g.seg_l.data(), g.seg_r.data(), g.tangents.data(), a_row.data(), n, I, J,
+                                   fr.basis.supp_seg.data(), fr.basis.polys.data(), fr.basis.n_basis,
+                                   fr.basis.degree, fp.k, fp.n_qp_pair, fp.extended_kernel, fr.omega, BSPLINE_EPS,
+                                   BSPLINE_MU, rows, cols, vals);
+    bspline::close_pairs::scatter(Z.data(), fr.basis.n_basis, rows, cols, vals);
+}
 
 }  // namespace
 
@@ -131,6 +162,8 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
     } else {
         Z = bspline::compute_Z_chunked(fr.geom, fr.basis, fr.radii, fp, fr.omega, BSPLINE_EPS, BSPLINE_MU, 256.0);
     }
+    // `_add_close_pair_correction` (momwire#2296), after the direct fill
+    if (!fr.buried) add_close_pairs(Z, fr, fp);
     // `_add_exact_kernel_correction` (after the fill, before the loading)
     if (fr.exact_kernel && !fr.buried)
         bspline::add_exact_correction(Z, fr.geom, fr.basis, fr.radii, fp, fr.omega, BSPLINE_EPS, BSPLINE_MU, 256.0);

@@ -10,6 +10,7 @@
 #include "_accel_common.h"
 #include "_mw_nd_binding.h"
 #include "_bspline_core.h"
+#include "_bspline_close_pairs_inline.h"
 
 #include <complex>
 #include <tuple>
@@ -984,6 +985,72 @@ assemble_Z_enrich(
             ndb::in(proj_coeffs)));
 }
 
+// momwire#2296: `_bspline_close_pairs.close_pair_census` / `close_pair_triplets`
+static py::tuple
+bspline_close_pair_census(
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_l,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_r,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> edge_of,
+    py::array_t<double, py::array::c_style | py::array::forcecast> a_row) {
+    const int64_t n = static_cast<int64_t>(edge_of.shape(0));
+    if (seg_l.ndim() != 2 || seg_l.shape(0) != n || seg_l.shape(1) != 3 || seg_r.ndim() != 2 ||
+        seg_r.shape(0) != n || seg_r.shape(1) != 3 || a_row.ndim() != 1 || a_row.shape(0) != n)
+        throw std::invalid_argument(
+            "bspline_close_pair_census: seg_l / seg_r must be (n, 3), edge_of and a_row (n,)");
+    std::vector<int64_t> I, J;
+    {
+        py::gil_scoped_release release;
+        mw::bspline::close_pairs::census(seg_l.data(), seg_r.data(), edge_of.data(), a_row.data(), n, I, J);
+    }
+    py::array_t<int64_t> Ia(static_cast<py::ssize_t>(I.size())), Ja(static_cast<py::ssize_t>(J.size()));
+    std::copy(I.begin(), I.end(), Ia.mutable_data());
+    std::copy(J.begin(), J.end(), Ja.mutable_data());
+    return py::make_tuple(Ia, Ja);
+}
+
+static py::tuple
+bspline_close_pair_triplets(
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_l,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_r,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tangents,
+    py::array_t<double, py::array::c_style | py::array::forcecast> a_row,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> I,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> J,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> supp_seg,
+    py::array_t<double, py::array::c_style | py::array::forcecast> polys,
+    double k, int64_t n_qp_pair, bool ek, double omega, double eps, double mu) {
+    const int64_t n_segs = static_cast<int64_t>(a_row.shape(0));
+    if (seg_l.ndim() != 2 || seg_l.shape(0) != n_segs || seg_l.shape(1) != 3 || seg_r.ndim() != 2 ||
+        seg_r.shape(0) != n_segs || seg_r.shape(1) != 3 || tangents.ndim() != 2 ||
+        tangents.shape(0) != n_segs || tangents.shape(1) != 3)
+        throw std::invalid_argument("bspline_close_pair_triplets: segments and tangents must be (n_segs, 3)");
+    if (supp_seg.ndim() != 2 || polys.ndim() != 3 || polys.shape(0) != supp_seg.shape(0) ||
+        polys.shape(1) != supp_seg.shape(1) || polys.shape(2) != supp_seg.shape(1) || supp_seg.shape(1) < 1)
+        throw std::invalid_argument("bspline_close_pair_triplets: supp_seg (n_basis, d+1), polys (n_basis, d+1, d+1)");
+    if (I.shape(0) != J.shape(0)) throw std::invalid_argument("bspline_close_pair_triplets: I and J differ in length");
+    const int64_t n_basis = static_cast<int64_t>(supp_seg.shape(0));
+    const int d = static_cast<int>(supp_seg.shape(1)) - 1;
+    std::vector<int64_t> Iv(I.data(), I.data() + I.shape(0)), Jv(J.data(), J.data() + J.shape(0));
+    for (size_t p = 0; p < Iv.size(); p++)
+        if (Iv[p] < 0 || Iv[p] >= n_segs || Jv[p] < 0 || Jv[p] >= n_segs)
+            throw std::invalid_argument("bspline_close_pair_triplets: a pair names no segment");
+    std::vector<int64_t> rows, cols;
+    std::vector<std::complex<double>> vals;
+    {
+        py::gil_scoped_release release;
+        mw::bspline::close_pairs::triplets(seg_l.data(), seg_r.data(), tangents.data(), a_row.data(), n_segs, Iv,
+                                           Jv, supp_seg.data(), polys.data(), n_basis, d, k, n_qp_pair, ek, omega,
+                                           eps, mu, rows, cols, vals);
+    }
+    const auto n = static_cast<py::ssize_t>(rows.size());
+    py::array_t<int64_t> ra(n), ca(n);
+    py::array_t<std::complex<double>> va(n);
+    std::copy(rows.begin(), rows.end(), ra.mutable_data());
+    std::copy(cols.begin(), cols.end(), ca.mutable_data());
+    std::copy(vals.begin(), vals.end(), va.mutable_data());
+    return py::make_tuple(ra, ca, va);
+}
+
 void register_bspline(py::module_ &m) {
 
     // Read by momwire._accel so the Python routing guard cannot drift from the
@@ -1579,5 +1646,20 @@ void register_bspline(py::module_ &m) {
           py::arg("omega"), py::arg("eps"), py::arg("mu"),
           py::arg("gl_t01"), py::arg("gl_w01"),
           py::arg("proj_coeffs"));
+    m.def("bspline_close_pair_census", &bspline_close_pair_census,
+          "bs2's close off-edge pairs (momwire#2296): (I, J), i < j, "
+          "row-major -- `_bspline_close_pairs.close_pair_census_numpy`'s "
+          "pairs.",
+          py::arg("seg_l"), py::arg("seg_r"), py::arg("edge_of"),
+          py::arg("a_row"));
+    m.def("bspline_close_pair_triplets", &bspline_close_pair_triplets,
+          "The Z addends (rows, cols, vals) of the graded-minus-product "
+          "moments over the close pairs in both orders (momwire#2296) -- "
+          "`_bspline_close_pairs.close_pair_triplets_numpy`'s triplets, in "
+          "its order. Real k and eps.",
+          py::arg("seg_l"), py::arg("seg_r"), py::arg("tangents"),
+          py::arg("a_row"), py::arg("I"), py::arg("J"),
+          py::arg("supp_seg"), py::arg("polys"), py::arg("k"),
+          py::arg("n_qp_pair"), py::arg("ek"), py::arg("omega"),
+          py::arg("eps"), py::arg("mu"));
 }
-
