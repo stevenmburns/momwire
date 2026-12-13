@@ -69,7 +69,12 @@ PINNED = {
     # 1.9232 -> 1.9215 and 2.2078 -> 2.2061 ohm). Before: 71.1222331958 +
     # 1.1974414978j / 71.7035730045 + 2.1820406785j (bspline) and
     # 71.0004567564 + 0.9485060802j / 71.6033974267 + 1.6890268420j (d1).
-    "bs2": (71.1209327873 + 1.1959561344j, 71.7022582105 + 2.1805195725j),
+    # momwire#2225: a crossing deck cuts at its addressed node on bs2, so the
+    # moved placement (fed one segment up, a node inside wire 1) takes bs2's
+    # node-gap spelling instead of the knot gap. Only that bs2 entry moves,
+    # 0.23 ohm, toward NEC-5 (2.2061 -> 1.9838 ohm). Before:
+    # 71.7022582105 + 2.1805195725j. Measured on Rocketlake.
+    "bs2": (71.1209327873 + 1.1959561344j, 71.7169012288 + 1.9538783414j),
     "bs1": (70.9991655466 + 0.9470253701j, 71.6020801445 + 1.6875193744j),
     # momwire#1354: the mixed-potential fill. The direct fill read
     # 71.2220705882 + 1.2490278872j / 71.7861410477 + 2.2249137096j; the new
@@ -173,7 +178,7 @@ def test_the_junction_source_against_nec5_and_against_the_moved_source(
 
     # The junction source sits no farther from NEC-5 than this basis's own
     # already-served placement one segment up: the offset is the basis's,
-    # not the port's (razor 0.455 vs 0.460 ohm, bspline 1.93 vs 2.21).
+    # not the port's (razor 0.455 vs 0.460 ohm, bspline 1.92 vs 1.98).
     assert abs(z_end1 - n5_end1) <= abs(z_moved - n5_moved)
 
     # And moving the source moves Z the way it moves NEC-5's.
