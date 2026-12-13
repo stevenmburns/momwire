@@ -82,6 +82,7 @@ import numpy as np
 import pytest
 
 from momwire import _accel
+from momwire import _features as F
 from momwire import _sommerfeld as som
 from momwire import _sommerfeld_transmitted as trans
 from momwire import _transmitted_anchors as anchors
@@ -604,14 +605,16 @@ FEATURE = ["transmitted_anchors"]  # requested per call: `ni_eval::FeatureReques
 @pytest.mark.parametrize(
     "deck", ["m2_dipole_over_buried.nec", "m3_two_radii.nec"], ids=lambda s: s[:2]
 )
-def test_the_bs2_buried_fill_reads_no_anchors(fresh, deck):
+def test_the_bs2_buried_fill_reads_no_anchors(fresh, deck, monkeypatch):
     """Since momwire#2354 bs2's detached decks take the crossing serve, so
     bs2 reads the transmitted grid nowhere and the feature is inert on it:
     `bspline_buried_stages` (the executables' `fill_buried`) with the feature
     requested blends nothing and writes the bits it writes without it, and
-    both are `BSplineSolver(transmitted_anchors=True)`'s buried operator.
-    The sinusoidal fills above still read the anchored grid. Until #2354
-    this test held the anchored C++ fill to Python's (blends == 1)."""
+    both are BSplineSolver's buried operator with the feature's variable
+    set. The registry no longer names bs2 for it, and the constructor no
+    longer takes the keyword. The sinusoidal fills above still read the
+    anchored grid. Until #2354 this test held the anchored C++ fill to
+    Python's (blends == 1)."""
     if not hasattr(acc, "bspline_buried_stages"):
         pytest.skip("needs the extension's buried stages hook")
     sys.path.insert(0, str(ROOT / "tests"))
@@ -632,8 +635,11 @@ def test_the_bs2_buried_fill_reads_no_anchors(fresh, deck):
     assert st["blends"] == 0 and st["anchor_fills"] == 0, st
     off = acc.bspline_buried_stages(raw, blas, True)[0]
 
-    kw = dict(entry["kwargs"], transmitted_anchors=True)
-    s = BSplineSolver(**kw)
+    assert not F.honours("transmitted_anchors", "bspline")
+    with pytest.raises(TypeError):
+        BSplineSolver(**dict(entry["kwargs"], transmitted_anchors=True))
+    monkeypatch.setenv("MOMWIRE_X_TRANSMITTED_ANCHORS", "1")
+    s = BSplineSolver(**entry["kwargs"])
     s._apply_loading = lambda Z, **_k: Z
     g = s._build_geometry()
     supp, polys, *_ = s._build_basis_polynomials(g)
