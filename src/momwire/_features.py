@@ -550,8 +550,8 @@ FEATURES: dict[str, Feature] = {
         #
         # bs2 is no longer named (momwire#2354): its detached decks take the
         # crossing serve, which reads no transmitted grid, so the feature had
-        # nothing left to act on there. BSplineSolver still takes the
-        # keyword, bound off (`bind`'s "not honoured").
+        # nothing left to act on there, and BSplineSolver no longer takes
+        # the keyword.
         Feature(
             name="transmitted_anchors",
             reach=1,
