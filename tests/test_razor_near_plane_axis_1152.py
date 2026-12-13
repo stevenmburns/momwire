@@ -93,13 +93,19 @@ def _blocks(gap):
 
 @pytest.fixture
 def ungraded(monkeypatch):
-    """The pre-#1152 axis: the flag forced off, everything else untouched."""
+    """The pre-#1152 axis: the flag forced off, and the near-plane raise
+    (momwire#2354 follow-up) with it, everything else untouched. The raise
+    alone also rescues this deck (the reversed block at 7.6e-12, measured
+    2026-12-13): the mast's first segment, ungraded, is nearer the rise than
+    its own length. Where both apply the grading wins, so the raise is inert
+    on the shipped axis here."""
 
     def off(*a, **kw):
         kw["grade_near_plane"] = False
         return ORIG(*a, **kw)
 
     monkeypatch.setattr(_crossing_fill, "axis_data", off)
+    monkeypatch.setattr(RazorSolver, "_near_plane_factor", lambda self, geom: None)
 
 
 @pytest.mark.parametrize("gap", [0.01, 0.05])

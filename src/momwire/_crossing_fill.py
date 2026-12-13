@@ -364,6 +364,12 @@ class CrossingContext(NamedTuple):
     # (`above_line_groups`). At a node every above row takes `a_above` (the
     # node member's, momwire#1140) whatever `wire_radius` says, so False there.
     detached: bool = False
+    # momwire#2354 follow-up: a per-segment factor on the Gauss order of the
+    # plain-Gauss segments of every axis this context builds
+    # (`near_plane_factor`), int64 over the deck's segments, 1 meaning the
+    # axis's own order. None -- every deck with a crossing node, and every
+    # caller but bs2 and razor2p -- is the shipped axes.
+    near_factor: object = None
 
 
 # WHAT IS GATED, and why it is not the node-adjacent segment.
@@ -683,6 +689,53 @@ _FAR_GROWTH = 4.0
 _NEAR_Q = 4
 _NEAR_GROWTH = 4.0
 _NEAR_GX, _NEAR_GW = leggauss(4)
+
+
+def near_plane_factor(seg_l, seg_r, h, below, ground_z):
+    """Per-segment factors on the crossing axes' plain Gauss order for a
+    deck with NO crossing node (momwire#2354 follow-up), or None when every
+    segment keeps its axis's own order.
+
+    The field form's rule (`_below_interface.near_q_factor`, momwire#1004),
+    read per segment rather than once per deck: a segment whose centre lies
+    nearer than its own length to the closest segment centre across the
+    interface takes ``near_q_factor(d, h)`` times its axis's order (bs2's 4,
+    razor2p's 12). The cross blocks integrate the whole transmitted field,
+    near zone and all, and a fixed order under-resolves a pair whose
+    integrand varies on the scale of their separation. On two parallel 0.6 m
+    wires 2 mm either side of the plane on 40 mm segments
+    (test_near_plane_collapse_1004), bs2's eps~ = 1 cross quadrant against
+    the converged free-space fill went 1.0e-1 -> 3.7e-9 with it, razor2p's
+    Z collapse 3.8e-3 -> 1.5e-10. A segment touching the plane keeps its
+    graded panels (1 here), and a segment a length or more from the other
+    medium keeps its order, so every deck whose media stay a segment apart
+    is the shipped fill bit for bit.
+    """
+    from ._below_interface import near_q_factor
+
+    below = np.asarray(below, dtype=bool)
+    if below.all() or not below.any():
+        return None
+    sl = np.asarray(seg_l, dtype=float)
+    sr = np.asarray(seg_r, dtype=float)
+    hh = np.asarray(h, dtype=float)
+    c = 0.5 * (sl + sr)
+    out = np.ones(len(hh), dtype=np.int64)
+    idx_a, idx_b = np.flatnonzero(~below), np.flatnonzero(below)
+    for mine, other in ((idx_a, idx_b), (idx_b, idx_a)):
+        co = c[other]
+        for g in mine:
+            if (
+                abs(sl[g, 2] - ground_z) < _PLANE_TOL
+                or abs(sr[g, 2] - ground_z) < _PLANE_TOL
+            ):
+                continue  # graded toward the plane already
+            dv = co - c[g]
+            d = float(np.sqrt((dv * dv).sum(axis=1)).min())
+            out[g] = near_q_factor(d, float(hh[g]))
+    return out if bool((out > 1).any()) else None
+
+
 # ACA only where sampling undercuts the full coarse product: rank-r
 # sampling costs ~(rows+cols)·(m+n) designed points across the four
 # kernels (measured ranks 6-8), so a block must have m·n well past
@@ -865,6 +918,7 @@ def axis_data(
 
     n_basis = basis.n_basis
 
+    near_factor = getattr(ctx, "near_factor", None)
     nodes_l, t_l, w_l, u_l, segpos = [], [], [], [], []
     for i_g, g in enumerate(seg_idx):
         if not i_g & 255:
@@ -882,6 +936,12 @@ def axis_data(
             u, w = _graded_u(
                 h, "lo" if d_lo <= d_hi else "hi", max(d, a_wire), growth, gx, gw
             )
+        elif near_factor is not None and near_factor[g] > 1:
+            # momwire#2354 follow-up: a plain segment near the other medium
+            # takes the field form's raised order (`near_plane_factor`)
+            xr, wr = leggauss(q * int(near_factor[g]))
+            u = h * (0.5 * (xr + 1.0))
+            w = 0.5 * h * wr
         else:
             u = h * tq
             w = 0.5 * h * wg

@@ -29,6 +29,16 @@ reverting the rule fails these gates rather than squeaking past them, and
 `test_the_raised_order_is_what_buys_it` pins that directly by pinning the
 factor back to 1 in-process.
 
+SINCE momwire#2354: bspline's detached decks take the crossing serve, whose
+cross blocks raise their own Gauss order by the same rule, per segment
+(`_crossing_fill.near_plane_factor`). The bspline rungs now read the crossing
+serve (measured 2026-12-13): 1.6e-10, 8.4e-9, 2.4e-5, 6.5e-5 and 1.0e-2. The
+last is the REFERENCE's error, not the mixed fill's: bs2's free-space fill at
+its default quadrature is itself 1.0e-2 off at 2 mm, and against the
+converged one (n_qp_pair = 64) the crossing serve reads 3.7e-9 there (the
+field form 1.9e-2). The bars stand; `test_detached_crossing_2354` holds the
+crossing serve to the converged reference.
+
 ONE SIGN, BOTH BASES
 -------------------
 Both bases' assembled cross quadrants collapse onto the free-space one with a

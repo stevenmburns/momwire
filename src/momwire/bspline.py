@@ -3488,6 +3488,9 @@ class BSplineSolver(
                 if z_rows is None
                 else np.ascontiguousarray(z_rows, dtype=np.int64),
                 detached=bool(ctx.detached),
+                near_factor=None
+                if ctx.near_factor is None
+                else np.ascontiguousarray(ctx.near_factor, dtype=np.int64),
             )
             if not why:
                 tri2 = _acc.bspline_cross_triple_routes()
@@ -3558,6 +3561,21 @@ class BSplineSolver(
             # off, the exact-triple memo, bit for bit.
             cross_keyed=self._reuse_on,
             detached=detached,
+            near_factor=self._near_plane_factor(geom),
+        )
+
+    def _near_plane_factor(self, geom):
+        """`_crossing_fill.near_plane_factor` on a deck with both media and
+        no crossing node (momwire#2354 follow-up); None on every other deck,
+        so a crossing deck's serve is the shipped one bit for bit."""
+        if self.ground_z is None or self._crossing_junctions():
+            return None
+        return _crossing_fill.near_plane_factor(
+            geom["seg_l"],
+            geom["seg_r"],
+            geom["h_per_seg"],
+            self._below_segments(geom),
+            float(self.ground_z),
         )
 
     def _grounded_junctions(self):

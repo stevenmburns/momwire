@@ -30,6 +30,9 @@ struct Geometry {
     std::vector<int64_t> seg_offsets;  // n_wires + 1
     int64_t n_segs_total = 0;
     std::vector<double> h_per_seg, tangents, seg_l, seg_r;  // global, concatenated
+    // The crossing axes' per-segment factor on their plain Gauss order
+    // (`CrossingContext.near_factor`, momwire#2354 follow-up); empty: none.
+    std::vector<int64_t> near_factor;
 };
 
 // The constructor's wire-indexed arguments, before and after

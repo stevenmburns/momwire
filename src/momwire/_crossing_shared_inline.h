@@ -192,6 +192,48 @@ inline void near_axis_size(double z_lo, double z_hi, double h, double gz, double
     size.plane += panels * panel;
 }
 
+// `_crossing_fill.near_plane_factor` (momwire#2354 follow-up): per segment,
+// the factor on a crossing axis's plain Gauss order -- the field form's
+// `near_q_factor(d, h)` (momwire#1004) of the distance from its centre to the
+// nearest segment centre across the interface, 1 for a segment touching the
+// plane -- or empty when no segment needs more than its axis's order (and
+// on a deck with one medium only). `below`: per segment. Python's
+// arithmetic: centres 0.5 * (l + r), distances sqrt((x x + y y) + z z).
+inline std::vector<int64_t> near_plane_factor(const double *seg_l, const double *seg_r, const double *h,
+                                              const std::vector<char> &below, double gz) {
+    constexpr int64_t MAX_FACTOR = 16;  // `_below_interface._MAX_NEAR_Q_FACTOR`
+    const size_t n = below.size();
+    std::vector<int64_t> side[2];
+    for (size_t g = 0; g < n; g++) side[below[g] ? 1 : 0].push_back(static_cast<int64_t>(g));
+    if (side[0].empty() || side[1].empty()) return {};
+    std::vector<double> c(3 * n);
+    for (size_t i = 0; i < 3 * n; i++) c[i] = 0.5 * (seg_l[i] + seg_r[i]);
+    std::vector<int64_t> out(n, 1);
+    bool any = false;
+    for (int s = 0; s < 2; s++)
+        for (int64_t g : side[s]) {
+            if (std::fabs(seg_l[3 * g + 2] - gz) < PLANE_TOL || std::fabs(seg_r[3 * g + 2] - gz) < PLANE_TOL)
+                continue;  // graded toward the plane already
+            double d = 0.0;
+            bool first = true;
+            for (int64_t o : side[1 - s]) {
+                const double dx = c[3 * o] - c[3 * g], dy = c[3 * o + 1] - c[3 * g + 1], dz = c[3 * o + 2] - c[3 * g + 2];
+                const double r = std::sqrt((dx * dx + dy * dy) + dz * dz);
+                if (first || r < d) d = r;
+                first = false;
+            }
+            // `near_q_factor(d, h)`
+            const double hh = h[g];
+            if (!(d > 0.0) || !(hh > 0.0)) continue;
+            const double ratio = hh / d;
+            if (ratio <= 1.0 + 1e-9) continue;
+            out[static_cast<size_t>(g)] = std::min(static_cast<int64_t>(std::ceil(ratio - 1e-9)), MAX_FACTOR);
+            any = true;
+        }
+    if (!any) out.clear();
+    return out;
+}
+
 // `_support_rows(ax, all nodes)`.
 std::vector<int64_t> support_rows(const Axis &ax) {
     std::vector<int64_t> out;

@@ -55,6 +55,14 @@ _DETACHED = [
     [(0.0, 0.0, -0.1), (5.0, 0.0, -0.1)],
     [(0.0, 0.0, -0.1), (-5.0, 0.0, -0.1)],
 ]
+# The riser 30 mm off the plane: its first segment is nearer the radials
+# than its own length, so the crossing axes raise its Gauss order
+# (`_near_plane_factor`, momwire#2354 follow-up) on both routes.
+_DETACHED_NEAR = [
+    [(0.0, 0.0, 0.03), (0.0, 0.0, 5.0)],
+    [(0.0, 0.0, -0.1), (5.0, 0.0, -0.1)],
+    [(0.0, 0.0, -0.1), (-5.0, 0.0, -0.1)],
+]
 # The hub with radials of two lengths at a right angle: no symmetry.
 _LOPSIDED = [
     [(0.0, 0.0, 0.0), (0.0, 0.0, 5.0)],
@@ -89,6 +97,14 @@ CASES = {
             n_per_edge_per_wire=[[8], [8], [8]],
             feeds=[(0, 2.4, 1.0 + 0j)],
             wire_conductivity=[5.8e7, 3.5e7, 3.5e7],
+        ),
+        "detached",
+    ),
+    "detached_near": (
+        dict(
+            wires=_DETACHED_NEAR,
+            n_per_edge_per_wire=[[8], [8], [8]],
+            feeds=[(0, 2.4, 1.0 + 0j)],
         ),
         "detached",
     ),
@@ -217,6 +233,43 @@ def test_the_table_route_is_taken_on_both_sides(monkeypatch, capture):
     assert razor._CROSSING_CHEB_ROUTE == {"table": 1}
     assert cheb_py == cheb_cx == {"fills": 1, "small": 0, "declined": 0}
     _same(solver, z_py, cx, py)
+
+
+@pytest.mark.parametrize("table", [False, True], ids=["small", "table"])
+def test_the_near_plane_raise_is_taken_on_both_sides(monkeypatch, capture, table):
+    """momwire#2354 follow-up: on a detached deck whose riser starts nearer
+    the radials than a segment, the Python crossing fill raises that
+    segment's Gauss order (`RazorSolver._near_plane_factor`) and the core
+    computes the same factors from its own front; both routes' Z is one Z
+    to the bit, under the table's size scope and on the table."""
+    kw = {**BASE, **CASES["detached_near"][0]}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        probe = RazorSolver(**kw)
+        factor = probe._near_plane_factor(probe._build_geometry())
+    assert factor is not None and int(factor.max()) >= 2, factor
+    old = acc.crossing_cheb_set_min_node_pairs(1) if table else None
+    try:
+        ref, py, z_py, solver, cx, cheb_py, cheb_cx = _both(
+            monkeypatch, capture, CASES["detached_near"][0]
+        )
+    finally:
+        if table:
+            acc.crossing_cheb_set_min_node_pairs(old)
+    assert razor._CXX_FRONT_BURIED == {"detached": 1}
+    assert razor._CROSSING_CHEB_ROUTE == {"table" if table else "small": 1}
+    _same(solver, z_py, cx, py)
+    if table:
+        return  # the table is the core's on both routes: one set of factors
+    # Under the size scope the Python route fills its own cross terms, so
+    # its Z equal to the core's says the core raised: without the raise the
+    # Python route's Z differs.
+    monkeypatch.setattr(RazorSolver, "_near_plane_factor", lambda self, geom: None)
+    monkeypatch.setattr(razor, "_RAZOR_CXX", False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        RazorSolver(**kw).compute_port_solution()
+    assert capture.pop("Z").tobytes() != z_py.tobytes()
 
 
 DECLINES = [
