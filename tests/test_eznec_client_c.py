@@ -1487,7 +1487,7 @@ def test_the_c_and_python_launchers_send_and_write_the_same_bytes(
                 out = tmp_path / "c.out"
                 proc = _run(bundle, NEC5_NAME, [str(deck), str(out)], room)
                 assert proc.returncode == 0, proc.stderr
-                assert out.read_bytes() == b" canned printout\r\n"
+                assert out.read_bytes() == b" canned printout\r\n", proc.stderr
                 capsys.readouterr()
                 py_out = tmp_path / "py.out"
                 monkeypatch.setattr("sys.argv", [NEC5_NAME, str(deck), str(py_out)])
@@ -1683,7 +1683,7 @@ def test_the_c_and_python_launchers_report_the_same_times(
             out = tmp_path / "c.out"
             proc = _run(bundle, NEC5_NAME, [str(deck), str(out)], room)
             assert proc.returncode == 0, proc.stderr
-            assert out.read_bytes() == b" canned printout\r\n"
+            assert out.read_bytes() == b" canned printout\r\n", proc.stderr
             capsys.readouterr()
             py_out = tmp_path / "py.out"
             monkeypatch.setattr("sys.argv", [NEC5_NAME, str(deck), str(py_out)])
