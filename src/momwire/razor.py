@@ -385,6 +385,7 @@ from . import (
     _schedule,
     _sommerfeld,
     _sommerfeld_below,
+    _thread_policy,
     _wire_loading,
     _wire_spec,
 )
@@ -8262,6 +8263,15 @@ class RazorSolver(
             self._cxx_kwargs["exact_kernel_series"] = (
                 bool(self.exact_kernel) and self._exact_kernel_series_on()
             )
+            # The core factors with SciPy's own zgetrf, reached through the
+            # capsule it imports on first use. That import is what loads
+            # SciPy's OpenBLAS, after the answer's pools were set, so the
+            # first LU ran at the library's default width. The Python route
+            # holds the pools before each LU (`_lapack.lu_factor`); this route
+            # has no such call, so load the library here and hold (#2353).
+            import scipy.linalg.cython_lapack
+
+            _thread_policy.hold()
             ctx = _cxx_context()
             clocks = ctx.counters
             kwargs = self._cxx_kwargs
