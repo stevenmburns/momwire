@@ -19,7 +19,12 @@ import warnings
 import numpy as np
 import pytest
 
-from momwire import _ground_refl, _remainder_graded, _sommerfeld
+from momwire import (
+    _bspline_close_pairs,
+    _ground_refl,
+    _remainder_graded,
+    _sommerfeld,
+)
 from momwire import bspline as _bs
 from momwire.bspline import BSplineSolver
 
@@ -73,6 +78,15 @@ REF_48 = complex(37.87220659092616, 5.691964927775975)
 # REF_GRAZE, 3.3e-2 from REF_12 and 1.1e-2 from REF_48; the graded rule lands
 # within 1e-6 of all three.
 GRADED_BAR = 1e-6
+# _CLOSE_PAIRS_OFF: the screens' references converge the REMAINDER rule only;
+# their direct term is the fill's 8-point product rule as it stood before
+# momwire#2296. That fix re-integrates the hub's close (not touching) radial
+# pairs and moves the screens' Z by 3.1e-5 (12 radials) and 2.0e-5 (48),
+# which is the direct term's axis, not this rule's, so the screen tests take
+# the remainder rule's measurement with the close-pair rule off. Neither
+# reference is converged in n_qp_pair: the 12-radial screen moves 1.8e-3 from
+# 8 to 32 points, 9.0e-4 of it in free space, from the touching hub pairs the
+# close-pair rule does not take (scratch/2296-close-parallel/probe4).
 
 
 def _solve(kw, **flags):
@@ -381,17 +395,23 @@ def test_the_graded_rule_lands_on_the_converged_wire_and_the_keyed_rule_misses()
 
 
 @pytest.mark.slow
-def test_the_graded_rule_lands_on_the_converged_screen_and_the_keyed_rule_misses():
+def test_the_graded_rule_lands_on_the_converged_screen_and_the_keyed_rule_misses(
+    monkeypatch,
+):
     """The same on the 12-radial surface screen, where the radial self pairs
     hit the cap of 192 and the hub pairs cross at every angle: 3.1e-2 keyed,
-    inside 1e-6 graded."""
+    inside 1e-6 graded. `_CLOSE_PAIRS_OFF` says why the close-pair rule is
+    off here."""
+    monkeypatch.setattr(_bspline_close_pairs, "ENABLED", False)
     _lands_and_misses(surface_screen_deck(12), REF_12, 1e4 * GRADED_BAR)
 
 
 @pytest.mark.slow
-def test_the_graded_rule_lands_on_the_converged_48_radial_screen():
+def test_the_graded_rule_lands_on_the_converged_48_radial_screen(monkeypatch):
     """The issue's own deck and bar: 1.1e-2 keyed (the cap of 192 on ~9k
-    pairs), inside 1e-6 graded."""
+    pairs), inside 1e-6 graded. `_CLOSE_PAIRS_OFF` says why the close-pair
+    rule is off here."""
+    monkeypatch.setattr(_bspline_close_pairs, "ENABLED", False)
     _lands_and_misses(surface_screen_deck(48), REF_48, 1e4 * GRADED_BAR)
 
 
