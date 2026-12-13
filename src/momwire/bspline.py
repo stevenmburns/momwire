@@ -3216,6 +3216,38 @@ class BSplineSolver(
             media, radii, self._crossing_junctions(), self.junctions
         )
 
+    def _detached_radii(self):
+        """`(a_above, a_below)` for a DETACHED buried deck whose wires do not
+        all share one radius, else None (momwire#2354).
+
+        A detached deck (wires above and below the interface, no crossing
+        junction) takes the crossing serve with no node. Its cross blocks
+        follow bs2's own radius convention, the one every bs2 pair takes
+        (`_bspline_kernels`): every evaluation at the radius of its
+        observation point. So each side's line tests run at their wires'
+        own radii -- one radius group per side at a time
+        (`_crossing_fill.above_line_groups` / `below_line_groups` over
+        `CrossingContext.wire_radius`) -- and the wire-end point tests at
+        one radius, `a_below`, as at a two-radius node: a junction's end
+        terms with ONE potential at the junction are a multiple of its KCL
+        row and drop out of the solution, and members tested at their own
+        radii would leave a residue the row does not absorb.
+
+        `a_above` / `a_below` are each side's smallest radius: a side at one
+        radius is then `cross_complete_blocks_two_radius`' own spelling,
+        unchanged, and only a side whose wires differ is grouped. None on a
+        one-radius deck (the shipped one-radius serve) and on any deck with
+        a crossing junction (`_two_radius_crossing` owns those)."""
+        radii = np.asarray(self._radius_per_wire, dtype=float)
+        if float(radii.max()) - float(radii.min()) <= 0.0 or self.ground_z is None:
+            return None
+        media = np.asarray(self._wire_media())
+        above = media == _medium_spec.ABOVE
+        below = media == _medium_spec.BELOW
+        if not above.any() or not below.any() or self._crossing_junctions():
+            return None
+        return float(radii[above].min()), float(radii[below].min())
+
     @property
     def n_qp_pair(self):
         """Cross-edge quadrature order, resolved from the deck when not given.
@@ -3455,6 +3487,7 @@ class BSplineSolver(
                 z_rows=None
                 if z_rows is None
                 else np.ascontiguousarray(z_rows, dtype=np.int64),
+                detached=bool(ctx.detached),
             )
             if not why:
                 tri2 = _acc.bspline_cross_triple_routes()
@@ -3485,6 +3518,12 @@ class BSplineSolver(
         fill never sees the solver; any formulation with a
         piecewise-polynomial basis can build the same record."""
         two = self._two_radius_crossing()
+        detached = False
+        if two is None:
+            # momwire#2354: a detached deck with more than one radius takes
+            # the two-radius spelling with no node (`_detached_radii`).
+            two = self._detached_radii()
+            detached = two is not None
         return _crossing_fill.CrossingContext(
             basis=_crossing_fill.BasisPolynomials(supp_seg, polys, self.degree),
             geom=_crossing_fill.AxisGeometry(
@@ -3518,6 +3557,7 @@ class BSplineSolver(
             # family on its node-pair triples (`_crossing_fill._main_split`);
             # off, the exact-triple memo, bit for bit.
             cross_keyed=self._reuse_on,
+            detached=detached,
         )
 
     def _grounded_junctions(self):

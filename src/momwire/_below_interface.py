@@ -1432,7 +1432,10 @@ def plan_buried(
     # unconditionally in `_refuse_buried_geometry`, which is why the two
     # trunks answered differently on the same deck.
     crossing_j = crossing_junctions_fn()
-    crossing_plan = bool(a_idx.size and crossing_j)
+    # A DETACHED deck -- wires on both sides and no crossing junction --
+    # takes the crossing serve too since momwire#2354, with no crossing node
+    # (`detached_crossing`).
+    crossing_plan = bool(a_idx.size and (crossing_j or DETACHED_CROSSING))
 
     # --- the cross block's own Gauss order (momwire#1004) ----------------
     # PER PAIR CLASS, not per fill: the raised order is for the transmitted
@@ -1537,7 +1540,11 @@ def plan_buried(
             if not _is_grazing_refusal(exc):
                 raise
             if bb_pairs is None:
-                if clamp or not grazing_clamp_rule(crossing_plan, exc):
+                # Keyed on the crossing JUNCTIONS, not the plan: a detached
+                # deck on the crossing plan (momwire#2354) keeps the
+                # below/below refusal it had, since the clamp was measured
+                # beside crossing nodes only.
+                if clamp or not grazing_clamp_rule(crossing_j, exc):
                     raise
                 clamp = True
                 continue
@@ -1579,6 +1586,22 @@ def plan_buried(
 # constant so the floor's own measurements (the pre-#2209 refusals of the
 # crossing decks that #1187 and U9 pinned) can still be asked with it off.
 GRAZING_CLAMP = True
+
+# momwire#2354: a DETACHED deck (wires above and below the interface, no
+# crossing junction) takes the crossing serve -- `_crossing_fill`'s
+# mixed-potential cross blocks with no crossing node, and the
+# `crossing_cheb` table -- instead of the two field-form transmitted blocks
+# over the below->above grid, as razor2p's detached route has since
+# momwire#1149 U1. Measured on invented 32/64-radial decks
+# (`scratch/2354/`): the two forms agree to ~1e-6 of |Z| with each wire at
+# its own radius, and the crossing form is ~5x faster warm.
+#
+# TEST-ONLY to set False: the field form, the independent spelling the
+# crossing form was measured against (and razor2p's detached gates' own
+# reference). Python only: the C++ fill core (`fill_buried`, the bs2
+# executables) has no field-form detached route any more, so with this off
+# exe == Python does not hold on a detached deck.
+DETACHED_CROSSING = True
 
 
 def grazing_clamp_rule(crossing, exc):
@@ -2271,15 +2294,19 @@ def compute_Z_operator_buried(
         )
 
     crossing = crossing_j if a_idx.size else ()
-    if crossing:
+    # momwire#2354: a detached deck (no crossing junction) takes the same
+    # serve with no crossing node, as `plan_buried` planned it.
+    if crossing or crossing_plan:
         # The node-mesh advisory (momwire#696) goes first, because
         # this is the one place per fill where the crossing serve
         # actually engages: the plan site above asks the same question
-        # before the deck is committed to the crossing path.
-        _crossing_fill.warn_coarse_node(
-            crossing_node_members_fn(crossing, f.wire_media()),
-            wire_labels=wire_labels,
-        )
+        # before the deck is committed to the crossing path. A detached
+        # deck has no node to advise on.
+        if crossing:
+            _crossing_fill.warn_coarse_node(
+                crossing_node_members_fn(crossing, f.wire_media()),
+                wire_labels=wire_labels,
+            )
         # The crossing serve (momwire#524 phase 2): the cross pair is
         # the COMPLETE designed mixed-potential spelling on graded
         # axes. Near / corner-adjacent pairs are direct contour
