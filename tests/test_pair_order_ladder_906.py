@@ -58,8 +58,8 @@ from momwire._bspline_kernels import (
     _seg_seg_full_moments_offedge,
 )
 from momwire.bspline import (
-    BURIED_N_QP_PAIR,
     BURIED_PAIR_ORDER_LADDER,
+    DEFAULT_N_QP_PAIR,
     DEFAULT_PAIR_ORDER_LADDER,
     BSplineSolver,
 )
@@ -239,7 +239,8 @@ _NEAR_RUNGS = tuple(t for t in BURIED_PAIR_ORDER_LADDER if t[0] < 2.0)
 
 def test_g906_6_resolution_follows_the_deck():
     buried = BSplineSolver(**hub_deck())
-    assert buried.n_qp_pair == BURIED_N_QP_PAIR
+    # one order for every deck since momwire#2374
+    assert buried.n_qp_pair == DEFAULT_N_QP_PAIR
     # momwire#1752 H2 starts the order-4 rung at 4 lengths rather than 16;
     # momwire#2367 grades the touching image pairs that the near-contact rungs
     # (base 128 under a tenth of a length, 32 to 1.05) served, and drops

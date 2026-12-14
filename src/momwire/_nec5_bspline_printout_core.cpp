@@ -198,8 +198,8 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
     fp.offset_reuse = fp.pair_reuse;
     // `_compute_Z_operator`: the dense tensor within `swept_mem_mb` (256),
     // else the chunked fill; a deck with a wire below the plane takes the
-    // buried fill (`_compute_Z_operator_buried`) at the buried pair order
-    // (`BURIED_N_QP_PAIR`, `BURIED_PAIR_ORDER_LADDER`)
+    // buried fill (`_compute_Z_operator_buried`) at the buried pair-order
+    // ladder (`BURIED_PAIR_ORDER_LADDER`)
     std::vector<cd> Z;
     if (!fr.buried) {
         // `_reuse_plan(geom)`: the census of the free-space fill, which the
@@ -223,8 +223,8 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
         // the buried fill reads no `pair_reuse` plan (`_decline_unread_plan`);
         // the switch reads its same-edge blocks in their Toeplitz form, and
         // keys the crossing serve's cross family (momwire#2237 step 6)
-        // `BURIED_N_QP_PAIR` / `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2)
-        fp.n_qp_pair = 8;
+        // `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2); the order is the free-space 8
+        // (`DEFAULT_N_QP_PAIR`, one for every deck since momwire#2374)
         fp.ladder = {{4.0, 4}};
         // the served note's outcome for this solve, as
         // `BSplineSolver._compute_Z_operator_buried` decides it: keyed, else

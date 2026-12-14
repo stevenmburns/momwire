@@ -2096,8 +2096,8 @@ py::list bspline_buried_stages(py::bytes latin1, std::vector<uintptr_t> blas, bo
         mw::bspline::FillParams fp;
         fp.k = fr.k;
         fp.degree = fr.basis.degree;
-        // `BURIED_N_QP_PAIR` / `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2)
-        fp.n_qp_pair = 8;
+        // `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2); the order is the free-space 8
+        // (`DEFAULT_N_QP_PAIR`, one for every deck since momwire#2374)
         fp.ladder = {{4.0, 4}};
         fp.n_qp_same_edge = 4;
         fp.extended_kernel = fr.extended_kernel;
