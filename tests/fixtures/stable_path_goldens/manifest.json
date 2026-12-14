@@ -1,24 +1,17 @@
 {
- "commit": "5f6f05a699ab6db2d609d5bb655e44afaac6a8c8",
+ "commit": "6489c4f3feffce6e0ed616d03a9ea58eee4af6b3",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
-  "momwire": "0.96.0",
+  "momwire": "0.105.0",
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
   "python": "3.12.3",
   "machine": "x86_64",
   "system": "Linux",
-  "cpu": "Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz",
+  "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
-   {
-    "user_api": "openmp",
-    "internal_api": "openmp",
-    "num_threads": 1,
-    "filepath": "libgomp.so.1.0.0",
-    "version": null
-   },
    {
     "user_api": "blas",
     "internal_api": "openblas",
@@ -26,6 +19,13 @@
     "filepath": "libscipy_openblas-5f890258.so",
     "version": "0.3.31.dev",
     "architecture": "Haswell"
+   },
+   {
+    "user_api": "openmp",
+    "internal_api": "openmp",
+    "num_threads": 1,
+    "filepath": "libgomp.so.1.0.0",
+    "version": null
    },
    {
     "user_api": "blas",
@@ -501,7 +501,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p9_above_and_buried_gn2.out",
    "deck_sha256": "d1ba8fc89f72baaa6d6425cc1e283cda4635a8adb2ada0af559bbba3931a64a2",
-   "printout_sha256": "ad4cc93a85696ca222e0d61ab8f40ae1b4995989688039b35b7cdaff3199b744"
+   "printout_sha256": "d7eb7e34e28d45eac98026d06e564236c6eff9c284c88fa9fd35a9a00f01696a"
   },
   {
    "deck": "eznec_nec42/probes/p10_fat_dipole.nec",
@@ -765,11 +765,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "726928df7211016b0dc0709e3c9bad775039f3d9ba71727a260915ba34c54724",
-   "written": {
-    "commit": "83bbe4f453bbc728959be2289ac351d1f0ac7a9d",
-    "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"
-   }
+   "printout_sha256": "726928df7211016b0dc0709e3c9bad775039f3d9ba71727a260915ba34c54724"
   },
   {
    "deck": "stable_path_b1_2298/rf8_crossing.nec",
@@ -777,11 +773,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "6eae7c27a0a9157868923983967701cb1c7f61846e0d50bebe658e7ee39df7cd",
-   "written": {
-    "commit": "025bf927a11ca4bb6dc8c7415c179f57cdb4768c",
-    "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz"
-   }
+   "printout_sha256": "6eae7c27a0a9157868923983967701cb1c7f61846e0d50bebe658e7ee39df7cd"
   }
  ]
 }
