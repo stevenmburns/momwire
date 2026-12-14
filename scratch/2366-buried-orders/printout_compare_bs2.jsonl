@@ -1,0 +1,43 @@
+{"deck": "ab_bent_pair.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "ab_dipole.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "ab_dipole_loaded.nec", "route": "printed", "seam": "served", "runs": 2, "same": true}
+{"deck": "ab_hub16.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "ab_hub8.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "ab_long_wire.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "ak_buried_dipole.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "ak_buried_radial_vertical_r16.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "ak_elevated_buried_cpoise.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "buried_dipole21.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "buried_dipole401.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "buried_hub32_crossing.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "buried_hub8_crossing.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "buried_hub_base_source.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_hub3.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_hub8.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_hub8_deep.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_hub8_high_sigma.nec", "route": "declined", "seam": "served", "reason": "bspline: buried-capped-plan"}
+{"deck": "cheb_hub8_one.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_rod2r.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_rod2r_field.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "cheb_wide_sea.nec", "route": "declined", "seam": "served", "reason": "bspline: buried-capped-plan"}
+{"deck": "cheb_wide_sea_field.nec", "route": "declined", "seam": "served", "reason": "bspline: buried-capped-plan"}
+{"deck": "fx_ab_bent_pair.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_ab_hub16.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "fx_ab_hub8.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_ab_long_wire.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_aca_vertical_screen.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_buried_hub_base_source.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_d1_buried_dipole.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "fx_d3_hub.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "fx_d4_slant.nec5.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "fx_fat_hub.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_gn0_buried_radial.nec", "route": "printed", "seam": "refused", "runs": 0, "same": true}
+{"deck": "fx_grazing_deep_s40.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_grazing_shallow_s200.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_sg2r_hub1.nec5.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "fx_slant_base_source.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "mixed_vert_over_buried24.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "mixed_vert_over_buried8.nec", "route": "printed", "seam": "served", "arrays": "run 0: i_source differs", "runs": 1, "same": false}
+{"deck": "sd_buried_dipole101.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}
+{"deck": "slant_base_source.nec", "route": "printed", "seam": "served", "runs": 1, "same": true}

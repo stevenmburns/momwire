@@ -230,8 +230,9 @@ def test_g906_5_a_ladder_is_validated_not_reordered():
         _normalize_ladder(((2, 0),), 32)
 
 
-# The buried ladder less #906's two rungs (momwire#1752 S2): what g906-7 and
-# g921 hold the default against.
+# The buried ladder less #906's far rungs (momwire#1752 S2): what g906-7 and
+# g921 hold the default against. Since momwire#2366 the order-8 rung starts
+# at 1.05 and is kept here, so what is left out is the order-4 rung.
 _NEAR_RUNGS = tuple(t for t in BURIED_PAIR_ORDER_LADDER if t[0] < 2.0)
 
 
@@ -239,15 +240,15 @@ def test_g906_6_resolution_follows_the_deck():
     buried = BSplineSolver(**hub_deck())
     assert buried.n_qp_pair == BURIED_N_QP_PAIR
     # momwire#1752 S2: the near-contact rung (base 128 under a tenth of a
-    # length, 32 to 1.5, 16 to 2) below #906's two; H2 starts the order-4
-    # rung at 4 lengths rather than 16
+    # length, then 32) below #906's rungs; H2 starts the order-4 rung at 4
+    # lengths rather than 16; momwire#2366 drops the 16 rung and starts 8 at
+    # 1.05 lengths, past every touching pair (was 16 from 1.5, 8 from 2.0)
     assert (
         buried.pair_order_ladder
         == BURIED_PAIR_ORDER_LADDER
         == (
             (0.1, 32),
-            (1.5, 16),
-            (2.0, 8),
+            (1.05, 8),
             (4.0, 4),
         )
     )

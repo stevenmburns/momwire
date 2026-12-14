@@ -1,0 +1,5 @@
+decks 43: declined 3, printed:refused 1, printed:served 24, printed:served|MISMATCH 15
+declined by reason: bspline: buried-capped-plan 3
+runs whose arrays were compared (y, coeffs, v_applied, v_gap, i_port, i_source): 40
+mismatches 15
+exit 1

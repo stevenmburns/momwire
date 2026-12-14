@@ -194,6 +194,14 @@ DEFAULT_PAIR_ORDER_LADDER = ((16.0, 4),)
 # Z_in moves at most 2e-10 of max|Z| and no deck's error against q = 256
 # moves at the second digit, while the hubs' mid-range cross-radial pairs
 # (the bulk of their fill) drop from 64 to 16 kernel reads.
+# momwire#2366: with #2296's graded rule on every close pair but a touching
+# image pair (where a wire meets the interface), the 16 rung goes and 8
+# starts at 1.05 lengths instead of 2. A touching pair sits at ratio
+# <= 1, so it keeps 32 (and the base 128 under 0.1, which still carries
+# fx_slant_base_source's node image pairs); above 1, a pair the graded rule
+# leaves alone is at least 0.75 lengths away, where 8 points hold 2e-9.
+# Z_in moves <= 1.6e-12 of max|Z| over 36 buried decks. Was ((0.1, 32),
+# (1.5, 16), (2.0, 8), (4.0, 4)).
 BURIED_PAIR_ORDER_LADDER = _buried_quadrature.BSPLINE.ladder
 
 # The buried fill's `pair_reuse` outcome (momwire#2237 step 6), in the fill
@@ -1609,8 +1617,8 @@ class BSplineSolver(
         whose centre distance over the longer segment meets a tier's ratio
         takes that tier's order; the rest pay `n_qp_pair`. Resolved from the
         deck like `n_qp_pair` when None: buried decks get
-        `BURIED_PAIR_ORDER_LADDER` = ((0.1, 32), (1.5, 16), (2, 8), (4, 4))
-        under the base 128 (momwire#1752 S2 and H2), free-space decks
+        `BURIED_PAIR_ORDER_LADDER` = ((0.1, 32), (1.05, 8), (4, 4)) under
+        the base 128 (momwire#1752 S2 and H2, momwire#2366), free-space decks
         `DEFAULT_PAIR_ORDER_LADDER` = ((16, 4),) since momwire#907 — one tier
         there, because the base order 8 already IS the order-8 rung. Tiers at
         or above the base order are dropped, so an explicit `n_qp_pair=8`
