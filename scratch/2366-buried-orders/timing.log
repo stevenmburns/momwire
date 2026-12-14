@@ -1,0 +1,16 @@
+load at start: 0.43 1.94 2.36 1/662 207336
+buried_hub32_crossing.nec    avx2 T=8  fill   113.80 ->   105.53 ms  total   131.31 ->   123.36 ms
+buried_hub32_crossing.nec    sse2 T=2  fill   487.23 ->   427.13 ms  total   508.42 ->   447.56 ms
+hub8.nec                     avx2 T=8  fill    81.24 ->    79.93 ms  total    92.51 ->    92.67 ms
+hub8.nec                     sse2 T=2  fill   177.02 ->   172.71 ms  total   187.96 ->   184.75 ms
+fx_ab_hub16.nec              avx2 T=8  fill    30.65 ->    28.28 ms  total    46.45 ->    45.58 ms
+fx_ab_hub16.nec              sse2 T=2  fill   123.84 ->   107.33 ms  total   136.39 ->   119.69 ms
+load after exe: 1.69 2.13 2.41 1/664 209688
+buried_hub32_crossing.nec    avx2 T=8  fill   148.83 ->   140.96 ms  total   170.18 ->   161.68 ms
+hub8.nec                     avx2 T=8  fill    88.06 ->    86.47 ms  total    96.79 ->    95.20 ms
+fx_ab_hub16.nec              avx2 T=8  fill    47.92 ->    44.77 ms  total    59.59 ->    56.37 ms
+buried_hub32_crossing.nec    sse2 T=2  fill   512.39 ->   450.56 ms  total   535.10 ->   473.25 ms
+hub8.nec                     sse2 T=2  fill   177.86 ->   175.04 ms  total   185.46 ->   182.62 ms
+fx_ab_hub16.nec              sse2 T=2  fill   136.31 ->   118.73 ms  total   147.51 ->   129.91 ms
+load at end: 2.08 2.20 2.43 1/666 210104
+exit 0
