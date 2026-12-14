@@ -238,9 +238,9 @@ long long largest_solve(const std::string &latin1_text, bool open_end, long long
         n = std::max<long long>(n, f->basis.n_basis);
         // The size policy's other two measures, as the razor route reports
         // them (route.cpp): a buried fill's (`fill_buried`) above segments x
-        // below segments when it has both sides (the crossing serve, or the
-        // transmitted blocks of wires on both sides with no crossing node),
-        // and a wholly-buried one's segments squared. Reported as 0 before
+        // below segments when it has both sides (the crossing serve, which
+        // takes a deck with no crossing node too since momwire#2354), and a
+        // wholly-buried one's segments squared. Reported as 0 before
         // momwire#1956, so a crossing deck under 128 basis ran on the serial
         // copy: d3_hub without its near field (109 basis, 1,312 crossing
         // pairs) took 103 ms at the policy's one thread and takes 46 at
