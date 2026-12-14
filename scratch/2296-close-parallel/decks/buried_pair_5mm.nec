@@ -1,0 +1,11 @@
+CM momwire#2296 invented: two parallel buried 6 m wires 5 mm apart, each fed
+CE
+GW 1,12,0.,0.,-.3,6.,0.,-.3,.001
+GW 2,12,0.,.005,-.3,6.,.005,-.3,.001
+GE -1,-1
+FR 0,1,0,0,7.15
+GN 2,0,0,0,13.,.005
+EX 0,1,1,0,1.,0.
+EX 0,2,1,0,1.,0.
+XQ 0
+EN

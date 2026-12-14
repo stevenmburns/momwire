@@ -1,0 +1,13 @@
+m=1 rule=off Z11 143.3742-32.3648j Z12 103.8828-25.0449j  |Z12|<|Z11| True passive True (0 s)
+m=1 rule=on  Z11 143.3742-32.3648j Z12 103.8777-25.0439j  |Z12|<|Z11| True passive True (0 s)
+m=2 rule=off Z11 143.0051-32.4174j Z12 103.5449-25.0806j  |Z12|<|Z11| True passive True (0 s)
+m=2 rule=on  Z11 143.0051-32.4174j Z12 103.5449-25.0806j  |Z12|<|Z11| True passive True (0 s)
+m=4 rule=off Z11 140.4855-33.2212j Z12 101.3991-25.7204j  |Z12|<|Z11| True passive True (0 s)
+m=4 rule=on  Z11 140.4855-33.2212j Z12 101.3991-25.7204j  |Z12|<|Z11| True passive True (0 s)
+m=8 rule=off Z11 138.9962-33.6652j Z12 100.0961-26.0849j  |Z12|<|Z11| True passive True (0 s)
+m=8 rule=on  Z11 138.9962-33.6652j Z12 100.0961-26.0849j  |Z12|<|Z11| True passive True (0 s)
+buried m=1 Z11: ref (rule off, q=128) 143.37420165-32.36482184j
+  q= 32 rule=off 143.36943750-32.37437790j  |dZ|/|Z| 7.26e-05
+  q= 32 rule=on  143.37423067-32.36480253j  |dZ|/|Z| 2.37e-07
+  q=128 rule=on  143.37423067-32.36480253j  |dZ|/|Z| 2.37e-07
+  (0 s)
