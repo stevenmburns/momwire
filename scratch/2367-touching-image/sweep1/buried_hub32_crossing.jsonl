@@ -1,0 +1,14 @@
+{"deck": "buried_hub32_crossing.nec", "label": "today@off", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.33434662802185, 43.198538853479505]]], "wall": 0.7124970629811287}
+{"deck": "buried_hub32_crossing.nec", "label": "b64@off", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.33434662802183, 43.19853885347951]]], "wall": 0.487115814932622}
+{"deck": "buried_hub32_crossing.nec", "label": "b32@off", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.3343466280219, 43.198538853479484]]], "wall": 0.48460952402092516}
+{"deck": "buried_hub32_crossing.nec", "label": "b16@off", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.33434662802188, 43.1985388534795]]], "wall": 0.4413540419191122}
+{"deck": "buried_hub32_crossing.nec", "label": "b8@off", "base": 8, "ladder": [[4.0, 4]], "Z": [[[86.33434662802165, 43.19853885347296]]], "wall": 0.42711763398256153}
+{"deck": "buried_hub32_crossing.nec", "label": "ref256@off", "base": 256, "ladder": [], "Z": [[[86.33434662613878, 43.19853885228179]]], "wall": 336.1282514089253}
+{"deck": "buried_hub32_crossing.nec", "label": "ref384@off", "base": 384, "ladder": [], "Z": [[[86.33434662613864, 43.19853885228141]]], "wall": 633.1222834859509}
+{"deck": "buried_hub32_crossing.nec", "label": "today@buried", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.33434662802185, 43.198538853479505]]], "wall": 0.6273364460794255}
+{"deck": "buried_hub32_crossing.nec", "label": "b64@buried", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.33434662802183, 43.19853885347951]]], "wall": 0.44703494699206203}
+{"deck": "buried_hub32_crossing.nec", "label": "b32@buried", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.3343466280219, 43.198538853479484]]], "wall": 0.4431199360406026}
+{"deck": "buried_hub32_crossing.nec", "label": "b16@buried", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.33434662802188, 43.1985388534795]]], "wall": 0.40337554295547307}
+{"deck": "buried_hub32_crossing.nec", "label": "b8@buried", "base": 8, "ladder": [[4.0, 4]], "Z": [[[86.33434662802165, 43.19853885347296]]], "wall": 0.39189040497876704}
+{"deck": "buried_hub32_crossing.nec", "label": "ref256@buried", "base": 256, "ladder": [], "Z": [[[86.33434662613878, 43.19853885228179]]], "wall": 259.36989276797976}
+{"deck": "buried_hub32_crossing.nec", "label": "ref384@buried", "base": 384, "ladder": [], "Z": [[[86.33434662613864, 43.19853885228141]]], "wall": 594.4265208280412}

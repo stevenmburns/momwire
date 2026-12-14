@@ -1,0 +1,12 @@
+fx_slant_base_source.nec                   b16@off      87.8866978589-14.1841348809j     0.2 s
+fx_slant_base_source.nec                   b32@off      86.9045488940-17.7850125951j     0.1 s
+fx_slant_base_source.nec                   b64@off      86.6527033106-18.7838683143j     0.1 s
+fx_slant_base_source.nec                   today@off    86.6225907192-18.9234610343j     0.1 s
+fx_slant_base_source.nec                   ref256@off   86.6216676419-18.9286423501j     0.3 s
+fx_slant_base_source.nec                   ref384@off   86.6216656161-18.9286545272j     0.6 s
+fx_slant_base_source.nec                   b16@buried   86.6216656109-18.9286545709j     0.2 s
+fx_slant_base_source.nec                   b32@buried   86.6216656109-18.9286545709j     0.1 s
+fx_slant_base_source.nec                   b64@buried   86.6216656109-18.9286545709j     0.1 s
+fx_slant_base_source.nec                   today@buried 86.6216656109-18.9286545709j     0.1 s
+fx_slant_base_source.nec                   ref256@buried 86.6216656097-18.9286545669j     0.4 s
+fx_slant_base_source.nec                   ref384@buried 86.6216656097-18.9286545669j     0.7 s

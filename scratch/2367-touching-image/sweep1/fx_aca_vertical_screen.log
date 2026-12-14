@@ -1,0 +1,14 @@
+fx_aca_vertical_screen.nec                 today@off    72.9944609254+2.4763089948j     0.7 s
+fx_aca_vertical_screen.nec                 b64@off      72.9944609254+2.4763089948j     0.3 s
+fx_aca_vertical_screen.nec                 b32@off      72.9944609254+2.4763089948j     0.3 s
+fx_aca_vertical_screen.nec                 b16@off      72.9944609427+2.4763091814j     0.3 s
+fx_aca_vertical_screen.nec                 b8@off       72.9944511506+2.4762024686j     0.3 s
+fx_aca_vertical_screen.nec                 ref256@off   72.9944609259+2.4763089947j    27.2 s
+fx_aca_vertical_screen.nec                 ref384@off   72.9944609259+2.4763089948j    65.0 s
+fx_aca_vertical_screen.nec                 today@buried 72.9944609254+2.4763089948j     0.5 s
+fx_aca_vertical_screen.nec                 b64@buried   72.9944609254+2.4763089948j     0.4 s
+fx_aca_vertical_screen.nec                 b32@buried   72.9944609254+2.4763089948j     0.4 s
+fx_aca_vertical_screen.nec                 b16@buried   72.9944609254+2.4763089949j     0.4 s
+fx_aca_vertical_screen.nec                 b8@buried    72.9944609254+2.4763089949j     0.4 s
+fx_aca_vertical_screen.nec                 ref256@buried 72.9944609259+2.4763089947j    29.5 s
+fx_aca_vertical_screen.nec                 ref384@buried 72.9944609259+2.4763089947j    66.6 s

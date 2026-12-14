@@ -1,0 +1,14 @@
+buried_hub32_crossing.nec                  today@off    86.3343466280+43.1985388535j     0.7 s
+buried_hub32_crossing.nec                  b64@off      86.3343466280+43.1985388535j     0.5 s
+buried_hub32_crossing.nec                  b32@off      86.3343466280+43.1985388535j     0.5 s
+buried_hub32_crossing.nec                  b16@off      86.3343466280+43.1985388535j     0.4 s
+buried_hub32_crossing.nec                  b8@off       86.3343466280+43.1985388535j     0.4 s
+buried_hub32_crossing.nec                  ref256@off   86.3343466261+43.1985388523j   336.1 s
+buried_hub32_crossing.nec                  ref384@off   86.3343466261+43.1985388523j   633.1 s
+buried_hub32_crossing.nec                  today@buried 86.3343466280+43.1985388535j     0.6 s
+buried_hub32_crossing.nec                  b64@buried   86.3343466280+43.1985388535j     0.4 s
+buried_hub32_crossing.nec                  b32@buried   86.3343466280+43.1985388535j     0.4 s
+buried_hub32_crossing.nec                  b16@buried   86.3343466280+43.1985388535j     0.4 s
+buried_hub32_crossing.nec                  b8@buried    86.3343466280+43.1985388535j     0.4 s
+buried_hub32_crossing.nec                  ref256@buried 86.3343466261+43.1985388523j   259.4 s
+buried_hub32_crossing.nec                  ref384@buried 86.3343466261+43.1985388523j   594.4 s

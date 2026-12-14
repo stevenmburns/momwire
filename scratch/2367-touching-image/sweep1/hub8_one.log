@@ -1,0 +1,14 @@
+hub8_one.nec                               today@off    41.4227333385-166.5689913463j     0.4 s
+hub8_one.nec                               b64@off      41.4239800940-166.5675319894j     0.2 s
+hub8_one.nec                               b32@off      41.4407704203-166.5478374214j     0.2 s
+hub8_one.nec                               b16@off      41.5231271499-166.4788396123j     0.2 s
+hub8_one.nec                               b8@off       41.7545878978-166.5355253015j     0.2 s
+hub8_one.nec                               ref256@off   41.4227310689-166.5689765259j     9.1 s
+hub8_one.nec                               ref384@off   41.4227311017-166.5689764419j    20.2 s
+hub8_one.nec                               today@buried 41.4227311013-166.5689764417j     0.4 s
+hub8_one.nec                               b64@buried   41.4227311013-166.5689764417j     0.2 s
+hub8_one.nec                               b32@buried   41.4227311013-166.5689764417j     0.2 s
+hub8_one.nec                               b16@buried   41.4227311013-166.5689764417j     0.2 s
+hub8_one.nec                               b8@buried    41.4227311013-166.5689764417j     0.2 s
+hub8_one.nec                               ref256@buried 41.4227311018-166.5689764418j     9.4 s
+hub8_one.nec                               ref384@buried 41.4227311018-166.5689764418j    20.5 s

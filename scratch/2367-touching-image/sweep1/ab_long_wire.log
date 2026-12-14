@@ -1,0 +1,14 @@
+ab_long_wire.nec                           today@off    382.8562388395-65.7603331635j     0.2 s
+ab_long_wire.nec                           b64@off      382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           b32@off      382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           b16@off      382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           b8@off       382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           ref256@off   382.8562388378-65.7603331636j    28.1 s
+ab_long_wire.nec                           ref384@off   382.8562388378-65.7603331636j    60.0 s
+ab_long_wire.nec                           today@buried 382.8562388395-65.7603331635j     0.2 s
+ab_long_wire.nec                           b64@buried   382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           b32@buried   382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           b16@buried   382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           b8@buried    382.8562388395-65.7603331635j     0.1 s
+ab_long_wire.nec                           ref256@buried 382.8562388378-65.7603331636j    27.6 s
+ab_long_wire.nec                           ref384@buried 382.8562388378-65.7603331636j    62.2 s

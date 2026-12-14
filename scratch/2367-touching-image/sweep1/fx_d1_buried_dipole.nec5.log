@@ -1,0 +1,14 @@
+fx_d1_buried_dipole.nec5.nec               today@off    124.5256339050+8.5235934429j     0.7 s
+fx_d1_buried_dipole.nec5.nec               b64@off      124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               b32@off      124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               b16@off      124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               b8@off       124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               ref256@off   124.5256339038+8.5235934437j     0.2 s
+fx_d1_buried_dipole.nec5.nec               ref384@off   124.5256339038+8.5235934437j     0.2 s
+fx_d1_buried_dipole.nec5.nec               today@buried 124.5256339050+8.5235934429j     0.7 s
+fx_d1_buried_dipole.nec5.nec               b64@buried   124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               b32@buried   124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               b16@buried   124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               b8@buried    124.5256339050+8.5235934429j     0.1 s
+fx_d1_buried_dipole.nec5.nec               ref256@buried 124.5256339038+8.5235934437j     0.2 s
+fx_d1_buried_dipole.nec5.nec               ref384@buried 124.5256339038+8.5235934437j     0.2 s

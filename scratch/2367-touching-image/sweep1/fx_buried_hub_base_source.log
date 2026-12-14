@@ -1,0 +1,14 @@
+fx_buried_hub_base_source.nec              today@off    83.5144666902-9.6565975303j     0.2 s
+fx_buried_hub_base_source.nec              b64@off      83.5144666902-9.6565975303j     0.0 s
+fx_buried_hub_base_source.nec              b32@off      83.5144666902-9.6565975303j     0.0 s
+fx_buried_hub_base_source.nec              b16@off      83.5144656042-9.6590822878j     0.0 s
+fx_buried_hub_base_source.nec              b8@off       83.5144409414-9.6853982318j     0.0 s
+fx_buried_hub_base_source.nec              ref256@off   83.5144665833-9.6567889264j     0.4 s
+fx_buried_hub_base_source.nec              ref384@off   83.5144665833-9.6567889264j     0.8 s
+fx_buried_hub_base_source.nec              today@buried 83.5144665844-9.6567889304j     0.2 s
+fx_buried_hub_base_source.nec              b64@buried   83.5144665844-9.6567889304j     0.0 s
+fx_buried_hub_base_source.nec              b32@buried   83.5144665844-9.6567889304j     0.0 s
+fx_buried_hub_base_source.nec              b16@buried   83.5144665844-9.6567889304j     0.0 s
+fx_buried_hub_base_source.nec              b8@buried    83.5144665844-9.6567889304j     0.0 s
+fx_buried_hub_base_source.nec              ref256@buried 83.5144665833-9.6567889264j     0.4 s
+fx_buried_hub_base_source.nec              ref384@buried 83.5144665833-9.6567889264j     0.8 s

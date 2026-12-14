@@ -1,0 +1,9 @@
+CM momwire#2367 invented: a 10 m wire lying on a PEC ground (z = 0), centre fed, 14 MHz
+CE
+GW 1 21 -5 0 0 5 0 0 0.003
+GE 1
+GN 1
+FR 0 1 0 0 14.0 0
+EX 0 1 11 0 1 0
+XQ
+EN

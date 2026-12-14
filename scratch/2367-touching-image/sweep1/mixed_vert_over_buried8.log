@@ -1,0 +1,14 @@
+mixed_vert_over_buried8.nec                today@off    31.9956921591-6413.7357428348j     0.5 s
+mixed_vert_over_buried8.nec                b64@off      31.9956921591-6413.7357428348j     0.3 s
+mixed_vert_over_buried8.nec                b32@off      31.9956921591-6413.7357428348j     0.3 s
+mixed_vert_over_buried8.nec                b16@off      31.9956921591-6413.7357428349j     0.3 s
+mixed_vert_over_buried8.nec                b8@off       31.9956921591-6413.7357428348j     0.3 s
+mixed_vert_over_buried8.nec                ref256@off   31.9956921661-6413.7357427427j    20.4 s
+mixed_vert_over_buried8.nec                ref384@off   31.9956921661-6413.7357427427j    44.5 s
+mixed_vert_over_buried8.nec                today@buried 31.9956921591-6413.7357428348j     0.6 s
+mixed_vert_over_buried8.nec                b64@buried   31.9956921591-6413.7357428348j     0.4 s
+mixed_vert_over_buried8.nec                b32@buried   31.9956921591-6413.7357428348j     0.3 s
+mixed_vert_over_buried8.nec                b16@buried   31.9956921591-6413.7357428349j     0.3 s
+mixed_vert_over_buried8.nec                b8@buried    31.9956921591-6413.7357428348j     0.3 s
+mixed_vert_over_buried8.nec                ref256@buried 31.9956921661-6413.7357427427j    20.2 s
+mixed_vert_over_buried8.nec                ref384@buried 31.9956921661-6413.7357427427j    43.6 s

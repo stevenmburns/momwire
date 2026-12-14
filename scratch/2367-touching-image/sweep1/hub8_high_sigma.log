@@ -1,0 +1,14 @@
+hub8_high_sigma.nec                        today@off    21.7109061503-95.3264897535j    16.5 s
+hub8_high_sigma.nec                        b64@off      21.7119487311-95.3250672319j     1.6 s
+hub8_high_sigma.nec                        b32@off      21.7247759775-95.3089015867j     1.6 s
+hub8_high_sigma.nec                        b16@off      21.7897155629-95.2596149939j     1.6 s
+hub8_high_sigma.nec                        b8@off       22.0051649603-95.1900880263j     1.6 s
+hub8_high_sigma.nec                        ref256@off   21.7108924431-95.3264838857j    10.5 s
+hub8_high_sigma.nec                        ref384@off   21.7108924407-95.3264838217j    21.0 s
+hub8_high_sigma.nec                        today@buried 21.7108924408-95.3264838220j     1.9 s
+hub8_high_sigma.nec                        b64@buried   21.7108924408-95.3264838220j     1.7 s
+hub8_high_sigma.nec                        b32@buried   21.7108924408-95.3264838220j     1.7 s
+hub8_high_sigma.nec                        b16@buried   21.7108924408-95.3264838220j     1.7 s
+hub8_high_sigma.nec                        b8@buried    21.7108924408-95.3264838220j     1.7 s
+hub8_high_sigma.nec                        ref256@buried 21.7108924407-95.3264838216j    10.4 s
+hub8_high_sigma.nec                        ref384@buried 21.7108924407-95.3264838216j    19.4 s

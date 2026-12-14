@@ -1,0 +1,14 @@
+fx_grazing_shallow_s200.nec                today@off    68.3848901432-5.0262155615j     0.6 s
+fx_grazing_shallow_s200.nec                b64@off      68.3849761920-5.0251687553j     0.4 s
+fx_grazing_shallow_s200.nec                b32@off      68.3871735725-4.9989054180j     0.4 s
+fx_grazing_shallow_s200.nec                b16@off      68.4010894863-4.8340892164j     0.4 s
+fx_grazing_shallow_s200.nec                b8@off       68.4441536200-4.3136163426j     0.4 s
+fx_grazing_shallow_s200.nec                ref256@off   68.3848899213-5.0262182943j    25.2 s
+fx_grazing_shallow_s200.nec                ref384@off   68.3848899213-5.0262182944j    57.0 s
+fx_grazing_shallow_s200.nec                today@buried 68.3848899204-5.0262182946j     0.6 s
+fx_grazing_shallow_s200.nec                b64@buried   68.3848899204-5.0262182946j     0.4 s
+fx_grazing_shallow_s200.nec                b32@buried   68.3848899204-5.0262182946j     0.4 s
+fx_grazing_shallow_s200.nec                b16@buried   68.3848899204-5.0262182946j     0.4 s
+fx_grazing_shallow_s200.nec                b8@buried    68.3848899204-5.0262182946j     0.4 s
+fx_grazing_shallow_s200.nec                ref256@buried 68.3848899212-5.0262182945j    26.2 s
+fx_grazing_shallow_s200.nec                ref384@buried 68.3848899212-5.0262182945j    56.8 s

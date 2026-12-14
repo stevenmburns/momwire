@@ -1,0 +1,58 @@
+Traceback (most recent call last):
+  File "/home/smburns/mw-2296g/scratch/2367-touching-image/probe_touch.py", line 30, in <module>
+    po.main()
+  File "/home/smburns/mw-2296g/scratch/2366-buried-orders/probe_orders.py", line 111, in main
+    seen = run(deck)
+           ^^^^^^^^^
+  File "/home/smburns/mw-2296g/scratch/2366-buried-orders/probe_orders.py", line 79, in run
+    raise RuntimeError(f"{deck}: not served\n{out[-800:]}")
+RuntimeError: scratch/2366-buried-orders/decks/fx_gn0_buried_radial.nec: not served
+                             *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          GN 0: a buried radial beside a grounded monopole (Python refuses it; the buri
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+
+ ***** NEC ERROR - wire 2 runs below the ground plane (min z = -0.05 m) on a deck whose GE card says GE 1; GE 1 declares a structure on or above the ground, and a structure with buried wires is written with GE -1 - write GE -1, or raise the wire to the surface
+
+Traceback (most recent call last):
+  File "/home/smburns/mw-2296g/scratch/2367-touching-image/probe_touch.py", line 30, in <module>
+    po.main()
+  File "/home/smburns/mw-2296g/scratch/2366-buried-orders/probe_orders.py", line 111, in main
+    seen = run(deck)
+           ^^^^^^^^^
+  File "/home/smburns/mw-2296g/scratch/2366-buried-orders/probe_orders.py", line 79, in run
+    raise RuntimeError(f"{deck}: not served\n{out[-800:]}")
+RuntimeError: scratch/2366-buried-orders/decks/fx_gn0_buried_radial.nec: not served
+                             *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          GN 0: a buried radial beside a grounded monopole (Python refuses it; the buri
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+
+ ***** NEC ERROR - wire 2 runs below the ground plane (min z = -0.05 m) on a deck whose GE card says GE 1; GE 1 declares a structure on or above the ground, and a structure with buried wires is written with GE -1 - write GE -1, or raise the wire to the surface
+
