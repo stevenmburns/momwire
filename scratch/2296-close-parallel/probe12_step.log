@@ -1,0 +1,12 @@
+rule=False r=1.0 ek=True Z=135.7257613459-42.0684101900j census=1 across=-1 exact=False
+rule=False r=1.0 ek=False Z=135.9375044736-41.4873204256j census=1 across=-1 exact=False
+   E = -0.2117431277-0.5810897644j
+rule=False r=1.0001 ek=True Z=135.7250261754-42.0695674575j census=1 across=1 exact=False
+rule=False r=1.0001 ek=False Z=135.9367450609-41.4885077042j census=1 across=1 exact=False
+   E = -0.2117188855-0.5810597534j
+rule=True r=1.0 ek=True Z=135.7229704826-42.0750304414j census=1 across=-1 exact=False
+rule=True r=1.0 ek=False Z=135.9359619944-41.4909750173j census=1 across=-1 exact=False
+   E = -0.2129915118-0.5840554240j
+rule=True r=1.0001 ek=True Z=135.7222358130-42.0761865313j census=1 across=1 exact=False
+rule=True r=1.0001 ek=False Z=135.9352022945-41.4921629824j census=1 across=1 exact=False
+   E = -0.2129664815-0.5840235489j
