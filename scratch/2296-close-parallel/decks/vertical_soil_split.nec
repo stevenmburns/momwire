@@ -1,0 +1,11 @@
+CM momwire#2296 invented: a vertical in two collinear wires 5 cm over Sommerfeld soil, beside a parallel one 1 cm away
+CE
+GW 1,7,0.,0.,.05,0.,0.,1.3,.001
+GW 2,7,0.,0.,1.3,0.,0.,2.6,.001
+GW 3,14,.01,0.,.05,.01,0.,2.6,.001
+GE 0
+FR 0,1,0,0,28.8
+GN 2,0,0,0,13.,.005
+EX 0,1,1,0,1.,0.
+XQ 0
+EN

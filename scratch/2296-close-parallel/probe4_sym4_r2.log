@@ -1,0 +1,4 @@
+route=sector rule=off: 52.6966049003-2.6800239512j  vs pin 2.49e-06  (23 s)
+route=sector rule=on: 52.6894735090-2.6827824869j  vs pin 1.42e-04  (22 s)
+route=dense rule=off: 52.6966049003-2.6800239512j  vs pin 2.49e-06  (94 s)
+route=dense rule=on: 52.6894735090-2.6827824869j  vs pin 1.42e-04  (106 s)

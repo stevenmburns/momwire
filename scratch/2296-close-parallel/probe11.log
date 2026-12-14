@@ -1,0 +1,10 @@
+split dipole: ref(off q128) 56.472713-6.364697j
+  off default                56.469474-6.412213j  8.38e-04
+  on, coaxial out            56.469474-6.412213j  8.38e-04
+  on, coaxial direct         56.472713-6.364697j  1.34e-13
+  on, coaxial direct+image   56.472713-6.364697j  1.34e-13
+vertical over PEC, foot 5 cm: ref(off q128) 26.540258-989.196497j
+  off default                26.538209-989.199035j  3.30e-06
+  on, coaxial out            26.538209-989.199035j  3.30e-06
+  on, coaxial direct         26.540258-989.196497j  2.13e-12
+  on, coaxial direct+image   26.540258-989.196497j  1.63e-14

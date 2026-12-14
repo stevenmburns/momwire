@@ -1,0 +1,9 @@
+CM momwire#2296 invented: a half-wave dipole split at its feed into two collinear wires
+CE
+GW 1,11,0.,0.,-2.5,0.,0.,0.,.001
+GW 2,11,0.,0.,0.,0.,0.,2.5,.001
+GE 0
+FR 0,1,0,0,28.8
+EX 0,2,1,0,1.,0.
+XQ 0
+EN
