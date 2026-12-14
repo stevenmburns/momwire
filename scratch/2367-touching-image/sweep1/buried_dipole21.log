@@ -1,0 +1,14 @@
+buried_dipole21.nec                        today@off    167.1337965558+29.0649449288j     0.2 s
+buried_dipole21.nec                        b64@off      167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        b32@off      167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        b16@off      167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        b8@off       167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        ref256@off   167.1337965558+29.0649449288j     0.2 s
+buried_dipole21.nec                        ref384@off   167.1337965558+29.0649449288j     0.5 s
+buried_dipole21.nec                        today@buried 167.1337965558+29.0649449288j     0.1 s
+buried_dipole21.nec                        b64@buried   167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        b32@buried   167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        b16@buried   167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        b8@buried    167.1337965558+29.0649449288j     0.0 s
+buried_dipole21.nec                        ref256@buried 167.1337965558+29.0649449288j     0.2 s
+buried_dipole21.nec                        ref384@buried 167.1337965558+29.0649449288j     0.5 s

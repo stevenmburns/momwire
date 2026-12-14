@@ -1,0 +1,14 @@
+ab_dipole_loaded.nec                       today@off    89.8305293092+44.0121093080j     0.2 s
+ab_dipole_loaded.nec                       b64@off      89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       b32@off      89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       b16@off      89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       b8@off       89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       ref256@off   89.8305293076+44.0121093095j     0.3 s
+ab_dipole_loaded.nec                       ref384@off   89.8305293076+44.0121093095j     0.6 s
+ab_dipole_loaded.nec                       today@buried 89.8305293092+44.0121093080j     0.1 s
+ab_dipole_loaded.nec                       b64@buried   89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       b32@buried   89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       b16@buried   89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       b8@buried    89.8305293092+44.0121093080j     0.0 s
+ab_dipole_loaded.nec                       ref256@buried 89.8305293076+44.0121093095j     0.3 s
+ab_dipole_loaded.nec                       ref384@buried 89.8305293076+44.0121093095j     0.6 s

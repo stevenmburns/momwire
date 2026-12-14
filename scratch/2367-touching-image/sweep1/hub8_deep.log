@@ -1,0 +1,14 @@
+hub8_deep.nec                              today@off    42.5803540007-105.4201816087j     0.5 s
+hub8_deep.nec                              b64@off      42.5791039613-105.4219632889j     0.3 s
+hub8_deep.nec                              b32@off      42.5665803429-105.4399967562j     0.3 s
+hub8_deep.nec                              b16@off      42.4972502628-105.5421567779j     0.3 s
+hub8_deep.nec                              b8@off       42.1787805258-105.9796301327j     0.3 s
+hub8_deep.nec                              ref256@off   42.5803730311-105.4201415532j     8.8 s
+hub8_deep.nec                              ref384@off   42.5803730938-105.4201414644j    19.6 s
+hub8_deep.nec                              today@buried 42.5803730940-105.4201414646j     0.5 s
+hub8_deep.nec                              b64@buried   42.5803730940-105.4201414646j     0.3 s
+hub8_deep.nec                              b32@buried   42.5803730940-105.4201414646j     0.3 s
+hub8_deep.nec                              b16@buried   42.5803730940-105.4201414646j     0.3 s
+hub8_deep.nec                              b8@buried    42.5803730940-105.4201414646j     0.3 s
+hub8_deep.nec                              ref256@buried 42.5803730938-105.4201414642j     8.8 s
+hub8_deep.nec                              ref384@buried 42.5803730938-105.4201414642j    19.2 s

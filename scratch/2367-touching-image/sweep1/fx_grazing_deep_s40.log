@@ -1,0 +1,14 @@
+fx_grazing_deep_s40.nec                    today@off    67.3512561437-3.2368854250j     0.3 s
+fx_grazing_deep_s40.nec                    b64@off      67.3512557262-3.2362422236j     0.1 s
+fx_grazing_deep_s40.nec                    b32@off      67.3514181775-3.2200409171j     0.1 s
+fx_grazing_deep_s40.nec                    b16@off      67.3553801808-3.0943317621j     0.1 s
+fx_grazing_deep_s40.nec                    b8@off       67.3908647071-2.5113100518j     0.1 s
+fx_grazing_deep_s40.nec                    ref256@off   67.3512599397-3.2368697845j     1.1 s
+fx_grazing_deep_s40.nec                    ref384@off   67.3512599397-3.2368697846j     2.3 s
+fx_grazing_deep_s40.nec                    today@buried 67.3512599401-3.2368697868j     0.3 s
+fx_grazing_deep_s40.nec                    b64@buried   67.3512599401-3.2368697868j     0.1 s
+fx_grazing_deep_s40.nec                    b32@buried   67.3512599401-3.2368697868j     0.1 s
+fx_grazing_deep_s40.nec                    b16@buried   67.3512599401-3.2368697868j     0.1 s
+fx_grazing_deep_s40.nec                    b8@buried    67.3512599401-3.2368697868j     0.1 s
+fx_grazing_deep_s40.nec                    ref256@buried 67.3512599397-3.2368697846j     1.2 s
+fx_grazing_deep_s40.nec                    ref384@buried 67.3512599397-3.2368697846j     2.4 s

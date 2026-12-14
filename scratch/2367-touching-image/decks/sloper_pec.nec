@@ -1,0 +1,9 @@
+CM momwire#2367 invented: a 6 m sloper at 30 deg to a PEC ground, its foot on the ground, fed there, 14 MHz
+CE
+GW 1 20 0 0 0 5.196 0 3.0 0.003
+GE 1
+GN 1
+FR 0 1 0 0 14.0 0
+EX 0 1 1 0 1 0
+XQ
+EN

@@ -1,0 +1,14 @@
+py:crossing                                today@off    169.7771222944-82.2801170477j     0.3 s
+py:crossing                                b64@off      169.7771222944-82.2801170477j     0.0 s
+py:crossing                                b32@off      169.7771222944-82.2801170477j     0.0 s
+py:crossing                                b16@off      169.7771225907-82.2801169859j     0.0 s
+py:crossing                                b8@off       169.7770772181-82.2801264421j     0.0 s
+py:crossing                                ref256@off   169.7771222953-82.2801170457j     0.4 s
+py:crossing                                ref384@off   169.7771222953-82.2801170457j     0.8 s
+py:crossing                                today@buried 169.7771222944-82.2801170477j     0.3 s
+py:crossing                                b64@buried   169.7771222944-82.2801170477j     0.0 s
+py:crossing                                b32@buried   169.7771222944-82.2801170477j     0.0 s
+py:crossing                                b16@buried   169.7771222944-82.2801170477j     0.0 s
+py:crossing                                b8@buried    169.7771222944-82.2801170477j     0.0 s
+py:crossing                                ref256@buried 169.7771222953-82.2801170457j     0.4 s
+py:crossing                                ref384@buried 169.7771222953-82.2801170457j     0.7 s

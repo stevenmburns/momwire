@@ -1,0 +1,14 @@
+fx_d4_slant.nec5.nec                       today@off    48.7808329738-28.6911912330j     9.6 s
+fx_d4_slant.nec5.nec                       b64@off      48.7817513876-28.6794119671j     8.5 s
+fx_d4_slant.nec5.nec                       b32@off      48.7874585657-28.6079064441j     9.1 s
+fx_d4_slant.nec5.nec                       b16@off      48.8088841995-28.3474925230j     9.7 s
+fx_d4_slant.nec5.nec                       b8@off       48.8681076943-27.6486345206j     9.6 s
+fx_d4_slant.nec5.nec                       ref256@off   48.7807964929-28.6917405787j    15.2 s
+fx_d4_slant.nec5.nec                       ref384@off   48.7807960311-28.6917466007j    21.5 s
+fx_d4_slant.nec5.nec                       today@buried 48.7807960255-28.6917466764j    10.8 s
+fx_d4_slant.nec5.nec                       b64@buried   48.7807960255-28.6917466764j     9.6 s
+fx_d4_slant.nec5.nec                       b32@buried   48.7807960255-28.6917466764j     9.6 s
+fx_d4_slant.nec5.nec                       b16@buried   48.7807960255-28.6917466764j     9.6 s
+fx_d4_slant.nec5.nec                       b8@buried    48.7807960255-28.6917466764j     9.8 s
+fx_d4_slant.nec5.nec                       ref256@buried 48.7807960257-28.6917466713j    27.4 s
+fx_d4_slant.nec5.nec                       ref384@buried 48.7807960257-28.6917466713j    22.1 s

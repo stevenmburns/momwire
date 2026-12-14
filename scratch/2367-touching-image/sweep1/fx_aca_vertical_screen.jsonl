@@ -1,0 +1,14 @@
+{"deck": "fx_aca_vertical_screen.nec", "label": "today@off", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[72.99446092536178, 2.4763089948458172]]], "wall": 0.652447012020275}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b64@off", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[72.99446092536178, 2.4763089948458172]]], "wall": 0.327653368934989}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b32@off", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[72.99446092536178, 2.4763089948458172]]], "wall": 0.3274374359752983}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b16@off", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[72.99446094269709, 2.4763091814113816]]], "wall": 0.32364598102867603}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b8@off", "base": 8, "ladder": [[4.0, 4]], "Z": [[[72.99445115057674, 2.4762024685613535]]], "wall": 0.32122636295389384}
+{"deck": "fx_aca_vertical_screen.nec", "label": "ref256@off", "base": 256, "ladder": [], "Z": [[[72.99446092591371, 2.4763089947273533]]], "wall": 27.175502391066402}
+{"deck": "fx_aca_vertical_screen.nec", "label": "ref384@off", "base": 384, "ladder": [], "Z": [[[72.99446092591783, 2.4763089947683787]]], "wall": 64.9893977791071}
+{"deck": "fx_aca_vertical_screen.nec", "label": "today@buried", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[72.99446092536411, 2.4763089948417027]]], "wall": 0.5473341789329425}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b64@buried", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[72.99446092536411, 2.4763089948417027]]], "wall": 0.37480616697575897}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b32@buried", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[72.99446092536411, 2.4763089948417027]]], "wall": 0.37576705298852175}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b16@buried", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[72.99446092536405, 2.4763089948736967]]], "wall": 0.3714004979701713}
+{"deck": "fx_aca_vertical_screen.nec", "label": "b8@buried", "base": 8, "ladder": [[4.0, 4]], "Z": [[[72.99446092536371, 2.4763089948510477]]], "wall": 0.3641102919355035}
+{"deck": "fx_aca_vertical_screen.nec", "label": "ref256@buried", "base": 256, "ladder": [], "Z": [[[72.99446092591457, 2.4763089947287202]]], "wall": 29.534233853104524}
+{"deck": "fx_aca_vertical_screen.nec", "label": "ref384@buried", "base": 384, "ladder": [], "Z": [[[72.99446092591826, 2.476308994747935]]], "wall": 66.62557991198264}

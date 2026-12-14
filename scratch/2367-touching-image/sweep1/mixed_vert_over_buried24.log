@@ -1,0 +1,14 @@
+mixed_vert_over_buried24.nec               today@off    27.7142627830-6412.3003382684j     0.7 s
+mixed_vert_over_buried24.nec               b64@off      27.7142627830-6412.3003382684j     0.6 s
+mixed_vert_over_buried24.nec               b32@off      27.7142627830-6412.3003382684j     0.8 s
+mixed_vert_over_buried24.nec               b16@off      27.7142627830-6412.3003382684j     0.8 s
+mixed_vert_over_buried24.nec               b8@off       27.7142627830-6412.3003382684j     0.8 s
+mixed_vert_over_buried24.nec               ref256@off   27.7142627900-6412.3003381762j   187.8 s
+mixed_vert_over_buried24.nec               ref384@off   27.7142627900-6412.3003381761j   356.6 s
+mixed_vert_over_buried24.nec               today@buried 27.7142627830-6412.3003382684j     0.6 s
+mixed_vert_over_buried24.nec               b64@buried   27.7142627830-6412.3003382684j     0.4 s
+mixed_vert_over_buried24.nec               b32@buried   27.7142627830-6412.3003382684j     0.4 s
+mixed_vert_over_buried24.nec               b16@buried   27.7142627830-6412.3003382684j     0.4 s
+mixed_vert_over_buried24.nec               b8@buried    27.7142627830-6412.3003382684j     0.4 s
+mixed_vert_over_buried24.nec               ref256@buried 27.7142627900-6412.3003381762j   148.6 s
+mixed_vert_over_buried24.nec               ref384@buried 27.7142627900-6412.3003381761j   317.9 s

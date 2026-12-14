@@ -1,0 +1,14 @@
+fx_ab_bent_pair.nec                        today@off    254.3725059451-444.4390978150j     0.2 s
+fx_ab_bent_pair.nec                        b64@off      254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        b32@off      254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        b16@off      254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        b8@off       254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        ref256@off   254.3725059446-444.4390978141j     0.5 s
+fx_ab_bent_pair.nec                        ref384@off   254.3725059446-444.4390978141j     1.1 s
+fx_ab_bent_pair.nec                        today@buried 254.3725059451-444.4390978150j     0.1 s
+fx_ab_bent_pair.nec                        b64@buried   254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        b32@buried   254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        b16@buried   254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        b8@buried    254.3725059451-444.4390978150j     0.0 s
+fx_ab_bent_pair.nec                        ref256@buried 254.3725059446-444.4390978141j     0.5 s
+fx_ab_bent_pair.nec                        ref384@buried 254.3725059446-444.4390978141j     1.1 s

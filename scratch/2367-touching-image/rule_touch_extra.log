@@ -1,0 +1,12 @@
+k0 0.293418, k_m 1.088-0.253998j
+1 deg a/L 1e-4     k0: graded 2.9e-12 | product q8 2.6e+00 q32 4.5e-01 q128 4.2e-02
+1 deg a/L 1e-4     km: graded 3.0e-12 | product q8 2.7e+00 q32 4.6e-01 q128 4.3e-02
+0.5 deg a/L 1e-3   k0: graded 2.6e-12 | product q8 3.4e+00 q32 6.2e-01 q128 5.4e-02
+0.5 deg a/L 1e-3   km: graded 2.6e-12 | product q8 3.5e+00 q32 6.5e-01 q128 5.6e-02
+20 deg a/L 0.05    k0: graded 3.1e-12 | product q8 5.8e-03 q32 9.7e-08 q128 4.1e-15
+20 deg a/L 0.05    km: graded 3.4e-12 | product q8 6.4e-03 q32 1.1e-07 q128 5.6e-15
+twin 1 deg a/L 1e-4 k0: graded 1.5e-12 | product q8 8.0e-03 q32 4.8e-04 q128 1.4e-07
+  the requested tolerance from being achieved.  The error may be 
+  underestimated.
+  return quad(f, 0, Lj, points=pts, limit=400, epsabs=0, epsrel=1e-13)[0] * u**p
+twin 1 deg a/L 1e-4 km: graded 2.3e-12 | product q8 1.1e-02 q32 6.4e-04 q128 1.8e-07

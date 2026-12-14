@@ -1,0 +1,14 @@
+{"deck": "fx_slant_base_source.nec", "label": "today@off", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.62259071917117, -18.923461034301205]]], "wall": 0.23727265803609043}
+{"deck": "fx_slant_base_source.nec", "label": "b64@off", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.65270331062015, -18.783868314334292]]], "wall": 0.07120869704522192}
+{"deck": "fx_slant_base_source.nec", "label": "b32@off", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.90454889400637, -17.785012595095946]]], "wall": 0.06931239296682179}
+{"deck": "fx_slant_base_source.nec", "label": "b16@off", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[87.8866978589047, -14.184134880938151]]], "wall": 0.06984400900546461}
+{"deck": "fx_slant_base_source.nec", "label": "b8@off", "base": 8, "ladder": [[4.0, 4]], "Z": [[[90.26323007014403, -4.996603394286681]]], "wall": 0.06887031497899443}
+{"deck": "fx_slant_base_source.nec", "label": "ref256@off", "base": 256, "ladder": [], "Z": [[[86.62166764194886, -18.92864235013841]]], "wall": 0.4161280959378928}
+{"deck": "fx_slant_base_source.nec", "label": "ref384@off", "base": 384, "ladder": [], "Z": [[[86.62166561609077, -18.928654527215738]]], "wall": 0.7718696899246424}
+{"deck": "fx_slant_base_source.nec", "label": "today@buried", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.62166561087344, -18.928654570915207]]], "wall": 0.23598467209376395}
+{"deck": "fx_slant_base_source.nec", "label": "b64@buried", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[86.62166561087345, -18.92865457091503]]], "wall": 0.07142828102223575}
+{"deck": "fx_slant_base_source.nec", "label": "b32@buried", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.62166561087348, -18.92865457091511]]], "wall": 0.07079412799794227}
+{"deck": "fx_slant_base_source.nec", "label": "b16@buried", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[86.62166561087358, -18.92865457091562]]], "wall": 0.07030327001120895}
+{"deck": "fx_slant_base_source.nec", "label": "b8@buried", "base": 8, "ladder": [[4.0, 4]], "Z": [[[86.62166561087375, -18.928654570914542]]], "wall": 0.06965984695125371}
+{"deck": "fx_slant_base_source.nec", "label": "ref256@buried", "base": 256, "ladder": [], "Z": [[[86.6216656097387, -18.928654566895222]]], "wall": 0.44870918802917004}
+{"deck": "fx_slant_base_source.nec", "label": "ref384@buried", "base": 384, "ladder": [], "Z": [[[86.6216656097382, -18.928654566894323]]], "wall": 0.8287039760034531}

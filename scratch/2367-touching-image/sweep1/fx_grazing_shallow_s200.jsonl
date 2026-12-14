@@ -1,0 +1,14 @@
+{"deck": "fx_grazing_shallow_s200.nec", "label": "today@off", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[68.38489014323295, -5.026215561490438]]], "wall": 0.6380405880045146}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b64@off", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[68.38497619201266, -5.025168755332829]]], "wall": 0.3887803429970518}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b32@off", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[68.38717357246412, -4.998905418002369]]], "wall": 0.3815234830835834}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b16@off", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[68.40108948629786, -4.834089216364946]]], "wall": 0.3727929029846564}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b8@off", "base": 8, "ladder": [[4.0, 4]], "Z": [[[68.44415361995146, -4.313616342635484]]], "wall": 0.3708132429746911}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "ref256@off", "base": 256, "ladder": [], "Z": [[[68.38488992125697, -5.026218294337215]]], "wall": 25.235498397960328}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "ref384@off", "base": 384, "ladder": [], "Z": [[[68.38488992125417, -5.026218294369624]]], "wall": 57.038076841970906}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "today@buried", "base": 128, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[68.38488992040261, -5.026218294617127]]], "wall": 0.56810444209259}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b64@buried", "base": 64, "ladder": [[0.1, 32], [1.05, 8], [4.0, 4]], "Z": [[[68.38488992040259, -5.026218294617227]]], "wall": 0.3852710039354861}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b32@buried", "base": 32, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[68.38488992040264, -5.026218294617346]]], "wall": 0.39115671801846474}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b16@buried", "base": 16, "ladder": [[1.05, 8], [4.0, 4]], "Z": [[[68.38488992040251, -5.026218294618365]]], "wall": 0.37723263597581536}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "b8@buried", "base": 8, "ladder": [[4.0, 4]], "Z": [[[68.38488992040152, -5.026218294620527]]], "wall": 0.3743955109966919}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "ref256@buried", "base": 256, "ladder": [], "Z": [[[68.3848899212306, -5.026218294458147]]], "wall": 26.20057507697493}
+{"deck": "fx_grazing_shallow_s200.nec", "label": "ref384@buried", "base": 384, "ladder": [], "Z": [[[68.38488992123051, -5.026218294456418]]], "wall": 56.778192469035275}

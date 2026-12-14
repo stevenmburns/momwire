@@ -1,0 +1,14 @@
+fx_fat_hub.nec                             today@off    70.8260929168+0.5674849165j     0.5 s
+fx_fat_hub.nec                             b64@off      70.8260929168+0.5674849165j     0.3 s
+fx_fat_hub.nec                             b32@off      70.8260929168+0.5674849165j     0.3 s
+fx_fat_hub.nec                             b16@off      70.8260929388+0.5674851019j     0.3 s
+fx_fat_hub.nec                             b8@off       70.8260804675+0.5673789283j     0.3 s
+fx_fat_hub.nec                             ref256@off   70.8260929168+0.5674849166j    13.1 s
+fx_fat_hub.nec                             ref384@off   70.8260929168+0.5674849166j    28.7 s
+fx_fat_hub.nec                             today@buried 70.8260929168+0.5674849165j     0.5 s
+fx_fat_hub.nec                             b64@buried   70.8260929168+0.5674849165j     0.3 s
+fx_fat_hub.nec                             b32@buried   70.8260929168+0.5674849165j     0.3 s
+fx_fat_hub.nec                             b16@buried   70.8260929168+0.5674849165j     0.3 s
+fx_fat_hub.nec                             b8@buried    70.8260929168+0.5674849165j     0.3 s
+fx_fat_hub.nec                             ref256@buried 70.8260929168+0.5674849166j    12.8 s
+fx_fat_hub.nec                             ref384@buried 70.8260929168+0.5674849166j    28.4 s

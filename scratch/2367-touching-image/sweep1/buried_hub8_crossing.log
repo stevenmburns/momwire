@@ -1,0 +1,14 @@
+buried_hub8_crossing.nec                   today@off    118.1678150538+52.5347906489j     0.2 s
+buried_hub8_crossing.nec                   b64@off      118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   b32@off      118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   b16@off      118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   b8@off       118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   ref256@off   118.1678150532+52.5347906494j    17.8 s
+buried_hub8_crossing.nec                   ref384@off   118.1678150532+52.5347906494j    39.5 s
+buried_hub8_crossing.nec                   today@buried 118.1678150538+52.5347906489j     0.2 s
+buried_hub8_crossing.nec                   b64@buried   118.1678150538+52.5347906489j     0.1 s
+buried_hub8_crossing.nec                   b32@buried   118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   b16@buried   118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   b8@buried    118.1678150538+52.5347906489j     0.0 s
+buried_hub8_crossing.nec                   ref256@buried 118.1678150532+52.5347906494j    20.0 s
+buried_hub8_crossing.nec                   ref384@buried 118.1678150532+52.5347906494j    45.1 s
