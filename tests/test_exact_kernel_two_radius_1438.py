@@ -536,9 +536,14 @@ def test_lines_list_only_stepped_lines():
 
 
 def test_bs2_ek_swap_converges_with_the_pair_rule(monkeypatch):
-    """bs2's EK fill across the step, swapped in: the residual is the fill's
-    own pair rule on the floored factor's kink, so it falls as n_qp_pair
-    rises (measured 4.4e-6, 4.9e-7 at 16, 32)."""
+    """bs2's EK fill across the step, swapped in. The residual was the
+    fill's own pair rule on the floored factor's kink, falling as n_qp_pair
+    rose (4.4e-6, 4.9e-7 at 16, 32). The close-pair rule (momwire#2296)
+    re-integrates those pairs with the kink a panel breakpoint, so the base
+    no longer moves with n_qp_pair (2.4e-13 between 16 and 32) and sits on
+    its quadrature limit (6.6e-9 from the rule-off fill at n_qp_pair = 128);
+    what is left, 3.1e-7 at both orders, is the swapped exact path's own
+    integration (scratch/2296-close-parallel/probe13_1438.log)."""
 
     def k2(z, a1, a2, k):
         R = np.sqrt(np.asarray(z) ** 2 + a1 * a1)
@@ -553,7 +558,7 @@ def test_bs2_ek_swap_converges_with_the_pair_rule(monkeypatch):
         lambda z, a, k: (np.zeros(np.shape(z), complex), _extended(z, a, k)),
     )
     monkeypatch.setattr(EK, "ring_kernel2", k2)
-    res = []
+    res, bases = [], []
     for nqp in (16, 32):
         kw = dict(extended_kernel=True, n_qp_pair_same_edge=8, n_qp_pair=nqp)
         with warnings.catch_warnings():
@@ -562,9 +567,10 @@ def test_bs2_ek_swap_converges_with_the_pair_rule(monkeypatch):
             sw = BSplineSolver(
                 wavelength=1.0, **STEP, exact_kernel=True, **kw
             ).compute_impedance()[0]
-        res.append(abs(complex(np.ravel(sw)[0]) - complex(np.ravel(base)[0])))
-    assert res[1] < 0.3 * res[0]
-    assert res[1] <= 1e-6 * abs(complex(np.ravel(base)[0]))
+        bases.append(complex(np.ravel(base)[0]))
+        res.append(abs(complex(np.ravel(sw)[0]) - bases[-1]))
+    assert abs(bases[1] - bases[0]) <= 1e-9 * abs(bases[1])
+    assert res[1] <= 1e-6 * abs(bases[1])
 
 
 # --------------------------------------------------------------------------

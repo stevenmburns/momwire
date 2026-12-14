@@ -77,10 +77,28 @@ def test_the_census_finds_the_close_pairs_and_nothing_else():
     assert not np.any((I_far < n1) & (J_far >= n1))
 
 
-def test_numpy_and_cpp_twins_agree():
+def _step_deck():
+    """Two collinear wires, 1 mm then 4 mm, meeting at z = 0: a radius step,
+    whose coaxial pairs across it carry the floored EK factor's kink."""
+    lo = np.array([(0.0, 0.0, z) for z in (-2.0, -0.5, -0.1, 0.0)])
+    hi = np.array([(0.0, 0.0, z) for z in (0.0, 0.1, 0.5, 10.0)])
+    return dict(
+        wires=[lo, hi],
+        n_per_edge_per_wire=[[3, 2, 2], [2, 2, 19]],
+        junctions=[[(0, "end"), (1, "start")]],
+        feeds=[(0, -1.0, 1 + 0j)],
+        wavelength=WAVELENGTH,
+        wire_radius=[0.001, 0.004],
+        extended_kernel=True,
+    )
+
+
+@pytest.mark.parametrize("which", ["close", "step"])
+def test_numpy_and_cpp_twins_agree(which, monkeypatch):
     if not cp._HAVE_ACCEL:
         pytest.skip("the accelerator does not carry the close-pair twin")
-    s = BSplineSolver(**_deck(0.005, extended_kernel=True))
+    deck = _step_deck() if which == "step" else _deck(0.005, extended_kernel=True)
+    s = BSplineSolver(**deck)
     geom = s._build_geometry()
     supp, polys = s._build_basis_polynomials(geom)[:2]
     edge_of = np.empty(geom["n_segs_total"], dtype=np.int64)
@@ -107,11 +125,24 @@ def test_numpy_and_cpp_twins_agree():
         s.eps,
         s.mu,
     )
+    kinks = []
+    roots_in = cp._roots_in
+
+    def counted(*a):
+        out = roots_in(*a)
+        kinks.extend(out)
+        return out
+
+    monkeypatch.setattr(cp, "_roots_in", counted)
     r, c, v = cp.close_pair_triplets(*args)
     rn, cn, vn = cp.close_pair_triplets_numpy(*args)
     np.testing.assert_array_equal(r, rn)
     np.testing.assert_array_equal(c, cn)
     assert np.max(np.abs(v - vn)) <= 1e-9 * np.max(np.abs(vn))
+    # the step's pairs across it are in the census and their kink is split
+    # on; an equal-radius deck never enters that path
+    across = a_row[I] != a_row[J]
+    assert bool(np.any(across)) == bool(kinks) == (which == "step")
 
 
 def test_swept_and_per_k_routes_agree_on_a_close_deck():
