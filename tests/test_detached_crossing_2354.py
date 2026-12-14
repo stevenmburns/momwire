@@ -135,8 +135,11 @@ def test_a_detached_deck_takes_the_crossing_serve(monkeypatch):
     assert solver._detached_radii() is None  # one radius: the shipped serve
     Z = _z(detached())
     assert np.all(np.isfinite(Z))
-    # under the table's size scope, so the Python serve filled it
-    assert bspline._CROSSING_CHEB_ROUTE == {"small": 1}
+    # under the table's size scope, so the Python serve filled it; a numpy
+    # with no bundled OpenBLAS (macOS) declines the table before sizing
+    has_blas = _aca.numpy_cblas(bspline._CROSSING_CHEB_BLAS) is not None
+    want = {"small": 1} if has_blas else {"no-blas": 1}
+    assert bspline._CROSSING_CHEB_ROUTE == want
     assert calls == {"split": 1, "completions": 1}
 
 
