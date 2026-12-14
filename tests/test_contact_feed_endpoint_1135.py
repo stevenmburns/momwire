@@ -68,10 +68,14 @@ def test_a_position_off_the_wire_is_still_refused():
 def test_the_grounded_endpoint_is_the_certified_contact_drive():
     """`test_contact_nec5_lane.py` drives its base-fed monopoles at exactly
     this arclength and model. Pinned against that lane's own configuration, so
-    the position this type now admits is the one already certified."""
+    the position this type now admits is the one already certified.
+
+    momwire#2367 grades the foot segment against its own image (a touching
+    pair the product rule took at q = 8): was 39.201378866 + j22.566288940,
+    0.021 ohm off the q = 128 answer, which this now matches to 1.8e-12."""
     z, _ = _monopole(0.0, grounded=True).compute_impedance()
     assert complex(z) == pytest.approx(
-        complex(39.201378865973574, 22.566288939925254), rel=1e-9
+        complex(39.20133165519356, 22.586872482854517), rel=1e-9
     )
 
 

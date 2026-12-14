@@ -126,17 +126,20 @@ def test_the_close_pair_rule_carries_the_shipped_default():
     crossing node, the product rule sampling their ridge; the close-pair rule
     (momwire#2296) re-integrates exactly those pairs, and the default order
     now lands 4.6e-5 ohm from the q=128 reference. So this deck no longer
-    tells `BURIED_N_QP_PAIR` from `DEFAULT_N_QP_PAIR`: the constants' order is
-    still pinned below, the physics that justified the gap is not.
+    tells `BURIED_N_QP_PAIR` from `DEFAULT_N_QP_PAIR`, and since momwire#2367
+    (the touching image pairs graded too) no deck does: both read 8.
     """
     assert abs(_z(DEFAULT_N_QP_PAIR) - _z(REF_Q)) < 1e-3
 
 
-def test_the_two_constants_are_ordered_and_the_buried_one_is_the_larger():
+def test_the_buried_constant_is_never_coarser_than_free_space():
     """Cheap, but it is the invariant the whole file rests on: if these ever
     invert, every gate above still passes while the class silently gets
-    COARSER quadrature than free space."""
-    assert BURIED_N_QP_PAIR > DEFAULT_N_QP_PAIR
+    COARSER quadrature than free space. Equal since momwire#2367: every pair
+    the buried order used to serve under 0.75 lengths' closest approach is
+    on the graded close-pair rule, whatever the fill's order (was strictly
+    larger, 128 against 8)."""
+    assert BURIED_N_QP_PAIR >= DEFAULT_N_QP_PAIR
 
 
 @pytest.mark.slow

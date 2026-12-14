@@ -134,13 +134,19 @@ DECKS = {
 # screen12 by 4.6e-7, 1.4e-6 and 1.6e-6 relative: hub
 # 148.634974177−30.461000552j, crossing 169.777275591−82.279892411j, screen12
 # 105.070811317−54.250454095j before it.
+# momwire#2367 (the touching image pairs graded, each radial's node segment
+# against its own image at the crossing node): hub was 148.635041186 -
+# 30.461021557j and screen12 105.070788670 - 54.250638079j, 3.7e-5 and
+# 3.5e-5 ohm off their graded q = 384 limits (148.635051159 - 30.460985967j,
+# 105.070795435 - 54.250603736j: scratch/2367-touching-image/sweep1), which
+# they now read to 4e-9; crossing has no touching pair and did not move.
 Z_PINNED = {
-    "hub": 148.635041186 - 30.461021557j,
+    "hub": 148.635051155 - 30.460985971j,
     "crossing": 169.777122293 - 82.280117049j,
     # Measured on the NUMPY path at f537080 and asserted equal on both here;
     # this deck is new with these tests, so the pin is a same-commit record of
     # the reference's answer rather than a value inherited from before it.
-    "screen12": 105.070788670 - 54.250638079j,
+    "screen12": 105.070795432 - 54.250603745j,
 }
 
 

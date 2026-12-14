@@ -154,10 +154,13 @@ def test_the_cardioid_reports_at_its_real_wires_not_at_the_phantom():
     # j21.15496860. momwire#2296 (each vertical's collinear and touching
     # pairs on the graded rule) moved them by 4.2e-3 and 2.5e-3 relative,
     # from 36.62352000 - j20.04869776 and 69.07362200 + j21.16060959.
-    assert rows[0].impedance.real == pytest.approx(36.63419382, rel=1e-6)
-    assert rows[0].impedance.imag == pytest.approx(-19.87524427, rel=1e-6)
-    assert rows[1].impedance.real == pytest.approx(69.09391830, rel=1e-6)
-    assert rows[1].impedance.imag == pytest.approx(21.34371340, rel=1e-6)
+    # momwire#2367 (each vertical's foot segment against its own image on
+    # the graded rule) moved them by 1.5e-3 and 8.9e-4 relative, from
+    # 36.63419382 - j19.87524427 and 69.09391830 + j21.34371340.
+    assert rows[0].impedance.real == pytest.approx(36.63473371, rel=1e-6)
+    assert rows[0].impedance.imag == pytest.approx(-19.81179868, rel=1e-6)
+    assert rows[1].impedance.real == pytest.approx(69.09516767, rel=1e-6)
+    assert rows[1].impedance.imag == pytest.approx(21.40798869, rel=1e-6)
 
 
 def test_the_gyrator_row_is_the_connection_point_the_solve_already_carried():
