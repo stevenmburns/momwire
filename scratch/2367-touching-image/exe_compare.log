@@ -1,0 +1,6 @@
+decks 122 at 2 thread(s): C++ route 119, refused by this build 3
+expected refusals (not served by this build): bspline:_buried-capped-plan 3
+by route: cxx:threads 119, refused:bspline:_buried-capped-plan 3
+runs whose arrays were compared, C++ vs fallback (y, coeffs, v_applied, v_gap, i_port, i_source): 0
+compared against: launcher + python
+mismatches 0

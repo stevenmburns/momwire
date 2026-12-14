@@ -69,7 +69,9 @@ def main():
             bad.append(deck)
         if n or m:
             print(f"| {deck} | {dialect} | {n} | {m} |", flush=True)
-    print(f"\n{len(entries)} bs2 entries; moved without a touching pair: {bad or 'none'}")
+    print(
+        f"\n{len(entries)} bs2 entries; moved without a touching pair: {bad or 'none'}"
+    )
     seen = {(d, di, b) for d, di, b in entries}
     print(f"moved entries not rendered here: {sorted(set(mv) - seen) or 'none'}")
 

@@ -1,0 +1,19 @@
+load at start: 0.48 5.38 8.83 1/701 937167
+buried_hub32_crossing.nec    avx2 T=8  fill   106.10 ->    88.30 ms  total   128.11 ->   108.30 ms
+buried_hub32_crossing.nec    sse2 T=2  fill   428.64 ->   371.66 ms  total   449.11 ->   391.85 ms
+hub8.nec                     avx2 T=8  fill    80.58 ->    76.72 ms  total   100.91 ->    94.43 ms
+hub8.nec                     sse2 T=2  fill   174.28 ->   168.98 ms  total   182.71 ->   177.75 ms
+fx_ab_hub16.nec              avx2 T=8  fill    28.93 ->    26.14 ms  total    43.61 ->    40.44 ms
+fx_ab_hub16.nec              sse2 T=2  fill   107.48 ->    95.00 ms  total   119.93 ->   107.44 ms
+fx_slant_base_source.nec     avx2 T=8  fill    11.19 ->    10.07 ms  total    23.35 ->    19.61 ms
+fx_slant_base_source.nec     sse2 T=2  fill    31.26 ->    29.44 ms  total    38.17 ->    36.71 ms
+load after exe: 1.29 5.25 8.72 1/700 940186
+buried_hub32_crossing.nec    avx2 T=8  fill   141.03 ->   119.05 ms  total   161.12 ->   139.00 ms
+hub8.nec                     avx2 T=8  fill    88.36 ->    86.60 ms  total    96.62 ->    94.98 ms
+fx_ab_hub16.nec              avx2 T=8  fill    43.20 ->    39.08 ms  total    54.57 ->    50.37 ms
+fx_slant_base_source.nec     avx2 T=8  fill    33.26 ->    32.26 ms  total    35.86 ->    34.90 ms
+buried_hub32_crossing.nec    sse2 T=2  fill   451.79 ->   392.56 ms  total   474.35 ->   415.24 ms
+hub8.nec                     sse2 T=2  fill   174.13 ->   168.59 ms  total   181.46 ->   175.84 ms
+fx_ab_hub16.nec              sse2 T=2  fill   118.95 ->   105.80 ms  total   129.94 ->   116.60 ms
+fx_slant_base_source.nec     sse2 T=2  fill    50.66 ->    48.79 ms  total    53.08 ->    51.24 ms
+load at end: 1.54 5.06 8.58 1/701 940767
