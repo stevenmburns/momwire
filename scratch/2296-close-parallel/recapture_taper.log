@@ -1,0 +1,143 @@
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:301: RazorFarMeshClass: razor2p is first order in the far mesh: its path (razor-blade) testing rule is NEC-5's, which converges more slowly than a Galerkin-tested basis, so a coarse answer is systematically off rather than noisy. Measured over 88 antennaknobs catalog decks at their shipped mesh density, the driving-point impedance is a median 3.3 % from converged, with a tail to 34 % (2.29 ohm median in absolute terms, though the relative figure is the readable one: in ohms the ranking follows |Z| rather than accuracy). The ground barely matters — free-space and Sommerfeld medians agree to 2 %. It is order 1 in the mesh, so DOUBLING the segment count on the razor path roughly HALVES the error; there is no mesh at which it is free. For a converged answer use BSplineSolver (degree 2), which is already converged at these same segment counts. Advisory: nothing is remeshed and nothing is refused — a coarse mesh is a legitimate thing to ask for, and every rung of a convergence ladder but the last is one. See stevenmburns/momwire#845 (antennaknobs scratch/845-mesh-policy, commit 6bafd991d).
+  return RazorSolver(**common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: RazorFarMeshClass: razor2p is first order in the far mesh: its path (razor-blade) testing rule is NEC-5's, which converges more slowly than a Galerkin-tested basis, so a coarse answer is systematically off rather than noisy. Measured over 88 antennaknobs catalog decks at their shipped mesh density, the driving-point impedance is a median 3.3 % from converged, with a tail to 34 % (2.29 ohm median in absolute terms, though the relative figure is the readable one: in ohms the ranking follows |Z| rather than accuracy). The ground barely matters — free-space and Sommerfeld medians agree to 2 %. It is order 1 in the mesh, so DOUBLING the segment count on the razor path roughly HALVES the error; there is no mesh at which it is free. For a converged answer use BSplineSolver (degree 2), which is already converged at these same segment counts. Advisory: nothing is remeshed and nothing is refused — a coarse mesh is a legitimate thing to ask for, and every rung of a convergence ladder but the last is one. See stevenmburns/momwire#845 (antennaknobs scratch/845-mesh-policy, commit 6bafd991d).
+  return RazorSolver(nec5_quadrature=True, **common)
+  ward N=20   nec5=73.7270+0.6054j (0.3s)
+  ward N=40   nec5=74.8360+4.3875j (0.1s)
+  ward N=60   nec5=75.2020+5.6039j (0.1s)
+  ward N=80   nec5=75.3950+6.2320j (0.1s)
+  ward N=100  nec5=75.5190+6.6207j (0.1s)
+  ward N=140  nec5=75.6720+7.0809j (0.2s)
+  ward N=200  nec5=75.8000+7.4327j (0.2s)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 9 (1.5 radii), 8 (1.68 radii), 7 (1.9 radii) have segments shorter than 2 radii, worst 1.5 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:297: ShortSegments: BSplineSolver: wires 9 (1.5 radii), 8 (1.68 radii), 7 (1.9 radii) have segments shorter than 2 radii, worst 1.5 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:301: ShortSegments: RazorSolver: wires 9 (1.5 radii), 8 (1.68 radii), 7 (1.9 radii) have segments shorter than 2 radii, worst 1.5 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(**common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 9 (1.5 radii), 8 (1.68 radii), 7 (1.9 radii) have segments shorter than 2 radii, worst 1.5 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+  ward N=280  nec5=75.8980+7.6644j (0.3s)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 9 (1.05 radii), 8 (1.18 radii), 7 (1.33 radii), 6 (1.54 radii), and 1 more have segments shorter than 2 radii, worst 1.05 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:297: ShortSegments: BSplineSolver: wires 9 (1.05 radii), 8 (1.18 radii), 7 (1.33 radii), 6 (1.54 radii), and 1 more have segments shorter than 2 radii, worst 1.05 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:301: ShortSegments: RazorSolver: wires 9 (1.05 radii), 8 (1.18 radii), 7 (1.33 radii), 6 (1.54 radii), and 1 more have segments shorter than 2 radii, worst 1.05 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(**common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 9 (1.05 radii), 8 (1.18 radii), 7 (1.33 radii), 6 (1.54 radii), and 1 more have segments shorter than 2 radii, worst 1.05 on wire 9; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+  ward N=400  nec5=75.9840+7.8400j (0.6s)
+ step2 N=24   nec5=128.9400-22.5390j (0.0s)
+ step2 N=48   nec5=130.8600-17.1180j (0.0s)
+ step2 N=72   nec5=131.4200-15.4180j (0.0s)
+ step2 N=96   nec5=131.7000-14.5570j (0.1s)
+ step2 N=144  nec5=131.9800-13.6700j (0.1s)
+ step2 N=192  nec5=132.1200-13.2130j (0.1s)
+ step2 N=280  nec5=132.2600-12.7840j (0.2s)
+ step2 N=400  nec5=132.3500-12.5250j (0.5s)
+   fat N=20   nec5=84.0740+34.8160j (0.0s)
+   fat N=40   nec5=86.0160+39.1950j (0.0s)
+   fat N=60   nec5=86.7790+40.7130j (0.1s)
+   fat N=80   nec5=87.2310+41.5210j (0.1s)
+   fat N=100  nec5=87.5450+42.0260j (0.1s)
+   fat N=140  nec5=87.9730+42.6240j (0.1s)
+   fat N=200  nec5=88.3790+43.0710j (0.1s)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 3 (1.5 radii), 4 (1.5 radii), 6 (1.5 radii), 7 (1.5 radii), and 6 more have segments shorter than 2 radii, worst 1.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:297: ShortSegments: BSplineSolver: wires 3 (1.5 radii), 4 (1.5 radii), 6 (1.5 radii), 7 (1.5 radii), and 6 more have segments shorter than 2 radii, worst 1.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:301: ShortSegments: RazorSolver: wires 3 (1.5 radii), 4 (1.5 radii), 6 (1.5 radii), 7 (1.5 radii), and 6 more have segments shorter than 2 radii, worst 1.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(**common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 3 (1.5 radii), 4 (1.5 radii), 6 (1.5 radii), 7 (1.5 radii), and 6 more have segments shorter than 2 radii, worst 1.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+   fat N=280  nec5=88.7270+43.3450j (0.3s)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 3 (1.05 radii), 4 (1.05 radii), 6 (1.05 radii), 7 (1.05 radii), and 6 more have segments shorter than 2 radii, worst 1.05 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:297: ShortSegments: BSplineSolver: wires 3 (1.05 radii), 4 (1.05 radii), 6 (1.05 radii), 7 (1.05 radii), and 6 more have segments shorter than 2 radii, worst 1.05 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:301: ShortSegments: RazorSolver: wires 3 (1.05 radii), 4 (1.05 radii), 6 (1.05 radii), 7 (1.05 radii), and 6 more have segments shorter than 2 radii, worst 1.05 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(**common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 3 (1.05 radii), 4 (1.05 radii), 6 (1.05 radii), 7 (1.05 radii), and 6 more have segments shorter than 2 radii, worst 1.05 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+   fat N=400  nec5=89.0650+43.5120j (0.5s)
+  thin N=20   nec5=78.8750+31.2200j (0.0s)
+  thin N=40   nec5=79.8100+35.7320j (0.0s)
+  thin N=60   nec5=80.0790+37.0160j (0.0s)
+  thin N=80   nec5=80.2100+37.6370j (0.1s)
+  thin N=100  nec5=80.2880+38.0100j (0.1s)
+  thin N=140  nec5=80.3810+38.4450j (0.1s)
+  thin N=200  nec5=80.4550+38.7880j (0.1s)
+  thin N=280  nec5=80.5090+39.0340j (0.2s)
+  thin N=400  nec5=80.5550+39.2360j (0.5s)
+/home/smburns/mw-2296/src/momwire/deck/_solver.py:1197: RadiusStepJunction: SinusoidalSolver: wires of different radius meet at a junction: wire indices 0 and 1 (1.03 mm to 10 mm). At a change of wire radius this basis follows NEC-2, including NEC-2's known weakness there: it underestimates the effect of the step, and more so as the mesh is refined. Basis sg or bspline gives the converged answer (momwire#1632, momwire#1644).
+  solver = solver_class(
+sin/ step2 N=26   sin=122.8024-7.7254j nec2c=122.9000-6.9443j
+/home/smburns/mw-2296/src/momwire/deck/_solver.py:1197: RadiusStepJunction: SinusoidalSolver: wires of different radius meet at a junction: wire indices 0 and 1 (1.03 mm to 10 mm). At a change of wire radius this basis follows NEC-2, including NEC-2's known weakness there: it underestimates the effect of the step, and more so as the mesh is refined. Basis sg or bspline gives the converged answer (momwire#1632, momwire#1644).
+  solver = solver_class(
+sin/ step2 N=50   sin=121.2373-6.7961j nec2c=121.3400-6.0973j
+sin/ step2 N=74   sin=120.3132-6.2523j nec2c=120.4100-5.6276j
+sin/ step2 N=98   sin=119.6568-5.8687j nec2c=119.7400-5.3142j
+sin/ step2 N=146  sin=118.7410-5.3404j nec2c=118.8100-4.9162j
+sin/ step2 N=194  sin=118.1106-4.9871j nec2c=118.1600-4.6755j
+sin/ step2 N=282  sin=117.3382-4.5833j nec2c=117.3700-4.4241j
+sin/ step2 N=402  sin=116.7060-4.3151j nec2c=116.7200-4.2592j
+sin/  thin N=30   sin=80.1600+39.1752j nec2c=80.1800+39.2960j
+sin/  thin N=50   sin=80.3150+39.3734j nec2c=80.3350+39.4910j
+sin/  thin N=70   sin=80.3929+39.4782j nec2c=80.4130+39.5940j
+sin/  thin N=90   sin=80.4412+39.5464j nec2c=80.4610+39.6600j
+sin/  thin N=110  sin=80.4747+39.5957j nec2c=80.4940+39.7070j
+sin/  thin N=150  sin=80.5191+39.6646j nec2c=80.5380+39.7730j
+sin/  thin N=210  sin=80.5591+39.7310j nec2c=80.5770+39.8340j
+sin/  thin N=290  sin=80.5912+39.7884j nec2c=80.6080+39.8860j
+sin/  thin N=410  sin=80.6205+39.8448j nec2c=80.6360+39.9330j
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: RazorFarMeshClass: razor2p is first order in the far mesh: its path (razor-blade) testing rule is NEC-5's, which converges more slowly than a Galerkin-tested basis, so a coarse answer is systematically off rather than noisy. Measured over 88 antennaknobs catalog decks at their shipped mesh density, the driving-point impedance is a median 3.3 % from converged, with a tail to 34 % (2.29 ohm median in absolute terms, though the relative figure is the readable one: in ohms the ranking follows |Z| rather than accuracy). The ground barely matters — free-space and Sommerfeld medians agree to 2 %. It is order 1 in the mesh, so DOUBLING the segment count on the razor path roughly HALVES the error; there is no mesh at which it is free. For a converged answer use BSplineSolver (degree 2), which is already converged at these same segment counts. Advisory: nothing is remeshed and nothing is refused — a coarse mesh is a legitimate thing to ask for, and every rung of a convergence ladder but the last is one. See stevenmburns/momwire#845 (antennaknobs scratch/845-mesh-policy, commit 6bafd991d).
+  return RazorSolver(nec5_quadrature=True, **common)
+kernA N=40   D/a=10.51 nec5=86.0160+39.1950j
+kernA N=60   D/a=7.01 nec5=86.7790+40.7130j
+kernA N=100  D/a=4.20 nec5=87.5450+42.0260j
+kernA N=140  D/a=3.00 nec5=87.9730+42.6240j
+kernA N=200  D/a=2.10 nec5=88.3790+43.0710j
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 3 (1.5 radii), 4 (1.5 radii), 6 (1.5 radii), 7 (1.5 radii), and 6 more have segments shorter than 2 radii, worst 1.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 3 (1.5 radii), 4 (1.5 radii), 6 (1.5 radii), 7 (1.5 radii), and 6 more have segments shorter than 2 radii, worst 1.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+kernA N=280  D/a=1.50 nec5=88.7270+43.3450j
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 3 (1 radii), 4 (1 radii), 6 (1 radii), 7 (1 radii), and 6 more have segments shorter than 2 radii, worst 1 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 3 (1 radii), 4 (1 radii), 6 (1 radii), 7 (1 radii), and 6 more have segments shorter than 2 radii, worst 1 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+kernA N=420  D/a=1.00 nec5=89.1030+43.4970j
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 3 (0.701 radii), 4 (0.701 radii), 6 (0.701 radii), 7 (0.701 radii), and 6 more have segments shorter than 2 radii, worst 0.701 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: GapMeshFloor: BSplineSolver: the impedance is unreliable at source 0 (wire 5 at 0.5255 m), where the segments are down to 0.701 of the radius over 42 radii (extended_kernel=True holds to delta/a ~ 0.6, which covers this). This solver's thin-wire model with a delta-gap source does not converge where the segments at a gap are shorter than the wire radius: the answer drifts toward 0 ohm as they shrink. exact_kernel=True with an end-port feed (two facing wire ends driven through junction_ports) converges at this mesh (momwire#1408). Advisory: nothing is remeshed. See stevenmburns/momwire#959.
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 3 (0.701 radii), 4 (0.701 radii), 6 (0.701 radii), 7 (0.701 radii), and 6 more have segments shorter than 2 radii, worst 0.701 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: GapMeshFloor: RazorSolver: the impedance is unreliable at source 0 (wire 5 at 0.5255 m), where the segments are down to 0.701 of the radius over 42 radii (extended_kernel=True holds to delta/a ~ 0.6, which covers this). This solver's thin-wire model with a delta-gap source does not converge where the segments at a gap are shorter than the wire radius: the answer drifts toward 0 ohm as they shrink. exact_kernel=True removes the collapse, but this solver's knot gap has zero width, so its reactance still drifts (about 4 ln2 w eps0 a of susceptance per halving); a gap of fixed width is bspline's end-port feed (momwire#1408). Advisory: nothing is remeshed. See stevenmburns/momwire#959.
+  return RazorSolver(nec5_quadrature=True, **common)
+kernA N=600  D/a=0.70 nec5=89.4130+43.5920j
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: ShortSegments: BSplineSolver: wires 3 (0.5 radii), 4 (0.5 radii), 6 (0.5 radii), 7 (0.5 radii), and 6 more have segments shorter than 2 radii, worst 0.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:293: GapMeshFloor: BSplineSolver: the impedance is unreliable at source 0 (wire 5 at 0.5255 m), where the segments are down to 0.5 of the radius over 42 radii. This solver's thin-wire model with a delta-gap source does not converge where the segments at a gap are shorter than the wire radius: the answer drifts toward 0 ohm as they shrink. exact_kernel=True with an end-port feed (two facing wire ends driven through junction_ports) converges at this mesh (momwire#1408). Advisory: nothing is remeshed. See stevenmburns/momwire#959.
+  return BSplineSolver(
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: ShortSegments: RazorSolver: wires 3 (0.5 radii), 4 (0.5 radii), 6 (0.5 radii), 7 (0.5 radii), and 6 more have segments shorter than 2 radii, worst 0.5 on wire 3; below 2 radii the thin-wire kernels are outside their validity and results stop converging (momwire#1378).
+  return RazorSolver(nec5_quadrature=True, **common)
+/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py:303: GapMeshFloor: RazorSolver: the impedance is unreliable at source 0 (wire 5 at 0.5255 m), where the segments are down to 0.5 of the radius over 42 radii. This solver's thin-wire model with a delta-gap source does not converge where the segments at a gap are shorter than the wire radius: the answer drifts toward 0 ohm as they shrink. exact_kernel=True removes the collapse, but this solver's knot gap has zero width, so its reactance still drifts (about 4 ln2 w eps0 a of susceptance per halving); a gap of fixed width is bspline's end-port feed (momwire#1408). Advisory: nothing is remeshed. See stevenmburns/momwire#959.
+  return RazorSolver(nec5_quadrature=True, **common)
+kernA N=840  D/a=0.50 nec5=89.6820+43.5810j
+Traceback (most recent call last):
+  File "/home/smburns/mw-2296/scratch/2296-close-parallel/recapture_taper.py", line 55, in <module>
+    cap.main()
+  File "/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py", line 414, in main
+    _write_golden(matched, sin_lane, kernel_a)
+  File "/home/smburns/mw-2296/scripts/capture_taper_nec5_lane.py", line 504, in _write_golden
+    subprocess.run(["ruff", "format", str(GOLDEN)], check=True)
+  File "/home/smburns/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/smburns/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/home/smburns/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'ruff'
+rc=1
