@@ -287,7 +287,7 @@ def test_the_screen_lands_near_its_converged_answer_at_the_default_order():
 def test_close_buried_pair_is_passive_and_its_order_drops_out():
     """Two parallel buried wires 5 mm apart: a passive 2-port with
     |Z12| < |Z11|, and with the close pairs re-integrated the buried fill's
-    pair order no longer moves the answer (32 against the default 128)."""
+    pair order no longer moves the answer (32 against the default 8)."""
     zs = []
     for q in (None, 32):
         kw = _buried_pair(1)

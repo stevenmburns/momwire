@@ -108,10 +108,10 @@ class BuriedQuadrature:
 # is below the interface). Its C++ twins, `_nec5_bspline_printout_core.cpp`
 # and `_accel_razor_solve.cpp`'s buried-stages hook, carry the same literals.
 BSPLINE = BuriedQuadrature(
-    base_order=128,
-    ladder=((0.1, 32), (1.05, 8), (4.0, 4)),
-    wholly_buried_order=128,
-    wholly_buried_ladder=((0.1, 32), (1.05, 8), (4.0, 4)),
+    base_order=8,
+    ladder=((4.0, 4),),
+    wholly_buried_order=8,
+    wholly_buried_ladder=((4.0, 4),),
     near=None,
     reason=(
         "momwire#1752. At the old base 32 (momwire#760) the near-contact pairs "
@@ -138,7 +138,20 @@ BSPLINE = BuriedQuadrature(
         "From exactly 1.0 it moves those decks up to 6.3e-2 ohm; from 1.0001 "
         "to 1.25 every deck reads the same. Over the 15-deck set and 21 more "
         "buried decks Z_in moves <= 1.6e-12 of max|Z|, and no error against "
-        "a q = 256 or 384 reference grows by more than 1.6e-12 of max|Z|."
+        "a q = 256 or 384 reference grows by more than 1.6e-12 of max|Z|. "
+        "momwire#2367: the touching image pairs have no closed form anywhere "
+        "(a ground-contact end keeps its value-1 basis and its image is the "
+        "image fill's like any pair), so #2296's graded rule takes them too: "
+        "<= 3.4e-12 per moment against nested adaptive quadrature over wedges "
+        "from 0.5 to 180 degrees and a/L from 1e-4 to 0.05, where the product "
+        "rule at 128 is 2.2e-4 off on fx_slant_base_source's 2.29-degree "
+        "pair. With every pair under 0.75 lengths' closest approach graded "
+        "whatever the fill's order, no pair is left for 128 or 32: "
+        "fx_slant_base_source reads its graded q = 384 limit to 4.2e-9 ohm at "
+        "every base from 8 to 128 (5.3e-3 before), and over the 34 decks base "
+        "8 under the order-4 rung alone sits within 2.0e-13 of max|Z| of base "
+        "128, no error against a graded q = 256 or 384 reference growing by "
+        "more than 3.6e-16 of max|Z|."
     ),
 )
 

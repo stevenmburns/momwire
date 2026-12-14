@@ -224,8 +224,8 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
         // the switch reads its same-edge blocks in their Toeplitz form, and
         // keys the crossing serve's cross family (momwire#2237 step 6)
         // `BURIED_N_QP_PAIR` / `BURIED_PAIR_ORDER_LADDER` (momwire#1752 S2)
-        fp.n_qp_pair = 128;
-        fp.ladder = {{0.1, 32}, {1.05, 8}, {4.0, 4}};
+        fp.n_qp_pair = 8;
+        fp.ladder = {{4.0, 4}};
         // the served note's outcome for this solve, as
         // `BSplineSolver._compute_Z_operator_buried` decides it: keyed, else
         // declined by a main sandwich, else the buried fill's reason

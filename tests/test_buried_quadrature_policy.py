@@ -51,7 +51,7 @@ BENT_PAIR = FIX / "bspline_printout_buried" / "ab_bent_pair.nec"
 
 def test_bspline_reads_its_entry():
     b = BQ.BSPLINE
-    assert bspline.BURIED_N_QP_PAIR == b.base_order == 128
+    assert bspline.BURIED_N_QP_PAIR == b.base_order == 8
     assert bspline.BURIED_PAIR_ORDER_LADDER == b.ladder
     # bspline has one rule for every buried deck: its wholly-buried fields
     # are not a second knob, so they may not say something else
@@ -148,10 +148,12 @@ def test_bsplines_cxx_copies_are_its_entry():
     assert {"_nec5_bspline_printout_core.cpp", "_accel_razor_solve.cpp"} <= set(found)
     want = (BQ.BSPLINE.base_order, BQ.BSPLINE.ladder)
     assert all(v == want for vs in found.values() for v in vs), found
-    # and no copy has dropped the marker: every buried `fp.n_qp_pair` literal
-    # in the sources is one the regex above read
+    # and no copy has dropped the marker: every literal `fp.ladder` in the
+    # sources is one the regex above read (since momwire#2367 the buried base
+    # is the free-space 8, so the order literal no longer tells them apart;
+    # the free-space fills spell their ladder `default_ladder(8)`)
     bare = sum(
-        len(re.findall(r"fp\.n_qp_pair = 128;", p.read_text(encoding="utf-8")))
+        len(re.findall(r"fp\.ladder = \{\{", p.read_text(encoding="utf-8")))
         for p in _cxx_sources()
     )
     assert bare == sum(len(vs) for vs in found.values())

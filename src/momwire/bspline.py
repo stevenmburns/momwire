@@ -129,17 +129,20 @@ from ._vec3 import norm3, dot3
 # Two constants because there are two fills; see that property for the
 # measurements and for why the buried order is not applied everywhere.
 DEFAULT_N_QP_PAIR = 8
-# The buried base order serves only the pairs under the ladder's first rung
-# (`BURIED_PAIR_ORDER_LADDER`): since momwire#1752 S2 (Steve's option (b),
-# 10-29), the NEAR-CONTACT pairs, centre distance under a tenth of the longer
-# segment -- in practice a buried wire's own image where it climbs to a
-# crossing node at the surface. 32 (momwire#760) was not converged there:
+# The buried base order serves the pairs under the ladder's first rung
+# (`BURIED_PAIR_ORDER_LADDER`). From momwire#1752 S2 (Steve's option (b),
+# 10-29) to #2367 it was 128 under a tenth of a length: the NEAR-CONTACT
+# pairs, in practice a buried wire's own image where it climbs to a crossing
+# node at the surface. 32 (momwire#760) was not converged there:
 # fx_slant_base_source read 86.905-17.784j at 32, 86.653-18.783j at 64,
 # 86.622-18.923j at 128 and 86.6215-18.9278j at 256/512, a 1.18 ohm
-# quadrature error against a 0.52 ohm mesh error. 128 lands within 0.004 ohm.
-# The values and their reason are declared in `_buried_quadrature.BSPLINE`,
-# beside SG's deliberately different entry; these names are bspline's reading
-# of that record.
+# quadrature error against a 0.52 ohm mesh error; 128 sat 5.3e-3 ohm off its
+# q = 384 limit (#2366). momwire#2367: those pairs are TOUCHING image pairs,
+# which #2296's graded rule now takes as well, so no order reaches them and
+# the base is 8: fx_slant_base_source reads its graded limit to 4.2e-9 ohm at
+# every base from 8 to 128. The values and their reason are declared in
+# `_buried_quadrature.BSPLINE`, beside SG's deliberately different entry;
+# these names are bspline's reading of that record.
 BURIED_N_QP_PAIR = _buried_quadrature.BSPLINE.base_order
 
 # The distance-adaptive pair-order LADDER (momwire#906), resolved per deck by
@@ -202,6 +205,16 @@ DEFAULT_PAIR_ORDER_LADDER = ((16.0, 4),)
 # leaves alone is at least 0.75 lengths away, where 8 points hold 2e-9.
 # Z_in moves <= 1.6e-12 of max|Z| over 36 buried decks. Was ((0.1, 32),
 # (1.5, 16), (2.0, 8), (4.0, 4)).
+# momwire#2367: the graded rule takes the touching image pairs too, so
+# every pair under 0.75 lengths' closest approach is graded whatever the
+# fill's order, and a pair it leaves to the product rule holds 2e-9 at 8
+# points at any ratio. The 32 rung goes with the base 128: base 8, the
+# order-4 rung from 4 lengths. Over #2366's 34 buried decks
+# (`scratch/2367-touching-image/fix_sweep1.md`) base 8 sits within 2.0e-13
+# of max|Z| of base 128, both graded, and no error against a graded q = 256
+# / 384 reference grows by more than 3.6e-16 of max|Z|; the decks with
+# touching image pairs fall from up to 5.3e-3 ohm off to <= 5.1e-9. Was
+# ((0.1, 32), (1.05, 8), (4.0, 4)) under the base 128.
 BURIED_PAIR_ORDER_LADDER = _buried_quadrature.BSPLINE.ladder
 
 # The buried fill's `pair_reuse` outcome (momwire#2237 step 6), in the fill
@@ -1617,12 +1630,12 @@ class BSplineSolver(
         whose centre distance over the longer segment meets a tier's ratio
         takes that tier's order; the rest pay `n_qp_pair`. Resolved from the
         deck like `n_qp_pair` when None: buried decks get
-        `BURIED_PAIR_ORDER_LADDER` = ((0.1, 32), (1.05, 8), (4, 4)) under
-        the base 128 (momwire#1752 S2 and H2, momwire#2366), free-space decks
+        `BURIED_PAIR_ORDER_LADDER` = ((4, 4),) under the base 8
+        (momwire#1752 H2, momwire#2366, momwire#2367), free-space decks
         `DEFAULT_PAIR_ORDER_LADDER` = ((16, 4),) since momwire#907 — one tier
         there, because the base order 8 already IS the order-8 rung. Tiers at
-        or above the base order are dropped, so an explicit `n_qp_pair=8`
-        under the buried default also leaves ((16, 4),). The per-block phase
+        or above the base order are dropped, so an explicit `n_qp_pair=4`
+        leaves no tier on either default. The per-block phase
         guard in `_seg_seg_full_moments_offedge` drops the order-4 tier when
         the longest segment passes kL = 0.5 — in free space that is the only
         tier, so the guard disables the ladder for that block entirely.
@@ -3285,6 +3298,13 @@ class BSplineSolver(
         deck, 8 -> 32 is **4.8x**. A single-edge deck is unaffected either way
         (since momwire#759 it never enters an off-edge kernel at all), which
         is exactly why a straight-wire timing would have made this look free.
+
+        The table above is the product rule's. Since momwire#2296 and #2367
+        the close pairs it measured (a radial leaving a node, a wire's own
+        image at the crossing node) are re-integrated on a graded rule
+        whatever the fill's order, and the buried base went 32 -> 128
+        (#1752) -> 8 (#2367). Both constants now read 8; the two fills still
+        differ in their ladders (`BURIED_PAIR_ORDER_LADDER`).
 
         Resolution is lazy and cached: `_has_buried_wires()` walks the wires,
         so it cannot be answered in `__init__`.
