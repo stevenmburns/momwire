@@ -197,6 +197,11 @@ def test_the_cut_and_the_whole_wire_are_one_source_in_one_basis():
     q = 4 / 6 / 8 — so ~1.64 % is the part that is really about the expansion.
     `z_whole` does not move at all, which is the tell: a single-edge deck has
     no cross-edge pairs to integrate.
+
+    momwire#2296 took the rest: the two segments meeting at the cut are
+    coaxial and touching, and on the graded rule the cut deck moved from
+    80.334 + 45.440j to 80.338 + 45.612j, so the expansion's own share is
+    1.54 %, not 1.64 %.
     """
     wavelength, half = 299.792458 / 30.0, 2.5
     common = dict(wire_radius=0.001, wavelength=wavelength, degree=2)
@@ -222,9 +227,9 @@ def test_the_cut_and_the_whole_wire_are_one_source_in_one_basis():
     )
     z_cut = 1.0 / cut.compute_port_solution().y[0, 0]
     z_whole = 1.0 / whole.compute_port_solution().y[0, 0]
-    assert z_cut == pytest.approx(80.334 + 45.440j, abs=1e-3)
+    assert z_cut == pytest.approx(80.338 + 45.612j, abs=1e-3)
     assert z_whole == pytest.approx(79.117 + 46.321j, abs=1e-3)
-    assert abs(z_cut - z_whole) / abs(z_whole) == pytest.approx(0.0164, abs=5e-4)
+    assert abs(z_cut - z_whole) / abs(z_whole) == pytest.approx(0.0154, abs=5e-4)
 
 
 def test_razor_reads_a_k2_junction_knot_and_an_interior_knot_alike():

@@ -79,7 +79,10 @@ def test_d1_v_dipole_pinned():
     # 0.111, 0.055, 0.031, 0.019, 0.013 for q=2..8), so q=8 sits ~10x closer
     # to the quadrature limit than q=4 did. A V-dipole is all cross-edge
     # pairs at the apex, which is why it moves at all.
-    z_pin = 53.632833 - 32.819371j
+    # momwire#2296: the apex's touching pairs now take the graded rule, which
+    # lands on the q -> 128 limit (53.6316575067 - 32.7803069892j) to 8.9e-10;
+    # the q = 8 product rule sat 6.2e-4 off it. Was 53.632833 - 32.819371j.
+    z_pin = 53.631658 - 32.780307j
     assert abs(z - z_pin) <= RTOL * abs(z_pin), f"z={z}"
 
 
@@ -97,7 +100,10 @@ def test_d1_fandipole_k3_junctions_pinned():
     ).compute_impedance()
     # momwire#743, as above: ladder steps 0.119 (q=4->6) and 0.044 (6->8),
     # monotone, so the new value is the better one.
-    z_pin = 60.333917 - 0.658639j
+    # momwire#2296: the junctions' touching pairs on the graded rule land on
+    # the q -> 128 limit (60.3379231236 - 0.6108822520j) to 5e-13; the q = 8
+    # product rule sat 7.9e-4 off it. Was 60.333917 - 0.658639j.
+    z_pin = 60.337923 - 0.610882j
     assert abs(z - z_pin) <= 10 * RTOL * abs(z_pin), f"z={z}"
 
 

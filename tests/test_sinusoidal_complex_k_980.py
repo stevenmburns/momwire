@@ -71,6 +71,13 @@ def bspline_infinite_medium(wires, n_per_edge, feeds):
     z_op = ref._assemble_Z(
         ref._build_J_blocks(geom, k_m), supp_seg, polys, geom, eps=ref.eps * eps_t
     )
+    # the close pairs at k_m too, as the buried fill's below class adds them
+    # (momwire#2296): without them the oracle is a route production left
+    I, J = ref._close_pair_census(geom)
+    if I.size:
+        ref._add_close_pair_class(
+            z_op, geom, supp_seg, polys, I, J, k_m, ref.eps * eps_t, False
+        )
     v, port_vectors, _x, volts, kcl_con = ref._feed_drive_and_readout(
         geom, wk, wbg, supp_seg.shape[0], kcl_A
     )

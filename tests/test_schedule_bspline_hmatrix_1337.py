@@ -417,6 +417,10 @@ def old_build_hmatrix(self, eta=None, leaf_size=None, tol=None, k=None):
             ):
                 precond_extra.append((I, J, U @ V))
 
+    # momwire#2296: the close pairs, folded into the near blocks (the one
+    # step this copy shares with the walk: it is not part of the loop)
+    self._fold_close_pairs(near_blocks, ctx, k)
+
     if somm:
         # The smooth remainder as ONE extra global low-rank far block
         # (Z subtracts Q, so the factors carry the minus). Not in the

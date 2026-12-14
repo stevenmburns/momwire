@@ -50,7 +50,12 @@ from test_crossing_serve_524 import SOIL_A, fan_rise_deck  # noqa: E402
 NONSENSE_1344 = -5.608360597626039 - 3326.4944151821837j
 # Skylake, main at ae412830.
 SG_4 = 32.79917557605253 - 341.1313453694269j
-BSPLINE_4 = 32.940338670789885 - 337.41988732042205j
+# momwire#2296 (the hub's touching pairs and the collinear pairs where the
+# rises meet the radials, on the graded rule) moved it 1.1e-2, from
+# 32.940338670789885 - 337.41988732042205j, onto its n_qp_pair = 128 answer
+# (32.8005246922 - 341.0716854325j, 1.5e-6 away) and to 1.7e-4 of SG_4;
+# measured on Haswell.
+BSPLINE_4 = 32.800505618854395 - 341.0721837221138j
 
 
 def _free(n_radials=4, lift=0.0, **more):
