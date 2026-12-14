@@ -1121,7 +1121,7 @@ def test_bs2_pair_reuse_runs_as_the_launcher(ground, spelling, tmp_path, monkeyp
         env = dict(env_on if state == "on" else {}, MW_EXE_TIMES="1")
         exe, ref, de, dl = _both([name, "reuse.out"], run, prepare=prepare, env=env)
         assert exe.returncode == 0, exe.stderr
-        _same(exe, ref, de, dl)
+        _same_by_platform(exe, ref, de, dl)
         built, declined, found = _reuse_counts(exe.stderr)
         windows = _BS2_WINDOWS.search(exe.stderr.decode("latin-1"))
         if state == "on":
