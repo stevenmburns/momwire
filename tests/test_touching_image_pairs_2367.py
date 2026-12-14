@@ -52,9 +52,9 @@ def _z(solver):
 
 def test_the_census_keeps_the_touching_pairs_and_the_twins_agree():
     """The sloper's foot segment against its own image touches at the
-    ground: kept now, left out with `touching=False` (before #2367); the C++
-    census and terms agree with the numpy reference on them, at real k and
-    a soil's complex k."""
+    ground: kept now (before #2367 the census left out every pair whose
+    closest approach was a shared node); the C++ census and terms agree with
+    the numpy reference on them, at real k and a soil's complex k."""
     if not cp._HAVE_ACCEL_IMAGE:
         pytest.skip("the accelerator does not carry the close-pair image twin")
     s = BSplineSolver(**_sloper())
@@ -71,12 +71,14 @@ def test_the_census_keeps_the_touching_pairs_and_the_twins_agree():
     np.testing.assert_array_equal(J, Jn)
     foot = int(np.argmin(np.minimum(seg_l[:, 2], seg_r[:, 2])))
     assert (foot, foot) in set(zip(I.tolist(), J.tolist()))
-    Io, Jo = cp.close_pair_census_image_numpy(
-        seg_l, seg_r, a_row, 0.0, skip, coaxial=True, touching=False
-    )
-    assert (foot, foot) not in set(zip(Io.tolist(), Jo.tolist()))
-    assert len(Io) < len(I)
     src_l, src_r = cp.mirror(seg_l, 0.0), cp.mirror(seg_r, 0.0)
+    # the kept pairs are genuinely touching ones (closest approach a
+    # shared node, up to rounding), the foot against its image among them
+    L = np.linalg.norm(seg_r - seg_l, axis=1)
+    _s, _t, dm = cp._closest(seg_l[I], seg_r[I], src_l[J], src_r[J])
+    touching = dm <= 1e-9 * np.maximum(L[I], L[J])
+    assert touching[(I == foot) & (J == foot)].all()
+    assert touching.any()
     for k in (s.k, complex(3.7 * s.k, -0.87 * s.k)):
         args = (seg_l, seg_r, src_l, src_r, a_row, I, J, supp, polys, k, 8, False, ())
         got = cp.close_pair_terms(*args)

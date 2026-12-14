@@ -104,9 +104,6 @@ CLOSE_FACTOR = 0.75
 COAXIAL_SIN = 2e-3
 COAXIAL_REL = 3e-3
 COAXIAL_A = 1e-5
-# False leaves the touching image pairs out of the image census, as before
-# momwire#2367 (studies and tests only).
-TOUCHING_IMAGES = True
 # False reproduces the fill before momwire#2296 (studies and tests only).
 ENABLED = True
 # Gauss points per panel, and the panel growth factor.
@@ -559,16 +556,15 @@ def mirror(points, gz):
 
 
 def close_pair_census_image_numpy(
-    seg_l, seg_r, a_row, gz, skip_edge, rows=2048, coaxial=False, touching=True
+    seg_l, seg_r, a_row, gz, skip_edge, rows=2048, coaxial=False
 ):
     """The close IMAGE pairs (i, j), i <= j: segment i close to the mirror
     of segment j through z = gz (the same relation as j to the mirror of i,
     so one order suffices; i == j is a segment and its own image), touching
-    ones included unless `touching` is False (a wire ending on the plane
-    meets its image there, momwire#2367). Left out: the near-coaxial ones unless `coaxial` (a
+    ones included (a wire ending on the plane meets its image there,
+    momwire#2367). Left out: the near-coaxial ones unless `coaxial` (a
     vertical wire and its image: the solver keeps them, no exact kernel
-    serving an image), and the pairs
-    inside one `skip_edge` id >= 0, an edge whose own image block the fill
+    serving an image), and the pairs inside one `skip_edge` id >= 0, an edge whose own image block the fill
     already computes in closed form (`_near_image_edge_blocks`, momwire#631).
     Row-major order, the C++ census's."""
     seg_l, seg_r = np.asarray(seg_l, float), np.asarray(seg_r, float)
@@ -596,10 +592,6 @@ def close_pair_census_image_numpy(
         lm = np.maximum(L[ii], L[jj])
         _s, _t, dm = _closest(seg_l[ii], seg_r[ii], src_l[jj], src_r[jj])
         keep = dm < CLOSE_FACTOR * lm
-        if not touching:
-            # closest approach at or under 1e-9 of the longer segment: a
-            # shared node, up to rounding
-            keep &= dm > 1e-9 * lm
         am = np.maximum(a_row[ii], a_row[jj])
         if not coaxial:
             keep &= ~_coaxial(seg_l[ii], seg_r[ii], src_l[jj], src_r[jj], lm, am)
@@ -683,8 +675,7 @@ def close_pair_terms_numpy(
 
 
 def close_pair_census_image(seg_l, seg_r, a_row, gz, skip_edge, coaxial=False):
-    """`close_pair_census_image_numpy`, touching pairs as `TOUCHING_IMAGES`
-    says: C++ where served."""
+    """`close_pair_census_image_numpy`: C++ where served."""
     if _HAVE_ACCEL_IMAGE:
         I, J = _acc.bspline_close_pair_census_image(
             np.ascontiguousarray(seg_l, dtype=np.float64),
@@ -693,11 +684,10 @@ def close_pair_census_image(seg_l, seg_r, a_row, gz, skip_edge, coaxial=False):
             float(gz),
             np.ascontiguousarray(skip_edge, dtype=np.int64),
             bool(coaxial),
-            bool(TOUCHING_IMAGES),
         )
         return np.asarray(I, dtype=np.int64), np.asarray(J, dtype=np.int64)
     return close_pair_census_image_numpy(
-        seg_l, seg_r, a_row, gz, skip_edge, coaxial=coaxial, touching=TOUCHING_IMAGES
+        seg_l, seg_r, a_row, gz, skip_edge, coaxial=coaxial
     )
 
 

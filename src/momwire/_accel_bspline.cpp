@@ -1076,7 +1076,7 @@ static void close_pairs_check_segs(const CArrD &x, int64_t n, const char *what) 
 }
 
 static py::tuple bspline_close_pair_census_image(CArrD seg_l, CArrD seg_r, CArrD a_row, double gz, CArrI skip,
-                                                 bool coaxial, bool touching) {
+                                                 bool coaxial) {
     const int64_t n = static_cast<int64_t>(a_row.shape(0));
     close_pairs_check_segs(seg_l, n, "bspline_close_pair_census_image: seg_l");
     close_pairs_check_segs(seg_r, n, "bspline_close_pair_census_image: seg_r");
@@ -1086,7 +1086,7 @@ static py::tuple bspline_close_pair_census_image(CArrD seg_l, CArrD seg_r, CArrD
     {
         py::gil_scoped_release release;
         mw::bspline::close_pairs::census_image(seg_l.data(), seg_r.data(), a_row.data(), n, gz, skip.data(), I, J,
-                                               coaxial, touching);
+                                               coaxial);
     }
     return py::make_tuple(close_pairs_out(I), close_pairs_out(J));
 }
@@ -1778,7 +1778,7 @@ void register_bspline(py::module_ &m) {
           "The close IMAGE pairs (i, j), i <= j, through z = gz (momwire#2296) "
           "-- `_bspline_close_pairs.close_pair_census_image_numpy`.",
           py::arg("seg_l"), py::arg("seg_r"), py::arg("a_row"), py::arg("gz"),
-          py::arg("skip"), py::arg("coaxial") = false, py::arg("touching") = true);
+          py::arg("skip"), py::arg("coaxial") = false);
     m.def("bspline_close_pair_terms", &bspline_close_pair_terms,
           "(pi, pj, rows, cols, pidx, sA, sP): the unweighted graded-minus-"
           "product addends over close pairs in both orders, sources at "
