@@ -457,13 +457,12 @@ inline void seg_entries(const int64_t *supp_seg, const double *polys, int64_t n_
 // `close_pair_census_image_numpy`: the close IMAGE pairs (i, j), i <= j,
 // segment i against the mirror of segment j through z = gz, row-major.
 // Touching pairs (a wire ending on the plane meets its image there) are kept
-// (momwire#2367) unless `touching` is false (`TOUCHING_IMAGES`, studies only);
-// near-coaxial ones are left out unless `coaxial_too`, and so are the pairs
+// (momwire#2367); near-coaxial ones are left out unless `coaxial_too`, and so are the pairs
 // inside one `skip` id >= 0 (an edge whose own image block the fill computes
 // in closed form).
 inline void census_image(const double *seg_l, const double *seg_r, const double *a_row, int64_t n, double gz,
                          const int64_t *skip, std::vector<int64_t> &I, std::vector<int64_t> &J,
-                         bool coaxial_too = false, bool touching = true) {
+                         bool coaxial_too = false) {
     I.clear();
     J.clear();
     std::vector<double> ml(3 * n), mr(3 * n), L(n), lo(3 * n), hi(3 * n), mlo(3 * n), mhi(3 * n);
@@ -503,7 +502,6 @@ inline void census_image(const double *seg_l, const double *seg_r, const double 
             const double lm = std::max(L[i], L[j]);
             const double dm = closest(li, ri, lj, rj).dist;
             if (!(dm < CLOSE_FACTOR * lm)) continue;
-            if (!touching && !(dm > 1e-9 * lm)) continue;
             if (!coaxial_too && coaxial(li, ri, lj, rj, lm, std::max(a_row[i], a_row[j]))) continue;
             out.emplace_back(i, j);
         }
