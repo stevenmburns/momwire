@@ -149,10 +149,16 @@ def test_the_error_shrinks_monotonically_with_order():
     rules out is the ladder being non-monotone, which is how a "converged"
     reference at too low an order misleads -- #760's origin used q=32 as its
     reference while it was still 0.30 ohm from converged.
+
+    Since momwire#2367 every pair this deck's order reached is on the graded
+    close-pair rule, so from q = 8 the error is at the roundoff floor (1.6e-11
+    ohm at 8, 2.5e-11 at 16) and its order is noise: the ladder is held
+    monotone down to the floor, and at or under it from there.
     """
+    floor = 1e-9
     errs = [(q, abs(_z(q) - _z(REF_Q))) for q in (4, 8, 16, 32, 64)]
     for (q0, e0), (q1, e1) in zip(errs, errs[1:]):
-        assert e1 < e0, (q0, e0, q1, e1)
+        assert e1 < e0 or e1 <= floor, (q0, e0, q1, e1)
 
 
 def test_stripping_the_ground_keys_changes_the_resolved_order():
