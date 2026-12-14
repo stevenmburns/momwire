@@ -109,9 +109,9 @@ class BuriedQuadrature:
 # and `_accel_razor_solve.cpp`'s buried-stages hook, carry the same literals.
 BSPLINE = BuriedQuadrature(
     base_order=128,
-    ladder=((0.1, 32), (1.5, 16), (2.0, 8), (4.0, 4)),
+    ladder=((0.1, 32), (1.05, 8), (4.0, 4)),
     wholly_buried_order=128,
-    wholly_buried_ladder=((0.1, 32), (1.5, 16), (2.0, 8), (4.0, 4)),
+    wholly_buried_ladder=((0.1, 32), (1.05, 8), (4.0, 4)),
     near=None,
     reason=(
         "momwire#1752. At the old base 32 (momwire#760) the near-contact pairs "
@@ -123,7 +123,22 @@ BSPLINE = BuriedQuadrature(
         "under the 0.1-length rung and keeps 32 to 1.5 lengths (16 from 1.0 "
         "moved the dense-hub screens 0.01 ohm off q = 128); H2 starts the "
         "order-4 rung at 4 lengths instead of 16 (Z_in moves <= 2e-10 of "
-        "max|Z| on the 15-deck set)."
+        "max|Z| on the 15-deck set). momwire#2366: #2296 re-integrates every "
+        "close pair on a graded rule except a TOUCHING image pair (a wire "
+        "ending on the interface meets its own image there, as does every "
+        "other wire at that node), and those pairs are what the base 128 and "
+        "the 32 rung still serve, so neither comes down: at base 64 "
+        "fx_slant_base_source sits 0.148 ohm off its q = 384 limit against "
+        "5.3e-3 at 128, and 16 from 0.1 puts the 4-radial hub and screen12 "
+        "1.1e-2 off against 3.7e-5. A touching pair's centre distance is at "
+        "most its longer segment, so above ratio 1.0 no pair touches, and a "
+        "pair the graded rule leaves to the product rule there has a closest "
+        "approach of at least 0.75 lengths, where 8 points hold 2e-9 per "
+        "pair. So 8 starts at 1.05, replacing 16 from 1.5 and 8 from 2.0. "
+        "From exactly 1.0 it moves those decks up to 6.3e-2 ohm; from 1.0001 "
+        "to 1.25 every deck reads the same. Over the 15-deck set and 21 more "
+        "buried decks Z_in moves <= 1.6e-12 of max|Z|, and no error against "
+        "a q = 256 or 384 reference grows by more than 1.6e-12 of max|Z|."
     ),
 )
 
