@@ -543,7 +543,10 @@ fill is still the pre-#906 kernel bit for bit (`tests/test_pair_order_ladder_906
 G-906-2). Consequences: a buried timing at `n_qp_pair=32` is no longer the
 4.8x #760 measured, and a per-pair accuracy claim about "the order" must say
 which tier — the numpy twin carries the same selection, so it remains a sound
-oracle for the C++ path.
+oracle for the C++ path. (Those are #906's numbers. Today, after momwire#1752,
+#2366 and #2367, a buried deck's ladder is `((4, 4),)`, and since momwire#2374
+its base order is `DEFAULT_N_QP_PAIR` = 8, the one order every deck resolves
+to; there is no separate buried constant.)
 
 **Measure the cross-edge knob on a BENT deck.** Since momwire#759 a straight
 wire has one edge and never enters the off-edge kernel at all, so `n_qp_pair`

@@ -51,7 +51,10 @@ BENT_PAIR = FIX / "bspline_printout_buried" / "ab_bent_pair.nec"
 
 def test_bspline_reads_its_entry():
     b = BQ.BSPLINE
-    assert bspline.BURIED_N_QP_PAIR == b.base_order == 8
+    # momwire#2374: bspline has one order for every deck, so its buried
+    # entry's base order is that one
+    assert not hasattr(bspline, "BURIED_N_QP_PAIR")
+    assert bspline.DEFAULT_N_QP_PAIR == b.base_order == 8
     assert bspline.BURIED_PAIR_ORDER_LADDER == b.ladder
     # bspline has one rule for every buried deck: its wholly-buried fields
     # are not a second knob, so they may not say something else
@@ -122,8 +125,9 @@ def test_a_malformed_entry_is_refused():
 # --- the C++ copies ---------------------------------------------------------
 
 _BSPLINE_CXX = re.compile(
-    r"// `BURIED_N_QP_PAIR` / `BURIED_PAIR_ORDER_LADDER` \(momwire#1752 S2\)\n"
-    r"\s*fp\.n_qp_pair = (\d+);\n"
+    r"// `BURIED_PAIR_ORDER_LADDER` \(momwire#1752 S2\); the order is the "
+    r"free-space 8\n"
+    r"\s*// \(`DEFAULT_N_QP_PAIR`, one for every deck since momwire#2374\)\n"
     r"\s*fp\.ladder = \{((?:\{[^{}]*\}(?:, )?)*)\};"
 )
 
@@ -142,16 +146,20 @@ def test_bsplines_cxx_copies_are_its_entry():
     found = {}
     for path in _cxx_sources():
         for m in _BSPLINE_CXX.finditer(path.read_text(encoding="utf-8")):
-            found.setdefault(path.name, []).append((int(m[1]), _pairs(m[2])))
+            found.setdefault(path.name, []).append(_pairs(m[1]))
     # the two known copies at least; a new copy that keeps the marker
     # comment is pinned here without an edit
     assert {"_nec5_bspline_printout_core.cpp", "_accel_razor_solve.cpp"} <= set(found)
-    want = (BQ.BSPLINE.base_order, BQ.BSPLINE.ladder)
-    assert all(v == want for vs in found.values() for v in vs), found
+    assert all(v == BQ.BSPLINE.ladder for vs in found.values() for v in vs), found
+    # the order those fills run is `FillParams`' default, the free-space one
+    # the record's base order is held to (momwire#2374)
+    fill_h = (SRC / "_bspline_fill_core.h").read_text(encoding="utf-8")
+    n = re.search(r"int64_t n_qp_pair = (\d+);\s*// `DEFAULT_N_QP_PAIR`", fill_h)
+    assert n and int(n[1]) == BQ.BSPLINE.base_order == bspline.DEFAULT_N_QP_PAIR
     # and no copy has dropped the marker: every literal `fp.ladder` in the
-    # sources is one the regex above read (since momwire#2367 the buried base
-    # is the free-space 8, so the order literal no longer tells them apart;
-    # the free-space fills spell their ladder `default_ladder(8)`)
+    # sources is one the regex above read (the buried fill sets no order of
+    # its own since momwire#2374; the free-space fills spell their ladder
+    # `default_ladder(8)`)
     bare = sum(
         len(re.findall(r"fp\.ladder = \{\{", p.read_text(encoding="utf-8")))
         for p in _cxx_sources()

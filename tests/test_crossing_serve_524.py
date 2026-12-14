@@ -739,8 +739,8 @@ _FAN_GRADES = {
 # path (tiled past n_qp <= 8 by momwire#762) agree to 4e-11 at q=64 and
 # 1.1e-10 at q=128, so the limit is not an artefact of either.
 #
-# The #906/#907 PAIR-ORDER LADDER does not move it. Buried decks now default
-# to `BURIED_N_QP_PAIR = 32` with `BURIED_PAIR_ORDER_LADDER`, and the ladder
+# The #906/#907 PAIR-ORDER LADDER does not move it. Buried decks then
+# defaulted to a buried order of 32 with `BURIED_PAIR_ORDER_LADDER`, and the ladder
 # IS live on this deck -- laddered and flat answers differ, so it is plumbed
 # rather than silently dropped -- but they differ at 1e-11. Every pair that
 # matters here is inside the ladder's near tier, so the answer is set by the

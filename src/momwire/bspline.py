@@ -125,13 +125,16 @@ from ._port_solution import (
 )
 from ._vec3 import norm3, dot3
 
-# Cross-edge quadrature defaults, resolved per deck by `BSplineSolver.n_qp_pair`.
-# Two constants because there are two fills; see that property for the
-# measurements and for why the buried order is not applied everywhere.
+# The cross-edge quadrature order, `BSplineSolver.n_qp_pair` when not given:
+# one constant for every deck, free space, over a ground and buried alike
+# since momwire#2374. The two fills differ only in their ladders
+# (`DEFAULT_PAIR_ORDER_LADDER`, `BURIED_PAIR_ORDER_LADDER`).
 DEFAULT_N_QP_PAIR = 8
-# The buried base order serves the pairs under the ladder's first rung
-# (`BURIED_PAIR_ORDER_LADDER`). From momwire#1752 S2 (Steve's option (b),
-# 10-29) to #2367 it was 128 under a tenth of a length: the NEAR-CONTACT
+# The buried fill had a base order of its own, `BURIED_N_QP_PAIR`, until
+# momwire#2374 folded it into the one above: it serves the pairs under the
+# ladder's first rung (`BURIED_PAIR_ORDER_LADDER`). From momwire#1752 S2
+# (Steve's option (b), 10-29) to #2367 it was 128 under a tenth of a length:
+# the NEAR-CONTACT
 # pairs, in practice a buried wire's own image where it climbs to a crossing
 # node at the surface. 32 (momwire#760) was not converged there:
 # fx_slant_base_source read 86.905-17.784j at 32, 86.653-18.783j at 64,
@@ -140,10 +143,11 @@ DEFAULT_N_QP_PAIR = 8
 # q = 384 limit (#2366). momwire#2367: those pairs are TOUCHING image pairs,
 # which #2296's graded rule now takes as well, so no order reaches them and
 # the base is 8: fx_slant_base_source reads its graded limit to 4.2e-9 ohm at
-# every base from 8 to 128. The values and their reason are declared in
-# `_buried_quadrature.BSPLINE`, beside SG's deliberately different entry;
-# these names are bspline's reading of that record.
-BURIED_N_QP_PAIR = _buried_quadrature.BSPLINE.base_order
+# every base from 8 to 128. At 8 it read DEFAULT_N_QP_PAIR, so #2374 dropped
+# the second name and the resolution's buried branch: no answer moved. The
+# record `_buried_quadrature.BSPLINE` still declares bspline's buried
+# quadrature beside SG's deliberately different entry; its base order is
+# held equal to DEFAULT_N_QP_PAIR (tests/test_buried_quadrature_policy.py).
 
 # The distance-adaptive pair-order LADDER (momwire#906), resolved per deck by
 # `BSplineSolver.pair_order_ladder` alongside `n_qp_pair`: a pair whose centre
@@ -2497,12 +2501,10 @@ class BSplineSolver(
         # ports (feeds=[] with junction_ports, issue #172).
         self.feed_wire_index = self.feeds[0][0] if self.feeds else None
         self.feed_arclength = self.feeds[0][1] if self.feeds else None
-        # `None` means "let the deck choose" — resolved lazily by the
-        # `n_qp_pair` property below, because whether this deck is buried is
-        # a GEOMETRY question and the wires are not walked yet here. An
-        # explicit value always wins and is never second-guessed.
+        # `None` means the default (`n_qp_pair` below, `DEFAULT_N_QP_PAIR` on
+        # every deck since momwire#2374). An explicit value always wins and
+        # is never second-guessed.
         self._n_qp_pair_arg = None if n_qp_pair is None else int(n_qp_pair)
-        self._n_qp_pair_resolved = None
         # momwire#2296: (geometry key, close off-edge pairs)
         self._close_pair_cache = None
         self._close_pair_image_cache = None
@@ -3272,14 +3274,16 @@ class BSplineSolver(
 
     @property
     def n_qp_pair(self):
-        """Cross-edge quadrature order, resolved from the deck when not given.
+        """Cross-edge quadrature order: the explicit one, else
+        `DEFAULT_N_QP_PAIR`, on every deck.
 
-        Two defaults because there are two FILLS, not because one knob means
-        two things. A deck with wires below the interface dispatches to
-        `_compute_Z_operator_buried`, which the comment there calls
-        "structurally a different fill, not a flag inside this one": three
-        pair classes, two wavenumbers, two permittivities. It gets its own
-        quadrature default for the same reason it gets its own code path.
+        Until momwire#2374 there were two defaults because there are two
+        FILLS: a deck with wires below the interface dispatches to
+        `_compute_Z_operator_buried` ("structurally a different fill, not a
+        flag inside this one"), and that fill had its own base order. The
+        history of that order follows; since #2367 it read 8, the free-space
+        value, and #2374 folded it in. The two fills still differ in their
+        ladders (`pair_order_ladder`).
 
         Why 32 there (momwire#760). The buried/crossing class carries a large
         quadrature CONSTANT — not, as #760 long recorded, a lost convergence
@@ -3303,21 +3307,12 @@ class BSplineSolver(
         the close pairs it measured (a radial leaving a node, a wire's own
         image at the crossing node) are re-integrated on a graded rule
         whatever the fill's order, and the buried base went 32 -> 128
-        (#1752) -> 8 (#2367). Both constants now read 8; the two fills still
-        differ in their ladders (`BURIED_PAIR_ORDER_LADDER`).
-
-        Resolution is lazy and cached: `_has_buried_wires()` walks the wires,
-        so it cannot be answered in `__init__`.
+        (#1752) -> 8 (#2367), the free-space order, which is why #2374 could
+        fold the two into one.
         """
         if self._n_qp_pair_arg is not None:
             return self._n_qp_pair_arg
-        if self._n_qp_pair_resolved is None:
-            self._n_qp_pair_resolved = (
-                BURIED_N_QP_PAIR
-                if self.ground_z is not None and self._has_buried_wires()
-                else DEFAULT_N_QP_PAIR
-            )
-        return self._n_qp_pair_resolved
+        return DEFAULT_N_QP_PAIR
 
     @property
     def pair_order_ladder(self):

@@ -38,7 +38,8 @@ import pytest
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
 
-from momwire.bspline import BURIED_N_QP_PAIR, DEFAULT_N_QP_PAIR, BSplineSolver
+from momwire import _buried_quadrature
+from momwire.bspline import DEFAULT_N_QP_PAIR, BSplineSolver
 from test_crossing_serve_524 import crossing_deck
 
 _BENT_FREE = np.array([[0.0, -5.0, 0.0], [0.0, 0.0, 0.0], [5.0, 0.0, 0.0]])
@@ -57,8 +58,10 @@ def _free_space(**kw):
     )
 
 
-def test_a_buried_deck_resolves_to_the_buried_order():
-    assert BSplineSolver(**crossing_deck(1)).n_qp_pair == BURIED_N_QP_PAIR
+def test_a_buried_deck_resolves_to_the_one_order():
+    """The buried order was a constant of its own (`BURIED_N_QP_PAIR`)
+    until momwire#2374 folded it into the free-space one it equalled."""
+    assert BSplineSolver(**crossing_deck(1)).n_qp_pair == DEFAULT_N_QP_PAIR
 
 
 def test_free_space_keeps_the_shipped_order():
@@ -126,8 +129,9 @@ def test_the_close_pair_rule_carries_the_shipped_default():
     crossing node, the product rule sampling their ridge; the close-pair rule
     (momwire#2296) re-integrates exactly those pairs, and the default order
     now lands 4.6e-5 ohm from the q=128 reference. So this deck no longer
-    tells `BURIED_N_QP_PAIR` from `DEFAULT_N_QP_PAIR`, and since momwire#2367
-    (the touching image pairs graded too) no deck does: both read 8.
+    told the buried order from `DEFAULT_N_QP_PAIR`, and since momwire#2367
+    (the touching image pairs graded too) no deck did: both read 8, and
+    momwire#2374 folded them into one.
     """
     assert abs(_z(DEFAULT_N_QP_PAIR) - _z(REF_Q)) < 1e-3
 
@@ -138,8 +142,10 @@ def test_the_buried_constant_is_never_coarser_than_free_space():
     COARSER quadrature than free space. Equal since momwire#2367: every pair
     the buried order used to serve under 0.75 lengths' closest approach is
     on the graded close-pair rule, whatever the fill's order (was strictly
-    larger, 128 against 8)."""
-    assert BURIED_N_QP_PAIR >= DEFAULT_N_QP_PAIR
+    larger, 128 against 8). One constant since momwire#2374; the record's
+    base order is held to it."""
+    assert _buried_quadrature.BSPLINE.base_order >= DEFAULT_N_QP_PAIR
+    assert _buried_quadrature.BSPLINE.wholly_buried_order >= DEFAULT_N_QP_PAIR
 
 
 @pytest.mark.slow
@@ -181,7 +187,7 @@ def test_stripping_the_ground_keys_changes_the_resolved_order():
         for k, v in build.items()
         if k not in ("ground_z", "ground_eps", "ground_model")
     }
-    assert BSplineSolver(**build).n_qp_pair == BURIED_N_QP_PAIR
+    assert BSplineSolver(**build).n_qp_pair == DEFAULT_N_QP_PAIR
     assert BSplineSolver(**truth).n_qp_pair == DEFAULT_N_QP_PAIR
 
     # ...and pinning the order is what makes the two comparable again.

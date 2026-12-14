@@ -51,7 +51,7 @@ import pytest
 from momwire import _aca, _below_interface, _crossing_fill, _sommerfeld_transmitted
 from momwire import bspline
 from momwire._accel import acc
-from momwire.bspline import BURIED_N_QP_PAIR, BSplineSolver
+from momwire.bspline import DEFAULT_N_QP_PAIR, BSplineSolver
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -234,7 +234,7 @@ def test_eps_one_collapses_onto_bs2s_free_space_fill(monkeypatch, mk):
     momwire#2354 replaced, `_detached_radii` off) misses by 1e-9, so this
     discriminates the radius rule."""
     common = dict(
-        n_qp_pair=BURIED_N_QP_PAIR, pair_order_ladder=bspline.BURIED_PAIR_ORDER_LADDER
+        n_qp_pair=DEFAULT_N_QP_PAIR, pair_order_ladder=bspline.BURIED_PAIR_ORDER_LADDER
     )
     Z_free = _z(mk(ground=False), **common)
     assert _rel(_z(mk(eps=(1.0, 0.0))), Z_free) < 1e-10

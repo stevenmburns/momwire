@@ -104,9 +104,13 @@ class BuriedQuadrature:
 
 
 # bspline: one rule for every buried deck, crossing or wholly buried
-# (`BSplineSolver.n_qp_pair` / `pair_order_ladder` resolve it whenever a wire
-# is below the interface). Its C++ twins, `_nec5_bspline_printout_core.cpp`
-# and `_accel_razor_solve.cpp`'s buried-stages hook, carry the same literals.
+# (`BSplineSolver.pair_order_ladder` resolves the ladder whenever a wire is
+# below the interface). Its base order is bspline's free-space
+# `DEFAULT_N_QP_PAIR` since momwire#2374 folded the buried one into it, so
+# the solver reads only the ladder from here and the policy test holds the
+# base equal to that constant. Its C++ twins, `_nec5_bspline_printout_core.
+# cpp` and `_accel_razor_solve.cpp`'s buried-stages hook, carry the same
+# ladder literal and leave the order at `FillParams`' free-space 8.
 BSPLINE = BuriedQuadrature(
     base_order=8,
     ladder=((4.0, 4),),
