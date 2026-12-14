@@ -680,7 +680,9 @@ def test_g524_8_two_node_eps1_collapse(spelling, record_property):
 #     n_qp_pair = 32. Neither arm dominates.
 #
 # The GRADING still earns its place here, which is why this deck is
-# unchanged: at the shipped default it is worth ~4.5 Ω on the soil-A fan.
+# unchanged: at the then-shipped default it was worth ~4.5 Ω on the soil-A
+# fan (0.12 Ω at every order since #2296 / #2367 graded the node's close
+# pairs, momwire#2374).
 # What it is not is a mesh convergence class — at n_qp_pair = 64 the same
 # grading is worth 0.08 Ω, less than the 0.12 Ω a far-mesh doubling moves.
 _FAN_GRADES = {
@@ -1552,8 +1554,9 @@ def test_g696_3_the_base_fan_warns_and_names_the_above_arm():
     mesh move; #760 re-derived both across the quadrature axis that study
     held at n_qp_pair=4 and neither survives as a MESH number — the eps~=1
     residual is 0.0000 ohm at n_qp_pair=32. The deck still warns, and should:
-    at the shipped order the node is worth ~4.5 ohm. What changed is the
-    reason, which is why the message now cites #760 as well."""
+    the node is worth 0.12 ohm, at every order since #2296 / #2367 graded its
+    close pairs (it was ~4.5 at the old default 8). What changed is the
+    reason, which is why the message cites #760 and #2374 as well."""
     with pytest.warns(_crossing_fill.CoarseCrossingNode) as rec:
         worst = _crossing_fill.warn_coarse_node(_arms(fan_rise_deck()))
     assert worst.h_resolved == pytest.approx(10.0 / 15.0, rel=1e-12)
@@ -1563,6 +1566,10 @@ def test_g696_3_the_base_fan_warns_and_names_the_above_arm():
     assert "momwire#674" in msg and "momwire#696" in msg
     # The re-derivation is part of the claim now, not a footnote to it.
     assert "momwire#760" in msg
+    # momwire#2374: the node's close pairs are graded, so the order is no
+    # lever and the stale ~4.5 ohm figure is gone
+    assert "momwire#2374" in msg and "4.5 ohm" not in msg
+    assert "not a lever on the node" in msg
     # WITHDRAWN by #760: the message must no longer attribute a dominant arm.
     assert "dominant term" not in msg
 

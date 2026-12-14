@@ -461,19 +461,27 @@ NODE_REACH = 0.15
 #      32           0.3025         0.1227
 #      64           0.0782         0.1224
 #
-# Two things follow, and the message says both. Grading the node IS worth
-# ~4.5 ohm at the shipped default, so the advice stands. But it is worth that
-# because coarse quadrature and a coarse node interact — the mesh term itself
-# is 0.08 ohm — so raising n_qp_pair is the other lever, and past q~16 it is
-# the bigger one. That lever did not exist when this warning was written: the
-# accelerated kernels refused n_qp > 8 until #762 tiled them.
+# The table is from before momwire#2296 / #2367. The order dependence was the
+# node's close pairs (a radial leaving the node, a wire against its own image
+# there) on the product rule; those pairs are now re-integrated on a graded
+# rule whatever the fill's order. Re-measured for momwire#2374 on 0.106.0
+# (Haswell, fan_rise_deck() against fan_rise_deck_graded("n2")):
+#
+#   n_qp_pair    node grading
+#       8           0.1207      <- the shipped default
+#      16           0.1207
+#      32           0.1207
+#      64           0.1207
+#
+# Both decks read the same Z to six decimals at every order, so what grading
+# buys is now mesh error alone, about the far-mesh doubling's 0.12 ohm in the
+# old table, and n_qp_pair is no lever on the node. The message says so; it
+# used to say grading was worth ~4.5 ohm and to raise n_qp_pair past 16.
 _RAISE_THE_ORDER = (
-    "grading is not the only lever, and past n_qp_pair ~ 16 it is not the "
-    "bigger one: most of what grading buys at the default order is quadrature "
-    "error, not mesh error (#760 — on the soil-A fan, grading moves the answer "
-    "4.5 ohm at n_qp_pair=8 but only 0.08 ohm at 64, while doubling the FAR "
-    "mesh moves it 0.12 ohm at any order). Raising n_qp_pair runs on the "
-    "accelerated path since #762"
+    "Raising n_qp_pair is not a lever on the node: since momwire#2296 and "
+    "#2367 its close pairs are integrated on a graded rule whatever the order, "
+    "and on the soil-A fan n_qp_pair from 8 to 64 moves neither the coarse nor "
+    "the graded node (momwire#2374)"
 )
 
 
@@ -548,9 +556,9 @@ def node_panel_floor(h_floor_m, slope):
 # different quantity: no n_qp_pair, and a node worth a fraction of an ohm
 # against its first-order far mesh rather than several ohms of quadrature.
 _BSPLINE_NODE_WORTH = (
-    "At the default quadrature order this node is worth ~4.5 ohm on the "
-    "soil-A fan and a global density sweep will report it as converged while "
-    "it is not (momwire#674, re-derived in momwire#760)"
+    "On the soil-A fan an unresolved node like this one is worth ~0.12 ohm "
+    "of mesh error (momwire#674, re-derived in momwire#760 and, with the "
+    "node's close pairs graded, in momwire#2374)"
 )
 
 
@@ -619,8 +627,8 @@ def warn_coarse_node(arms, *, worth=None, levers=None, wire_labels=None):
         cannot = (
             f" Note this is coarser than the ~{NODE_TARGET_PANEL * 1000:.0f} "
             f"mm this advisory asks for on a level arm, so on this slope the "
-            f"node cannot be graded to the bar at all: raising n_qp_pair is "
-            f"the lever that is left."
+            f"node cannot be graded to the bar at all, and raising n_qp_pair "
+            f"does not stand in for it."
         )
     else:
         panel = f"~{NODE_TARGET_PANEL * 1000:.0f} mm at the node growing"
