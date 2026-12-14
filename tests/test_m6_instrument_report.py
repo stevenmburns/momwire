@@ -453,7 +453,7 @@ def test_m3_payoff_is_unmoved_by_a_fully_feed_matched_reference_family():
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "design,gal_bs2,ptgap_bs2",
-    [("wire.lazy_h", 8.100e-3, 7.087e-7), ("wire.vbeam", 5.951e-3, 4.980e-7)],
+    [("wire.lazy_h", 8.100e-3, 2.747e-7), ("wire.vbeam", 5.951e-3, 3.634e-7)],
 )
 def test_near_open_collapse_survives_at_the_fine_rung(design, gal_bs2, ptgap_bs2):
     """§18 (momwire#213) — antennaknobs#478's class through the shipped option.
@@ -477,6 +477,13 @@ def test_near_open_collapse_survives_at_the_fine_rung(design, gal_bs2, ptgap_bs2
     agree analytically once the feed model matches, so integrating properly
     removes it — while the gal↔bs2 gap, which is a real feed-model
     difference, does not move.
+
+    The close-pair rule (momwire#2296: touching and close pairs on a graded
+    rule) did it again, the matched column only (lazy_h 7.087e-7 -> 2.747e-7,
+    vbeam 4.980e-7 -> 3.634e-7; scratch/2296-close-parallel/probe16_m6.log):
+
+        wire.lazy_h   gal↔bs2 0.810 %   ptgap↔bs2 0.000027 %  29,490×
+        wire.vbeam    gal↔bs2 0.595 %   ptgap↔bs2 0.000036 %  16,380×
 
     N=641 (5130 / 5119 segments, ~2.5 min and 7 GiB) is the addendum's finest
     rung and lives in the harness (`--near-open`), not in CI; it read 992× and

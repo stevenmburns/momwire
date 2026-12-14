@@ -470,8 +470,11 @@ def test_dans_example3_over_sommerfeld_ground_end_to_end(tmp_path, monkeypatch, 
     if basis == "razor2p":
         assert abs(z - complex(61.409, 18.768)) < 0.01, z
     else:
-        # bs2 answers in its own basis; pinned so a change is noticed.
-        assert abs(z - complex(61.834, 21.469)) < 0.01, z
+        # bs2 answers in its own basis; pinned so a change is noticed. The
+        # close-pair rule (momwire#2296) moved it from 61.834 + j21.469 onto
+        # its quadrature limit: the rule-off fill reads 61.838 + j21.528 at
+        # n_qp_pair = 64 (scratch/2296-close-parallel/probe15_example3.log).
+        assert abs(z - complex(61.838, 21.528)) < 0.01, z
 
 
 def test_the_shell_with_one_name_on_stdin_is_the_one_argument_fault(
