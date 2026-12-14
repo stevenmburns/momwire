@@ -117,8 +117,8 @@ inline void census(const double *seg_l, const double *seg_r, const int64_t *edge
             const double lm = std::max(L[p], L[q]);
             const double dm = closest(lp, rp, lq, rq).dist;
             if (!(dm < CLOSE_FACTOR * lm)) continue;
-            if (coaxial(lp, rp, lq, rq, lm, std::max(a_row[p], a_row[q])) &&
-                (a_row[p] != a_row[q] || (coax_owned != nullptr && coax_owned[p] && coax_owned[q])))
+            if (coax_owned != nullptr && coax_owned[p] && coax_owned[q] &&
+                coaxial(lp, rp, lq, rq, lm, std::max(a_row[p], a_row[q])))
                 continue;
             out.emplace_back(p, q);
         }
@@ -144,9 +144,35 @@ inline void gl01(int64_t n, std::vector<double> &t, std::vector<double> &w) {
     }
 }
 
-// `_graded_breaks`
+// `_roots_in`: the real roots of A x^2 + B x + C strictly inside (lo, hi)
+inline void roots_in(double A, double B, double C, double lo, double hi, std::vector<double> &out) {
+    if (!(A > 0.0)) return;
+    const double disc = B * B - 4.0 * A * C;
+    if (!(disc > 0.0)) return;
+    const double sq = std::sqrt(disc);
+    const double x0 = (-B - sq) / (2.0 * A), x1 = (-B + sq) / (2.0 * A);
+    if (lo < x0 && x0 < hi) out.push_back(x0);
+    if (lo < x1 && x1 < hi) out.push_back(x1);
+}
+
+// `_kink_outer`
+inline void kink_outer(V3 li, V3 ti, double Li, V3 lj, V3 rj, V3 tj, double c2, std::vector<double> &out) {
+    for (V3 e : {lj, rj}) {
+        const V3 w = li - e;
+        roots_in(1.0, 2.0 * dot(w, ti), dot(w, w) - c2, 0.0, Li, out);
+    }
+    const V3 w = li - lj;
+    const double cij = dot(ti, tj), wj = dot(w, tj);
+    const double A = 1.0 - cij * cij;
+    if (A > 1e-12) {
+        const double B = 2.0 * (dot(w, ti) - wj * cij);
+        roots_in(A, B, dot(w, w) - wj * wj - c2, 0.0, Li, out);
+    }
+}
+
+// `_graded_breaks`; `plain` points only split a panel
 inline void graded_breaks(double lo, double hi, const std::vector<double> &toward, double h0,
-                          std::vector<double> &out) {
+                          std::vector<double> &out, const std::vector<double> &plain = {}) {
     std::vector<double> pts{lo, hi};
     for (double x : toward)
         if (lo <= x && x <= hi) pts.push_back(x);
@@ -181,6 +207,12 @@ inline void graded_breaks(double lo, double hi, const std::vector<double> &towar
             for (size_t q = steps.size(); q-- > 0;) out.push_back(x1 - steps[q]);
         }
         out.push_back(x1);
+    }
+    if (!plain.empty()) {
+        for (double x : plain)
+            if (lo < x && x < hi) out.push_back(x);
+        std::sort(out.begin(), out.end());
+        out.erase(std::unique(out.begin(), out.end()), out.end());
     }
 }
 
@@ -241,17 +273,26 @@ inline void pair_delta(V3 li, V3 ri, V3 lj, V3 rj, double a, double b, K k, bool
     const Closest c = closest(li, ri, lj, rj);
     std::vector<double> toward{c.s * Li};
     for (V3 q : {lj, rj}) toward.push_back(std::min(std::max(dot(q - li, ti), 0.0), Li));
-    std::vector<double> br, u, wu, v, wv;
-    graded_breaks(0.0, Li, toward, std::hypot(c.dist, a), br);
+    // under EK with the larger tube the source's, the floored factor kinks
+    // at R = b, |gap|^2 = c2: those points split panels so the rule sees it
+    const double c2 = ek ? b * b - a * a : 0.0;
+    const bool kink = c2 > 0.0;
+    std::vector<double> br, u, wu, v, wv, plain;
+    if (kink) kink_outer(li, ti, Li, lj, rj, tj, c2, plain);
+    graded_breaks(0.0, Li, toward, std::hypot(c.dist, a), br, plain);
     panels(br, tg, wg, u, wu);
     std::vector<std::complex<double>> G(nd * nd, 0.0), gv(nd);
     std::vector<double> one(1);
     for (size_t ku = 0; ku < u.size(); ku++) {
         const V3 r = li + u[ku] * ti;
-        const double v0 = std::min(std::max(dot(r - lj, tj), 0.0), Lj);
+        const V3 rl = r - lj;
+        const double p_ = dot(rl, tj);
+        const double v0 = std::min(std::max(p_, 0.0), Lj);
         const double h0 = std::hypot(norm((r - lj) - v0 * tj), a);
         one[0] = v0;
-        graded_breaks(0.0, Lj, one, h0, br);
+        plain.clear();
+        if (kink) roots_in(1.0, -2.0 * p_, dot(rl, rl) - c2, 0.0, Lj, plain);
+        graded_breaks(0.0, Lj, one, h0, br, plain);
         panels(br, tg, wg, v, wv);
         std::fill(gv.begin(), gv.end(), 0.0);
         for (size_t kv = 0; kv < v.size(); kv++) {

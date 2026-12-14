@@ -21,8 +21,8 @@ This module re-integrates exactly those pairs and adds the difference to Z:
 over the CLOSE pairs: on different edges, with closest approach under
 `CLOSE_FACTOR` times the longer segment. Near-coaxial pairs (`COAXIAL_SIN`:
 two collinear wires, a feed split or a mast in sections) are among them,
-except across a radius step (the floored EK factor's kink, which the graded
-panels do not resolve) and where the exact ring kernel runs, which replaces
+radius steps included (the floored EK factor's kink at R = b is a panel
+breakpoint), except where the exact ring kernel runs, which replaces
 their moments whole and reads the fill's own as its base: a dipole split at its feed sits 8.4e-4
 off its q -> 128 limit at q = 8, 1.3e-13 corrected
 (`scratch/2296-close-parallel/probe11.py`). That includes TOUCHING pairs, the two segments at a kink, a
@@ -62,6 +62,8 @@ runs the same code); the numpy functions below are the reference.
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -140,10 +142,8 @@ def _coaxial(li, ri, lj, rj, lmax, amax):
 
 def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coax_owned=None):
     """The close pairs (i, j), i < j, as two int64 arrays in row-major
-    order (the C++ census's order). A near-coaxial pair is left out across a
-    radius step (the floored EK factor's kink sits there, which the graded
-    panels do not resolve; the #1438 lines' concern) and where both its
-    segments are `coax_owned` (the exact kernel's, when it runs)."""
+    order (the C++ census's order). A near-coaxial pair is left out where
+    both its segments are `coax_owned` (the exact kernel's, when it runs)."""
     seg_l, seg_r = np.asarray(seg_l, float), np.asarray(seg_r, float)
     a_row = np.asarray(a_row, float)
     n = seg_l.shape[0]
@@ -168,11 +168,9 @@ def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coax_owned=
         keep = dm < CLOSE_FACTOR * lm
         am = np.maximum(a_row[ii], a_row[jj])
         coax = _coaxial(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj], lm, am)
-        drop = a_row[ii] != a_row[jj]
         if coax_owned is not None:
             owned = np.asarray(coax_owned, dtype=bool)
-            drop |= owned[ii] & owned[jj]
-        keep &= ~(coax & drop)
+            keep &= ~(coax & owned[ii] & owned[jj])
         out_i.append(ii[keep])
         out_j.append(jj[keep])
     if not out_i:
@@ -182,10 +180,42 @@ def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coax_owned=
     )
 
 
-def _graded_breaks(lo, hi, toward, h0):
+def _roots_in(A, B, C, lo, hi):
+    """The real roots of A x^2 + B x + C strictly inside (lo, hi), spelled
+    as the C++ twin's `roots_in` (A > 0, or none)."""
+    if not A > 0.0:
+        return []
+    disc = B * B - 4.0 * A * C
+    if not disc > 0.0:
+        return []
+    sq = math.sqrt(disc)
+    return [x for x in ((-B - sq) / (2.0 * A), (-B + sq) / (2.0 * A)) if lo < x < hi]
+
+
+def _kink_outer(li, ti, Li, lj, rj, tj, c2):
+    """Observer positions u on (0, Li) where the inner integrand's EK kink
+    (R = b, i.e. |gap|^2 = b^2 - a^2 = c2) crosses an end of the source,
+    |r(u) - e|^2 = c2, or appears, the distance from r(u) to the source's
+    line equal to sqrt(c2)."""
+    out = []
+    for e in (lj, rj):
+        w = li - e
+        out += _roots_in(1.0, 2.0 * float(w @ ti), float(w @ w) - c2, 0.0, Li)
+    w = li - lj
+    cij, wj = float(ti @ tj), float(w @ tj)
+    A = 1.0 - cij * cij
+    if A > 1e-12:
+        B = 2.0 * (float(w @ ti) - wj * cij)
+        out += _roots_in(A, B, float(w @ w) - wj * wj - c2, 0.0, Li)
+    return out
+
+
+def _graded_breaks(lo, hi, toward, h0, plain=()):
     """Panel breakpoints on [lo, hi]: between consecutive points of
     {lo, hi} U toward, panels grow by GROWTH away from each end that is in
-    `toward`, the smallest h0; two graded ends meet at the midpoint."""
+    `toward`, the smallest h0; two graded ends meet at the midpoint. A
+    `plain` point then only splits the panel it falls in (the EK factor's
+    kink at R = b), leaving the grading as it was."""
     pts = sorted({lo, hi, *[x for x in toward if lo <= x <= hi]})
     tw = set(toward)
     out = [pts[0]]
@@ -214,6 +244,8 @@ def _graded_breaks(lo, hi, toward, h0):
         else:
             out.extend(x1 - s for s in steps[::-1])
         out.append(x1)
+    if plain:
+        out = sorted({*out, *[x for x in plain if lo < x < hi]})
     return np.asarray(out)
 
 
@@ -243,13 +275,23 @@ def _graded_pair(li, ri, lj, rj, a, b, k, ek, d, t, w):
     toward = {float(s) * Li}
     for q in (lj, rj):
         toward.add(min(max(float((q - li) @ ti), 0.0), Li))
-    u, wu = _panels(_graded_breaks(0.0, Li, toward, float(np.hypot(dmin, a))), t, w)
+    # under EK with the larger tube the source's, the floored factor kinks
+    # at R = b, |gap|^2 = c2: those points split panels so the rule sees it
+    c2 = b * b - a * a if ek else 0.0
+    kink = c2 > 0.0
+    plain_u = _kink_outer(li, ti, Li, lj, rj, tj, c2) if kink else ()
+    u, wu = _panels(
+        _graded_breaks(0.0, Li, toward, float(np.hypot(dmin, a)), plain_u), t, w
+    )
     J = np.zeros((d + 1, d + 1), complex)
     for uk, wk in zip(u, wu):
         r = li + uk * ti
-        v0 = min(max(float((r - lj) @ tj), 0.0), Lj)
+        rl = r - lj
+        p = float(rl @ tj)
+        v0 = min(max(p, 0.0), Lj)
         h0 = float(np.hypot(np.linalg.norm(r - lj - v0 * tj), a))
-        v, wv = _panels(_graded_breaks(0.0, Lj, {v0}, h0), t, w)
+        plain_v = _roots_in(1.0, -2.0 * p, float(rl @ rl) - c2, 0.0, Lj) if kink else ()
+        v, wv = _panels(_graded_breaks(0.0, Lj, {v0}, h0, plain_v), t, w)
         gap = r - lj - v[:, None] * tj
         R = np.sqrt(np.einsum("ni,ni->n", gap, gap) + a * a)
         G = _kernel(R, a, b, k, ek)
