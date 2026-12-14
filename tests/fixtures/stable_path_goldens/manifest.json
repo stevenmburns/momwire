@@ -1,16 +1,16 @@
 {
- "commit": "74ff9a780166f167f204f2e5c4a25c056bf3ca82",
+ "commit": "9bb432e668e5faeef7597222e5358dedb3cb58ab",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
-  "momwire": "0.104.0",
+  "momwire": "0.105.0",
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
-  "python": "3.12.13",
+  "python": "3.12.3",
   "machine": "x86_64",
   "system": "Linux",
-  "cpu": "Intel(R) Core(TM) i7-4770K CPU @ 3.50GHz",
+  "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
    {
     "user_api": "blas",
@@ -21,19 +21,19 @@
     "architecture": "Haswell"
    },
    {
-    "user_api": "openmp",
-    "internal_api": "openmp",
-    "num_threads": 1,
-    "filepath": "libgomp.so.1.0.0",
-    "version": null
-   },
-   {
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
     "filepath": "libscipy_openblas64_-4b78795a.so",
     "version": "0.3.34.237.2",
     "architecture": "Haswell"
+   },
+   {
+    "user_api": "openmp",
+    "internal_api": "openmp",
+    "num_threads": 1,
+    "filepath": "libgomp.so.1.0.0",
+    "version": null
    }
   ],
   "somm_disk_cache": "0"
@@ -381,7 +381,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__0234_cardioid-l-network.out",
    "deck_sha256": "6a9818ec1ffba10a45f2c2898d903d1fdf77aaeb6bdb7a8f712ec8a39a08bf62",
-   "printout_sha256": "21df0fa9d278397532560ceb423e0c4f674365913e9adab924b22ae5ebbcaf25"
+   "printout_sha256": "326e632de7ef34fb39bacea7fe84f05065bbe85e00be31aa0bc347e92149b921"
   },
   {
    "deck": "eznec_nec42/0235_foursquare-tl.nec",
@@ -389,7 +389,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__0235_foursquare-tl.out",
    "deck_sha256": "a8f383c071c1dd21c193101cc071939b97849a6e674c34cb973c24dc4f547b05",
-   "printout_sha256": "a458f35cbdeecd85a4f8de702dad8e31a900ad4cfb531b84617ab52d7a6a0e79"
+   "printout_sha256": "23a61ef65f97243ca164b36aa785fbcca706fad86ce47011165754f8c067fd94"
   },
   {
    "deck": "eznec_nec42/0237_dipole-ex6-elevation.nec",
@@ -421,7 +421,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__multisource__m1_cardioid-2-current-sources.out",
    "deck_sha256": "1bb76f742b99776839daa32b07143a350d2032872bdc2cc400c1731fe9f481a0",
-   "printout_sha256": "e8441573186022d7b3dc31fde9ea2b17886f1c1d6ee9f943aed053a41d390098"
+   "printout_sha256": "a71efe07d401c0ec12c0b2ed704be86609b17f2e16e00483fbf98ae21216c7b6"
   },
   {
    "deck": "eznec_nec42/multisource/m2_foursquare-4-current-sources.nec",
@@ -429,7 +429,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__multisource__m2_foursquare-4-current-sources.out",
    "deck_sha256": "4b74e10c52431d59b459be1b37500562646b639eda4220f37549c98d1815f37e",
-   "printout_sha256": "159a70776a8f57b889dc4baede728262f758b28b4913d8ead1d7d78f8100828b"
+   "printout_sha256": "8b2c74466bbd1c934710f9f66c909b8de34b337e7aa268eed5b36c0c1faa1355"
   },
   {
    "deck": "eznec_nec42/probes/p1_junction.nec",
@@ -477,7 +477,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/eznec_nec42__probes__p6_voltage_source_on_network.out",
    "deck_sha256": "580512bb31306be475f2930c8647300b2531b5edc27455c4d0a7672e4e58258e",
-   "printout_sha256": "d33c5215690f91622da584c2a988e46ce1c8ea109802ff30cdea0309eaccf855"
+   "printout_sha256": "d4111ef0fe2cefcb638ecea9e92f873dbf25d6b8842e34910e95223e92d9154f"
   },
   {
    "deck": "eznec_nec42/probes/p7_gn2_7mhz.nec",
@@ -685,7 +685,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/eznec__decks__0020_vertical-over-real-ground.out",
    "deck_sha256": "20d569af0549771e9784b8b46158edf9ff7013271dccfb521d05ec9bb8ea999e",
-   "printout_sha256": "b6f6018baf48f11974e10f6c3a92b7b8f5a1834026846c6355f7384348285486"
+   "printout_sha256": "44d28c0640a0e5472e4dcdc133d9d289dc0485814de043443bf7e8575c0838be"
   },
   {
    "deck": "eznec/decks/0020_vertical-over-real-ground.nec",
@@ -765,7 +765,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "a349664ebceebc259f1604ba14b9335b0f298fcf16a4949c7727fef50f14746e"
+   "printout_sha256": "e2767d0788ba35fd9963f102d9a5d8d04548972b397153e6e17781ea6bfd7605"
   },
   {
    "deck": "stable_path_b1_2298/rf8_crossing.nec",
@@ -773,7 +773,7 @@
    "basis": "bs2",
    "golden": "nec4-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "085f1ab828fff74c8cbdd7c92eee862760ae25093790866a52f71eefebf8e9f0"
+   "printout_sha256": "d97055389d145b077f4c8532652e9b2d6c2c3371c5bbcda332d63e9674606508"
   }
  ]
 }
