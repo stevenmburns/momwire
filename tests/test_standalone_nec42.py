@@ -429,6 +429,21 @@ def _reuse_curtain(ground: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+# The detached transmitted_mixed decks on which nec42-bs2 keys its buried
+# cross family under pair_reuse: since momwire#2354 a detached deck takes the
+# crossing serve, whose cross family the reuse keys (momwire#2237 step 6).
+# Keyed against unkeyed, Python's Y moved at most 1.4e-14 (m6_close) on
+# these, under the feature's registered drift of 2e-9 (measured 2026-12-13).
+_KEYED_BS2 = {
+    "m10_pattern_only.nec",
+    "m2_dipole_over_buried.nec",
+    "m4_loaded.nec",
+    "m6_close.nec",
+    "m7_gn3.nec",
+    "m9_loaded_nec4.nec",
+}
+
+
 def _reuse_decks():
     return [
         *sorted((FIXTURES / "transmitted_mixed").glob("*.nec")),
@@ -447,7 +462,9 @@ def test_pair_reuse_answers_as_the_launcher(deck, tmp_path):
     plan built that did not decline; on nec42-sinusoidal MW_EXE_TIMES's
     last-fill line says so too); the fixtures, all below the small-deck
     thresholds or mixed, decline it, as Python's route does (on nec42-bs2
-    the same-edge Toeplitz form still runs on their long edges)."""
+    the same-edge Toeplitz form still runs on their long edges, and a
+    detached one keys its buried cross family, every other byte the
+    unkeyed run's)."""
     if isinstance(deck, str):
         path = tmp_path / f"{deck.replace(':', '_')}.nec"
         path.write_text(_reuse_curtain(deck.split(":")[1]), encoding="latin-1")
@@ -475,13 +492,29 @@ def test_pair_reuse_answers_as_the_launcher(deck, tmp_path):
     assert _mask(exe) == _mask(ref_out.read_bytes())
     assert b"+pair_reuse" in exe.split(b"\n")[1]
     # line 3 says whether it was used (momwire#2186): every curtain's three
-    # frequencies served, a fixture declined with its reason, or, refused
+    # frequencies served, a fixture declined with its reason (on nec42-bs2 a
+    # detached one keys its buried cross family, `_KEYED_BS2`), or, refused
     # before any solve, nothing
     note = exe.split(b"\n")[2]
+    keyed = BASIS == "bs2" and not isinstance(deck, str) and deck.name in _KEYED_BS2
     if isinstance(deck, str):
         assert note == b" momwire: pair_reuse used at all 3 solves\r", note
+    elif keyed:
+        assert note == b" momwire: pair_reuse used (buried cross family keyed)\r", note
     elif b"NEC ERROR" not in exe:
         assert note.startswith(b" momwire: pair_reuse not used"), note
+    if keyed:
+        # the keyed family against the unkeyed serve, in the executable: every
+        # byte but lines 2 and 3
+        off_out = tmp_path / "off.out"
+        off_env = {k: v for k, v in env.items() if k != _REUSE_ENV}
+        r3 = subprocess.run(
+            [EXE, str(path), str(off_out)], env=off_env, capture_output=True
+        )
+        assert r3.returncode == 0, r3
+        on_lines = _mask(exe)[0].split(b"\n")
+        off_lines = _mask(off_out.read_bytes())[0].split(b"\n")
+        assert on_lines[:1] + on_lines[3:] == off_lines[:1] + off_lines[3:]
     if isinstance(deck, str):
         if BASIS == "sinusoidal":
             assert b"cxx: reuse last fill served" in r.stderr, r.stderr
@@ -658,3 +691,101 @@ def test_kcl_nullspace_answers_as_the_launcher(state, tmp_path):
         )
         assert r3.returncode == 0, r3
         assert _mask(exe)[0] == _mask(off_out.read_bytes())[0]
+
+
+# --- the transmitted grid's store (momwire#1752 T1) ----------------------------
+# Moved from test_standalone_nopython.py at momwire#2354, when bs2's detached
+# decks left the transmitted grid for the crossing serve: the sinusoidal
+# fill still reads it, so its executable keeps the store's gates.
+
+MIXED = FIXTURES / "transmitted_mixed" / "m3_two_radii.nec"
+MIXED_MORE = FIXTURES / "transmitted_store" / "m3_plus_short_vertical.nec"
+_GRID_READER = pytest.mark.skipif(
+    BASIS != "sinusoidal",
+    reason="the transmitted grid's reader is the sinusoidal fill (bs2's "
+    "detached decks take the crossing serve since momwire#2354)",
+)
+
+
+def _store_run(prog, deck, out, env):
+    r = subprocess.run([prog, str(deck), str(out)], env=env, capture_output=True)
+    assert r.returncode == 0, r
+    return r
+
+
+@_GRID_READER
+def test_the_transmitted_grid_is_stored_and_moves_no_byte(tmp_path):
+    """A mixed deck (wires above and below, no crossing node) fills the
+    below->above grid; the executable keeps it in its Sommerfeld store as
+    Python keeps it in `_somm_disk_cache`. Run cold, the store holds one
+    `trans-*.grid`; a second run reads it (MOMWIRE_TIMES counts no build) and
+    leaves it as it was; a damaged file is a miss, refilled to the same bytes;
+    every printout is the launcher's."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import times_check as tc
+
+    store = tmp_path / "store"
+    env = _env(MOMWIRE_SOMM_CACHE_DIR=str(store), MOMWIRE_SOMM_CACHE="1")
+    _store_run(_launcher(), MIXED, tmp_path / "ref.out", env)
+    want = _mask((tmp_path / "ref.out").read_bytes())
+
+    def exe_run(name):
+        out = tmp_path / f"{name}.out"
+        r = _store_run(EXE, MIXED, out, dict(env, MOMWIRE_TIMES="1"))
+        assert _mask(out.read_bytes()) == want, name
+        (line,) = tc.times_lines(r.stderr)
+        return line
+
+    cold = exe_run("cold")
+    (grid,) = sorted((store / "exe").glob("*/trans-*.grid"))
+    stamp = grid.read_bytes()
+    warm = exe_run("warm")
+    assert cold["ground_built"] > 0 and warm["ground_built"] == 0, (cold, warm)
+    assert warm["ground_disk"] >= 1, warm
+    names = sorted(p.name for p in (store / "exe").glob("*/*.grid"))
+    assert names and all(len(n) <= 32 for n in names), names
+    assert grid.read_bytes() == stamp
+    grid.write_bytes(stamp[:-9] + b"\0" * 9)
+    exe_run("damaged")
+    assert grid.read_bytes() == stamp
+
+
+@_GRID_READER
+def test_the_transmitted_grid_fills_only_what_its_reads_add(tmp_path):
+    """The executable fills the below->above grid node by node, only where
+    the deck's pairs read it. A second deck on the same grid key (the same
+    buried wire, a second vertical) reads more of the lattice: it fills what
+    it adds and writes the union back (still one `trans-*.grid`), and the
+    first deck run again builds nothing. Every printout is the launcher's."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import times_check as tc
+
+    store = tmp_path / "store"
+    env = _env(MOMWIRE_SOMM_CACHE_DIR=str(store), MOMWIRE_SOMM_CACHE="1")
+    want = {}
+    for deck in (MIXED, MIXED_MORE):
+        ref = tmp_path / f"{deck.stem}.ref"
+        _store_run(
+            _launcher(),
+            deck,
+            ref,
+            dict(env, MOMWIRE_SOMM_CACHE_DIR=str(tmp_path / "ref-store")),
+        )
+        want[deck] = _mask(ref.read_bytes())
+
+    def exe_run(deck, name):
+        out = tmp_path / f"{name}.out"
+        r = _store_run(EXE, deck, out, dict(env, MOMWIRE_TIMES="1"))
+        assert _mask(out.read_bytes()) == want[deck], name
+        (line,) = tc.times_lines(r.stderr)
+        return line
+
+    exe_run(MIXED, "first")
+    (grid,) = sorted((store / "exe").glob("*/trans-*.grid"))
+    first = grid.read_bytes()
+    more = exe_run(MIXED_MORE, "more")
+    assert more["ground_built"] > 0, more
+    assert sorted((store / "exe").glob("*/trans-*.grid")) == [grid]
+    assert len(grid.read_bytes()) > len(first) and grid.read_bytes() != first
+    again = exe_run(MIXED, "again")
+    assert again["ground_built"] == 0 and again["ground_disk"] >= 1, again

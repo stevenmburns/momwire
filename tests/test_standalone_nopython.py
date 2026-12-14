@@ -500,115 +500,13 @@ def test_momwire_times_streams_a_line_per_structure(tmp_path):
 
 
 # --- the transmitted grid's store (momwire#1752 T1) ----------------------------
+# These two gates held bs2's executable here until momwire#2354: a detached
+# deck now takes the crossing serve, which reads no transmitted grid, so
+# neither nec5 executable fills one. The store's subject lives on where the
+# grid is still read, the NEC-4.2 slot's sinusoidal executable
+# (tests/test_standalone_nec42.py, `test_the_transmitted_grid_*`).
 
 MIXED = FIXTURES / "transmitted_mixed" / "m3_two_radii.nec"
-
-
-@pytest.mark.skipif(BASIS != "bs2", reason="the transmitted blocks are bs2's fill")
-def test_the_transmitted_grid_is_stored_and_moves_no_byte(tmp_path):
-    """A mixed deck (wires above and below, no crossing node) fills the
-    below->above grid; the executable keeps it in its Sommerfeld store as
-    Python keeps it in `_somm_disk_cache`. Run cold, the store holds one
-    `trans-*.grid`; a second run reads it (MOMWIRE_TIMES counts no build) and
-    leaves it as it was; a damaged file is a miss, refilled to the same bytes;
-    every printout is the launcher's."""
-    sys.path.insert(0, str(ROOT / "tests"))
-    import times_check as tc
-
-    store = tmp_path / "store"
-    env = dict(os.environ, MOMWIRE_SOMM_CACHE_DIR=str(store), MOMWIRE_SOMM_CACHE="1")
-    ref = subprocess.run(
-        [_launcher(), str(MIXED), str(tmp_path / "ref.out")],
-        cwd=tmp_path,
-        env=env,
-        capture_output=True,
-        check=False,
-    )
-    assert ref.returncode == 0, ref.stderr
-    want = (tmp_path / "ref.out").read_bytes()
-
-    def exe_run(name):
-        r = subprocess.run(
-            [EXE, str(MIXED), str(tmp_path / f"{name}.out")],
-            cwd=tmp_path,
-            env=dict(env, MOMWIRE_TIMES="1"),
-            capture_output=True,
-            check=False,
-        )
-        assert r.returncode == 0, r.stderr
-        got = (tmp_path / f"{name}.out").read_bytes().decode("latin-1")
-        assert tc.zero_timing(got).encode("latin-1") == want, name
-        (line,) = tc.times_lines(r.stderr)
-        return line
-
-    cold = exe_run("cold")
-    (grid,) = sorted((store / "exe").glob("*/trans-*.grid"))
-    stamp = grid.read_bytes()
-    warm = exe_run("warm")
-    # Nothing built: since the stores name their files by the key's hash
-    # (momwire#1752) every grid of the deck is kept, Windows' MAX_PATH under
-    # pytest's deep temporary directory included.
-    assert cold["ground_built"] > 0 and warm["ground_built"] == 0, (cold, warm)
-    assert warm["ground_disk"] >= 1, warm
-    names = sorted(p.name for p in (store / "exe").glob("*/*.grid"))
-    assert names and all(len(n) <= 32 for n in names), names
-    assert grid.read_bytes() == stamp
-    grid.write_bytes(stamp[:-9] + b"\0" * 9)
-    exe_run("damaged")
-    assert grid.read_bytes() == stamp
-
-
-MIXED_MORE = FIXTURES / "transmitted_store" / "m3_plus_short_vertical.nec"
-
-
-@pytest.mark.skipif(BASIS != "bs2", reason="the transmitted blocks are bs2's fill")
-def test_the_transmitted_grid_fills_only_what_its_reads_add(tmp_path):
-    """The executable fills the below->above grid node by node, only where
-    the deck's pairs read it. A second deck on the same grid key (the same
-    buried wire, a second vertical) reads more of the lattice: it fills what
-    it adds and writes the union back (still one `trans-*.grid`), and the
-    first deck run again builds nothing. Every printout is the launcher's,
-    which fills the whole grid."""
-    sys.path.insert(0, str(ROOT / "tests"))
-    import times_check as tc
-
-    store = tmp_path / "store"
-    env = dict(os.environ, MOMWIRE_SOMM_CACHE_DIR=str(store), MOMWIRE_SOMM_CACHE="1")
-    want = {}
-    for deck in (MIXED, MIXED_MORE):
-        ref = subprocess.run(
-            [_launcher(), str(deck), str(tmp_path / f"{deck.stem}.ref")],
-            cwd=tmp_path,
-            env=dict(env, MOMWIRE_SOMM_CACHE_DIR=str(tmp_path / "ref-store")),
-            capture_output=True,
-            check=False,
-        )
-        assert ref.returncode == 0, ref.stderr
-        want[deck] = (tmp_path / f"{deck.stem}.ref").read_bytes()
-
-    def exe_run(deck, name):
-        r = subprocess.run(
-            [EXE, str(deck), str(tmp_path / f"{name}.out")],
-            cwd=tmp_path,
-            env=dict(env, MOMWIRE_TIMES="1"),
-            capture_output=True,
-            check=False,
-        )
-        assert r.returncode == 0, r.stderr
-        got = (tmp_path / f"{name}.out").read_bytes().decode("latin-1")
-        assert tc.zero_timing(got).encode("latin-1") == want[deck], name
-        (line,) = tc.times_lines(r.stderr)
-        return line
-
-    exe_run(MIXED, "first")
-    (grid,) = sorted((store / "exe").glob("*/trans-*.grid"))
-    first = grid.read_bytes()
-    more = exe_run(MIXED_MORE, "more")
-    assert more["ground_built"] > 0, more
-    assert sorted((store / "exe").glob("*/trans-*.grid")) == [grid]
-    assert len(grid.read_bytes()) == len(first) + 8 and grid.read_bytes() != first
-    again = exe_run(MIXED, "again")
-    assert again["ground_built"] == 0 and again["ground_disk"] >= 1, again
 
 
 LAZY_ABOVE = FIXTURES / "lazy_above" / "gn2_dipole41.nec"
