@@ -1151,7 +1151,16 @@ def test_bs2_pair_reuse_runs_as_the_launcher(ground, spelling, tmp_path, monkeyp
     # line 3 says it was used (momwire#2186), on both sides (`_same`)
     assert on[2] == b" momwire: pair_reuse used\r", on[2]
     assert off[2] == b"\r", off[2]
-    assert on[:1] + on[3:] == off[:1] + off[3:]
+    # The rest is the same answer: byte for byte on Linux, within this
+    # platform's bar elsewhere (the two routes sum the close pairs in a
+    # different order, and /fp:fast may reassociate each).
+    rest_on, rest_off = on[:1] + on[3:], off[:1] + off[3:]
+    rtol = _printout_rtol()
+    if rtol is None or rest_on == rest_off:
+        assert rest_on == rest_off
+    else:
+        q = _printout_tolerance().ratio(b"\n".join(rest_off), b"\n".join(rest_on))
+        assert q is not None and q <= rtol, (q, rtol)
 
 
 # momwire#2237 step 6: `pair_reuse` keys bs2's buried cross family on its
