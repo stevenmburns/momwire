@@ -1,5 +1,5 @@
 {
- "commit": "b2871313db709baa30818c04c824304fe2e5f13e",
+ "commit": "64eb05cb072d03b63a736a312d495f082a728acd",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -17,13 +17,6 @@
   "cpu": "Intel(R) Core(TM) i7-4770K CPU @ 3.50GHz",
   "threadpools_during_render": [
    {
-    "user_api": "openmp",
-    "internal_api": "openmp",
-    "num_threads": 1,
-    "filepath": "libgomp.so.1.0.0",
-    "version": null
-   },
-   {
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
@@ -38,6 +31,13 @@
     "filepath": "libscipy_openblas-5f890258.so",
     "version": "0.3.31.dev",
     "architecture": "Haswell"
+   },
+   {
+    "user_api": "openmp",
+    "internal_api": "openmp",
+    "num_threads": 1,
+    "filepath": "libgomp.so.1.0.0",
+    "version": null
    }
   ],
   "somm_disk_cache": "0"
