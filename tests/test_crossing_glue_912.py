@@ -199,9 +199,10 @@ def test_g912_5_the_decks_z_are_unchanged(solved, record_property):
         # by momwire#956 (k²V + ∂z′W and the TW end term) and again by the
         # below/below fill spacing, and by the below/below remainder's order 3
         # (momwire#1752 S1), by the above grid's 2 % eps ladder
-        # (momwire#2298), and by the close pairs' graded rule (momwire#2296)
+        # (momwire#2298), by the close pairs' graded rule (momwire#2296),
+        # and by its touching image pairs (momwire#2367)
         # — see test_field_galerkin_914.Z_PINNED for the before/after.
-        "hub": 148.635041186 - 30.461021557j,
+        "hub": 148.635051155 - 30.460985971j,
         "crossing": 169.777122293 - 82.280117049j,
     }[name]
     assert abs(z - pinned) < 5e-7, (z, pinned)
