@@ -10377,22 +10377,28 @@ class BSplineSolver(
         """The close off-edge pairs of this geometry (momwire#2296), i < j:
         `_bspline_close_pairs.close_pair_census`, cached with the geometry.
         The near-coaxial pairs (two collinear wires: a feed split, a mast in
-        sections) are kept unless the exact ring kernel runs, which replaces
-        their moments whole."""
-        coaxial = not self._exact_kernel_resolved()[0]
-        key = (self._geometry_cache_key(), coaxial)
+        sections) are kept, except where the exact ring kernel runs and
+        replaces their moments whole: every segment's, or on a buried deck
+        the above-ground ones' (`_exact_kernel_jobs(above_only=True)`)."""
+        exact = bool(self._exact_kernel_resolved()[0])
+        key = (self._geometry_cache_key(), exact)
         hit = self._close_pair_cache
         if hit is not None and hit[0] == key:
             return hit[1]
         edge_of = np.empty(int(geom["n_segs_total"]), dtype=np.int64)
         for e, sl in enumerate(self._same_edge_slices(geom)):
             edge_of[sl] = e
+        owned = None
+        if exact:
+            owned = np.ones(int(geom["n_segs_total"]), dtype=bool)
+            if self._exact_kernel_buried():
+                owned &= ~np.asarray(self._below_segments(geom), dtype=bool)
         pairs = _bspline_close_pairs.close_pair_census(
             geom["seg_l"],
             geom["seg_r"],
             edge_of,
             self._seg_radius(geom),
-            coaxial=coaxial,
+            coax_owned=owned,
         )
         self._close_pair_cache = (key, pairs)
         return pairs

@@ -20,9 +20,10 @@ This module re-integrates exactly those pairs and adds the difference to Z:
 
 over the CLOSE pairs: on different edges, with closest approach under
 `CLOSE_FACTOR` times the longer segment. Near-coaxial pairs (`COAXIAL_SIN`:
-two collinear wires, a feed split or a mast in sections) are among them
-unless the exact ring kernel runs, which replaces their moments whole and
-reads the fill's own as its base: a dipole split at its feed sits 8.4e-4
+two collinear wires, a feed split or a mast in sections) are among them,
+except across a radius step (the floored EK factor's kink, which the graded
+panels do not resolve) and where the exact ring kernel runs, which replaces
+their moments whole and reads the fill's own as its base: a dipole split at its feed sits 8.4e-4
 off its q -> 128 limit at q = 8, 1.3e-13 corrected
 (`scratch/2296-close-parallel/probe11.py`). That includes TOUCHING pairs, the two segments at a kink, a
 junction or a hub: their kernel peaks at the shared node, which the product
@@ -137,10 +138,12 @@ def _coaxial(li, ri, lj, rj, lmax, amax):
     return (sin <= COAXIAL_SIN) & (perp <= COAXIAL_REL * lmax + COAXIAL_A * amax)
 
 
-def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coaxial=False):
+def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coax_owned=None):
     """The close pairs (i, j), i < j, as two int64 arrays in row-major
-    order (the C++ census's order). `coaxial` keeps the near-coaxial pairs,
-    for a deck no exact kernel runs on (which would own them)."""
+    order (the C++ census's order). A near-coaxial pair is left out across a
+    radius step (the floored EK factor's kink sits there, which the graded
+    panels do not resolve; the #1438 lines' concern) and where both its
+    segments are `coax_owned` (the exact kernel's, when it runs)."""
     seg_l, seg_r = np.asarray(seg_l, float), np.asarray(seg_r, float)
     a_row = np.asarray(a_row, float)
     n = seg_l.shape[0]
@@ -163,9 +166,13 @@ def close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, rows=2048, coaxial=Fal
         lm = np.maximum(L[ii], L[jj])
         _s, _t, dm = _closest(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj])
         keep = dm < CLOSE_FACTOR * lm
-        if not coaxial:
-            am = np.maximum(a_row[ii], a_row[jj])
-            keep &= ~_coaxial(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj], lm, am)
+        am = np.maximum(a_row[ii], a_row[jj])
+        coax = _coaxial(seg_l[ii], seg_r[ii], seg_l[jj], seg_r[jj], lm, am)
+        drop = a_row[ii] != a_row[jj]
+        if coax_owned is not None:
+            owned = np.asarray(coax_owned, dtype=bool)
+            drop |= owned[ii] & owned[jj]
+        keep &= ~(coax & drop)
         out_i.append(ii[keep])
         out_j.append(jj[keep])
     if not out_i:
@@ -390,7 +397,7 @@ def close_pair_triplets_numpy(
     )
 
 
-def close_pair_census(seg_l, seg_r, edge_of, a_row, coaxial=False):
+def close_pair_census(seg_l, seg_r, edge_of, a_row, coax_owned=None):
     """The close pairs (i, j), i < j: C++ where served, else numpy."""
     if _HAVE_ACCEL:
         I, J = _acc.bspline_close_pair_census(
@@ -398,10 +405,12 @@ def close_pair_census(seg_l, seg_r, edge_of, a_row, coaxial=False):
             np.ascontiguousarray(seg_r, dtype=np.float64),
             np.ascontiguousarray(edge_of, dtype=np.int64),
             np.ascontiguousarray(a_row, dtype=np.float64),
-            bool(coaxial),
+            None
+            if coax_owned is None
+            else np.ascontiguousarray(coax_owned, dtype=np.uint8),
         )
         return np.asarray(I, dtype=np.int64), np.asarray(J, dtype=np.int64)
-    return close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, coaxial=coaxial)
+    return close_pair_census_numpy(seg_l, seg_r, edge_of, a_row, coax_owned=coax_owned)
 
 
 def close_pair_triplets(

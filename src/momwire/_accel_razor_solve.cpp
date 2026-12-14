@@ -2101,7 +2101,7 @@ py::list bspline_buried_stages(py::bytes latin1, std::vector<uintptr_t> blas, bo
         fp.ladder = {{0.1, 32}, {1.5, 16}, {2.0, 8}, {4.0, 4}};
         fp.n_qp_same_edge = 4;
         fp.extended_kernel = fr.extended_kernel;
-        fp.close_pairs_coaxial = !fr.exact_kernel;
+        fp.close_pairs_exact = fr.exact_kernel;
         // `pair_reuse` as the printout's buried fill takes it
         // (`_nec5_bspline_printout_core.cpp`): the same-edge Toeplitz form,
         // and the crossing serve's keyed cross family (momwire#2237 step 6)
