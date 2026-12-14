@@ -1792,6 +1792,12 @@ def test_the_ground_adds_nothing_to_the_sin_bspline_gap(name, ground):
 # other 52 entries reproduced to <= 3e-7. Both old values are the q=4 print to
 # the digit; q=8 sits 15x closer to the q=32 reference at fixed mesh (0.0011 vs
 # 0.0162 ohm). See M3_REFS' note above for the full pattern.
+#
+# 2026-12-14 (momwire#2367): the same two keys moved again, 1.2e-5 and 3.9e-5
+# relative, when the monopole's foot segment against its own image (a
+# touching image pair, left to the q = 8 product rule until then) went onto
+# the graded rule: were 74.930474+44.156590j and 74.962185+44.215103j. Every
+# other bspl entry reproduced to <= 2.4e-6.
 
 M4_REFS = {
     ("m4_dipole", "pec"): dict(
@@ -1876,8 +1882,8 @@ M4_REFS = {
         rich_gal=74.957605 + 44.213649j,
         coll_161=74.913681 + 44.115541j,
         rich_coll=74.956952 + 44.202932j,
-        bspl_161=74.930474 + 44.156590j,
-        rich_bspl=74.962185 + 44.215103j,
+        bspl_161=74.930550 + 44.157644j,
+        rich_bspl=74.961940 + 44.211692j,
     ),
 }
 
