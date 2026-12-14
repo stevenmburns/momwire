@@ -231,27 +231,22 @@ def test_g906_5_a_ladder_is_validated_not_reordered():
 
 
 # The buried ladder less #906's far rungs (momwire#1752 S2): what g906-7 and
-# g921 hold the default against. Since momwire#2366 the order-8 rung starts
-# at 1.05 and is kept here, so what is left out is the order-4 rung.
+# g921 hold the default against. Since momwire#2367 the buried base is 8 and
+# its ladder the order-4 rung alone, so this is empty: the reference is the
+# flat base.
 _NEAR_RUNGS = tuple(t for t in BURIED_PAIR_ORDER_LADDER if t[0] < 2.0)
 
 
 def test_g906_6_resolution_follows_the_deck():
     buried = BSplineSolver(**hub_deck())
     assert buried.n_qp_pair == BURIED_N_QP_PAIR
-    # momwire#1752 S2: the near-contact rung (base 128 under a tenth of a
-    # length, then 32) below #906's rungs; H2 starts the order-4 rung at 4
-    # lengths rather than 16; momwire#2366 drops the 16 rung and starts 8 at
-    # 1.05 lengths, past every touching pair (was 16 from 1.5, 8 from 2.0)
-    assert (
-        buried.pair_order_ladder
-        == BURIED_PAIR_ORDER_LADDER
-        == (
-            (0.1, 32),
-            (1.05, 8),
-            (4.0, 4),
-        )
-    )
+    # momwire#1752 H2 starts the order-4 rung at 4 lengths rather than 16;
+    # momwire#2367 grades the touching image pairs that the near-contact rungs
+    # (base 128 under a tenth of a length, 32 to 1.05) served, and drops
+    # both: base 8, the order-4 rung alone (was ((0.1, 32), (1.05, 8),
+    # (4.0, 4)) under 128)
+    assert buried.n_qp_pair == 8
+    assert buried.pair_order_ladder == BURIED_PAIR_ORDER_LADDER == ((4.0, 4),)
     assert BSplineSolver(**hub_deck(pair_order_ladder=())).pair_order_ladder == ()
     assert BSplineSolver(**hub_deck(pair_order_ladder=((3, 6),))).pair_order_ladder == (
         (3.0, 6),
@@ -265,8 +260,8 @@ def test_g906_6_resolution_follows_the_deck():
         feeds=[(0, 0.5, 1 + 0j)],
     )
     # momwire#907: free space has ONE tier, because its base order 8 already
-    # is the order-8 rung — the same tuple an explicit `n_qp_pair=8` leaves of
-    # the buried ladder, just arrived at from the other side.
+    # is the order-8 rung (the buried ladder's order-4 rung starts at 4
+    # lengths instead, momwire#1752 H2).
     assert free.pair_order_ladder == DEFAULT_PAIR_ORDER_LADDER == ((16.0, 4),)
     assert (
         BSplineSolver(
@@ -284,9 +279,8 @@ def test_g906_7_the_buried_hub_z_is_unmoved_by_the_default_ladder(spy, record_pr
     z_ladder, _ = BSplineSolver(**hub_deck()).compute_impedance()
     assert spy.counts[TIERED_CPLX] >= 2, spy.counts
     assert spy.counts[PLAIN_CPLX] == 0, spy.counts
-    # #906's two rungs move nothing: the reference is the same ladder without
-    # them (since momwire#1752 S2 the buried ladder carries near-contact rungs
-    # under its base 128, which a flat fill at 128 does not)
+    # #906's order-4 rung moves nothing: the reference is the same ladder
+    # without it (`_NEAR_RUNGS`, empty since momwire#2367: the flat base 8)
     z_flat, _ = BSplineSolver(
         **hub_deck(pair_order_ladder=_NEAR_RUNGS)
     ).compute_impedance()
