@@ -38,12 +38,28 @@ The same correction covers the IMAGE pairs (`close_pair_census_image`: a
 segment near the mirror image of another, or of itself, through a ground
 plane), weighted as the ground weights its image term and subtracted, and
 the buried fill's pairs in each medium (`BSplineSolver.
-_add_close_pair_buried_correction`). Image pairs leave out a pair touching
-its mirror (a wire in contact with the ground, which the ground-junction
-basis owns) and the pairs the #631 near-image analytic edge blocks compute
-in closed form; they keep the coaxial ones (a vertical and its image), which
-no exact kernel serves. A pair spanning the buried interface is the
-field-form blocks', and is left to them.
+_add_close_pair_buried_correction`). Image pairs leave out the pairs the
+#631 near-image analytic edge blocks compute in closed form (an edge flat
+ABOVE the plane, so never one touching it); they keep the coaxial ones (a
+vertical and its image), which no exact kernel serves. A pair spanning the
+buried interface is the field-form blocks', and is left to them.
+
+That includes TOUCHING image pairs (momwire#2367): a wire ending on the
+plane meets its own image at the node, as does every other wire there. No
+fill owns them in closed form -- a ground-contact end keeps its value-1
+basis and its image is integrated by the image fill like any other pair --
+so until #2367 they were the product rule's, and they were what bs2's
+buried base 128 and its 32 rung served. A shallow buried radial against its
+own image (wedge 2.29 deg, fx_slant_base_source) is 2.2e-4 off per moment
+at q = 128 and 5.1e-2 at 32; a vertical against its image is 5.1e-3 off at
+q = 8. The graded rule takes both, and every touching shape measured, to
+<= 3.4e-12 against nested adaptive quadrature, real k and the soil's
+complex k_m, wedges from 0.5 deg to 180 and a/L from 1e-4 to 0.05
+(`scratch/2367-touching-image/rule_touch.py`). Over the ground the same
+pairs set a ground-standing wire's answer at the free-space order 8: a
+5.3 m vertical on PEC read 4.5e-3 ohm off its q -> 256 limit, a 10 deg
+sloper on Sommerfeld ground 0.26 ohm; graded, both read their limits to
+1e-10 at q = 8 (`probe_above.py`).
 
 The graded rule. Outer variable u on the observer segment, panels of
 `N_QP` Gauss points whose widths grow by 2 away from the closest approach and
@@ -77,10 +93,6 @@ from ._quadrature import leggauss
 # at 1.0 every regular polygon's next-but-one pairs (closest approach one
 # length, up to rounding) would sit on the cut.
 CLOSE_FACTOR = 0.75
-# Closest approach at or under this fraction of the longer segment is a
-# touching pair (a shared node, up to rounding): a direct pair is corrected
-# all the same, an image pair (a wire in contact with the ground) is not.
-TOUCH_REL = 1e-9
 # Two segments are NEAR-COAXIAL, and left to the fill, when their directions
 # agree to COAXIAL_SIN (|sin|) and the source's centre lies within
 # COAXIAL_REL longer-segment lengths (plus COAXIAL_A radii) of the
@@ -92,6 +104,9 @@ TOUCH_REL = 1e-9
 COAXIAL_SIN = 2e-3
 COAXIAL_REL = 3e-3
 COAXIAL_A = 1e-5
+# False leaves the touching image pairs out of the image census, as before
+# momwire#2367 (studies and tests only).
+TOUCHING_IMAGES = True
 # False reproduces the fill before momwire#2296 (studies and tests only).
 ENABLED = True
 # Gauss points per panel, and the panel growth factor.
@@ -544,14 +559,15 @@ def mirror(points, gz):
 
 
 def close_pair_census_image_numpy(
-    seg_l, seg_r, a_row, gz, skip_edge, rows=2048, coaxial=False
+    seg_l, seg_r, a_row, gz, skip_edge, rows=2048, coaxial=False, touching=True
 ):
     """The close IMAGE pairs (i, j), i <= j: segment i close to the mirror
     of segment j through z = gz (the same relation as j to the mirror of i,
-    so one order suffices; i == j is a segment and its own image). Left out:
-    touching pairs (a wire ending on the plane meets its image there), the
-    near-coaxial ones unless `coaxial` (a vertical wire and its image: the
-    solver keeps them, no exact kernel serving an image), and the pairs
+    so one order suffices; i == j is a segment and its own image), touching
+    ones included unless `touching` is False (a wire ending on the plane
+    meets its image there, momwire#2367). Left out: the near-coaxial ones unless `coaxial` (a
+    vertical wire and its image: the solver keeps them, no exact kernel
+    serving an image), and the pairs
     inside one `skip_edge` id >= 0, an edge whose own image block the fill
     already computes in closed form (`_near_image_edge_blocks`, momwire#631).
     Row-major order, the C++ census's."""
@@ -579,7 +595,11 @@ def close_pair_census_image_numpy(
         ii = ii + r0
         lm = np.maximum(L[ii], L[jj])
         _s, _t, dm = _closest(seg_l[ii], seg_r[ii], src_l[jj], src_r[jj])
-        keep = (dm > TOUCH_REL * lm) & (dm < CLOSE_FACTOR * lm)
+        keep = dm < CLOSE_FACTOR * lm
+        if not touching:
+            # closest approach at or under 1e-9 of the longer segment: a
+            # shared node, up to rounding
+            keep &= dm > 1e-9 * lm
         am = np.maximum(a_row[ii], a_row[jj])
         if not coaxial:
             keep &= ~_coaxial(seg_l[ii], seg_r[ii], src_l[jj], src_r[jj], lm, am)
@@ -663,7 +683,8 @@ def close_pair_terms_numpy(
 
 
 def close_pair_census_image(seg_l, seg_r, a_row, gz, skip_edge, coaxial=False):
-    """`close_pair_census_image_numpy`: C++ where served."""
+    """`close_pair_census_image_numpy`, touching pairs as `TOUCHING_IMAGES`
+    says: C++ where served."""
     if _HAVE_ACCEL_IMAGE:
         I, J = _acc.bspline_close_pair_census_image(
             np.ascontiguousarray(seg_l, dtype=np.float64),
@@ -672,10 +693,11 @@ def close_pair_census_image(seg_l, seg_r, a_row, gz, skip_edge, coaxial=False):
             float(gz),
             np.ascontiguousarray(skip_edge, dtype=np.int64),
             bool(coaxial),
+            bool(TOUCHING_IMAGES),
         )
         return np.asarray(I, dtype=np.int64), np.asarray(J, dtype=np.int64)
     return close_pair_census_image_numpy(
-        seg_l, seg_r, a_row, gz, skip_edge, coaxial=coaxial
+        seg_l, seg_r, a_row, gz, skip_edge, coaxial=coaxial, touching=TOUCHING_IMAGES
     )
 
 
