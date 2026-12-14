@@ -5330,7 +5330,10 @@ void add_close_pairs_buried(std::vector<cdouble> &Z, const Geometry &g, const Ba
         for (int64_t s = 0; s < pw.n_total; s++) a_row[static_cast<size_t>(base + s)] = radius_per_wire[w];
     }
     std::vector<int64_t> I, J, Ii, Ji;
-    cp::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J, fp.close_pairs_coaxial);
+    std::vector<uint8_t> owned(static_cast<size_t>(n));
+    for (int64_t s = 0; s < n; s++) owned[static_cast<size_t>(s)] = below[static_cast<size_t>(s)] ? 0 : 1;
+    cp::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J,
+               fp.close_pairs_exact ? owned.data() : nullptr);
     const std::vector<int64_t> none(static_cast<size_t>(n), -1);
     cp::census_image(g.seg_l.data(), g.seg_r.data(), a_row.data(), n, gz, none.data(), Ii, Ji, true);
     std::vector<double> ml(g.seg_l), mr(g.seg_r);

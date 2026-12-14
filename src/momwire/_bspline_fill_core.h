@@ -106,10 +106,10 @@ struct FillParams {
     std::vector<std::pair<double, int64_t>> ladder;  // `pair_order_ladder`
     int64_t n_qp_same_edge = 4;
     bool extended_kernel = true;
-    // momwire#2296: the close-pair census keeps the near-coaxial direct
-    // pairs (`BSplineSolver._close_pair_census`: when no exact kernel runs,
-    // which would own them)
-    bool close_pairs_coaxial = false;
+    // momwire#2296: the exact kernel runs, so the close-pair census leaves
+    // it the near-coaxial pairs it owns (`BSplineSolver._close_pair_census`:
+    // every segment's, or on a buried deck the above-ground ones')
+    bool close_pairs_exact = false;
     // The fill-reuse switch (`_features` `pair_reuse`, momwire#2063): the
     // census's classes (`BSplineSolver._reuse_on`), read through `plan`
     // below; and, on with it, a uniform edge's same-edge reg moments in

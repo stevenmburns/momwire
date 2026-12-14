@@ -65,8 +65,9 @@ void add_close_pairs(std::vector<cd> &Z, const BSplineFront &fr, const bspline::
         for (int64_t s = 0; s < pw.n_total; s++) a_row[static_cast<size_t>(base + s)] = fr.radii[w];
     }
     std::vector<int64_t> I, J;
+    const std::vector<uint8_t> owned(static_cast<size_t>(n), 1);
     bspline::close_pairs::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J,
-                                 fp.close_pairs_coaxial);
+                                 fp.close_pairs_exact ? owned.data() : nullptr);
     if (I.empty()) return;
     std::vector<int64_t> rows, cols;
     std::vector<cd> vals;
@@ -189,7 +190,7 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
     fp.ladder = bspline::default_ladder(8);
     fp.n_qp_same_edge = 4;
     fp.extended_kernel = fr.extended_kernel;
-    fp.close_pairs_coaxial = !fr.exact_kernel;
+    fp.close_pairs_exact = fr.exact_kernel;
     // the one fill-reuse switch, as the executable requested it: the census
     // and the same-edge Toeplitz form together (momwire#2063, #1809), as
     // `BSplineSolver` sets `_reuse_on` and `_offset_reuse`

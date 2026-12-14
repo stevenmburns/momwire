@@ -991,8 +991,15 @@ bspline_close_pair_census(
     py::array_t<double, py::array::c_style | py::array::forcecast> seg_l,
     py::array_t<double, py::array::c_style | py::array::forcecast> seg_r,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> edge_of,
-    py::array_t<double, py::array::c_style | py::array::forcecast> a_row, bool coaxial) {
+    py::array_t<double, py::array::c_style | py::array::forcecast> a_row, py::object coax_owned) {
     const int64_t n = static_cast<int64_t>(edge_of.shape(0));
+    py::array_t<uint8_t, py::array::c_style | py::array::forcecast> owned;
+    if (!coax_owned.is_none()) {
+        owned = py::array_t<uint8_t, py::array::c_style | py::array::forcecast>::ensure(coax_owned);
+        if (!owned || owned.ndim() != 1 || owned.shape(0) != n)
+            throw std::invalid_argument("bspline_close_pair_census: coax_owned must be (n,) or None");
+    }
+    const uint8_t *owned_p = coax_owned.is_none() ? nullptr : owned.data();
     if (seg_l.ndim() != 2 || seg_l.shape(0) != n || seg_l.shape(1) != 3 || seg_r.ndim() != 2 ||
         seg_r.shape(0) != n || seg_r.shape(1) != 3 || a_row.ndim() != 1 || a_row.shape(0) != n)
         throw std::invalid_argument(
@@ -1001,7 +1008,7 @@ bspline_close_pair_census(
     {
         py::gil_scoped_release release;
         mw::bspline::close_pairs::census(seg_l.data(), seg_r.data(), edge_of.data(), a_row.data(), n, I, J,
-                                         coaxial);
+                                         owned_p);
     }
     py::array_t<int64_t> Ia(static_cast<py::ssize_t>(I.size())), Ja(static_cast<py::ssize_t>(J.size()));
     std::copy(I.begin(), I.end(), Ia.mutable_data());
@@ -1756,7 +1763,7 @@ void register_bspline(py::module_ &m) {
           "row-major -- `_bspline_close_pairs.close_pair_census_numpy`'s "
           "pairs.",
           py::arg("seg_l"), py::arg("seg_r"), py::arg("edge_of"),
-          py::arg("a_row"), py::arg("coaxial") = false);
+          py::arg("a_row"), py::arg("coax_owned") = py::none());
     m.def("bspline_close_pair_triplets", &bspline_close_pair_triplets,
           "The Z addends (rows, cols, vals) of the graded-minus-product "
           "moments over the close pairs in both orders (momwire#2296) -- "

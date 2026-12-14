@@ -77,13 +77,15 @@ inline bool coaxial(V3 li, V3 ri, V3 lj, V3 rj, double lmax, double amax) {
     return norm(w - dot(w, ti) * ti) <= COAXIAL_REL * lmax + COAXIAL_A * amax;
 }
 
-// `close_pair_census_numpy`: the close pairs (i, j), i < j, row-major;
-// `coaxial_too` keeps the near-coaxial ones (no exact kernel owns them).
+// `close_pair_census_numpy`: the close pairs (i, j), i < j, row-major.
+// A near-coaxial pair is left out across a radius step, and where both its
+// segments are `coax_owned` (the exact kernel's, when it runs).
 // Candidates by sweep and prune over each segment's box grown by
 // CLOSE_FACTOR times its own length (a close pair's two grown boxes always
 // meet), then the exact test.
 inline void census(const double *seg_l, const double *seg_r, const int64_t *edge_of, const double *a_row,
-                   int64_t n, std::vector<int64_t> &I, std::vector<int64_t> &J, bool coaxial_too = false) {
+                   int64_t n, std::vector<int64_t> &I, std::vector<int64_t> &J,
+                   const uint8_t *coax_owned = nullptr) {
     I.clear();
     J.clear();
     std::vector<double> lo(3 * n), hi(3 * n), L(n);
@@ -115,7 +117,9 @@ inline void census(const double *seg_l, const double *seg_r, const int64_t *edge
             const double lm = std::max(L[p], L[q]);
             const double dm = closest(lp, rp, lq, rq).dist;
             if (!(dm < CLOSE_FACTOR * lm)) continue;
-            if (!coaxial_too && coaxial(lp, rp, lq, rq, lm, std::max(a_row[p], a_row[q]))) continue;
+            if (coaxial(lp, rp, lq, rq, lm, std::max(a_row[p], a_row[q])) &&
+                (a_row[p] != a_row[q] || (coax_owned != nullptr && coax_owned[p] && coax_owned[q])))
+                continue;
             out.emplace_back(p, q);
         }
     }
