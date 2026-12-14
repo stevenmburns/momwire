@@ -1,5 +1,5 @@
 {
- "commit": "64eb05cb072d03b63a736a312d495f082a728acd",
+ "commit": "74ff9a780166f167f204f2e5c4a25c056bf3ca82",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -20,14 +20,6 @@
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
-    "filepath": "libscipy_openblas64_-4b78795a.so",
-    "version": "0.3.34.237.2",
-    "architecture": "Haswell"
-   },
-   {
-    "user_api": "blas",
-    "internal_api": "openblas",
-    "num_threads": 1,
     "filepath": "libscipy_openblas-5f890258.so",
     "version": "0.3.31.dev",
     "architecture": "Haswell"
@@ -38,6 +30,14 @@
     "num_threads": 1,
     "filepath": "libgomp.so.1.0.0",
     "version": null
+   },
+   {
+    "user_api": "blas",
+    "internal_api": "openblas",
+    "num_threads": 1,
+    "filepath": "libscipy_openblas64_-4b78795a.so",
+    "version": "0.3.34.237.2",
+    "architecture": "Haswell"
    }
   ],
   "somm_disk_cache": "0"
