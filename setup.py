@@ -511,7 +511,6 @@ _ACCEL_HEADERS = [
     # bs2's close off-edge pairs (momwire#2296), included by
     # `_accel_bspline.cpp` and `_nec5_bspline_printout_core.cpp`.
     "src/momwire/_bspline_close_pairs_inline.h",
-    "src/momwire/_bspline_transmitted_core.h",
     "src/momwire/_bspline_crossing_core.h",
     "src/momwire/_nec5_bspline_printout_core.h",
     "src/momwire/_nec5_printout_core.h",
@@ -794,9 +793,6 @@ _ACCEL_SOURCES = [
     "src/momwire/_nec5_bspline_seam_core.cpp",
     "src/momwire/_bspline_front_core.cpp",
     "src/momwire/_bspline_fill_core.cpp",
-    # momwire#1718 S12: bs2's transmitted blocks, its own TU so the fill core's
-    # kernels keep their codegen.
-    "src/momwire/_bspline_transmitted_core.cpp",
     "src/momwire/_bspline_crossing_core.cpp",
     "src/momwire/_nec5_bspline_printout_core.cpp",
     # The run half and the printout writer (unit 3a): deck text to the

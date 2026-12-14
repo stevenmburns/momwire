@@ -12,8 +12,6 @@
 #include "_somm_proj_core.h"
 #include "_somm_below_remainder_inline.h"
 #include "_somm_below_fill_core.h"
-#include "_somm_transmitted_core.h"
-#include "_bspline_transmitted_core.h"
 #include "_field_galerkin_inline.h"
 #include "_somm_pairs_core.h"
 #include "_remainder_graded_core.h"  // the remainder's per-pair rule (momwire#2298)
