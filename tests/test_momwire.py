@@ -101,14 +101,12 @@ def test_n_qp_pair_split_cross_edge_default_fixes_the_fictional_split():
     at_default = abs(z(True) - z(False))
     at_old = abs(z(True, n_qp_pair=4) - z(False, n_qp_pair=4))
 
-    # The shipped default must be a large improvement, not a rounding one.
-    assert at_default < 0.25, at_default
-    assert at_old > 0.7, at_old
-    assert at_old / at_default > 3.0, (at_old, at_default)
-
-    # Back-compat: an explicit n_qp_pair=4 still reproduces the old numbers
-    # exactly, so this change cannot silently move a caller who pinned it.
-    assert abs(at_old - 0.7609) < 0.01, at_old
+    # momwire#2296: the pairs across the split are coaxial and touching, and
+    # the close-pair rule now re-integrates them at any order, so the known
+    # zero holds at the default and at the old 4 alike (it was 0.7609 ohm at
+    # 4 and under 0.25 at 8 on the product rule alone; 1.0e-5 now, Haswell).
+    assert at_default < 1e-4, at_default
+    assert at_old < 1e-4, at_old
 
 
 def test_n_qp_pair_same_edge_is_the_memory_knob_and_moves_nothing():

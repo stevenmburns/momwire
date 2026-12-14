@@ -73,7 +73,6 @@ from momwire import (
     _near_interface,
 )
 from momwire import SinusoidalGalerkinSolver
-from momwire import _bspline_close_pairs
 from momwire import razor as _razor
 from momwire.bspline import DEFAULT_N_QP_PAIR, BSplineSolver
 from momwire.razor import RazorSolver
@@ -506,7 +505,7 @@ def test_g2209_crossing_nodes_from_two_centimetres_are_served(separation):
 
 
 @pytest.mark.parametrize("spelling", ["A", "B"])
-def test_g2209_two_node_eps1_collapse_at_the_floor(spelling, monkeypatch):
+def test_g2209_two_node_eps1_collapse_at_the_floor(spelling):
     """momwire#2209 (a), banked on the production path: two
     `crossing_deck(1)` pairs at the 0.02 m floor at eps~ = 1 against the
     free-space two-wire truth (`test_g524_8`'s construction). The residual is
@@ -515,13 +514,12 @@ def test_g2209_two_node_eps1_collapse_at_the_floor(spelling, monkeypatch):
     cross-node corner is carried at the floor with nothing added. The bar is
     1.1x the 8 m residual.
 
-    The truth is the free-space fill WITHOUT momwire#2296's close-pair
-    correction, which the buried fill this deck takes does not carry: at
-    0.02 m the two lines' node-adjacent 0.05 m segments are close pairs, and
-    the corrected truth reads Z12 -455.98j where both fills' 8-point product
-    rule reads -492.28j. Same quadrature on both sides is what isolates the
-    node class here."""
-    monkeypatch.setattr(_bspline_close_pairs, "ENABLED", False)
+    Both sides carry momwire#2296's close-pair rule: the free-space truth on
+    its direct fill, the buried deck on each medium's direct pairs (here at
+    eps~ = 1, where the images vanish). At 0.02 m the two lines' 0.05 m
+    segments are close pairs, and Z12 reads -455.98j on both, where the
+    8-point product rule read -492.28j. The residual moved 1.895e-4 ->
+    2.117e-4 with the rule (Haswell), inside the bar."""
     z, z_truth = _two_node_eps1(
         _below_interface.MIN_CROSSING_NODE_SEPARATION_M, spelling
     )

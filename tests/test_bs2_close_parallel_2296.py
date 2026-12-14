@@ -62,12 +62,19 @@ def test_the_census_finds_the_close_pairs_and_nothing_else():
     I, J = s._close_pair_census(geom)
     n1 = sum(NSEG)
     assert I.size > 0
-    # every pair is across the two wires, never inside one (the polyline's
-    # collinear next-but-one pairs are coaxial and stay the fill's)
-    assert np.all((I < n1) & (J >= n1))
-    # far apart, nothing
+    across = (I < n1) & (J >= n1)
+    assert np.any(across)
+    # inside one wire, only the polyline's collinear pairs across its edges:
+    # coaxial, kept because no exact kernel runs on this deck
+    mid = 0.5 * (geom["seg_l"] + geom["seg_r"])
+    assert np.all(mid[I[~across], 0] == mid[J[~across], 0])
+    s_ek = BSplineSolver(**_deck(0.005, exact_kernel=True))
+    I_ek, J_ek = s_ek._close_pair_census(s_ek._build_geometry())
+    assert np.all((I_ek < n1) & (J_ek >= n1))  # the exact kernel's, not ours
+    # far apart, nothing across the wires
     far = BSplineSolver(**_deck(1.0))
-    assert far._close_pair_census(far._build_geometry())[0].size == 0
+    I_far, J_far = far._close_pair_census(far._build_geometry())
+    assert not np.any((I_far < n1) & (J_far >= n1))
 
 
 def test_numpy_and_cpp_twins_agree():
@@ -116,3 +123,194 @@ def test_swept_and_per_k_routes_agree_on_a_close_deck():
         t._set_k(kk)
         z, _ = t.compute_impedance()
         assert abs(z - zs) <= 1e-9 * abs(z)
+
+
+def _near_ground_geometry():
+    """A tilted wire near the plane (each segment near its own image and its
+    neighbours'), a flat edge at grazing height (its self-image block is the
+    fill's closed form, so the census leaves it out), and a bend."""
+    t = np.deg2rad(2.0)
+    tilted = np.array(
+        [(0.0, 0.0, 0.02), (2.0 * np.cos(t), 0.0, 0.02 + 2.0 * np.sin(t))]
+    )
+    flat = np.array([(0.0, 0.5, 0.004), (2.0, 0.5, 0.004), (2.0, 0.5, 0.6)])
+    s = BSplineSolver(
+        wires=[tilted, flat],
+        n_per_edge_per_wire=[[20], [10, 4]],
+        feeds=[(0, 1.0, 1 + 0j)],
+        wavelength=299792458.0 / 14.0e6,
+        wire_radius=0.001,
+        ground_z=0.0,
+        ground_eps=(13.0, 0.005),
+        ground_model="sommerfeld",
+    )
+    return s, s._build_geometry()
+
+
+def test_image_census_and_terms_twins_agree():
+    """The image census, the general terms (real and complex k, a ladder
+    with tiers inside the close range), the weights and the combine: numpy
+    and C++ agree."""
+    if not cp._HAVE_ACCEL_IMAGE:
+        pytest.skip("the accelerator does not carry the close-pair image twin")
+    s, geom = _near_ground_geometry()
+    supp, polys = s._build_basis_polynomials(geom)[:2]
+    a_row = s._seg_radius(geom)
+    skip = np.full(geom["n_segs_total"], -1, dtype=np.int64)
+    for sl, _arc, _a in s._near_image_edge_blocks(geom):
+        skip[sl] = sl.start
+    assert (skip >= 0).any()
+    seg_l, seg_r = geom["seg_l"], geom["seg_r"]
+    I, J = cp.close_pair_census_image(seg_l, seg_r, a_row, 0.0, skip)
+    In, Jn = cp.close_pair_census_image_numpy(seg_l, seg_r, a_row, 0.0, skip)
+    np.testing.assert_array_equal(I, In)
+    np.testing.assert_array_equal(J, Jn)
+    assert np.any(I == J)  # a segment and its own image
+    assert not np.any((skip[I] >= 0) & (skip[I] == skip[J]))
+    src_l, src_r = cp.mirror(seg_l, 0.0), cp.mirror(seg_r, 0.0)
+    ladder = ((0.1, 32), (1.5, 16))
+    for k in (s.k, complex(3.0 * s.k, -0.4 * s.k)):
+        args = (
+            seg_l,
+            seg_r,
+            src_l,
+            src_r,
+            a_row,
+            I,
+            J,
+            supp,
+            polys,
+            k,
+            64,
+            False,
+            ladder,
+        )
+        got = cp.close_pair_terms(*args)
+        ref = cp.close_pair_terms_numpy(*args)
+        for x, y in zip(got[:5], ref[:5]):
+            np.testing.assert_array_equal(x, y)
+        # graded minus product is a small difference of O(1) moments: the
+        # twins agree to those moments rounding, not to the differences
+        for x, y in zip(got[5:], ref[5:]):
+            assert np.max(np.abs(x - y)) <= 1e-13
+    pi, pj, rows, cols, pidx, sA, sP = got
+    c2 = complex(0.8, -0.1)
+    w = cp.weights(geom["tangents"], pi, pj, True, c2)
+    tj = geom["tangents"][pj] * [1.0, 1.0, -1.0]
+    td = np.einsum("ni,ni->n", geom["tangents"][pi], tj)
+    assert np.allclose(w[0], c2 * td, rtol=0, atol=1e-15) and np.all(w[1] == c2)
+    v = cp.combine(pidx, sA, sP, *w, s.omega, complex(s.eps * 13, -1e-12), s.mu, -1.0)
+    cA, cP = 1j * s.omega * s.mu, 1.0 / (1j * s.omega * complex(s.eps * 13, -1e-12))
+    vn = -(cA * (w[0][pidx] * sA) + cP * (w[1][pidx] * sP))
+    assert np.max(np.abs(v - vn)) <= 1e-12 * np.max(np.abs(vn))
+
+
+def _buried_pair(m, d=0.005):
+    """Two parallel horizontal wires 4 m long, `d` apart at 0.3 m in soil,
+    each fed at its centre, 0.5 mm radius, 7 MHz: invented."""
+    w1 = np.array([(-2.0, 0.0, -0.3), (2.0, 0.0, -0.3)])
+    return dict(
+        wires=[w1, w1 + [0.0, d, 0.0]],
+        n_per_edge_per_wire=[[11 * m], [11 * m]],
+        feeds=[(0, 2.0, 1 + 0j), (1, 2.0, 1 + 0j)],
+        wavelength=299792458.0 / 7.0e6,
+        wire_radius=0.0005,
+        ground_z=0.0,
+        ground_eps=(13.0, 0.005),
+        ground_model="sommerfeld",
+    )
+
+
+def _uniform_screen():
+    """momwire#1131's 12-radial screen at h = 2a over Sommerfeld soil
+    (`test_remainder_pair_order_1189.surface_screen_deck`), its mast one
+    uniform edge: the radials' close and touching pairs at the hub and
+    their images 4a below, and no collinear mast edges (the exact kernel's
+    pairs, which this rule leaves alone)."""
+    from test_remainder_pair_order_1189 import surface_screen_deck
+
+    kw = surface_screen_deck(12)
+    h = kw["wires"][0][0, 2]
+    mast = 33.5 * 0.3048
+    kw["wires"][12] = np.array([(0.0, 0.0, mast + h), (0.0, 0.0, h)])
+    kw["n_per_edge_per_wire"][12] = [20]
+    kw["feeds"] = [(12, mast / 2, 1 + 0j)]
+    return kw
+
+
+# n_qp_pair = 128 on the same deck (Haswell); the rule changes it by under
+# 1e-9 there, where the product rule has converged on every pair.
+UNIFORM_SCREEN_128 = complex(117.08143914965149, 26.93942751141331)
+
+
+@pytest.mark.slow  # ~9 s cold: the Sommerfeld grid
+def test_the_screen_lands_near_its_converged_answer_at_the_default_order():
+    """Direct pairs, touching pairs and image pairs together: at the default
+    order the screen sits 2.3e-4 from its 128-point answer, where the
+    product rule alone sat 9.9e-4 (and 5.1e-3 with only the images
+    corrected, which is why touching pairs are the rule's too)."""
+    z = complex(np.ravel(BSplineSolver(**_uniform_screen()).compute_impedance()[0])[0])
+    assert abs(z - UNIFORM_SCREEN_128) / abs(UNIFORM_SCREEN_128) <= 3e-4, z
+
+
+def test_close_buried_pair_is_passive_and_its_order_drops_out():
+    """Two parallel buried wires 5 mm apart: a passive 2-port with
+    |Z12| < |Z11|, and with the close pairs re-integrated the buried fill's
+    pair order no longer moves the answer (32 against the default 128)."""
+    zs = []
+    for q in (None, 32):
+        kw = _buried_pair(1)
+        if q is not None:
+            kw["n_qp_pair"] = q
+        z = _z(BSplineSolver(**kw))
+        herm = 0.5 * (z + z.conj().T)
+        assert np.all(np.linalg.eigvalsh(herm.real) > 0), z
+        assert abs(z[0, 1]) < abs(z[0, 0]), z
+        zs.append(z)
+    assert np.max(np.abs(zs[1] - zs[0]) / np.abs(zs[0])) <= 1e-6, zs
+
+
+def _split_dipole(**kw):
+    """a half-wave dipole as two collinear wires meeting at its feed, the
+    way a drop-in deck splits a wire at a source"""
+    out = dict(
+        wires=[
+            np.array([[0, 0, -2.5], [0, 0, 0.0]]),
+            np.array([[0, 0, 0.0], [0, 0, 2.5]]),
+        ],
+        nsegs=11,
+        node_gaps=[(1, "start", 1 + 0j)],
+        junctions=[[(0, "end"), (1, "start")]],
+        wavelength=10.4,
+        wire_radius=0.001,
+    )
+    out.update(kw)
+    return out
+
+
+def test_a_feed_split_lands_on_its_quadrature_limit():
+    """The two segments meeting at the split are coaxial and touching: the
+    q = 8 product rule sat 8.4e-4 off the 128-point answer there; covered,
+    the default order lands on it."""
+    z8 = complex(np.ravel(BSplineSolver(**_split_dipole()).compute_impedance()[0])[0])
+    z128 = complex(
+        np.ravel(
+            BSplineSolver(
+                **_split_dipole(n_qp_pair=128, pair_order_ladder=())
+            ).compute_impedance()[0]
+        )[0]
+    )
+    assert abs(z8 - z128) / abs(z128) <= 1e-9, (z8, z128)
+
+
+@pytest.mark.parametrize("name", ["HMatrixSolver", "ArrayBlockSolver"])
+def test_the_iterative_operators_carry_the_correction(name):
+    """The H-matrix folds the correction into its blocks, the array-block
+    operator carries it as a sparse term: both read the dense Z back on
+    the close deck (whose correction moves Z12 by 3 %)."""
+    import momwire
+
+    cls = getattr(momwire, name)
+    ref = _z(BSplineSolver(**_deck(0.005)))
+    got = _z(cls(**_deck(0.005), aca_tol=1e-10, solve_tol=1e-12))
+    assert np.max(np.abs(got - ref)) / np.max(np.abs(ref)) <= 1e-7, (got, ref)

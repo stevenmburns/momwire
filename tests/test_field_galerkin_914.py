@@ -129,13 +129,18 @@ DECKS = {
 # own error) moved them by 2.2e-5, 1.1e-5 and 2.6e-5 relative: hub
 # 148.631808530−30.460150040j, crossing 169.775292960−82.279288172j,
 # screen12 105.067748256−54.249817230j before it.
+# The close pairs on the graded rule (momwire#2296: each medium's touching
+# close and coaxial pairs, and their images) moved hub, crossing and
+# screen12 by 4.6e-7, 1.4e-6 and 1.6e-6 relative: hub
+# 148.634974177−30.461000552j, crossing 169.777275591−82.279892411j, screen12
+# 105.070811317−54.250454095j before it.
 Z_PINNED = {
-    "hub": 148.634974177 - 30.461000552j,
-    "crossing": 169.777275591 - 82.279892411j,
+    "hub": 148.635041186 - 30.461021557j,
+    "crossing": 169.777122293 - 82.280117049j,
     # Measured on the NUMPY path at f537080 and asserted equal on both here;
     # this deck is new with these tests, so the pin is a same-commit record of
     # the reference's answer rather than a value inherited from before it.
-    "screen12": 105.070811317 - 54.250454095j,
+    "screen12": 105.070788670 - 54.250638079j,
 }
 
 

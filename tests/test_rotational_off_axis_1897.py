@@ -344,8 +344,13 @@ def test_off_axis_junctions_reduce_to_one_invariant_row_per_orbit():
 
 SYM4 = Path(__file__).parent / "fixtures" / "elt_whip_sym4_1897.json.gz"
 # The dense solve of the same kwargs, momwire 0.89.1 on Skylake (avx2):
-# 52.6966 - j2.6800 ohm, the number momwire#1897 quotes.
-SYM4_DENSE = complex(52.69660490031302, -2.6800239511717168)
+# 52.6966 - j2.6800 ohm, the number momwire#1897 quotes. momwire#2296 moved
+# it 1.4e-4: the cage's close distinct-wire pairs, the touching pairs at
+# its junctions and the collinear pairs where its wires meet end to end,
+# re-integrated on the graded rule. Was 52.69660490031302 -
+# 2.6800239511717168j; the dense and sector routes agree on the new value
+# to the tenth digit (Haswell, scratch/2296-close-parallel/probe4_sym4_r2.log).
+SYM4_DENSE = complex(52.68947350896863, -2.6827824868553627)
 
 
 @pytest.mark.slow
@@ -377,4 +382,4 @@ def test_sym4_solves_on_the_route_and_matches_the_dense_answer():
     omega = 2 * math.pi * 299792458.0 / doc["wavelength"]
     z = loaded_zin(Y, 1 / (1j * omega * doc["post_c_farad"]))
     assert abs(z - SYM4_DENSE) / abs(SYM4_DENSE) <= Z_TOL, z
-    assert f"{z.real:.4f} {z.imag:.4f}" == "52.6966 -2.6800"
+    assert f"{z.real:.4f} {z.imag:.4f}" == "52.6895 -2.6828"

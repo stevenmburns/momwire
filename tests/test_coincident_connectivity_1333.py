@@ -45,13 +45,16 @@ DEPTH = 0.15
 # SinusoidalSolver is not here: it read 32.75 - 342.05j on Skylake and
 # -158.42 ohm on some CI runners, so it refuses the spelling instead.
 #
-# momwire#2296 moved it 1.8e-9 relative: the radials leave the hub 45 degrees
-# apart, so their node-adjacent segments are close pairs the graded rule now
-# re-integrates. Before that fix the pin read 32.94864673320206 -
-# 337.2324201391893j, the pre-#1042 Z to the bit; this is the same fill with
-# the close pairs' quadrature error removed, measured on Haswell.
+# momwire#2296 moved it 1.0e-2 relative: the hub's touching pairs, the
+# radials' node-adjacent close pairs and the collinear pairs where each rise
+# meets its radial now take the graded rule (the free-space twin of this fan,
+# test_sg_fan_rise_free_space_1344, then lands 1.5e-6 from its 128-point
+# answer, where it sat 1.1e-2 off). Before that fix the pin read
+# 32.94864673320206 - 337.2324201391893j, the pre-#1042 Z to the bit; this is
+# the same fill with those pairs' quadrature error removed, measured on
+# Haswell.
 PRE_1042 = {
-    BSplineSolver: 32.948646755966706 - 337.2324195399761j,
+    BSplineSolver: 32.80593297119767 - 340.95034899000456j,
 }
 
 
