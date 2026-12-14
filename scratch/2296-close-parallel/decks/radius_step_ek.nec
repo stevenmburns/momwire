@@ -1,0 +1,12 @@
+CM momwire#2296 invented: a 10 m dipole, 4 mm centre section in 1 mm wire
+CM the 1:4 radius steps carry the floored EK factor kink across them
+CE
+GW 1 9 0 0 -5.0 0 0 -0.5 0.001
+GW 2 3 0 0 -0.5 0 0 0.5 0.004
+GW 3 9 0 0 0.5 0 0 5.0 0.001
+GE 0
+EK
+FR 0 1 0 0 14.2 0
+EX 0 2 2 0 1 0
+XQ
+EN
