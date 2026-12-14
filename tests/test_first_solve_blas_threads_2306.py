@@ -97,6 +97,11 @@ def test_the_first_bs2_buried_solve_runs_blas_on_the_requested_threads(
     if (os.cpu_count() or 1) <= threads:
         pytest.skip("the start-up width equals the request: nothing to tell apart")
     r = _run(threads, tmp_path)
+    if not r["first_blas_counts"] and r["blas_after"] is None:
+        # No BLAS pool threadpoolctl can size (macOS wheels link Accelerate,
+        # not OpenBLAS): there is no late-loading library to start wide, so
+        # nothing to tell apart.
+        pytest.skip("no threadpoolctl-visible BLAS pool on this platform")
     # Every BLAS pool in the process, sampled throughout solve 1.
     assert r["first_blas_counts"] == [threads], r
     assert r["blas_after"] == threads, r
