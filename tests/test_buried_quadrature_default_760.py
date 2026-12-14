@@ -118,17 +118,18 @@ def test_the_resolved_default_lands_inside_a_stated_bar():
 
 
 @pytest.mark.slow
-def test_the_shipped_default_would_not_have():
-    """...and this is why the change is worth making rather than a no-op.
+def test_the_close_pair_rule_carries_the_shipped_default():
+    """...and what the free-space default now does on the same deck.
 
-    The old default misses that bar by ~9x on this deck. Without this test the
-    one above passes just as well at `BURIED_N_QP_PAIR = 8` and the whole
-    change is unobservable -- which is exactly the state the suite was in
-    before this file: setting the constant to 3 broke NOTHING in the buried
-    and crossing suites, because every banked deck there passes an explicit
-    order. This default had no coverage at all.
+    The old default missed that bar by ~9x here (> 0.05 ohm), which is why
+    this deck's class got a larger order. The miss was the close pairs at the
+    crossing node, the product rule sampling their ridge; the close-pair rule
+    (momwire#2296) re-integrates exactly those pairs, and the default order
+    now lands 4.6e-5 ohm from the q=128 reference. So this deck no longer
+    tells `BURIED_N_QP_PAIR` from `DEFAULT_N_QP_PAIR`: the constants' order is
+    still pinned below, the physics that justified the gap is not.
     """
-    assert abs(_z(DEFAULT_N_QP_PAIR) - _z(REF_Q)) > 0.05
+    assert abs(_z(DEFAULT_N_QP_PAIR) - _z(REF_Q)) < 1e-3
 
 
 def test_the_two_constants_are_ordered_and_the_buried_one_is_the_larger():

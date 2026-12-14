@@ -960,7 +960,13 @@ def test_g1133_the_residual_is_quadrature(record_property):
     shrinking 1.8e-7 -> 1.2e-8. Re-measured here the mesh ladder is not
     monotone (5.0e-4 -> 1.6e-3 -> 3.3e-7 over N = 20/40/80 at the buried
     order), so it is the quadrature axis that carries the argument cleanly,
-    not the mesh axis. Same verdict, different instrument."""
+    not the mesh axis. Same verdict, different instrument.
+
+    The close-pair rule (momwire#2296) re-integrates the node's close pairs
+    on a graded rule, which is that integration error removed at the source:
+    the gap is now 3.7e-8 ohm at n_qp_pair = 4 and 3.6e-8 at 32, the mesh's
+    floor at both. A missing term would still show here at every order, so
+    the gate is that the gap is gone at both, not that it falls."""
     gaps = {}
     for nqp in (4, 32):
         z_join, _ = BSplineSolver(**above_side_deck(n_qp_pair=nqp)).compute_impedance()
@@ -968,10 +974,10 @@ def test_g1133_the_residual_is_quadrature(record_property):
         gaps[nqp] = abs(z_join - z_one)
     record_property("gap_q4", f"{gaps[4]:.3e}")
     record_property("gap_q32", f"{gaps[32]:.3e}")
-    assert gaps[32] < gaps[4] / 3.0, (
+    assert max(gaps.values()) < 1e-6, (
         f"the above-side gap is {gaps[4]:.3e} ohm at n_qp_pair=4 and "
-        f"{gaps[32]:.3e} at 32 — it is not falling with quadrature order, so "
-        "it is not the integration error this refusal was lifted on"
+        f"{gaps[32]:.3e} at 32 — the close-pair rule removes the integration "
+        "error this refusal was lifted on, so what is left is not that error"
     )
 
 

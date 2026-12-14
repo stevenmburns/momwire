@@ -1,5 +1,5 @@
 {
- "commit": "2c473632fcec08a9b71f815fac12098b002b6d10",
+ "commit": "b2871313db709baa30818c04c824304fe2e5f13e",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -7,9 +7,9 @@
  ],
  "stamp_mask": "<engine stamp>",
  "regime": {
-  "momwire": "0.77.1",
+  "momwire": "0.104.0",
   "accelerator_variant": "avx2",
-  "numpy": "2.5.4",
+  "numpy": "2.5.5",
   "scipy": "1.18.1",
   "python": "3.12.13",
   "machine": "x86_64",
@@ -27,8 +27,8 @@
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
-    "filepath": "libscipy_openblas64_-f48b354e.so",
-    "version": "0.3.34.106.0",
+    "filepath": "libscipy_openblas64_-4b78795a.so",
+    "version": "0.3.34.237.2",
     "architecture": "Haswell"
    },
    {
@@ -706,7 +706,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_one_field_ge_1116__WA7ARK-OCF-Load-Xfmr-TL.out",
    "deck_sha256": "cf180af00cade16d68620f49e75e2ab0deab7b906c905caf85c28ee8509109e0",
-   "printout_sha256": "811253479a6602149c00397dc01dcb9870fb568f14bf16aa4849d89863ae027c"
+   "printout_sha256": "8eb1cdcfca22b697f257b7c1f553574e930609095407b6f6683e8cada796c139"
   },
   {
    "deck": "eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec",
@@ -720,7 +720,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_one_field_ge_1116__WA7ARK-OCF-LoadOnly.out",
    "deck_sha256": "0a48c6283adbff31a6e38b695a6ebfe906f968dea46ee6eb820e7fab16dc30e0",
-   "printout_sha256": "3031e964f2dcd66853a448e6913079c214694d68f29d6bd74d5048beb55c67c6"
+   "printout_sha256": "304f05de2ac65933b5e24028ebc69c33e3d7d9305a24feed69477c90d521b65e"
   },
   {
    "deck": "eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec",
