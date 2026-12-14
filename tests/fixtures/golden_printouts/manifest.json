@@ -1,5 +1,5 @@
 {
- "commit": "74ff9a780166f167f204f2e5c4a25c056bf3ca82",
+ "commit": "9bb432e668e5faeef7597222e5358dedb3cb58ab",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -7,14 +7,14 @@
  ],
  "stamp_mask": "<engine stamp>",
  "regime": {
-  "momwire": "0.104.0",
+  "momwire": "0.105.0",
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
-  "python": "3.12.13",
+  "python": "3.12.3",
   "machine": "x86_64",
   "system": "Linux",
-  "cpu": "Intel(R) Core(TM) i7-4770K CPU @ 3.50GHz",
+  "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
    {
     "user_api": "blas",
@@ -25,19 +25,19 @@
     "architecture": "Haswell"
    },
    {
-    "user_api": "openmp",
-    "internal_api": "openmp",
-    "num_threads": 1,
-    "filepath": "libgomp.so.1.0.0",
-    "version": null
-   },
-   {
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
     "filepath": "libscipy_openblas64_-4b78795a.so",
     "version": "0.3.34.237.2",
     "architecture": "Haswell"
+   },
+   {
+    "user_api": "openmp",
+    "internal_api": "openmp",
+    "num_threads": 1,
+    "filepath": "libgomp.so.1.0.0",
+    "version": null
    }
   ],
   "somm_disk_cache": "0"
@@ -48,7 +48,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0000_cardioid-l-network-feed.out",
    "deck_sha256": "412d1ea2fb78fab04dc211dedd04d9c53a5feeac59af73c782f81a94dc2e0c95",
-   "printout_sha256": "09a4d594c8f97e66dfa15be9115cb4591ee22e0040b5e0cbf94132f911fe285b"
+   "printout_sha256": "4f07cf31d131344cfa64236e8881e828f45f6c4e7065faa817fe2943f952d56b"
   },
   {
    "deck": "eznec/decks/0000_cardioid-l-network-feed.nec",
@@ -62,7 +62,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0002_4-square-array-w-feed-system.out",
    "deck_sha256": "b043124aefb9b91e8be50d7ee3bfc4a221c2e55319ca2fe4109738940497ca8f",
-   "printout_sha256": "acc3eccbc888a736e13b4590719ec4f5455b988930722381e8ac73e9f92435be"
+   "printout_sha256": "6b4115d4eec5fb1bbb8e85231f39f5f735bb00b4be48234e876fefeeda81bffd"
   },
   {
    "deck": "eznec/decks/0002_4-square-array-w-feed-system.nec",
@@ -76,7 +76,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0003_4-square-array-w-feed-system.out",
    "deck_sha256": "361e759739c9e4125f8d5be3fb6471fa5f3151778c49c6d7b0beca2883ee8a5c",
-   "printout_sha256": "869df17370746e88a9444b571bf760f31fdfe79c49e73341fa01cffadfcc48b5"
+   "printout_sha256": "222b41947bb396bf10e61799a5eea8b9ef9cae37730189a29e19430e3a70d8e1"
   },
   {
    "deck": "eznec/decks/0003_4-square-array-w-feed-system.nec",
@@ -118,7 +118,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0019_vertical-over-real-ground.out",
    "deck_sha256": "e359aadb637c9437a758679aa5d0c787ab401a857db761d30a78f82ad242a134",
-   "printout_sha256": "38ae952cf9d5acd5bda24dabacfe448b709f8b20a1d2ab5b2c64435402579f8a"
+   "printout_sha256": "2a84dcdf6aebf3a657440db3a49d443270f76b1778223e975ac620b7f392c703"
   },
   {
    "deck": "eznec/decks/0019_vertical-over-real-ground.nec",
@@ -132,7 +132,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0023_4-square-array-l-ntwk-feed.out",
    "deck_sha256": "8ebb1f881d223225f2c5ef9e9630b20dfd730462e309982958b4fbb3da131c0e",
-   "printout_sha256": "567107d3d51680f6166841b7e40ecd50f9a8cbd1591ce6aa43d02766429fbf48"
+   "printout_sha256": "68d8af8ae8e8a2b1b60e1f81f3ea2b675fec0f2feabb1650749d82f80dc86bd0"
   },
   {
    "deck": "eznec/decks/0023_4-square-array-l-ntwk-feed.nec",
@@ -146,7 +146,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0025_4-sq-l-ntwrk-z-match.out",
    "deck_sha256": "d0962c203f71365433cdd4d6ef290a77185e470428a129ec12d4b3f1bfd24147",
-   "printout_sha256": "6b6a422b805df5b82645672b1194c5a9a72ec539edb8d31267c428216b92f765"
+   "printout_sha256": "5c4cb612d202c856cb578d18042a9858eb257f9e9add440eb8c3450a8089e341"
   },
   {
    "deck": "eznec/decks/0025_4-sq-l-ntwrk-z-match.nec",
@@ -160,7 +160,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0026_cardioid-with-feed-system.out",
    "deck_sha256": "aefa1f156b610b10ba20190c2507cdfbb7a761f615e02560c69f0206a7d0d419",
-   "printout_sha256": "cf6b14f8acd91b362ddef75528c91975418619f52bb0fb18a16200535f6ff338"
+   "printout_sha256": "2c84621153f6310275330163585b351c66a126e4edf2157226177279a1d25bce"
   },
   {
    "deck": "eznec/decks/0026_cardioid-with-feed-system.nec",
@@ -174,7 +174,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0027_cardioid-with-feed-system.out",
    "deck_sha256": "5939e5902880ce33989b1285d4e387a575e17f00c3ee3dd7782890d87e6d3f24",
-   "printout_sha256": "8f4d3c103836456f37289a2589b95aed9702b8acb87812a88232c82171fe7898"
+   "printout_sha256": "9d6213aa2e6991f6c4d8eada7e759076c3805c66ef36af971bf4ea0c6f2603ab"
   },
   {
    "deck": "eznec/decks/0027_cardioid-with-feed-system.nec",
@@ -202,7 +202,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0031_40-meter-four-square-array.out",
    "deck_sha256": "23bd49faaee13b50e389a7f9bd89352e5323e593c36a486c8084944c2666983c",
-   "printout_sha256": "8a91e178b13b1aac60f799ad53940b9c119862a0181ced5912fccab465d27cb6"
+   "printout_sha256": "f0707613c65bd27d6614cade1a982ebb0d8a6ba0371e156c5b401a19c86e8a57"
   },
   {
    "deck": "eznec/decks/0031_40-meter-four-square-array.nec",
@@ -216,7 +216,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0032_cardioid.out",
    "deck_sha256": "bd711845eac05e3a241bf79d4fffe9c517cb7a2a1b9d11101b2c81f7a6c762b8",
-   "printout_sha256": "72f19c4a002b35bd759d6abd1c8400e61d5e73ff1008c65d345ea842a3c7edd9"
+   "printout_sha256": "eecb19c2614dc4e6f10e68ffd259b280ddc5477bd1efefff7316e9572c8fcbc9"
   },
   {
    "deck": "eznec/decks/0032_cardioid.nec",
@@ -258,7 +258,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0043_vertical-over-real-ground.out",
    "deck_sha256": "540ef34f687b391bc446a3d6aa98ff89388dcee43a2917b1b2b5a6de1b3165ea",
-   "printout_sha256": "dec545f651920912e488ebf21d112cef65cd3d898d058a3faf0003e06351f8e5"
+   "printout_sha256": "115dd1d2f4d2dd644a3bc4ad24f31341cab95c8584eb76de809a942e692d5fa9"
   },
   {
    "deck": "eznec/decks/0043_vertical-over-real-ground.nec",
@@ -454,7 +454,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0116_40-meter-four-square-array.out",
    "deck_sha256": "577509513d493612da2c8068120e5b32cf73e53452624825a0c5e76f3340e613",
-   "printout_sha256": "658c62cafccc0519888d84982b4038bd162e96d303e29b4f5b5c3b9756b2e906"
+   "printout_sha256": "9bfa258f069f81ff74541f7af79f763f1111932f250fd66136523b8c314191a3"
   },
   {
    "deck": "eznec/decks/0116_40-meter-four-square-array.nec",
@@ -468,7 +468,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0120_cardioid-l-network-feed.out",
    "deck_sha256": "5d300105790ff56b8ad4e7b2ace61fc1a7c32b5a8633dbf198c7234243ac21d6",
-   "printout_sha256": "29089915ee0996434a23317492ca6a7247405b85cbba08088b020c2ede07e965"
+   "printout_sha256": "07b3f591ee830b725c4168d3a6179e2ea73af01fc4bd259e4a4e14ae948f5c76"
   },
   {
    "deck": "eznec/decks/0120_cardioid-l-network-feed.nec",
@@ -510,7 +510,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_gyrator_1134__Cardioidmodnec2.out",
    "deck_sha256": "531647d58e6d64830e31c249e8472c7563c48bf52dac84af1c91e7de329c59e2",
-   "printout_sha256": "01f01b1f0dde9567609020c8d4b9fe656e961e3faa897353c68546d30220c2c8"
+   "printout_sha256": "a6084ce05f44ea29b251a9555752f2cee2594e113a8425381dfe0c0b78c655e1"
   },
   {
    "deck": "eznec_gyrator_1134/Cardioidmodnec2.nec",
@@ -608,7 +608,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_load_probes_1110__0202.out",
    "deck_sha256": "85a83f35aae881090876158ea12b280fc60b0a457e3a987c2f552388a687a1a0",
-   "printout_sha256": "044d13c3c5b69c14fc90f67fa9c75adaaaf5ce324b823ca7f7459af9834fe97e"
+   "printout_sha256": "e668bbd0fa7f501497bfbfc5369f14c49c6c0c288fbd266b1995bd4121d2c230"
   },
   {
    "deck": "eznec_load_probes_1110/0202.nec",
@@ -664,7 +664,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_multi_voltage_network_1105__0187.out",
    "deck_sha256": "6e6739c15cb79afbf0ddda0afe8a3cbc072543856db6fa5cf849541a77f48c55",
-   "printout_sha256": "4de0eb906de38c0d682a482fc0142a4ac9d41d77d63f6ffdd4197a622ef60a46"
+   "printout_sha256": "8429e3bbbe286925d98da49d981b8bc2a8c22b96e131787ef42f551829568075"
   },
   {
    "deck": "eznec_multi_voltage_network_1105/0187.nec",
@@ -678,7 +678,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec_multi_voltage_network_1105__V_0120_two_voltage_through_network.out",
    "deck_sha256": "bbafb7caaf726619e94b9411153c2bdee5d315169f7930e4171dcd679e30ad66",
-   "printout_sha256": "0161e49918f15b3c3669c8a2ece3cf2b3af347a0f6f6de7b151ee9a6024eef46"
+   "printout_sha256": "db8f8161fe04a0c36d0a9924827bbebf730674e90a359cb780ba65c25d510e18"
   },
   {
    "deck": "eznec_multi_voltage_network_1105/V_0120_two_voltage_through_network.nec",
