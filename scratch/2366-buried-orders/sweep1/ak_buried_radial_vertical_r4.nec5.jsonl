@@ -1,0 +1,15 @@
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "today", "base": 128, "ladder": [[0.1, 32], [1.5, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762457774665, 46.31791846882105]]], "wall": 0.763112670974806}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "b64", "base": 64, "ladder": [[0.1, 32], [1.5, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762457774665, 46.31791846882105]]], "wall": 0.35431724798399955}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "b32", "base": 32, "ladder": [[1.5, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762457774665, 46.31791846882105]]], "wall": 0.35682929097674787}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "b16", "base": 16, "ladder": [[2.0, 8], [4.0, 4]], "Z": [[[78.13762450122911, 46.31791747322856]]], "wall": 0.3478089830605313}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "b8", "base": 8, "ladder": [[4.0, 4]], "Z": [[[78.13762315056947, 46.31789996128875]]], "wall": 0.35019795689731836}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "n02", "base": 128, "ladder": [[0.02, 32], [1.5, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762457774665, 46.31791846882105]]], "wall": 0.3522843209793791}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "m16", "base": 128, "ladder": [[0.1, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762450122911, 46.31791747322856]]], "wall": 0.34457651094999164}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "m8", "base": 128, "ladder": [[0.1, 8], [4.0, 4]], "Z": [[[78.13762315056947, 46.31789996128875]]], "wall": 0.34346039907541126}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "m16from1", "base": 128, "ladder": [[0.1, 32], [1.0, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762450121976, 46.31791747303977]]], "wall": 0.34594585199374706}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "f8", "base": 128, "ladder": [[0.1, 32], [1.5, 8], [4.0, 4]], "Z": [[[78.13762457775333, 46.31791846890817]]], "wall": 0.34707681194413453}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "m16f8", "base": 128, "ladder": [[0.1, 16], [1.5, 8], [4.0, 4]], "Z": [[[78.13762450123052, 46.31791747325299]]], "wall": 0.3444840469164774}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "r4at3", "base": 128, "ladder": [[0.1, 32], [1.5, 16], [2.0, 8], [3.0, 4]], "Z": [[[78.13762457673614, 46.31791846210275]]], "wall": 0.3513832630123943}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "r4at2", "base": 128, "ladder": [[0.1, 32], [1.5, 16], [2.0, 4]], "Z": [[[78.13762454925377, 46.31791805021682]]], "wall": 0.354325789026916}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "b64m16", "base": 64, "ladder": [[0.1, 16], [2.0, 8], [4.0, 4]], "Z": [[[78.13762450122911, 46.31791747322856]]], "wall": 0.34782357001677155}
+{"deck": "ak_buried_radial_vertical_r4.nec5.nec", "label": "ref128", "base": 128, "ladder": [], "Z": [[[78.13762457749675, 46.317918469068715]]], "wall": 7.331301989965141}
