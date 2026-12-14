@@ -1,0 +1,4 @@
+rule off q=default: (61.837+21.472j)
+rule off q=32: (61.838+21.527j)
+rule off q=64: (61.838+21.528j)
+rule on  q=default: (61.838+21.528j)

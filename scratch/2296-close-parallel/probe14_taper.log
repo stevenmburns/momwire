@@ -1,0 +1,4 @@
+thin bs2 n/sec=2: off q=8 1.15e-01 off q=32 5.41e-04 off q=64 2.25e-06 | on q=8 1.63e-10 | limit 80.044915+39.489175j
+step2 bs2-ek n/sec=12: off q=8 9.18e-03 off q=32 3.52e-04 off q=64 5.16e-05 | on q=8 6.80e-06 | limit 132.723036-10.465425j
+ward bs1-ek n/sec=2: off q=8 1.07e-03 off q=32 2.98e-04 off q=64 1.02e-04 | on q=8 1.76e-05 | limit 74.858627+5.607122j
+fat bs1 n/sec=2: off q=8 7.42e-03 off q=32 1.72e-10 off q=64 9.41e-13 | on q=8 1.71e-11 | limit 86.254119+40.720805j
