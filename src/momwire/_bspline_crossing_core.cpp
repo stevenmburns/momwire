@@ -18,8 +18,11 @@
 #include <atomic>
 #include <limits>
 #include <cmath>
+#include <cstring>
+#include <list>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <numeric>
 #include <set>
 #include <stdexcept>
@@ -56,6 +59,12 @@ std::atomic<bool> g_keyed_cross{true};
 // momwire#2320: far blocks a restricted fill skipped (no kept row reads them,
 // and every point they could sample was settled in the table).
 std::atomic<int64_t> g_far_skipped{0};
+
+// momwire#2380: the split plans. `g_split_plans` false (TEST-ONLY) takes no
+// plan from the store and stores none. The counters prove which ran.
+std::atomic<bool> g_split_plans{true};
+std::atomic<int64_t> g_plan_hits{0}, g_plan_recorded{0}, g_plan_stored{0}, g_plan_evicted{0}, g_plan_oversize{0},
+    g_plan_ineligible{0};
 
 namespace cx = mw::crossing;
 using cd = std::complex<double>;
@@ -580,6 +589,142 @@ void far_block(const nec5::NumpyLinalg &np, const cx::Axis &A, const cx::Axis &B
         }
 }
 
+// momwire#2380: a `main_split`'s geometry-only work -- the partition
+// (`segment_tree`, `split_specs`) and its direct groups' memo claims -- held
+// per geometry, process-wide, as `crossing_anchors`' `AnchorState` holds its
+// anchors: the drop-in rebuilds the solver at every frequency, so a sweep
+// asks the same plan once per frequency.
+//
+// What the plan replays is a function of its key alone:
+// - the partition reads the segments' extents (seg_l, seg_r over a_idx and
+//   b_idx), the four axes' node runs (`segof`) and the coarse axes' nodes
+//   with the radius (`dense_beats_aca`); no wavenumber;
+// - each direct point is (hypot(rho, a_wire), z - gz, z' - gz) of two axis
+//   nodes, the groups are cut by the pair budget, and the memo is empty when
+//   a `main_split` starts (every caller hands it a fresh BlockEval), so each
+//   group's memo indices and fresh rows depend on the points alone: a
+//   triple's index is its first appearance, and no value is read to decide
+//   it. The values do depend on k: they are evaluated again (the table's
+//   `serve` on the same rows, call for call, so it builds the same boxes).
+// - the memo's triple index after the direct groups is then the same too,
+//   and is restored whole before the far blocks, whose ACA samples ask the
+//   memo by value-chosen pivots and so are NOT part of the plan.
+// The key holds every input bit for bit (memcmp: -0.0 and +0.0 differ in
+// z - gz). Not planned: a keyed fill (its class map), a restricted one, a
+// fill without the table, and a memo that is not empty.
+struct SplitKey {
+    std::vector<int64_t> ints;
+    std::vector<double> reals;
+    bool operator==(const SplitKey &o) const {
+        return ints.size() == o.ints.size() && reals.size() == o.reals.size() &&
+               std::memcmp(ints.data(), o.ints.data(), ints.size() * sizeof(int64_t)) == 0 &&
+               std::memcmp(reals.data(), o.reals.data(), reals.size() * sizeof(double)) == 0;
+    }
+    size_t bytes() const { return ints.capacity() * sizeof(int64_t) + reals.capacity() * sizeof(double); }
+};
+
+SplitKey split_key(const Geometry &g, const cx::Axis &A, const cx::Axis &B, const cx::Axis &Ac, const cx::Axis &Bc,
+                   const std::vector<int64_t> &a_idx, const std::vector<int64_t> &b_idx, double gz, double a_wire) {
+    SplitKey k;
+    k.reals = {gz, a_wire};
+    for (const std::vector<int64_t> *idx : {&a_idx, &b_idx}) {
+        k.ints.push_back(static_cast<int64_t>(idx->size()));
+        k.ints.insert(k.ints.end(), idx->begin(), idx->end());
+        for (int64_t s : *idx) {
+            const double *l = &g.seg_l[3 * static_cast<size_t>(s)], *r = &g.seg_r[3 * static_cast<size_t>(s)];
+            k.reals.insert(k.reals.end(), l, l + 3);
+            k.reals.insert(k.reals.end(), r, r + 3);
+        }
+    }
+    for (const cx::Axis *ax : {&A, &B, &Ac, &Bc}) {
+        k.ints.push_back(static_cast<int64_t>(ax->segof.size()));
+        k.ints.insert(k.ints.end(), ax->segof.begin(), ax->segof.end());
+        k.ints.push_back(static_cast<int64_t>(ax->nodes.size()));
+        k.reals.insert(k.reals.end(), ax->nodes.begin(), ax->nodes.end());
+    }
+    return k;
+}
+
+struct SplitPlan {
+    SplitKey key;
+    std::vector<Spec> direct, far_aca;
+    // per direct group: one past its last spec, its K, its fresh rows (x3)
+    std::vector<size_t> group_end, k_end, row_end;
+    std::vector<uint32_t> K;
+    std::vector<double> rows;
+    ni_eval::TripleIndex keys;
+    size_t bytes() const {
+        size_t b = key.bytes() + K.capacity() * sizeof(uint32_t) + rows.capacity() * sizeof(double) + keys.bytes() +
+                   3 * group_end.capacity() * sizeof(size_t);
+        for (const std::vector<Spec> *v : {&direct, &far_aca})
+            for (const Spec &s : *v) b += sizeof(Spec) + (s.iA.capacity() + s.iB.capacity()) * sizeof(int64_t);
+        return b;
+    }
+};
+
+// The plans held, most recently used first, within SPLIT_PLAN_BYTES: a sweep
+// of one deck holds its few `main_split`s (one per radius group and side);
+// a new deck's plans push out the oldest. A plan larger than the budget is
+// not held. Plans are immutable once stored and shared out by pointer, so a
+// reader keeps one alive across an eviction and concurrent serves never see
+// one change. A plan is about 50 bytes per direct point the fill asks
+// (its indices, its fresh rows and the triple index they fill): 76 MB on 32
+// sloping radials, 83 MB on a 1.5M-row private deck, Rocketlake avx2.
+constexpr size_t SPLIT_PLAN_BYTES = size_t(256) << 20;
+std::atomic<size_t> g_plan_budget{SPLIT_PLAN_BYTES};  // TEST-ONLY smaller
+
+struct PlanStore {
+    std::mutex mu;
+    std::list<std::shared_ptr<const SplitPlan>> lru;
+    size_t bytes = 0;
+};
+
+PlanStore &plan_store() {
+    static PlanStore s;
+    return s;
+}
+
+std::shared_ptr<const SplitPlan> find_plan(const SplitKey &k) {
+    PlanStore &s = plan_store();
+    std::lock_guard<std::mutex> lock(s.mu);
+    for (auto it = s.lru.begin(); it != s.lru.end(); ++it)
+        if ((*it)->key == k) {
+            s.lru.splice(s.lru.begin(), s.lru, it);
+            g_plan_hits++;
+            return s.lru.front();
+        }
+    return nullptr;
+}
+
+void store_plan(std::shared_ptr<const SplitPlan> p) {
+    const size_t b = p->bytes();
+    PlanStore &s = plan_store();
+    std::lock_guard<std::mutex> lock(s.mu);
+    const size_t budget = g_plan_budget.load();
+    if (b > budget) {
+        g_plan_oversize++;
+        return;
+    }
+    // a concurrent serve of the same geometry may have stored it first
+    for (const auto &q : s.lru)
+        if (q->key == p->key) return;
+    s.lru.push_front(std::move(p));
+    s.bytes += b;
+    g_plan_stored++;
+    while (s.bytes > budget) {
+        s.bytes -= s.lru.back()->bytes();
+        s.lru.pop_back();
+        g_plan_evicted++;
+    }
+}
+
+// Clears `be.fresh` however the recording ends.
+struct FreshLog {
+    cx::BlockEval &be;
+    FreshLog(cx::BlockEval &b, std::vector<double> &rows) : be(b) { be.fresh = &rows; }
+    ~FreshLog() { be.fresh = nullptr; }
+};
+
 // `_main_split(ctx, a_idx, b_idx, A, B, ..., support=)` without the
 // restriction: the partition, the direct groups through one memo, c1 *
 // t_main, on the support `rows` x `cols` (`live_rows`) alone.
@@ -591,8 +736,6 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
                     cx::BlockEval &be, double gz, double k_p, cd c1, double a_wire,
                     const nec5::NumpyLinalg &np, const std::vector<int64_t> &rows,
                     const std::vector<int64_t> &cols, const cx::Keep *keep = nullptr) {
-    const std::vector<Cluster> TA = segment_tree(g, a_idx), TB = segment_tree(g, b_idx);
-    std::vector<Spec> direct, far_aca;
     // Under `pair_reuse` (momwire#2237 step 6, `_main_split` under
     // `CrossingContext.cross_keyed`), read from the fill's active features:
     // decided
@@ -605,23 +748,45 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
     // caller declines it, `bspline_crossing_cheb`).
     const bool keyed_on = keep == nullptr && ni_eval::active_features().pair_reuse && g_keyed_cross.load();
     std::unique_ptr<triple_keys::TripleKeyMap> keys;
-    cx::split_specs(TA, TB, A, B, Ac, Bc, a_idx, b_idx, a_wire, direct, far_aca,
-                    [&](const std::vector<Spec> &near) {
-                        if (!keyed_on) return 0;
-                        int64_t rows_s = 0, classes_s = 0;
-                        const bool pays =
-                            cx::keyed_pays(near, A, B, gz, a_wire, reuse::KEY_BITS, &rows_s, &classes_s);
-                        g_k_sample_rows += rows_s;
-                        g_k_sample_classes += classes_s;
-                        if (!pays) {
-                            g_declined++;
-                            return 0;
-                        }
-                        keys.reset(new triple_keys::TripleKeyMap(reuse::KEY_BITS));
-                        g_keyed++;
-                        return reuse::KEY_BITS;
-                    },
-                    physical_threads());
+    // The split plan (momwire#2380): a stored one replaces the partition and
+    // the direct groups' claims; a fill that could hold one and finds none
+    // records its own.
+    std::shared_ptr<const SplitPlan> plan;
+    std::shared_ptr<SplitPlan> rec;
+    if (keep == nullptr && !keyed_on && be.memo.cheb != nullptr && be.memo.size() == 0 &&
+        be.memo.keys().size() == 0 && g_split_plans.load()) {
+        SplitKey key = split_key(g, A, B, Ac, Bc, a_idx, b_idx, gz, a_wire);
+        plan = find_plan(key);
+        if (!plan) {
+            rec = std::make_shared<SplitPlan>();
+            rec->key = std::move(key);
+        }
+    } else {
+        g_plan_ineligible++;
+    }
+    std::vector<Spec> direct_own, far_own;
+    std::vector<Spec> &direct_out = rec ? rec->direct : direct_own, &far_out = rec ? rec->far_aca : far_own;
+    if (!plan) {
+        const std::vector<Cluster> TA = segment_tree(g, a_idx), TB = segment_tree(g, b_idx);
+        cx::split_specs(TA, TB, A, B, Ac, Bc, a_idx, b_idx, a_wire, direct_out, far_out,
+                        [&](const std::vector<Spec> &near) {
+                            if (!keyed_on) return 0;
+                            int64_t rows_s = 0, classes_s = 0;
+                            const bool pays =
+                                cx::keyed_pays(near, A, B, gz, a_wire, reuse::KEY_BITS, &rows_s, &classes_s);
+                            g_k_sample_rows += rows_s;
+                            g_k_sample_classes += classes_s;
+                            if (!pays) {
+                                g_declined++;
+                                return 0;
+                            }
+                            keys.reset(new triple_keys::TripleKeyMap(reuse::KEY_BITS));
+                            g_keyed++;
+                            return reuse::KEY_BITS;
+                        },
+                        physical_threads());
+    }
+    const std::vector<Spec> &direct = plan ? plan->direct : direct_out, &far_aca = plan ? plan->far_aca : far_out;
     for (const Spec &sp : direct)
         if (sp.coarse) g_far_dense++;
     g_far_aca += static_cast<int64_t>(far_aca.size());
@@ -681,8 +846,8 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
         for (cd &v : t.v) v = np_cmul(c1, v);
         return t;
     }
-    cx::direct_groups(be, direct, A, B, Ac, Bc, gz, a_wire, PAIR_GROUP_BUDGET,
-                      [&](size_t start, size_t stop, const std::vector<uint32_t> &K) {
+    // a direct group's sandwiches, once its table call has landed
+    auto group = [&](size_t start, size_t stop, const uint32_t *K) {
         const std::vector<cd> KU = cx::key_plane(be.memo, cx::K_U), KV = cx::key_plane(be.memo, cx::K_V),
                               KW = cx::key_plane(be.memo, cx::K_W), KD = cx::key_plane(be.memo, cx::K_DZPW);
         std::vector<cd> KX(KV.size());
@@ -693,7 +858,45 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
             sandwich(direct[k].coarse ? Ac : A, direct[k].coarse ? Bc : B, direct[k], &K[off], KU, KX, KW, KV, t);
             off += direct[k].iA.size() * direct[k].iB.size();
         }
-    });
+    };
+    if (plan) {
+        // the recorded groups: each one's fresh rows to the table, as its
+        // `designed_index` call handed them (`vals`, then appended), then its
+        // sandwiches on the recorded indices; the triple index last, as the
+        // groups left it, before anything asks the memo by value
+        size_t s0 = 0, k0 = 0, r0 = 0;
+        for (size_t gi = 0; gi < plan->group_end.size(); gi++) {
+            const size_t m = (plan->row_end[gi] - r0) / 3;
+            if (m) {
+                std::vector<ni_eval::Six> vals(m);
+                be.memo.cheb->serve(&plan->rows[r0], m, vals.data());
+                be.memo.append_values(vals.data(), m);
+            }
+            group(s0, plan->group_end[gi], &plan->K[k0]);
+            s0 = plan->group_end[gi];
+            k0 = plan->k_end[gi];
+            r0 = plan->row_end[gi];
+        }
+        be.memo.keys() = plan->keys;
+    } else if (rec) {
+        g_plan_recorded++;
+        {
+            const FreshLog log(be, rec->rows);
+            cx::direct_groups(be, direct, A, B, Ac, Bc, gz, a_wire, PAIR_GROUP_BUDGET,
+                              [&](size_t start, size_t stop, const std::vector<uint32_t> &K) {
+                rec->group_end.push_back(stop);
+                rec->K.insert(rec->K.end(), K.begin(), K.end());
+                rec->k_end.push_back(rec->K.size());
+                rec->row_end.push_back(rec->rows.size());
+                group(start, stop, K.data());
+            });
+        }
+        rec->keys = be.memo.keys();
+        store_plan(rec);
+    } else {
+        cx::direct_groups(be, direct, A, B, Ac, Bc, gz, a_wire, PAIR_GROUP_BUDGET,
+                          [&](size_t start, size_t stop, const std::vector<uint32_t> &K) { group(start, stop, K.data()); });
+    }
     // the large far blocks: coarse axes, low-rank ACA per kernel
     if (!far_aca.empty() && (np.ddot == nullptr || np.zdotc_sub == nullptr))
         throw FrontNotPorted("no BLAS for the crossing ACA");
@@ -1212,6 +1415,42 @@ void reset_two_radius_routes() {
 bool set_share_two_radius_main(bool on) { return g_share_two_radius_main.exchange(on); }
 
 bool set_keyed_cross(bool on) { return g_keyed_cross.exchange(on); }
+
+ServeBookkeeping serve_bookkeeping(bool reset) {
+    ServeBookkeeping r;
+    {
+        PlanStore &s = plan_store();
+        std::lock_guard<std::mutex> lock(s.mu);
+        r.plans_held = static_cast<int64_t>(s.lru.size());
+        r.plan_bytes = static_cast<int64_t>(s.bytes);
+    }
+    r.plan_budget = static_cast<int64_t>(g_plan_budget.load());
+    r.plan_hits = g_plan_hits.load();
+    r.plan_recorded = g_plan_recorded.load();
+    r.plan_stored = g_plan_stored.load();
+    r.plan_evicted = g_plan_evicted.load();
+    r.plan_oversize = g_plan_oversize.load();
+    r.plan_ineligible = g_plan_ineligible.load();
+    if (reset) {
+        for (std::atomic<int64_t> *a : {&g_plan_hits, &g_plan_recorded, &g_plan_stored, &g_plan_evicted,
+                                        &g_plan_oversize, &g_plan_ineligible})
+            a->store(0);
+    }
+    return r;
+}
+
+void clear_split_plans() {
+    PlanStore &s = plan_store();
+    std::lock_guard<std::mutex> lock(s.mu);
+    s.lru.clear();
+    s.bytes = 0;
+}
+
+bool set_split_plans(bool on) { return g_split_plans.exchange(on); }
+
+int64_t set_split_plan_budget(int64_t bytes) {
+    return static_cast<int64_t>(g_plan_budget.exchange(bytes < 0 ? SPLIT_PLAN_BYTES : static_cast<size_t>(bytes)));
+}
 
 }  // namespace bspline
 }  // namespace mw

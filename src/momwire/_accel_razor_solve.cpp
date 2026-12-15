@@ -1955,6 +1955,24 @@ bool bspline_share_two_radius_main(bool on) { return mw::bspline::set_share_two_
 // family); returns the previous setting.
 bool bspline_keyed_cross(bool on) { return mw::bspline::set_keyed_cross(on); }
 
+// TEST HOOK (momwire#2380): the C++ crossing serve's bookkeeping counters
+// (`mw::bspline::ServeBookkeeping`), per process; `reset` zeroes them after
+// reading.
+py::dict bspline_serve_bookkeeping(bool reset) {
+    const mw::bspline::ServeBookkeeping r = mw::bspline::serve_bookkeeping(reset);
+    py::dict d;
+    d["plan_hits"] = r.plan_hits;
+    d["plan_recorded"] = r.plan_recorded;
+    d["plan_stored"] = r.plan_stored;
+    d["plan_evicted"] = r.plan_evicted;
+    d["plan_oversize"] = r.plan_oversize;
+    d["plan_ineligible"] = r.plan_ineligible;
+    d["plans_held"] = r.plans_held;
+    d["plan_bytes"] = r.plan_bytes;
+    d["plan_budget"] = r.plan_budget;
+    return d;
+}
+
 // TEST HOOK (momwire#2291): the line key plans of the core TU's coaxial cross
 // rows (`mw::ek::cross_plan_routes`), which the C++ bs2 route's exact
 // correction reads; `reset` zeroes them after reading.
@@ -2550,6 +2568,16 @@ void register_razor_solve(py::module_ &m) {
     m.def("bspline_cross_triple_routes", &bspline_cross_triple_routes, py::arg("reset") = false,
           "TEST HOOK (momwire#2237 step 6): the C++ crossing serve's keyed main sandwiches and their "
           "counters, per process.");
+    m.def("bspline_serve_bookkeeping", &bspline_serve_bookkeeping, py::arg("reset") = false,
+          "TEST HOOK (momwire#2380): the C++ crossing serve's split plans, per process.");
+    m.def("bspline_clear_split_plans", &mw::bspline::clear_split_plans,
+          "TEST HOOK (momwire#2380): drop every stored split plan.");
+    m.def("bspline_split_plans", &mw::bspline::set_split_plans, py::arg("on"),
+          "TEST HOOK (momwire#2380): take and store split plans (TEST-ONLY off); returns the previous "
+          "setting.");
+    m.def("bspline_split_plan_budget", &mw::bspline::set_split_plan_budget, py::arg("bytes"),
+          "TEST HOOK (momwire#2380): the split plan store's budget in bytes (negative: the shipped one); "
+          "returns the previous budget.");
     m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
           "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
           "returns the previous setting.");

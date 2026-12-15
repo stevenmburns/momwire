@@ -117,6 +117,24 @@ bool set_share_two_radius_main(bool on);
 // TEST-ONLY: false runs a `pair_reuse` fill without the keyed cross family
 // (`_crossing_fill._KEYED_CROSS`); returns the previous setting.
 bool set_keyed_cross(bool on);
+// momwire#2380, the serve's bookkeeping, per process since the last reset:
+// the split plans (a `main_split`'s geometry-only work, held per geometry)
+// served from the store, recorded, stored, evicted and too large to hold;
+// the fills that could not hold one (keyed, restricted, without the table,
+// or with the store switched off); the plans and bytes the store holds now.
+struct ServeBookkeeping {
+    int64_t plan_hits = 0, plan_recorded = 0, plan_stored = 0, plan_evicted = 0, plan_oversize = 0,
+            plan_ineligible = 0, plans_held = 0, plan_bytes = 0, plan_budget = 0;
+};
+ServeBookkeeping serve_bookkeeping(bool reset);
+// TEST-ONLY: drops every stored split plan.
+void clear_split_plans();
+// TEST-ONLY: false neither takes nor stores a split plan; returns the
+// previous setting.
+bool set_split_plans(bool on);
+// TEST-ONLY: the store's budget in bytes (negative: the shipped one); returns
+// the previous budget. Plans already held are trimmed at the next store.
+int64_t set_split_plan_budget(int64_t bytes);
 
 }  // namespace bspline
 }  // namespace mw
