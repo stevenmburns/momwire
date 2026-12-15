@@ -19,6 +19,7 @@
 #include <limits>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <list>
 #include <map>
 #include <memory>
@@ -60,11 +61,14 @@ std::atomic<bool> g_keyed_cross{true};
 // and every point they could sample was settled in the table).
 std::atomic<int64_t> g_far_skipped{0};
 
-// momwire#2380: the split plans. `g_split_plans` false (TEST-ONLY) takes no
-// plan from the store and stores none. The counters prove which ran.
-std::atomic<bool> g_split_plans{true};
+// momwire#2380: the serve's bookkeeping. `g_split_plans` false (TEST-ONLY)
+// takes no split plan from the store and stores none; `g_serve_team` false
+// (TEST-ONLY) runs the shipped serial bookkeeping (the key planes copied
+// whole per direct group, the sandwich spec by spec). The counters prove
+// which ran.
+std::atomic<bool> g_split_plans{true}, g_serve_team{true};
 std::atomic<int64_t> g_plan_hits{0}, g_plan_recorded{0}, g_plan_stored{0}, g_plan_evicted{0}, g_plan_oversize{0},
-    g_plan_ineligible{0};
+    g_plan_ineligible{0}, g_team_groups{0};
 
 namespace cx = mw::crossing;
 using cd = std::complex<double>;
@@ -125,6 +129,36 @@ struct XCtx {
 // allows, else one per physical core in the mask (`_cpu_count.h`). The block's
 // values do not depend on it (`team`: disjoint outputs, serial order each).
 int physical_threads() { return mw::cpu::pool_threads(); }
+
+// The team the bookkeeping loops below use: the team cap held to what
+// OpenMP would give, as `cx::team` holds it. No loop the team runs calls
+// BLAS, so numpy's OpenBLAS pool is never entered from inside one.
+int team_threads() {
+#if defined(_OPENMP)
+    return std::max(1, std::min(physical_threads(), omp_get_max_threads()));
+#else
+    return 1;
+#endif
+}
+
+// The first exception a team's iterations raised, by iteration order: an
+// exception may not leave an OpenMP region, and the lowest iteration's is
+// the one the serial loop would have raised.
+struct TeamError {
+    std::mutex mu;
+    std::exception_ptr e;
+    std::ptrdiff_t at = std::numeric_limits<std::ptrdiff_t>::max();
+    void set(std::ptrdiff_t i) {
+        std::lock_guard<std::mutex> lock(mu);
+        if (i < at) {
+            at = i;
+            e = std::current_exception();
+        }
+    }
+    void rethrow() const {
+        if (e) std::rethrow_exception(e);
+    }
+};
 
 // ---------------------------------------------------------------------------
 // The axes (`axis_data` with the B-spline basis's samples)
@@ -325,6 +359,158 @@ void sandwich(const cx::Axis &A, const cx::Axis &B, const Spec &sp, const uint32
             e = c_add(e, v);
         }
     }
+}
+
+// The four key planes the direct sandwiches gather from (`key_plane` of U,
+// V, W and k2 V + dzpW), grown with the memo. A memo only appends, and a
+// value never changes once it lands, so the entries already held are the
+// ones `key_plane` would copy again: each group copies only the values its
+// table call added (momwire#2380), each entry by the same expression.
+struct Planes {
+    std::vector<cd> U, V, W, X;
+    void grow(const ni_eval::Memo &memo, double k2sq, int nt) {
+        const size_t old = U.size(), now = memo.size();
+        if (now <= old) return;
+        for (std::vector<cd> *p : {&U, &V, &W, &X}) p->resize(now);
+        const std::ptrdiff_t lo = static_cast<std::ptrdiff_t>(old), hi = static_cast<std::ptrdiff_t>(now);
+#if defined(_OPENMP)
+        if (now - old < 4096) nt = 1;
+        #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+#else
+        (void)nt;
+#endif
+        for (std::ptrdiff_t j = lo; j < hi; j++) {
+            const ni_eval::Six &s = memo.at(static_cast<uint32_t>(j));
+            const cd v = s[static_cast<size_t>(cx::K_V)], d = s[static_cast<size_t>(cx::K_DZPW)];
+            U[static_cast<size_t>(j)] = s[static_cast<size_t>(cx::K_U)];
+            V[static_cast<size_t>(j)] = v;
+            W[static_cast<size_t>(j)] = s[static_cast<size_t>(cx::K_W)];
+            X[static_cast<size_t>(j)] = cd(k2sq * v.real() + d.real(), k2sq * v.imag() + d.imag());
+        }
+    }
+};
+
+// `sandwich` over a direct group's specs [start, stop), split by output row
+// of t (momwire#2380). Within a spec each row of t is one row of rA (rA is a
+// set) and each column one of rB, so an entry of t takes at most one term
+// per spec; a row's specs run in spec order, so every entry takes its terms
+// in the order the spec-by-spec loop adds them, and each term is that loop's
+// left product and dot, element for element. Rows of t are disjoint between
+// threads. The per-spec weights (`row_weights_of`) are read-only once built.
+void sandwiches(const cx::Axis &A, const cx::Axis &B, const cx::Axis &Ac, const cx::Axis &Bc,
+                const std::vector<Spec> &direct, size_t start, size_t stop, const uint32_t *K, const Planes &pl,
+                cx::Held &t, int nt) {
+    struct Side {
+        std::vector<int64_t> pr, pc;
+        std::array<cx::CSR, 4> P, Q;
+        size_t off = 0, nB = 0;
+    };
+    const size_t ns = stop - start;
+    std::vector<Side> sd(ns);
+    size_t off = 0, nb_max = 0;
+    for (size_t q = 0; q < ns; q++) {
+        const Spec &sp = direct[start + q];
+        sd[q].off = off;
+        sd[q].nB = sp.iB.size();
+        nb_max = std::max(nb_max, sp.iB.size());
+        off += sp.iA.size() * sp.iB.size();
+    }
+#if defined(_OPENMP)
+    if (off < 4096) nt = 1;
+#endif
+    TeamError err;
+    const std::ptrdiff_t nsp = static_cast<std::ptrdiff_t>(ns);
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t q = 0; q < nsp; q++) {
+        try {
+            const Spec &sp = direct[start + static_cast<size_t>(q)];
+            const cx::Axis &SA = sp.coarse ? Ac : A, &SB = sp.coarse ? Bc : B;
+            Side &s = sd[static_cast<size_t>(q)];
+            const std::vector<int64_t> rA = support_rows_of(SA, sp.iA), rB = support_rows_of(SB, sp.iB);
+            s.pc.resize(rB.size());
+            for (size_t j = 0; j < rB.size(); j++) s.pc[j] = t.col_of(rB[j]);
+            s.P = row_weights_of(SA, sp.iA, rA);
+            s.Q = row_weights_of(SB, sp.iB, rB);
+            s.pr.resize(rA.size());
+            for (size_t i = 0; i < rA.size(); i++) s.pr[i] = t.row_of(rA[i]);
+        } catch (...) {
+            err.set(q);
+        }
+    }
+    err.rethrow();
+    // per row of t its (spec, row of rA) pairs, specs ascending (a counting sort)
+    const size_t nr = t.rows.size();
+    std::vector<size_t> at(nr + 1, 0);
+    for (const Side &s : sd)
+        for (int64_t p : s.pr) at[static_cast<size_t>(p) + 1]++;
+    for (size_t r = 0; r < nr; r++) at[r + 1] += at[r];
+    std::vector<std::pair<uint32_t, uint32_t>> work(at[nr]);
+    {
+        std::vector<size_t> fill(at.begin(), at.end() - 1);
+        for (size_t q = 0; q < ns; q++)
+            for (size_t i = 0; i < sd[q].pr.size(); i++)
+                work[fill[static_cast<size_t>(sd[q].pr[i])]++] = {static_cast<uint32_t>(q), static_cast<uint32_t>(i)};
+    }
+    std::vector<int64_t> live;
+    for (size_t r = 0; r < nr; r++)
+        if (at[r + 1] > at[r]) live.push_back(static_cast<int64_t>(r));
+    static const int qsel[6] = {0, 1, 2, 3, 2, 3};
+    const std::ptrdiff_t nl = static_cast<std::ptrdiff_t>(live.size());
+#if defined(_OPENMP)
+    #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+    {
+        std::vector<cd> Lrow(6 * nb_max);
+#if defined(_OPENMP)
+        #pragma omp for schedule(dynamic)
+#endif
+        for (std::ptrdiff_t u = 0; u < nl; u++) {
+            const int64_t pr = live[static_cast<size_t>(u)];
+            for (size_t w = at[static_cast<size_t>(pr)]; w < at[static_cast<size_t>(pr) + 1]; w++) {
+                const Side &s = sd[work[w].first];
+                const size_t i = work[w].second, nB = s.nB;
+                const uint32_t *Ks = K + s.off;
+                std::fill(Lrow.begin(), Lrow.begin() + static_cast<std::ptrdiff_t>(6 * nB), cd(0.0, 0.0));
+                cd *L[6];
+                for (int m = 0; m < 6; m++) L[m] = &Lrow[static_cast<size_t>(m) * nB];
+                for (int pm = 0; pm < 3; pm++) {
+                    const cx::CSR &M = s.P[static_cast<size_t>(pm)];
+                    for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++) {
+                        const double a = M.data[static_cast<size_t>(jj)];
+                        const uint32_t *kx = &Ks[static_cast<size_t>(M.indices[static_cast<size_t>(jj)]) * nB];
+                        if (pm < 2) {
+                            cx::axpy_gather(L[pm], pl.U.data(), kx, a, nB);
+                        } else {
+                            cx::axpy_gather(L[2], pl.X.data(), kx, a, nB);
+                            cx::axpy_gather(L[3], pl.W.data(), kx, a, nB);
+                        }
+                    }
+                }
+                const cx::CSR &M = s.P[3];
+                for (int64_t jj = M.indptr[i]; jj < M.indptr[i + 1]; jj++) {
+                    const double a = M.data[static_cast<size_t>(jj)];
+                    const uint32_t *kx = &Ks[static_cast<size_t>(M.indices[static_cast<size_t>(jj)]) * nB];
+                    cx::axpy_gather(L[4], pl.W.data(), kx, a, nB);
+                    cx::axpy_gather(L[5], pl.V.data(), kx, a, nB);
+                }
+                for (size_t j = 0; j < s.pc.size(); j++) {
+                    double tr[6], ti[6];
+                    for (int m = 0; m < 6; m++) {
+                        const cx::CSR &Mq = s.Q[static_cast<size_t>(qsel[m])];
+                        cx::csr_row_dot(Mq.indices.data(), Mq.data.data(), Mq.indptr[j], Mq.indptr[j + 1],
+                                        reinterpret_cast<const double *>(L[m]), tr[m], ti[m]);
+                    }
+                    const cd v(((((tr[0] + tr[1]) + tr[2]) + tr[3]) + tr[4]) - tr[5],
+                               ((((ti[0] + ti[1]) + ti[2]) + ti[3]) + ti[4]) - ti[5]);
+                    cd &e = t.at(pr, s.pc[j]);
+                    e = c_add(e, v);
+                }
+            }
+        }
+    }
+    g_team_groups++;
 }
 
 // `sandwich` for a restricted fill (momwire#2320): an entry (i, j) is formed
@@ -847,7 +1033,15 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
         return t;
     }
     // a direct group's sandwiches, once its table call has landed
+    const bool team_on = g_serve_team.load();
+    const int nt = team_threads();
+    Planes planes;
     auto group = [&](size_t start, size_t stop, const uint32_t *K) {
+        if (team_on) {
+            planes.grow(be.memo, k2sq, nt);
+            sandwiches(A, B, Ac, Bc, direct, start, stop, K, planes, t, nt);
+            return;
+        }
         const std::vector<cd> KU = cx::key_plane(be.memo, cx::K_U), KV = cx::key_plane(be.memo, cx::K_V),
                               KW = cx::key_plane(be.memo, cx::K_W), KD = cx::key_plane(be.memo, cx::K_DZPW);
         std::vector<cd> KX(KV.size());
@@ -1431,9 +1625,10 @@ ServeBookkeeping serve_bookkeeping(bool reset) {
     r.plan_evicted = g_plan_evicted.load();
     r.plan_oversize = g_plan_oversize.load();
     r.plan_ineligible = g_plan_ineligible.load();
+    r.team_groups = g_team_groups.load();
     if (reset) {
         for (std::atomic<int64_t> *a : {&g_plan_hits, &g_plan_recorded, &g_plan_stored, &g_plan_evicted,
-                                        &g_plan_oversize, &g_plan_ineligible})
+                                        &g_plan_oversize, &g_plan_ineligible, &g_team_groups})
             a->store(0);
     }
     return r;
@@ -1451,6 +1646,8 @@ bool set_split_plans(bool on) { return g_split_plans.exchange(on); }
 int64_t set_split_plan_budget(int64_t bytes) {
     return static_cast<int64_t>(g_plan_budget.exchange(bytes < 0 ? SPLIT_PLAN_BYTES : static_cast<size_t>(bytes)));
 }
+
+bool set_serve_team(bool on) { return g_serve_team.exchange(on); }
 
 }  // namespace bspline
 }  // namespace mw

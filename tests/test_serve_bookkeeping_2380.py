@@ -1,19 +1,24 @@
 """momwire#2380: bs2's crossing serve bookkeeping, bit for bit.
 
-The split plan in the C++ table route (`_bspline_crossing_core.cpp`): a
-`main_split`'s partition and its direct groups' memo claims depend on the
-geometry alone, so they are held per geometry, process-wide, and a later fill
-of the same geometry (the drop-in's next frequency) replays them and
-evaluates only the values. Every bit of Z stays where it was.
+Three levers in the C++ table route (`_bspline_crossing_core.cpp`), each of
+which leaves every bit of Z where it was:
+
+* the split plan: a `main_split`'s partition and its direct groups' memo
+  claims depend on the geometry alone, so they are held per geometry,
+  process-wide, and a later fill of the same geometry (the drop-in's next
+  frequency) replays them and evaluates only the values;
+* the key planes grow with the memo instead of being copied whole per group;
+* the direct sandwiches split by output row, each entry summed in the
+  serial order.
 
 Pinned here on invented decks (a vertical over radials that slope through the
 interface; an inverted-L over a buried counterpoise, a two-radius node with
-its below wires at two radii): the printout with no plan
-(`bspline_split_plans` off) is the printout recording a plan and the printout
-replaying it, and the counters show that the plan ran -- so the test fails if
-it silently stops running, not only if it moves a bit. Two threads serving
-two geometries at once each write their own printout; the store holds its
-budget.
+its below wires at two radii): the printout with every lever off (the shipped
+serial code, `bspline_split_plans` / `bspline_serve_team`) is the printout
+recording a plan and the printout replaying it, and the counters show that
+each lever ran -- so the test fails if a lever silently stops running, not
+only if it moves a bit. Team sizes 1, 2 and 4 write one printout; two threads
+serving two geometries at once each write their own serial printout.
 """
 
 from __future__ import annotations
@@ -95,31 +100,34 @@ def _render(text):
 def levers():
     """Every lever on, the plan store empty and the counters zeroed; the
     switches restored after."""
-    plans = acc.bspline_split_plans(True)
+    plans, team = acc.bspline_split_plans(True), acc.bspline_serve_team(True)
     acc.bspline_clear_split_plans()
     acc.bspline_serve_bookkeeping(reset=True)
     yield
     acc.bspline_split_plans(plans)
+    acc.bspline_serve_team(team)
     acc.bspline_clear_split_plans()
     acc.bspline_serve_bookkeeping(reset=True)
 
 
 def _off(text):
     acc.bspline_split_plans(False)
+    acc.bspline_serve_team(False)
     try:
         out = _render(text)
     finally:
         acc.bspline_split_plans(True)
+        acc.bspline_serve_team(True)
     return out
 
 
 @pytest.mark.parametrize("name", sorted(DECKS))
-def test_plan_writes_the_shipped_bits(name, levers):
+def test_plan_and_team_write_the_shipped_bits(name, levers):
     text = DECKS[name]
     ref = _off(text)
     off = acc.bspline_serve_bookkeeping(reset=True)
-    # the shipped path ran: no plan asked for
-    assert off["plan_recorded"] == off["plan_hits"] == 0, off
+    # the shipped path ran: no plan asked for, no team
+    assert off["plan_recorded"] == off["plan_hits"] == off["team_groups"] == 0, off
     rec = _render(text)
     first = acc.bspline_serve_bookkeeping(reset=True)
     rep = _render(text)
@@ -139,6 +147,21 @@ def test_plan_writes_the_shipped_bits(name, levers):
     assert 0 < second["plan_bytes"] <= second["plan_budget"] == 256 << 20, second
     for c in (first, second):
         assert c["plan_ineligible"] == 0, c
+        assert c["team_groups"] > 0, c
+
+
+def test_team_sizes_write_one_printout(levers, monkeypatch):
+    text = DECKS["sloping16"]
+    ref = _off(text)
+    got = {}
+    for t in ("1", "2", "4"):
+        monkeypatch.setenv("MOMWIRE_THREADS", t)
+        acc.bspline_clear_split_plans()
+        acc.bspline_serve_bookkeeping(reset=True)
+        got[t] = _render(text)
+        c = acc.bspline_serve_bookkeeping(reset=True)
+        assert c["team_groups"] > 0, (t, c)
+    assert got["1"] == got["2"] == got["4"] == ref
 
 
 def test_two_geometries_at_once(levers):
@@ -181,6 +204,7 @@ def test_plans_off_records_nothing(levers):
         acc.bspline_split_plans(True)
     c = acc.bspline_serve_bookkeeping(reset=True)
     assert c["plan_recorded"] == c["plan_hits"] == c["plans_held"] == 0, c
+    assert c["team_groups"] > 0, c
 
 
 def test_store_is_bounded(levers):

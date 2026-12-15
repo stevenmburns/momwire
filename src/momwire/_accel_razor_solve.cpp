@@ -1970,6 +1970,7 @@ py::dict bspline_serve_bookkeeping(bool reset) {
     d["plans_held"] = r.plans_held;
     d["plan_bytes"] = r.plan_bytes;
     d["plan_budget"] = r.plan_budget;
+    d["team_groups"] = r.team_groups;
     return d;
 }
 
@@ -2569,7 +2570,7 @@ void register_razor_solve(py::module_ &m) {
           "TEST HOOK (momwire#2237 step 6): the C++ crossing serve's keyed main sandwiches and their "
           "counters, per process.");
     m.def("bspline_serve_bookkeeping", &bspline_serve_bookkeeping, py::arg("reset") = false,
-          "TEST HOOK (momwire#2380): the C++ crossing serve's split plans, per process.");
+          "TEST HOOK (momwire#2380): the C++ crossing serve's split plans and teams, per process.");
     m.def("bspline_clear_split_plans", &mw::bspline::clear_split_plans,
           "TEST HOOK (momwire#2380): drop every stored split plan.");
     m.def("bspline_split_plans", &mw::bspline::set_split_plans, py::arg("on"),
@@ -2578,6 +2579,9 @@ void register_razor_solve(py::module_ &m) {
     m.def("bspline_split_plan_budget", &mw::bspline::set_split_plan_budget, py::arg("bytes"),
           "TEST HOOK (momwire#2380): the split plan store's budget in bytes (negative: the shipped one); "
           "returns the previous budget.");
+    m.def("bspline_serve_team", &mw::bspline::set_serve_team, py::arg("on"),
+          "TEST HOOK (momwire#2380): the crossing serve's bookkeeping by a team (TEST-ONLY off: the shipped "
+          "serial code); returns the previous setting.");
     m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
           "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
           "returns the previous setting.");
