@@ -1633,6 +1633,7 @@ ServeBookkeeping serve_bookkeeping(bool reset) {
     r.plan_ineligible = g_plan_ineligible.load();
     r.team_groups = g_team_groups.load();
     r.team_end_sums = cx::ends_to_nodes_teams().load();
+    r.team = team_threads();
     if (reset) {
         for (std::atomic<int64_t> *a : {&g_plan_hits, &g_plan_recorded, &g_plan_stored, &g_plan_evicted,
                                         &g_plan_oversize, &g_plan_ineligible, &g_team_groups})

@@ -1972,6 +1972,7 @@ py::dict bspline_serve_bookkeeping(bool reset) {
     d["plan_budget"] = r.plan_budget;
     d["team_groups"] = r.team_groups;
     d["team_end_sums"] = r.team_end_sums;
+    d["team"] = r.team;
     return d;
 }
 

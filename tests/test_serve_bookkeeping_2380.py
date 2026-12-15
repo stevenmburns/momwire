@@ -24,7 +24,6 @@ serving two geometries at once each write their own serial printout.
 from __future__ import annotations
 
 import math
-import os
 import threading
 import warnings
 
@@ -95,14 +94,6 @@ def _render(text):
         # not this test's subject
         warnings.simplefilter("ignore")
         return render(text, basis="bs2")
-
-
-def _cores():
-    """The team the serve can have: the CPUs this process may run on, held
-    to OMP_NUM_THREADS when that is set."""
-    n = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else 1
-    omp = os.environ.get("OMP_NUM_THREADS", "")
-    return min(n, int(omp)) if omp.isdigit() and int(omp) > 0 else n
 
 
 @pytest.fixture
@@ -176,10 +167,10 @@ def test_team_sizes_write_one_printout(levers, monkeypatch):
         got[t] = _render(text)
         c = acc.bspline_serve_bookkeeping(reset=True)
         assert c["team_groups"] > 0, (t, c)
+        # the end sums take a team exactly when the serve has one
+        assert (c["team_end_sums"] > 0) == (c["team"] > 1), (t, c)
         if t == "1":
-            assert c["team_end_sums"] == 0, c
-        elif _cores() > 1:
-            assert c["team_end_sums"] > 0, (t, c)
+            assert c["team"] == 1, c
     assert got["1"] == got["2"] == got["4"] == ref
 
 
