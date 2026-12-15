@@ -8,8 +8,8 @@ which leaves every bit of Z where it was:
   process-wide, and a later fill of the same geometry (the drop-in's next
   frequency) replays them and evaluates only the values;
 * the key planes grow with the memo instead of being copied whole per group;
-* the direct sandwiches split by output row, each entry summed in the
-  serial order.
+* the direct sandwiches split by output row, and the self completions' end
+  sums by a team, each entry summed in the serial order.
 
 Pinned here on invented decks (a vertical over radials that slope through the
 interface; an inverted-L over a buried counterpoise, a two-radius node with
@@ -24,6 +24,7 @@ serving two geometries at once each write their own serial printout.
 from __future__ import annotations
 
 import math
+import os
 import threading
 import warnings
 
@@ -96,6 +97,14 @@ def _render(text):
         return render(text, basis="bs2")
 
 
+def _cores():
+    """The team the serve can have: the CPUs this process may run on, held
+    to OMP_NUM_THREADS when that is set."""
+    n = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else 1
+    omp = os.environ.get("OMP_NUM_THREADS", "")
+    return min(n, int(omp)) if omp.isdigit() and int(omp) > 0 else n
+
+
 @pytest.fixture
 def levers():
     """Every lever on, the plan store empty and the counters zeroed; the
@@ -127,7 +136,13 @@ def test_plan_and_team_write_the_shipped_bits(name, levers):
     ref = _off(text)
     off = acc.bspline_serve_bookkeeping(reset=True)
     # the shipped path ran: no plan asked for, no team
-    assert off["plan_recorded"] == off["plan_hits"] == off["team_groups"] == 0, off
+    assert (
+        off["plan_recorded"]
+        == off["plan_hits"]
+        == off["team_groups"]
+        == off["team_end_sums"]
+        == 0
+    ), off
     rec = _render(text)
     first = acc.bspline_serve_bookkeeping(reset=True)
     rep = _render(text)
@@ -161,6 +176,10 @@ def test_team_sizes_write_one_printout(levers, monkeypatch):
         got[t] = _render(text)
         c = acc.bspline_serve_bookkeeping(reset=True)
         assert c["team_groups"] > 0, (t, c)
+        if t == "1":
+            assert c["team_end_sums"] == 0, c
+        elif _cores() > 1:
+            assert c["team_end_sums"] > 0, (t, c)
     assert got["1"] == got["2"] == got["4"] == ref
 
 

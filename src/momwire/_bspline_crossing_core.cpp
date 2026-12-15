@@ -64,8 +64,8 @@ std::atomic<int64_t> g_far_skipped{0};
 // momwire#2380: the serve's bookkeeping. `g_split_plans` false (TEST-ONLY)
 // takes no split plan from the store and stores none; `g_serve_team` false
 // (TEST-ONLY) runs the shipped serial bookkeeping (the key planes copied
-// whole per direct group, the sandwich spec by spec). The counters prove
-// which ran.
+// whole per direct group, the sandwich spec by spec, the self completions'
+// end sums on one thread). The counters prove which ran.
 std::atomic<bool> g_split_plans{true}, g_serve_team{true};
 std::atomic<int64_t> g_plan_hits{0}, g_plan_recorded{0}, g_plan_stored{0}, g_plan_evicted{0}, g_plan_oversize{0},
     g_plan_ineligible{0}, g_team_groups{0};
@@ -140,6 +140,9 @@ int team_threads() {
     return 1;
 #endif
 }
+// The self completions' team: one when `g_serve_team` is off, which selects
+// the shipped serial code rather than a team of one.
+int serve_team() { return g_serve_team.load() ? team_threads() : 1; }
 
 // The first exception a team's iterations raised, by iteration order: an
 // exception may not leave an OpenMP region, and the lowest iteration's is
@@ -1465,10 +1468,11 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
         if (stages) {
             std::vector<cd> only(static_cast<size_t>(n * n), cd(0.0, 0.0));
             self_completions(only.data(), n, 1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb, nullptr,
-                             ra);
+                             ra, serve_team());
             stages->completions = only;
         }
-        self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb, nullptr, ra);
+        self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, a_above, a_below, rb, nullptr, ra,
+                         serve_team());
         return;
     }
     cx::BlockEval be;
@@ -1490,10 +1494,12 @@ void serve(cd *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, d
     fold_pair(Z, ds0, ds1, t, t);
     if (stages) {
         std::vector<cd> only(static_cast<size_t>(n * n), cd(0.0, 0.0));
-        self_completions(only.data(), n, 1, B, A, bm, a_wire, gz, omega, eps, np);
+        self_completions(only.data(), n, 1, B, A, bm, a_wire, gz, omega, eps, np, 0.0, 0.0, nullptr, nullptr, nullptr,
+                         serve_team());
         stages->completions = only;
     }
-    self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np);
+    self_completions(Z, ds0, ds1, B, A, bm, a_wire, gz, omega, eps, np, 0.0, 0.0, nullptr, nullptr, nullptr,
+                     serve_team());
 }
 
 }  // namespace
@@ -1626,10 +1632,12 @@ ServeBookkeeping serve_bookkeeping(bool reset) {
     r.plan_oversize = g_plan_oversize.load();
     r.plan_ineligible = g_plan_ineligible.load();
     r.team_groups = g_team_groups.load();
+    r.team_end_sums = cx::ends_to_nodes_teams().load();
     if (reset) {
         for (std::atomic<int64_t> *a : {&g_plan_hits, &g_plan_recorded, &g_plan_stored, &g_plan_evicted,
                                         &g_plan_oversize, &g_plan_ineligible, &g_team_groups})
             a->store(0);
+        cx::ends_to_nodes_teams().store(0);
     }
     return r;
 }
