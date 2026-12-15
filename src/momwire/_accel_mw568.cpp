@@ -1062,6 +1062,138 @@ static py::tuple pair_extents_below(py::array_t<double, py::array::c_style |
     return py::make_tuple(std::sqrt(r1sq_max), std::atan(std::sqrt(q_min)));
 }
 
+// ---------------------------------------------------------------------------
+// momwire#2377: the RECTANGULAR walk's candidate pairs.
+//
+// `bspline._pair_extents_below_rect` answers (th_min, hh_at): the first
+// minimum, in row-major order, of numpy's own arctan2(hh, hypot(dx, dy)) over
+// every (observer, source) pair inside the R1 cap. Its contract is bit
+// identity with that numpy walk, and this kernel's libm (or MSVC /fp:fast)
+// angles are not numpy's: arctan2 is CPU-dispatched there (SVML on AVX-512,
+// <= 4 ulp), so a C++ angle may differ from numpy's in the last bits, and two
+// pairs numpy calls equal may not be equal here. So this kernel decides NO
+// value. It returns the flat indices i * n_src + j, ascending, of a superset
+// of the pairs that can attain numpy's minimum, and the caller evaluates
+// numpy's own expressions on those pairs only.
+//
+// Why the superset is exact. Let E bound |angle_here - angle_numpy| per pair
+// (both sides err by a few ulp of an angle in [-pi/2, pi/2], and the C++
+// spelling below, hh / sqrt(dx^2 + dy^2), by ~2 ulp relative in the ratio,
+// which atan maps to <= 1 ulp absolute: E ~ 1e-15). Split the pairs by the
+// cap test with a relative margin on r1: SURE (r1 <= cap (1 - 1e-12)), OUT
+// (r1 > cap (1 + 1e-12)), and the rest, MAYBE. numpy's kept set contains
+// SURE and excludes OUT, since its r1 differs from ours by a few ulp. With
+// t = min over SURE of our angle, numpy's minimum M <= t + E. Any pair numpy
+// returns has its angle == M, so OUR angle for it is <= t + 2E. The kernel
+// keeps every SURE or MAYBE pair with angle <= t + MARGIN, MARGIN = 1e-9
+// rad, six orders over 2E. Every pair numpy could return is kept, so the
+// caller's first minimum over the ascending candidates is numpy's first
+// minimum over all pairs: an earlier pair that is dropped has a numpy angle
+// strictly above M, and it is the value, never the index, that a tie
+// compares. (SURE empty: t = +inf and every non-OUT pair is kept.)
+//
+// The angle is compared through the monotone ratio hh / rho, never atan2:
+// the threshold is converted once, q_thr = tan(atan(q_min) + MARGIN). On
+// (-pi/2, pi/2) tan is monotone, so `q <= q_thr` is `angle <= t + MARGIN`
+// up to the ulps above. rho = 0 maps to atan2's own limits: +inf for hh > 0,
+// -inf for hh < 0, 0 for hh = 0 (atan2(+-0, 0) is +-0, the value 0). No NaN
+// is formed, which also keeps the logic out of /fp:fast's no-NaN licence.
+//
+// The ulp argument needs every square to be a normal double: dx * dx
+// underflowing to 0 where numpy's hypot is still > 0 would turn a finite
+// ratio infinite. So the kernel DECLINES (returns None) unless every input
+// is finite and 0 or within [1e-100, 1e100] in magnitude: a difference of
+// such values is 0 or >= ~2e-116, and a sum of three squares stays under
+// 1e301. A NaN or -inf cap is declined too. A declined call takes the numpy
+// walk.
+//
+// Parallel over row blocks; the blocks' candidate lists are joined in block
+// order, so the indices come out ascending at any thread count.
+static py::object pair_extents_rect_candidates(
+    py::array_t<double, py::array::c_style | py::array::forcecast> obs,
+    py::array_t<double, py::array::c_style | py::array::forcecast> src,
+    py::array_t<double, py::array::c_style | py::array::forcecast> d_obs,
+    py::array_t<double, py::array::c_style | py::array::forcecast> d_src,
+    py::object r1_cap) {
+    if (obs.ndim() != 2 || src.ndim() != 2 || obs.shape(1) < 2 || src.shape(1) < 2)
+        throw std::invalid_argument("obs and src must be (n, >=2)");
+    if (d_obs.ndim() != 1 || d_src.ndim() != 1 || d_obs.shape(0) != obs.shape(0) ||
+        d_src.shape(0) != src.shape(0))
+        throw std::invalid_argument("d_obs / d_src must be 1-D and match obs / src");
+    const py::ssize_t n_o = obs.shape(0), n_s = src.shape(0);
+    const py::ssize_t so = obs.shape(1), ss = src.shape(1);
+    const double *op = obs.data(), *sp = src.data();
+    const double *dop = d_obs.data(), *dsp = d_src.data();
+
+    auto in_range = [](double v) {
+        const double a = std::fabs(v);
+        return v == 0.0 || (a >= 1e-100 && a <= 1e100);
+    };
+    for (py::ssize_t i = 0; i < n_o; ++i)
+        if (!in_range(op[i * so]) || !in_range(op[i * so + 1]) || !in_range(dop[i]))
+            return py::none();
+    for (py::ssize_t j = 0; j < n_s; ++j)
+        if (!in_range(sp[j * ss]) || !in_range(sp[j * ss + 1]) || !in_range(dsp[j]))
+            return py::none();
+    const double inf = std::numeric_limits<double>::infinity();
+    // A cap of +inf caps nothing (every r1 here is finite), as None.
+    double cap = r1_cap.is_none() ? inf : r1_cap.cast<double>();
+    if (std::isnan(cap) || cap == -inf) return py::none();
+    const bool capped = cap != inf;
+    // Squared cap bands. A negative cap keeps nothing (r1 >= 0 > cap): every
+    // pair is OUT, which `out2 = -1` says (r1sq >= 0 > -1).
+    const double sure2 = !capped ? inf : cap < 0.0 ? -1.0 : (cap * (1.0 - 1e-12)) * (cap * (1.0 - 1e-12));
+    const double out2 = !capped ? inf : cap < 0.0 ? -1.0 : (cap * (1.0 + 1e-12)) * (cap * (1.0 + 1e-12));
+
+    // One pair's ratio and squared image distance, as the comment above says.
+    auto pair = [&](py::ssize_t i, py::ssize_t j, double &q, double &r1sq) {
+        const double dx = op[i * so] - sp[j * ss];
+        const double dy = op[i * so + 1] - sp[j * ss + 1];
+        const double hh = dop[i] + dsp[j];
+        const double rho2 = dx * dx + dy * dy;
+        r1sq = rho2 + hh * hh;
+        if (rho2 > 0.0)
+            q = hh / std::sqrt(rho2);
+        else
+            q = hh > 0.0 ? inf : hh < 0.0 ? -inf : 0.0;
+    };
+
+    const py::ssize_t n_blocks = std::min<py::ssize_t>(n_o, 256);
+    std::vector<std::vector<int64_t>> found(static_cast<size_t>(std::max<py::ssize_t>(n_blocks, 1)));
+    {
+        py::gil_scoped_release release;
+        double q_min = inf;
+        #pragma omp parallel for schedule(dynamic, 1) reduction(min : q_min)
+        for (py::ssize_t b = 0; b < n_blocks; ++b) {
+            for (py::ssize_t i = n_o * b / n_blocks; i < n_o * (b + 1) / n_blocks; ++i)
+                for (py::ssize_t j = 0; j < n_s; ++j) {
+                    double q, r1sq;
+                    pair(i, j, q, r1sq);
+                    if (r1sq <= sure2 && q < q_min) q_min = q;
+                }
+        }
+        // atan(+inf) + MARGIN is past pi/2: every ratio, +inf included, is kept.
+        const double th_thr = std::atan(q_min) + 1e-9;
+        const double q_thr = th_thr < 0.5 * M_PI ? std::tan(th_thr) : inf;
+        #pragma omp parallel for schedule(dynamic, 1)
+        for (py::ssize_t b = 0; b < n_blocks; ++b) {
+            std::vector<int64_t> &mine = found[static_cast<size_t>(b)];
+            for (py::ssize_t i = n_o * b / n_blocks; i < n_o * (b + 1) / n_blocks; ++i)
+                for (py::ssize_t j = 0; j < n_s; ++j) {
+                    double q, r1sq;
+                    pair(i, j, q, r1sq);
+                    if (r1sq <= out2 && q <= q_thr) mine.push_back(static_cast<int64_t>(i * n_s + j));
+                }
+        }
+    }
+    size_t total = 0;
+    for (const auto &f : found) total += f.size();
+    py::array_t<int64_t> out(static_cast<py::ssize_t>(total));
+    int64_t *w = out.mutable_data();
+    for (const auto &f : found) w = std::copy(f.begin(), f.end(), w);
+    return py::object(std::move(out));
+}
+
 // --- momwire#914 unit 2: the field-form Galerkin assembly -------------------
 //
 // `bspline._field_galerkin_block`'s inner two contractions, per observer
@@ -1368,6 +1500,17 @@ void register_mw568(py::module_ &m) {
           "with the same NaN. `lanes=False` is the scalar loop the AVX2 "
           "lanes are gated against (perf item 9); the two are bit-identical.",
           py::arg("x"), py::arg("y"), py::arg("d_b"), py::arg("lanes") = true);
+    // momwire#2377: the rectangular walk's candidate pairs. Its OWN flag, on
+    // the same argument as the ones above.
+    m.attr("rect_extents_2377") = true;
+    m.def("pair_extents_rect_candidates", &pair_extents_rect_candidates,
+          "Ascending flat indices i * n_src + j of a superset of the "
+          "(observer, source) pairs that can attain "
+          "bspline._pair_extents_below_rect's numpy minimum (momwire#2377); "
+          "the caller evaluates numpy's own angles on them. None when an "
+          "input is outside the range the superset argument holds on.",
+          py::arg("obs"), py::arg("src"), py::arg("d_obs"), py::arg("d_src"),
+          py::arg("r1_cap") = py::none());
     m.def("assemble_field_galerkin", &assemble_field_galerkin,
           "Accumulate one observer chunk of bspline._field_galerkin_block's "
           "assembly into Q, in place. Fuses the two moment sums into a "

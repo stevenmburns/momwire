@@ -265,6 +265,16 @@ _HAVE_PLAN_EXTENTS_ACCEL = (
     and getattr(_acc, "plan_extents_914", False)
     and hasattr(_acc, "pair_extents_below")
 )
+# momwire#2377: the rectangular walk's candidate pairs, flag AND symbol as
+# above.
+_HAVE_RECT_EXTENTS_ACCEL = (
+    _acc is not None
+    and getattr(_acc, "rect_extents_2377", False)
+    and hasattr(_acc, "pair_extents_rect_candidates")
+)
+# `_pair_extents_below_rect`'s routes, by call: "accel" (the candidate kernel
+# answered) or "numpy" (no kernel, an empty side, or the kernel declined).
+_RECT_EXTENTS_ROUTES = {"accel": 0, "numpy": 0}
 _HAVE_FIELD_GALERKIN_ACCEL = (
     _acc is not None
     and getattr(_acc, "field_galerkin_914", False)
@@ -1375,11 +1385,55 @@ def _pair_extents_below_rect(obs, src, d_obs, d_src, pairs=1 << 20, *, r1_cap=No
     hypot(rho, h_o + h_s) <= r1_cap are kept — the pairs whose remainder is
     evaluated; the rest read +inf and are never the minimum. `(inf, 0.0)`
     when no pair is kept. `None` is the pre-#1187 walk exactly.
+
+    Two routes, the same bytes (momwire#2377,
+    `tests/test_rect_extents_cxx_2377.py`): with the accelerator, numpy's
+    expressions over the C++ kernel's candidate pairs only; without it, or
+    when the kernel declines an input, `_pair_extents_below_rect_numpy`
+    over every pair. `pairs` bounds the numpy walk's chunks only.
     """
     obs = np.asarray(obs, dtype=np.float64)
     src = np.asarray(src, dtype=np.float64)
     d_obs = np.asarray(d_obs, dtype=np.float64)
     d_src = np.asarray(d_src, dtype=np.float64)
+    if _HAVE_RECT_EXTENTS_ACCEL and obs.shape[0] and src.shape[0]:
+        # momwire#2377. The kernel decides no value: it returns, ascending,
+        # a superset of the pairs that can attain the minimum below (the
+        # argument is at `pair_extents_rect_candidates`), and the angles and
+        # the cap test are numpy's own expressions on those pairs. Each is
+        # elementwise, so a pair's values do not depend on which other pairs
+        # are in the array, and `np.argmin`'s first minimum over the
+        # ascending candidates is the first minimum in row-major order.
+        cand = _acc.pair_extents_rect_candidates(obs, src, d_obs, d_src, r1_cap)
+        if cand is not None:
+            _RECT_EXTENTS_ROUTES["accel"] += 1
+            return _rect_extents_on(obs, src, d_obs, d_src, cand, r1_cap)
+    _RECT_EXTENTS_ROUTES["numpy"] += 1
+    return _pair_extents_below_rect_numpy(obs, src, d_obs, d_src, pairs, r1_cap=r1_cap)
+
+
+def _rect_extents_on(obs, src, d_obs, d_src, cand, r1_cap):
+    """`_pair_extents_below_rect_numpy`'s per-pair expressions and first
+    minimum, over the flat pair indices `cand` (ascending) only."""
+    if cand.size == 0:
+        return np.inf, 0.0
+    i, j = np.divmod(cand, src.shape[0])
+    rho = np.hypot(obs[i, 0] - src[j, 0], obs[i, 1] - src[j, 1])
+    hh = d_obs[i] + d_src[j]
+    th = np.arctan2(hh, rho)
+    if r1_cap is not None:
+        th[np.sqrt(rho * rho + hh * hh) > r1_cap] = np.inf
+    k = int(np.argmin(th))
+    if th[k] < np.inf:
+        return float(th[k]), float(hh[k])
+    return np.inf, 0.0
+
+
+def _pair_extents_below_rect_numpy(
+    obs, src, d_obs, d_src, pairs=1 << 20, *, r1_cap=None
+):
+    """`_pair_extents_below_rect`'s numpy walk: the reference the candidate
+    kernel is gated against, and the route without it."""
     best, best_hh = np.inf, 0.0
     step = max(1, int(pairs) // max(1, src.shape[0]))
     for i0 in range(0, obs.shape[0], step):
