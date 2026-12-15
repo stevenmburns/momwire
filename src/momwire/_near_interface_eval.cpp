@@ -1559,7 +1559,7 @@ void point_tables(const Evaluator &ev, const SheetPlan *plan, const double *rows
 
 void designed_index(const Evaluator &ev, Memo &memo, const double *rho, const double *z,
                     const double *zp, size_t n, const int64_t *labels, uint32_t *idx,
-                    int n_threads) {
+                    int n_threads, std::vector<double> *fresh) {
     // The memo's hits first (read-only, so any split). A row's hit or miss
     // depends on its triple alone, so the misses' first appearances are the
     // order `_unique_rows` then the memo filter would give the fresh rows.
@@ -1653,6 +1653,7 @@ void designed_index(const Evaluator &ev, Memo &memo, const double *rho, const do
     }
     const size_t m = rows.size() / 3;
     if (m == 0) return;
+    if (fresh != nullptr) fresh->insert(fresh->end(), rows.begin(), rows.end());
     std::vector<Six> vals(m);
     if (memo.cheb != nullptr)
         memo.cheb->serve(rows.data(), m, vals.data());

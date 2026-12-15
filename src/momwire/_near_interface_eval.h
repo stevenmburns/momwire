@@ -91,6 +91,8 @@ class TripleIndex {
     // with `inserted` set.
     uint32_t find_or_insert(const double *row, uint32_t v, bool &inserted);
     size_t size() const { return n_; }
+    // The heap the index holds (its slots and its keys).
+    size_t bytes() const { return slots_.capacity() * sizeof(Slot) + keys_.capacity() * sizeof(Key); }
     void reserve(size_t n) {
         if (2 * n > slots_.size()) rehash(2 * n);
     }
@@ -169,10 +171,12 @@ void designed_tables(const Evaluator &ev, Memo *memo, const double *rho, const d
 
 // The same evaluation through a memo, each point answered as an index into
 // it (`memo.at(idx[i])`): the values `designed_tables` copies out, without the
-// copy. `n_threads` splits only the read-only memo lookups.
+// copy. `n_threads` splits only the read-only memo lookups. `fresh`, when
+// given, takes the call's fresh rows (m, 3) appended, exactly as they were
+// handed to the evaluation, in their memo order (momwire#2380).
 void designed_index(const Evaluator &ev, Memo &memo, const double *rho, const double *z,
                     const double *zp, size_t n, const int64_t *labels, uint32_t *idx,
-                    int n_threads = 1);
+                    int n_threads = 1, std::vector<double> *fresh = nullptr);
 
 // `_point_radius_tables_folded` (momwire#1653): the point-observer family
 // (POINT_KEYS) at m rows (m, 3) of (rho already folded, z, z'), out (m, 4):

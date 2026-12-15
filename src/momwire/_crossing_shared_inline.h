@@ -292,6 +292,9 @@ struct BlockEval {
     ni_eval::Memo memo;
     triple_keys::TripleKeyMap *keys = nullptr;
     KeyedTally tally;
+    // While set, `table_index` appends each call's fresh rows here
+    // (`designed_index`'s `fresh`): bs2's split plan records them (momwire#2380).
+    std::vector<double> *fresh = nullptr;
 };
 
 // The OpenMP team for the block's own loops: the evaluator's cap, held to
@@ -370,7 +373,7 @@ void table_index(BlockEval &be, const std::vector<double> &re, const std::vector
         return;
     }
     ni_eval::designed_index(be.ev, be.memo, re.data(), z.data(), zp.data(), re.size(),
-                            labels ? labels->data() : nullptr, idx.data(), team(be, re.size()));
+                            labels ? labels->data() : nullptr, idx.data(), team(be, re.size()), be.fresh);
 }
 
 // A restricted fill's kept rows (momwire#2320): `keep[r]` for basis row r.
