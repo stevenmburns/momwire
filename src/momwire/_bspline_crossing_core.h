@@ -122,10 +122,12 @@ bool set_keyed_cross(bool on);
 // served from the store, recorded, stored, evicted and too large to hold;
 // the fills that could not hold one (keyed, restricted, without the table,
 // or with the store switched off); the plans and bytes the store holds now;
-// and the direct groups sandwiched by output row.
+// the direct groups sandwiched by output row; and the self completions'
+// end sums formed by a team.
 struct ServeBookkeeping {
     int64_t plan_hits = 0, plan_recorded = 0, plan_stored = 0, plan_evicted = 0, plan_oversize = 0,
-            plan_ineligible = 0, plans_held = 0, plan_bytes = 0, plan_budget = 0, team_groups = 0;
+            plan_ineligible = 0, plans_held = 0, plan_bytes = 0, plan_budget = 0, team_groups = 0,
+            team_end_sums = 0;
 };
 ServeBookkeeping serve_bookkeeping(bool reset);
 // TEST-ONLY: drops every stored split plan.
@@ -137,7 +139,8 @@ bool set_split_plans(bool on);
 // the previous budget. Plans already held are trimmed at the next store.
 int64_t set_split_plan_budget(int64_t bytes);
 // TEST-ONLY: false runs the shipped serial bookkeeping (key planes copied per
-// group, the sandwich spec by spec); returns the previous setting.
+// group, the sandwich spec by spec, the end sums on one thread); returns the
+// previous setting.
 bool set_serve_team(bool on);
 
 }  // namespace bspline
