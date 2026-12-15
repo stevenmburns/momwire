@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <utility>
@@ -1083,6 +1084,532 @@ void cheb_line_rows(const Ctx &c, double a_wire, const double *x, double xz, boo
     }
 }
 
+// ---------------------------------------------------------------------------
+// The table's distinct rows, read once (momwire#2379)
+//
+// A fill reads its crossing table at "sites", each a mark, one prepare, then
+// the reads: a main block's (`main_cheb`) and each end batch's
+// (`end_vectors_cheb`). A site's rows repeat heavily: a test node is read by
+// every basis row it supports, and a symmetric deck forms one (rho_eff, z, z')
+// from many pairs of points (92-95 % of the reads on momwire#2379's decks).
+//
+// Why a gathered row has the bits of the read it replaces: a row's value is
+// `CrossingCheb::rows` of the row's bits against the boxes and twin rows the
+// table holds, and a box or a twin row, once prepared, never changes (a box's
+// nodes are fixed by the twin call that built it; a twin row is kept as first
+// evaluated). So the one read of a distinct row, made after the prepare of
+// the first site that asks it, is every later read of that row too.
+//
+// Why the table's state is the shipped route's: every site still marks, then
+// prepares, before it reads, and marks only the rows no earlier site asked. A
+// row an earlier site asked is in a box that site's prepare built, or among
+// the twin rows it evaluated, and `mark` passes over both; so each prepare
+// builds the boxes and twin rows it built when every row was marked. New rows
+// are marked in the order they first appear, the order the shipped mark pass
+// meets them at one thread, so the twin is handed the same spelling of a key
+// `row_key` folds (-0.0 / 0.0).
+//
+// Rows are keyed here by their bits, -0.0 and 0.0 apart: two spellings are
+// two reads, each as spelled.
+//
+// The distinct rows and each site's gather map are a function of the geometry
+// alone (no wavenumber reaches a row; the box layout does, through |k_m|, but
+// a row's box is found when it is read, not planned), and the drop-in builds
+// its solver anew at every frequency of a sweep, so a fill's plan is kept
+// process-wide, keyed as the anchors key theirs (`same_vectors`). Each site
+// holds the inputs its rows are a function of, and a fill reading through a
+// kept plan checks each site's against its own, bit for bit, before it reads:
+// a key that missed an input costs that fill the shipped reads from that site
+// on (counted, `plan_mismatch`), never a wrong row.
+
+// The four keys the contractions read of a row's six: U, V, W, dzpW.
+using Four = std::array<cd, 4>;
+
+// One site's plan. Its rows come in groups (a main block's test nodes, an end
+// batch's distinct ends), each group's rows in the order `cheb_line_rows` (or
+// the end loop) forms them.
+struct PlanSite {
+    std::vector<uint64_t> in;    // the inputs the rows are a function of, as bits
+    std::vector<uint64_t> goff;  // per group its first row in `id` (groups + 1)
+    std::vector<uint32_t> id;    // per row, its distinct row
+    std::vector<uint64_t> near;  // per group `words` words: the segments read graded
+    size_t words = 0;
+    uint32_t lo = 0, hi = 0;  // the distinct rows this site asks first
+    size_t bytes() const {
+        return 8 * (in.capacity() + goff.capacity() + near.capacity()) + 4 * id.capacity() + sizeof(*this);
+    }
+};
+
+struct RowPlan {
+    std::vector<PlanSite> sites;
+    std::vector<double> rows;  // the distinct rows (n, 3), in the order first asked
+    size_t bytes() const {
+        size_t b = 8 * rows.capacity() + sizeof(*this);
+        for (const PlanSite &s : sites) b += s.bytes();
+        return b;
+    }
+};
+
+// What a fill's plan may hold, its dictionary and values included, and what
+// the kept plans may hold together: past it a fill reads the shipped way from
+// the site that would pass it on, and a plan is not kept. The buried memory
+// bound is 512 MB; the anchors take up to 256 MB of it.
+constexpr size_t ROW_PLAN_MEMORY_BYTES = size_t(192) << 20;
+// The plans kept at once: a sweep reads one geometry's, and a process that
+// moves on (an optimiser, a server's next deck) leaves at most this many
+// behind, the least recently read dropped first.
+constexpr size_t ROW_PLANS_KEPT = 2;
+// Rows deduplicated in one pass: the pass's scratch is ~40 bytes a row.
+constexpr size_t ROW_PLAN_CHUNK = size_t(1) << 18;
+
+std::atomic<bool> g_row_plan_on{true};  // TEST-ONLY false: every site reads the shipped way
+struct RowPlanTally {
+    std::atomic<int64_t> sites_built{0}, sites_kept{0}, fallbacks{0}, mismatches{0}, plans_kept{0};
+    std::atomic<int64_t> rows_asked{0}, rows_read{0};
+};
+RowPlanTally g_row_plan_tally;
+
+std::shared_ptr<const RowPlan> plan_find(const Front &f);
+void plan_keep(const Front &f, std::shared_ptr<const RowPlan> p);
+void plan_drop(const Front &f);
+
+inline uint64_t dbits(double x) {
+    uint64_t u;
+    std::memcpy(&u, &x, 8);
+    return u;
+}
+
+inline uint64_t row_hash(uint64_t a, uint64_t b, uint64_t c) {
+    uint64_t h = a * 0x9E3779B97F4A7C15ull;
+    h ^= (b + 0x632BE59BD9B4E019ull) * 0xC2B2AE3D27D4EB4Full;
+    h = (h << 23) | (h >> 41);
+    h ^= (c + 0x165667B19E3779F9ull) * 0xff51afd7ed558ccdull;
+    h ^= h >> 33;
+    h *= 0xff51afd7ed558ccdull;
+    h ^= h >> 33;
+    h *= 0xc4ceb9fe1a85ec53ull;
+    return h ^ (h >> 33);
+}
+
+// The fill's distinct rows so far, by bits: PARTS open-addressed tables, a
+// row's by its hash's top bits, so a pass works each part on one thread, in
+// row order, with no lock and no atomic.
+class RowDict {
+  public:
+    static constexpr int PART_BITS = 8;
+    static constexpr size_t PARTS = size_t(1) << PART_BITS;
+    static constexpr uint64_t EMPTY = ~uint64_t(0);
+    static size_t part(uint64_t h) { return static_cast<size_t>(h >> (64 - PART_BITS)); }
+
+    // The value held for row (a, b, c) in part p, or EMPTY after holding v.
+    uint64_t find_or_put(size_t p, uint64_t h, uint64_t a, uint64_t b, uint64_t c, uint64_t v) {
+        Part &P = parts_[p];
+        if (2 * (P.used + 1) > P.s.size()) grow(P);
+        const size_t mask = P.s.size() - 1;
+        for (size_t i = static_cast<size_t>(h) & mask;; i = (i + 1) & mask) {
+            Slot &s = P.s[i];
+            if (s.v == EMPTY) {
+                s = Slot{a, b, c, v};
+                P.used++;
+                return EMPTY;
+            }
+            if (s.a == a && s.b == b && s.c == c) return s.v;
+        }
+    }
+    // Replaces the value of a row part p holds.
+    void set(size_t p, uint64_t h, uint64_t a, uint64_t b, uint64_t c, uint64_t v) {
+        Part &P = parts_[p];
+        const size_t mask = P.s.size() - 1;
+        for (size_t i = static_cast<size_t>(h) & mask;; i = (i + 1) & mask) {
+            Slot &s = P.s[i];
+            if (s.a == a && s.b == b && s.c == c && s.v != EMPTY) {
+                s.v = v;
+                return;
+            }
+        }
+    }
+    size_t bytes() const {
+        size_t b = 0;
+        for (const Part &P : parts_) b += sizeof(Slot) * P.s.capacity();
+        return b;
+    }
+
+  private:
+    struct Slot {
+        uint64_t a, b, c, v;
+    };
+    struct Part {
+        std::vector<Slot> s;
+        size_t used = 0;
+    };
+    static void grow(Part &P) {
+        std::vector<Slot> old;
+        old.swap(P.s);
+        P.s.assign(std::max<size_t>(64, 2 * old.size()), Slot{0, 0, 0, EMPTY});
+        const size_t mask = P.s.size() - 1;
+        for (const Slot &s : old) {
+            if (s.v == EMPTY) continue;
+            size_t i = static_cast<size_t>(row_hash(s.a, s.b, s.c)) & mask;
+            while (P.s[i].v != EMPTY) i = (i + 1) & mask;
+            P.s[i] = s;
+        }
+    }
+    std::array<Part, PARTS> parts_;
+};
+
+// One pass over n rows `R` ((n, 3), a run of whole groups): each row's
+// distinct row into `id`, the rows no earlier pass held appended to `out`
+// ((m, 3)) in the order they first appear. The ids are a function of the
+// rows' order alone: every part takes its rows in row order, and a new row's
+// id is its first appearance's rank, whatever the team.
+void dedup_pass(RowDict &D, const double *R, size_t n, uint32_t *id, std::vector<double> &out, int nt) {
+    constexpr uint64_t LOCAL = uint64_t(1) << 63;  // a value naming this pass's row, not yet an id
+    const size_t base = out.size() / 3;
+    if (base + n >= (uint64_t(1) << 32)) throw std::logic_error("crossing: a fill's distinct rows overflow 32 bits");
+    std::vector<uint64_t> h(n), ref(n);
+    std::vector<uint8_t> first(n, 0);
+    const size_t P = RowDict::PARTS;
+    const size_t nb = static_cast<size_t>(nt);
+    std::vector<size_t> cnt(nb * P, 0);
+    // the rows by part, each part's in row order: blocks of rows counted
+    // apart, then each block's rows placed after the earlier blocks'
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static, 1) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t bk = 0; bk < static_cast<std::ptrdiff_t>(nb); bk++) {
+        const size_t i0 = n * static_cast<size_t>(bk) / nb, i1 = n * static_cast<size_t>(bk + 1) / nb;
+        size_t *c = &cnt[static_cast<size_t>(bk) * P];
+        for (size_t i = i0; i < i1; i++) {
+            const double *r = R + 3 * i;
+            h[i] = row_hash(dbits(r[0]), dbits(r[1]), dbits(r[2]));
+            c[RowDict::part(h[i])]++;
+        }
+    }
+    std::vector<size_t> at(nb * P), pstart(P + 1, 0);
+    {
+        size_t s = 0;
+        for (size_t p = 0; p < P; p++) {
+            pstart[p] = s;
+            for (size_t bk = 0; bk < nb; bk++) {
+                at[bk * P + p] = s;
+                s += cnt[bk * P + p];
+            }
+        }
+        pstart[P] = s;
+    }
+    std::vector<uint32_t> order(n);
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static, 1) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t bk = 0; bk < static_cast<std::ptrdiff_t>(nb); bk++) {
+        const size_t i0 = n * static_cast<size_t>(bk) / nb, i1 = n * static_cast<size_t>(bk + 1) / nb;
+        size_t *a = &at[static_cast<size_t>(bk) * P];
+        for (size_t i = i0; i < i1; i++) order[a[RowDict::part(h[i])]++] = static_cast<uint32_t>(i);
+    }
+    // each part on one thread: a row held from an earlier pass reads its id;
+    // a new one is held as LOCAL | its first appearance
+    std::vector<std::vector<uint32_t>> fresh(P);
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic, 4) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t pp = 0; pp < static_cast<std::ptrdiff_t>(P); pp++) {
+        const size_t p = static_cast<size_t>(pp);
+        for (size_t q = pstart[p]; q < pstart[p + 1]; q++) {
+            const size_t i = order[q];
+            const double *r = R + 3 * i;
+            const uint64_t v = D.find_or_put(p, h[i], dbits(r[0]), dbits(r[1]), dbits(r[2]), LOCAL | i);
+            if (v == RowDict::EMPTY) {
+                ref[i] = LOCAL | i;
+                first[i] = 1;
+                fresh[p].push_back(static_cast<uint32_t>(i));
+            } else {
+                ref[i] = v;
+            }
+        }
+    }
+    // a first appearance's rank among the first appearances
+    std::vector<uint32_t> rank(n);
+    std::vector<size_t> bsum(nb + 1, 0);
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static, 1) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t bk = 0; bk < static_cast<std::ptrdiff_t>(nb); bk++) {
+        const size_t i0 = n * static_cast<size_t>(bk) / nb, i1 = n * static_cast<size_t>(bk + 1) / nb;
+        size_t s = 0;
+        for (size_t i = i0; i < i1; i++) s += first[i];
+        bsum[static_cast<size_t>(bk) + 1] = s;
+    }
+    for (size_t bk = 0; bk < nb; bk++) bsum[bk + 1] += bsum[bk];
+    out.resize(3 * (base + bsum[nb]));
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static, 1) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t bk = 0; bk < static_cast<std::ptrdiff_t>(nb); bk++) {
+        const size_t i0 = n * static_cast<size_t>(bk) / nb, i1 = n * static_cast<size_t>(bk + 1) / nb;
+        size_t s = bsum[static_cast<size_t>(bk)];
+        for (size_t i = i0; i < i1; i++)
+            if (first[i]) {
+                rank[i] = static_cast<uint32_t>(s++);
+                std::memcpy(&out[3 * (base + rank[i])], R + 3 * i, 3 * sizeof(double));
+            }
+    }
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t ip = 0; ip < static_cast<std::ptrdiff_t>(n); ip++) {
+        const size_t i = static_cast<size_t>(ip);
+        id[i] = static_cast<uint32_t>((ref[i] & LOCAL) ? base + rank[ref[i] & ~LOCAL] : ref[i]);
+    }
+    // the new rows' ids into the dictionary, for the passes after this one
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic, 4) num_threads(nt) if (nt > 1)
+#endif
+    for (std::ptrdiff_t pp = 0; pp < static_cast<std::ptrdiff_t>(P); pp++) {
+        const size_t p = static_cast<size_t>(pp);
+        for (uint32_t i : fresh[p]) {
+            const double *r = R + 3 * i;
+            D.set(p, h[i], dbits(r[0]), dbits(r[1]), dbits(r[2]), base + rank[i]);
+        }
+    }
+}
+
+// How a site forms its rows, per group: `count` its row count (and, with
+// words > 0, the segments it reads graded as bits), `form` its rows as the
+// shipped mark pass forms them (and those segments, as `cheb_line_rows`'s
+// `near`).
+struct SiteRows {
+    size_t groups = 0, words = 0;
+    std::function<size_t(size_t, uint64_t *)> count;
+    std::function<void(size_t, std::vector<double> &, std::vector<size_t> *)> form;
+};
+
+// A fill's reads through a plan: a kept plan's, or one this fill builds.
+class RowReads {
+  public:
+    RowReads(bool on, std::shared_ptr<const RowPlan> kept) : on_(on), kept_(std::move(kept)) {
+        if (on_ && !kept_) building_.reset(new RowPlan);
+    }
+    bool on() const { return on_; }
+    bool building() const { return on_ && building_ != nullptr; }
+
+    // The site's plan, its new rows marked, prepared and read; or null, and
+    // nothing done, for the shipped reads.
+    const PlanSite *site(ni_eval::CrossingCheb &cheb, const BlockEval &be, std::vector<uint64_t> &&in,
+                         const SiteRows &how) {
+        if (!on_) return nullptr;
+        const PlanSite *s = nullptr;
+        if (kept_) {
+            if (cursor_ >= kept_->sites.size() || kept_->sites[cursor_].in != in) {
+                g_row_plan_tally.mismatches.fetch_add(1, std::memory_order_relaxed);
+                stale_ = true;
+                return off();
+            }
+            s = &kept_->sites[cursor_++];
+            g_row_plan_tally.sites_kept.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            s = build(be, std::move(in), how);
+            if (s == nullptr) return off();
+            g_row_plan_tally.sites_built.fetch_add(1, std::memory_order_relaxed);
+        }
+        const std::vector<double> &rows = kept_ ? kept_->rows : building_->rows;
+        mark_and_read(cheb, be, rows, s->lo, s->hi);
+        g_row_plan_tally.rows_asked.fetch_add(static_cast<int64_t>(s->id.size()), std::memory_order_relaxed);
+        return s;
+    }
+    const Four &val(uint32_t i) const { return vals_[i]; }
+
+    // After the fill's last site: the plan built kept, or a kept one that
+    // did not fit this fill dropped.
+    void finish(const Front &f) {
+        if (kept_ && (stale_ || cursor_ != kept_->sites.size())) {
+            if (!stale_) g_row_plan_tally.mismatches.fetch_add(1, std::memory_order_relaxed);
+            plan_drop(f);
+        }
+        if (!on_ || !building_) return;
+        building_->rows.shrink_to_fit();
+        plan_keep(f, std::shared_ptr<const RowPlan>(building_.release()));
+    }
+
+  private:
+    const PlanSite *off() {
+        if (on_) g_row_plan_tally.fallbacks.fetch_add(1, std::memory_order_relaxed);
+        on_ = false;
+        building_.reset();
+        dict_.reset();
+        return nullptr;
+    }
+
+    size_t bytes() const {
+        return (building_ ? building_->bytes() : 0) + (dict_ ? dict_->bytes() : 0) + sizeof(Four) * vals_.capacity();
+    }
+
+    PlanSite *build(const BlockEval &be, std::vector<uint64_t> &&in, const SiteRows &how) {
+        if (!dict_) dict_.reset(new RowDict);
+        RowPlan &plan = *building_;
+        plan.sites.emplace_back();
+        PlanSite &s = plan.sites.back();
+        s.in = std::move(in);
+        s.words = how.words;
+        const size_t G = how.groups;
+        s.goff.assign(G + 1, 0);
+        s.near.assign(G * how.words, 0);
+        const int ntg = team(be, G * 4096);
+#if defined(_OPENMP)
+        #pragma omp parallel for schedule(dynamic, 64) num_threads(ntg) if (ntg > 1)
+#endif
+        for (std::ptrdiff_t gp = 0; gp < static_cast<std::ptrdiff_t>(G); gp++) {
+            const size_t g = static_cast<size_t>(gp);
+            s.goff[g + 1] = how.count(g, how.words ? &s.near[g * how.words] : nullptr);
+        }
+        for (size_t g = 0; g < G; g++) s.goff[g + 1] += s.goff[g];
+        const size_t n = s.goff[G];
+        // the site's ids first; its distinct rows (their bits, values and
+        // dictionary slots) are counted as each pass finds them
+        if (bytes() + 4 * n > ROW_PLAN_MEMORY_BYTES) return nullptr;
+        s.id.resize(n);
+        s.lo = static_cast<uint32_t>(plan.rows.size() / 3);
+        std::vector<double> R;
+        for (size_t g0 = 0; g0 < G;) {
+            size_t g1 = g0 + 1;
+            while (g1 < G && s.goff[g1 + 1] - s.goff[g0] <= ROW_PLAN_CHUNK) g1++;
+            const size_t m = s.goff[g1] - s.goff[g0];
+            R.resize(3 * m);
+            const int nt = team(be, m);
+            std::atomic<bool> bad{false};
+#if defined(_OPENMP)
+            #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+            {
+                std::vector<double> rows;
+                std::vector<size_t> near;
+#if defined(_OPENMP)
+                #pragma omp for schedule(dynamic, 16)
+#endif
+                for (std::ptrdiff_t gp = static_cast<std::ptrdiff_t>(g0); gp < static_cast<std::ptrdiff_t>(g1); gp++) {
+                    const size_t g = static_cast<size_t>(gp);
+                    rows.clear();
+                    near.clear();
+                    how.form(g, rows, how.words ? &near : nullptr);
+                    // the count and the bits are the rows' own
+                    bool same = rows.size() == 3 * (s.goff[g + 1] - s.goff[g]);
+                    if (how.words) {
+                        std::vector<uint64_t> w(how.words, 0);
+                        for (size_t ri : near) w[ri >> 6] |= uint64_t(1) << (ri & 63);
+                        same = same && std::equal(w.begin(), w.end(), s.near.begin() + static_cast<std::ptrdiff_t>(g * how.words));
+                    }
+                    if (!same) {
+                        bad.store(true);
+                        continue;
+                    }
+                    std::copy(rows.begin(), rows.end(), R.begin() + static_cast<std::ptrdiff_t>(3 * (s.goff[g] - s.goff[g0])));
+                }
+            }
+            if (bad.load()) throw std::logic_error("crossing: a site's rows are not the ones its plan counted");
+            dedup_pass(*dict_, R.data(), m, &s.id[s.goff[g0]], plan.rows, team(be, m));
+            if (plan.bytes() + dict_->bytes() + sizeof(Four) * (plan.rows.size() / 3) > ROW_PLAN_MEMORY_BYTES)
+                return nullptr;
+            g0 = g1;
+        }
+        s.hi = static_cast<uint32_t>(plan.rows.size() / 3);
+        return &s;
+    }
+
+    // The rows [lo, hi) marked, in order, then one prepare, then read.
+    void mark_and_read(ni_eval::CrossingCheb &cheb, const BlockEval &be, const std::vector<double> &rows, size_t lo,
+                       size_t hi) {
+        const size_t m = hi - lo;
+        const int nt = team(be, m);
+        {
+            // each block's marks apart, joined in block order: the twin's
+            // rows in the order of the rows
+            std::vector<ni_eval::CrossingCheb::Need> part(static_cast<size_t>(nt));
+#if defined(_OPENMP)
+            #pragma omp parallel for schedule(static, 1) num_threads(nt) if (nt > 1)
+#endif
+            for (int b = 0; b < nt; b++) {
+                const size_t i0 = lo + m * static_cast<size_t>(b) / static_cast<size_t>(nt);
+                const size_t i1 = lo + m * static_cast<size_t>(b + 1) / static_cast<size_t>(nt);
+                part[static_cast<size_t>(b)] = cheb.need();
+                cheb.mark(&rows[3 * i0], i1 - i0, part[static_cast<size_t>(b)]);
+            }
+            ni_eval::CrossingCheb::Need all = cheb.need();
+            for (auto &p : part) ni_eval::CrossingCheb::merge(all, p);
+            cheb.prepare(all);
+        }
+        if (vals_.size() < hi) vals_.resize(kept_ ? kept_->rows.size() / 3 : hi);
+        const uintptr_t cancel = be.ev.cancel_flag;
+        std::atomic<bool> stop{false};
+        constexpr size_t BLK = 256;
+        const std::ptrdiff_t nblk = static_cast<std::ptrdiff_t>((m + BLK - 1) / BLK);
+#if defined(_OPENMP)
+        #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+        {
+            std::vector<Six> six(BLK);
+#if defined(_OPENMP)
+            #pragma omp for schedule(dynamic, 4)
+#endif
+            for (std::ptrdiff_t b = 0; b < nblk; b++) {
+                if (stop.load(std::memory_order_relaxed) || cheb_cancelled(cancel)) {
+                    stop.store(true, std::memory_order_relaxed);
+                    continue;
+                }
+                const size_t i0 = lo + static_cast<size_t>(b) * BLK, i1 = std::min(hi, i0 + BLK);
+                cheb.rows(&rows[3 * i0], i1 - i0, six.data());
+                for (size_t i = i0; i < i1; i++) {
+                    const Six &K = six[i - i0];
+                    vals_[i] = Four{{K[K_U], K[K_V], K[K_W], K[K_DZPW]}};
+                }
+            }
+        }
+        if (stop.load()) throw ni_core::Aborted();
+        g_row_plan_tally.rows_read.fetch_add(static_cast<int64_t>(m), std::memory_order_relaxed);
+    }
+
+    bool on_;
+    std::shared_ptr<const RowPlan> kept_;
+    std::unique_ptr<RowPlan> building_;
+    std::unique_ptr<RowDict> dict_;
+    std::vector<Four> vals_;
+    size_t cursor_ = 0;
+    bool stale_ = false;
+};
+
+// The bits of a site's inputs, in a fixed order.
+struct InBits {
+    std::vector<uint64_t> v;
+    void d(double x) { v.push_back(dbits(x)); }
+    void i(int64_t x) { v.push_back(static_cast<uint64_t>(x)); }
+    void ds(const std::vector<double> &x) {
+        i(static_cast<int64_t>(x.size()));
+        for (double y : x) d(y);
+    }
+    void segs(const std::vector<SegRun> &s) {
+        i(static_cast<int64_t>(s.size()));
+        for (const SegRun &r : s) {
+            i(r.f0);
+            i(r.fn);
+            i(r.c0);
+            i(r.cn);
+            for (int q = 0; q < 3; q++) d(r.ctr[q]);
+            d(r.h);
+        }
+    }
+};
+
+// The segments `cheb_line_rows` reads graded from x, as bits, and its row count.
+size_t line_count(const double *x, const std::vector<SegRun> &segs, uint64_t *bits) {
+    size_t n = 0;
+    for (size_t ri = 0; ri < segs.size(); ri++) {
+        const bool is_near = cheb_near(x, segs[ri]);
+        if (is_near) bits[ri >> 6] |= uint64_t(1) << (ri & 63);
+        n += static_cast<size_t>(is_near ? segs[ri].fn : segs[ri].cn);
+    }
+    return n;
+}
+
+inline bool bit(const uint64_t *w, size_t i) { return (w[i >> 6] >> (i & 63)) & 1u; }
+
 // `main_sandwich`'s block, contracted directly. Per test row i, each of its
 // test nodes t (weights w0..w3 in its four weight rows) reads its row of
 // every source node it pairs with and adds, per source slot s,
@@ -1099,7 +1626,7 @@ void cheb_line_rows(const Ctx &c, double a_wire, const double *x, double xz, boo
 // rows' nodes alone, as a restricted fill would that did not replay.
 void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire, const Axis &A,
                const Axis &B, Block &T, bool transposed, const Axis &Sc, bool restricted = false,
-               bool replay_rows = true) {
+               bool replay_rows = true, RowReads *reads = nullptr) {
     const Axis &S = transposed ? A : B;  // the source (graded) line
     const Axis &X = transposed ? B : A;  // the test (path) axis
     const bool x_above = !transposed;
@@ -1126,7 +1653,11 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
     const int nt = team(be, rX.size() * 4096);
     const uintptr_t cancel = be.ev.cancel_flag;
     std::atomic<bool> stop{false};
-    // The mark pass: every test node's rows, once, then one prepare.
+    // The mark pass: every test node's rows, once, then one prepare. With a
+    // plan (`RowReads`), the test nodes are the site's groups and the
+    // contraction gathers each node's rows from them.
+    const PlanSite *ps = nullptr;
+    std::vector<int64_t> group_of;  // a test node's group in `ps`, or -1
     {
         std::vector<size_t> tnodes;
         const bool replay = !restricted || (replay_rows && ni_eval::crossing_cheb_preload_on());
@@ -1140,29 +1671,61 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
         std::sort(tnodes.begin(), tnodes.end());
         tnodes.erase(std::unique(tnodes.begin(), tnodes.end()), tnodes.end());
         const std::ptrdiff_t ntn = static_cast<std::ptrdiff_t>(tnodes.size());
-        ni_eval::CrossingCheb::Need all = cheb.need();
-#if defined(_OPENMP)
-        #pragma omp parallel num_threads(nt) if (nt > 1)
-#endif
-        {
-            ni_eval::CrossingCheb::Need mine = cheb.need();
-            std::vector<double> rows;
-#if defined(_OPENMP)
-            #pragma omp for schedule(dynamic, 16) nowait
-#endif
-            for (std::ptrdiff_t u = 0; u < ntn; u++) {
-                const double *x = &X.nodes[3 * tnodes[static_cast<size_t>(u)]];
-                rows.clear();
-                cheb_line_rows(c, a_wire, x, x[2] - c.gz, x_above, segs, S, Sc, nullptr, nullptr, rows, nullptr,
-                               nullptr);
-                cheb.mark(rows.data(), rows.size() / 3, mine);
+        if (reads != nullptr && reads->on()) {
+            // what `cheb_line_rows` reads, for every test node
+            InBits in;
+            in.i(1);
+            in.i(x_above);
+            in.d(a_wire);
+            in.d(c.gz);
+            in.segs(segs);
+            in.ds(S.nodes);
+            in.ds(Sc.nodes);
+            in.i(ntn);
+            for (size_t t : tnodes) {
+                in.i(static_cast<int64_t>(t));
+                for (int q = 0; q < 3; q++) in.d(X.nodes[3 * t + static_cast<size_t>(q)]);
             }
-#if defined(_OPENMP)
-            #pragma omp critical(mw_crossing_cheb_merge)
-#endif
-            ni_eval::CrossingCheb::merge(all, mine);
+            SiteRows how;
+            how.groups = tnodes.size();
+            how.words = (segs.size() + 63) / 64;
+            how.count = [&](size_t g, uint64_t *bits) { return line_count(&X.nodes[3 * tnodes[g]], segs, bits); };
+            how.form = [&](size_t g, std::vector<double> &rows, std::vector<size_t> *near) {
+                const double *x = &X.nodes[3 * tnodes[g]];
+                cheb_line_rows(c, a_wire, x, x[2] - c.gz, x_above, segs, S, Sc, nullptr, nullptr, rows, nullptr,
+                               near);
+            };
+            ps = reads->site(cheb, be, std::move(in.v), how);
+            if (ps != nullptr) {
+                group_of.assign(X.n_nodes(), -1);
+                for (size_t g = 0; g < tnodes.size(); g++) group_of[tnodes[g]] = static_cast<int64_t>(g);
+            }
         }
-        cheb.prepare(all);
+        if (ps == nullptr) {
+            ni_eval::CrossingCheb::Need all = cheb.need();
+#if defined(_OPENMP)
+            #pragma omp parallel num_threads(nt) if (nt > 1)
+#endif
+            {
+                ni_eval::CrossingCheb::Need mine = cheb.need();
+                std::vector<double> rows;
+#if defined(_OPENMP)
+                #pragma omp for schedule(dynamic, 16) nowait
+#endif
+                for (std::ptrdiff_t u = 0; u < ntn; u++) {
+                    const double *x = &X.nodes[3 * tnodes[static_cast<size_t>(u)]];
+                    rows.clear();
+                    cheb_line_rows(c, a_wire, x, x[2] - c.gz, x_above, segs, S, Sc, nullptr, nullptr, rows, nullptr,
+                                   nullptr);
+                    cheb.mark(rows.data(), rows.size() / 3, mine);
+                }
+#if defined(_OPENMP)
+                #pragma omp critical(mw_crossing_cheb_merge)
+#endif
+                ni_eval::CrossingCheb::merge(all, mine);
+            }
+            cheb.prepare(all);
+        }
     }
 #if defined(_OPENMP)
     #pragma omp parallel num_threads(nt) if (nt > 1)
@@ -1206,6 +1769,45 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
             }
             tw.resize(nw);
             for (const auto &tn : tw) {
+                const double w0 = tn.second[0], w1 = tn.second[1], w2 = tn.second[2], w3 = tn.second[3];
+                auto add = [&](size_t s, const cd &U, const cd &V, const cd &W, const cd &DZPW) {
+                    const cd Xk = k2sq * V + DZPW;
+                    cd *a4 = &acc[4 * s];
+                    a4[0] += w0 * U;
+                    a4[1] += w1 * U;
+                    a4[2] += w2 * Xk + w3 * W;
+                    a4[3] += w2 * W - w3 * V;
+                    if (!touched[s]) {
+                        touched[s] = 1;
+                        tl.push_back(s);
+                    }
+                };
+                if (ps != nullptr) {
+                    // the node's rows from its group: per segment, graded or
+                    // coarse as its bits say, slots as `cheb_line_rows` lays them
+                    const int64_t g = group_of[static_cast<size_t>(tn.first)];
+                    if (g < 0) throw std::logic_error("crossing: a test node its site did not plan");
+                    const uint32_t *ids = &ps->id[ps->goff[static_cast<size_t>(g)]];
+                    const uint64_t *bits = &ps->near[static_cast<size_t>(g) * ps->words];
+                    size_t p = 0;
+                    for (size_t ri = 0; ri < segs.size(); ri++) {
+                        const SegRun &r = segs[ri];
+                        const bool is_near = bit(bits, ri);
+                        if (is_near && !seg_near[ri]) {
+                            seg_near[ri] = 1;
+                            nl.push_back(ri);
+                        }
+                        const int64_t s0 = is_near ? r.f0 : r.c0, sn = is_near ? r.fn : r.cn;
+                        for (int64_t q = s0; q < s0 + sn; q++) {
+                            const Four &K = reads->val(ids[p++]);
+                            add(static_cast<size_t>(is_near ? q : static_cast<int64_t>(nf) + q), K[0], K[1], K[2],
+                                K[3]);
+                        }
+                    }
+                    if (p != ps->goff[static_cast<size_t>(g) + 1] - ps->goff[static_cast<size_t>(g)])
+                        throw std::logic_error("crossing: a test node's rows are not its plan's");
+                    continue;
+                }
                 rows.clear();
                 slot.clear();
                 near.clear();
@@ -1220,21 +1822,9 @@ void main_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, d
                 const size_t m = slot.size();
                 kv.resize(m);
                 cheb.rows(rows.data(), m, kv.data());
-                const double w0 = tn.second[0], w1 = tn.second[1], w2 = tn.second[2], w3 = tn.second[3];
                 for (size_t p = 0; p < m; p++) {
                     const Six &K = kv[p];
-                    const size_t s = static_cast<size_t>(slot[p]);
-                    const cd U = K[K_U], V = K[K_V], W = K[K_W];
-                    const cd Xk = k2sq * V + K[K_DZPW];
-                    cd *a4 = &acc[4 * s];
-                    a4[0] += w0 * U;
-                    a4[1] += w1 * U;
-                    a4[2] += w2 * Xk + w3 * W;
-                    a4[3] += w2 * W - w3 * V;
-                    if (!touched[s]) {
-                        touched[s] = 1;
-                        tl.push_back(s);
-                    }
+                    add(static_cast<size_t>(slot[p]), K[K_U], K[K_V], K[K_W], K[K_DZPW]);
                 }
             }
             for (size_t j = 0; j < rS.size(); j++) {
@@ -1280,7 +1870,8 @@ template <class P, class Fn>
 void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval &be, double a_wire,
                       const std::vector<End> &ends, const Axis &line, const Axis *coarse, bool end_above,
                       const Fn &fn, const std::vector<char> *need_end = nullptr,
-                      const std::vector<char> *need_node = nullptr, bool replay_rows = true) {
+                      const std::vector<char> *need_node = nullptr, bool replay_rows = true,
+                      RowReads *reads = nullptr) {
     // `need_end` / `need_node` (momwire#2323, a restricted fill): every end's
     // rows are still marked and prepared, so the table is the square fill's;
     // an end `need_end` leaves out gets zero vectors (no kept entry reads
@@ -1365,7 +1956,53 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
         }
         const std::ptrdiff_t ne = static_cast<std::ptrdiff_t>(uniq.size());
         const int nt = team(be, uniq.size() * 4096);
-        {
+        // With a plan (`RowReads`, which a fill takes only with the replay
+        // on, so every distinct end's rows over every line node are marked),
+        // the batch's distinct ends are the site's groups.
+        const PlanSite *ps = nullptr;
+        if (reads != nullptr && reads->on()) {
+            if (!replay) throw std::logic_error("crossing: a planned end batch without the replay");
+            // the line's inputs with the first batch (the later batches of
+            // this call read the same line), each batch's ends with its own
+            InBits in;
+            in.i(2);
+            in.i(static_cast<int64_t>(g0));
+            if (g0 == 0) {
+                in.i(end_above);
+                in.d(a_wire);
+                in.d(c.gz);
+                in.ds(line.nodes);
+                in.ds(line_z);
+                in.i(coarse != nullptr);
+                if (coarse) {
+                    in.ds(coarse->nodes);
+                    in.ds(coarse_z);
+                    in.segs(segs);
+                }
+            }
+            in.i(ne);
+            for (size_t e : uniq) {
+                for (int q = 0; q < 3; q++) in.d(ends[e].pt[q]);
+                in.d(end_z[e]);
+            }
+            SiteRows how;
+            how.groups = uniq.size();
+            how.words = coarse ? (segs.size() + 63) / 64 : 0;
+            how.count = [&](size_t g, uint64_t *bits) {
+                return coarse ? line_count(ends[uniq[g]].pt, segs, bits) : line.n_nodes();
+            };
+            how.form = [&](size_t g, std::vector<double> &rows, std::vector<size_t> *near) {
+                const size_t e = uniq[g];
+                if (coarse) {
+                    cheb_line_rows(c, a_wire, ends[e].pt, end_z[e], end_above, segs, line, *coarse, &line_z,
+                                   &coarse_z, rows, nullptr, near);
+                    return;
+                }
+                end_rows(e, rows, nullptr);
+            };
+            ps = reads->site(cheb, be, std::move(in.v), how);
+        }
+        if (ps == nullptr) {
             ni_eval::CrossingCheb::Need all = cheb.need();
 #if defined(_OPENMP)
             #pragma omp parallel num_threads(nt) if (nt > 1)
@@ -1420,25 +2057,54 @@ void end_vectors_cheb(const Ctx &c, ni_eval::CrossingCheb &cheb, const BlockEval
                     ev.vW.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
                     continue;
                 }
-                rows.clear();
-                slot.clear();
-                end_rows(uniq[static_cast<size_t>(ep)], rows, &slot);
-                kv.resize(slot.size());
-                cheb.rows(rows.data(), slot.size(), kv.data());
                 EndVec &ev = uv[static_cast<size_t>(ep)];
                 ev.vV.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
                 ev.vW.assign(static_cast<size_t>(line.F.n_rows), cd(0.0, 0.0));
-                for (size_t p = 0; p < slot.size(); p++) {
-                    const bool cc = slot[p] >= nf;
-                    const size_t k = static_cast<size_t>(cc ? slot[p] - nf : slot[p]);
+                auto add = [&](int64_t sl, const cd &V, const cd &W) {
+                    const bool cc = sl >= nf;
+                    const size_t k = static_cast<size_t>(cc ? sl - nf : sl);
                     const Axis &ax = cc ? *coarse : line;
-                    const cd vv = ax.w[k] * kv[p][K_V], ww = (ax.w[k] * ax.t[3 * k + 2]) * kv[p][K_W];
+                    const cd vv = ax.w[k] * V, ww = (ax.w[k] * ax.t[3 * k + 2]) * W;
                     const Csc &Md = cc ? cFd : lFd, &M = cc ? cF : lF;
                     for (int64_t jj = Md.ptr[k]; jj < Md.ptr[k + 1]; jj++)
                         ev.vV[static_cast<size_t>(Md.row[static_cast<size_t>(jj)])] += Md.val[static_cast<size_t>(jj)] * vv;
                     for (int64_t jj = M.ptr[k]; jj < M.ptr[k + 1]; jj++)
                         ev.vW[static_cast<size_t>(M.row[static_cast<size_t>(jj)])] += M.val[static_cast<size_t>(jj)] * ww;
+                };
+                if (ps != nullptr) {
+                    // the end's rows from its group, slots as `end_rows` lays
+                    // them; a line node `need_node` leaves out is not read
+                    const size_t g = static_cast<size_t>(ep);
+                    const uint32_t *ids = &ps->id[ps->goff[g]];
+                    size_t p = 0;
+                    if (coarse) {
+                        const uint64_t *bits = &ps->near[g * ps->words];
+                        for (size_t ri = 0; ri < segs.size(); ri++) {
+                            const SegRun &r = segs[ri];
+                            const bool is_near = bit(bits, ri);
+                            const int64_t s0 = is_near ? r.f0 : r.c0, sn = is_near ? r.fn : r.cn;
+                            for (int64_t q = s0; q < s0 + sn; q++) {
+                                const Four &K = reads->val(ids[p++]);
+                                add(is_near ? q : nf + q, K[1], K[2]);
+                            }
+                        }
+                    } else {
+                        for (size_t k = 0; k < line.n_nodes(); k++) {
+                            const Four &K = reads->val(ids[p++]);
+                            if (need_node != nullptr && !(*need_node)[k]) continue;
+                            add(static_cast<int64_t>(k), K[1], K[2]);
+                        }
+                    }
+                    if (p != ps->goff[g + 1] - ps->goff[g])
+                        throw std::logic_error("crossing: an end's rows are not its plan's");
+                    continue;
                 }
+                rows.clear();
+                slot.clear();
+                end_rows(uniq[static_cast<size_t>(ep)], rows, &slot);
+                kv.resize(slot.size());
+                cheb.rows(rows.data(), slot.size(), kv.data());
+                for (size_t p = 0; p < slot.size(); p++) add(slot[p], kv[p][K_V], kv[p][K_W]);
             }
         }
         if (stop.load()) throw ni_core::Aborted();
@@ -1483,7 +2149,8 @@ template <class P>
 // node of R no held row reads, are not evaluated (`end_vectors_cheb`).
 void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis &R, const RAxis &C,
                         bool r_above, Block &T, ni_eval::CrossingCheb *cheb = nullptr,
-                        const Axis *coarse = nullptr, bool restricted = false, bool replay_rows = true) {
+                        const Axis *coarse = nullptr, bool restricted = false, bool replay_rows = true,
+                        RowReads *reads = nullptr) {
     const int64_t nR = R.n_basis, nC = C.n_basis;
     auto live = [](const RAxis &ax) {
         std::set<int64_t> s;
@@ -1554,7 +2221,7 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
     }
     if (cheb)
         end_vectors_cheb<P>(c, *cheb, be, a_wire, R.ends, C, coarse, r_above, row_fold,
-                            restricted ? &need_end : nullptr, nullptr, replay_rows);
+                            restricted ? &need_end : nullptr, nullptr, replay_rows, reads);
     else
         end_vectors_each<P>(c, be, a_wire, R.ends, C, r_above, row_fold);
     // Column loop: C's ends against R's line (W, then V), batched the same way.
@@ -1604,7 +2271,7 @@ void add_end_terms_kept(const Ctx &c, BlockEval &be, double a_wire, const RAxis 
     };
     if (cheb)
         end_vectors_cheb<P>(c, *cheb, be, a_wire, C.ends, R, nullptr, !r_above, col_fold, nullptr,
-                            restricted ? &need_node : nullptr, replay_rows);
+                            restricted ? &need_node : nullptr, replay_rows, reads);
     else
         end_vectors_each<P>(c, be, a_wire, C.ends, R, !r_above, col_fold);
     // `answer`: E_c[LA, :] = 0; dest[LA, :] += E_r; dest[:, LB] += E_c.
@@ -1820,6 +2487,12 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
     }
     BlockEval be;
     be.ev = ev;
+    // The fill's reads through a plan (momwire#2379): every fill but one
+    // whose restricted marks skip the replay (a test's hook), which marks
+    // rows a plan's sites do not.
+    const bool planned = g_row_plan_on.load(std::memory_order_relaxed) &&
+                         (kr == nullptr || (kr->replay && ni_eval::crossing_cheb_preload_on()));
+    RowReads reads(planned, planned ? plan_find(*c.f) : nullptr);
     struct Held {
         bool src_below;
         Block t;
@@ -1849,16 +2522,17 @@ bool cheb_blocks(const Ctx &c, const RAxis &A, const RAxis &P, const std::vector
                 const bool rs = keep != nullptr;
                 const bool rp = kr == nullptr || kr->replay;
                 if (src_below) {
-                    main_cheb(c, cheb, be, r, A, ax, t, false, axc, rs, rp);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc, rs, rp);
+                    main_cheb(c, cheb, be, r, A, ax, t, false, axc, rs, rp, &reads);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t, &cheb, &axc, rs, rp, &reads);
                 } else {
-                    main_cheb(c, cheb, be, r, ax, P, t, true, axc, rs, rp);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc, rs, rp);
+                    main_cheb(c, cheb, be, r, ax, P, t, true, axc, rs, rp, &reads);
+                    add_end_terms_kept<RazorPolicy>(c, be, r, P, ax, false, t, &cheb, &axc, rs, rp, &reads);
                 }
             }
         }
         if (!tents.empty()) ch = node_charges(c, A, P, tents, cancel_flag, &cheb, keep, kr == nullptr || kr->replay);
         cheb.finish();
+        reads.finish(*c.f);
     } catch (const ni_eval::CrossingCheb::Declined &) {
         ni_eval::crossing_cheb_declined();
         return false;
@@ -2439,9 +3113,101 @@ bool same_vectors(const Front &a, const Front &b) {
            a.c == b.c && a.buried == b.buried;
 }
 
+// The kept plans (`RowReads`): at most ROW_PLANS_KEPT geometries, the least
+// recently read dropped first, together within ROW_PLAN_MEMORY_BYTES. A plan is immutable
+// once kept and held by every fill reading it, so a fill that drops or
+// replaces one never moves bytes another fill reads.
+struct PlanCache {
+    std::mutex mu;
+    struct Entry {
+        Front key;
+        std::shared_ptr<const RowPlan> plan;
+        size_t bytes = 0;
+        uint64_t used = 0;
+    };
+    std::vector<Entry> e;
+    uint64_t tick = 0;
+};
+PlanCache &plan_cache() {
+    static PlanCache c;
+    return c;
+}
+
+std::shared_ptr<const RowPlan> plan_find(const Front &f) {
+    PlanCache &c = plan_cache();
+    std::lock_guard<std::mutex> lock(c.mu);
+    for (PlanCache::Entry &x : c.e)
+        if (same_vectors(x.key, f)) {
+            x.used = ++c.tick;
+            return x.plan;
+        }
+    return nullptr;
+}
+
+void plan_drop(const Front &f) {
+    PlanCache &c = plan_cache();
+    std::lock_guard<std::mutex> lock(c.mu);
+    for (size_t i = 0; i < c.e.size(); i++)
+        if (same_vectors(c.e[i].key, f)) {
+            c.e.erase(c.e.begin() + static_cast<std::ptrdiff_t>(i));
+            return;
+        }
+}
+
+void plan_keep(const Front &f, std::shared_ptr<const RowPlan> p) {
+    const size_t bytes = p->bytes();
+    if (bytes > ROW_PLAN_MEMORY_BYTES) return;
+    PlanCache &c = plan_cache();
+    std::lock_guard<std::mutex> lock(c.mu);
+    for (const PlanCache::Entry &x : c.e)
+        if (same_vectors(x.key, f)) return;  // a concurrent fill kept the same plan first
+    size_t held = bytes;
+    for (const PlanCache::Entry &x : c.e) held += x.bytes;
+    while ((held > ROW_PLAN_MEMORY_BYTES || c.e.size() >= ROW_PLANS_KEPT) && !c.e.empty()) {
+        size_t lru = 0;
+        for (size_t i = 1; i < c.e.size(); i++)
+            if (c.e[i].used < c.e[lru].used) lru = i;
+        held -= c.e[lru].bytes;
+        c.e.erase(c.e.begin() + static_cast<std::ptrdiff_t>(lru));
+    }
+    PlanCache::Entry x;
+    crossing_front_at(f, f.k, x.key);
+    x.plan = std::move(p);
+    x.bytes = bytes;
+    x.used = ++c.tick;
+    c.e.push_back(std::move(x));
+    g_row_plan_tally.plans_kept.fetch_add(1, std::memory_order_relaxed);
+}
+
 }  // namespace
 
 bool same_crossing_geometry(const Front &a, const Front &b) { return same_vectors(a, b); }
+
+bool row_plan_set(bool on) { return g_row_plan_on.exchange(on); }
+
+void row_plan_clear() {
+    PlanCache &c = plan_cache();
+    std::lock_guard<std::mutex> lock(c.mu);
+    c.e.clear();
+}
+
+RowPlanCounts row_plan_counts(bool reset) {
+    RowPlanCounts o;
+    RowPlanTally &t = g_row_plan_tally;
+    auto rd = [reset](std::atomic<int64_t> &a) { return reset ? a.exchange(0) : a.load(); };
+    o.sites_built = rd(t.sites_built);
+    o.sites_kept = rd(t.sites_kept);
+    o.fallbacks = rd(t.fallbacks);
+    o.mismatches = rd(t.mismatches);
+    o.plans_kept = rd(t.plans_kept);
+    o.rows_asked = rd(t.rows_asked);
+    o.rows_read = rd(t.rows_read);
+    PlanCache &c = plan_cache();
+    std::lock_guard<std::mutex> lock(c.mu);
+    o.cached_plans = static_cast<int64_t>(c.e.size());
+    for (const PlanCache::Entry &x : c.e) o.cached_bytes += static_cast<int64_t>(x.bytes);
+    return o;
+}
 
 void set_band_plan(const std::vector<double> &wavelengths, const anchors::Size &size) {
     AnchorState &s = anchor_state();

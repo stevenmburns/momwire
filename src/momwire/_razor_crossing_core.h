@@ -68,6 +68,28 @@ struct KeptRows {
 bool crossing_blocks_cheb(const Front &f, double k, cd *z, const std::vector<std::pair<int64_t, int>> &tents,
                           uintptr_t cancel_flag, bool *small = nullptr, const KeptRows *kept = nullptr);
 
+// The table route's distinct rows (momwire#2379): each distinct row a fill
+// asks of its table is read once, at the first site that asks it, and every
+// repeat gathered from that read, through a plan of the fill's rows kept per
+// geometry for the fills after it (a sweep's). The same bits as reading every
+// row: see the .cpp. What the plans did since the last reset: sites planned
+// by a fill (`sites_built`) and read through a kept plan (`sites_kept`),
+// fills that fell back to the shipped reads (memory, or a mismatch), sites or
+// fills whose inputs were not their kept plan's (`mismatches`), plans kept,
+// rows the planned sites asked and the distinct rows read for them; and the
+// plans held now and their bytes.
+struct RowPlanCounts {
+    int64_t sites_built = 0, sites_kept = 0, fallbacks = 0, mismatches = 0, plans_kept = 0;
+    int64_t rows_asked = 0, rows_read = 0;
+    int64_t cached_plans = 0, cached_bytes = 0;
+};
+RowPlanCounts row_plan_counts(bool reset);
+// A test's hook: false makes every later fill read every row (the shipped
+// reads, the reference). Returns the previous setting.
+bool row_plan_set(bool on);
+// Drops every kept plan (a test's hook; a fill holding one keeps it).
+void row_plan_clear();
+
 // Whether a crossing fill over these segments is inside `crossing_cheb`'s
 // size scope, by the measure `crossing_blocks_exact` takes (`near_axis_size`,
 // each segment from its start's z to its end's at its own wire's radius,
