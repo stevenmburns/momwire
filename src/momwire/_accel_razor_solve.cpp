@@ -1136,6 +1136,21 @@ bool razor_crossing_cheb_in_scope(darr z_lo, darr z_hi, darr seg_h, darr radius,
                                              ground_z);
 }
 
+py::dict razor_row_plan_counts(bool reset) {
+    const mw::razor::RowPlanCounts c = mw::razor::row_plan_counts(reset);
+    py::dict d;
+    d["sites_built"] = c.sites_built;
+    d["sites_kept"] = c.sites_kept;
+    d["fallbacks"] = c.fallbacks;
+    d["mismatches"] = c.mismatches;
+    d["plans_kept"] = c.plans_kept;
+    d["rows_asked"] = c.rows_asked;
+    d["rows_read"] = c.rows_read;
+    d["cached_plans"] = c.cached_plans;
+    d["cached_bytes"] = c.cached_bytes;
+    return d;
+}
+
 py::dict crossing_cheb_counts(bool reset) {
     const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(reset);
     py::dict d;
@@ -2477,6 +2492,13 @@ void register_razor_solve(py::module_ &m) {
           "(basis row -> its row of Z, -1 off the kept rows), Z then (m, n_basis) of any strides.");
     m.attr("razor_crossing_cheb_rows_2323") = true;
     m.attr("razor_crossing_cheb_rows_noreplay") = true;
+    m.def("razor_row_plan_counts", &razor_row_plan_counts, py::arg("reset") = false,
+          "TEST HOOK (momwire#2379): what razor2p's table row plans did, per process, and the plans held.");
+    m.def("razor_row_plan_set", &mw::razor::row_plan_set, py::arg("on"),
+          "TEST HOOK (momwire#2379): False makes every later razor2p table fill read every row (the "
+          "shipped reads). Returns the previous setting.");
+    m.def("razor_row_plan_clear", &mw::razor::row_plan_clear,
+          "TEST HOOK (momwire#2379): drops every kept razor2p table row plan.");
     m.def("crossing_cheb_counts", &crossing_cheb_counts, py::arg("reset") = false,
           "TEST HOOK (crossing_cheb): what the crossing tables did, per process.");
     m.def("crossing_cheb_set_depth_cache", &ni_eval::crossing_cheb_set_depth_cache, py::arg("on"),
