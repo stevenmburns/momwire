@@ -29,13 +29,22 @@ import warnings
 
 import pytest
 
-from momwire import _accel
+from momwire import _aca, _accel, bspline
 
 acc = _accel.acc
-pytestmark = pytest.mark.skipif(
-    acc is None or not hasattr(acc, "bspline_serve_bookkeeping"),
-    reason="needs the extension's crossing serve bookkeeping hooks",
-)
+# Every lever serves through the crossing table, which a numpy bundling no
+# OpenBLAS (macOS, a source build) declines ("no-blas"), the executable with
+# it; there the shipped serve runs and no counter moves.
+pytestmark = [
+    pytest.mark.skipif(
+        acc is None or not hasattr(acc, "bspline_serve_bookkeeping"),
+        reason="needs the extension's crossing serve bookkeeping hooks",
+    ),
+    pytest.mark.skipif(
+        _aca.numpy_cblas(bspline._CROSSING_CHEB_BLAS) is None,
+        reason="numpy bundles no OpenBLAS: the bs2 serve declines the table",
+    ),
+]
 
 TAIL = "GE -1\nFR 0,1,0,0,7.15,0.05\nGN 2,0,0,0,15,0.003\nEX 0,1,1,0,1.,0.\nXQ\nEN\n"
 
