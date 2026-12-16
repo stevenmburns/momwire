@@ -139,21 +139,13 @@ struct Tables {
     // each written at out[q] + i * stride.
     void ask(const double *re, const double *z, const double *zp, size_t n, std::array<cd *, 4> out) {
         static const int KEYS[4] = {0, 1, 2, 5};
-        // `_unique_rows`: distinct rows (-0.0 == 0.0), first-appearance order,
-        // the first appearance's floats kept.
-        ni_eval::TripleIndex seen;
-        seen.reserve(n);
-        std::vector<double> rows;
-        rows.reserve(3 * n);
-        std::vector<uint32_t> inv(n);
-        for (size_t i = 0; i < n; i++) {
-            const double row[3] = {re[i], z[i], zp[i]};
-            if (!(std::isfinite(row[0]) && std::isfinite(row[1]) && std::isfinite(row[2])))
+        for (size_t i = 0; i < n; i++)
+            if (!(std::isfinite(re[i]) && std::isfinite(z[i]) && std::isfinite(zp[i])))
                 throw std::domain_error("designed tables: a non-finite row");
-            bool ins = false;
-            inv[i] = seen.find_or_insert(row, static_cast<uint32_t>(rows.size() / 3), ins);
-            if (ins) rows.insert(rows.end(), row, row + 3);
-        }
+        std::vector<double> rows;
+        std::vector<int64_t> no_labels;
+        std::vector<uint32_t> inv(n);
+        ni_eval::unique_rows(re, z, zp, n, nullptr, rows, no_labels, inv.data());
         const size_t m = rows.size() / 3;
         // `memo.lookup(rows)`, then the fresh rows in ascending position
         std::vector<Six> block(m);
@@ -213,12 +205,11 @@ struct Tables {
     }
 };
 
-// One far block's four factorisations, `_main_split`'s per-block loop: the
-// samples cached across the kernels (`row_s` / `col_s`), each kernel's
-// `aca_partial` in `_CROSS_KEYS` order.
+// One far block's four factorisations (`crossing::aca_block`), sampled
+// through the fill's memo (`Tables::ask`, rho folded here).
 void block_factors(Tables &s, const mw::nec5::NumpyLinalg &np, const double *pa, int64_t m, const double *pb,
-                   int64_t n, double gz, double a_wire, double tol, std::array<std::vector<cd>, 4> &Uf,
-                   std::array<std::vector<cd>, 4> &Vf, std::array<int64_t, 4> &rk) {
+                   int64_t n, double gz, double a_wire, double tol, mw::crossing::AcaTables &Uf,
+                   mw::crossing::AcaTables &Vf, std::array<int64_t, 4> &rk) {
     std::vector<double> zA(static_cast<size_t>(m)), zB(static_cast<size_t>(n));
     for (int64_t i = 0; i < m; i++) zA[static_cast<size_t>(i)] = pa[3 * i + 2] - gz;
     for (int64_t j = 0; j < n; j++) zB[static_cast<size_t>(j)] = pb[3 * j + 2] - gz;
@@ -228,43 +219,9 @@ void block_factors(Tables &s, const mw::nec5::NumpyLinalg &np, const double *pa,
         const double rho = std::hypot(pa[3 * i] - pb[3 * j], pa[3 * i + 1] - pb[3 * j + 1]);
         return std::hypot(rho, a_wire);
     };
-    std::map<int64_t, std::array<std::vector<cd>, 4>> row_s, col_s;
-    auto row6 = [&](int64_t i) -> const std::array<std::vector<cd>, 4> & {
-        auto it = row_s.find(i);
-        if (it != row_s.end()) return it->second;
-        std::vector<double> re(static_cast<size_t>(n)), z(static_cast<size_t>(n), zA[static_cast<size_t>(i)]);
-        for (int64_t j = 0; j < n; j++) re[static_cast<size_t>(j)] = re_of(i, j);
-        std::array<std::vector<cd>, 4> &o = row_s[i];
-        s.ask(re, z, zB, o);
-        return o;
-    };
-    auto col6 = [&](int64_t j) -> const std::array<std::vector<cd>, 4> & {
-        auto it = col_s.find(j);
-        if (it != col_s.end()) return it->second;
-        std::vector<double> re(static_cast<size_t>(m)), zp(static_cast<size_t>(m), zB[static_cast<size_t>(j)]);
-        for (int64_t i = 0; i < m; i++) re[static_cast<size_t>(i)] = re_of(i, j);
-        std::array<std::vector<cd>, 4> &o = col_s[j];
-        s.ask(re, zA, zp, o);
-        return o;
-    };
-    for (int q = 0; q < 4; q++) {
-        std::vector<std::vector<cd>> U, V;
-        mw::crossing::aca_partial(
-            np, [&](int64_t i) { return row6(i)[static_cast<size_t>(q)]; },
-            [&](int64_t j) { return col6(j)[static_cast<size_t>(q)]; }, m, n, tol, U, V);
-        const int64_t r = static_cast<int64_t>(U.size());
-        rk[static_cast<size_t>(q)] = r;
-        std::vector<cd> &uf = Uf[static_cast<size_t>(q)];
-        std::vector<cd> &vf = Vf[static_cast<size_t>(q)];
-        uf.assign(static_cast<size_t>(m * r), cd(0.0, 0.0));
-        vf.assign(static_cast<size_t>(r * n), cd(0.0, 0.0));
-        for (int64_t k = 0; k < r; k++) {
-            for (int64_t i = 0; i < m; i++)
-                uf[static_cast<size_t>(i * r + k)] = U[static_cast<size_t>(k)][static_cast<size_t>(i)];
-            for (int64_t j = 0; j < n; j++)
-                vf[static_cast<size_t>(k * n + j)] = V[static_cast<size_t>(k)][static_cast<size_t>(j)];
-        }
-    }
+    auto sample = [&](const std::vector<double> &re, const std::vector<double> &z, const std::vector<double> &zp,
+                      mw::crossing::AcaTables &out) { s.ask(re, z, zp, out); };
+    mw::crossing::aca_block(np, m, n, zA, zB, re_of, sample, tol, Uf, Vf, rk);
 }
 
 // The fill's levers as the evaluator reads them: (factored_columns,
