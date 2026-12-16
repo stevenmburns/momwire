@@ -11,7 +11,7 @@ pairs, in all four places that ask it — the serve plan (bspline and SG), the
 polyline pre-flight `below_reach_refusal`, razor's pre-flight and fill, and
 the fill's own grid query (`remainder_field_proj_below`, both its C++ and its
 numpy branch). The capped walk runs only where it can change a verdict
-(`_pair_extents_below`'s docstring says why the C++ twin does not take it).
+(`pair_extents_below`'s docstring says why the C++ twin does not take it).
 
 Gates here:
 
@@ -56,7 +56,7 @@ from momwire import (  # noqa: E402
     below_reach_refusal,
 )
 from momwire import _below_interface  # noqa: E402
-from momwire import bspline as _bs  # noqa: E402
+from momwire import _below_geometry as _bg  # noqa: E402
 
 FLOOR = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
 
@@ -98,18 +98,18 @@ def _cloud(seed=1187):
 @pytest.mark.parametrize("accel", [True, False], ids=["cpp", "numpy"])
 def test_capped_extents_match_the_all_pairs_reference(monkeypatch, accel):
     if not accel:
-        monkeypatch.setattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL", False)
+        monkeypatch.setattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL", False)
     x, y, d = _cloud()
     for cap in (None, 40.0, 10.0):
         for floor in (None, FLOOR):
-            r1, th = _bs._pair_extents_below(x, y, d, 17, r1_cap=cap, floor=floor)
+            r1, th = _bg.pair_extents_below(x, y, d, 17, r1_cap=cap, floor=floor)
             r1_ref, th_ref = _brute(x, y, d, cap)
             assert r1 == pytest.approx(r1_ref, rel=1e-12)
             assert th == pytest.approx(th_ref, rel=1e-12), (cap, floor, th, th_ref)
     # The cap is what moves the verdict here: every pair counts, and the
     # 60 m cross pairs graze; inside 40 m none does.
-    assert _bs._pair_extents_below(x, y, d)[1] < FLOOR
-    assert _bs._pair_extents_below(x, y, d, r1_cap=40.0, floor=FLOOR)[1] > FLOOR
+    assert _bg.pair_extents_below(x, y, d)[1] < FLOOR
+    assert _bg.pair_extents_below(x, y, d, r1_cap=40.0, floor=FLOOR)[1] > FLOOR
 
 
 @pytest.mark.parametrize("accel", [True, False], ids=["cpp", "numpy"])
@@ -119,35 +119,35 @@ def test_a_deck_clear_of_the_floor_gets_the_old_walk_to_the_bit(monkeypatch, acc
     Both return the pre-#1187 pair, bit for bit — which is what keeps every
     deck served before this change on its old numbers."""
     if not accel:
-        monkeypatch.setattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL", False)
+        monkeypatch.setattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL", False)
     calls = []
-    real = _bs._pair_extents_below_numpy
+    real = _bg._pair_extents_below_numpy
 
     def spy(*a, **kw):
         calls.append(len(a) > 4 and a[4] is not None or "r1_cap" in kw)
         return real(*a, **kw)
 
-    monkeypatch.setattr(_bs, "_pair_extents_below_numpy", spy)
+    monkeypatch.setattr(_bg, "_pair_extents_below_numpy", spy)
     x, y, d = _cloud()
-    old = _bs._pair_extents_below(x, y, d)
-    assert _bs._pair_extents_below(x, y, d, r1_cap=1e6, floor=FLOOR) == old
+    old = _bg.pair_extents_below(x, y, d)
+    assert _bg.pair_extents_below(x, y, d, r1_cap=1e6, floor=FLOOR) == old
     deep = d + 1.0  # every pair now far above the floor
-    old_deep = _bs._pair_extents_below(x, y, deep)
+    old_deep = _bg.pair_extents_below(x, y, deep)
     assert old_deep[1] > FLOOR
-    assert _bs._pair_extents_below(x, y, deep, r1_cap=10.0, floor=FLOOR) == old_deep
+    assert _bg.pair_extents_below(x, y, deep, r1_cap=10.0, floor=FLOOR) == old_deep
     assert not any(calls), "the capped walk ran where it could change nothing"
     # ...and it does run where it can.
-    _bs._pair_extents_below(x, y, d, r1_cap=40.0, floor=FLOOR)
+    _bg.pair_extents_below(x, y, d, r1_cap=40.0, floor=FLOOR)
     assert any(calls)
 
 
 def test_capped_rect_extents_keep_the_first_minimum_inside_the_cap():
     x, y, d = _cloud()
     pts = np.column_stack([x, y, -d])
-    best, hh = _bs._pair_extents_below_rect(pts, pts, d, d)
+    best, hh = _bg.pair_extents_below_rect(pts, pts, d, d)
     assert best < FLOOR
-    assert _bs._pair_extents_below_rect(pts, pts, d, d, r1_cap=math.inf) == (best, hh)
-    capped, _hh = _bs._pair_extents_below_rect(pts, pts, d, d, r1_cap=40.0)
+    assert _bg.pair_extents_below_rect(pts, pts, d, d, r1_cap=math.inf) == (best, hh)
+    capped, _hh = _bg.pair_extents_below_rect(pts, pts, d, d, r1_cap=40.0)
     assert capped == pytest.approx(_brute(x, y, d, 40.0)[1], rel=1e-12)
     assert capped > FLOOR
 

@@ -1,6 +1,6 @@
 """The below/below plan extents in C++ (momwire#914 unit 1).
 
-`_pair_extents_below` finds two scalars — the largest image distance and the
+`pair_extents_below` finds two scalars — the largest image distance and the
 shallowest angle — over every node pair of a buried cloud. In numpy it costs
 2.3 s over the 246 M pairs of a 48-radial screen (2.6 s on the laptop the
 #914 profile was taken on), which is the whole of that lever.
@@ -37,14 +37,16 @@ import numpy as np
 import pytest
 
 import momwire.bspline as _bs
-from momwire.bspline import BSplineSolver, _pair_extents_below
+from momwire import _below_geometry as _bg
+from momwire._below_geometry import pair_extents_below
+from momwire.bspline import BSplineSolver
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_crossing_serve_524 import hub_deck  # noqa: E402
 
 _acc = getattr(_bs, "_acc", None)
 requires_accel = pytest.mark.skipif(
-    not _bs._HAVE_PLAN_EXTENTS_ACCEL,
+    not _bg._HAVE_PLAN_EXTENTS_ACCEL,
     reason="built without the #914 plan-extents accelerator",
 )
 
@@ -59,7 +61,7 @@ def _all_pairs(x, y, d_b):
 
 
 def _numpy_only(monkeypatch):
-    monkeypatch.setattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL", False)
+    monkeypatch.setattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL", False)
 
 
 def _cloud(n, seed=914):
@@ -93,9 +95,9 @@ def test_g914_1_the_dispatch_returns_the_fallbacks_answer(monkeypatch):
     not, since the helper is symmetric in x and y.
     """
     x, y, d_b = _cloud(900, seed=5)
-    fast = _pair_extents_below(x, y, d_b)
-    monkeypatch.setattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL", False)
-    slow = _pair_extents_below(x, y, d_b)
+    fast = pair_extents_below(x, y, d_b)
+    monkeypatch.setattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL", False)
+    slow = pair_extents_below(x, y, d_b)
     assert abs(fast[0] - slow[0]) <= 1e-12 * slow[0]
     assert abs(fast[1] - slow[1]) <= 1e-12 * abs(slow[1])
 
@@ -126,15 +128,15 @@ def test_g914_1b_the_cpp_extents_match_on_the_real_deck_nodes(monkeypatch):
     walk or a rho == 0 divide could differ from the reference.
     """
     seen = {}
-    real = _bs._pair_extents_below
+    real = _bg.pair_extents_below
 
     def capture(x, y, d_b, rows=256, **kw):
         seen["args"] = (np.array(x), np.array(y), np.array(d_b))
         return real(x, y, d_b, rows=rows, **kw)
 
-    monkeypatch.setattr(_bs, "_pair_extents_below", capture)
+    monkeypatch.setattr(_bg, "pair_extents_below", capture)
     BSplineSolver(**hub_deck(n_radials=4)).compute_impedance()
-    assert "args" in seen, "the buried plan never called _pair_extents_below"
+    assert "args" in seen, "the buried plan never called pair_extents_below"
 
     x, y, d_b = seen["args"]
     assert x.size > 100, f"only {x.size} nodes captured"
@@ -151,7 +153,7 @@ def test_g914_1b_the_deck_solves_to_the_same_impedance_either_way(monkeypatch):
     """End to end: the extents feed a serve plan, so the only thing that
     ultimately matters is that the solved impedance does not move."""
     z_fast, _ = BSplineSolver(**hub_deck(n_radials=4)).compute_impedance()
-    monkeypatch.setattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL", False)
+    monkeypatch.setattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL", False)
     z_slow, _ = BSplineSolver(**hub_deck(n_radials=4)).compute_impedance()
     assert abs(z_fast - z_slow) <= 1e-12 * abs(z_slow), (z_fast, z_slow)
 
@@ -164,7 +166,7 @@ def test_g914_1c_the_numpy_fallback_still_answers(monkeypatch):
     x, y, d_b = _cloud(700, seed=11)
     r1_ref, th_ref = _all_pairs(x, y, d_b)
     for rows in (1, 7, 256, 4096):
-        r1, th = _pair_extents_below(x, y, d_b, rows=rows)
+        r1, th = pair_extents_below(x, y, d_b, rows=rows)
         assert abs(r1 - r1_ref) <= 1e-12 * r1_ref, (rows, r1, r1_ref)
         assert abs(th - th_ref) <= 1e-12 * abs(th_ref), (rows, th, th_ref)
 
@@ -172,10 +174,10 @@ def test_g914_1c_the_numpy_fallback_still_answers(monkeypatch):
 def test_g914_1c_no_divide_warning_escapes_either_path(monkeypatch):
     x, y, d_b = _cloud(3, seed=13)
     with np.errstate(divide="raise"):
-        _pair_extents_below(x, y, d_b)
+        pair_extents_below(x, y, d_b)
     _numpy_only(monkeypatch)
     with np.errstate(divide="raise"):
-        _pair_extents_below(x, y, d_b)
+        pair_extents_below(x, y, d_b)
 
 
 def _well_defined_pairs(x, y, d_b):
@@ -203,7 +205,7 @@ def test_1036_a_node_on_the_interface_drops_its_own_pair_not_the_chunk(monkeypat
     r1_ref, th_ref = _well_defined_pairs(x, y, d_b)
     assert th_ref < np.pi / 4  # the real pairs carry the answer
 
-    if _bs._HAVE_PLAN_EXTENTS_ACCEL:
+    if _bg._HAVE_PLAN_EXTENTS_ACCEL:
         r1_cpp, th_cpp = _acc.pair_extents_below(x, y, d_b)
         assert abs(r1_cpp - r1_ref) <= 1e-12 * r1_ref
         assert abs(th_cpp - th_ref) <= 1e-12 * th_ref
@@ -211,6 +213,6 @@ def test_1036_a_node_on_the_interface_drops_its_own_pair_not_the_chunk(monkeypat
     _numpy_only(monkeypatch)
     for rows in (1, 7, 4096):
         with np.errstate(divide="raise", invalid="raise"):
-            r1, th = _pair_extents_below(x, y, d_b, rows=rows)
+            r1, th = pair_extents_below(x, y, d_b, rows=rows)
         assert abs(r1 - r1_ref) <= 1e-12 * r1_ref, (rows, r1, r1_ref)
         assert abs(th - th_ref) <= 1e-12 * th_ref, (rows, th, th_ref)

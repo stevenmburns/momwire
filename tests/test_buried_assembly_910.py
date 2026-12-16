@@ -30,7 +30,9 @@ import numpy as np
 import pytest
 
 import momwire.bspline as _bs
-from momwire.bspline import BSplineSolver, _pair_extents_below
+from momwire import _below_geometry as _bg
+from momwire._below_geometry import pair_extents_below
+from momwire.bspline import BSplineSolver
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_crossing_serve_524 import hub_deck  # noqa: E402
@@ -123,13 +125,13 @@ def _all_pairs(x, y, d_b):
 
 
 def test_g910_2_the_chunked_extents_are_the_all_pairs_numbers(monkeypatch):
-    # Pinned to the numpy path (momwire#914 unit 1). `_pair_extents_below`
+    # Pinned to the numpy path (momwire#914 unit 1). `pair_extents_below`
     # now dispatches to a C++ twin when one is built, which ignores `rows`
     # entirely — so with the accelerator live all four chunk sizes below
     # would take the same C++ path and the chunking this gate exists to
     # test would go unexercised. The twin has its own gate in
     # test_plan_extents_914.py; this one stays the CHUNKED form's.
-    monkeypatch.setattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL", False)
+    monkeypatch.setattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL", False)
     rng = np.random.default_rng(2)
     n = 1500
     x = rng.uniform(-11, 11, n)
@@ -137,13 +139,13 @@ def test_g910_2_the_chunked_extents_are_the_all_pairs_numbers(monkeypatch):
     d_b = rng.uniform(0.005, 0.3, n)
     r1_ref, th_ref = _all_pairs(x, y, d_b)
     for rows in (1, 7, 256, 4096):
-        r1, th = _pair_extents_below(x, y, d_b, rows=rows)
+        r1, th = pair_extents_below(x, y, d_b, rows=rows)
         assert abs(r1 - r1_ref) <= 1e-12 * r1_ref, (rows, r1, r1_ref)
         assert abs(th - th_ref) <= 1e-12 * th_ref, (rows, th, th_ref)
     # A node meeting itself has rho = 0 and hh > 0: the ratio is +inf there
     # and never the minimum, so no divide warning escapes.
     with np.errstate(divide="raise"):
-        _pair_extents_below(x[:3], y[:3], d_b[:3])
+        pair_extents_below(x[:3], y[:3], d_b[:3])
 
 
 def test_g910_2_the_chunked_form_is_reachable_at_all(monkeypatch):
@@ -151,7 +153,7 @@ def test_g910_2_the_chunked_form_is_reachable_at_all(monkeypatch):
     the dispatch reads: a renamed flag would make `monkeypatch.setattr`
     silently create a new attribute and the test would pass while still
     running C++."""
-    assert hasattr(_bs, "_HAVE_PLAN_EXTENTS_ACCEL")
+    assert hasattr(_bg, "_HAVE_PLAN_EXTENTS_ACCEL")
 
 
 @pytest.mark.filterwarnings("ignore:crossing node")

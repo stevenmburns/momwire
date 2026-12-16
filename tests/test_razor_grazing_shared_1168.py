@@ -1,10 +1,10 @@
 """momwire#1168 U3: razor's below-plane grazing floor, on the shared extents.
 
 `RazorSolver._below_plane_grazing_refusal` used to build all-pairs (n, n)
-rho / hh / angle arrays; it now asks bspline's chunked, C++-backed
-`_pair_extents_below` (the helper bspline and SG already share), and
+rho / hh / angle arrays; it now asks the chunked, C++-backed
+`_below_geometry.pair_extents_below` (the helper bspline and SG share), and
 `_below_remainder_th_min`'s hand-chunked (obs x src) loop became
-`bspline._pair_extents_below_rect`. Razor's currents are unchanged bit for
+`_below_geometry.pair_extents_below_rect`. Razor's currents are unchanged bit for
 bit (measured on hub_deck(16) x2 / x4 and crossing_deck(1) against 69f94e7,
 not re-run here: those are minutes, not a gate's seconds).
 
@@ -29,6 +29,7 @@ import numpy as np
 import pytest
 
 from momwire import _medium_spec, _sommerfeld_below
+from momwire import _below_geometry as _bg
 from momwire import bspline as _bs
 from momwire import razor as _razor
 from momwire.razor import RazorSolver
@@ -98,7 +99,7 @@ def _grazing_deck():
 def _spy_helpers(monkeypatch):
     """Record what each shared helper returned to razor."""
     seen = {"square": [], "rect": []}
-    real_sq, real_rect = _bs._pair_extents_below, _bs._pair_extents_below_rect
+    real_sq, real_rect = _bg.pair_extents_below, _bg.pair_extents_below_rect
 
     def square(x, y, d_b, **kw):
         out = real_sq(x, y, d_b, **kw)
@@ -110,8 +111,8 @@ def _spy_helpers(monkeypatch):
         seen["rect"].append((obs.shape[0], src.shape[0], out))
         return out
 
-    monkeypatch.setattr(_bs, "_pair_extents_below", square)
-    monkeypatch.setattr(_bs, "_pair_extents_below_rect", rect)
+    monkeypatch.setattr(_bg, "pair_extents_below", square)
+    monkeypatch.setattr(_bg, "pair_extents_below_rect", rect)
     return seen
 
 
@@ -198,8 +199,8 @@ def test_a_grazing_deck_refuses_with_the_same_sentence(monkeypatch):
 # ----------------------------------------------------------------------
 
 
-def test_razor_reads_its_plan_extents_through_bspline(monkeypatch):
-    """`test_g980c_4_the_plan_reads_pair_extents_through_bspline`'s razor
+def test_razor_reads_its_plan_extents_through_below_geometry(monkeypatch):
+    """`test_g980c_4_the_plan_reads_pair_extents_through_below_geometry`'s razor
     twin: the served crossing FILL (not only the pre-flight) reaches both
     shared helpers. The fill is stopped at the rectangular one — the grazing
     check runs before any grid, so nothing past it is needed."""
@@ -208,7 +209,7 @@ def test_razor_reads_its_plan_extents_through_bspline(monkeypatch):
         pass
 
     seen = {}
-    real_sq = _bs._pair_extents_below
+    real_sq = _bg.pair_extents_below
 
     def square(x, y, d_b, **kw):
         seen["square"] = x.shape[0]
@@ -218,11 +219,11 @@ def test_razor_reads_its_plan_extents_through_bspline(monkeypatch):
         seen["rect"] = (obs.shape[0], src.shape[0])
         raise _Reached
 
-    monkeypatch.setattr(_bs, "_pair_extents_below", square)
-    monkeypatch.setattr(_bs, "_pair_extents_below_rect", rect)
+    monkeypatch.setattr(_bg, "pair_extents_below", square)
+    monkeypatch.setattr(_bg, "pair_extents_below_rect", rect)
     with pytest.raises(_Reached):
         RazorSolver(**crossing_deck(1), n_qp_path=8).compute_impedance()
-    assert seen.get("square", 0) > 0, "razor's plan did not call bspline's extents"
+    assert seen.get("square", 0) > 0, "razor's plan did not call the shared extents"
     assert min(seen["rect"]) > 0
 
 
@@ -285,7 +286,7 @@ def test_the_rectangular_twin_is_the_hand_chunked_loop(name, pairs):
     gz = float(s.ground_z)
     obs, src = _remainder_clouds(s, geom)
     want = _hand_chunked(obs, src, gz)
-    got = _bs._pair_extents_below_rect(
+    got = _bg.pair_extents_below_rect(
         obs, src, gz - obs[:, 2], gz - src[:, 2], pairs=pairs
     )
     assert got == want

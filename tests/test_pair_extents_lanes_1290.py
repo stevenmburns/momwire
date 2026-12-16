@@ -7,7 +7,7 @@ or a min is a selection, so the claim is equality of bytes with `lanes=False`:
 on random clouds at every count around the vector width, on clouds with
 duplicated nodes (rho = 0, a +inf quotient) and nodes on the interface (a 0/0
 quotient the minimum drops), and through a live buried solve with
-`bspline._PAIR_EXTENTS_LANES` flipped. The red control is a cloud whose
+`_below_geometry._PAIR_EXTENTS_LANES` flipped. The red control is a cloud whose
 minimising pair sits in the lanes: the extents the gate compares must move
 when that pair's depth moves by 1e-12 relative.
 
@@ -24,7 +24,7 @@ import pytest
 from test_sg_cplx_far_fill_simd_1224 import _hub4
 
 import momwire._accel as _accel
-from momwire import bspline
+from momwire import _below_geometry as _bg
 from momwire import sinusoidal_galerkin as sg
 from _lane_gate import assert_lanes_match
 
@@ -94,7 +94,7 @@ def test_live_buried_solve_with_the_lanes_off(monkeypatch):
 
     monkeypatch.setattr(_accel.acc, "pair_extents_below", spy)
     Z1, I1 = sg.SinusoidalGalerkinSolver(**_hub4()).compute_impedance()
-    monkeypatch.setattr(bspline, "_PAIR_EXTENTS_LANES", False)
+    monkeypatch.setattr(_bg, "_PAIR_EXTENTS_LANES", False)
     Z0, I0 = sg.SinusoidalGalerkinSolver(**_hub4()).compute_impedance()
     assert True in calls and False in calls, calls
     assert_lanes_match(np.atleast_1d(Z1), np.atleast_1d(Z0))

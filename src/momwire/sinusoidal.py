@@ -47,6 +47,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import (
+    _below_geometry,
     _below_interface,
     _crossing_fill,
     _features,
@@ -73,7 +74,6 @@ from . import (
 )
 from . import _mesh_walk
 from ._identity_memo import IdentityMemo, frozen_tuple
-from . import bspline as _bspline
 from . import _lapack
 from .bspline import SINGULAR_ENRICHMENT_NEVER
 from ._accel import acc as _acc
@@ -6551,7 +6551,7 @@ class SinusoidalSolver(
             medium.k_p,
             medium.k_m,
             crossing=False,
-            pair_extents=_bspline._pair_extents_below,
+            pair_extents=_below_geometry.pair_extents_below,
         )
         saved = (
             self.k,
@@ -6715,7 +6715,7 @@ class SinusoidalSolver(
             medium.k_p,
             medium.k_m,
             crossing=crossing,
-            pair_extents=_bspline._pair_extents_below,
+            pair_extents=_below_geometry.pair_extents_below,
             # momwire#2209 G1: a crossing deck's sub-floor below/below pairs
             # at the floor (`_below_interface.grazing_clamp_rule`); sg has no
             # raised orders to halve first. The fill's projections read it.

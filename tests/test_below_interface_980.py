@@ -16,9 +16,10 @@ crossing, transmitted and razor suites; what this file adds is the SHAPE:
     G-980C-3  `bs2` still exports every historical name (`_BURIED_*`,
               `_N_QP_BURIED_FIELD`) as the module's own object — `_couplings`
               and the eznec seam import them there.
-    G-980C-4  `_pair_extents_below` stays bspline's and is looked up at call
-              time — its own tests monkeypatch it through `bs2`, and the
-              plan must see the patch.
+    G-980C-4  `pair_extents_below` is `_below_geometry`'s (neither this
+              module's nor bspline's) and is looked up at call time — its
+              own tests monkeypatch it there, and the plan must see the
+              patch.
 """
 
 import ast
@@ -29,6 +30,7 @@ from pathlib import Path
 import pytest
 
 from momwire import BSplineSolver, RazorSolver
+from momwire import _below_geometry as _bg
 from momwire import _below_interface as BI
 from momwire import bspline as _bs
 
@@ -173,19 +175,20 @@ def test_g980c_3_bspline_re_exports_every_historical_name():
     )
 
 
-def test_g980c_4_the_plan_reads_pair_extents_through_bspline(monkeypatch):
+def test_g980c_4_the_plan_reads_pair_extents_through_below_geometry(monkeypatch):
     seen = {}
-    real = _bs._pair_extents_below
+    real = _bg.pair_extents_below
 
     def capture(x, y, d_b, **kw):
         seen["n"] = x.shape[0]
         return real(x, y, d_b, **kw)
 
-    monkeypatch.setattr(_bs, "_pair_extents_below", capture)
+    monkeypatch.setattr(_bg, "pair_extents_below", capture)
     s = BSplineSolver(**crossing_deck(1))
     s.compute_impedance()
-    assert seen.get("n", 0) > 0, "the buried plan did not call bspline's extents"
-    assert not hasattr(BI, "_pair_extents_below")
+    assert seen.get("n", 0) > 0, "the buried plan did not call the shared extents"
+    assert not hasattr(BI, "pair_extents_below")
+    assert not hasattr(_bs, "_pair_extents_below")
 
 
 def test_g980c_5_the_routing_is_a_function_of_data_and_callables():
