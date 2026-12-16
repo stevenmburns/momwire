@@ -28,7 +28,7 @@ import warnings
 import numpy as np
 import pytest
 
-from momwire import _quadrature
+from momwire import _quadrature, _remainder_graded
 from momwire import bspline as _bs
 from momwire.bspline import BSplineSolver
 
@@ -202,7 +202,7 @@ def test_the_pair_orders_agree_with_the_deck_wide_order(hl, soil):
     assert rel < PAIR_AGREEMENT, f"{rel:.3e}"
 
 
-def test_negative_controls():
+def test_negative_controls(monkeypatch):
     """(1) At the deck-wide order as the BASE, the per-pair fill lists no pair
     and is the deck-wide fill to the bit — the two routes differ only in
     which pairs run high. (2) Without the one-ring the pair rule alone misses
@@ -219,7 +219,14 @@ def test_negative_controls():
     assert s_same._last_remainder_orders == {q_deck: 16 * 16}
     assert z_same == z_deck
 
-    z_bare, _ = _solve(kw, _REMAINDER_PAIR_DILATE=False, **keyed)
+    with monkeypatch.context() as m:  # every route dilates; undo it here only
+        listing = _remainder_graded.raised_pair_list
+        m.setattr(
+            _remainder_graded,
+            "raised_pair_list",
+            lambda *a, **k: listing(*a, **dict(k, dilate=False)),
+        )
+        z_bare, _ = _solve(kw, **keyed)
     bare = abs(z_bare - z_deck) / abs(z_deck)
     assert bare > 100 * PAIR_AGREEMENT, f"one-ring inert? {bare:.3e}"
 

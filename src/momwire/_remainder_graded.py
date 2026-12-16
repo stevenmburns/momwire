@@ -617,8 +617,8 @@ def raised_pair_list(
     deck-wide order lands 1.5e-3; with this one-ring they land 2.6e-7 from
     the deck-wide answer. One side at a time, reducing to the distinct pairs
     in between (`dilate_pairs`). `dilate=False` takes each distinct pair's
-    largest reading and nothing more (bs2's `_REMAINDER_PAIR_DILATE` switch,
-    not a supported configuration).
+    largest reading and nothing more: no route asks for it, and it exists
+    so a test can show what the one-ring is for.
 
     `n` is the index range the pairs are keyed over (default: the segments
     handed in; SG keys over its whole class list). `obs` (momwire#2318, a

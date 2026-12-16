@@ -823,11 +823,6 @@ _REMAINDER_LOWER_RATIO = 800.0
 # arithmetic back exactly. False = the deck-wide order of momwire#631.
 _REMAINDER_PER_PAIR = True
 
-# ...and raises the pairs TOUCHING a raised pair with it (see
-# `_remainder_qp_pairs`). A switch only so the gate can show what the one-ring
-# is for; False is not a supported configuration.
-_REMAINDER_PAIR_DILATE = True
-
 # momwire#1201: the listed pairs are integrated on GRADED panels
 # (`_remainder_graded`) instead of one Gauss rule of their keyed order. The
 # keyed order still decides WHICH pairs are listed; it no longer decides how
@@ -3790,7 +3785,7 @@ class BSplineSolver(
         segment) pair at a time instead of over the deck. So its maximum is
         `_remainder_qp` exactly. Symmetrised and dilated to the touching
         pairs by the shared `_remainder_graded.raised_pair_list` (the one-ring
-        under `_REMAINDER_PAIR_DILATE`), which says why.
+        is always on, as on SG's route), which says why.
 
         Returns `(I, J, Q)` int64 arrays, sorted by `I` then `J`, listing only
         the pairs above `n_qp_sommerfeld`; empty for a deck with nothing
@@ -3824,7 +3819,6 @@ class BSplineSolver(
             cap,
             c,
             edge_tol=edge_tol,
-            dilate=_REMAINDER_PAIR_DILATE,
             obs=obs,
         )
 
