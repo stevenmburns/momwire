@@ -10,6 +10,7 @@
 #include "_somm_below_proj_core.h"
 #include "_somm_grid_core.h"
 #include "_somm_proj_core.h"
+#include "_py_text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,6 +27,15 @@ inline std::string remainder_g6(double x) {
     char buf[64];
     std::snprintf(buf, sizeof buf, "%.6g", x);
     return buf;
+}
+
+// `remainder_field_proj_below`'s depth refusal (ground_z by `!r`).
+inline std::string remainder_depth_message(double gz, double dmin_o, double dmin_s) {
+    return "the below/below remainder needs BOTH endpoints strictly below "
+           "ground_z = " + ::mw::pytext::py_repr(gz) + ": got min observer depth " +
+           remainder_g6(dmin_o) + ", min source depth " + remainder_g6(dmin_s) +
+           " (a non-positive depth is a point on or above the interface "
+           "\xe2\x80\x94 that geometry is momwire#524 phase 3)";
 }
 
 // The below remainder of one medium front (razor's `RemainderBelow.field_windows` at
@@ -157,15 +167,7 @@ struct Remainder {
         double dmin_s = std::numeric_limits<double>::infinity();
         for (double d : d_src) dmin_s = std::min(dmin_s, d);
         if (dmin_o <= 0.0 || dmin_s <= 0.0) {
-            char buf[64];
-            std::snprintf(buf, sizeof buf, "%.17g", gz);
-            std::string gzr = buf;
-            if (gzr.find_first_of(".eEn") == std::string::npos) gzr += ".0";
-            Raise::value("the below/below remainder needs BOTH endpoints strictly below "
-                        "ground_z = " + gzr + ": got min observer depth " + remainder_g6(dmin_o) +
-                        ", min source depth " + remainder_g6(dmin_s) +
-                        " (a non-positive depth is a point on or above the interface "
-                        "\xe2\x80\x94 that geometry is momwire#524 phase 3)");
+            Raise::value(remainder_depth_message(gz, dmin_o, dmin_s));
         }
         double mx_r1, mn_th, mx_th;
         auto run = [&]() {

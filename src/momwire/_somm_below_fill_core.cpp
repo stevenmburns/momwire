@@ -7,6 +7,7 @@
 #include "_somm_below_six_inline.h"
 #include "_somm_grid_core.h"
 #include "_mw_times.h"
+#include "_py_text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -173,25 +174,15 @@ std::string fmt_g(double x, int p) {
     return buf;
 }
 
-// Python's `repr(float)`: the shortest string that reads back, "%r"'s form.
-std::string py_repr(double x) {
-    if (std::isnan(x)) return "nan";
-    if (std::isinf(x)) return x > 0 ? "inf" : "-inf";
-    char buf[64];
-    for (int p = 1; p <= 17; p++) {
-        std::snprintf(buf, sizeof buf, "%.*g", p, x);
-        if (std::strtod(buf, nullptr) == x) break;
-    }
-    std::string s = buf;
-    if (s.find_first_of(".en") == std::string::npos) s += ".0";
-    return s;
-}
+using ::mw::pytext::py_repr;
+
+}  // namespace
 
 // `_refuse_if_capped`'s sentence (`where` the grid node (R1, theta)).
-[[noreturn]] void refuse_capped(int panels, double rho, double h, double w_r1, double w_th) {
+std::string tail_capped_message(int panels, double rho, double h, double w_r1, double w_th) {
     const double r1 = std::hypot(rho, h);
     const double th_deg = std::atan2(h, rho) * (180.0 / PI);
-    throw TailCapped(
+    return
         "the below/below contour exhausted its tail budget at theta = " + fmt_g(th_deg, 4) +
         " deg, R1 = " + fmt_g(r1, 6) + " (rho = " + fmt_g(rho, 6) + ", h = " + fmt_g(h, 6) +
         "): " + std::to_string(panels) + " panels, the whole of _MAX_TAIL_PANELS = " +
@@ -202,7 +193,13 @@ std::string py_repr(double x) {
         "back to a Wynn extrapolation whose error grows with the distance under the floor "
         "(momwire#935 measured ~3e-9 to ~2e-6 an octave under its own floor), so there is no "
         "honest value to return \u2014 raise the pair's depth sum relative to its horizontal "
-        "separation, or refuse the geometry [at (" + py_repr(w_r1) + ", " + py_repr(w_th) + ")]");
+        "separation, or refuse the geometry [at (" + py_repr(w_r1) + ", " + py_repr(w_th) + ")]";
+}
+
+namespace {
+
+[[noreturn]] void refuse_capped(int panels, double rho, double h, double w_r1, double w_th) {
+    throw TailCapped(tail_capped_message(panels, rho, h, w_r1, w_th));
 }
 
 // `_six_integrals_below_many(eps_t, k2, rho, h, rtol=1e-9)` on the

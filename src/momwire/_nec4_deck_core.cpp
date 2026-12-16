@@ -2385,47 +2385,6 @@ std::string dump_parse(const std::string &latin1_text, Dialect dialect) {
     }
 }
 
-std::string py_repr(double x) {
-    if (std::isnan(x)) return "nan";
-    if (std::isinf(x)) return x > 0 ? "inf" : "-inf";
-    if (x == 0.0) return std::signbit(x) ? "-0.0" : "0.0";
-    // The shortest digit string that reads back as x (printf's correctly
-    // rounded %.*e, the first precision that round-trips).
-    std::string e;
-    for (int p = 1; p <= 17; p++) {
-        e = nec5::format_c_locale(("%." + std::to_string(p - 1) + "e").c_str(), x);
-        double back;
-        if (nec5::latin1_float(e, back) && back == x) break;
-    }
-    bool negative = e[0] == '-';
-    std::string body = negative ? e.substr(1) : e;
-    std::size_t epos = body.find('e');
-    std::string mant = body.substr(0, epos);
-    int exp10 = std::stoi(body.substr(epos + 1));
-    std::string digits;
-    for (char ch : mant)
-        if (ch != '.') digits += ch;
-    while (digits.size() > 1 && digits.back() == '0') digits.pop_back();
-    int decpt = exp10 + 1;
-    int nd = static_cast<int>(digits.size());
-    std::string out;
-    if (decpt <= -4 || decpt > 16) {
-        out = digits.substr(0, 1);
-        if (nd > 1) out += "." + digits.substr(1);
-        char buf[16];
-        std::snprintf(buf, sizeof buf, "e%+03d", decpt - 1);
-        out += buf;
-    } else if (decpt <= 0) {
-        out = "0." + std::string(static_cast<std::size_t>(-decpt), '0') + digits;
-    } else if (decpt >= nd) {
-        out = digits + std::string(static_cast<std::size_t>(decpt - nd), '0') + ".0";
-    } else {
-        out = digits.substr(0, static_cast<std::size_t>(decpt)) + "." +
-              digits.substr(static_cast<std::size_t>(decpt));
-    }
-    return negative ? "-" + out : out;
-}
-
 double py_dist(const double a[3], const double b[3]) { return dist3(a, b); }
 
 double helix_wire_length(const nec5::Card &card) {

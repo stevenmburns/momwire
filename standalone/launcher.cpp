@@ -2,6 +2,7 @@
 #include "launcher.h"
 
 #include "_nec5_deck_core.h"
+#include "_py_text.h"
 
 #include <array>
 #include <cctype>
@@ -25,123 +26,9 @@ namespace launcher {
 
 namespace {
 
-// One code point of UTF-8 at `i`, or -1 (an invalid byte, consumed alone).
-long decode_one(const std::string &s, std::size_t &i) {
-    const unsigned char c = static_cast<unsigned char>(s[i]);
-    int len = 0;
-    long cp = 0;
-    if (c < 0x80) {
-        i += 1;
-        return c;
-    } else if (c >= 0xc2 && c <= 0xdf) {
-        len = 2;
-        cp = c & 0x1f;
-    } else if (c >= 0xe0 && c <= 0xef) {
-        len = 3;
-        cp = c & 0x0f;
-    } else if (c >= 0xf0 && c <= 0xf4) {
-        len = 4;
-        cp = c & 0x07;
-    } else {
-        i += 1;
-        return -1;
-    }
-    if (i + len > s.size()) {
-        i += 1;
-        return -1;
-    }
-    for (int k = 1; k < len; k++) {
-        const unsigned char d = static_cast<unsigned char>(s[i + k]);
-        if ((d & 0xc0) != 0x80) {
-            i += 1;
-            return -1;
-        }
-        cp = (cp << 6) | (d & 0x3f);
-    }
-    // overlong, surrogate, past U+10FFFF: Python's strict UTF-8 refuses them
-    if ((len == 3 && cp < 0x800) || (len == 4 && (cp < 0x10000 || cp > 0x10ffff)) ||
-        (cp >= 0xd800 && cp <= 0xdfff)) {
-        i += 1;
-        return -1;
-    }
-    i += len;
-    return cp;
-}
-
-// Python's `str.isspace` over the code points a UTF-8 path can carry.
-bool unicode_space(long cp) {
-    return (cp >= 0x09 && cp <= 0x0d) || (cp >= 0x1c && cp <= 0x20) || cp == 0x85 ||
-           cp == 0xa0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200a) || cp == 0x2028 ||
-           cp == 0x2029 || cp == 0x202f || cp == 0x205f || cp == 0x3000;
-}
-
-// `repr(str)` for a path decoded with surrogateescape (an invalid byte b is
-// U+DC00+b), as OSError's message spells its filename. `str.isprintable`
-// is approximated by its categories for the code points a path carries:
-// controls, the C1 block, U+00A0 / U+00AD, the spaces and format
-// characters, private use and surrogates are escaped; the rest are printed.
-std::string py_repr(const std::string &bytes) {
-    std::vector<long> cps;
-    for (std::size_t i = 0; i < bytes.size();) {
-        const std::size_t at = i;
-        long cp = decode_one(bytes, i);
-        if (cp < 0) cp = 0xdc00 + static_cast<unsigned char>(bytes[at]);
-        cps.push_back(cp);
-    }
-    bool has_single = false, has_double = false;
-    for (long cp : cps) {
-        has_single = has_single || cp == '\'';
-        has_double = has_double || cp == '"';
-    }
-    const char quote = has_single && !has_double ? '"' : '\'';
-    std::string out(1, quote);
-    char buf[32];
-    for (long cp : cps) {
-        if (cp == quote || cp == '\\') {
-            out += '\\';
-            out += static_cast<char>(cp);
-        } else if (cp == '\t') {
-            out += "\\t";
-        } else if (cp == '\n') {
-            out += "\\n";
-        } else if (cp == '\r') {
-            out += "\\r";
-        } else if (cp < 0x20 || (cp >= 0x7f && cp <= 0xa0) || cp == 0xad) {
-            std::snprintf(buf, sizeof buf, "\\x%02lx", cp);
-            out += buf;
-        } else if (cp < 0x7f) {
-            out += static_cast<char>(cp);
-        } else if (unicode_space(cp) || (cp >= 0x200b && cp <= 0x200f) ||
-                   (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x206f) ||
-                   cp == 0xfeff || (cp >= 0xfff9 && cp <= 0xfffb) ||
-                   (cp >= 0xd800 && cp <= 0xdfff) || (cp >= 0xe000 && cp <= 0xf8ff)) {
-            if (cp <= 0xff)
-                std::snprintf(buf, sizeof buf, "\\x%02lx", cp);
-            else if (cp <= 0xffff)
-                std::snprintf(buf, sizeof buf, "\\u%04lx", cp);
-            else
-                std::snprintf(buf, sizeof buf, "\\U%08lx", cp);
-            out += buf;
-        } else {
-            // printable: its UTF-8
-            if (cp < 0x800) {
-                out += static_cast<char>(0xc0 | (cp >> 6));
-                out += static_cast<char>(0x80 | (cp & 0x3f));
-            } else if (cp < 0x10000) {
-                out += static_cast<char>(0xe0 | (cp >> 12));
-                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3f));
-                out += static_cast<char>(0x80 | (cp & 0x3f));
-            } else {
-                out += static_cast<char>(0xf0 | (cp >> 18));
-                out += static_cast<char>(0x80 | ((cp >> 12) & 0x3f));
-                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3f));
-                out += static_cast<char>(0x80 | (cp & 0x3f));
-            }
-        }
-    }
-    out += quote;
-    return out;
-}
+using ::mw::pytext::decode_one;
+using ::mw::pytext::py_repr;
+using ::mw::pytext::unicode_space;
 
 std::string fmt(const char *f, double v) {
     char buf[64];

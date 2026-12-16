@@ -421,6 +421,8 @@ _ACCEL_HEADERS = [
     # The printout's served notes (momwire#2186): the printout cores read
     # it, the fill cores record into it.
     "src/momwire/_served_note.h",
+    # Python's repr of a float / str (the refusals' and argument errors' text).
+    "src/momwire/_py_text.h",
     "src/momwire/_mw_binding.h",
     "src/momwire/_razor_core.h",
     "src/momwire/_razor_solve_core.h",
