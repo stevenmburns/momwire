@@ -548,6 +548,209 @@ def duplicate_wire_refusal(structure, *, portal: bool = False) -> str | None:
     )
 
 
+# Licensed NEC-4.2 refuses, at its geometry check, a deck whose segments
+# intersect away from a junction, and prints no solution; NEC-5 and nec2c
+# solve the same deck, so only this slot refuses it (Steve, 12-15: each
+# dialect follows its reference program). Mapped black box on invented decks
+# (12-15): two segments refuse when they come closer than 1/1000 of the
+# SHORTER one's length, Euclidean, at a point that is not an end of both. The
+# radii do not enter (0.001 to 0.05 m gave the same bound), nor the angle
+# (90, 30 and 5 degrees, and a diagonal offset, which rules out an L1
+# distance). A point within the same bound of a segment's end counts as that
+# end. So these refuse: a crossing at both midpoints, at one midpoint and
+# the other's interior, at both interiors; a wire's end on another's
+# interior (a T into a segment); a wire through another's end; collinear or
+# parallel overlap. These solve: segments meeting end to end (T, X and V
+# junctions, a wire ending on another's interior segment boundary, an X whose
+# crossing is a segment end on both wires), and segments passing at or past
+# the bound.
+#
+# Where one segment lies along the other (both its ends within the bound of
+# the other's line) the closest point is not unique, and the pair refuses
+# when the two overlap by more than the bound. That is the measured answer
+# for parallel and collinear overlap. Between the two, at angles under about
+# 1e-2 rad, NEC-4.2's own verdict is irregular, not even monotonic in the
+# angle: it solves two wires lying on each other at 1e-5 rad that it refuses
+# at 0 and at 3e-5, and one crossing at 1e-3 rad that it refuses at 6e-4 and
+# at 5e-3. This rule refuses every crossing and overlap there. On 1,000
+# random two-wire decks it named NEC-4.2's pairs exactly on every crossing
+# steeper than 0.05 rad (625 decks), and on the shallower ones agreed on
+# refusing or solving 349 times in 361 (11 of the 12 it refuses, NEC-4.2
+# solves).
+#
+# GE's second integer decides what the check does: 0 and 1 stop the run;
+# negative (-1 to -3 measured, on GE 0, 1 and -1) switches it off; 2 and up
+# (2 to 5, 8, 9, 10 and 100 measured) print the finding and solve anyway. This
+# dialect's reader serves 0 and -1 alone, and EZNEC's NEC-4.2 slot writes -1,
+# so a deck EZNEC wrote is never refused here: NEC-4.2 does not check it.
+_INTERSECT_BOUND = 1e-3
+
+
+def _segment_check_refuses(deck) -> bool:
+    """Whether NEC-4.2's intersection check stops this deck: its ``GE``
+    card's second integer is 0 or 1 (`Card.i` rounds half to even, so a field
+    from -0.5 to under 1.5); a deck with no ``GE`` reads as ``GE 0``."""
+    ge = [card for card in deck.geometry if card.mnemonic == "GE"]
+    return not ge or -0.5 <= ge[-1].f(1) < 1.5
+
+
+def _dot3(x, y):
+    return x[:, 0] * y[:, 0] + x[:, 1] * y[:, 1] + x[:, 2] * y[:, 2]
+
+
+def _along(p0, p1, a, u, uu, length, bound):
+    """Whether the segment ``p0``-``p1`` lies along the line ``a + s u`` within
+    ``bound`` at both ends, and whether it then overlaps ``a``'s segment by
+    more than ``bound``."""
+    w0 = p0 - a
+    w1 = p1 - a
+    t0 = _dot3(w0, u) / uu
+    t1 = _dot3(w1, u) / uu
+    r0 = w0 - u * t0[:, None]
+    r1 = w1 - u * t1[:, None]
+    near = (np.sqrt(_dot3(r0, r0)) < bound) & (np.sqrt(_dot3(r1, r1)) < bound)
+    lo = np.maximum(0.0, np.minimum(t0, t1))
+    hi = np.minimum(1.0, np.maximum(t0, t1))
+    return near, (hi - lo) * length > bound
+
+
+def _pairs_intersect(a, u, c, v):
+    """Per pair of segments ``a + s u`` and ``c + t v``: NEC-4.2's verdict."""
+    uu = _dot3(u, u)
+    vv = _dot3(v, v)
+    li = np.sqrt(uu)
+    lj = np.sqrt(vv)
+    bound = _INTERSECT_BOUND * np.minimum(li, lj)
+    # the clamped closest points of the two segments (Ericson, 5.1.9)
+    w = a - c
+    b_ = _dot3(u, v)
+    d_ = _dot3(u, w)
+    e_ = _dot3(v, w)
+    den = uu * vv - b_ * b_
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = np.where(den > 0.0, (b_ * e_ - vv * d_) / den, 0.0)
+    s = np.minimum(1.0, np.maximum(0.0, s))
+    t = (b_ * s + e_) / vv
+    s = np.where(
+        t < 0.0,
+        np.minimum(1.0, np.maximum(0.0, -d_ / uu)),
+        np.where(t > 1.0, np.minimum(1.0, np.maximum(0.0, (b_ - d_) / uu)), s),
+    )
+    t = np.minimum(1.0, np.maximum(0.0, t))
+    gap = (a + u * s[:, None]) - (c + v * t[:, None])
+    near = np.sqrt(_dot3(gap, gap)) < bound
+    end_i = np.minimum(s, 1.0 - s) * li <= bound
+    end_j = np.minimum(t, 1.0 - t) * lj <= bound
+    crossing = near & ~(end_i & end_j)
+    q_along, q_over = _along(c, c + v, a, u, uu, li, bound)
+    p_along, p_over = _along(a, a + u, c, v, vv, lj, bound)
+    return np.where(q_along, q_over, np.where(p_along, p_over, crossing))
+
+
+def intersecting_segments(structure) -> list[tuple[int, int]]:
+    """Every pair of segments, as 0-based indices into the deck's segment
+    list (NEC-4.2's numbering less one), that NEC-4.2's geometry check
+    refuses as intersecting; in order, ``i < j``.
+
+    ``structure`` is the deck's :class:`~momwire.deck._nec2_geometry.
+    Nec2Structure` after every ``GM`` / ``GS`` / ``GX``. Two segments of one
+    straight row meet only end to end and are not asked.
+    """
+    starts, ends, rows = [], [], []
+    for row, w in enumerate(structure.wires):
+        p1 = np.asarray(w.p1, dtype=float)
+        p2 = np.asarray(w.p2, dtype=float)
+        # `_nec2_geometry._boundary`'s expression, so a boundary here is the
+        # mesh's to the bit
+        k = np.arange(w.n_seg + 1, dtype=float) / w.n_seg
+        pts = p1[None, :] + (p2 - p1)[None, :] * k[:, None]
+        starts.append(pts[:-1])
+        ends.append(pts[1:])
+        rows.append(np.full(w.n_seg, row))
+    if not starts:
+        return []
+    a = np.concatenate(starts)
+    b = np.concatenate(ends)
+    row = np.concatenate(rows)
+    n = len(a)
+    u = b - a
+    reach = _INTERSECT_BOUND * np.sqrt(_dot3(u, u))
+    # Candidates: boxes grown by each segment's own bound overlap (a superset
+    # of the pairs within the pair's bound, the smaller of the two), found by
+    # sweeping the axis of widest spread.
+    lo = np.minimum(a, b) - reach[:, None]
+    hi = np.maximum(a, b) + reach[:, None]
+    axis = int(np.argmax(hi.max(axis=0) - lo.min(axis=0)))
+    order = np.argsort(lo[:, axis], kind="stable")
+    stop = np.searchsorted(lo[order, axis], hi[order, axis], side="right")
+    found: list[np.ndarray] = []
+    chunk = 1 << 21
+    counts = np.maximum(stop - np.arange(n) - 1, 0)
+    p = 0
+    while p < n:
+        # rows p..q-1 of the sweep, at most `chunk` candidate pairs at a time
+        q = p + 1
+        total = int(counts[p])
+        while q < n and total + int(counts[q]) <= chunk:
+            total += int(counts[q])
+            q += 1
+        c = counts[p:q]
+        first = np.repeat(np.arange(p, q), c)
+        offset = np.arange(int(c.sum())) - np.repeat(np.cumsum(c) - c, c)
+        i = order[first]
+        j = order[first + 1 + offset]
+        # a segment of zero length is no segment (the solver refuses that
+        # deck in its own words)
+        keep = (
+            (row[i] != row[j])
+            & (reach[i] > 0.0)
+            & (reach[j] > 0.0)
+            & np.all((lo[i] <= hi[j]) & (lo[j] <= hi[i]), axis=1)
+        )
+        i, j = i[keep], j[keep]
+        if len(i):
+            hit = _pairs_intersect(a[i], u[i], a[j], u[j])
+            pair = np.stack([np.minimum(i, j), np.maximum(i, j)], axis=1)[hit]
+            found.append(pair)
+        p = q
+    if not found:
+        return []
+    pairs = np.concatenate(found)
+    pairs = pairs[np.lexsort((pairs[:, 1], pairs[:, 0]))]
+    return [(int(x), int(y)) for x, y in pairs]
+
+
+def segment_intersection_refusal(structure) -> str | None:
+    """The sentence refusing a deck whose segments intersect away from a
+    junction (licensed NEC-4.2's geometry check), or ``None``.
+
+    Each pair is named by tag and by segment number within that tag, as
+    NEC-4.2's own cards address a segment; six pairs at most. The C++ run
+    half says it word for word (`nec4::segment_intersection_refusal`).
+    """
+    pairs = intersecting_segments(structure)
+    if not pairs:
+        return None
+    names: list[str] = []
+    seen: dict[int, int] = {}
+    for w in structure.wires:
+        for _ in range(w.n_seg):
+            seen[w.tag] = seen.get(w.tag, 0) + 1
+            names.append(f"tag {w.tag} segment {seen[w.tag]}")
+    named = "; ".join(f"{names[i]} and {names[j]}" for i, j in pairs[:6])
+    if len(pairs) > 6:
+        named += f"; and {len(pairs) - 6} more pairs"
+    return (
+        f"segments of the deck's wires intersect: {named}. Each pair comes "
+        f"closer than 1/1000 of the shorter segment's length at a point that "
+        f"is not a segment end of both, so the wires cross or overlap where "
+        f"the deck joins nothing. NEC-4.2 refuses such a deck at its geometry "
+        f"check, and this engine's NEC-4.2 slot does too: move the wires "
+        f"apart, or divide them so that both have a segment end where they "
+        f"meet, and run the deck again"
+    )
+
+
 def solve(text: str, *, basis: str) -> Nec4Printout:
     """Solve one deck and return every number its NEC-4.2 printout prints.
 
@@ -572,10 +775,18 @@ def solve(text: str, *, basis: str) -> Nec4Printout:
         raise Nec4Refusal(str(exc)) from exc
     echo_at, further = _further_tables(text, deck)
     plan = _served_shape(text, deck, echo_at, further)
-    if canonical_basis(basis, warn=False) in _REFUSES_DUPLICATES:
-        duplicate = duplicate_wire_refusal(deck.structure)
-        if duplicate is not None:
-            raise Nec4Refusal(duplicate)
+    duplicate = duplicate_wire_refusal(deck.structure)
+    if (
+        duplicate is not None
+        and canonical_basis(basis, warn=False) in _REFUSES_DUPLICATES
+    ):
+        raise Nec4Refusal(duplicate)
+    # Every basis (Steve, 12-15), after the duplicate's sentence, which names
+    # the copy to delete; pulse keeps its own words for a wire listed twice.
+    if duplicate is None and _segment_check_refuses(deck):
+        crossing = segment_intersection_refusal(deck.structure)
+        if crossing is not None:
+            raise Nec4Refusal(crossing)
     runs: list[Nec4Run | Nec4Report] = []
     try:
         solver = DeckSolver(deck, basis=basis)
