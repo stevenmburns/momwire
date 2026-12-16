@@ -1002,7 +1002,13 @@ the whole structure. The same rule serves [`IS`](#is--insulated-sheath).
 | `6` | 4nec2 LC trap | — | refused |
 | `7` | 4nec2 insulated wire | — | refused |
 
-Zero-valued loads are no-ops and are dropped. `LD -1` clears the whole list —
+Zero-valued loads are no-ops and are dropped, with one exception: a parallel
+RLC (`LD 1`) with `R`, `L` and `C` all zero is refused. Every branch of it is
+absent, so its admittance is zero and it has no impedance; nec2c, NEC-4.2 and
+NEC-5 all print NaN currents for it. A series RLC (`LD 0`) with all three zero
+is a short, and stays a no-op. A parallel RLC with only some elements zero
+serves as written: an absent element drops out of its branch. `LD -1` clears
+the whole list —
 and *only* loads: it does not touch [`IS`](#is--insulated-sheath) insulation,
 which is a wire property here, not a load.
 
@@ -1219,8 +1225,8 @@ same points `EX` drives.
 An `NT` whose six real fields are all zero is a **real card with a real
 effect**, and this is worth stating because two other readings are tempting
 and both are wrong. A zero-valued [`LD`](#ld--loading) *is* dropped as a no-op
-by this dialect; antennaknobs' importer skips an all-zero `NT` as
-unmodellable. NEC does neither. It attaches a network of zero admittance,
+by this dialect (all but the all-zero parallel `LD 1`, which refuses);
+antennaknobs' importer skips an all-zero `NT` as unmodellable. NEC does neither. It attaches a network of zero admittance,
 which **open-circuits both addressed segments**: their currents collapse to
 numerical zero and the structure is cut at those two points.
 
@@ -1657,6 +1663,7 @@ unrecognised NEC card '<XX>'
 | `GN` | `I1 ∉ {-1, 0, 1, 2}` | `GN type <type> is not supported by this engine` |
 | `LD` | `I1 ∈ {2, 3, 6, 7}` or unknown | `LD type <t> is not supported by this engine` |
 | `LD` | range > 8 segments | `LD over <n> segments is not supported by this engine — at most 8 segments expand into per-segment loads` |
+| `LD 1` | `R = L = C = 0` | `LD 1 with R = L = C = 0 is a parallel load with every element zero, which has no defined impedance; this engine refuses it rather than read it as a short or an open` |
 | `LD 5` | partial-wire range | `LD 5 conductivity on a partial-wire segment range is not supported by this engine — per-wire conductivity covers whole wires only` |
 | `IS` | after an execute card | `IS after an execute request is not supported by this engine: wire insulation is part of the structure, so it cannot change between runs` |
 | `IS` | `F2 ≠ 0` | `IS with a conductive sheath (F2 != 0) is not modelled by this engine — the insulation jacket is a lossless dielectric; set the sheath conductivity to 0` |
