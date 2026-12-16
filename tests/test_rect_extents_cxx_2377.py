@@ -1,7 +1,7 @@
 """momwire#2377: razor's below-remainder grazing walk through a C++ candidate
 kernel, bit-identical to the numpy walk.
 
-`bspline._pair_extents_below_rect` answers `(th_min, hh_at)`, the first
+`_below_geometry.pair_extents_below_rect` answers `(th_min, hh_at)`, the first
 minimum in row-major order of numpy's arctan2(hh, hypot(dx, dy)) over every
 (observer, source) pair inside the R1 cap. The kernel
 (`pair_extents_rect_candidates`) decides no value: it returns a superset of
@@ -26,7 +26,7 @@ import numpy as np
 import pytest
 
 import momwire._accel as _accel
-from momwire import bspline as _bs
+from momwire import _below_geometry as _bg
 from momwire import razor as _razor
 from momwire.razor import RazorSolver
 
@@ -41,7 +41,7 @@ def test_the_kernel_is_in_every_compiled_build():
     """The disabled-path probe's first half: a compiled build that lacks the
     kernel (or its flag) would route every call to numpy and every
     comparison below would compare numpy with itself."""
-    assert _bs._HAVE_RECT_EXTENTS_ACCEL
+    assert _bg._HAVE_RECT_EXTENTS_ACCEL
 
 
 def _bytes(t):
@@ -53,12 +53,12 @@ def _check(obs, src, d_obs, d_src, r1_cap=None, *, accel=True):
     """Both routes; the kernel's must have answered (unless `accel` False:
     an input it must decline), and the bytes must agree with the numpy walk
     at its default chunking and at one that splits every row."""
-    before = dict(_bs._RECT_EXTENTS_ROUTES)
-    got = _bs._pair_extents_below_rect(obs, src, d_obs, d_src, r1_cap=r1_cap)
-    moved = {k: _bs._RECT_EXTENTS_ROUTES[k] - before[k] for k in before}
+    before = dict(_bg._RECT_EXTENTS_ROUTES)
+    got = _bg.pair_extents_below_rect(obs, src, d_obs, d_src, r1_cap=r1_cap)
+    moved = {k: _bg._RECT_EXTENTS_ROUTES[k] - before[k] for k in before}
     assert moved == ({"accel": 1, "numpy": 0} if accel else {"accel": 0, "numpy": 1})
     for pairs in (1 << 20, 7, 1):
-        want = _bs._pair_extents_below_rect_numpy(
+        want = _bg._pair_extents_below_rect_numpy(
             obs, src, d_obs, d_src, pairs, r1_cap=r1_cap
         )
         assert _bytes(got) == _bytes(want), (got, want, pairs)
@@ -230,10 +230,10 @@ def test_the_kernel_runs_on_a_crossing_deck(monkeypatch):
     the kernel, and the refusal is the numpy walk's to the byte."""
     monkeypatch.setattr(_razor, "_GRAZING_BOUND", False)
     for deck in (crossing_deck(1), two_node_deck()):
-        before = _bs._RECT_EXTENTS_ROUTES["accel"]
+        before = _bg._RECT_EXTENTS_ROUTES["accel"]
         got = RazorSolver(**deck, n_qp_path=8).buried_serve_refusal()
-        assert _bs._RECT_EXTENTS_ROUTES["accel"] > before
-        monkeypatch.setattr(_bs, "_HAVE_RECT_EXTENTS_ACCEL", False)
+        assert _bg._RECT_EXTENTS_ROUTES["accel"] > before
+        monkeypatch.setattr(_bg, "_HAVE_RECT_EXTENTS_ACCEL", False)
         want = RazorSolver(**deck, n_qp_path=8).buried_serve_refusal()
-        monkeypatch.setattr(_bs, "_HAVE_RECT_EXTENTS_ACCEL", True)
+        monkeypatch.setattr(_bg, "_HAVE_RECT_EXTENTS_ACCEL", True)
         assert got == want

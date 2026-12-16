@@ -86,7 +86,8 @@ import pytest
 
 from momwire import _below_interface, _medium_spec, _sommerfeld_below
 from momwire import razor as _razor
-from momwire.bspline import BSplineSolver, _pair_extents_below
+from momwire._below_geometry import pair_extents_below
+from momwire.bspline import BSplineSolver
 from momwire.razor import RazorSolver
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -513,6 +514,6 @@ def test_on_the_fan_it_is_the_r1_cap_that_soil_moves():
         k_p,
         k_m,
         crossing=True,
-        pair_extents=_pair_extents_below,
+        pair_extents=pair_extents_below,
     )
     assert plan["r1_below"] / lam_w > cap_wl, (plan, cap_wl)

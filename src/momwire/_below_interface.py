@@ -23,9 +23,10 @@ Two rules, both gated:
 What deliberately stays with the solvers: the `_wire_media` cache (the memo
 is per instance and the labels come from `_medium_spec` already), the
 `CrossingContext` adapter (it names the basis — polynomials for bspline and
-razor, a sampler for SG), `_pair_extents_below` (an accelerated kernel with a
-numpy twin, monkeypatched by its own tests through `bs2`), and the
-moment-shaped fills.
+razor, a sampler for SG), and the moment-shaped fills. The pair-extents
+walks the plan reads are handed in as `pair_extents` (production passes
+`_below_geometry`'s, looked up at call time so their tests can monkeypatch
+them there), which keeps the accelerated kernels out of this module.
 """
 
 from __future__ import annotations
@@ -1059,6 +1060,46 @@ def plan_r1_cap(r1_cap):
     return float(r1_cap) * (1.0 + _PLAN_CAP_SLACK)
 
 
+def below_grazing(x, y, d_b, k_m, pair_extents, *, self_pairs=False):
+    """`(r1_max, th_min, r1_cap, floor)`: the below/below grazing floor asked
+    of a node cloud (horizontal `x`, `y`; depths `d_b` below the plane) in
+    the medium of wavenumber `k_m`.
+
+    The one sequence every buried pre-flight and plan runs (bs2's serve plan
+    and vertex pre-flight, sin's plan, razor2p's grazing refusal, the plan's
+    grazing probe): the cap in in-medium wavelengths widened by
+    `_PLAN_CAP_SLACK`, the floor in radians, and `pair_extents` (the caller's
+    walk, `_below_geometry.pair_extents_below` in production) over the pairs
+    inside that cap (momwire#1187). `r1_max` reads every pair.
+
+    `self_pairs=True` adds the rho = 0 pairs `pair_extents` drops, as
+    razor2p's all-pairs form read them through atan2: pi/2 at depth, but
+    atan2(0, 0) = 0 for a point exactly in the plane and -pi/2 for one above
+    it. Over those pairs the least value is the deepest-negative self-pair,
+    atan2(2 min d, 0), so that one term restores the all-pairs minimum
+    exactly: bit for bit when min d <= 0 (both are then atan2 of the same two
+    floats, and every rho > 0 pair is at least it), and untouched when
+    min d > 0 (pi/2 there, never below a rho > 0 pair's angle)."""
+    floor = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
+    r1_cap = plan_r1_cap(_sommerfeld_below.below_r1_cap(k_m))
+    r1_max, th_min = pair_extents(x, y, d_b, r1_cap=r1_cap, floor=floor)
+    if self_pairs:
+        depth = 2.0 * float(np.min(d_b))
+        if depth <= 0.0:
+            th_min = min(th_min, math.atan2(depth, 0.0))
+    return r1_max, th_min, r1_cap, floor
+
+
+def grazing_refusal(th_min, depth):
+    """`BURIED_GRAZING_REFUSAL` for the pair at angle `th_min` (radians)
+    whose two depths add to `depth` metres."""
+    return BURIED_GRAZING_REFUSAL.format(
+        th=math.degrees(th_min),
+        floor=_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG,
+        depth=depth,
+    )
+
+
 def serve_plan(
     ground_z,
     seg_l,
@@ -1108,8 +1149,8 @@ def serve_plan(
     halve asks for it (`plan_buried`, `grazing_clamp_rule`).
 
     `pair_extents(x, y, d_b, *, r1_cap, floor) -> (r1_max, th_min)` is the
-    caller's — bspline's `_pair_extents_below`, an accelerated kernel with a
-    numpy twin whose own tests monkeypatch it through `bs2`. `th_min`
+    caller's — `_below_geometry.pair_extents_below`, an accelerated kernel
+    with a numpy twin whose own tests monkeypatch it there. `th_min`
     answers the floor over the pairs inside the cap only (momwire#1187),
     which is the whole of the grazing floor's reach: a pair past the cap is
     served as zero.
@@ -1131,13 +1172,8 @@ def serve_plan(
 
     # --- below/below: R1 = |two depths added|, theta = atan2(h, rho) ---
     d_b = gz - obs_b[:, 2]
-    floor = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
-    r1_max, th_min = pair_extents(
-        obs_b[:, 0],
-        obs_b[:, 1],
-        d_b,
-        r1_cap=plan_r1_cap(_sommerfeld_below.below_r1_cap(k_m)),
-        floor=floor,
+    r1_max, th_min, _cap, floor = below_grazing(
+        obs_b[:, 0], obs_b[:, 1], d_b, k_m, pair_extents
     )
     # No range refusal here since momwire#1053. Past the below/below cap
     # (`_SOMM_BELOW_R1_CAP_LAMBDA_M`) the projection serves the remainder as
@@ -1156,13 +1192,7 @@ def serve_plan(
         # the projection clamps only for a plan that says so.
         plan["grazing_clamped"] = True
     elif th_min < floor:
-        raise ValueError(
-            BURIED_GRAZING_REFUSAL.format(
-                th=math.degrees(th_min),
-                floor=_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG,
-                depth=float(np.min(d_b)) + float(np.min(d_b)),
-            )
-        )
+        raise ValueError(grazing_refusal(th_min, 2.0 * float(np.min(d_b))))
     plan["r1_below"] = r1_max
 
     if a_idx.size == 0:
@@ -1262,7 +1292,7 @@ class BuriedFills(NamedTuple):
     # height (momwire#1672), local to the below segments; None lists none.
     below_remainder_pairs: Callable | None = None
     # `(x, y, d_b, *, r1_cap, floor) -> (r1_max, th_min)`: the extents the
-    # serve plan reads (bspline's `_pair_extents_below`), so the plan can
+    # serve plan reads (`_below_geometry.pair_extents_below`), so the plan can
     # decide a grazing pass on a subset first (`grazing_certain`,
     # momwire#2318); None runs every pass in full.
     pair_extents: Callable | None = None
@@ -1369,14 +1399,12 @@ def grazing_certain(points, ground_z, k_m, pair_extents):
         take = np.argpartition(d, _GRAZING_PROBE_NODES)[:_GRAZING_PROBE_NODES]
         take.sort()
         pts, d = pts[take], d[take]
-    floor = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
-    cap = plan_r1_cap(_sommerfeld_below.below_r1_cap(k_m))
-    r1_max, th_min = pair_extents(
+    r1_max, th_min, cap, floor = below_grazing(
         np.ascontiguousarray(pts[:, 0]),
         np.ascontiguousarray(pts[:, 1]),
         d,
-        r1_cap=cap,
-        floor=floor,
+        k_m,
+        pair_extents,
     )
     keep = 1.0 - _GRAZING_PROBE_MARGIN
     return bool(r1_max <= cap * keep and th_min < floor * keep)
@@ -1409,10 +1437,10 @@ def plan_buried(
     the fill's; `below_reach_refusal` over polyline vertices is the
     conservative approximation it replaces for callers that have a solver.
 
-    `pair_extents` is the extents `serve_plan_fn` reads (bspline's
-    `_pair_extents_below`), handed in so the grazing passes can be decided
-    on a subset first (`grazing_certain`); None decides every pass by the
-    full call.
+    `pair_extents` is the extents `serve_plan_fn` reads
+    (`_below_geometry.pair_extents_below`), handed in so the grazing passes
+    can be decided on a subset first (`grazing_certain`); None decides every
+    pass by the full call.
     """
     below = below_segments(geom)
     b_idx = np.nonzero(below)[0]

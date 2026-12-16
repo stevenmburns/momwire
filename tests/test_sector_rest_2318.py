@@ -35,6 +35,7 @@ import pytest
 
 from momwire import _below_interface, _features, _rotational_symmetry, bspline
 from momwire._accel import acc
+from momwire import _below_geometry as _bg
 from momwire.deck import build_solver, parse
 
 _linux = pytest.mark.skipif(
@@ -282,7 +283,7 @@ def test_a_certain_refusal_is_one_the_full_plan_raises(no_features):
                     1.0,
                     k_m,
                     crossing=True,
-                    pair_extents=bspline._pair_extents_below,
+                    pair_extents=_bg.pair_extents_below,
                 )
             assert _below_interface._is_grazing_refusal(exc.value)
         certain.append(v)
@@ -305,7 +306,7 @@ def test_a_certain_refusal_is_one_the_full_plan_raises(no_features):
             **kw,
         )
 
-    with_probe = plan(pair_extents=bspline._plan_pair_extents)
+    with_probe = plan(pair_extents=_bg.plan_pair_extents)
     assert sum(certain) >= 1 and not certain[-1], certain
     without = plan()
 

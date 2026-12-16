@@ -363,6 +363,7 @@ import numpy as np
 
 from ._far_readout import _libm
 from . import (
+    _below_geometry,
     _below_interface,
     _feed_snap,
     _fill_report,
@@ -5920,30 +5921,23 @@ class RazorSolver(
                 _ground_refl.eps_tilde(self.ground_eps, self.omega, self.eps),
                 float(self.k),
             )
-        r1_cap = _below_interface.plan_r1_cap(_sommerfeld_below.below_r1_cap(k_m))
         # The all-pairs minimum of atan2(d + d', rho), through the shared,
-        # chunked (C++-backed) extents bspline and SG ask (momwire#1168 U3):
+        # chunked (C++-backed) extents bs2, sin and SG ask (momwire#1168 U3):
         # an (n, n) rho / hh / angle triple was live here before, 1.35 GB of
-        # transient at hub x16.
-        floor = math.radians(_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG)
-        _r1_max, th_min = _bspline._pair_extents_below(
-            pts[:, 0], pts[:, 1], d, r1_cap=r1_cap, floor=floor
+        # transient at hub x16. `self_pairs` keeps the one pair rule the
+        # shared walk drops: a kept point exactly IN the plane (or above it)
+        # meets itself at atan2(0, 0) = 0 (or -pi/2), which is the refusal of
+        # a plane-touching (or poking) end that is not a declared crossing
+        # node, per the comment above. `test_razor_grazing_shared_1168` holds
+        # the sentence.
+        _r1_max, th_min, r1_cap, floor = _below_interface.below_grazing(
+            pts[:, 0],
+            pts[:, 1],
+            d,
+            k_m,
+            _below_geometry.pair_extents_below,
+            self_pairs=True,
         )
-        # THE ONE PAIR RULE THE SHARED HELPER DOES NOT KEEP. It drops every
-        # rho = 0 pair (a buried node's self-pair has no angle it could be
-        # the minimum of). The all-pairs form read those pairs through
-        # atan2: pi/2 at depth, but atan2(0, 0) = 0 for a kept point exactly
-        # IN the plane and -pi/2 for one above it — the refusal of a
-        # plane-touching (or poking) end that is not a declared crossing
-        # node, per the comment above. Over the rho = 0 pairs the least
-        # value is the deepest-negative self-pair, atan2(2 min d, 0), so
-        # that one term restores the old minimum exactly: bit for bit when
-        # min d <= 0 (both terms are then atan2 of the same two floats, and
-        # every rho > 0 pair is >= it), and untouched when min d > 0 (the
-        # rho = 0 pairs read pi/2 there, never below a rho > 0 pair's
-        # angle). `test_razor_grazing_shared_1168` holds the sentence.
-        if depth <= 0.0:
-            th_min = min(th_min, math.atan2(depth, 0.0))
         # The remainder's own pairs, by a bound first (momwire#1173 design B):
         # proven clear of the floor they cannot change the answer, so the
         # all-pairs walk runs only when the bound is inconclusive
@@ -5967,11 +5961,7 @@ class RazorSolver(
             and 0.0 < th_min < floor
         )
         if th_min < floor and not self._grazing_clamped:
-            return _bspline._BURIED_GRAZING_REFUSAL.format(
-                th=math.degrees(th_min),
-                floor=_sommerfeld_below._SOMM_BELOW_TH_MIN_DEG,
-                depth=depth,
-            )
+            return _below_interface.grazing_refusal(th_min, depth)
         return None
 
     def _below_remainder_clear_of_floor(self, geom, floor):
@@ -6049,13 +6039,15 @@ class RazorSolver(
         Gauss nodes of every segment, exactly as `_assemble_Z_source_block`
         hands them to `RemainderBelow.field_windows`. The pair set is the
         remainder's own size, so it is walked in observer chunks by
-        `bspline._pair_extents_below_rect`, the rectangular twin of the
+        `_below_geometry.pair_extents_below_rect`, the rectangular twin of the
         plan's shared extents (momwire#1168 U3: this loop used to be
         spelled here by hand, at 4 M pairs a chunk; the answer does not
         depend on the chunking, and is the same bit for bit). `r1_cap`
         (momwire#1187) keeps the pairs inside the cap only."""
         obs, src, d_o, d_s = self._below_remainder_pairs(geom)
-        return _bspline._pair_extents_below_rect(obs, src, d_o, d_s, r1_cap=r1_cap)
+        return _below_geometry.pair_extents_below_rect(
+            obs, src, d_o, d_s, r1_cap=r1_cap
+        )
 
     def _assemble_Z_below_plane(
         self, geom, prepared, k, omega, *, plan_skip=None, into=None, restrict=None

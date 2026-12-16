@@ -22,10 +22,10 @@ import numpy as np
 import pytest
 
 from momwire import BSplineSolver, SinusoidalGalerkinSolver
+from momwire import _below_geometry as _bg
 from momwire import _below_interface as bi
 from momwire import _sommerfeld_transmitted as trans
 from momwire import _transmitted_anchors as anchors
-from momwire import bspline
 from momwire._sommerfeld import _GRID_CACHE
 
 C0 = 299792458.0
@@ -55,7 +55,7 @@ def _plan(x_above):
         K2,
         K_M,
         crossing=False,
-        pair_extents=bspline._pair_extents_below,
+        pair_extents=_bg.pair_extents_below,
     )
 
 

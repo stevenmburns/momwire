@@ -2887,7 +2887,7 @@ def test_the_transmitted_projection_and_plan_in_cxx_alone_are_pythons(driver):
     extents and refusals, as the executables compute them."""
     from momwire import _below_interface as bi
     from momwire import _sommerfeld_transmitted as T
-    from momwire import bspline
+    from momwire import _below_geometry as _bg
     from momwire._sommerfeld_below import lambda_medium
 
     if not T._use_transmitted_accel():
@@ -2915,7 +2915,7 @@ def test_the_transmitted_projection_and_plan_in_cxx_alone_are_pythons(driver):
         k2,
         k_m,
         crossing=False,
-        pair_extents=bspline._pair_extents_below,
+        pair_extents=_bg.pair_extents_below,
     )
     req = (
         "plan "
@@ -2977,7 +2977,7 @@ def test_the_transmitted_projection_and_plan_in_cxx_alone_are_pythons(driver):
             k2,
             k_m,
             crossing=False,
-            pair_extents=bspline._pair_extents_below,
+            pair_extents=_bg.pair_extents_below,
         )
     req = (
         "plan "
@@ -2996,7 +2996,7 @@ def test_the_transmitted_plan_and_projection_past_the_old_cap_are_pythons(driver
     8 lambda_p cap is refused by the same name Python's sentence carries."""
     from momwire import _below_interface as bi
     from momwire import _sommerfeld_transmitted as T
-    from momwire import bspline
+    from momwire import _below_geometry as _bg
 
     if not T._use_transmitted_accel():
         pytest.skip("the transmitted accelerator is not built")
@@ -3027,7 +3027,7 @@ def test_the_transmitted_plan_and_projection_past_the_old_cap_are_pythons(driver
             k2,
             k_m,
             crossing=False,
-            pair_extents=bspline._pair_extents_below,
+            pair_extents=_bg.pair_extents_below,
         )
 
     def plan_req(ab):
