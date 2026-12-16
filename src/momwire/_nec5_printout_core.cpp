@@ -726,7 +726,8 @@ struct PortState {  // `_PortState`
 // numpy's add, `1.0 / y` numpy's complex divide) and its CPython complex
 // scalars (`1j * omega * l` is `_Py_c_prod` twice, `1.0 / (...)` is
 // `_Py_c_quot`). A zero element drops out of its branch; all three zero is
-// 0 (series) or inf (parallel).
+// 0 (series), and a parallel one is refused by `LoadSpec` itself
+// (`deck._cards.ld_rlc_refusal`), so the reader never hands one here.
 cd load_impedance(const LoadSpec &spec, double freq_hz) {
     const double omega = 2.0 * 3.141592653589793 * freq_hz;
     if (spec.kind == "fixed") return cd(spec.r, spec.x);
@@ -734,9 +735,10 @@ cd load_impedance(const LoadSpec &spec, double freq_hz) {
     const auto j_omega = [&](double v) { return py_cmul(py_cmul(cd(0.0, 1.0), cd(omega, 0.0)), cd(v, 0.0)); };
     if (spec.kind != "series" && spec.kind != "parallel")
         throw Decline{"an unknown load kind"};
-    if (spec.r == 0.0 && spec.l == 0.0 && spec.c == 0.0)
-        return spec.kind == "parallel" ? cd(std::numeric_limits<double>::infinity(), 0.0)
-                                       : cd(0.0, 0.0);
+    if (spec.r == 0.0 && spec.l == 0.0 && spec.c == 0.0) {
+        if (spec.kind == "parallel") throw Decline{"an all-zero parallel load (the reference raises)"};
+        return cd(0.0, 0.0);
+    }
     if (spec.kind == "series") {
         // `np.asarray(r, complex128) + 0j * np.asarray(omega, float)`
         const cd zero_omega = np_cmul(cd(0.0, 0.0), cd(omega, 0.0));

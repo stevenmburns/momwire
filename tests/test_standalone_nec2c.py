@@ -179,6 +179,26 @@ def test_the_corpus_is_mostly_served(tmp_path):
     assert served >= 60, served
 
 
+# An all-zero parallel LD 1 refuses by name, the same words as the launcher;
+# the partly zero parallel loads beside a series short serve (12-15). None
+# declines: the C++ reader refuses, it does not hand the deck back.
+LD_ALL_ZERO_DIR = ROOT / "tests" / "fixtures" / "ld_parallel_all_zero"
+LD_ALL_ZERO = [
+    LD_ALL_ZERO_DIR / "ld1_all_zero_dipole_nec2.nec",
+    LD_ALL_ZERO_DIR / "ld1_all_zero_vertical_nec42.nec",
+    LD_ALL_ZERO_DIR / "ld0_all_zero_and_partial_ld1.nec",
+]
+
+
+@pytest.mark.parametrize("deck", LD_ALL_ZERO, ids=lambda p: p.stem)
+def test_the_ld_parallel_all_zero_decks_answer_as_the_launcher(deck, tmp_path):
+    text = deck.read_bytes()
+    exe = _run(EXE, [], text, tmp_path, _env())
+    assert exe.returncode == 0, exe
+    assert NOT_SERVED not in exe.stdout, exe.stdout[-500:]
+    _same(exe, _run(_launcher(), [], text, tmp_path, _env()))
+
+
 GN0_CORPUS = [
     CORPUS_DIR / "dipole_reflection_ground.deck",
     CORPUS_DIR / "dipole_rp2_cliff_on_the_gn_card.deck",

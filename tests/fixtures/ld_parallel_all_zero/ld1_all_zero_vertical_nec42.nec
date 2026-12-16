@@ -1,0 +1,11 @@
+CM invented: quarter-wave vertical over a perfect ground, a parallel RLC
+CM with every element zero on an absolute segment address
+CE
+GW 1 9 0 0 0 0 0 5.2 0.0015
+GE 1
+GN 1
+LD 1 0 4 4 0 0 0
+EX 0 1 1 0 1 0
+FR 0 1 0 0 14.1 0
+XQ
+EN

@@ -1447,6 +1447,9 @@ struct Parser {
             spec.x = card.f(5);
             noop = spec.r == 0.0 && spec.x == 0.0;
         } else {
+            const std::string why =
+                ld_rlc_refusal(!kind.is_zero(), card.f(4), card.f(5), card.f(6));
+            if (!why.empty()) deck_error(why);
             spec.kind = kind.is_zero() ? "series" : "parallel";
             spec.r = card.f(4);
             spec.l = card.f(5);
@@ -3032,6 +3035,16 @@ std::string wire_geometry_refusal(const std::string &mnemonic, const Int &tag, b
         return mnemonic + " puts tag " + tag.str() +
                " more than 1e+299 m from the origin; this engine meshes wires within 1e+299 m "
                "of it";
+    return std::string();
+}
+
+// `deck._cards.ld_rlc_refusal`: a parallel RLC with every element zero has
+// Y = 0 and no impedance; a series one is a short and reads on.
+std::string ld_rlc_refusal(bool parallel, double r, double l, double c) {
+    if (parallel && r == 0.0 && l == 0.0 && c == 0.0)
+        return "LD 1 with R = L = C = 0 is a parallel load with every element zero, which "
+               "has no defined impedance; this engine refuses it rather than read it as a "
+               "short or an open";
     return std::string();
 }
 

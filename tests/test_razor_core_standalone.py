@@ -1456,13 +1456,14 @@ def test_the_lumped_load_decks_print_their_loads(driver, tmp_path):
     committed LD deck prints (none declines) with its loading rows, so each
     path -- a series RLC in the driven segment, parallel traps, a fixed
     reactance under two volts, two loaded current sources, EZNEC's 1e-10 V
-    probe at a loaded node, an all-zero parallel card (an open) over a
-    perfect ground -- is compared byte for byte by the test above."""
+    probe at a loaded node -- is compared byte for byte by the test above.
+    The all-zero parallel card this set used to carry is refused now, with
+    the other refusal decks in `tests/fixtures/ld_parallel_all_zero`."""
     pc = _printout_compare_module()
     if pc.scipy_openblas() is None or pc.numpy_openblas() is None:
         pytest.skip("no bundled OpenBLAS beside SciPy / numpy (not a wheel install)")
     decks = sorted(LD_DECKS.glob("*.nec"))
-    assert len(decks) == 6
+    assert len(decks) == 5
     answers = pc.run_driver(driver[0]["nec5_razor_printout_driver"], decks, tmp_path)
     for path, ans in zip(decks, answers, strict=True):
         assert (ans["route"], ans["seam"], ans["raised"]) == (

@@ -2289,6 +2289,8 @@ class DeckSolver:
             if ld.kind == "fixed":
                 z[idx] += complex(ld.r, ld.x)
             elif ld.kind == "parallel":
+                # `LoadSpec` refuses all three zero (`ld_rlc_refusal`), so
+                # y == 0 below is only an exact L-C cancellation.
                 y = 0.0 + 0.0j
                 if ld.r:
                     y += 1.0 / ld.r

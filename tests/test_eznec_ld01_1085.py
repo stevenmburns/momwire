@@ -38,10 +38,11 @@ Five gates, matching the issue's requirements:
    deck of our own that ALSO gates the rows' DECK ORDER against an LD 5 row
    in the same table (``tests/fixtures/eznec_ld01_1085/``, a directory of
    its own so the 80-capture corpus and its manifest stay untouched).
-5. A zero-valued LD 0/1/4 card is a no-op (dropped), the same rule the
+5. A zero-valued LD 0/4 card is a no-op (dropped), the same rule the
    nec2 dialect's own ``_load_spec`` applies and for the same reason: a
    zero impedance stamped in series with an already-perfect conductor
-   changes nothing.
+   changes nothing. An all-zero LD 1 has no impedance at all and refuses
+   (``tests/test_ld_parallel_all_zero.py``).
 """
 
 from __future__ import annotations

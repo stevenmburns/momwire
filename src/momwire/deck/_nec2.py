@@ -20,7 +20,7 @@ import math
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from ._cards import Card, DeckError, gw_field_refusal, parse_card
+from ._cards import Card, DeckError, gw_field_refusal, ld_rlc_refusal, parse_card
 from ._nec2_geometry import _SMIN, Nec2Structure, build_geometry
 from .model import (
     DeckModel,
@@ -527,9 +527,13 @@ class _Nec2Parser:
         """The card's ``LoadSpec``, or ``None`` for a zero-valued no-op."""
         if ldtyp in (0, 1):
             r, l, c = card.f(4), card.f(5), card.f(6)
+            kind = "series" if ldtyp == 0 else "parallel"
+            why = ld_rlc_refusal(kind, r, l, c)
+            if why is not None:
+                raise DeckError(why)
             if r == 0.0 and l == 0.0 and c == 0.0:
                 return None
-            return LoadSpec("series" if ldtyp == 0 else "parallel", r=r, l=l, c=c)
+            return LoadSpec(kind, r=r, l=l, c=c)
         r, x = card.f(4), card.f(5)
         if r == 0.0 and x == 0.0:
             return None

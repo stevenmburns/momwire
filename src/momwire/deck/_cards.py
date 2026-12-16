@@ -124,6 +124,26 @@ def gw_field_refusal(card: Card) -> str | None:
     return None
 
 
+def ld_rlc_refusal(kind: str, r: float, l: float, c: float) -> str | None:  # noqa: E741
+    """Why an ``LD 0`` / ``LD 1`` lumped RLC is past serving, or ``None``.
+
+    A parallel RLC with all three elements zero has no impedance: every
+    branch is absent, so Y = 0 and Z = 1/Y is undefined. nec2c, NEC-4.2 and
+    NEC-5 all print NaN currents for it (0/0), and the readers used to drop
+    it as a no-op, which answered a short. A series RLC with all three zero
+    is a short, which is well defined, and stays a no-op. Every dialect's
+    reader asks this where it would drop a zero-valued card, and
+    `model.LoadSpec` asks it on construction; the C++ readers
+    (`_nec5_deck_core.cpp`'s `ld_rlc_refusal`) say the same words."""
+    if kind == "parallel" and r == 0.0 and l == 0.0 and c == 0.0:
+        return (
+            "LD 1 with R = L = C = 0 is a parallel load with every element "
+            "zero, which has no defined impedance; this engine refuses it "
+            "rather than read it as a short or an open"
+        )
+    return None
+
+
 # How far from the origin a wire may reach, in metres. Past it the readers'
 # own arithmetic (the node grid, the junction snapping, the far field) runs
 # out of doubles and used to fail with the interpreter's float-to-int message;

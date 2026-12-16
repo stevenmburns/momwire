@@ -792,6 +792,32 @@ CASES: list[tuple[str, tuple[str, ...], str, str]] = [
         "parsed",
     ),
     ("ld_zero_noop", ("nec2",), deck(DIPOLE, "LD 4 1 4 4 0 0"), "parsed"),
+    # an all-zero parallel RLC has no impedance and refuses, after the
+    # expansion limit; an all-zero series one is a short and stays a no-op
+    (
+        "ld_parallel_all_zero",
+        ("nec2", "nec4"),
+        deck(DIPOLE, "LD 1 1 3 3 0 0 -0"),
+        "LD 1 with R = L = C = 0",
+    ),
+    (
+        "ld_parallel_all_zero_too_wide",
+        ("nec2",),
+        deck(DIPOLE, "LD 1 1 0 3 0 0 0"),
+        "LD over 11 segments",
+    ),
+    (
+        "ld_parallel_partly_zero",
+        ("nec2", "nec4"),
+        deck(DIPOLE, "LD 1 1 3 3 0 1e-6 0", "LD 1 1 5 5 50"),
+        "parsed",
+    ),
+    (
+        "ld_series_zero_noop",
+        ("nec2", "nec4"),
+        deck(DIPOLE, "LD 0 1 3 3 0 0 0"),
+        "parsed",
+    ),
     (
         "ld_whole_tag_too_wide",
         ("nec2",),

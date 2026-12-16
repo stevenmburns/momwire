@@ -1440,6 +1440,8 @@ class Parser {
     bool load_spec(ll ldtyp, const Card &card, LoadSpec &spec) {
         if (ldtyp == 0 || ldtyp == 1) {
             double r = card.f(4), l = card.f(5), c = card.f(6);
+            const std::string why = nec5::ld_rlc_refusal(ldtyp == 1, r, l, c);
+            if (!why.empty()) deck_error(why);
             if (r == 0.0 && l == 0.0 && c == 0.0) return false;
             spec = LoadSpec{ldtyp == 0 ? "series" : "parallel", r, l, c, 0.0};
             return true;

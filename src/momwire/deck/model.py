@@ -27,6 +27,7 @@ import math
 from dataclasses import dataclass, field
 
 from .._wire_loading import DistributedRLC, rlc_impedance
+from ._cards import DeckError, ld_rlc_refusal
 
 __all__ = [
     "DeckModel",
@@ -166,6 +167,11 @@ class LoadSpec:
     c: float = 0.0
     x: float = 0.0
 
+    def __post_init__(self):
+        why = ld_rlc_refusal(self.kind, self.r, self.l, self.c)
+        if why is not None:
+            raise DeckError(why)
+
     def impedance(self, freq_hz: float) -> complex:
         omega = 2.0 * math.pi * freq_hz
         if self.kind == "fixed":
@@ -180,7 +186,7 @@ class LoadSpec:
             # subtly different would eventually disagree.  The UNITS are
             # the caller's: ohms/henries/farads here, per metre there.
             if self.r == 0.0 and self.l == 0.0 and self.c == 0.0:
-                return complex("inf") if self.kind == "parallel" else 0j
+                return 0j  # series: a parallel one refuses in __post_init__
             return complex(rlc_impedance(self.kind, self.r, self.l, self.c, omega))
         raise ValueError(f"unknown load kind {self.kind!r}")
 

@@ -429,6 +429,14 @@ CASES = {
         deck("LD 0,2,9,0,0.,0.,0."),
         "addresses node 9 of tag 2",
     ),
+    # an all-zero parallel RLC has no impedance and refuses; its address
+    # is still read first, and a partly zero one reads on
+    "ld 1 all zero": (deck("LD 1,2,3,0,0.,0.,-0."), "LD 1 with R = L = C = 0"),
+    "ld 1 all zero still addressed": (
+        deck("LD 1,2,9,0,0.,0.,0."),
+        "addresses node 9 of tag 2",
+    ),
+    "ld 1 partly zero": (deck("LD 1,2,3,0,0.,1e-6,0."), "parsed"),
     "ld 4 short": (deck("LD 4,2,3,0,50."), "parsed"),
     "ld 0 short": (deck("LD 0,2,3,0,50.,1e-6"), "parsed"),
     "ld 6": (deck("LD 6,2,3,0,50.,1."), "LD type 6 is not part"),
