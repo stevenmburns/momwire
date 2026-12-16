@@ -79,6 +79,9 @@ def test_every_fixture_deck_builds_the_same(basis, acc):
 GW = "GW 1 11 0 0 -.25 0 0 .25 .001\n"
 FR = "FR 0 1 0 0 299.7925\n"
 EX = "EX 0 1 6 0 1 0\n"
+# ten segments: a segment end at the dipole's centre, fed beside it
+GW10 = "GW 1 10 0 0 -.25 0 0 .25 .001\n"
+EX5 = "EX 0 1 5 0 1 0\n"
 
 
 def deck(geometry: str = GW, body: str = FR + EX + "XQ\n", ge: str = "GE 0") -> str:
@@ -103,20 +106,46 @@ CASES: list[tuple[str, str, str]] = [
         ),
         "built",
     ),
+    # A wire ending on the dipole's sixth segment's midpoint is no junction:
+    # NEC-4.2 refuses the deck as intersecting segments, and so does the slot,
+    # before the build (licensed NEC-4.2, black box, 12-15: segments 6 and 12;
+    # 6 and 12, 6 and 17; 6 and 27).
     (
         "t_junction",
         deck(GW + "GW 2 5 0 0 0 .3 0 0 .001\n", body=FR + EX + "XQ\n"),
-        "built",
+        "seam",
     ),
     (
         "cross_junction",
         deck(GW + "GW 2 5 0 0 0 .3 0 0 .001\nGW 3 5 0 0 0 -.3 0 0 .001\n"),
+        "seam",
+    ),
+    # the same joined at a segment end of the dipole: junctions, built
+    (
+        "t_junction_at_a_segment_end",
+        deck(GW10 + "GW 2 5 0 0 0 .3 0 0 .001\n", body=FR + EX5 + "XQ\n"),
+        "built",
+    ),
+    (
+        "cross_junction_at_a_segment_end",
+        deck(
+            GW10 + "GW 2 5 0 0 0 .3 0 0 .001\nGW 3 5 0 0 0 -.3 0 0 .001\n",
+            body=FR + EX5 + "XQ\n",
+        ),
         "built",
     ),
     ("square_loop", deck(SQUARE, body=FR + "EX 0 1 2 0 1\nXQ\n"), "built"),
     (
         "parasitic_loop",
         deck(GW + SQUARE.replace("GW 1", "GW 5").replace(" 0 0 0 .2", " .5 0 0 .7")),
+        "seam",
+    ),
+    (
+        "parasitic_loop_at_a_segment_end",
+        deck(
+            GW10 + SQUARE.replace("GW 1", "GW 5").replace(" 0 0 0 .2", " .5 0 0 .7"),
+            body=FR + EX5 + "XQ\n",
+        ),
         "built",
     ),
     (
