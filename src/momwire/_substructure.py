@@ -93,7 +93,7 @@ from typing import NamedTuple
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from . import _fill_report, _lapack
+from . import _fill_report, _kcl_nullspace, _lapack
 from ._rotational_symmetry import RotationalSymmetryRefused
 
 # "off", "fallback" or "prefer": see the module docstring (momwire#2238).
@@ -571,8 +571,7 @@ def constrained_solve(f, rhs, kcl_A):
     if kcl_A.shape[0] == 0:
         return w
     X = apply_inverse(f, kcl_A.T.astype(np.complex128))
-    lam = _lapack.solve(kcl_A @ X, kcl_A @ w)
-    return w - X @ lam
+    return _kcl_nullspace.schur_step(w, X, kcl_A)
 
 
 def _bs2_prepare(solver):

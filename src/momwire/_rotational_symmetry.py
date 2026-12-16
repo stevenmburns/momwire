@@ -1994,9 +1994,8 @@ def _constrained(lu, rhs, rows, cols):
     if rows.shape[0] == 0:
         return _lapack.lu_solve(lu, rhs)
     sol = _lapack.lu_solve(lu, np.hstack([rhs, cols]))
-    W, X = sol[:, : rhs.shape[1]], sol[:, rhs.shape[1] :]
-    lam = _lapack.solve(rows @ X, rows @ W)
-    return W - X @ lam
+    r = rhs.shape[1]
+    return _kcl_nullspace.schur_step(sol[:, :r], sol[:, r:], rows)
 
 
 def solve_ports(blocks, B, kcl_A, sectors, axial, plans=None):
@@ -2305,8 +2304,7 @@ def solve(solver, Z, v, kcl_A, sectors, axial, row_of=None):
     if kcl_A.shape[0] == 0:
         return w
     X = z_inv(kcl_A.T.astype(np.complex128))
-    lam = _lapack.solve(kcl_A @ X, kcl_A @ w)
-    return w - X @ lam
+    return _kcl_nullspace.schur_step(w, X, kcl_A)
 
 
 def sector_fill(solver, geom, supp_seg, polys, sectors, axial, n_basis_total):

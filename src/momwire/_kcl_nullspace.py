@@ -4,7 +4,8 @@ opt-in feature `kcl_nullspace`).
 `BSplineSolver` enforces current conservation at its junctions as constraint
 rows A (`kcl_A`) and solves the saddle-point system [Z Aᵀ; A 0] by a Schur
 complement: one factor of Z, with the n_c columns of Aᵀ back-substituted as
-extra right-hand sides (`_solve_with_kcl` and its three siblings). On the
+extra right-hand sides (`_solve_with_kcl` and its three siblings; the
+multiplier step every Schur route shares is `schur_step`). On the
 B-spline lanes A has a shape that makes the null space of A trivially sparse:
 
 - every entry is +1, -1 or 0;
@@ -306,3 +307,22 @@ def solve_factored(lu_piv, V, p):
     """`solve_reduced`'s solve half, on `factor_reduced`'s factors."""
     Vr = np.asfortranarray(reduce_rhs(V, p))
     return expand(_lapack.lu_solve(lu_piv, Vr, overwrite_b=True), p)
+
+
+def schur_step(W, X, A):
+    """The Schur route's multiplier step: with W = Z⁻¹ rhs and X = Z⁻¹ Bᵀ
+    already solved, the solution of [Z Bᵀ; A 0][x; λ] = [rhs; 0] is
+    x = W - X λ, (A X) λ = A W. B = A on the dense and split routes; a
+    sector harmonic's multiplier columns are its conjugate rows.
+
+    Single-k: X (n, n_c), W (n,) or (n, r). Stacked over k: X (n_k, n, n_c),
+    W (n_k, n, r), with r = 1 for a vector right-hand side (bitwise the
+    same as the vector form the stacked swept route used to write out).
+    Both are matmuls broadcast over k: `einsum` ran the stacked
+    contractions as a one-thread C loop, 51 of 60 s of a dense
+    one-frequency sweep at n ~ 8,000, n_c ~ 2,000 (momwire#1900). The small
+    λ solve runs at the caller's scope; no `mixed_lu_scope` reaches it.
+    """
+    if X.ndim == 3:
+        return W - X @ _lapack.solve_stacked(A @ X, A @ W)
+    return W - X @ _lapack.solve(A @ X, A @ W)
