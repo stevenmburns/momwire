@@ -1109,23 +1109,6 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
             basis=_PulseBasis(geom=geom, k=self.k),
         )
 
-    def _port_solutions_swept(self, k_array):
-        """Per-k `PortSolution` generator behind `compute_y_matrix_swept` and
-        `compute_port_solution_swept` (momwire#252's contract).
-
-        A plain loop over `compute_port_solution` — this family has no
-        batched assembly to preserve, so the per-k core IS the single-k entry
-        point and the swept Y cannot drift from the stacked single-k Y by so
-        much as an ulp. The geometry build is already cached on the instance,
-        and `_assemble_Z` takes its `omega` from the `k` it is passed, so
-        nothing but the frequency triple has to move per step.
-        """
-        with self._k_restored():
-            for kk in np.asarray(k_array, dtype=float):
-                self._checkpoint()  # top of each frequency iteration
-                self._set_k(kk)
-                yield self.compute_port_solution()
-
     # ------------------------------------------------------------------
     # field readout
 

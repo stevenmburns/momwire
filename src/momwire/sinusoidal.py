@@ -9183,22 +9183,6 @@ class SinusoidalSolver(
             basis=_SegmentBasis(geom=geom, seg_view=seg_view, k=k_solve),
         )
 
-    def _port_solutions_swept(self, k_array):
-        """Per-k `PortSolution` generator behind `compute_y_matrix_swept` and
-        `compute_port_solution_swept` (#252).
-
-        A plain loop over `compute_port_solution` — there is no batched
-        assembly on this family, so the per-k core IS the single-k entry
-        point and the swept Y cannot drift from the stacked single-k Y by so
-        much as an ulp. The only work worth hoisting (the geometry build) is
-        already cached on the instance.
-        """
-        with self._k_restored():
-            for kk in np.asarray(k_array, dtype=float):
-                self._checkpoint()  # top of each frequency iteration
-                self._set_k(kk)
-                yield self.compute_port_solution()
-
     def compute_impedance_swept(self, k_array):
         """Loop over wavenumbers. Per-call work that doesn't depend on k
         (geometry build, source-vector index, the set of bases that touch

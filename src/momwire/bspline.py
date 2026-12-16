@@ -11782,13 +11782,7 @@ class BSplineSolver(
         # same-edge pairs (momwire#2063 step 3), so no fill reads the prep.
         if self._swept_reads_plan(self._build_geometry()):
             _refuse_complex_k(k_array, "the swept B-spline same-edge fill")
-            with self._k_restored():
-                for i, kk in enumerate(np.asarray(k_array, dtype=float)):
-                    self._checkpoint()  # top of each frequency iteration
-                    self._set_k(kk)
-                    z, _ = self.compute_impedance()
-                    z_out[i] = z
-            return z_out
+            return self._impedances_per_k(k_array, z_out)
         prep = self._same_edge_prep(self._build_geometry())
         with self._k_restored():
             for i, kk, same_edge_k in self._same_edge_prep_swept_chunks(prep, k_array):

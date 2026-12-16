@@ -2724,17 +2724,9 @@ class HMatrixSolver(BSplineSolver):
             return super().compute_impedance_swept(k_array)
         _refuse_complex_k(k_array, "HMatrixSolver.compute_impedance_swept")
         k_array = np.asarray(k_array, dtype=float)
-        n_ports = self._port_count()
-        if n_ports == 1:
-            z_out = np.zeros(k_array.shape[0], dtype=np.complex128)
-        else:
-            z_out = np.zeros((k_array.shape[0], n_ports), dtype=np.complex128)
-        with self._k_restored():
-            for i, kk in enumerate(k_array):
-                self._set_k(kk)
-                z, _ = self.compute_impedance()
-                z_out[i] = z
-        return z_out
+        return self._impedances_per_k(
+            k_array, self._swept_z_out(k_array, self._port_count())
+        )
 
     def _port_solutions_swept(self, k_array):
         """Swept ports on the accelerated operator — the `compute_y_matrix_swept`
@@ -2805,11 +2797,7 @@ class HMatrixSolver(BSplineSolver):
             yield from super()._port_solutions_swept(k_array)
             return
         _refuse_complex_k(k_array, "HMatrixSolver._port_solutions_swept")
-        with self._k_restored():
-            for kk in np.asarray(k_array, dtype=float):
-                self._checkpoint()  # top of each frequency iteration
-                self._set_k(kk)
-                yield self.compute_port_solution()
+        yield from self._port_solutions_per_k(k_array)
 
     def __init__(
         self,

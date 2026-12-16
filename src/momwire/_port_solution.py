@@ -159,22 +159,75 @@ class _SweptPortSolutions:
 
     A family supplies:
 
-    * `_port_solutions_swept(k_array)` — a generator yielding one
-      `PortSolution` per wavenumber, in `k_array` order, whose per-k core is
-      the family's own `compute_port_solution` wherever the family has no
-      batched accelerator to preserve. It must put the frequency triple back
-      the way it found it.
     * `_port_count()` — how many ports `compute_port_solution` would return,
       answered without solving (so an empty sweep still gets its shape).
+    * `_port_solutions_swept(k_array)` — ONLY where it has a batched core to
+      preserve (or a refusal to raise first): a generator yielding one
+      `PortSolution` per wavenumber, in `k_array` order, that puts the
+      frequency triple back the way it found it. The default is the plain
+      per-k loop over `compute_port_solution`, `_port_solutions_per_k`.
+    * `compute_impedance_swept(k_array)` — likewise only to override the
+      default per-k loop over `compute_impedance`, `_impedances_per_k`.
 
     The generator is what bounds memory: `compute_y_matrix_swept` keeps only
     the Y blocks, so a batched family's per-chunk solution columns die with
     their chunk instead of accumulating across the sweep.
+
+    The two per-k loops are the swept cores of every family without a
+    batched assembly and of the accelerated operators' own routes. Being the
+    single-k entry point in a loop, they cannot drift from the stacked
+    single-k answers by so much as an ulp; each checks for cancellation at
+    the top of every frequency.
     """
 
+    def _port_solutions_per_k(self, k_array):
+        """One `compute_port_solution()` per wavenumber, lazily."""
+        with self._k_restored():
+            for kk in np.asarray(k_array, dtype=float):
+                self._checkpoint()  # top of each frequency iteration
+                self._set_k(kk)
+                yield self.compute_port_solution()
+
     def _port_solutions_swept(self, k_array):
-        """Per-k `PortSolution` generator — implemented by each family."""
-        raise NotImplementedError
+        """Per-k `PortSolution` generator: the plain per-k loop unless the
+        family overrides it."""
+        yield from self._port_solutions_per_k(k_array)
+
+    @staticmethod
+    def _swept_z_out(k_array, n_ports):
+        """The swept Z array: `(n_k,)` for one port, `(n_k, n_ports)`
+        otherwise — the shape `compute_impedance` gives per k, stacked."""
+        n_k = k_array.shape[0]
+        return np.zeros(n_k if n_ports == 1 else (n_k, n_ports), dtype=np.complex128)
+
+    def _impedances_per_k(self, k_array, z_out):
+        """Fill `z_out[i]` with `compute_impedance()` at `k_array[i]`."""
+        with self._k_restored():
+            for i, kk in enumerate(k_array):
+                self._checkpoint()  # top of each frequency iteration
+                self._set_k(kk)
+                z, _ = self.compute_impedance()
+                z_out[i] = z
+        return z_out
+
+    def _configured_port_voltages(self):
+        """Every port's configured drive, read without a geometry so
+        `refuse_undriven` can run ahead of the fill. Here the gap feeds; a
+        family with more port kinds extends it."""
+        return [v for _, _, v in self.feeds]
+
+    def compute_impedance_swept(self, k_array):
+        """Driving-point impedance over a batch of wavenumbers; `[i]` is
+        `compute_impedance()[0]` at `k_array[i]`, bit for bit.
+
+        The default: a per-k loop over `compute_impedance` itself. Families
+        with a batched assembly override it."""
+        # Up front, so an undriven deck refuses even at an empty sweep.
+        refuse_undriven(self._configured_port_voltages())  # momwire#1164
+        k_array = np.asarray(k_array, dtype=float)
+        return self._impedances_per_k(
+            k_array, self._swept_z_out(k_array, self._port_count())
+        )
 
     def _port_count(self):
         """Port count without solving — implemented by each family."""
