@@ -178,8 +178,10 @@ def test_the_numpy_moments_are_the_extension_moments(monkeypatch):
 
 
 def test_bs2_reads_the_shared_rule():
-    # one core: bs2's listing constants and touch lists are the shared ones
-    assert _bs._segment_touch_lists is _remainder_graded.segment_touch_lists
+    # one core: bs2's listing constants are the shared ones, and it lists
+    # through the shared post-processing (no touch lists of its own)
+    assert not hasattr(_bs, "_segment_touch_lists")
+    assert not hasattr(_bs, "_dilate_pairs")
     assert _bs._REMAINDER_GRADED_C == _remainder_graded.LIST_C == 4.0
     assert _bs._REMAINDER_GRADED_MIN_Q == _remainder_graded.MIN_Q == 16
     assert _bs._REMAINDER_GRADED_EDGE_TOL == _remainder_graded.EDGE_TOL

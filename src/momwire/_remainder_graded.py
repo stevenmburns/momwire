@@ -60,7 +60,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from . import _sommerfeld
+from . import _quadrature, _sommerfeld
 from ._quadrature import leggauss
 from ._vec3 import norm3
 
@@ -526,6 +526,136 @@ def segment_touch_lists(seg_l, seg_r):
 def _acc_has(name):
     acc = _sommerfeld._acc
     return acc is not None and hasattr(acc, name)
+
+
+def pair_max(I, J, Q, n):
+    """The distinct (I, J) pairs, sorted by I then J, each with its largest Q."""
+    uk, inv = np.unique(I * n + J, return_inverse=True)
+    qmax = np.zeros(uk.size, dtype=np.int64)
+    np.maximum.at(qmax, inv, Q)
+    return uk // n, uk % n, qmax
+
+
+def csr_expand(ptr, idx, rows):
+    """For each entry of `rows`, every member of its CSR list: returns
+    `(k, members)` with `k` the position in `rows` each member came from."""
+    counts = np.diff(ptr)[rows]
+    k = np.repeat(np.arange(rows.size), counts)
+    off = np.arange(k.size) - np.repeat(np.cumsum(counts) - counts, counts)
+    return k, idx[ptr[rows][k] + off]
+
+
+def dilate_pairs(ptr, idx, I, J, Q, n, rows=None):
+    """The one-ring of listed pairs: each (I, J, Q) spread to every (a, b)
+    with a touching I and b touching J (CSR touch lists `ptr`, `idx`), then
+    the distinct pairs, sorted by I then J, each at its largest Q. `rows`
+    (sorted local indices, None for all) keeps only those output rows.
+
+    Rows, then columns, reducing to the distinct pairs in between: the
+    product of both touch lists at once is |touch(i)|·|touch(j)| entries per
+    listed pair (momwire#1201). Even so, at a hub of N radials each side is
+    N^3 entries (37.6M at 256 for 861k distinct pairs, 4.6 s), so the
+    accelerator forms the same answer a row at a time
+    (`graded::dilate_pairs`, momwire#2337): touching is symmetric, so row a
+    is the pairs on the rows touching a, spread over their sources' touch
+    lists. The same integer max over the same set; this body is the
+    reference it is tested against.
+    """
+    if _acc_has("remainder_dilate_pairs"):
+        # over the touch lists' own segments: `n` may count more (SG keys its
+        # pairs over the whole class list), which only the numpy body's
+        # `I * n + J` key reads
+        return _sommerfeld._acc.remainder_dilate_pairs(
+            ptr, idx, I, J, Q, ptr.size - 1, rows
+        )
+    k1, ii = csr_expand(ptr, idx, I)
+    I, J, Q = pair_max(ii, J[k1], Q[k1], n)
+    k2, jj = csr_expand(ptr, idx, J)
+    I, J, Q = pair_max(I[k2], jj, Q[k2], n)
+    if rows is not None:
+        on = np.isin(I, rows)
+        I, J, Q = I[on], J[on], Q[on]
+    return I, J, Q
+
+
+def raised_pair_list(
+    nodes,
+    seg_l,
+    seg_r,
+    gz,
+    base,
+    cap,
+    c,
+    *,
+    edge_tol=0.0,
+    n=None,
+    dilate=True,
+    obs=None,
+):
+    """The segment pairs a Galerkin remainder fill raises above `base`:
+    `_quadrature.remainder_qp_pairs` over the observer `nodes`, symmetrised,
+    then dilated to the touching pairs. `(I, J, Q)` int64, sorted by I then
+    J; empty for a deck with nothing grazing.
+
+    The one post-processing bs2's above-plane (`_remainder_qp_pairs`) and
+    below/below (`_below_remainder_pairs`) listings and SG's two
+    (`_sinusoidal_mp.remainder_raised_pairs`, `remainder_Q_above`) share
+    (momwire#1189, #1201, #1672). The rule's constants stay each caller's.
+
+    Symmetrised: pair (i, j) and pair (j, i) are the same near-image ridge
+    read from either side (the remainder field is reciprocal), and the dense
+    fill's Q is symmetric because both are filled at one order. Each takes
+    the larger of the two readings, which keeps that true.
+
+    Dilated (`dilate`): a pair's ridge does not stop at a segment boundary.
+    The near-image ridge of pair (i, j) runs on into the pairs whose
+    segments TOUCH i and j, where it is a corner feature of the same width
+    that the base-order nodes of neither segment can see. The deck-wide
+    order resolved those corners by accident; a per-pair order has to raise
+    them on purpose. Measured on #631's grazing wire (n = 16, h/lambda =
+    1.09e-4): the pairs alone land 6.6e-3 from a q = 192 reference where the
+    deck-wide order lands 1.5e-3; with this one-ring they land 2.6e-7 from
+    the deck-wide answer. One side at a time, reducing to the distinct pairs
+    in between (`dilate_pairs`). `dilate=False` takes each distinct pair's
+    largest reading and nothing more (bs2's `_REMAINDER_PAIR_DILATE` switch,
+    not a supported configuration).
+
+    `n` is the index range the pairs are keyed over (default: the segments
+    handed in; SG keys over its whole class list). `obs` (momwire#2318, a
+    restricted fill's observers: sorted local indices, None for all) lists
+    only the pairs observed there, and they are the full list's pairs with
+    those observers, orders and order alike. A listed pair's observer is a
+    segment touching the observer of a symmetrised reading (the one-ring
+    moves the observer side first, then only the source side), so the
+    readings whose observer touches `obs` carry every order those pairs
+    take; the rest are dropped before the dilation's `unique`.
+    """
+    I, J, Q = _quadrature.remainder_qp_pairs(
+        nodes, seg_l, seg_r, gz, base, cap, c, edge_tol=edge_tol
+    )
+    if I.size == 0:
+        return I, J, Q
+    n = int(seg_l.shape[0]) if n is None else n
+    I, J = np.concatenate([I, J]), np.concatenate([J, I])
+    Q = np.concatenate([Q, Q])
+    ptr = idx = None
+    if obs is not None:
+        obs = np.asarray(obs, dtype=np.int64)
+        reach = obs
+        if dilate:
+            ptr, idx = segment_touch_lists(seg_l, seg_r)
+            reach = np.unique(csr_expand(ptr, idx, obs)[1])
+        on = np.isin(I, reach)
+        I, J, Q = I[on], J[on], Q[on]
+    if dilate:
+        if ptr is None:
+            ptr, idx = segment_touch_lists(seg_l, seg_r)
+        return dilate_pairs(ptr, idx, I, J, Q, n, obs)
+    I, J, Q = pair_max(I, J, Q, n)
+    if obs is not None:
+        on = np.isin(I, obs)
+        I, J, Q = I[on], J[on], Q[on]
+    return I, J, Q
 
 
 def point_pairs(obs, seg_l, seg_r, gz, base, obs_seg=None):
