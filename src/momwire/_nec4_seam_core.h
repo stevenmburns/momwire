@@ -105,11 +105,12 @@ struct Seam {
 
 // `_nec4.render(text, basis=...)` up to the solve. `basis` must be one this
 // copy serves ("sinusoidal", "bs2", "sg"); any other
-// name is Declined. `refuse_duplicates=false` skips the sinusoidal, bs2 and sg
-// bases' refusal of a wire listed twice (`_nec4._REFUSES_DUPLICATES`,
-// momwire#2107),
-// for the front and fill comparisons alone, which hold the constructor's
-// #1042 merge to Python's on decks the slot itself no longer builds.
+// name is Declined. `refuse_duplicates=false` skips the slot's two geometry
+// refusals, of a wire listed twice (`_nec4._REFUSES_DUPLICATES`,
+// momwire#2107) and of intersecting segments
+// (`_nec4.segment_intersection_refusal`), for the front and fill comparisons
+// alone, which hold the constructor's #1042 merge to Python's on decks the
+// slot itself no longer builds.
 Seam seam(const std::string &latin1_text, const std::string &basis, bool refuse_duplicates = true);
 
 // `portal._portal.parse_deck(text, dialect)` alone: the reader, then the

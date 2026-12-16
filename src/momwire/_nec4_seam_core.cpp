@@ -384,6 +384,171 @@ std::string duplicate_wire_refusal(const Geometry &g, bool portal = false) {
            ") and run the deck again - momwire#2107";
 }
 
+// NEC-4.2's refusal of intersecting segments (`_nec4.segment_intersection_refusal`).
+constexpr double kIntersectBound = 1e-3;  // `_nec4._INTERSECT_BOUND`
+
+// `_nec4._segment_check_refuses`
+bool segment_check_refuses(const PortalDeck &deck) {
+    const Card *ge = nullptr;
+    for (const Card &card : deck.geometry)
+        if (card.mnemonic == "GE") ge = &card;
+    return ge == nullptr || (-0.5 <= ge->f(1) && ge->f(1) < 1.5);
+}
+
+struct Seg {
+    double a[3], u[3];
+    std::size_t row;
+};
+
+double dot3(const double *x, const double *y) { return x[0] * y[0] + x[1] * y[1] + x[2] * y[2]; }
+double clamp01(double x) { return std::min(1.0, std::max(0.0, x)); }
+
+// `_nec4._along`: {both ends of p0-p1 within `bound` of the line a + s u,
+// overlap of the two along it greater than `bound`}
+std::pair<bool, bool> along(const double *p0, const double *p1, const double *a, const double *u, double uu,
+                            double length, double bound) {
+    double w0[3], w1[3], r0[3], r1[3];
+    for (int c = 0; c < 3; c++) {
+        w0[c] = p0[c] - a[c];
+        w1[c] = p1[c] - a[c];
+    }
+    const double t0 = dot3(w0, u) / uu, t1 = dot3(w1, u) / uu;
+    for (int c = 0; c < 3; c++) {
+        r0[c] = w0[c] - u[c] * t0;
+        r1[c] = w1[c] - u[c] * t1;
+    }
+    const bool near = std::sqrt(dot3(r0, r0)) < bound && std::sqrt(dot3(r1, r1)) < bound;
+    const double lo = std::max(0.0, std::min(t0, t1));
+    const double hi = std::min(1.0, std::max(t0, t1));
+    return {near, (hi - lo) * length > bound};
+}
+
+// `_nec4._pairs_intersect`, one pair
+bool pair_intersects(const Seg &p, const Seg &q) {
+    const double *a = p.a, *u = p.u, *c = q.a, *v = q.u;
+    const double uu = dot3(u, u), vv = dot3(v, v);
+    const double li = std::sqrt(uu), lj = std::sqrt(vv);
+    const double bound = kIntersectBound * std::min(li, lj);
+    double w[3];
+    for (int k = 0; k < 3; k++) w[k] = a[k] - c[k];
+    const double b_ = dot3(u, v), d_ = dot3(u, w), e_ = dot3(v, w);
+    const double den = uu * vv - b_ * b_;
+    double s = den > 0.0 ? (b_ * e_ - vv * d_) / den : 0.0;
+    s = clamp01(s);
+    double t = (b_ * s + e_) / vv;
+    if (t < 0.0)
+        s = clamp01(-d_ / uu);
+    else if (t > 1.0)
+        s = clamp01((b_ - d_) / uu);
+    t = clamp01(t);
+    double gap[3];
+    for (int k = 0; k < 3; k++) gap[k] = (a[k] + u[k] * s) - (c[k] + v[k] * t);
+    const bool near = std::sqrt(dot3(gap, gap)) < bound;
+    const bool end_i = std::min(s, 1.0 - s) * li <= bound;
+    const bool end_j = std::min(t, 1.0 - t) * lj <= bound;
+    const bool crossing = near && !(end_i && end_j);
+    double cv[3], au[3];
+    for (int k = 0; k < 3; k++) {
+        cv[k] = c[k] + v[k];
+        au[k] = a[k] + u[k];
+    }
+    const std::pair<bool, bool> q_on_p = along(c, cv, a, u, uu, li, bound);
+    if (q_on_p.first) return q_on_p.second;
+    const std::pair<bool, bool> p_on_q = along(a, au, c, v, vv, lj, bound);
+    if (p_on_q.first) return p_on_q.second;
+    return crossing;
+}
+
+// `_nec4.intersecting_segments(structure)`: every pair of segments NEC-4.2's
+// geometry check refuses as intersecting, 0-based, `i < j`, in order. The
+// arithmetic is Python's, operation for operation (`_dot3` left to right, the
+// same clamps), so the two copies agree on every pair; the candidate sweep is
+// a superset either way and does not decide a verdict.
+std::vector<std::pair<std::size_t, std::size_t>> intersecting_segments(const Geometry &g) {
+    std::vector<Seg> segs;
+    for (std::size_t row = 0; row < g.wires.size(); row++) {
+        const GeometryWire &w = g.wires[row];
+        for (long long k = 0; k < w.n_seg; k++) {
+            // `_nec2_geometry._boundary`'s expression, at k and k + 1
+            const double t0 = static_cast<double>(k) / static_cast<double>(w.n_seg);
+            const double t1 = static_cast<double>(k + 1) / static_cast<double>(w.n_seg);
+            Seg s;
+            s.row = row;
+            for (int c = 0; c < 3; c++) {
+                const double d = w.p2[c] - w.p1[c];
+                s.a[c] = w.p1[c] + d * t0;
+                s.u[c] = (w.p1[c] + d * t1) - s.a[c];
+            }
+            segs.push_back(s);
+        }
+    }
+    const std::size_t n = segs.size();
+    std::vector<std::pair<std::size_t, std::size_t>> pairs;
+    if (n == 0) return pairs;
+    // boxes grown by each segment's own bound, swept along the axis of widest
+    // spread (Python's candidate search)
+    std::vector<std::array<double, 3>> lo(n), hi(n);
+    std::vector<double> reach(n);
+    double span_lo[3], span_hi[3];
+    for (std::size_t i = 0; i < n; i++) {
+        const Seg &s = segs[i];
+        reach[i] = kIntersectBound * std::sqrt(dot3(s.u, s.u));
+        for (int c = 0; c < 3; c++) {
+            const double b = s.a[c] + s.u[c];
+            lo[i][c] = std::min(s.a[c], b) - reach[i];
+            hi[i][c] = std::max(s.a[c], b) + reach[i];
+            span_lo[c] = i ? std::min(span_lo[c], lo[i][c]) : lo[i][c];
+            span_hi[c] = i ? std::max(span_hi[c], hi[i][c]) : hi[i][c];
+        }
+    }
+    int axis = 0;
+    for (int c = 1; c < 3; c++)
+        if (span_hi[c] - span_lo[c] > span_hi[axis] - span_lo[axis]) axis = c;
+    std::vector<std::size_t> order(n);
+    for (std::size_t i = 0; i < n; i++) order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](std::size_t x, std::size_t y) { return lo[x][axis] < lo[y][axis]; });
+    for (std::size_t p = 0; p < n; p++) {
+        const std::size_t i = order[p];
+        for (std::size_t q = p + 1; q < n; q++) {
+            const std::size_t j = order[q];
+            if (lo[j][axis] > hi[i][axis]) break;
+            if (segs[i].row == segs[j].row) continue;
+            // a segment of zero length is no segment (Python's `reach > 0`)
+            if (!(reach[i] > 0.0) || !(reach[j] > 0.0)) continue;
+            bool overlap = true;
+            for (int c = 0; c < 3; c++) overlap = overlap && lo[i][c] <= hi[j][c] && lo[j][c] <= hi[i][c];
+            if (!overlap) continue;
+            // the pair in the order Python asks it, the earlier sweep row first
+            if (pair_intersects(segs[i], segs[j])) pairs.push_back({std::min(i, j), std::max(i, j)});
+        }
+    }
+    std::sort(pairs.begin(), pairs.end());
+    return pairs;
+}
+
+// `_nec4.segment_intersection_refusal(structure)`: the sentence, or "".
+std::string segment_intersection_refusal(const Geometry &g) {
+    const std::vector<std::pair<std::size_t, std::size_t>> pairs = intersecting_segments(g);
+    if (pairs.empty()) return "";
+    std::vector<std::string> names;
+    std::map<std::string, long long> seen;
+    for (const GeometryWire &w : g.wires)
+        for (long long k = 0; k < w.n_seg; k++) {
+            const std::string tag = w.tag.str();
+            names.push_back("tag " + tag + " segment " + std::to_string(++seen[tag]));
+        }
+    std::string named;
+    for (std::size_t k = 0; k < pairs.size() && k < 6; k++)
+        named += (k ? "; " : "") + names[pairs[k].first] + " and " + names[pairs[k].second];
+    if (pairs.size() > 6) named += "; and " + std::to_string(pairs.size() - 6) + " more pairs";
+    return "segments of the deck's wires intersect: " + named +
+           ". Each pair comes closer than 1/1000 of the shorter segment's length at a point that is not a "
+           "segment end of both, so the wires cross or overlap where the deck joins nothing. NEC-4.2 refuses "
+           "such a deck at its geometry check, and this engine's NEC-4.2 slot does too: move the wires apart, "
+           "or divide them so that both have a segment end where they meet, and run the deck again";
+}
+
 // `_nec4.render_structure` / `solve`, up to `DeckSolver`.
 StructureSeam structure_seam(const std::string &text, const std::string &echo, bool closing,
                              const std::string &basis, bool refuse_duplicates) {
@@ -405,6 +570,13 @@ StructureSeam structure_seam(const std::string &text, const std::string &echo, b
         // Python)
         if (refuse_duplicates && (basis == "sinusoidal" || basis == "bs2" || basis == "sg")) {
             const std::string why = duplicate_wire_refusal(s.deck.structure);
+            if (!why.empty()) refuse(why);
+        }
+        // NEC-4.2's refusal of intersecting segments (Steve, 12-15), on every
+        // basis; a deck the duplicate's sentence did not stop has no wire
+        // listed twice here, since every basis this copy serves refuses one
+        if (refuse_duplicates && segment_check_refuses(s.deck)) {
+            const std::string why = segment_intersection_refusal(s.deck.structure);
             if (!why.empty()) refuse(why);
         }
         s.kind = StructureSeam::served;
