@@ -7726,10 +7726,7 @@ class BSplineSolver(
         rhs[:, 1:] = kcl_A.T
         with self._mixed_scope():
             sol = _lu_solve(Z, rhs, overwrite_a=overwrite, overwrite_b=True)
-        w = sol[:, 0]
-        X = sol[:, 1:]
-        lam = _lapack.solve(kcl_A @ X, kcl_A @ w)
-        return w - X @ lam
+        return _kcl_nullspace.schur_step(sol[:, 0], sol[:, 1:], kcl_A)
 
     def _solve_with_kcl_ports(self, Z, V, kcl_A, overwrite=False):
         """Multi-port KCL-constrained Schur solve. V: (n_b, n_p), returns
@@ -7754,10 +7751,7 @@ class BSplineSolver(
         rhs[:, n_p:] = kcl_A.T
         with self._mixed_scope():
             sol = _lu_solve(Z, rhs, overwrite_a=overwrite, overwrite_b=True)
-        W = sol[:, :n_p]
-        X = sol[:, n_p:]
-        Lam = _lapack.solve(kcl_A @ X, kcl_A @ W)
-        return W - X @ Lam
+        return _kcl_nullspace.schur_step(sol[:, :n_p], sol[:, n_p:], kcl_A)
 
     def _solve_with_kcl_batch(self, Z, v, kcl_A):
         """k-batched KCL-constrained Schur solve. Z: (n_k, n_b, n_b),
@@ -7781,16 +7775,8 @@ class BSplineSolver(
         rhs[:, :, 0] = v[None, :]
         rhs[:, :, 1:] = kcl_A.T[None, :, :]
         sol = _lapack.solve_stacked(Z, rhs)  # (n_k, n_b, 1 + n_c)
-        w = sol[:, :, 0]
-        X = sol[:, :, 1:]
-        # The contractions are matmuls broadcast over k, as the single-k
-        # forms write them: plain `einsum` runs them as a one-thread C loop
-        # with no BLAS, O(n_c^2 n_b) per k, which was 51 of 60 s of a dense
-        # one-frequency sweep at n_b ~ 8,000, n_c ~ 2,000 (momwire#1900).
-        S = kcl_A @ X
-        Aw = (kcl_A @ w[:, :, None])[:, :, 0]
-        lam = _lapack.solve_stacked(S, Aw[:, :, None])[:, :, 0]
-        return w - (X @ lam[:, :, None])[:, :, 0]
+        x = _kcl_nullspace.schur_step(sol[:, :, :1], sol[:, :, 1:], kcl_A)
+        return x[:, :, 0]
 
     def _solve_with_kcl_swept_ports(self, Z, V, kcl_A):
         """k- and port-batched KCL-constrained Schur solve.
@@ -7811,13 +7797,7 @@ class BSplineSolver(
         rhs[:, :, :n_p] = V[None, :, :]
         rhs[:, :, n_p:] = kcl_A.T[None, :, :]
         sol = _lapack.solve_stacked(Z, rhs)
-        W = sol[:, :, :n_p]
-        X = sol[:, :, n_p:]
-        # matmuls broadcast over k, not `einsum` (see `_solve_with_kcl_batch`)
-        S = kcl_A @ X
-        AW = kcl_A @ W
-        Lam = _lapack.solve_stacked(S, AW)
-        return W - X @ Lam
+        return _kcl_nullspace.schur_step(sol[:, :, :n_p], sol[:, :, n_p:], kcl_A)
 
     # ------------------------------------------------------------------
     # Driver impedance
