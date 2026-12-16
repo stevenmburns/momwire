@@ -113,20 +113,17 @@ def _tent_index(geom):
 def _seg_map(geom, wire_perm, wire_flip, wires):
     """`(seg_img, seg_flip)` over the segments of `wires`: each segment's
     image under the element carrying wire w onto `wire_perm[w]`, taken
-    backwards when `wire_flip[w]`; -1 off `wires`."""
+    backwards when `wire_flip[w]`; -1 off `wires` (`RS.run_image` over the
+    segment runs)."""
     off = np.asarray(geom["seg_offsets"], dtype=np.int64)
-    n_seg = int(geom["n_segs_total"])
-    img = np.full(n_seg, -1, dtype=np.int64)
-    flip = np.zeros(n_seg, dtype=bool)
-    for w in wires:
-        u = int(wire_perm[w])
-        n_w, n_u = int(off[w + 1] - off[w]), int(off[u + 1] - off[u])
-        if n_w != n_u:
-            raise _refuse(f"wire {w} has {n_w} segments and its image {u} {n_u}")
-        local = np.arange(n_w, dtype=np.int64)
-        img[off[w] : off[w + 1]] = off[u] + (local[::-1] if wire_flip[w] else local)
-        flip[off[w] : off[w + 1]] = bool(wire_flip[w])
-    return img, flip
+
+    def mismatch(w, u, n_w, n_u):
+        return _refuse(f"wire {w} has {n_w} segments and its image {u} {n_u}")
+
+    runs = RS.segment_runs(off[:-1], off[-1])
+    return RS.run_image(
+        runs, wire_perm, wire_flip, wires, int(geom["n_segs_total"]), mismatch
+    )
 
 
 def _tent_images(geom, index, tents, seg_img, seg_flip):
