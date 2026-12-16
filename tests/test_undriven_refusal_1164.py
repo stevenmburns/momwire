@@ -62,13 +62,11 @@ def _solver(cls, feeds, **kw):
 @pytest.mark.parametrize("_name, cls, kw", FAMILIES, ids=IDS)
 def test_a_zero_volt_deck_refuses_on_every_entry(_name, cls, kw):
     s = _solver(cls, [(0, 5.0, 0j)], **kw)
-    calls = [s.compute_impedance]
-    # The pulse family has no swept impedance entry to guard.
-    if hasattr(s, "compute_impedance_swept"):
-        calls += [
-            lambda: s.compute_impedance_swept(np.array([s.k])),
-            lambda: s.compute_impedance_swept(np.array([])),
-        ]
+    calls = [
+        s.compute_impedance,
+        lambda: s.compute_impedance_swept(np.array([s.k])),
+        lambda: s.compute_impedance_swept(np.array([])),
+    ]
     for call in calls:
         with pytest.raises(ValueError) as exc:
             call()

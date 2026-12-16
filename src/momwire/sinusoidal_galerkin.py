@@ -6863,11 +6863,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         sweep.
         """
         self._refuse_junction_port_solve()
-        with self._k_restored():
-            for kk in np.asarray(k_array, dtype=float):
-                self._checkpoint()
-                self._set_k(kk)
-                yield self.compute_port_solution()
+        yield from self._port_solutions_per_k(k_array)
 
     def compute_impedance_swept(self, k_array):
         """Driving-point impedance over a batch of wavenumbers — a per-k loop
@@ -6882,14 +6878,4 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         # Up front, so an undriven deck refuses even at an empty sweep.
         refuse_undriven(self._port_voltages())
         k_array = np.asarray(k_array, dtype=float)
-        n_p = self.n_ports
-        z_out = np.zeros(
-            k_array.shape[0] if n_p == 1 else (k_array.shape[0], n_p),
-            dtype=np.complex128,
-        )
-        with self._k_restored():
-            for i, kk in enumerate(k_array):
-                self._checkpoint()
-                self._set_k(kk)
-                z_out[i], _alpha = self.compute_impedance()
-        return z_out
+        return self._impedances_per_k(k_array, self._swept_z_out(k_array, self.n_ports))
