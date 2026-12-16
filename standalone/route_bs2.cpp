@@ -27,139 +27,30 @@
 #include "_bspline_nec4_run_core.h"
 #endif
 
-#include "_somm_below_fill_core.h"
-
 #include "_nec5_bspline_printout_core.h"
 #include "_nec5_bspline_seam_core.h"
-#include "_somm_grid_core.h"
 
 #include <algorithm>
 #include <complex>
 #include <cstdint>
-#include <cstdio>
-#include <utility>
 #include <vector>
 
 #include "blas.h"
 
 extern "C" {
-// The CBLAS face of the same static library (LP64: int dimensions).
-void MWN(cblas_dsyrk)(int, int, int, int, int, double, const double *, int, double, double *, int);
-void MWN(cblas_dgemm)(int, int, int, int, int, int, double, const double *, int, const double *, int, double,
-                      double *, int);
-void MWN(cblas_dgemv)(int, int, int, int, double, const double *, int, const double *, int, double, double *,
-                      int);
-double MWN(cblas_ddot)(int, const double *, int, const double *, int);
-void MWN(cblas_zgemm)(int, int, int, int, int, int, const void *, const void *, int, const void *, int,
-                      const void *, void *, int);
-void MWN(cblas_zgemv)(int, int, int, int, const void *, const void *, int, const void *, int, const void *,
-                      void *, int);
-void MWN(cblas_zdotu_sub)(int, const void *, int, const void *, int, void *);
-void MWN(cblas_zdotc_sub)(int, const void *, int, const void *, int, void *);
-void MWN(zgesv_)(const int *, const int *, void *, const int *, int *, void *, const int *, int *);
+// SciPy's symmetric factor (LP64), the launcher's `_lapack` one.
 void MWX(zsytrf_)(char *, int *, std::complex<double> *, int *, int *, std::complex<double> *, int *, int *);
 void MWX(zsytrs_)(char *, int *, int *, std::complex<double> *, int *, int *, std::complex<double> *, int *,
                   int *);
 }
 
+#define MW_ROUTE_LP64 1
+#define MW_ROUTE_CROSSING_CHEB 1
+#define MW_ROUTE_OWN_BS2_COUNTERS 1
+#include "route_common.h"
+
 namespace mw {
 namespace exe {
-
-namespace {
-
-using nec5::np_int;
-
-int i32(np_int v) { return static_cast<int>(v); }
-
-void a_dsyrk(int order, int uplo, int trans, np_int n, np_int k, double alpha, const double *a, np_int lda,
-             double beta, double *c, np_int ldc) {
-    MWN(cblas_dsyrk)(order, uplo, trans, i32(n), i32(k), alpha, a, i32(lda), beta, c, i32(ldc));
-}
-void a_dgemm(int order, int ta, int tb, np_int m, np_int n, np_int k, double alpha, const double *a, np_int lda,
-             const double *b, np_int ldb, double beta, double *c, np_int ldc) {
-    MWN(cblas_dgemm)(order, ta, tb, i32(m), i32(n), i32(k), alpha, a, i32(lda), b, i32(ldb), beta, c, i32(ldc));
-}
-void a_dgemv(int order, int trans, np_int m, np_int n, double alpha, const double *a, np_int lda, const double *x,
-             np_int incx, double beta, double *y, np_int incy) {
-    MWN(cblas_dgemv)(order, trans, i32(m), i32(n), alpha, a, i32(lda), x, i32(incx), beta, y, i32(incy));
-}
-double a_ddot(np_int n, const double *x, np_int incx, const double *y, np_int incy) {
-    return MWN(cblas_ddot)(i32(n), x, i32(incx), y, i32(incy));
-}
-void a_zgemm(int order, int ta, int tb, np_int m, np_int n, np_int k, const void *alpha, const void *a, np_int lda,
-             const void *b, np_int ldb, const void *beta, void *c, np_int ldc) {
-    MWN(cblas_zgemm)(order, ta, tb, i32(m), i32(n), i32(k), alpha, a, i32(lda), b, i32(ldb), beta, c, i32(ldc));
-}
-void a_zgemv(int order, int trans, np_int m, np_int n, const void *alpha, const void *a, np_int lda, const void *x,
-             np_int incx, const void *beta, void *y, np_int incy) {
-    MWN(cblas_zgemv)(order, trans, i32(m), i32(n), alpha, a, i32(lda), x, i32(incx), beta, y, i32(incy));
-}
-void a_zdotu(np_int n, const void *x, np_int incx, const void *y, np_int incy, void *out) {
-    MWN(cblas_zdotu_sub)(i32(n), x, i32(incx), y, i32(incy), out);
-}
-void a_zdotc(np_int n, const void *x, np_int incx, const void *y, np_int incy, void *out) {
-    MWN(cblas_zdotc_sub)(i32(n), x, i32(incx), y, i32(incy), out);
-}
-void a_zgesv(const np_int *n, const np_int *nrhs, void *a, const np_int *lda, np_int *ipiv, void *b,
-             const np_int *ldb, np_int *info) {
-    const int nn = i32(*n), nr = i32(*nrhs), la = i32(*lda), lb = i32(*ldb);
-    std::vector<int> piv(static_cast<std::size_t>(std::max(nn, 1)));
-    int inf = 0;
-    MWN(zgesv_)(&nn, &nr, a, &la, piv.data(), b, &lb, &inf);
-    for (int i = 0; i < nn; i++) ipiv[i] = piv[static_cast<std::size_t>(i)];
-    *info = inf;
-}
-
-#if !MW_ROUTE_NEC4
-void dump_arrays(const std::string &dir, const std::vector<nec5::RunArrays> &arrays) {
-    for (std::size_t k = 0; k < arrays.size(); k++) {
-        const nec5::RunArrays &a = arrays[k];
-        const std::pair<const char *, const std::vector<cd> *> named[] = {
-            {"y", &a.y},         {"coeffs", &a.coeffs}, {"v_applied", &a.v_applied},
-            {"v_gap", &a.v_gap}, {"i_port", &a.i_port}, {"i_source", &a.i_source}};
-        for (const auto &nv : named) {
-            const std::string name = dir + "/" + std::to_string(k) + "_" + nv.first + ".bin";
-            if (std::FILE *w = std::fopen(name.c_str(), "wb")) {
-                std::fwrite(nv.second->data(), sizeof(cd), nv.second->size(), w);
-                std::fclose(w);
-            }
-        }
-    }
-}
-#endif
-
-}  // namespace
-
-bool configure_features(const std::vector<std::string> &names, bool stamped) {
-    bool ok = true;
-    for (const std::string &n : names) ok = ni_eval::request_feature(n, stamped) && ok;
-    return ok;
-}
-
-bool withdraw_features(const std::vector<std::string> &names) {
-    bool ok = true;
-    for (const std::string &n : names) ok = ni_eval::withdraw_feature(n) && ok;
-    return ok;
-}
-
-void stamp_uncertified(bool on) { ni_eval::stamp_uncertified(on); }
-
-// Line 2's last note (a deprecated executable name's, momwire#2090), after
-// the features' tail. Function-local, so no avx2 copy gains a start-up entry.
-namespace {
-// Line 2's two notes, the deck's pragma note then the rename note, apart from
-// the features so `nec5::engine_stamp` can cut them first (momwire#2158).
-std::pair<std::string, std::string> &line2_notes() {
-    static std::pair<std::string, std::string> notes;
-    return notes;
-}
-}  // namespace
-void stamp_notes(const std::string &pragma, const std::string &rename) { line2_notes() = {pragma, rename}; }
-
-void reset_features() {
-    ni_eval::reset_requested();
-    line2_notes() = {};
-}
 
 // The port solve's routes under `kcl_nullspace` (momwire#1898), both
 // dialects' (`bspline::solve_ports`).
@@ -177,25 +68,10 @@ void cross_keyed(long long &keyed, long long &declined) {
     declined = static_cast<long long>(r.keyed_declined);
 }
 
-// bs2's crossing serve under `crossing_cheb` (`crossing_serve_cheb`) counts
-// into the same `ni_eval` totals as razor2p's fill.
-void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows,
-                        long long &small) {
-    const ni_eval::CrossingChebCounts c = ni_eval::crossing_cheb_counts(false);
-    fills = static_cast<long long>(c.fills);
-    declined = static_cast<long long>(c.declined);
-    table_rows = static_cast<long long>(c.table_rows);
-    twin_rows = static_cast<long long>(c.exact_rows);
-    small = static_cast<long long>(c.small);
-}
-
 // This route's reuse is bs2's census (`pair_reuse`, momwire#2063): its
 // plans, not razor2p's.
 void reuse_plans(long long &built, long long &declined, long long &found) {
-    const mw::pair_reuse::Counters c = bspline::reuse::cache_counters();
-    built = static_cast<long long>(c.built);
-    declined = static_cast<long long>(c.declined);
-    found = static_cast<long long>(c.found);
+    plan_counts(bspline::reuse::cache_counters(), built, declined, found);
 }
 
 // The direct fill's windows assembled from the class values (momwire#2166),
@@ -211,14 +87,6 @@ std::string reuse_outcome() {
     if (c.wtiled + c.wwhole > 0)
         out += ", image " + std::to_string(c.wtiled) + " tiled, " + std::to_string(c.wwhole) + " whole";
     return out;
-}
-
-void configure_grid_cache(const std::string &tag) {
-    somm_core::configure_disk_cache(tag);
-    // the below/below table (the buried fill's): filled here, kept in the
-    // same store
-    somm_below::configure_below_store(true);
-    somm_below::set_source(somm_below::fill_source());
 }
 
 long long largest_solve(const std::string &latin1_text, bool open_end, long long *crossing_pairs,
@@ -284,12 +152,7 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
     np.zdotc_sub = &a_zdotc;  // `np.vdot` (the crossing split's ACA)
     np.zgesv = &a_zgesv;
     np.zgesvx = &MWX(zgesvx_);  // the network solve's expert driver (SciPy's)
-    nec5::EngineStamp stamp;
-    stamp.version = version;
-    stamp.variant = variant;
-    stamp.marker = ni_eval::requested_stamp();  // `_features.stamp()`'s tail
-    stamp.pragma_note = line2_notes().first;
-    stamp.rename_note = line2_notes().second;
+    const nec5::EngineStamp stamp = line2_stamp(version, variant);
 #if MW_ROUTE_NEC4
     // the NEC-4.2 slot's printout (route_sin.cpp's handling, over bs2)
     (void)arrays_dir;
@@ -299,28 +162,18 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
     la.lu = lp;
     la.sym = sym;
     la.np = np;
-    std::string out, why;
-    bool ok, go_on = false;
-    try {
-        ok = open_end ? bspline_nec4::printout_piece(latin1_text, stamp, la, out, why, go_on)
-                      : bspline_nec4::printout(latin1_text, stamp, la, out, why);
-    } catch (const std::bad_alloc &) {
-        if (failed) *failed = true;
-        if (failure_kind) *failure_kind = "MemoryError";
-        if (failure_message) *failure_message = "std::bad_alloc";
-        reason = "an allocation failed";
-        return false;
-    } catch (const std::exception &e) {
-        if (failed) *failed = true;
-        if (failure_kind) *failure_kind = "RuntimeError";
-        if (failure_message) *failure_message = e.what();
-        reason = e.what();
-        return false;
-    }
-    if (!ok) {
-        reason = why;
-        return false;
-    }
+    std::string out;
+    bool go_on = false;
+    const bool ok = classify_failure(
+        [&] {
+            std::string why;
+            const bool done = open_end ? bspline_nec4::printout_piece(latin1_text, stamp, la, out, why, go_on)
+                                       : bspline_nec4::printout(latin1_text, stamp, la, out, why);
+            if (!done) reason = why;
+            return done;
+        },
+        reason, failed, failure_kind, failure_message);
+    if (!ok) return false;
     printout = nec5::printout_bytes(out);
     if (served) *served = go_on;
     return true;
@@ -328,18 +181,8 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
     std::vector<nec5::RunArrays> arrays;
     const nec5::PrintoutResult r = nec5::bspline_printout(latin1_text, "bs2", stamp, lp, sym, np,
                                                           arrays_dir.empty() ? nullptr : &arrays, open_end);
-    if (r.route != nec5::PrintoutResult::printed) {
-        reason = r.reason;
-        if (failed) *failed = r.cxx_failed;
-        if (failure_kind) *failure_kind = r.failure_kind;
-        if (failure_message) *failure_message = r.failure_message;
-        return false;
-    }
-    printout = r.printout;
-    if (raised_kind) *raised_kind = r.raised_kind;
-    if (served) *served = r.seam == nec5::SeamResult::served && r.raised_kind.empty();
-    if (!arrays_dir.empty()) dump_arrays(arrays_dir, arrays);
-    return true;
+    return take_printout(r, arrays, arrays_dir, printout, reason, failed, failure_kind, failure_message,
+                         raised_kind, served);
 #endif
 }
 
