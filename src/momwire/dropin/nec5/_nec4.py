@@ -584,6 +584,9 @@ def duplicate_wire_refusal(structure, *, portal: bool = False) -> str | None:
 # dialect's reader serves 0 and -1 alone, and EZNEC's NEC-4.2 slot writes -1,
 # so a deck EZNEC wrote is never refused here: NEC-4.2 does not check it.
 _INTERSECT_BOUND = 1e-3
+# False only in the front comparisons, which build such a deck anyway as the
+# C++ dumps do (`refuse_duplicates=false`), as `_REFUSES_DUPLICATES` is emptied
+_REFUSES_INTERSECTIONS = True
 
 
 def _segment_check_refuses(deck) -> bool:
@@ -783,7 +786,7 @@ def solve(text: str, *, basis: str) -> Nec4Printout:
         raise Nec4Refusal(duplicate)
     # Every basis (Steve, 12-15), after the duplicate's sentence, which names
     # the copy to delete; pulse keeps its own words for a wire listed twice.
-    if duplicate is None and _segment_check_refuses(deck):
+    if _REFUSES_INTERSECTIONS and duplicate is None and _segment_check_refuses(deck):
         crossing = segment_intersection_refusal(deck.structure)
         if crossing is not None:
             raise Nec4Refusal(crossing)

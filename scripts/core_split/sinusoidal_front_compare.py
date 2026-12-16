@@ -86,13 +86,15 @@ def _points(text, echo, closing):
     The slot refuses a wire listed twice on this basis before the build
     (momwire#2107); the comparison still holds the constructor's own #1042
     merge to Python's, so it builds such a deck anyway, as the C++ dumps do
-    (`nec4::build(text, "sinusoidal", false)`)."""
-    saved = _nec4._REFUSES_DUPLICATES
+    (`nec4::build(text, "sinusoidal", false)`). The same for a deck whose
+    segments intersect, which the slot refuses on every basis."""
+    saved = _nec4._REFUSES_DUPLICATES, _nec4._REFUSES_INTERSECTIONS
     _nec4._REFUSES_DUPLICATES = frozenset()
+    _nec4._REFUSES_INTERSECTIONS = False
     try:
         return _points_built(text, echo, closing)
     finally:
-        _nec4._REFUSES_DUPLICATES = saved
+        _nec4._REFUSES_DUPLICATES, _nec4._REFUSES_INTERSECTIONS = saved
 
 
 def _points_built(text, echo, closing):
