@@ -486,6 +486,10 @@ std::vector<cd> load_impedances(const BuildTables &bt, ll n_ports, double omega,
         if (ld.kind == "fixed") {
             add = cd(ld.r, ld.x);
         } else if (ld.kind == "parallel") {
+            // all three zero refuses in the reader (`ld_rlc_refusal`); y == 0
+            // below is then an exact L-C cancellation, kept as the portal has it
+            if (ld.r == 0.0 && ld.l == 0.0 && ld.c == 0.0)
+                decline("an all-zero parallel load (the reference raises)");
             cd y(0.0, 0.0);
             if (ld.r != 0.0) y = py_add(y, cd(1.0 / ld.r, 0.0));
             if (ld.l != 0.0) y = py_add(y, py_div(cd(1.0, 0.0), py_mul(jw, cd(ld.l, 0.0))));

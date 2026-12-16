@@ -49,6 +49,7 @@ from ._cards import (
     DeckError,
     _to_float,
     gw_field_refusal,
+    ld_rlc_refusal,
     parse_card,
     wire_geometry_refusal,
 )
@@ -1564,12 +1565,11 @@ class _Nec5Parser:
             spec = LoadSpec("fixed", r=card.f(4), x=card.f(5))
             is_noop = spec.r == 0.0 and spec.x == 0.0
         else:
-            spec = LoadSpec(
-                "series" if kind == 0 else "parallel",
-                r=card.f(4),
-                l=card.f(5),
-                c=card.f(6),
-            )
+            rlc = "series" if kind == 0 else "parallel"
+            why = ld_rlc_refusal(rlc, card.f(4), card.f(5), card.f(6))
+            if why is not None:
+                raise DeckError(why)
+            spec = LoadSpec(rlc, r=card.f(4), l=card.f(5), c=card.f(6))
             is_noop = spec.r == 0.0 and spec.l == 0.0 and spec.c == 0.0
         if is_noop:
             # A zero-valued load is a no-op: it is stamped in SERIES with the

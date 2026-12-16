@@ -220,6 +220,10 @@ constexpr long long kMaxWireSegments = 10000000;
 // for a card every reader goes on to read.
 std::string gw_field_refusal(const Card &card);
 
+// `deck._cards.ld_rlc_refusal`: the sentence an LD 0 / LD 1 lumped RLC refuses
+// with (a parallel one with R = L = C = 0, which has no impedance), or "".
+std::string ld_rlc_refusal(bool parallel, double r, double l, double c);
+
 // `deck._cards.MAX_COORDINATE` and `wire_geometry_refusal`: `wire_geometry_scan`
 // folds `n` coordinates into the two flags the sentence reads (a radius only
 // clears `finite`); `wire_geometry_refusal` is the sentence, or "".
