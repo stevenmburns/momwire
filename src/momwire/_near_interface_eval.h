@@ -21,6 +21,7 @@
 #pragma once
 
 #include "_near_interface_core.h"
+#include "_py_text.h"
 
 #include <array>
 #include <complex>
@@ -603,7 +604,7 @@ bool crossing_cheb_scope_holds(const ChebSize &size);
 // later fill (0 restores the scope). Returns the previous setting.
 int64_t crossing_cheb_set_min_node_pairs(int64_t pairs);
 
-// Python's repr of a float (the refusals' numbers).
-std::string py_repr(double x);
+// Python's repr of a float (the refusals' numbers), `_py_text.h`'s.
+using ::mw::pytext::py_repr;
 
 }  // namespace ni_eval

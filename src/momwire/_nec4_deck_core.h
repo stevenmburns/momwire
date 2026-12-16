@@ -36,6 +36,7 @@
 #pragma once
 
 #include "_nec5_deck_core.h"
+#include "_py_text.h"
 
 #include <complex>
 #include <stdexcept>
@@ -221,9 +222,9 @@ Model parse(const std::string &latin1_text, Dialect dialect);
 std::string dump_parse(const std::string &latin1_text, Dialect dialect);
 std::string dump_model(const Model &model, const std::string &path);
 
-// Python's `repr(x)` of a float and `math.dist` of two 3-points (CPython
-// 3.12), for the tests that pin them against Python.
-std::string py_repr(double x);
+// Python's `repr(x)` of a float (`_py_text.h`'s) and `math.dist` of two
+// 3-points (CPython 3.12), for the tests that pin them against Python.
+using pytext::py_repr;
 double py_dist(const double a[3], const double b[3]);
 
 // `sum(math.dist(a, b) for a, b in zip(v, v[1:]))` over a GH card's

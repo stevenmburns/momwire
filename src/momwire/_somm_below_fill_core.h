@@ -38,6 +38,9 @@ struct TailCapped : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// Its sentence, `where` the grid node (R1, theta): `TailCapped`'s what().
+std::string tail_capped_message(int panels, double rho, double h, double w_r1, double w_th);
+
 // `iv_surfaces_direct_below(eps_t, k2, R1, theta, omega=omega, mu=mu)` at
 // the grid fill's rtol (1e-9, the contour's 1e-11) over n points: `out` is
 // (4, n), the surfaces in `_SURF_KEYS` order.

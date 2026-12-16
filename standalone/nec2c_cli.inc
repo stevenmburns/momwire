@@ -20,7 +20,11 @@
 // engine flags this build does not carry (`--basis` another basis,
 // `--cache-stats`, `--selftest`) are refused at the probe, exit 3.
 
+#include "_py_text.h"
+
 namespace nec2cli {
+
+using ::mw::pytext::py_repr;
 
 const char *const ARG_ERROR_INPUT = "ERROR getting input file from command line";    // _shell
 const char *const ARG_ERROR_OUTPUT = "ERROR getting output file from command line";  // _shell
@@ -51,25 +55,6 @@ std::string join(const std::vector<std::string> &lines) {
         s += lines[k];
     }
     return s;
-}
-
-// Python's repr of a str with no quote or control character in it; any
-// other is spelled the same way with its escapes, as far as this needs.
-std::string py_repr(const std::string &s) {
-    std::string out = "'";
-    for (unsigned char c : s) {
-        if (c == '\\' || c == '\'') {
-            out += '\\';
-            out += static_cast<char>(c);
-        } else if (c < 0x20 || c == 0x7f) {
-            char b[8];
-            std::snprintf(b, sizeof b, c == '\n' ? "\\n" : c == '\t' ? "\\t" : c == '\r' ? "\\r" : "\\x%02x", c);
-            out += b;
-        } else {
-            out += static_cast<char>(c);
-        }
-    }
-    return out + "'";
 }
 
 // `_save_deck(body)`: the deck as received, its terminator EN

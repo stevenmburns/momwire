@@ -978,49 +978,6 @@ void cone_table(double k_p, cd k_m, double d, double zf, double beta, double a,
     sh.table(u_edges, vals);
 }
 
-std::string py_repr(double x) {
-    if (std::isnan(x)) return "nan";
-    if (std::isinf(x)) return x > 0 ? "inf" : "-inf";
-    char buf[64];
-    int prec = 1;
-    for (; prec <= 17; prec++) {
-        std::snprintf(buf, sizeof buf, "%.*e", prec - 1, x);
-        if (std::strtod(buf, nullptr) == x) break;
-    }
-    // buf: d.ddde[+-]XX ; Python's repr: fixed for -4 <= exp < 16
-    std::string s = buf;
-    const size_t e = s.find('e');
-    std::string mant = s.substr(0, e);
-    const int exp = std::atoi(s.c_str() + e + 1);
-    bool neg = false;
-    if (!mant.empty() && mant[0] == '-') {
-        neg = true;
-        mant = mant.substr(1);
-    }
-    std::string digits;
-    for (char c : mant)
-        if (c != '.') digits += c;
-    std::string out;
-    if (exp >= -4 && exp < 16) {
-        if (exp >= 0) {
-            if (static_cast<int>(digits.size()) <= exp + 1) {
-                out = digits + std::string(static_cast<size_t>(exp + 1 - static_cast<int>(digits.size())), '0') + ".0";
-            } else {
-                out = digits.substr(0, static_cast<size_t>(exp + 1)) + "." + digits.substr(static_cast<size_t>(exp + 1));
-            }
-        } else {
-            out = "0." + std::string(static_cast<size_t>(-exp - 1), '0') + digits;
-        }
-    } else {
-        out = digits.substr(0, 1);
-        if (digits.size() > 1) out += "." + digits.substr(1);
-        char eb[16];
-        std::snprintf(eb, sizeof eb, "e%c%02d", exp < 0 ? '-' : '+', std::abs(exp));
-        out += eb;
-    }
-    return neg ? "-" + out : out;
-}
-
 namespace {
 // The default-on features (`Feature.default` in `momwire._features`):
 // requested from the start, as Python's bspline and razor solvers have them
