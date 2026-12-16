@@ -45,7 +45,7 @@ import numpy as np
 from .bspline import BSplineSolver, _SplineBasis, _EK_SAME_EDGE, _ek_slice
 from ._port_solution import PortSolution, refuse_undriven
 
-from . import _bspline_close_pairs, _fill_report
+from . import _bspline_close_pairs, _fill_report, _rotational_symmetry
 from . import _ground_mirror, _ground_refl, _potential_ground, _schedule, _sommerfeld
 from ._bspline_kernels import (
     _LADDER_PHASE_LIMITED_BELOW,
@@ -2464,6 +2464,24 @@ class HMatrixSolver(BSplineSolver):
         """
         if self.ground_z is not None and self._has_buried_wires():
             raise NotImplementedError(f"{who}: {_BURIED_FAST_OPERATOR_REFUSAL}")
+
+    def _rotational_check(self):
+        """`rotational_symmetry=True` refused by name: the fast operator has
+        no sector solve.
+
+        This class runs `BSplineSolver`'s constructor, and its `resolve`
+        calls this check only for the keyword; the variable is declined
+        before it, off the same `solve_strategy` cell. Without the override
+        the keyword was accepted and adopted -- a sector map, the polylines
+        swapped for its idealisation -- while the accelerated solve read none
+        of it and the fill report labelled the H-matrix fill "sector"."""
+        strategies = type(self).capabilities.axes["solve_strategy"]
+        raise _rotational_symmetry.RotationalSymmetryRefused(
+            f"rotational symmetry: {type(self).__name__} has no sector solve "
+            f"(its solve_strategy is {', '.join(strategies)}). Drop "
+            "rotational_symmetry=True, or take the sector route on "
+            "BSplineSolver."
+        )
 
     def _build_operator(self):
         """Build the fast operator the constrained solve runs GMRES on. The
