@@ -1663,20 +1663,10 @@ void designed_index(const Evaluator &ev, Memo &memo, const double *rho, const do
     memo.append_values(vals.data(), m);
 }
 
-void designed_tables(const Evaluator &ev, Memo *memo, const double *rho, const double *z,
-                     const double *zp, size_t n, const int64_t *labels, Six *out) {
-    if (memo != nullptr) {
-        std::vector<uint32_t> idx(n);
-        designed_index(ev, *memo, rho, z, zp, n, labels, idx.data(), 1);
-        for (size_t i = 0; i < n; i++) out[i] = memo->at(idx[i]);
-        return;
-    }
-    // `_unique_rows`: distinct rows (-0.0 == 0.0) in first-appearance order.
+void unique_rows(const double *rho, const double *z, const double *zp, size_t n, const int64_t *labels,
+                 std::vector<double> &rows, std::vector<int64_t> &lab, uint32_t *inverse) {
     TripleIndex seen;
     seen.reserve(n);
-    std::vector<double> rows;
-    std::vector<int64_t> lab;
-    std::vector<uint32_t> inverse(n);
     for (size_t i = 0; i < n; i++) {
         const double row[3] = {rho[i], z[i], zp[i]};
         bool ins = false;
@@ -1686,6 +1676,20 @@ void designed_tables(const Evaluator &ev, Memo *memo, const double *rho, const d
             if (labels) lab.push_back(labels[i]);
         }
     }
+}
+
+void designed_tables(const Evaluator &ev, Memo *memo, const double *rho, const double *z,
+                     const double *zp, size_t n, const int64_t *labels, Six *out) {
+    if (memo != nullptr) {
+        std::vector<uint32_t> idx(n);
+        designed_index(ev, *memo, rho, z, zp, n, labels, idx.data(), 1);
+        for (size_t i = 0; i < n; i++) out[i] = memo->at(idx[i]);
+        return;
+    }
+    std::vector<double> rows;
+    std::vector<int64_t> lab;
+    std::vector<uint32_t> inverse(n);
+    unique_rows(rho, z, zp, n, labels, rows, lab, inverse.data());
     const size_t m = rows.size() / 3;
     std::vector<Six> block(m);
     evaluate_fresh(ev, rows.data(), m, labels ? lab.data() : nullptr, nullptr, nullptr, block.data());

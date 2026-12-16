@@ -164,6 +164,15 @@ struct Evaluator {
     uintptr_t cancel_flag = 0;
 };
 
+// `_unique_rows` over n asked points (rho already folded, z, z'): their
+// distinct rows (-0.0 == 0.0) in first-appearance order, each the first
+// appearance's floats, appended to `rows` (three per row) and, when `labels`
+// is given, the first appearance's label to `lab`; inverse[i] the point's
+// row. The memo-free `designed_tables` and the Python fill's C++ route
+// (`_accel_aca.cpp`) dedup through it.
+void unique_rows(const double *rho, const double *z, const double *zp, size_t n, const int64_t *labels,
+                 std::vector<double> &rows, std::vector<int64_t> &lab, uint32_t *inverse);
+
 // `designed_tables` over n asked points (rho already folded, z, z'), with
 // optional per-point labels (`group_labels`): out is (n, 6).
 void designed_tables(const Evaluator &ev, Memo *memo, const double *rho, const double *z,

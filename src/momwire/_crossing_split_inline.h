@@ -513,65 +513,91 @@ void direct_groups(BlockEval &be, const std::vector<Spec> &direct, const AX &A, 
     }
 }
 
-// `_main_split`'s far block factorisation: per kernel {U, V, W, dzpW} an
-// `aca_partial` over the block's designed rows / columns (sampled once,
-// through the fill's memo, cached across the four kernels): `Uf` (m, r) and
-// `Vf` (r, n), C order, `rk` the ranks.
+constexpr double ACA_TOL = 1e-7;  // `_crossing_fill._ACA_TOL`
+
+// The four tables `sample` hands `aca_block`: `_CROSS_KEYS` {U, V, W, dzpW}.
+using AcaTables = std::array<std::vector<cd>, 4>;
+
+// `_main_split`'s per-block loop over one (m, n) far block, for the Python
+// fill's C++ route (`_accel_aca.cpp`) and the crossing serve alike: per
+// kernel {U, V, W, dzpW} an `aca_partial` to `tol` over the block's designed
+// rows / columns, each sampled once and cached across the four kernels,
+// kernels in `_CROSS_KEYS` order; `Uf` (m, r) and `Vf` (r, n), C order, `rk`
+// the ranks. `zA` / `zB` are the rows' and columns' heights over the plane.
+// `re_of(i, j)` is entry (i, j)'s first table coordinate in the form
+// `sample(re, z, zp, out)` takes it (whether the radius is folded is the
+// sampler's contract), and `sample` writes the four tables of its points to
+// out[q], each resized to the point count. Which samples are asked, and in
+// which order, is the Python loop's: a designed value depends on the call
+// that first asks its triple. rho a sampled row or column at a time, never
+// the (m, n) block (momwire#1941): ACA reads O(rank) of them.
+template <class ReOf, class Sample>
+void aca_block(const nec5::NumpyLinalg &np, int64_t m, int64_t n, const std::vector<double> &zA,
+               const std::vector<double> &zB, ReOf &&re_of, Sample &&sample, double tol, AcaTables &Uf, AcaTables &Vf,
+               std::array<int64_t, 4> &rk) {
+    std::map<int64_t, AcaTables> row_s, col_s;
+    auto row6 = [&](int64_t i) -> const AcaTables & {
+        auto it = row_s.find(i);
+        if (it != row_s.end()) return it->second;
+        std::vector<double> re(static_cast<size_t>(n)), z(static_cast<size_t>(n), zA[static_cast<size_t>(i)]);
+        for (int64_t j = 0; j < n; j++) re[static_cast<size_t>(j)] = re_of(i, j);
+        AcaTables &o = row_s[i];
+        sample(re, z, zB, o);
+        return o;
+    };
+    auto col6 = [&](int64_t j) -> const AcaTables & {
+        auto it = col_s.find(j);
+        if (it != col_s.end()) return it->second;
+        std::vector<double> re(static_cast<size_t>(m)), zp(static_cast<size_t>(m), zB[static_cast<size_t>(j)]);
+        for (int64_t i = 0; i < m; i++) re[static_cast<size_t>(i)] = re_of(i, j);
+        AcaTables &o = col_s[j];
+        sample(re, zA, zp, o);
+        return o;
+    };
+    for (int q = 0; q < 4; q++) {
+        std::vector<std::vector<cd>> U, V;
+        aca_partial(np, [&](int64_t i) { return row6(i)[static_cast<size_t>(q)]; },
+                    [&](int64_t j) { return col6(j)[static_cast<size_t>(q)]; }, m, n, tol, U, V);
+        const int64_t r = static_cast<int64_t>(U.size());
+        rk[static_cast<size_t>(q)] = r;
+        std::vector<cd> &uf = Uf[static_cast<size_t>(q)];
+        std::vector<cd> &vf = Vf[static_cast<size_t>(q)];
+        uf.assign(static_cast<size_t>(m * r), cd(0.0, 0.0));
+        vf.assign(static_cast<size_t>(r * n), cd(0.0, 0.0));
+        for (int64_t k = 0; k < r; k++) {
+            for (int64_t i = 0; i < m; i++)
+                uf[static_cast<size_t>(i * r + k)] = U[static_cast<size_t>(k)][static_cast<size_t>(i)];
+            for (int64_t j = 0; j < n; j++)
+                vf[static_cast<size_t>(k * n + j)] = V[static_cast<size_t>(k)][static_cast<size_t>(j)];
+        }
+    }
+}
+
+// `aca_block` for the crossing serve's block `sp` of axes A / B, sampled
+// through the block's memo (`tables`, which folds rho with the radius).
 template <class AX>
 void aca_factors(const nec5::NumpyLinalg &np, const AX &A, const AX &B, const Spec &sp, BlockEval &be, double gz,
-                 double a_wire, std::array<std::vector<cd>, 4> &Uf, std::array<std::vector<cd>, 4> &Vf,
-                 std::array<int64_t, 4> &rk) {
+                 double a_wire, AcaTables &Uf, AcaTables &Vf, std::array<int64_t, 4> &rk) {
     const int64_t m = static_cast<int64_t>(sp.iA.size()), n = static_cast<int64_t>(sp.iB.size());
     std::vector<double> zA(static_cast<size_t>(m)), zB(static_cast<size_t>(n));
     for (int64_t i = 0; i < m; i++) zA[static_cast<size_t>(i)] = A.nodes[3 * static_cast<size_t>(sp.iA[static_cast<size_t>(i)]) + 2] - gz;
     for (int64_t j = 0; j < n; j++) zB[static_cast<size_t>(j)] = B.nodes[3 * static_cast<size_t>(sp.iB[static_cast<size_t>(j)]) + 2] - gz;
-    // rho a sampled row or column at a time, never the (m, n) block
-    // (momwire#1941): ACA reads O(rank) of its rows and columns. Each entry is
-    // the same hypot of the same two differences, so the same bits.
     auto rho = [&](int64_t i, int64_t j) {
         const double *pa = &A.nodes[3 * static_cast<size_t>(sp.iA[static_cast<size_t>(i)])];
         const double *pb = &B.nodes[3 * static_cast<size_t>(sp.iB[static_cast<size_t>(j)])];
         return std::hypot(pa[0] - pb[0], pa[1] - pb[1]);
     };
-    static const int KEYS[4] = {K_U, K_V, K_W, K_DZPW};
-    std::map<int64_t, std::array<std::vector<cd>, 4>> row_s, col_s;
-    auto sample = [&](const std::vector<double> &r, const std::vector<double> &z, const std::vector<double> &zp) {
+    auto sample = [&](const std::vector<double> &r, const std::vector<double> &z, const std::vector<double> &zp,
+                      AcaTables &out) {
+        static const int KEYS[4] = {K_U, K_V, K_W, K_DZPW};
         std::vector<Six> te;
         tables(be, a_wire, r, z, zp, nullptr, te);
-        std::array<std::vector<cd>, 4> out;
         for (int q = 0; q < 4; q++) {
             out[static_cast<size_t>(q)].resize(te.size());
             for (size_t k = 0; k < te.size(); k++) out[static_cast<size_t>(q)][k] = te[k][static_cast<size_t>(KEYS[q])];
         }
-        return out;
     };
-    auto row6 = [&](int64_t i) -> const std::array<std::vector<cd>, 4> & {
-        auto it = row_s.find(i);
-        if (it != row_s.end()) return it->second;
-        std::vector<double> r(static_cast<size_t>(n)), z(static_cast<size_t>(n), zA[static_cast<size_t>(i)]);
-        for (int64_t j = 0; j < n; j++) r[static_cast<size_t>(j)] = rho(i, j);
-        return row_s[i] = sample(r, z, zB);
-    };
-    auto col6 = [&](int64_t j) -> const std::array<std::vector<cd>, 4> & {
-        auto it = col_s.find(j);
-        if (it != col_s.end()) return it->second;
-        std::vector<double> r(static_cast<size_t>(m)), zp(static_cast<size_t>(m), zB[static_cast<size_t>(j)]);
-        for (int64_t i = 0; i < m; i++) r[static_cast<size_t>(i)] = rho(i, j);
-        return col_s[j] = sample(r, zA, zp);
-    };
-    for (int q = 0; q < 4; q++) {
-        std::vector<std::vector<cd>> U, V;
-        aca_partial(np, [&](int64_t i) { return row6(i)[static_cast<size_t>(q)]; },
-                    [&](int64_t j) { return col6(j)[static_cast<size_t>(q)]; }, m, n, 1e-7, U, V);
-        const int64_t r = static_cast<int64_t>(U.size());
-        rk[static_cast<size_t>(q)] = r;
-        Uf[static_cast<size_t>(q)].assign(static_cast<size_t>(m * r), cd(0.0, 0.0));
-        Vf[static_cast<size_t>(q)].assign(static_cast<size_t>(r * n), cd(0.0, 0.0));
-        for (int64_t k = 0; k < r; k++) {
-            for (int64_t i = 0; i < m; i++) Uf[static_cast<size_t>(q)][static_cast<size_t>(i * r + k)] = U[static_cast<size_t>(k)][static_cast<size_t>(i)];
-            for (int64_t j = 0; j < n; j++) Vf[static_cast<size_t>(q)][static_cast<size_t>(k * n + j)] = V[static_cast<size_t>(k)][static_cast<size_t>(j)];
-        }
-    }
+    aca_block(np, m, n, zA, zB, rho, sample, ACA_TOL, Uf, Vf, rk);
 }
 
 // `_dense_beats_aca(Ac, Bc, iA, iB, a_wire, keyed)` (momwire#1595): whether a
