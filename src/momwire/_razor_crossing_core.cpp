@@ -931,41 +931,20 @@ inline bool cheb_cancelled(uintptr_t flag) {
 // holds at once.
 constexpr size_t CHEB_END_BATCH = 256;
 
-// The table's extents (rho_eff, z, d): every row the cross blocks and the node
-// charges form pairs a point of an above segment with one of a below segment
-// (quadrature nodes, wire ends, T2 endpoints, crossing nodes), so the
-// segments' endpoints bound the horizontal distance, the height and the
-// depth; the largest radius is folded into rho as the rows fold theirs.
+// The table's extents (`crossing::cheb_extents`): every wire's segments, on
+// its medium's side, and the largest radius of any wire. The rows' points
+// include T2 endpoints and crossing nodes, which are segment ends too.
 std::array<double, 3> cheb_extents(const Ctx &c) {
     const Front &f = *c.f;
-    double lo[2][2], hi[2][2];
-    for (int s = 0; s < 2; s++)
-        for (int a = 0; a < 2; a++) {
-            lo[s][a] = HUGE_VAL;
-            hi[s][a] = -HUGE_VAL;
+    double a_max = 0.0;
+    for (int64_t w = 0; w < f.n_wires; w++) a_max = std::max(a_max, f.radius_per_wire[static_cast<size_t>(w)]);
+    return crossing::cheb_extents(c.gz, a_max, [&](const auto &point) {
+        for (int64_t w = 0; w < f.n_wires; w++) {
+            const int s = f.media_below[static_cast<size_t>(w)] != 0;
+            for (int64_t g = f.seg_offsets[w]; g < f.seg_offsets[w + 1]; g++)
+                for (const double *p : {&f.seg_p0[3 * g], &c.seg_r[3 * g]}) point(s, p);
         }
-    double z = 0.0, d = 0.0, a_max = 0.0;
-    for (int64_t w = 0; w < f.n_wires; w++) {
-        const int s = f.media_below[static_cast<size_t>(w)] != 0;
-        a_max = std::max(a_max, f.radius_per_wire[static_cast<size_t>(w)]);
-        for (int64_t g = f.seg_offsets[w]; g < f.seg_offsets[w + 1]; g++)
-            for (const double *p : {&f.seg_p0[3 * g], &c.seg_r[3 * g]}) {
-                for (int a = 0; a < 2; a++) {
-                    lo[s][a] = std::min(lo[s][a], p[a]);
-                    hi[s][a] = std::max(hi[s][a], p[a]);
-                }
-                if (s)
-                    d = std::max(d, c.gz - p[2]);
-                else
-                    z = std::max(z, p[2] - c.gz);
-            }
-    }
-    double span[2];
-    for (int a = 0; a < 2; a++)
-        span[a] = std::max(std::fabs(hi[0][a] - lo[1][a]), std::fabs(hi[1][a] - lo[0][a]));
-    // one part in 1e9 over, so a row on the boundary is inside
-    const double pad = 1.0 + 1e-9;
-    return {std::hypot(std::hypot(span[0], span[1]), a_max) * pad, z * pad, d * pad};
+    });
 }
 
 // The source axis with CHEB_NQ Gauss nodes on every segment of `seg_idx`

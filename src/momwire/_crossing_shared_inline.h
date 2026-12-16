@@ -192,6 +192,41 @@ inline void near_axis_size(double z_lo, double z_hi, double h, double gz, double
     size.plane += panels * panel;
 }
 
+// `crossing_cheb`'s table extents (rho_eff, z, d), both crossing fills'
+// (momwire#2289 razor2p, bs2). Every row a serve forms pairs a point of an
+// above segment with one of a below segment (quadrature nodes, wire ends,
+// end and node point tests), so the segments' endpoints bound the horizontal
+// distance, the height and the depth; `a_max`, the largest radius any row
+// folds into rho, is folded in as the rows fold theirs. `visit(point)` calls
+// `point(below, p)` on both endpoints p (x, y, z) of every segment the table
+// serves, `below` its side; only the order within a side is the caller's, and
+// min and max do not round, so it moves no bit.
+template <class Visit>
+std::array<double, 3> cheb_extents(double gz, double a_max, const Visit &visit) {
+    double lo[2][2], hi[2][2];
+    for (int s = 0; s < 2; s++)
+        for (int a = 0; a < 2; a++) {
+            lo[s][a] = HUGE_VAL;
+            hi[s][a] = -HUGE_VAL;
+        }
+    double z = 0.0, d = 0.0;
+    visit([&](int s, const double *p) {
+        for (int a = 0; a < 2; a++) {
+            lo[s][a] = std::min(lo[s][a], p[a]);
+            hi[s][a] = std::max(hi[s][a], p[a]);
+        }
+        if (s)
+            d = std::max(d, gz - p[2]);
+        else
+            z = std::max(z, p[2] - gz);
+    });
+    double span[2];
+    for (int a = 0; a < 2; a++) span[a] = std::max(std::fabs(hi[0][a] - lo[1][a]), std::fabs(hi[1][a] - lo[0][a]));
+    // one part in 1e9 over, so a row on the boundary is inside
+    const double pad = 1.0 + 1e-9;
+    return {std::hypot(std::hypot(span[0], span[1]), a_max) * pad, z * pad, d * pad};
+}
+
 // `_crossing_fill.near_plane_factor` (momwire#2354 follow-up): per segment,
 // the factor on a crossing axis's plain Gauss order -- the field form's
 // `near_q_factor(d, h)` (momwire#1004) of the distance from its centre to the

@@ -1219,40 +1219,6 @@ void fold_pair_kept(cd *Z, int64_t ds0, int64_t ds1, const int64_t *zrow, const 
     }
 }
 
-// `crossing_cheb`'s table extents (rho_eff, z, d): every row the serve forms
-// pairs a point of an above segment with one of a below segment (quadrature
-// nodes on the dense and coarse axes, wire ends, the node's point tests), so
-// the segments' endpoints bound the horizontal distance, the height and the
-// depth; `a_max`, the largest radius any block folds into rho, is folded in
-// as the rows fold theirs.
-std::array<double, 3> cheb_extents(const Geometry &g, const std::vector<int64_t> &a_idx,
-                                   const std::vector<int64_t> &b_idx, double gz, double a_max) {
-    double lo[2][2], hi[2][2];
-    for (int s = 0; s < 2; s++)
-        for (int a = 0; a < 2; a++) {
-            lo[s][a] = HUGE_VAL;
-            hi[s][a] = -HUGE_VAL;
-        }
-    double z = 0.0, d = 0.0;
-    for (int s = 0; s < 2; s++)
-        for (int64_t seg : s ? b_idx : a_idx)
-            for (const double *p : {&g.seg_l[3 * static_cast<size_t>(seg)], &g.seg_r[3 * static_cast<size_t>(seg)]}) {
-                for (int a = 0; a < 2; a++) {
-                    lo[s][a] = std::min(lo[s][a], p[a]);
-                    hi[s][a] = std::max(hi[s][a], p[a]);
-                }
-                if (s)
-                    d = std::max(d, gz - p[2]);
-                else
-                    z = std::max(z, p[2] - gz);
-            }
-    double span[2];
-    for (int a = 0; a < 2; a++) span[a] = std::max(std::fabs(hi[0][a] - lo[1][a]), std::fabs(hi[1][a] - lo[0][a]));
-    // one part in 1e9 over, so a row on the boundary is inside
-    const double pad = 1.0 + 1e-9;
-    return {std::hypot(std::hypot(span[0], span[1]), a_max) * pad, z * pad, d * pad};
-}
-
 }  // namespace
 
 namespace {
@@ -1558,7 +1524,14 @@ bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g
     double a_max = std::max(a_wire, std::max(a_above, a_below));
     if (wire_radius != nullptr)
         for (double r : *wire_radius) a_max = std::max(a_max, r);
-    const std::array<double, 3> e = cheb_extents(g, a_idx, b_idx, ground_z, a_max);
+    // the table's box: the above segments' ends (a_idx), the below ones' (b_idx)
+    const std::array<double, 3> e = cx::cheb_extents(ground_z, a_max, [&](const auto &point) {
+        for (int s = 0; s < 2; s++)
+            for (int64_t seg : s ? b_idx : a_idx)
+                for (const double *p :
+                     {&g.seg_l[3 * static_cast<size_t>(seg)], &g.seg_r[3 * static_cast<size_t>(seg)]})
+                    point(s, p);
+    });
     ni_eval::Evaluator ev;
     ev.k_p = bm.k_p;
     ev.k_m = bm.k_m;
