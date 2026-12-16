@@ -1,4 +1,5 @@
 #include "_accel_common.h"
+#include "_plan_cache.h"  // the line plans' store (`_exact_kernel_line_plan_inline.h`)
 
 #include <algorithm>
 #include <cstring>

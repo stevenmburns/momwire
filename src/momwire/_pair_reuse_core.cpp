@@ -3,12 +3,12 @@
 // the byte accounting, the declines, the cache and the wire map. No value a
 // fill computes passes through it (momwire#1187).
 #include "_pair_reuse_core.h"
+#include "_plan_cache.h"
 
 #include <cstring>
 #include <chrono>
 #include <type_traits>
 #include <cstdio>
-#include <list>
 #include <mutex>
 
 namespace mw {
@@ -103,12 +103,10 @@ void build_groups(const std::vector<Rep> &reps, int64_t n_rows_block, int64_t n_
     flush();
 }
 
-struct Entry {
-    std::string basis;
-    std::shared_ptr<const Plan> plan;
-};
-std::mutex g_cache_mtx;
-std::list<Entry> g_cache;  // most recent first
+// Each entry tagged with its basis; the key is the basis and the plan's
+// fingerprint. `g_cache.mu` guards the counters and the test hook's cap too.
+using Cache = PlanCache<Plan, std::string>;
+Cache g_cache;  // most recent first
 std::map<std::string, Counters> g_counters;
 int64_t g_cache_bytes = -1;  // the test hook's; < 0: SHARED_PLAN_BYTES
 std::atomic<double> g_cap_compression{CLASS_CAP_COMPRESSION};
@@ -298,17 +296,7 @@ namespace {
 
 // Drop the least recently used entries past the newest `keep` while the
 // cache holds more than `limit` bytes (the caller holds the lock).
-void trim(size_t limit, int keep) {
-    size_t total = 0;
-    int i = 0;
-    for (auto it = g_cache.begin(); it != g_cache.end(); i++) {
-        total += it->plan->nbytes();
-        if (i >= keep && total > limit)
-            it = g_cache.erase(it);
-        else
-            ++it;
-    }
-}
+void trim(size_t limit, int keep) { g_cache.trim(limit, static_cast<size_t>(keep)); }
 
 size_t cache_limit() { return g_cache_bytes < 0 ? SHARED_PLAN_BYTES : static_cast<size_t>(g_cache_bytes); }
 
@@ -319,15 +307,13 @@ std::shared_ptr<const Plan> plan_for(const std::string &basis, std::string finge
     if (built) *built = false;
     keep = std::max(1, keep);
     {
-        std::lock_guard<std::mutex> lock(g_cache_mtx);
-        for (auto it = g_cache.begin(); it != g_cache.end(); ++it)
-            if (it->basis == basis && it->plan->fingerprint == fingerprint) {
-                Entry e = *it;
-                g_cache.erase(it);
-                g_cache.push_front(e);
-                g_counters[basis].found++;
-                return e.plan;
-            }
+        std::lock_guard<std::mutex> lock(g_cache.mu);
+        std::shared_ptr<const Plan> hit = g_cache.find(
+            [&](const Cache::Entry &e) { return e.tag == basis && e.plan->fingerprint == fingerprint; });
+        if (hit) {
+            g_counters[basis].found++;
+            return hit;
+        }
         // A census never runs beside more than the cap of older plans, the
         // ones this fill has just used (the newest keep - 1) excepted.
         trim(cache_limit(), keep - 1);
@@ -340,39 +326,35 @@ std::shared_ptr<const Plan> plan_for(const std::string &basis, std::string finge
     plan->census_seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     if (built) *built = true;
     std::shared_ptr<const Plan> p = plan;
-    std::lock_guard<std::mutex> lock(g_cache_mtx);
+    std::lock_guard<std::mutex> lock(g_cache.mu);
     Counters &c = g_counters[basis];
     c.built++;
     if (!p->declined.empty()) c.declined++;
     if (g_cache_bytes == 0) return p;
-    g_cache.push_front(Entry{basis, p});
+    g_cache.push_front(basis, p, p->nbytes());
     trim(cache_limit(), keep);
     return p;
 }
 
 Counters counters(const std::string &basis) {
-    std::lock_guard<std::mutex> lock(g_cache_mtx);
+    std::lock_guard<std::mutex> lock(g_cache.mu);
     auto it = g_counters.find(basis);
     return it == g_counters.end() ? Counters() : it->second;
 }
 
 void reset_counters(const std::string &basis) {
-    std::lock_guard<std::mutex> lock(g_cache_mtx);
+    std::lock_guard<std::mutex> lock(g_cache.mu);
     g_counters.erase(basis);
 }
 
 void set_cache_bytes(int64_t bytes) {
-    std::lock_guard<std::mutex> lock(g_cache_mtx);
+    std::lock_guard<std::mutex> lock(g_cache.mu);
     g_cache_bytes = bytes < 0 ? -1 : bytes;
 }
 
 void clear_cache(const std::string &basis) {
-    std::lock_guard<std::mutex> lock(g_cache_mtx);
-    for (auto it = g_cache.begin(); it != g_cache.end();)
-        if (it->basis == basis)
-            it = g_cache.erase(it);
-        else
-            ++it;
+    std::lock_guard<std::mutex> lock(g_cache.mu);
+    g_cache.erase_if([&](const Cache::Entry &e) { return e.tag == basis; });
 }
 
 void wire_map(const FamilyPlan &f, const int32_t *wire_of_row, const int32_t *wire_of_col,

@@ -39,8 +39,8 @@
 //
 // Included INSIDE each TU's namespace, so each TU keeps its own caches
 // (`line_plan_cache` is a per-TU static, one per plan type). It includes
-// nothing itself: the TU has <algorithm>, <cstring>, <limits>, <list>,
-// <memory>, <mutex> and <vector>.
+// nothing itself: the TU has <algorithm>, <cstring>, <limits>, <memory>,
+// <mutex>, <vector> and, at file scope, "_plan_cache.h" (`mw::PlanCache`).
 
 // The geometry's bytes, as the cache compares them: every array's length
 // first, so two partitions of one byte string never compare equal.
@@ -160,10 +160,10 @@ struct LinePlanCounters {
     int64_t built = 0, found = 0, declined = 0, plan_windows = 0, legacy_windows = 0;
 };
 
+// `plans.mu` guards the switch and the counters too.
 template <class P>
 struct LinePlanCache {
-    std::mutex mu;
-    std::list<std::shared_ptr<const P>> plans;  // newest first
+    ::mw::PlanCache<P> plans;  // newest first
     int64_t cap_bytes = LINE_PLAN_CACHE_BYTES;
     bool on = true;
     LinePlanCounters counters;
@@ -181,7 +181,7 @@ static LinePlanCache<P> &line_plan_cache() {
 template <class P>
 static LinePlanCounters line_plan_counters(bool reset) {
     LinePlanCache<P> &c = line_plan_cache<P>();
-    std::lock_guard<std::mutex> lock(c.mu);
+    std::lock_guard<std::mutex> lock(c.plans.mu);
     const LinePlanCounters r = c.counters;
     if (reset) c.counters = LinePlanCounters();
     return r;
@@ -190,7 +190,7 @@ static LinePlanCounters line_plan_counters(bool reset) {
 template <class P>
 static bool set_line_plan(bool on) {
     LinePlanCache<P> &c = line_plan_cache<P>();
-    std::lock_guard<std::mutex> lock(c.mu);
+    std::lock_guard<std::mutex> lock(c.plans.mu);
     const bool was = c.on;
     c.on = on;
     if (!on) c.plans.clear();
@@ -200,7 +200,7 @@ static bool set_line_plan(bool on) {
 template <class P>
 static void count_line_window(bool plan) {
     LinePlanCache<P> &c = line_plan_cache<P>();
-    std::lock_guard<std::mutex> lock(c.mu);
+    std::lock_guard<std::mutex> lock(c.plans.mu);
     (plan ? c.counters.plan_windows : c.counters.legacy_windows)++;
 }
 
@@ -212,18 +212,18 @@ static std::shared_ptr<const P> line_plan_for(std::vector<unsigned char> &&id, i
                                               const Build &build) {
     LinePlanCache<P> &c = line_plan_cache<P>();
     {
-        std::lock_guard<std::mutex> lock(c.mu);
+        std::lock_guard<std::mutex> lock(c.plans.mu);
         if (!c.on) return nullptr;
-        for (auto it = c.plans.begin(); it != c.plans.end(); ++it) {
-            const P &p = **it;
-            if (p.id != id) continue;
-            // a decline holds for any limit up to its own; a plan for any
-            // limit it stays within
-            if (p.declined && !(limit >= 0 && (p.limit < 0 || limit <= p.limit))) continue;
-            if (!p.declined && limit >= 0 && static_cast<int64_t>(p.keys.size()) > limit) continue;
-            std::shared_ptr<const P> hit = *it;
-            c.plans.erase(it);
-            c.plans.push_front(hit);
+        // a decline holds for any limit up to its own; a plan for any limit
+        // it stays within
+        std::shared_ptr<const P> hit = c.plans.find([&](const typename ::mw::PlanCache<P>::Entry &x) {
+            const P &p = *x.plan;
+            if (p.id != id) return false;
+            if (p.declined && !(limit >= 0 && (p.limit < 0 || limit <= p.limit))) return false;
+            if (!p.declined && limit >= 0 && static_cast<int64_t>(p.keys.size()) > limit) return false;
+            return true;
+        });
+        if (hit) {
             c.counters.found++;
             return hit->declined ? nullptr : hit;
         }
@@ -233,17 +233,11 @@ static std::shared_ptr<const P> line_plan_for(std::vector<unsigned char> &&id, i
     p->limit = limit;
     build(*p);
     if (p->declined) p->drop();
-    std::lock_guard<std::mutex> lock(c.mu);
+    std::lock_guard<std::mutex> lock(c.plans.mu);
     c.counters.built++;
     if (p->declined) c.counters.declined++;
-    c.plans.push_front(p);
-    int64_t bytes = 0;
-    for (auto it = c.plans.begin(); it != c.plans.end();) {
-        bytes += static_cast<int64_t>((*it)->nbytes());
-        if (it != c.plans.begin() && bytes > c.cap_bytes)
-            it = c.plans.erase(it);
-        else
-            ++it;
-    }
+    // the newest is kept whatever its size; past it, the newest within the cap
+    c.plans.push_front(::mw::NoPlanTag(), p, p->nbytes());
+    c.plans.trim(static_cast<size_t>(c.cap_bytes), 1);
     return p->declined ? nullptr : std::shared_ptr<const P>(p);
 }

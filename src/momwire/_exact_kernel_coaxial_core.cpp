@@ -20,6 +20,7 @@
 
 #include "_fma_inline.h"
 #include "_mw_core.h"
+#include "_plan_cache.h"  // the line plans' store (`_exact_kernel_line_plan_inline.h`)
 #ifdef _OPENMP
 #include <omp.h>
 #endif

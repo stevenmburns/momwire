@@ -6,6 +6,7 @@
 #include "_fma_inline.h"
 
 #include "_near_interface_eval.h"
+#include "_plan_cache.h"
 #include "_somm_below_grid_core.h"
 #include "_somm_grid_core.h"
 
@@ -3095,18 +3096,9 @@ bool same_vectors(const Front &a, const Front &b) {
 // The kept plans (`RowReads`): at most ROW_PLANS_KEPT geometries, the least
 // recently read dropped first, together within ROW_PLAN_MEMORY_BYTES. A plan is immutable
 // once kept and held by every fill reading it, so a fill that drops or
-// replaces one never moves bytes another fill reads.
-struct PlanCache {
-    std::mutex mu;
-    struct Entry {
-        Front key;
-        std::shared_ptr<const RowPlan> plan;
-        size_t bytes = 0;
-        uint64_t used = 0;
-    };
-    std::vector<Entry> e;
-    uint64_t tick = 0;
-};
+// replaces one never moves bytes another fill reads. The key is the front's
+// copy (`same_vectors` compares it), held beside the plan.
+using PlanCache = mw::PlanCache<RowPlan, Front>;
 PlanCache &plan_cache() {
     static PlanCache c;
     return c;
@@ -3115,22 +3107,13 @@ PlanCache &plan_cache() {
 std::shared_ptr<const RowPlan> plan_find(const Front &f) {
     PlanCache &c = plan_cache();
     std::lock_guard<std::mutex> lock(c.mu);
-    for (PlanCache::Entry &x : c.e)
-        if (same_vectors(x.key, f)) {
-            x.used = ++c.tick;
-            return x.plan;
-        }
-    return nullptr;
+    return c.find([&](const PlanCache::Entry &x) { return same_vectors(x.tag, f); });
 }
 
 void plan_drop(const Front &f) {
     PlanCache &c = plan_cache();
     std::lock_guard<std::mutex> lock(c.mu);
-    for (size_t i = 0; i < c.e.size(); i++)
-        if (same_vectors(c.e[i].key, f)) {
-            c.e.erase(c.e.begin() + static_cast<std::ptrdiff_t>(i));
-            return;
-        }
+    c.erase_first([&](const PlanCache::Entry &x) { return same_vectors(x.tag, f); });
 }
 
 void plan_keep(const Front &f, std::shared_ptr<const RowPlan> p) {
@@ -3138,23 +3121,14 @@ void plan_keep(const Front &f, std::shared_ptr<const RowPlan> p) {
     if (bytes > ROW_PLAN_MEMORY_BYTES) return;
     PlanCache &c = plan_cache();
     std::lock_guard<std::mutex> lock(c.mu);
-    for (const PlanCache::Entry &x : c.e)
-        if (same_vectors(x.key, f)) return;  // a concurrent fill kept the same plan first
-    size_t held = bytes;
-    for (const PlanCache::Entry &x : c.e) held += x.bytes;
-    while ((held > ROW_PLAN_MEMORY_BYTES || c.e.size() >= ROW_PLANS_KEPT) && !c.e.empty()) {
-        size_t lru = 0;
-        for (size_t i = 1; i < c.e.size(); i++)
-            if (c.e[i].used < c.e[lru].used) lru = i;
-        held -= c.e[lru].bytes;
-        c.e.erase(c.e.begin() + static_cast<std::ptrdiff_t>(lru));
-    }
-    PlanCache::Entry x;
-    crossing_front_at(f, f.k, x.key);
-    x.plan = std::move(p);
-    x.bytes = bytes;
-    x.used = ++c.tick;
-    c.e.push_back(std::move(x));
+    if (c.contains([&](const PlanCache::Entry &x) { return same_vectors(x.tag, f); }))
+        return;  // a concurrent fill kept the same plan first
+    Front key;
+    crossing_front_at(f, f.k, key);
+    c.push_front(std::move(key), std::move(p), bytes);
+    // The plan just kept fits, so the least recently read go first until the
+    // rest fit beside it, at most ROW_PLANS_KEPT in all.
+    c.trim(ROW_PLAN_MEMORY_BYTES, 1, ROW_PLANS_KEPT);
     g_row_plan_tally.plans_kept.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -3167,7 +3141,7 @@ bool row_plan_set(bool on) { return g_row_plan_on.exchange(on); }
 void row_plan_clear() {
     PlanCache &c = plan_cache();
     std::lock_guard<std::mutex> lock(c.mu);
-    c.e.clear();
+    c.clear();
 }
 
 RowPlanCounts row_plan_counts(bool reset) {
@@ -3183,8 +3157,8 @@ RowPlanCounts row_plan_counts(bool reset) {
     o.rows_read = rd(t.rows_read);
     PlanCache &c = plan_cache();
     std::lock_guard<std::mutex> lock(c.mu);
-    o.cached_plans = static_cast<int64_t>(c.e.size());
-    for (const PlanCache::Entry &x : c.e) o.cached_bytes += static_cast<int64_t>(x.bytes);
+    o.cached_plans = static_cast<int64_t>(c.size());
+    o.cached_bytes = static_cast<int64_t>(c.bytes());
     return o;
 }
 

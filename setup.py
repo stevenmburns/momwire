@@ -345,6 +345,9 @@ _ACCEL_HEADERS = [
     "src/momwire/_exact_kernel_coaxial_cross_inline.h",
     # momwire#2291: the line key plan both cross rows classes read.
     "src/momwire/_exact_kernel_line_plan_inline.h",
+    # The geometry-keyed plan store: the line plans, the reuse plans and the
+    # razor2p and bs2 crossing serves' plans.
+    "src/momwire/_plan_cache.h",
     "src/momwire/_bspline_static_moments_inline.h",
     "src/momwire/_bspline_ek_moments_inline.h",
     "src/momwire/_contour_engine_inline.h",
