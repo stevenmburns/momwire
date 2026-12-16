@@ -1,0 +1,2 @@
+{"old_refuse": false, "new_refuse": false, "min_sep": 245.73, "bind_sep": 245.73, "bind_a": 0.000814, "max_a": 0.000814, "n_nodes": 2, "test": "tests/test_crossing_table_1860.py::test_on_the_printed_zin_stays_in_its_class[beverage-0.0003-bs2] (call)", "argv": "-c"}
+{"old_refuse": false, "new_refuse": false, "min_sep": 245.73, "bind_sep": 245.73, "bind_a": 0.000814, "max_a": 0.000814, "n_nodes": 2, "test": "tests/test_crossing_table_1860.py::test_on_the_printed_zin_stays_in_its_class[beverage-0.0003-bs2] (call)", "argv": "-c"}

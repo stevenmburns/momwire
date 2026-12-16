@@ -1,0 +1,184 @@
+[
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.5,
+  "nec5": "(154.61-131.63j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(154.45049958259716-131.92149993393713j)",
+   "err": null,
+   "unpatched": null,
+   "rel": 0.001636435553025227
+  },
+  "bs2": {
+   "z": "(156.05376401905815-126.58541250784712j)",
+   "err": null,
+   "unpatched": null,
+   "rel": 0.02584109919480137
+  },
+  "sg": {
+   "z": "(156.04623566607762-126.60380859736657j)",
+   "err": null,
+   "unpatched": null,
+   "rel": 0.025743799669589947
+  }
+ },
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.004,
+  "nec5": "(65.495-71.009j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(65.46485139849227-71.08372138423562j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.004, 0), stand 0.004 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.0008340888519773094
+  },
+  "bs2": {
+   "z": "(66.27315048048077-69.5401669246399j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.004, 0), stand 0.004 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.017206999568918656
+  },
+  "sg": {
+   "z": "(66.41900904275326-69.91925987250558j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.004, 0), stand 0.004 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.014790123434745627
+  }
+ },
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.003,
+  "nec5": "(59.175-64.842j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(59.155786939517625-64.93008163884238j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.003, 0), stand 0.003 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.0010269747583740217
+  },
+  "bs2": {
+   "z": "(59.483992078230386-62.53283009432049j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.003, 0), stand 0.003 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.02653935842666194
+  },
+  "sg": {
+   "z": "(60.00544701314866-63.905334003986496j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.003, 0), stand 0.003 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.014259795939834192
+  }
+ },
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.002,
+  "nec5": "(50.148-55.748j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(50.146371576186404-55.89427775316957j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.002, 0), stand 0.002 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.0019508964781807317
+  },
+  "bs2": {
+   "z": "(48.80342218987149-49.39650463885009j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.002, 0), stand 0.002 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.08658140800317857
+  },
+  "sg": {
+   "z": "(50.85160382009297-55.05341276160979j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.002, 0), stand 0.002 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.013185286990826389
+  }
+ },
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.0015,
+  "nec5": "(43.69-49.049j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(43.70641509005832-49.28538176682816j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.0015, 0), stand 0.0015 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing node",
+   "rel": 0.0036073419808289164
+  },
+  "bs2": {
+   "z": "(39.88909572741541-35.9474738685897j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.0015, 0), stand 0.0015 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing node",
+   "rel": 0.2076816959558236
+  },
+  "sg": {
+   "z": "(44.311780121095374-48.56704367249307j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.0015, 0), stand 0.0015 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing node",
+   "rel": 0.011976675441532875
+  }
+ },
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.00125,
+  "nec5": "(39.597-44.724j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(39.62782152191595-45.05052717611037j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.00125, 0), stand 0.00125 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing no",
+   "rel": 0.005490645889256198
+  },
+  "bs2": {
+   "z": "(33.379584810529785-24.636798629873002j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.00125, 0), stand 0.00125 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing no",
+   "rel": 0.3520170336185394
+  },
+  "sg": {
+   "z": "(40.17129328816676-44.406590766936546j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.00125, 0), stand 0.00125 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing no",
+   "rel": 0.01098488395222941
+  }
+ },
+ {
+  "a": 0.00025,
+  "delta": 0.05,
+  "f": 7.0,
+  "d": 0.001,
+  "nec5": "(34.618-39.38j)",
+  "nec5_err": null,
+  "razor2p": {
+   "z": "(34.670280033368826-39.86904098488112j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.001, 0), stand 0.001 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.009380163365917208
+  },
+  "bs2": {
+   "z": "(24.154485498657834-6.254568706378664j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.001, 0), stand 0.001 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.6625391234935306
+  },
+  "sg": {
+   "z": "(35.13981566277904-39.312565908026315j)",
+   "err": null,
+   "unpatched": "ServeRefusal('crossing junctions 2 and 7, at (0, 0) and (0.001, 0), stand 0.001 m apart: the crossing serve completes several crossing nodes per deck from 0.02 m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, momwire#2209), and closer crossing nodes ",
+   "rel": 0.01003485698993034
+  }
+ }
+]

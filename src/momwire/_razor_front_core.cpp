@@ -13,6 +13,7 @@
 #include "_razor_front_core.h"
 #include "_fma_inline.h"
 #include "_crossing_refusal_text.h"
+#include "_crossing_node_floor.h"
 
 #include "_razor_buried_core.h"
 #include "_somm_below_grid_core.h"
@@ -241,8 +242,7 @@ const char *const BUNDLE_REFUSAL =
     "structures, never two meshes of one";
 
 constexpr double MAX_CELL = 281474976710656.0;  // `_junction_rule._MAX_CELL`, 2**48
-// `_below_interface.MIN_CROSSING_NODE_SEPARATION_M` (momwire#2209)
-constexpr double kMinCrossingNodeSeparationM = 0.02;
+// The crossing-node floor: `_crossing_node_floor.h` (momwire#2209, momwire#2314).
 
 [[noreturn]] void value_error(const std::string &m) {
     throw FrontError(FrontErrorKind::value_error, m);
@@ -666,36 +666,43 @@ void Front::refuse_buried_geometry(const std::vector<std::pair<int64_t, End>> &t
     }
     if (!crossing.empty()) {
         if (crossing.size() > 1) {
+            // `_binding_crossing_nodes`: each node at its first member's end
+            // with the largest radius among its members, the pairs in
+            // `np.triu_indices` order, numpy's hypot, and numpy's argmin of
+            // separation / floor (a NaN, when there is one, wins it)
             std::vector<const double *> pts;
-            for (size_t j : crossing) pts.push_back(end_point(groups[j].ends[0].first, groups[j].ends[0].second));
-            double best = 0.0;
+            std::vector<double> node_a;
+            for (size_t j : crossing) {
+                pts.push_back(end_point(groups[j].ends[0].first, groups[j].ends[0].second));
+                double a = radius_per_wire[static_cast<size_t>(groups[j].ends[0].first)];
+                for (const auto &m : groups[j].ends) a = std::max(a, radius_per_wire[static_cast<size_t>(m.first)]);
+                node_a.push_back(a);
+            }
+            double best = 0.0, best_sep = 0.0, best_a = 0.0, best_floor = 0.0;
             size_t bi = 0, bj = 0;
             bool have = false;
             for (size_t i = 0; i < pts.size(); i++)
                 for (size_t q = i + 1; q < pts.size(); q++) {
                     const double sep = std::hypot(pts[i][0] - pts[q][0], pts[i][1] - pts[q][1]);
-                    if (!have || sep < best || (std::isnan(sep) && !std::isnan(best))) {
+                    const double a = std::max(node_a[i], node_a[q]);
+                    const double lim = crossing_node_floor(a);
+                    const double ratio = sep / lim;
+                    if (!have || ratio < best || (std::isnan(ratio) && !std::isnan(best))) {
                         if (!have || !std::isnan(best)) {
-                            best = sep;
+                            best = ratio;
+                            best_sep = sep;
+                            best_a = a;
+                            best_floor = lim;
                             bi = i;
                             bj = q;
                             have = true;
                         }
                     }
                 }
-            if (best < kMinCrossingNodeSeparationM)
-                not_implemented(
-                    "crossing junctions " + std::to_string(crossing[bi]) + " and " +
-                    std::to_string(crossing[bj]) + ", at (" + py_g(pts[bi][0]) + ", " +
-                    py_g(pts[bi][1]) + ") and (" + py_g(pts[bj][0]) + ", " + py_g(pts[bj][1]) +
-                    "), stand " + py_g(best) +
-                    " m apart: the crossing serve completes several crossing nodes per deck "
-                    "from " + py_g(kMinCrossingNodeSeparationM) +
-                    " m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, "
-                    "momwire#2209), and closer crossing nodes have no measured completion. Move the two nodes at least " +
-                    py_g(kMinCrossingNodeSeparationM) +
-                    " m apart, or bring their wires to the interface as ONE crossing node: one above wire over the buried "
-                    "wires (the node fan, momwire#524)");
+            if (best_sep < best_floor)
+                not_implemented(crossing_node_floor_refusal(static_cast<int64_t>(crossing[bi]),
+                                                            static_cast<int64_t>(crossing[bj]), pts[bi], pts[bj],
+                                                            best_sep, best_a));
         }
         for (size_t j : crossing) {
             int n_above = 0;

@@ -3,6 +3,7 @@
 #include "_bspline_front_core.h"
 #include "_nec5_seam_core.h"
 #include "_crossing_refusal_text.h"
+#include "_crossing_node_floor.h"
 #include "_soil_ends_inline.h"
 
 #if defined(_MSC_VER)
@@ -327,7 +328,7 @@ void soil_free_ends(WireArgs &args, double gz) {
 // (the crossing mid-span, a buried wire with no lower medium, a ground
 // contact beside a buried wire) declines instead: step 4 ports the labels,
 // not the sentences.
-const double kMinCrossingNodeSeparationM = 0.02;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
+// The crossing-node floor: `_crossing_node_floor.h` (momwire#2209, momwire#2314).
 
 std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polylines,
                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
@@ -432,46 +433,45 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
     // the crossing serve's scope (`crossing_junctions(..., two_radius=True)`),
     // refused in Python's NotImplementedError sentences (momwire#1607 C1)
     const auto refuse = [](const std::string &m) { throw FrontNotPorted(m, true); };
-    const auto g6 = [](double x) {  // Python's `f"{x:.6g}"`
-        char buf[64];
-        std::snprintf(buf, sizeof buf, "%.6g", x);
-        return std::string(buf);
-    };
     if (crossing.size() > 1) {
-        // `_closest_crossing_nodes`: each node at its first member's end, the
-        // pairs in `np.triu_indices` order, numpy's hypot, the first argmin
+        // `_binding_crossing_nodes`: each node at its first member's end with
+        // the largest radius among its members, the pairs in `np.triu_indices`
+        // order, numpy's hypot, the first argmin of separation / floor
         std::vector<std::array<double, 2>> pts;
+        std::vector<double> node_a;
         for (int64_t j : crossing) {
-            const auto &m0 = junctions[static_cast<size_t>(j)][0];
+            const auto &members = junctions[static_cast<size_t>(j)];
+            const auto &m0 = members[0];
             const std::vector<double> &pl = polylines[static_cast<size_t>(m0.first)];
             const size_t at = m0.second ? 0 : pl.size() - 3;
             pts.push_back({pl[at], pl[at + 1]});
+            double a = radii[static_cast<size_t>(m0.first)];
+            for (const auto &m : members) a = std::max(a, radii[static_cast<size_t>(m.first)]);
+            node_a.push_back(a);
         }
-        double best = 0.0;
+        double best = 0.0, best_sep = 0.0, best_a = 0.0, best_floor = 0.0;
         size_t bi = 0, bj = 0;
         bool first = true;
         for (size_t i = 0; i < pts.size(); i++)
             for (size_t j = i + 1; j < pts.size(); j++) {
                 const double sep = std::hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
                 if (std::isnan(sep)) throw FrontNotPorted("a NaN crossing-node separation");
-                if (first || sep < best) {
-                    best = sep;
+                const double a = std::max(node_a[i], node_a[j]);
+                const double lim = mw::crossing_node_floor(a);
+                const double ratio = sep / lim;
+                if (first || ratio < best) {
+                    best = ratio;
+                    best_sep = sep;
+                    best_a = a;
+                    best_floor = lim;
                     bi = i;
                     bj = j;
                     first = false;
                 }
             }
-        if (best < kMinCrossingNodeSeparationM)
-            refuse("crossing junctions " + std::to_string(crossing[bi]) + " and " + std::to_string(crossing[bj]) +
-                   ", at (" + g6(pts[bi][0]) + ", " + g6(pts[bi][1]) + ") and (" + g6(pts[bj][0]) + ", " +
-                   g6(pts[bj][1]) + "), stand " + g6(best) +
-                   " m apart: the crossing serve completes several crossing nodes per deck from " +
-                   g6(kMinCrossingNodeSeparationM) +
-                   " m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, "
-                   "momwire#2209), and closer crossing nodes have no measured completion. Move the two nodes at least " +
-                   g6(kMinCrossingNodeSeparationM) +
-                   " m apart, or bring their wires to the interface as ONE crossing node: one above wire over the buried "
-                   "wires (the node fan, momwire#524)");
+        if (best_sep < best_floor)
+            refuse(mw::crossing_node_floor_refusal(crossing[bi], crossing[bj], pts[bi].data(), pts[bj].data(),
+                                                   best_sep, best_a));
     }
     for (int64_t j : crossing) {
         int64_t n_above = 0;

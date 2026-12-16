@@ -2461,7 +2461,7 @@ class SinusoidalSolver(
         Answered through `_below_interface`, so this trunk's scope check and
         its refusals are bspline's — one radius per side of the interface (the
         two-radius node, momwire#1630), the buried hub, crossing nodes at least
-        `MIN_CROSSING_NODE_SEPARATION_M` apart — rather than a second reading
+        `crossing_node_floor` apart — rather than a second reading
         of the same rules. Empty whenever the deck has no lower medium, which keeps every
         shipped path on the base's empty answer.
 

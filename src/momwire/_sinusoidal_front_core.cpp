@@ -14,6 +14,7 @@
 #include "_fma_inline.h"
 #include "_somm_below_grid_core.h"
 #include "_soil_ends_inline.h"
+#include "_crossing_node_floor.h"
 #include "xsf/cephes/j0.h"
 #include "xsf/cephes/j1.h"
 
@@ -649,7 +650,7 @@ const char *const kBuriedGrazingRefusal =
 
 
 const double kCrossingTiltSumMaxDeg = 30.0;   // sinusoidal._CROSSING_TILT_SUM_MAX_DEG
-const double kMinCrossingNodeSeparationM = 0.02;  // _below_interface.MIN_CROSSING_NODE_SEPARATION_M
+// The crossing-node floor: `_crossing_node_floor.h` (momwire#2209, momwire#2314).
 
 // Python's `format(x, ".Ng")` (and `"g"`, six digits) for a double
 std::string py_g(double x, int prec = 6) {
@@ -795,39 +796,43 @@ std::vector<ll> crossing_junctions(const std::vector<bool> &below, const std::ve
                                 {{"cw", std::to_string(c.first)}, {"bw", std::to_string(first_below)}}));
     if (crossing.empty()) return {};
     if (crossing.size() > 1) {
-        // `_closest_crossing_nodes`: each node at its first member's end, the
-        // pairs in `np.triu_indices` order, numpy's hypot, the first argmin
+        // `_binding_crossing_nodes`: each node at its first member's end with
+        // the largest radius among its members, the pairs in `np.triu_indices`
+        // order, numpy's hypot, the first argmin of separation / floor
         std::vector<Point3> pts;
+        std::vector<double> node_a;
         for (ll j : crossing) {
-            const auto &m0 = groups[static_cast<std::size_t>(j)][0];
+            const auto &members = groups[static_cast<std::size_t>(j)];
+            const auto &m0 = members[0];
             const auto &pl = pls[static_cast<std::size_t>(m0.first)];
             pts.push_back(m0.second ? pl.front() : pl.back());
+            double a = radii[static_cast<std::size_t>(m0.first)];
+            for (const auto &m : members) a = std::max(a, radii[static_cast<std::size_t>(m.first)]);
+            node_a.push_back(a);
         }
-        double best = std::numeric_limits<double>::infinity();
+        double best = std::numeric_limits<double>::infinity(), best_sep = 0.0, best_a = 0.0, best_floor = 0.0;
         std::size_t bi = 0, bj = 0;
         bool first = true;
         for (std::size_t i = 0; i < pts.size(); i++)
             for (std::size_t j = i + 1; j < pts.size(); j++) {
                 const double sep = std::hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
                 if (std::isnan(sep)) decline("a NaN crossing-node separation");
-                if (first || sep < best) {
-                    best = sep;
+                const double a = std::max(node_a[i], node_a[j]);
+                const double lim = mw::crossing_node_floor(a);
+                const double ratio = sep / lim;
+                if (first || ratio < best) {
+                    best = ratio;
+                    best_sep = sep;
+                    best_a = a;
+                    best_floor = lim;
                     bi = i;
                     bj = j;
                     first = false;
                 }
             }
-        if (best < kMinCrossingNodeSeparationM)
-            refuse_ni("crossing junctions " + std::to_string(crossing[bi]) + " and " + std::to_string(crossing[bj]) +
-                        ", at (" + py_g(pts[bi][0]) + ", " + py_g(pts[bi][1]) + ") and (" + py_g(pts[bj][0]) + ", " +
-                        py_g(pts[bj][1]) + "), stand " + py_g(best) +
-                        " m apart: the crossing serve completes several crossing nodes per deck from " +
-                        py_g(kMinCrossingNodeSeparationM) +
-                        " m apart, the closest separation its two-node gates were measured to hold at (antennaknobs plan U9, "
-                        "momwire#2209), and closer crossing nodes have no measured completion. Move the two nodes at least " +
-                        py_g(kMinCrossingNodeSeparationM) +
-                        " m apart, or bring their wires to the interface as ONE crossing node: one above wire over the buried "
-                        "wires (the node fan, momwire#524)");
+        if (best_sep < best_floor)
+            refuse_ni(mw::crossing_node_floor_refusal(crossing[bi], crossing[bj], pts[bi].data(), pts[bj].data(),
+                                                      best_sep, best_a));
     }
     for (ll j : crossing) {
         ll n_above = 0;

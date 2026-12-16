@@ -1,0 +1,1218 @@
+[
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.0125,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.125,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.0125,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.25,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg_055": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.025,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.025,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg_055": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.05,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.05,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg_055": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.1,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.00025,
+   "delta": 0.1,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": 0.00390625,
+    "why": "failed below"
+   },
+   "gap_sg_055": {
+    "d": 0.0009765625,
+    "why": "held to the last rung (d > 2a)"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.0125,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.0125,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.025,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.025,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.05,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.05,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.1,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.0078125,
+    "why": "failed below"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.001,
+   "delta": 0.1,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.00390625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.0125,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.0125,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.025,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.025,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.05,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.05,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.1,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.004,
+   "delta": 0.1,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.015625,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "failed below"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.0125,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.0125,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.025,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.025,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.05,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.0625,
+    "why": "failed below"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.05,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.1,
+   "f": 21.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ },
+ {
+  "cell": {
+   "a": 0.01,
+   "delta": 0.1,
+   "f": 7.0
+  },
+  "boundary": {
+   "a1_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "a1_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_sg": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "recip": {
+    "d": 0.03125,
+    "why": "held to the last rung (d > 2a)"
+   },
+   "gap_bs2_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   },
+   "gap_sg_055": {
+    "d": null,
+    "why": "fails at 1 m"
+   }
+  },
+  "old_served_min": 0.03125
+ }
+]
