@@ -468,7 +468,9 @@ def _exe_bases():
 
 
 def test_the_executables_stamp_only_what_their_formulation_honours():
-    src = EXE_SOURCE.read_text(encoding="utf-8")
+    # the tables are generated from the registry (standalone/exe_features.h);
+    # this derives EXE_IGNORED again, by its own reading of the rule
+    src = (ROOT / "standalone" / "exe_features.h").read_text(encoding="utf-8")
     table = re.search(
         r"const char \*const EXE_IGNORED\[\]\[2\] = \{(.*?)\n\};", src, re.S
     )

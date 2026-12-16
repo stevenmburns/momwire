@@ -432,13 +432,14 @@ def test_under_the_scope_the_cost_rule_is_not_asked(no_features):
 
 def test_the_executables_carry_no_symmetry():
     """The standalone executables carry no sector route for any solver: no
-    `EXE_FEATURES` row in standalone/momwire_razor2p.cpp names a symmetry
-    switch, which razor2p's registry rows now list."""
+    `EXE_FEATURES` row (standalone/exe_features.h) names a symmetry switch,
+    which razor2p's registry rows now list."""
     src = (
-        Path(__file__).resolve().parents[1] / "standalone" / "momwire_razor2p.cpp"
+        Path(__file__).resolve().parents[1] / "standalone" / "exe_features.h"
     ).read_text(encoding="utf-8")
-    start = src.index("EXE_FEATURES")
+    start = src.index("const ExeFeature EXE_FEATURES[] = {")
     table = src[start : src.index("};", start)]
+    assert table.count("{") > 2, table
     for name in ("rotational_symmetry", "partial_rotational_symmetry"):
         assert "razor" in _features.FEATURES[name].solvers
         assert _features.FEATURES[name].kind == "python"

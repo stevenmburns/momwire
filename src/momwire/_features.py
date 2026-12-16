@@ -23,7 +23,8 @@ On outside its reach, a feature is handled by its KIND:
 
 The standalone executables run only the features their C++ route carries
 and whose reach covers their level (``EXE_FEATURES`` in
-``standalone/momwire_razor2p.cpp``; among them momwire#1860's four levers,
+``standalone/exe_features.h``, which ``scripts/gen_exe_features_header.py``
+writes from this module: every feature that reaches an executable; among them momwire#1860's four levers,
 reach 9, so every executable but nec42-sinusoidal's, and the one fill-reuse
 switch ``pair_reuse``, reach 11, which every executable accepts and maps to
 its own route's reuse). One started with any other ``MOMWIRE_X_`` variable
@@ -152,6 +153,17 @@ DEEPEST = len(LEVELS)
 # (`feature_runs_here`, under its dialect) carries exactly these.
 EXE_LAUNCHER_DEFAULTS: dict[str, str] = {"nec2_end_cap": "exe-nec2c-sinusoidal"}
 
+# A feature the executables carry that only one basis's C++ route runs:
+# {feature: that basis}. Every other basis built at a level it reaches
+# refuses it, in the refusal's sentence, rather than accepting the variable,
+# naming it on line 2 and filling as with it off. crossing_anchors is
+# razor2p's fill; nec5-bs2 shares its levels (6 to 8). A carried feature a
+# basis neither runs nor has a row for here is accepted there unread and
+# left off line 2 instead (`EXE_IGNORED`). The executables read this as
+# EXE_FEATURE_BASES in standalone/exe_features.h, which
+# scripts/gen_exe_features_header.py writes from this module.
+EXE_FEATURE_BASES: dict[str, str] = {"crossing_anchors": "razor2p"}
+
 
 def _level(level_id: str) -> int:
     """The 1-based number of the level named `level_id`. Every number below
@@ -175,8 +187,9 @@ _ON = frozenset({"1", "true", "yes", "on"})
 # triple into pair reuse"; 12-06: say "never released" rather than deprecate
 # it for a release). They are never read as a feature: set non-blank they
 # decide nothing, and are named once per process (`_warn_removed_env`).
-# standalone/momwire_razor2p.cpp copies this table (REMOVED_ENV) and both
-# sentences; tests/test_features_registry.py holds them equal.
+# The executables read this table as REMOVED_ENV in standalone/exe_features.h
+# (generated from here by scripts/gen_exe_features_header.py) and restate both
+# sentences; tests/test_features_registry.py holds the sentences equal.
 REMOVED_ENV = {
     "MOMWIRE_X_OFFSET_REUSE": ("MOMWIRE_X_PAIR_REUSE", "0.100.0"),
     "MOMWIRE_X_RAZOR_PAIR_REUSE": ("MOMWIRE_X_PAIR_REUSE", "0.100.0"),

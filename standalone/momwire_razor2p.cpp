@@ -452,82 +452,34 @@ std::string env(const char *name) {
 }
 
 // Experimental features (`momwire._features`). This executable's C++ route
-// carries a few (EXE_FEATURES, each with the reach the registry gives it;
-// tests/test_features_registry.py holds the two equal): one turned on in the
+// carries the features whose reach covers an executable (EXE_FEATURES, each
+// with the reach and default the registry gives it): one turned on in the
 // environment runs when this executable's support level is within its reach,
 // as `_features.certified` would say. Every other feature -- one it does not
 // carry, one whose reach stops short of it, or a name the registry does not
 // know -- is refused here, before any deck is read, rather than silently
 // ignored (or honoured by the embedded fallback). The scan is generic (any
-// MOMWIRE_X_<NAME>) plus the older spellings some features kept as aliases;
-// on is "1", "true", "yes" or "on" in any case, as there.
-const char *const FEATURE_ALIASES[][2] = {
-    {"MOMWIRE_EXACT_KERNEL_SERIES", "exact_kernel_series"},
-    {"MOMWIRE_RAZOR_CXX", "razor_cxx"},
-};
+// MOMWIRE_X_<NAME>) plus the older spellings some features kept as aliases
+// (FEATURE_ALIASES); on is "1", "true", "yes" or "on" in any case, as there.
+// A removed variable (REMOVED_ENV) is never read as a feature; one set
+// non-blank is named on stderr before the deck is read (`removed_env_note`).
+//
+// The one fill-reuse switch, `pair_reuse`, is read by each formulation's C++
+// route from `ni_eval::requested_features` as its own reuse: bs2's census and
+// same-edge Toeplitz form (`_nec5_bspline_printout_core.cpp`), razor2p's
+// fill-pair reuse (`_nec5_razor_seam_core.cpp`, `_razor_pair_reuse_core.h`)
+// and the point-matched fill's class map (`_sin_pair_reuse_core.h`). The
+// near-interface levers are the buried fills' (`ni_eval::Features`); bs2's
+// port solve reads `kcl_nullspace` there too (`bspline::solve_ports`). A
+// default-on one runs unless its variable is set off, and is withdrawn where
+// this level is past its reach (nec42-bs2, level 9, withdraws crossing_cheb).
+//
+// The tables are the registry's, generated from it (exe_features.h).
+#include "exe_features.h"
 
-// The variables folded into `pair_reuse`: its per-family spellings, removed in
-// 0.100.0 (momwire#2063 step 4), and bs2's keyed buried cross family, whose
-// switch was folded before any release had it (momwire#2237): {variable, the
-// one that replaces it, the release that removed it or "" if none had it}. Never read as a feature; one set non-blank is named on
-// stderr before the deck is read (`removed_env_note`).
-// `_features.REMOVED_ENV` is the original; tests/test_features_registry.py
-// holds the two equal.
-const char *const REMOVED_ENV[][3] = {
-    {"MOMWIRE_X_OFFSET_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.100.0"},
-    {"MOMWIRE_X_RAZOR_PAIR_REUSE", "MOMWIRE_X_PAIR_REUSE", "0.100.0"},
-    {"MOMWIRE_X_CROSS_TRIPLE_REUSE", "MOMWIRE_X_PAIR_REUSE", ""},
-};
-
-struct ExeFeature {
-    const char *name;
-    int reach;
-    bool default_on;  // the registry's `default`: on within reach unless set off
-};
-// The one fill-reuse switch, `pair_reuse` (momwire#1982, #2063 step 4;
-// reach 11, every executable), which each formulation's C++ route reads from
-// `ni_eval::requested_features` as its own reuse: bs2's census and same-edge
-// Toeplitz form (`_nec5_bspline_printout_core.cpp`), razor2p's fill-pair
-// reuse (`_nec5_razor_seam_core.cpp`, `_razor_pair_reuse_core.h`) and the
-// point-matched fill's class map (`_sin_pair_reuse_core.h`). Every route
-// that reads it is within its family's reach (the registry's `families`:
-// bs2 9, razor2p 8, sinusoidal 11). Then momwire#1860's levers, ported to
-// the buried fills' C++ (`ni_eval::Features`), and momwire#1956's retuned
-// sheet weights (reach 8: the nec5 executables), then the two crossing
-// levers (reach 8): crossing_anchors, razor2p's, and crossing_cheb, razor2p's
-// and bs2's. Last, bs2's junction rows
-// eliminated before the factor (`kcl_nullspace`, momwire#1898; reach 9, on
-// by default since 2026-11-28): `bspline::solve_ports` reads it from
-// `ni_eval::requested_features`, so the bs2 executables run it unless
-// MOMWIRE_X_KCL_NULLSPACE is set off. And bs2's above x above rule on a
-// crossing deck (`crossing_above_rule`, momwire#1860 B1; reach 9, on by
-// default since 2026-12-08, momwire#2298): the bs2 executables' crossing
-// fill takes it unless MOMWIRE_X_CROSSING_ABOVE_RULE is set off. And the
-// crossing table (`crossing_cheb`, momwire#1173; reach 8, on by default since
-// 2026-12-09): the nec5 executables' crossing fills, razor2p's and bs2's,
-// build one on a fill inside its size scope (`ni_eval::crossing_cheb_in_scope`)
-// unless MOMWIRE_X_CROSSING_CHEB is set off; nec42-bs2 (level 9) withdraws it.
-const ExeFeature EXE_FEATURES[] = {
-    {"pair_reuse", 11, false},
-    {"factored_columns", 9, true},
-    {"height_sheet_recal", 9, true},
-    {"crossing_table", 9, false},
-    {"crossing_above_rule", 9, true},
-    {"crossing_sheet_retune", 8, false},
-    {"crossing_anchors", 8, false},
-    {"crossing_cheb", 8, true},
-    {"kcl_nullspace", 9, true},
-};
-
-// A carried feature that only one formulation's route runs: {name, basis}.
-// crossing_anchors is razor2p's fill, but nec5-bs2 shares its levels (6 to
-// 8) and its EXE_FEATURES, so without this it would accept the variable,
-// name it on line 2 and fill as with it off. It refuses instead, in the
-// registry's sentence.
-const char *const EXE_FEATURE_BASES[][2] = {
-    {"crossing_anchors", "razor2p"},
-};
-
+// EXE_FEATURE_BASES: a carried feature only one basis's route runs. Every
+// other basis refuses it, in the registry's sentence, rather than accepting
+// the variable, naming it on line 2 and filling as with it off.
 bool feature_basis_here(const std::string &name) {
     for (const auto &fb : EXE_FEATURE_BASES)
         if (name == fb[0]) return std::string(BASIS) == fb[1];
@@ -536,19 +488,13 @@ bool feature_basis_here(const std::string &name) {
 
 bool env_set(const std::string &var) { return env(var.c_str()).find_first_not_of(" \t\r\n") != std::string::npos; }
 
-// A carried feature a BASIS accepts and whose formulation ignores it:
-// {basis, name}. razor2p's route takes crossing_above_rule and kcl_nullspace
+// EXE_IGNORED: a carried feature a BASIS accepts and whose formulation
+// ignores it. razor2p's route takes crossing_above_rule and kcl_nullspace
 // (bs2's port solve) and, as Python's razor2p, never reads them, so it runs
 // as before (they change nothing) and neither is named on line 2, as
 // `_features.stamp` names only what the running solver honours
-// (momwire#1980). A feature `EXE_FEATURE_BASES` refuses on a
-// basis needs no row here: a refusal never reaches line 2.
-// tests/test_feature_solvers_1980.py holds this to the registry.
-const char *const EXE_IGNORED[][2] = {
-    {"razor2p", "crossing_above_rule"},
-    {"razor2p", "kcl_nullspace"},
-};
-
+// (momwire#1980). A feature `EXE_FEATURE_BASES` refuses on a basis needs no
+// row: a refusal never reaches line 2.
 bool feature_honoured_here(const std::string &name) {
     for (const auto &row : EXE_IGNORED)
         if (std::string(BASIS) == row[0] && name == row[1]) return false;
@@ -825,11 +771,10 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
 // the user's kill switch), and it goes the way `feature_refusal` sends the
 // variable (`configure_asked`), so a whole whose part this basis lacks is
 // withheld as there. Only the registry's pragma features (`Feature.pragma`,
-// tests/test_features_registry.py holds this list to it) that this
-// executable carries are taken; any other name is ignored, never refused,
-// and named on line 2 ("(pragma ignored: ...)"). The reader is Python's,
-// character for character (tests/test_deck_pragma.py), in `_deck_pragmas.h`.
-const char *const PRAGMA_FEATURES[] = {"pair_reuse", "rotational_symmetry"};
+// PRAGMA_FEATURES in exe_features.h) that this executable carries are taken;
+// any other name is ignored, never refused, and named on line 2 ("(pragma
+// ignored: ...)"). The reader is Python's, character for character
+// (tests/test_deck_pragma.py), in `_deck_pragmas.h`.
 
 // The reader (`_deck_pragmas.h`), shared with the no-interpreter printout
 // driver so that the two answer a deck's cards alike.

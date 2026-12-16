@@ -37,6 +37,8 @@ from momwire import _features as F
 
 ROOT = Path(__file__).resolve().parents[1]
 EXE_MAIN = ROOT / "standalone" / "momwire_razor2p.cpp"
+# its registry tables, generated (scripts/gen_exe_features_header.py)
+EXE_TABLES = ROOT / "standalone" / "exe_features.h"
 
 
 @pytest.fixture
@@ -148,9 +150,9 @@ def test_the_pragma_features_are_the_ones_that_cannot_change_the_answer():
 
 def _exe_pragma_list() -> list[str]:
     m = re.search(
-        r"const char \*const PRAGMA_FEATURES\[\] = \{([^}]*)\};", EXE_MAIN.read_text()
+        r"const char \*const PRAGMA_FEATURES\[\] = \{([^}]*)\};", EXE_TABLES.read_text()
     )
-    assert m, "PRAGMA_FEATURES not found in the executables' main"
+    assert m, "PRAGMA_FEATURES not found in the executables' tables"
     return re.findall(r'"([^"]+)"', m[1])
 
 
@@ -164,7 +166,7 @@ def test_the_executables_take_pair_reuse_only():
     # alone, so the executables carry no row for it and a pragma for it
     # there is ignored (named on line 2), never refused. pair_reuse reaches
     # every executable.
-    src = EXE_MAIN.read_text()
+    src = EXE_TABLES.read_text()
     table = re.search(r"const ExeFeature EXE_FEATURES\[\] = \{(.*?)\n\};", src, re.S)
     carried = set(re.findall(r'\{"([a-z_0-9]+)",', table[1]))
     assert "pair_reuse" in carried
