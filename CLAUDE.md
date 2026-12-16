@@ -223,6 +223,40 @@ when that issue closes.
   `_features`), module and class names, and the CMake `MW_EXE_BASIS` build
   tokens are not basis names and keep their spelling.
 
+## Dialects: what a deck means, and when to refuse
+
+Steve, 2026-12-16. A deck read in a dialect (`nec2c`, `nec42`, `nec5`) is held
+to that dialect's reference program, observed as a black box (never its source
+or manual). Four rules, in order:
+
+1. **Meaning follows the dialect.** Where the references read the same text
+   differently, each dialect reads it as its own reference does. One reading
+   is not right and the others wrong.
+2. **Refuse at least as much as the reference.** Where the reference refuses,
+   the dialect refuses too, by name. Where the reference answers, accept the
+   deck only when our answer can be trusted; refusing where the reference
+   answers is allowed.
+3. **Never copy a wrong answer.** Where the reference's own answer is wrong
+   (NaN, a silent short, a number with no defined meaning), refuse by name in
+   every dialect. Do not reproduce it for fidelity.
+4. **Guarding against user mistakes belongs in antennaknobs.** A deck that is
+   legal and well defined but probably not what the user meant is still served
+   here. antennaknobs refuses or warns, and can offer an override.
+
+Precedents (2026-12-15):
+- **Wires crossing mid-segment, with no junction.**
+  - NEC-4.2 refuses the deck, so the `nec42` dialect refuses (rule 2).
+  - NEC-5 solves it as an unjoined crossing, so razor2p solves it and matches
+    NEC-5 (rules 1 and 2).
+  - nec2c solves it with no warning.
+  - The unjoined reading is legitimate: it is the limit of an insulated
+    crossing. So antennaknobs refuses by default, and a design can declare the
+    crossing intended (AK#2427, rule 4).
+- **An all-zero parallel `LD 1`.**
+  - nec2c, NEC-4.2 and NEC-5 all print NaN.
+  - momwire used to drop the card and silently answer a short.
+  - Every dialect now refuses it by name (rule 3).
+
 ## Lanes: run CI's commands, not your own
 
 `Makefile` mirrors `.github/workflows/ci.yml` lane for lane — `make lint`,
