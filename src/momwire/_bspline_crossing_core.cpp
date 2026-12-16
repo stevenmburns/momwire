@@ -10,6 +10,7 @@
 #include "_fma_inline.h"
 #include "_near_interface_core.h"
 #include "_near_interface_eval.h"
+#include "_plan_cache.h"
 #include "_razor_front_core.h"  // `leggauss`: `_quadrature.leggauss`'s frozen table
 #include "_somm_grid_core.h"
 
@@ -20,7 +21,6 @@
 #include <cmath>
 #include <cstring>
 #include <exception>
-#include <list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -862,11 +862,9 @@ struct SplitPlan {
 constexpr size_t SPLIT_PLAN_BYTES = size_t(256) << 20;
 std::atomic<size_t> g_plan_budget{SPLIT_PLAN_BYTES};  // TEST-ONLY smaller
 
-struct PlanStore {
-    std::mutex mu;
-    std::list<std::shared_ptr<const SplitPlan>> lru;
-    size_t bytes = 0;
-};
+// The store's tail goes once the plans pass the budget (`trim`, keep 0): the
+// plan just stored fits, so it is never the one dropped.
+using PlanStore = PlanCache<SplitPlan>;
 
 PlanStore &plan_store() {
     static PlanStore s;
@@ -876,13 +874,9 @@ PlanStore &plan_store() {
 std::shared_ptr<const SplitPlan> find_plan(const SplitKey &k) {
     PlanStore &s = plan_store();
     std::lock_guard<std::mutex> lock(s.mu);
-    for (auto it = s.lru.begin(); it != s.lru.end(); ++it)
-        if ((*it)->key == k) {
-            s.lru.splice(s.lru.begin(), s.lru, it);
-            g_plan_hits++;
-            return s.lru.front();
-        }
-    return nullptr;
+    std::shared_ptr<const SplitPlan> p = s.find([&](const PlanStore::Entry &x) { return x.plan->key == k; });
+    if (p) g_plan_hits++;
+    return p;
 }
 
 void store_plan(std::shared_ptr<const SplitPlan> p) {
@@ -895,16 +889,10 @@ void store_plan(std::shared_ptr<const SplitPlan> p) {
         return;
     }
     // a concurrent serve of the same geometry may have stored it first
-    for (const auto &q : s.lru)
-        if (q->key == p->key) return;
-    s.lru.push_front(std::move(p));
-    s.bytes += b;
+    if (s.contains([&](const PlanStore::Entry &x) { return x.plan->key == p->key; })) return;
+    s.push_front(NoPlanTag(), std::move(p), b);
     g_plan_stored++;
-    while (s.bytes > budget) {
-        s.bytes -= s.lru.back()->bytes();
-        s.lru.pop_back();
-        g_plan_evicted++;
-    }
+    g_plan_evicted += static_cast<int64_t>(s.trim(budget, 0));
 }
 
 // Clears `be.fresh` however the recording ends.
@@ -1594,8 +1582,8 @@ ServeBookkeeping serve_bookkeeping(bool reset) {
     {
         PlanStore &s = plan_store();
         std::lock_guard<std::mutex> lock(s.mu);
-        r.plans_held = static_cast<int64_t>(s.lru.size());
-        r.plan_bytes = static_cast<int64_t>(s.bytes);
+        r.plans_held = static_cast<int64_t>(s.size());
+        r.plan_bytes = static_cast<int64_t>(s.bytes());
     }
     r.plan_budget = static_cast<int64_t>(g_plan_budget.load());
     r.plan_hits = g_plan_hits.load();
@@ -1619,8 +1607,7 @@ ServeBookkeeping serve_bookkeeping(bool reset) {
 void clear_split_plans() {
     PlanStore &s = plan_store();
     std::lock_guard<std::mutex> lock(s.mu);
-    s.lru.clear();
-    s.bytes = 0;
+    s.clear();
 }
 
 bool set_split_plans(bool on) { return g_split_plans.exchange(on); }
