@@ -1193,17 +1193,18 @@ def remainder_raised_pairs(nodes, seg_l, seg_r, gz, q, n_seg):
     """The segment pairs whose field-form remainder order the geometry raises
     above `q`, as bspline lists them (`_remainder_qp_pairs`: the pair rule,
     symmetrised, dilated to touching neighbours): `(I, J, Q)`."""
-    from . import _quadrature, bspline
+    from . import _remainder_graded, bspline
 
-    I, J, Qp = _quadrature.remainder_qp_pairs(
-        nodes, seg_l, seg_r, gz, q, bspline._REMAINDER_QP_CAP, bspline._REMAINDER_QP_C
+    return _remainder_graded.raised_pair_list(
+        nodes,
+        seg_l,
+        seg_r,
+        gz,
+        q,
+        bspline._REMAINDER_QP_CAP,
+        bspline._REMAINDER_QP_C,
+        n=n_seg,
     )
-    if I.size == 0:
-        return I, J, Qp
-    I, J = np.concatenate([I, J]), np.concatenate([J, I])
-    Qp = np.concatenate([Qp, Qp])
-    ptr, idx = bspline._segment_touch_lists(seg_l, seg_r)
-    return bspline._dilate_pairs(ptr, idx, I, J, Qp, n_seg)
 
 
 def remainder_Q_above(
@@ -1232,7 +1233,7 @@ def remainder_Q_above(
     `_remainder_graded`'s panels — their monomial moments to
     `REMAINDER_TAYLOR_DEGREE`, contracted with the shapes' Taylor
     coefficients — minus the base-order moments they replace."""
-    from . import _quadrature, _remainder_graded, _sommerfeld, bspline
+    from . import _remainder_graded, _sommerfeld, bspline
 
     seg_l, seg_r = np.asarray(seg_l, float), np.asarray(seg_r, float)
     tang, h = np.asarray(tang, float), np.asarray(h, float)
@@ -1281,7 +1282,7 @@ def remainder_Q_above(
 
     # The grazing pairs, on graded panels (momwire#1189 / #1201 as bspline
     # lists and dilates them).
-    I, J, _Qp = _quadrature.remainder_qp_pairs(
+    I, J, Qp = _remainder_graded.raised_pair_list(
         nodes,
         seg_l,
         seg_r,
@@ -1290,13 +1291,10 @@ def remainder_Q_above(
         bspline._REMAINDER_QP_CAP,
         bspline._REMAINDER_GRADED_C,
         edge_tol=bspline._REMAINDER_GRADED_EDGE_TOL,
+        n=n_seg,
     )
     if I.size == 0:
         return
-    I, J = np.concatenate([I, J]), np.concatenate([J, I])
-    Qp = np.concatenate([_Qp, _Qp])
-    ptr, idx = bspline._segment_touch_lists(seg_l, seg_r)
-    I, J, Qp = bspline._dilate_pairs(ptr, idx, I, J, Qp, n_seg)
     D1 = REMAINDER_TAYLOR_DEGREE + 1
     dJ_mono = _remainder_graded.pair_moments(
         seg_l,

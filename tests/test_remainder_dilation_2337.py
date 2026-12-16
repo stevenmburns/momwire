@@ -124,7 +124,7 @@ def test_arbitrary_pairs_dilate_as_the_numpy_body(monkeypatch):
     # rows and sources with nothing touching, orders of every size
     sl, sr = _mixed()
     n = sl.shape[0]
-    ptr, idx = _bs._segment_touch_lists(sl, sr)
+    ptr, idx = _remainder_graded.segment_touch_lists(sl, sr)
     rng = np.random.default_rng(2337)
     I = rng.integers(0, n, 400)
     J = rng.integers(0, n, 400)
@@ -134,12 +134,17 @@ def test_arbitrary_pairs_dilate_as_the_numpy_body(monkeypatch):
     Q = np.concatenate([Q, Q[:50] + 1, Q[:50] - 1])
     for rows in (None, np.sort(rng.choice(n, 20, replace=False)), np.array([n - 1])):
         got, want = _both(
-            monkeypatch, lambda rows=rows: _bs._dilate_pairs(ptr, idx, I, J, Q, n, rows)
+            monkeypatch,
+            lambda rows=rows: _remainder_graded.dilate_pairs(
+                ptr, idx, I, J, Q, n, rows
+            ),
         )
         _same(got, want)
     # a key over more segments than the touch lists hold (SG keys its pairs
     # over the whole class list)
-    got, want = _both(monkeypatch, lambda: _bs._dilate_pairs(ptr, idx, I, J, Q, n + 7))
+    got, want = _both(
+        monkeypatch, lambda: _remainder_graded.dilate_pairs(ptr, idx, I, J, Q, n + 7)
+    )
     _same(got, want)
 
 
@@ -147,7 +152,7 @@ def test_the_binding_refuses_what_it_cannot_index():
     acc = _bs._sommerfeld._acc
     sl, sr = _hub()
     n = sl.shape[0]
-    ptr, idx = _bs._segment_touch_lists(sl, sr)
+    ptr, idx = _remainder_graded.segment_touch_lists(sl, sr)
     one = np.array([0])
     with pytest.raises(ValueError):
         acc.remainder_dilate_pairs(ptr, idx, np.array([n]), one, one, n)
