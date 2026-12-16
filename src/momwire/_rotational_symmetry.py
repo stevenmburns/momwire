@@ -2046,6 +2046,87 @@ def solve_ports(blocks, B, kcl_A, sectors, axial, plans=None):
     return X
 
 
+# Every sector and mirror step reads a wire's unknowns the same way: as its
+# RUN, the unknowns' global indices in the wire's own order. A Galerkin
+# family's run is the wire's bases (`basis_runs`), a segment-dof family's its
+# contiguous segments (`segment_runs`). Over runs, a sector image and a group
+# element's image are one step: the image wire's run, taken backwards when
+# the image runs the other way (`sector_groups` / `sector_signs` for the
+# harmonic route, `run_image` for one element of a mirror group, and
+# razor2p's segment map under it).
+
+
+def basis_runs(wire_basis_global):
+    """Each wire's run of a Galerkin family: its kept bases' global indices,
+    `wire_basis_global[w] = (kept, l2g)` read through `l2g`."""
+    return [
+        np.array([int(l2g[i]) for i in range(len(kept))], dtype=np.int64)
+        for kept, l2g in wire_basis_global
+    ]
+
+
+def segment_runs(seg_first, n_segs):
+    """Each wire's run of a segment-dof family: the contiguous segments from
+    `seg_first[w]` up to the next wire's first, `n_segs` closing the last."""
+    first = np.asarray(seg_first, dtype=np.int64)
+    stop = np.append(first[1:], np.int64(n_segs))
+    return [np.arange(first[w], stop[w], dtype=np.int64) for w in range(first.size)]
+
+
+def sector_groups(solver, runs, n_total):
+    """`(sectors, axial)` over `runs`: one global-index array per sector
+    image, and the axial group's. Member c of sector s contributes its run,
+    backwards when it runs opposite to its sector-0 wire
+    (`SectorMap.reversed`)."""
+    smap = solver._rotational_map
+    rev = smap.reversed
+    sectors = []
+    for s in range(smap.n_sectors):
+        idx = [
+            runs[w][::-1] if rev and rev[s][c] else runs[w]
+            for c, w in enumerate(smap.sectors[s])
+        ]
+        sectors.append(np.concatenate(idx) if idx else np.zeros(0, np.int64))
+    on_sector = np.zeros(int(n_total), dtype=bool)
+    for idx in sectors:
+        on_sector[idx] = True
+    return sectors, np.nonzero(~on_sector)[0].astype(np.int64)
+
+
+def sector_signs(solver, runs, n_total):
+    """`D` over `runs`: -1 on every unknown of a member drawn the other way,
+    +1 elsewhere; None when no member is."""
+    smap = solver._rotational_map
+    if not smap.reversed:
+        return None
+    D = np.ones(int(n_total), dtype=np.float64)
+    for s, row in enumerate(smap.reversed):
+        for c, back in enumerate(row):
+            if back:
+                D[runs[smap.sectors[s][c]]] = -1.0
+    return D
+
+
+def run_image(runs, wire_perm, wire_flip, wires, n_total, mismatch):
+    """`(img, flip)` of one group element over the unknowns of `wires`: wire
+    w's run carried onto wire `wire_perm[w]`'s, backwards when
+    `wire_flip[w]`, and `flip` True there; -1 and False off `wires`. An
+    image run of another length raises `mismatch(w, u, n_w, n_u)`, each
+    caller's own refusal."""
+    img = np.full(int(n_total), -1, dtype=np.int64)
+    flip = np.zeros(int(n_total), dtype=bool)
+    for w in wires:
+        d = runs[w]
+        u = int(wire_perm[w])
+        t = runs[u]
+        if t.size != d.size:
+            raise mismatch(w, u, d.size, t.size)
+        back = bool(wire_flip[w])
+        img[d] = t[::-1] if back else t
+        flip[d] = back
+    return img, flip
+
+
 def dof_groups(solver, wire_basis_global, n_basis_total):
     """`(sectors, axial)`: one global-index array per sector image, and
     the axial group's.
@@ -2063,20 +2144,7 @@ def dof_groups(solver, wire_basis_global, n_basis_total):
     of sector 0's, its basis i from the far end is the image of sector 0's
     basis i. Its current runs the other way too, which is `dof_signs`.
     """
-    smap = solver._rotational_map
-    rev = smap.reversed
-    sectors = []
-    for s in range(smap.n_sectors):
-        idx = []
-        for c, w in enumerate(smap.sectors[s]):
-            kept, l2g = wire_basis_global[w]
-            local = [int(l2g[i]) for i in range(len(kept))]
-            idx.extend(local[::-1] if rev and rev[s][c] else local)
-        sectors.append(np.asarray(idx, dtype=np.int64))
-    on_sector = np.zeros(n_basis_total, dtype=bool)
-    for idx in sectors:
-        on_sector[idx] = True
-    return sectors, np.nonzero(~on_sector)[0].astype(np.int64)
+    return sector_groups(solver, basis_runs(wire_basis_global), n_basis_total)
 
 
 def dof_signs(solver, wire_basis_global, n_basis_total):
@@ -2093,26 +2161,17 @@ def dof_signs(solver, wire_basis_global, n_basis_total):
     never flipped, so the rows the fill holds keep their sign and only the
     columns of Z need it.
     """
-    smap = solver._rotational_map
-    if not smap.reversed:
+    if not solver._rotational_map.reversed:
         return None
-    D = np.ones(n_basis_total, dtype=np.float64)
-    for s, row in enumerate(smap.reversed):
-        for c, back in enumerate(row):
-            if back:
-                kept, l2g = wire_basis_global[smap.sectors[s][c]]
-                D[[int(l2g[i]) for i in range(len(kept))]] = -1.0
-    return D
+    return sector_signs(solver, basis_runs(wire_basis_global), n_basis_total)
 
 
 def segment_groups(solver, seg_first, n_segs):
     """`(sectors, axial)` for a family whose unknowns are its SEGMENTS
     (momwire#1912: the point-matched sinusoidal solver, one three-term basis
     and one match point per segment) — `dof_groups` with the segment as the
-    dof.
+    dof (`segment_runs`).
 
-    `seg_first[w]` is wire w's first segment; a wire's segments are the
-    contiguous run up to the next wire's first (`n_segs` closing the last).
     `sectors[s][i]` and `sectors[t][i]` are the same segment of the same
     wire of the same orbit under the rotation, so the basis CENTRED on it
     and the match point AT its centre are both images of sector 0's — the
@@ -2124,25 +2183,15 @@ def segment_groups(solver, seg_first, n_segs):
     mirror of sector 0's, so its segment i from the far end is the image of
     sector 0's segment i. Its basis and its match-point tangent both run the
     other way too, which is `segment_signs`.
+
+    Unlike `dof_groups`, this checks the sectors' sizes itself (there a
+    caller that needs them equal checks, as `_substructure` does).
     """
-    smap = solver._rotational_map
-    rev = smap.reversed
-    first = np.asarray(seg_first, dtype=np.int64)
-    stop = np.append(first[1:], np.int64(n_segs))
-    sectors = []
-    for s in range(smap.n_sectors):
-        idx = []
-        for c, w in enumerate(smap.sectors[s]):
-            run = np.arange(first[w], stop[w], dtype=np.int64)
-            idx.append(run[::-1] if rev and rev[s][c] else run)
-        sectors.append(np.concatenate(idx) if idx else np.zeros(0, np.int64))
+    sectors, axial = sector_groups(solver, segment_runs(seg_first, n_segs), n_segs)
     sizes = {int(x.size) for x in sectors}
     if len(sizes) != 1:
         raise AssertionError(f"sector segment counts differ: {sorted(sizes)}")
-    on_sector = np.zeros(int(n_segs), dtype=bool)
-    for idx in sectors:
-        on_sector[idx] = True
-    return sectors, np.nonzero(~on_sector)[0].astype(np.int64)
+    return sectors, axial
 
 
 def segment_signs(solver, seg_first, n_segs):
@@ -2156,18 +2205,9 @@ def segment_signs(solver, seg_first, n_segs):
     signed bases is D Z D; sector 0 and the axial group are never flipped,
     so the rows the route fills keep their sign and only the columns need
     it, exactly as on the Galerkin family."""
-    smap = solver._rotational_map
-    if not smap.reversed:
+    if not solver._rotational_map.reversed:
         return None
-    first = np.asarray(seg_first, dtype=np.int64)
-    stop = np.append(first[1:], np.int64(n_segs))
-    D = np.ones(int(n_segs), dtype=np.float64)
-    for s, row in enumerate(smap.reversed):
-        for c, back in enumerate(row):
-            if back:
-                w = smap.sectors[s][c]
-                D[first[w] : stop[w]] = -1.0
-    return D
+    return sector_signs(solver, segment_runs(seg_first, n_segs), n_segs)
 
 
 def observer_rows(solver, geom):

@@ -530,11 +530,14 @@ class DofAction(NamedTuple):
 
 def dof_action(group, wire_dofs, n):
     """The `DofAction` of `group` on the dofs, `wire_dofs[w]` being wire w's
-    dofs in its own order. A wire's image takes its dofs in order, or
-    backwards with the sign flipped when the image runs the other way: the
-    reading `_rotational_symmetry.dof_groups` / `dof_signs` already make for
-    a reversed sector member, on a mesh condition 3 has held to the
-    mirror's."""
+    dofs in its own order (its run, `_rotational_symmetry.basis_runs` /
+    `segment_runs`). A wire's image takes its dofs in order, or backwards
+    with the sign flipped when the image runs the other way
+    (`_rotational_symmetry.run_image`): the reading `dof_groups` /
+    `dof_signs` already make for a reversed sector member, on a mesh
+    condition 3 has held to the mirror's."""
+    from ._rotational_symmetry import run_image
+
     seen = np.zeros(n, dtype=np.int64)
     for d in wire_dofs:
         seen[d] += 1
@@ -546,17 +549,17 @@ def dof_action(group, wire_dofs, n):
     G = group.order
     perm = np.empty((G, n), dtype=np.int64)
     sign = np.empty((G, n), dtype=np.float64)
+
+    def mismatch(w, u, n_w, n_u):
+        return AssertionError(f"wire {w} has {n_w} dofs and its image {u} {n_u}")
+
+    every = range(len(wire_dofs))
     for i in range(G):
-        wp, wf = group.wire_perm[i], group.wire_flip[i]
-        for w, d in enumerate(wire_dofs):
-            u = wp[w]
-            t = wire_dofs[u]
-            if t.size != d.size:
-                raise AssertionError(
-                    f"wire {w} has {d.size} dofs and its image {u} {t.size}"
-                )
-            perm[i, d] = t[::-1] if wf[w] else t
-            sign[i, d] = -1.0 if wf[w] else 1.0
+        # every dof is on exactly one wire (`seen`), so the image covers all n
+        perm[i], back = run_image(
+            wire_dofs, group.wire_perm[i], group.wire_flip[i], every, n, mismatch
+        )
+        sign[i] = np.where(back, -1.0, 1.0)
     return DofAction(perm, sign)
 
 
@@ -847,10 +850,9 @@ def _bs2_setup(solver):
         solver._build_basis_polynomials(geom)
     )
     n = supp_seg.shape[0]
-    wire_dofs = []
-    for w in range(len(solver.wires_polylines)):
-        kept, l2g = wire_basis_global[w]
-        wire_dofs.append(np.array([int(l2g[i]) for i in range(len(kept))], np.int64))
+    from ._rotational_symmetry import basis_runs
+
+    wire_dofs = basis_runs(wire_basis_global)
     act = dof_action(group, wire_dofs, n)
     reps_w = group.rep_wires()
     filled = np.zeros(n, dtype=bool)
@@ -967,11 +969,9 @@ def _sin_setup(solver):
     group, stats = _begin(solver)
     geom = solver._build_geometry()
     n = int(geom["n_segs"])
-    first = np.asarray(geom["wire_first"], dtype=np.int64)
-    stop = np.append(first[1:], np.int64(n))
-    wire_dofs = [
-        np.arange(first[w], stop[w], dtype=np.int64) for w in range(first.size)
-    ]
+    from ._rotational_symmetry import segment_runs
+
+    wire_dofs = segment_runs(geom["wire_first"], n)
     act = dof_action(group, wire_dofs, n)
     filled = np.zeros(n, dtype=bool)
     for w in group.rep_wires():
