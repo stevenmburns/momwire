@@ -141,4 +141,10 @@ void register_nec5_deck(py::module_ &m) {
         py::arg("op"), py::arg("values"),
         "The reader's copies of Python's float repr and math.dist, for the "
         "tests that pin them against Python.");
+    m.def(
+        "py_str_repr_probe",
+        [](const py::bytes &b) { return py::str(mw::pytext::py_repr(std::string(b))); },
+        py::arg("raw"),
+        "`_py_text.h`'s repr of a str decoded from these bytes with surrogateescape "
+        "(the executables' argv and path text), for the test that pins it against Python.");
 }

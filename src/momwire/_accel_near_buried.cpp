@@ -8,6 +8,7 @@
 #include "_near_buried_core.h"
 #include "_somm_below_fill_core.h"
 #include "_somm_below_grid_core.h"
+#include "_somm_below_remainder_inline.h"
 #include "_somm_transmitted_core.h"
 
 #include <complex>
@@ -319,4 +320,12 @@ void register_near_buried(py::module_ &m) {
           "momwire#1847: the C++ anchored route's counts (`_transmitted_anchors.STATS`); reset forgets "
           "every anchor and blend first (and restores the anchor store's capacity, 96); anchors_max > 0 "
           "then sets that capacity (a test's, to saturate the FIFO).");
+    m.def("below_tail_capped_message", &somm_below::tail_capped_message, py::arg("panels"), py::arg("rho"),
+          py::arg("h"), py::arg("r1"), py::arg("theta"),
+          "The C++ fill's `_refuse_if_capped` sentence at grid node (r1, theta), for the test that "
+          "holds it to Python's (a converging tail never reaches it).");
+    m.def("below_remainder_depth_message", &somm_below::remainder_depth_message, py::arg("ground_z"),
+          py::arg("dmin_obs"), py::arg("dmin_src"),
+          "The C++ remainder's depth refusal, for the test that holds it to "
+          "`remainder_field_proj_below`'s (Python refuses first on its own route).");
 }
