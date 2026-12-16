@@ -149,6 +149,10 @@ ILL_POSED = {
     # an exactly circular pattern (axial ratio 1.00000): the tilt angle of a
     # circle is undefined, and each side prints its own
     "dipole_rp_crossed_quadrature.deck": "the tilt of a circular polarization",
+    # phantom wires 4 km from the source (momwire#2375): their currents are
+    # ~1e-15 of roundoff, and their phase column with them (the Windows
+    # executables printed ratios of 6.9e-5 on avx2 and 1.5e-6 on sse2)
+    "dup_no_ports_raises_h784.nec": "roundoff currents on wires far from the source",
 }
 HOOK = SPLIT / "exe_arrays_hook.py"
 
