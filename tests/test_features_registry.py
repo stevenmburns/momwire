@@ -36,6 +36,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HIERARCHY = ROOT / "support" / "hierarchy.toml"
 WORKFLOWS = ROOT / ".github" / "workflows"
 EXE_SOURCE = ROOT / "standalone" / "momwire_razor2p.cpp"
+# The executables' registry tables, generated from the registry
+# (scripts/gen_exe_features_header.py; tests/test_exe_features_header.py).
+EXE_TABLES = ROOT / "standalone" / "exe_features.h"
 
 
 @pytest.fixture
@@ -204,7 +207,7 @@ def test_every_offered_feature_carries_its_front_end_fields():
 
 def _exe_table():
     """`EXE_FEATURES` in the executables' main: {name: (reach, default)}."""
-    src = EXE_SOURCE.read_text(encoding="utf-8")
+    src = EXE_TABLES.read_text(encoding="utf-8")
     table = re.search(r"const ExeFeature EXE_FEATURES\[\] = \{(.*?)\n\};", src, re.S)
     assert table is not None
     rows = re.findall(r'\{"([a-z0-9_]+)", (\d+), (true|false)\}', table[1])
@@ -288,17 +291,18 @@ def test_a_basis_only_executable_feature_is_carried_and_names_a_basis():
     # refuses it; crossing_cheb has a route on both, so no row). Each row
     # names a carried feature and a basis an executable is built as
     # (CMakeLists.txt's MW_EXE_BASIS_NAME, or the main's default).
-    src = EXE_SOURCE.read_text(encoding="utf-8")
+    src = EXE_TABLES.read_text(encoding="utf-8")
     table = re.search(
         r"const char \*const EXE_FEATURE_BASES\[\]\[2\] = \{(.*?)\n\};", src, re.S
     )
     assert table is not None
     rows = re.findall(r'\{"([a-z0-9_]+)", "([a-z0-9-]+)"\}', table[1])
     assert len(rows) == table[1].count("{"), table[1]
-    assert dict(rows) == {"crossing_anchors": "razor2p"}
+    assert dict(rows) == {"crossing_anchors": "razor2p"} == F.EXE_FEATURE_BASES
     cmake = (ROOT / "standalone" / "CMakeLists.txt").read_text(encoding="utf-8")
     bases = set(re.findall(r'MW_EXE_BASIS_NAME="([a-z0-9-]+)"', cmake))
-    bases |= set(re.findall(r'#define MW_EXE_BASIS_NAME "([a-z0-9-]+)"', src))
+    main = EXE_SOURCE.read_text(encoding="utf-8")
+    bases |= set(re.findall(r'#define MW_EXE_BASIS_NAME "([a-z0-9-]+)"', main))
     for name, basis in rows:
         assert name in _exe_features() and name in F.FEATURES, name
         assert basis in bases, (basis, bases)
@@ -656,7 +660,8 @@ def test_the_exe_refusal_sentence_and_aliases_match_the_registry():
         re.escape(f'"{sentence}\\n",') + r"\s+name\.c_str\(\), 'y'\);", src
     )
     assert 'prefix = "MOMWIRE_X_"' in src
-    table = re.search(r"FEATURE_ALIASES\[\]\[2\] = \{(.*?)\n\};", src, re.S)
+    tables = EXE_TABLES.read_text(encoding="utf-8")
+    table = re.search(r"FEATURE_ALIASES\[\]\[2\] = \{(.*?)\n\};", tables, re.S)
     assert table is not None
     pairs = set(re.findall(r'\{"(MOMWIRE_[A-Z0-9_]+)", "([a-z0-9_]+)"\}', table[1]))
     assert pairs == {
@@ -664,7 +669,7 @@ def test_the_exe_refusal_sentence_and_aliases_match_the_registry():
     }
     # The removed variables: the exe's copy of `REMOVED_ENV`, and the one
     # sentence both name them in.
-    removed = re.search(r"REMOVED_ENV\[\]\[3\] = \{(.*?)\n\};", src, re.S)
+    removed = re.search(r"REMOVED_ENV\[\]\[3\] = \{(.*?)\n\};", tables, re.S)
     assert removed is not None
     rows = re.findall(
         r'\{"(MOMWIRE_[A-Z0-9_]+)", "(MOMWIRE_[A-Z0-9_]+)", "([0-9.]*)"\}', removed[1]
