@@ -1237,7 +1237,7 @@ namespace {
 bool same_value(double a, double b) { return (std::isnan(a) && std::isnan(b)) || a == b; }
 bool same_rlc(const WireRLC &a, const WireRLC &b) {
     if (a.kind == WireRLC::none || b.kind == WireRLC::none) return a.kind == b.kind;
-    return a.kind == b.kind && a.r == b.r && a.l == b.l && a.c == b.c;
+    return a.kind == b.kind && a.r == b.r && a.l == b.l && a.c == b.c && a.skin == b.skin;
 }
 
 }  // namespace

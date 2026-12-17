@@ -66,6 +66,7 @@ nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &a) {
                 e.r = d.r;
                 e.l = d.l;
                 e.c = d.c;
+                e.skin = d.skin;
             }
             in.rlc.push_back(e);
         }

@@ -44,7 +44,7 @@ from momwire.deck import parse as parse_nec2
 from momwire.deck._nec5 import Nec5Conductivity, parse_nec5
 from momwire.dropin.nec5 import _serve
 from momwire.dropin.nec5._shell import render
-from momwire._wire_loading import wire_internal_impedance
+from momwire._wire_loading import nec2c_skin, wire_internal_impedance
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eznec_ld5_1082"
 
@@ -309,21 +309,24 @@ def _solve_dipole_directly(sigma: float) -> np.ndarray:
 
 
 def test_same_basis_cross_check_agrees_bit_exact():
+    """Each dialect reads LD 5 as its own reference engine does, so the two
+    no longer reach the solver as one value: the nec5 dialect carries the
+    conductivity (NEC-5's exact internal impedance), the nec2 dialect
+    nec2c's surface impedance (momwire#2400).  The nec5 value still reaches
+    the bare solver bit for bit."""
     nec5_sigma = parse_nec5(_with_card(f"LD 5,0,1,11,{SIGMA:g},1.")).wire_conductivity[
         1
     ]
-    nec2_sigma = (
-        parse_nec2(NEC2_DIPOLE + f"LD 5 0 0 0 {SIGMA:g}\nXQ\nNX\n")
-        .wires[0]
-        .material.conductivity
+    nec2_material = (
+        parse_nec2(NEC2_DIPOLE + f"LD 5 0 0 0 {SIGMA:g}\nXQ\nNX\n").wires[0].material
     )
-    assert nec5_sigma == nec2_sigma == SIGMA
+    assert nec5_sigma == SIGMA
+    assert nec2_material.conductivity is None
+    assert nec2_material.distributed_rlc.skin == nec2c_skin(0.0005, SIGMA)
 
-    y_nec5 = _solve_dipole_directly(nec5_sigma)
-    y_nec2 = _solve_dipole_directly(nec2_sigma)
-    # Bit-exact: same solver, same basis, same float -- there is nothing left
-    # to differ by.
-    assert np.array_equal(y_nec5, y_nec2)
+    assert np.array_equal(
+        _solve_dipole_directly(nec5_sigma), _solve_dipole_directly(SIGMA)
+    )
 
 
 # --------------------------------------------------------------------------

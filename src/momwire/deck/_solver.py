@@ -1414,22 +1414,23 @@ def build_solver(
             # names itself rather than this deck's card. `refusal("wire_loading")`
             # is asked of the ROW for the same reason `centre_feeds` is above.
             cards = []
-            if "wire_conductivity" in loading_kwargs:
+            entries = [
+                entry
+                for entry in loading_kwargs.get("distributed_rlc") or ()
+                if entry is not None
+            ]
+            # The nec2 dialect carries an LD 5 as the entry's `skin`
+            # (momwire#2400), so it is named from there too.
+            if "wire_conductivity" in loading_kwargs or any(e.skin for e in entries):
                 cards.append("LD 5")
             if "insulation_radius" in loading_kwargs:
                 cards.append("IS")
-            if "distributed_rlc" in loading_kwargs:
-                # Named per KIND, not as one entry: `LD 2` and `LD 3` are
-                # different cards and a deck carrying only one of them should
-                # hear its own back (momwire#1088).
-                kinds = {
-                    entry.kind
-                    for entry in loading_kwargs["distributed_rlc"]
-                    if entry is not None
-                }
-                cards += sorted(
-                    "LD 2" if kind == "series" else "LD 3" for kind in kinds
-                )
+            # Named per KIND, not as one entry: `LD 2` and `LD 3` are
+            # different cards and a deck carrying only one of them should
+            # hear its own back (momwire#1088).  An entry with no R, L or C
+            # is an LD 5 alone.
+            kinds = {e.kind for e in entries if e.r or e.l or e.c}
+            cards += sorted("LD 2" if kind == "series" else "LD 3" for kind in kinds)
             names = " and ".join(cards)
             raise ValueError(
                 f"{names} set{'s' if len(cards) == 1 else ''} wire loading on this "

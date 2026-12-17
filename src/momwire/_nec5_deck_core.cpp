@@ -2691,6 +2691,7 @@ void dump_rlc(Out &o, const std::string &p, const DistributedRLC &r) {
     o.f(p + ".r", r.r);
     o.f(p + ".l", r.l);
     o.f(p + ".c", r.c);
+    o.f(p + ".skin", r.skin);
 }
 
 void dump_load(Out &o, const std::string &p, const Load &l) {
