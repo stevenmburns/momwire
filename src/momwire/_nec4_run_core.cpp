@@ -775,16 +775,30 @@ std::size_t point_for(const StructureBuild &sb, double freq, bool ek, const Envi
     decline("an operating point the build did not make");
 }
 
-// `DeckSolver._segment_currents(solver, coeffs)`
+// `DeckSolver._element_centres(solver)`: per solved wire, each element's
+// centre arc, the mean of its two knots' arcs
+std::vector<std::vector<double>> element_centres(const Walk &w) {
+    std::vector<std::vector<double>> centres;
+    for (const std::vector<double> &k : w.knots) {
+        const std::vector<double> arc = arc_at_knot(k);
+        std::vector<double> ce;
+        for (std::size_t q = 0; q + 1 < arc.size(); q++) ce.push_back(0.5 * (arc[q] + arc[q + 1]));
+        centres.push_back(ce);
+    }
+    return centres;
+}
+
+// `DeckSolver._segment_currents(solver, coeffs)`: the basis read at each
+// element's centre (momwire#2240), not the mean of its two knots
 std::vector<cd> segment_currents(Ctx &c, std::size_t point, const std::vector<cd> &coeffs) {
     const Walk &w = c.walk(point);
     const std::vector<std::size_t> &nearest = c.match(point);
-    const std::vector<std::vector<cd>> knots = c.engine->currents_at_knots(point, coeffs);
-    std::vector<cd> vals;  // `_element_values`: 0.5 * (v[1:] + v[:-1])
+    const std::vector<std::vector<double>> centres = element_centres(w);
+    std::vector<cd> vals;
     std::vector<const double *> dirs;
-    for (std::size_t p = 0; p < knots.size(); p++) {
-        for (std::size_t q = 0; q + 1 < knots[p].size(); q++)
-            vals.push_back(cm(cd(0.5, 0.0), cadd(knots[p][q + 1], knots[p][q])));
+    for (std::size_t p = 0; p < centres.size(); p++) {
+        const std::vector<cd> at = c.engine->currents_at_arcs(point, coeffs, p, centres[p]);
+        vals.insert(vals.end(), at.begin(), at.end());
         for (std::size_t q = 0; q < w.dirs[p].size() / 3; q++) dirs.push_back(&w.dirs[p][3 * q]);
     }
     if (vals.size() != dirs.size()) decline("an engine's knots that do not match the walk");
@@ -806,13 +820,7 @@ std::vector<cd> segment_currents(Ctx &c, std::size_t point, const std::vector<cd
 std::vector<cd> segment_charges(Ctx &c, std::size_t point, const std::vector<cd> &coeffs, double omega) {
     const Walk &w = c.walk(point);
     const std::vector<std::size_t> &nearest = c.match(point);
-    std::vector<std::vector<double>> centres;
-    for (const std::vector<double> &k : w.knots) {
-        const std::vector<double> arc = arc_at_knot(k);
-        std::vector<double> ce;
-        for (std::size_t q = 0; q + 1 < arc.size(); q++) ce.push_back(0.5 * (arc[q] + arc[q + 1]));
-        centres.push_back(ce);
-    }
+    const std::vector<std::vector<double>> centres = element_centres(w);
     const std::vector<std::vector<cd>> slopes = c.engine->current_slopes(point, coeffs, centres);
     const cd jw = py_mul(cd(0.0, 1.0), cd(omega, 0.0));
     std::vector<cd> flat;

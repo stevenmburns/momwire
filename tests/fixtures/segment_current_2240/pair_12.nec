@@ -1,0 +1,10 @@
+CM momwire#2240/#2241: two invented parallel dipoles 2 m apart, both driven
+CE
+GW 1,21,0.,-5.1,10.,0.,5.1,10.,.001
+GW 2,21,2.,-5.,10.,2.,5.,10.,.001
+GE 0
+FR 0,1,0,0,14.2
+EX 0,1,11,0,1.,0.
+EX 0,2,11,0,1.,0.
+XQ
+EN

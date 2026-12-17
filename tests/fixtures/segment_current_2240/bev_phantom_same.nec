@@ -1,0 +1,22 @@
+CM momwire#2241: an invented beverage-shaped deck. Two buried rods, a wire
+CM 2 m up terminated at its far end, fed through 10 m of 50 ohm line from a
+CM pinned phantom wire 30 km up at the wire radius (control)
+CE
+GW 1 6 0 0 -1.5 0 0 0 0.006
+GW 2 1 0 0 0 0 0 0.3 0.001
+GW 3 1 0 0 0.3 0 0 2 0.001
+GW 4 80 0 0 2 150 0 2 0.001
+GW 5 1 150 0 2 150 0 0.3 0.001
+GW 6 1 150 0 0.3 150 0 0 0.001
+GW 7 6 150 0 0 150 0 -1.5 0.006
+GW 8 2 0 0 30000 0.5 0 30000 0.001
+GE -1
+LD 0 6 1 1 470 0 0
+LD 4 8 1 1 1e10 0 0
+LD 4 8 2 2 1e10 0 0
+GN 2 0 0 0 13 0.005
+TL 8 1 2 1 50 10 0 0 0 0
+EX 0 8 1 0 1 0
+FR 0 1 0 0 3.5 0
+XQ
+EN
