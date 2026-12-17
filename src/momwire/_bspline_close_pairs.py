@@ -109,6 +109,14 @@ ENABLED = True
 # Gauss points per panel, and the panel growth factor.
 N_QP = 8
 GROWTH = 2.0
+# momwire#2338: an observer-restricted fill (a sector route's `row_of`) forms
+# only the census pairs that write a row it keeps (`kept_pairs`). False forms
+# every pair and drops the unkept rows at the scatter, as before; it exists
+# so the gates can hold the two to the bit, not as a user knob.
+KEPT_ROWS = True
+# What `kept_pairs` did since the last reset: the restricted calls, and the
+# census pairs they were handed and kept (a test's proof that it ran).
+KEPT_STATS = {"calls": 0, "pairs": 0, "kept": 0}
 
 _HAVE_ACCEL = _acc is not None and hasattr(_acc, "bspline_close_pair_census")
 _HAVE_ACCEL_IMAGE = _acc is not None and hasattr(_acc, "bspline_close_pair_terms")
@@ -541,6 +549,40 @@ def scatter(Z, rows, cols, vals, row_of=None):
         Z.append((np.asarray(rows), np.asarray(cols), np.asarray(vals)))
         return
     np.add.at(Z, (rows, cols), vals)
+
+
+def kept_pairs(I, J, supp_seg, polys, row_of):
+    """The census pairs (I, J), i <= j, that write a row `row_of` keeps
+    (momwire#2338), in census order: those with a kept basis row live on
+    segment i or on segment j.
+
+    `close_pair_terms` forms each pair alone, and lays out its triplets as
+    every census pair forward, then the computed reverses, then the
+    transposed ones. An ordered pair (i, j) writes the rows of the bases
+    live on i, so every triplet on a kept row comes from a census pair with
+    a kept basis on one of its two segments. Keeping those pairs in their
+    order keeps each kept entry's addends, and their order through
+    `scatter`'s `np.add.at`: the kept rows are the whole census's to the
+    bit, and the pairs that write only unkept rows are never formed. A
+    sector route keeps one sector's wires (and the axis), so this is what
+    lets its close pairs shrink with the sectors."""
+    I = np.asarray(I, dtype=np.int64)
+    J = np.asarray(J, dtype=np.int64)
+    if not KEPT_ROWS or row_of is None or I.size == 0:
+        return I, J
+    supp_seg = np.asarray(supp_seg)
+    nb, nw = supp_seg.shape
+    live = np.any(np.asarray(polys).reshape(nb * nw, -1) != 0.0, axis=1)
+    on_kept = np.repeat(np.asarray(row_of)[:nb] >= 0, nw) & live
+    flat = supp_seg.ravel().astype(np.int64)
+    n_seg = int(max(int(I.max()), int(J.max()), int(flat.max(initial=0)))) + 1
+    seg_kept = np.zeros(n_seg, dtype=bool)
+    seg_kept[flat[on_kept & (flat >= 0)]] = True
+    keep = seg_kept[I] | seg_kept[J]
+    KEPT_STATS["calls"] += 1
+    KEPT_STATS["pairs"] += int(I.size)
+    KEPT_STATS["kept"] += int(np.count_nonzero(keep))
+    return I[keep], J[keep]
 
 
 # ---------------------------------------------------------------------------
