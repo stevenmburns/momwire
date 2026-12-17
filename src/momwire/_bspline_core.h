@@ -37,6 +37,19 @@ extern const bool WINDOWED_LANES_1290;
 extern const bool OFFEDGE_LANES_1290;
 
 
+// momwire#2256: where an off-edge moment kernel call writes. By default a
+// call returns its own (d+1, d+1, N_i, N_j) array; given a MomentOut it
+// writes pair (i, j)'s moment pP straight into the caller's block instead, at
+// base[(pP * Ni + rows[i]) * Nj + cols[j]], and returns an empty array: a
+// split off-edge block's leaves land where `place` used to copy them
+// (`_bspline_fill_core.cpp`). Each moment is the same double either way.
+// The maps must send distinct (i, j) to distinct entries.
+struct MomentOut {
+    std::complex<double> *base = nullptr;
+    size_t Ni = 0, Nj = 0;                         // the block's (Ni, Nj)
+    const size_t *rows = nullptr, *cols = nullptr;  // (N_i,) and (N_j,)
+};
+
 double bspline_j_static_moment_py(
     int p,
     int q,
@@ -98,7 +111,8 @@ nd::array_t<std::complex<double>> seg_seg_full_moments_bspline(
     int max_d,
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> gl_t,
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> gl_w,
-    bool reference);
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr);
 
 nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> seg_l_i,
@@ -110,7 +124,8 @@ nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx(
     int max_d,
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> gl_t,
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> gl_w,
-    bool reference);
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr);
 
 nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_tiered(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> seg_l_i,
@@ -124,7 +139,8 @@ nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_tiered(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> tier_w,
     nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> tier_n_qp,
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> tier_ratio,
-    bool reference);
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr);
 
 // The pair-order ladder's tier of every pair of a block (momwire#1772):
 // the table the tiered kernels route by, for the tests.
@@ -150,7 +166,8 @@ nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx_tiered(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> tier_w,
     nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> tier_n_qp,
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> tier_ratio,
-    bool reference);
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr);
 
 nd::array_t<std::complex<double>> seg_seg_full_moments_sinusoidal_tiered(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> seg_l_i,
@@ -244,7 +261,8 @@ nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_ek(
     nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> group_j,
     double a_ek,
     bool reference,
-    double a_ek_src);
+    double a_ek_src,
+    const mw::bspline::MomentOut *out = nullptr);
 
 nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_ek_tiered(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> seg_l_i,
@@ -262,7 +280,8 @@ nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_ek_tiered(
     nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> group_j,
     double a_ek,
     bool reference,
-    double a_ek_src);
+    double a_ek_src,
+    const mw::bspline::MomentOut *out = nullptr);
 
 nd::array_t<std::complex<double>> seg_seg_full_moments_bspline_swept_ek(
     nd::array_t<double, nd::array::c_style | nd::array::forcecast> seg_l_i,
