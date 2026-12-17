@@ -10,7 +10,7 @@
 //   the LD 0-4 port impedances (`_load_impedances`), `(1 + Z·Y)⁻¹·V` by
 //   numpy's solve, a lone current source scaled to its set current, the
 //   coefficients `X·(signs·V_gap)`, the segment currents
-//   (`_segment_currents`: the element match and the knot means) and charges
+//   (`_segment_currents`: the element match and the centre values) and charges
 //   (`_segment_charges`, and `_charges`' free-end charges), and the power
 //   budget;
 // - the rows (`_run`, `_run_records`' source rows, `_charge_rows`, `value_row`)

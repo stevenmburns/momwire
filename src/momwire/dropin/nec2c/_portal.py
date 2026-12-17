@@ -2826,32 +2826,48 @@ class DeckSolver:
             nearest[start:stop] = np.argmin(cost, axis=1)
         return nearest, dirs
 
-    def _element_values(self, solver, per_wire):
-        """Flatten a per-wire, per-KNOT array into one value per element, as
-        the mean of the element's two end knots — momwire's own element
-        convention, and the one `_segment_currents` has always used."""
-        per_wire = [np.asarray(per_wire[w]) for w in range(len(solver.wires_polylines))]
-        offs = np.zeros(len(per_wire) + 1, dtype=np.int64)
-        np.cumsum([v.shape[0] for v in per_wire], out=offs[1:])
-        v = np.concatenate(per_wire, axis=0)
+    @staticmethod
+    def _element_centres(solver) -> list[np.ndarray]:
+        """Per SOLVED wire, the arc of each element's centre: every wire's
+        `_wire_arc_at_knot` at once (`_mesh_walk`, bit for bit), each
+        element's centre the mean of its two knots' arcs. The currents table
+        and the charge table both read the basis there."""
+        knots, offs = _mesh_walk.wire_knots(
+            solver.wires_polylines, solver.n_per_edge_per_wire
+        )
+        arc = _mesh_walk.wire_arcs(knots, offs)
         lo, hi = _mesh_walk.interior_pairs(offs)
-        return 0.5 * (v[hi] + v[lo])
+        mid_arc = 0.5 * (arc[lo] + arc[hi])
+        e_off = offs - np.arange(offs.size, dtype=np.int64)
+        e_off[0] = 0
+        return [mid_arc[a:b] for a, b in zip(e_off[:-1], e_off[1:])]
 
     def _segment_currents(self, solver, coeffs) -> np.ndarray:
-        """Per NEC segment (global order), the midpoint current signed along
-        the deck's own p1→p2 direction.
+        """Per NEC segment (global order), the current at the segment's
+        CENTRE, signed along the deck's own p1→p2 direction.
+
+        The centre is where NEC reads a segment's current, and where a gap
+        feed sits, so a driven segment's row is its own input current.  Until
+        momwire#2240 this was the mean of the element's two end-knot currents,
+        which is not the centre value: on a 21-segment dipole the feed row
+        read 0.5 % from the ANTENNA INPUT PARAMETERS current, an end segment
+        4 % from nec2c's, and an undriven port's row (what a multi-port Y is
+        read from, momwire#2241) missed superposition by 2.3e-3.  On the
+        pulse basis the two readings are one number (its arc samples are
+        the knot means, interpolated).
 
         momwire walks the translated polylines in its own direction, so a
         segment the walker traversed backwards carries the opposite current
         sign; the dot product against the deck wire's direction puts every
         segment back on NEC's convention.
         """
-        nearest, dirs = self._element_match(solver)
+        nearest, _dirs = self._element_match(solver)
         # Walked over `solver.wires_polylines`, so read in the SOLVED wire
         # numbering (a wire listed twice is solved once, momwire#1042).
-        vals = self._element_values(
-            solver, solver.currents_at_knots(coeffs, _solved=True)
+        per_wire = solver.currents_at_knots(
+            coeffs, self._element_centres(solver), _solved=True
         )
+        vals = np.concatenate([np.asarray(v) for v in per_wire], axis=0)
         return self._segment_signs(solver) * vals[nearest]
 
     def _segment_signs(self, solver) -> np.ndarray:
@@ -2893,19 +2909,8 @@ class DeckSolver:
         pins the pair rather than asserting an invariance that is not there.
         """
         nearest, _dirs = self._element_match(solver)
-        # Every wire's `_wire_arc_at_knot` at once (`_mesh_walk`, bit for
-        # bit), each element's centre the mean of its two knots' arcs.
-        knots, offs = _mesh_walk.wire_knots(
-            solver.wires_polylines, solver.n_per_edge_per_wire
-        )
-        arc = _mesh_walk.wire_arcs(knots, offs)
-        lo, hi = _mesh_walk.interior_pairs(offs)
-        mid_arc = 0.5 * (arc[lo] + arc[hi])
-        e_off = offs - np.arange(offs.size, dtype=np.int64)
-        e_off[0] = 0
-        centres = [mid_arc[a:b] for a, b in zip(e_off[:-1], e_off[1:])]
         slopes = solver.current_slopes(
-            coeffs, centres, _solved=True
+            coeffs, self._element_centres(solver), _solved=True
         )  # solved wires, as walked (momwire#1042)
         flat = np.concatenate([np.asarray(s) for s in slopes], axis=0)
         charges = -flat / (1j * omega)

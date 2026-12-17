@@ -1,0 +1,8 @@
+CM momwire#2240/#2241: an invented 21-segment dipole fed at its centre segment
+CE
+GW 1,21,0.,-5.1,10.,0.,5.1,10.,.001
+GE 0
+FR 0,1,0,0,14.2
+EX 0,1,11,0,1.,0.
+XQ
+EN
