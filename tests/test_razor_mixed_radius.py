@@ -41,13 +41,14 @@ The gates, strongest first:
    `BSplineSolver`.
 
 **A finding about the references, on the record.** On the fat/thin STEP
-both sinusoidal-family solvers are unconverged and walk AWAY: at N = 192
-`SinusoidalGalerkinSolver` reads 113.8 Ω and `SinusoidalSolver` 100.8 Ω
-where `BSplineSolver` reads 69.23, razor 69.06 and the NEC-5 binary 68.88 —
-while the SAME deck with a uniform radius has all of them inside 0.1 Ω.
-That is a property of those solvers' mixed-radius junction, not of this
-unit, and it is why the sinusoidal family is recorded rather than gated on
-that deck (momwire#435).
+`SinusoidalSolver` is unconverged and walks AWAY (100.8 Ω at N = 192) where
+`BSplineSolver` reads 69.23, razor 69.06 and the NEC-5 binary 68.88, while
+the SAME deck with a uniform radius has all of them inside 0.1 Ω. That is
+NEC-2's stepped-radius rule, which the point-matched lane keeps on purpose
+(momwire#435, #1632). `SinusoidalGalerkinSolver`'s direct fill read 113.8 Ω
+there until momwire#1452 removed its radius-step node term. Neither is a
+property of this unit, which is why the sinusoidal family is recorded
+rather than gated on that deck.
 """
 
 import numpy as np

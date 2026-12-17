@@ -361,6 +361,7 @@ from . import _below_interface, _crossing_fill, _field_ground, _ground_mirror
 from . import _medium_spec, _schedule, _sinusoidal_mp, _sommerfeld, _sommerfeld_below
 from . import _wire_loading, _wire_spec
 from . import _buried_quadrature
+from . import _radius_step_face
 from . import _lapack
 from ._accel import acc as _acc
 from ._bspline_kernels import _ek_axis_groups_coaxial
@@ -4758,6 +4759,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
             del contribs
         self._ek_bracket_correction_tested(G, geom, k, ctx, fg, eta=eta)
         self._contact_charge_correction_tested(G, geom, k, seg_view, ctx, eta=eta)
+        self._radius_step_correction(G, geom, k, seg_view, fg, eta)
         self._apply_loading(G, geom, seg_view, k)
         return G, seg_view
 
@@ -6171,6 +6173,67 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
             scipy.sparse.csc_matrix((coef[sel], mi), shape=(cols.size, n_basis))
             for coef in (ctx["sigAC"], ctx["B"], ctx["sigC"])
         )
+
+    def _radius_step_correction(self, G, geom, k, seg_view, fg, eta):
+        """Remove the direct fill's radius-step node term (momwire#1452):
+        G -= (eta/(jk)) * B, B from `_radius_step_face`, whose docstring has
+        the derivation and the measurement.
+
+        A no-op, before anything is computed, on a uniform-radius deck and on
+        any deck where no node joins two radii, so those fills are unchanged
+        bit for bit."""
+        if self._uniform_radius is not None:
+            return
+        a_seg = np.asarray(self._seg_radius(geom), dtype=float)
+        nodes = _radius_step_face.step_nodes(geom, a_seg)
+        if not nodes:
+            return
+        n_basis = geom["n_segs"]
+        hh = 0.5 * np.asarray(geom["seg_h"], dtype=float)
+        src_c = np.asarray(geom["seg_centers"], dtype=float)
+        src_t = np.asarray(geom["seg_tangents"], dtype=float)
+        images = []
+        if fg is not None and fg.plain_image:
+            img_c, img_t = fg.image_sources()
+            images.append((fg.image_coefficient, img_c, img_t))
+        starts = np.asarray(seg_view["starts"], dtype=np.int64)
+        seg_of = np.repeat(np.arange(n_basis), np.diff(starts))
+        jb = np.asarray(seg_view["jbasis"], dtype=np.int64)
+        sig = seg_view["sigma"].astype(np.complex128)
+        B_e = seg_view["B"]
+        sigC = sig * seg_view["C"]
+        sigAC = sig * seg_view["AC"]
+
+        def potentials(point, a_obs):
+            I_B, I_C = _radius_step_face.potential_moments(
+                point, a_obs, src_c, src_t, hh, k
+            )
+            for coef, img_c, img_t in images:
+                J_B, J_C = _radius_step_face.potential_moments(
+                    point, a_obs, img_c, img_t, hh, k
+                )
+                I_B = I_B - coef * J_B
+                I_C = I_C - coef * J_C
+            phi = np.zeros(n_basis, dtype=np.complex128)
+            np.add.at(phi, jb, B_e * I_B[seg_of] + sigC * I_C[seg_of])
+            return phi
+
+        rows = {}
+        for point, members in nodes:
+            by_radius = {}
+            for m, s in members:
+                a_m = float(a_seg[m])
+                if a_m not in by_radius:
+                    by_radius[a_m] = potentials(point, a_m)
+                for q in range(starts[m], starts[m + 1]):
+                    f = _basis_value(sigAC[q], B_e[q], sigC[q], k, s * hh[m])
+                    i = int(jb[q])
+                    if i not in rows:
+                        rows[i] = np.zeros(n_basis, dtype=np.complex128)
+                    rows[i] += s * f * by_radius[a_m]
+        scale = self._fill_eta(k, eta) / (1j * k)
+        for i, row in rows.items():
+            G[i, :n_basis] -= scale * row
 
     def _contact_charge_correction_tested(self, G, geom, k, seg_view, ctx, eta=None):
         """#282's ground-contact charge correction, test-integrated.

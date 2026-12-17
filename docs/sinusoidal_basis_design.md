@@ -316,7 +316,7 @@ the per-wire radius plumbing is right; the difference is the junction
 between two radii. NEC-2's step response shrinks and then changes sign as
 the mesh refines, and the point-matched lane follows it to 0.1 Ω at every
 rung, with the extended kernel on or off (the EK rows are the same to
-0.06 Ω). Sin-Galerkin and bs2 converge onto NEC-5. That is NEC-2's
+0.06 Ω). Sin-Galerkin and bs2 converge onto NEC-5. (Those Sin-Galerkin rows are its default mixed-potential fill. Its direct fill, which serves the decks that fill does not, such as a wire end in the ground plane, carried a radius-step node term until momwire#1452 and read 125 + j101 for 67 + j21 on a 10:1 step; `_radius_step_face` has the derivation.) That is NEC-2's
 well-known stepped-radius weakness (the tapered-element problem), not a
 defect of the lane against its model, and it stays: the NEC-2 slot and
 momwire-nec2c are meant to match nec2c. So the solver says so instead.

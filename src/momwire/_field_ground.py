@@ -442,6 +442,15 @@ class FieldGround:
         # the two the same, which is every shipped ground.
         self._geom_rem = geom if remainder_geom is None else remainder_geom
 
+    @property
+    def plain_image(self) -> bool:
+        """Whether the image is a plain scaled mirror of the sources (PEC, and
+        the Sommerfeld composition's C2 image): no per-pair dyad and not a
+        buried family's. A consumer that rebuilds the image potential from
+        `image_sources` and `image_coefficient` alone (`_radius_step_face`)
+        is exact only here."""
+        return not self._weighted and self._medium is None
+
     def image_sources(self) -> tuple:
         """The mirror map: `(src_c, src_t)` for the image sources, source
         centres mirrored across the plane and source tangents z-flipped.
