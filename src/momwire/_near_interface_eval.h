@@ -489,6 +489,13 @@ class CrossingCheb {
     // held. A call whose every possible row is settled moves no state of the
     // table, whatever subset of them it asks. Read only (any thread).
     bool settled(const double *re, const double *z, const double *zp, size_t n) const;
+    // momwire#2338: whether every row (rho_eff, z, z') with each coordinate
+    // inside [lo, hi] (as `preload` takes rows) is settled -- located in a
+    // built box. A sufficient condition, never a necessary one: false also
+    // when the range reaches the twin's rows (the corner zone, z < 0 < z',
+    // past the extents) or more than `budget` candidate boxes, and the
+    // caller then asks `settled` of the rows themselves. Read only.
+    bool settled_range(const double lo[3], const double hi[3], size_t budget) const;
     // Every built box against the column twin at `per_box` fixed interior
     // points (not nodes): the worst error over the six keys scaled by the
     // point's largest key, where it was, and the points over 1e-8. Serial;

@@ -453,12 +453,28 @@ bool end_kept(const EndT<W> &e, const Keep &keep) {
 // `sel`'s points are asked of the memo, their indices into `idx` at their
 // places, and every other place left `UNASKED`.
 constexpr uint32_t UNASKED = 0xffffffffu;
+// `pre` (momwire#2338), when given: only its points go to `preload`, in
+// their order -- the caller leaves out points it has shown settled (a
+// settled point builds nothing, and `preload`'s boxes are a sorted set and
+// its twin rows the rest in order), and never a `sel` point.
 inline void table_index_kept(BlockEval &be, const std::vector<double> &re, const std::vector<double> &z,
                              const std::vector<double> &zp, const std::vector<int64_t> *labels,
-                             const std::vector<char> &sel, std::vector<uint32_t> &idx) {
+                             const std::vector<char> &sel, std::vector<uint32_t> &idx,
+                             const std::vector<char> *pre = nullptr) {
     if (be.memo.cheb == nullptr || be.keys != nullptr)
         throw std::logic_error("crossing: a restricted serve needs the table and no class map");
-    be.memo.cheb->preload(re.data(), z.data(), zp.data(), re.size());
+    if (pre == nullptr) {
+        be.memo.cheb->preload(re.data(), z.data(), zp.data(), re.size());
+    } else {
+        std::vector<double> pr, pz, pzp;
+        for (size_t i = 0; i < re.size(); i++) {
+            if (!(*pre)[i]) continue;
+            pr.push_back(re[i]);
+            pz.push_back(z[i]);
+            pzp.push_back(zp[i]);
+        }
+        be.memo.cheb->preload(pr.data(), pz.data(), pzp.data(), pr.size());
+    }
     std::vector<double> r2, z2, zp2;
     std::vector<int64_t> l2;
     for (size_t i = 0; i < re.size(); i++) {

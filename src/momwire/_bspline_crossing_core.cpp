@@ -60,6 +60,13 @@ std::atomic<bool> g_keyed_cross{true};
 // momwire#2320: far blocks a restricted fill skipped (no kept row reads them,
 // and every point they could sample was settled in the table).
 std::atomic<int64_t> g_far_skipped{0};
+// momwire#2338: the restricted fill's settled checks asked of a block's
+// whole extent first (`range_settled`). `g_range_settled` false (TEST-ONLY)
+// asks every point, as before; the counters prove which ran: far blocks and
+// direct specs the extent answered, and those it left to the points.
+std::atomic<bool> g_range_settled{true};
+std::atomic<int64_t> g_far_range_skipped{0}, g_far_point_checks{0}, g_direct_range_skipped{0},
+    g_direct_unread{0}, g_range_hits{0};
 
 // momwire#2380: the serve's bookkeeping. `g_split_plans` false (TEST-ONLY)
 // takes no split plan from the store and stores none; `g_serve_team` false
@@ -594,6 +601,9 @@ void sandwich_kept(const cx::Axis &A, const cx::Axis &B, const Spec &sp, const u
     }
 }
 
+bool tree_settled(const ni_eval::CrossingCheb &cheb, const cx::Axis &A, const std::vector<int64_t> &iA,
+                  const cx::Axis &B, const std::vector<int64_t> &iB, double gz, double a_wire);
+
 // `direct_groups` for a restricted fill (momwire#2320): the same groups and
 // the same points, every one handed the table (`table_index_kept`), and the
 // memo asked only those a kept entry reads -- a point whose A node or B node
@@ -618,9 +628,10 @@ void direct_groups_kept(cx::BlockEval &be, const std::vector<Spec> &direct, cons
         std::vector<size_t> at(stop - start + 1, 0);
         for (size_t k = start; k < stop; k++) at[k - start + 1] = at[k - start] + direct[k].iA.size() * direct[k].iB.size();
         std::vector<double> re(at.back()), z(at.back()), zp(at.back());
-        std::vector<char> sel(at.back());
+        std::vector<char> sel(at.back()), pre(at.back(), 1);
         const std::ptrdiff_t ns = static_cast<std::ptrdiff_t>(stop - start);
         const int nt = cx::team(be, at.back());
+        std::atomic<int64_t> unread{0}, skipped{0};
 #if defined(_OPENMP)
         #pragma omp parallel for schedule(dynamic) num_threads(nt) if (nt > 1)
 #else
@@ -631,6 +642,23 @@ void direct_groups_kept(cx::BlockEval &be, const std::vector<Spec> &direct, cons
             const cx::Axis &SA = sp.coarse ? Ac : A, &SB = sp.coarse ? Bc : B;
             const std::vector<char> &ka = sp.coarse ? kAc : kA, &kb = sp.coarse ? kBc : kB;
             size_t i = at[static_cast<size_t>(q)];
+            // momwire#2338: a spec no kept entry reads (no kept node on either
+            // side) hands the table its points only to build what they need;
+            // when its extent is settled they need nothing, and are not formed.
+            bool kept = false;
+            for (int64_t ia : sp.iA) kept = kept || ka[static_cast<size_t>(ia)];
+            for (int64_t ib : sp.iB) kept = kept || kb[static_cast<size_t>(ib)];
+            if (!kept) {
+                unread++;
+                if (g_range_settled.load(std::memory_order_relaxed) &&
+                    tree_settled(*be.memo.cheb, SA, sp.iA, SB, sp.iB, gz, a_wire)) {
+                    skipped++;
+                    const size_t e = at[static_cast<size_t>(q) + 1];
+                    std::fill(sel.begin() + static_cast<std::ptrdiff_t>(i), sel.begin() + static_cast<std::ptrdiff_t>(e), 0);
+                    std::fill(pre.begin() + static_cast<std::ptrdiff_t>(i), pre.begin() + static_cast<std::ptrdiff_t>(e), 0);
+                    continue;
+                }
+            }
             for (int64_t ia : sp.iA)
                 for (int64_t ib : sp.iB) {
                     const double *pa = &SA.nodes[3 * static_cast<size_t>(ia)];
@@ -643,11 +671,100 @@ void direct_groups_kept(cx::BlockEval &be, const std::vector<Spec> &direct, cons
                     i++;
                 }
         }
+        g_direct_unread += unread.load();
+        g_direct_range_skipped += skipped.load();
         std::vector<uint32_t> K;
-        cx::table_index_kept(be, re, z, zp, nullptr, sel, K);
+        cx::table_index_kept(be, re, z, zp, nullptr, sel, K, skipped.load() > 0 ? &pre : nullptr);
         group(start, stop, K);
         start = stop;
     }
+}
+
+// momwire#2338: whether every point (hypot(rho, a_wire), z - gz, z' - gz) of
+// the nodes ia[0:na] on A against ib[0:nb] on B -- the points
+// `aca_factors`, `direct_groups` and `block_settled` form for a spec -- is
+// settled in the table, asked of a box bounding them
+// (`CrossingCheb::settled_range`): true only when it is certain. Each
+// coordinate's bounds come from the two sets' extents by the points' own
+// operations (a correctly rounded difference is monotone in its operands),
+// and the rho bounds are widened by 1e-12 relative, past any rounding of the
+// two hypots. O(na + nb) plus at most `budget` candidate boxes.
+bool range_settled(const ni_eval::CrossingCheb &cheb, const cx::Axis &A, const int64_t *ia, size_t na,
+                   const cx::Axis &B, const int64_t *ib, size_t nb, double gz, double a_wire, size_t budget) {
+    double alo[3], ahi[3], blo[3], bhi[3];
+    for (int q = 0; q < 3; q++) {
+        alo[q] = blo[q] = std::numeric_limits<double>::infinity();
+        ahi[q] = bhi[q] = -std::numeric_limits<double>::infinity();
+    }
+    for (size_t k = 0; k < na; k++)
+        for (int q = 0; q < 3; q++) {
+            const double v = A.nodes[3 * static_cast<size_t>(ia[k]) + q];
+            alo[q] = std::min(alo[q], v);
+            ahi[q] = std::max(ahi[q], v);
+        }
+    for (size_t k = 0; k < nb; k++)
+        for (int q = 0; q < 3; q++) {
+            const double v = B.nodes[3 * static_cast<size_t>(ib[k]) + q];
+            blo[q] = std::min(blo[q], v);
+            bhi[q] = std::max(bhi[q], v);
+        }
+    double dlo[2], dhi[2];
+    for (int q = 0; q < 2; q++) {
+        dlo[q] = std::max(0.0, std::max(alo[q] - bhi[q], blo[q] - ahi[q]));
+        dhi[q] = std::max(std::fabs(ahi[q] - blo[q]), std::fabs(bhi[q] - alo[q]));
+    }
+    const double lo[3] = {std::hypot(std::hypot(dlo[0], dlo[1]), a_wire) * (1.0 - 1e-12), alo[2] - gz, blo[2] - gz};
+    const double hi[3] = {std::hypot(std::hypot(dhi[0], dhi[1]), a_wire) * (1.0 + 1e-12), ahi[2] - gz, bhi[2] - gz};
+    return cheb.settled_range(lo, hi, budget);
+}
+
+// A sub-block at or under this many points is asked point by point.
+constexpr size_t TREE_LEAF_POINTS = 256;
+
+// `block_settled`'s answer for ia[0:na] x ib[0:nb], to the bit: a sub-block
+// whose bounding box is settled (`range_settled`) is settled whole, a small
+// one is asked point by point (`CrossingCheb::settled`, the reference's own
+// test), and any other is halved on its longer side -- runs of consecutive
+// node indices, so the halves tighten along the wires -- until one of those
+// answers. True only when every point is settled; false at the first point
+// that is not. `hits` counts the boxes that answered.
+bool tree_settled_span(const ni_eval::CrossingCheb &cheb, const cx::Axis &A, const int64_t *ia, size_t na,
+                       const cx::Axis &B, const int64_t *ib, size_t nb, double gz, double a_wire, int64_t &hits) {
+    if (na == 0 || nb == 0) return true;
+    if (na * nb <= TREE_LEAF_POINTS) {
+        std::vector<double> re(nb), z(nb), zp(nb);
+        for (size_t j = 0; j < nb; j++) zp[j] = B.nodes[3 * static_cast<size_t>(ib[j]) + 2] - gz;
+        for (size_t i = 0; i < na; i++) {
+            const double *pa = &A.nodes[3 * static_cast<size_t>(ia[i])];
+            for (size_t j = 0; j < nb; j++) {
+                const double *pb = &B.nodes[3 * static_cast<size_t>(ib[j])];
+                re[j] = std::hypot(std::hypot(pa[0] - pb[0], pa[1] - pb[1]), a_wire);
+                z[j] = pa[2] - gz;
+            }
+            if (!cheb.settled(re.data(), z.data(), zp.data(), nb)) return false;
+        }
+        return true;
+    }
+    if (range_settled(cheb, A, ia, na, B, ib, nb, gz, a_wire, std::max<size_t>(64, na * nb / 16))) {
+        hits++;
+        return true;
+    }
+    if (na >= nb) {
+        const size_t h = na / 2;
+        return tree_settled_span(cheb, A, ia, h, B, ib, nb, gz, a_wire, hits) &&
+               tree_settled_span(cheb, A, ia + h, na - h, B, ib, nb, gz, a_wire, hits);
+    }
+    const size_t h = nb / 2;
+    return tree_settled_span(cheb, A, ia, na, B, ib, h, gz, a_wire, hits) &&
+           tree_settled_span(cheb, A, ia, na, B, ib + h, nb - h, gz, a_wire, hits);
+}
+
+bool tree_settled(const ni_eval::CrossingCheb &cheb, const cx::Axis &A, const std::vector<int64_t> &iA,
+                  const cx::Axis &B, const std::vector<int64_t> &iB, double gz, double a_wire) {
+    int64_t hits = 0;
+    const bool out = tree_settled_span(cheb, A, iA.data(), iA.size(), B, iB.data(), iB.size(), gz, a_wire, hits);
+    g_range_hits += hits;
+    return out;
 }
 
 // One far block (`_main_split`'s ACA branch): per kernel a low-rank
@@ -705,9 +822,17 @@ void far_block(const nec5::NumpyLinalg &np, const cx::Axis &A, const cx::Axis &B
         read = false;
         for (const std::vector<int64_t> *rr : {&rA, &rB})
             for (int64_t r : *rr) read = read || (*keep)[static_cast<size_t>(r)];
-        if (!read && block_settled(*be.memo.cheb, A, B, sp, gz, a_wire, be.ev.n_threads)) {
-            g_far_skipped++;
-            return;
+        if (!read) {
+            // momwire#2338: the same answer, asked of the block's extent
+            // first (`tree_settled`); `g_range_settled` off asks every point
+            const bool tree = g_range_settled.load(std::memory_order_relaxed);
+            if (tree ? tree_settled(*be.memo.cheb, A, sp.iA, B, sp.iB, gz, a_wire)
+                     : block_settled(*be.memo.cheb, A, B, sp, gz, a_wire, be.ev.n_threads)) {
+                g_far_skipped++;
+                if (tree) g_far_range_skipped++;
+                return;
+            }
+            g_far_point_checks++;
         }
     }
     // Uf (m, r) and Vf (r, n), C order, per kernel
@@ -1003,17 +1128,19 @@ cx::Held main_split(const Geometry &g, const cx::Axis &A, const cx::Axis &B, con
     if (keep != nullptr) {
         const std::vector<char> kA = cx::nodes_kept(A, *keep), kB = cx::nodes_kept(B, *keep),
                                 kAc = cx::nodes_kept(Ac, *keep), kBc = cx::nodes_kept(Bc, *keep);
+        // momwire#2338: the key planes grown by each group's new memo rows
+        // (`Planes`, the square fill's since #2380; the memo is append-only
+        // and X is the same k2sq V + DZPW), not copied whole per group
+        Planes kp;
+        const int kp_nt = team_threads();
         direct_groups_kept(be, direct, A, B, Ac, Bc, kA, kB, kAc, kBc, gz, a_wire, PAIR_GROUP_BUDGET,
                            [&](size_t start, size_t stop, const std::vector<uint32_t> &K) {
-            const std::vector<cd> KU = cx::key_plane(be.memo, cx::K_U), KV = cx::key_plane(be.memo, cx::K_V),
-                                  KW = cx::key_plane(be.memo, cx::K_W), KD = cx::key_plane(be.memo, cx::K_DZPW);
-            std::vector<cd> KX(KV.size());
-            for (size_t j = 0; j < KX.size(); j++)
-                KX[j] = cd(k2sq * KV[j].real() + KD[j].real(), k2sq * KV[j].imag() + KD[j].imag());
+            kp.grow(be.memo, k2sq, kp_nt);
             size_t off = 0;
             for (size_t k = start; k < stop; k++) {
                 const bool co = direct[k].coarse;
-                sandwich_kept(co ? Ac : A, co ? Bc : B, direct[k], &K[off], KU, KX, KW, KV, t, *keep, co ? kBc : kB);
+                sandwich_kept(co ? Ac : A, co ? Bc : B, direct[k], &K[off], kp.U, kp.X, kp.W, kp.V, t, *keep,
+                              co ? kBc : kB);
                 off += direct[k].iA.size() * direct[k].iB.size();
             }
         });
@@ -1116,12 +1243,18 @@ struct Corner {
             v_at[key] = six[1];
             return six[1];
         };
+        // momwire#2338: each column end's `end_kept` once (an O(n_basis) scan),
+        // not once per pair
+        std::vector<char> b_kept;
+        if (keep != nullptr)
+            for (const cx::End &eb : C->ends) b_kept.push_back(cx::end_kept(eb, *keep));
         for (const cx::End &ea : R->ends) {
             if (std::fabs(ea.pt[2] - gz) > 1e-12) continue;
             const bool a_kept = keep != nullptr && cx::end_kept(ea, *keep);
-            for (const cx::End &eb : C->ends) {
+            for (size_t ib = 0; ib < C->ends.size(); ib++) {
+                const cx::End &eb = C->ends[ib];
                 if (std::fabs(eb.pt[2] - gz) > 1e-12) continue;
-                if (keep != nullptr && !a_kept && !cx::end_kept(eb, *keep)) continue;
+                if (keep != nullptr && !a_kept && !b_kept[ib]) continue;
                 const double rho = std::hypot(ea.pt[0] - eb.pt[0], ea.pt[1] - eb.pt[1]);
                 const cd v = corner_v(rho);
                 const cd scale = py_prod(py_prod(cd((-ea.sign) * eb.sign, 0.0), c1), v);
@@ -1595,11 +1728,21 @@ ServeBookkeeping serve_bookkeeping(bool reset) {
     r.team_groups = g_team_groups.load();
     r.team_end_sums = cx::ends_to_nodes_teams().load();
     r.team = team_threads();
+    r.far_skipped = g_far_skipped.load();
+    r.far_range_skipped = g_far_range_skipped.load();
+    r.far_point_checks = g_far_point_checks.load();
+    r.direct_unread = g_direct_unread.load();
+    r.direct_range_skipped = g_direct_range_skipped.load();
+    r.aca_early = cx::dense_beats_aca_early_count().load();
+    r.range_hits = g_range_hits.load();
     if (reset) {
         for (std::atomic<int64_t> *a : {&g_plan_hits, &g_plan_recorded, &g_plan_stored, &g_plan_evicted,
-                                        &g_plan_oversize, &g_plan_ineligible, &g_team_groups})
+                                        &g_plan_oversize, &g_plan_ineligible, &g_team_groups, &g_far_skipped,
+                                        &g_far_range_skipped, &g_far_point_checks, &g_direct_unread,
+                                        &g_direct_range_skipped, &g_range_hits})
             a->store(0);
         cx::ends_to_nodes_teams().store(0);
+        cx::dense_beats_aca_early_count().store(0);
     }
     return r;
 }
@@ -1617,6 +1760,10 @@ int64_t set_split_plan_budget(int64_t bytes) {
 }
 
 bool set_serve_team(bool on) { return g_serve_team.exchange(on); }
+
+bool set_range_settled(bool on) { return g_range_settled.exchange(on); }
+
+bool set_dense_beats_aca_early(bool on) { return cx::dense_beats_aca_early().exchange(on); }
 
 }  // namespace bspline
 }  // namespace mw

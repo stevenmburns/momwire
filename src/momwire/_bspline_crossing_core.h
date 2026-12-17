@@ -125,10 +125,20 @@ bool set_keyed_cross(bool on);
 // the direct groups sandwiched by output row; the self completions' end
 // sums formed by a team; and the team a serve would have now (the pool cap
 // held to OpenMP's, which a test worker may pin to one).
+// momwire#2338, the restricted fill's whole-deck bookkeeping: the far blocks
+// it skipped (no kept row reads them and the table is settled where they
+// could sample), those of them the extent tree answered (`tree_settled`)
+// and the unread blocks it found unsettled; the direct specs no kept entry
+// reads and those whose points were not formed (their extent settled); and
+// the far-block route decisions answered before every rho was counted
+// (`dense_beats_aca`'s early exit, square fills included); and the bounding
+// boxes that settled a sub-block whole (`range_settled`).
 struct ServeBookkeeping {
     int64_t plan_hits = 0, plan_recorded = 0, plan_stored = 0, plan_evicted = 0, plan_oversize = 0,
             plan_ineligible = 0, plans_held = 0, plan_bytes = 0, plan_budget = 0, team_groups = 0,
             team_end_sums = 0, team = 0;
+    int64_t far_skipped = 0, far_range_skipped = 0, far_point_checks = 0, direct_unread = 0,
+            direct_range_skipped = 0, aca_early = 0, range_hits = 0;
 };
 ServeBookkeeping serve_bookkeeping(bool reset);
 // TEST-ONLY: drops every stored split plan.
@@ -143,6 +153,12 @@ int64_t set_split_plan_budget(int64_t bytes);
 // group, the sandwich spec by spec, the end sums on one thread); returns the
 // previous setting.
 bool set_serve_team(bool on);
+// TEST-ONLY (momwire#2338): false asks every point of an unread block whether
+// it is settled, never the block's extent first; returns the previous setting.
+bool set_range_settled(bool on);
+// TEST-ONLY (momwire#2338): false counts every rho of a far block before its
+// route is decided; returns the previous setting.
+bool set_dense_beats_aca_early(bool on);
 
 }  // namespace bspline
 }  // namespace mw
