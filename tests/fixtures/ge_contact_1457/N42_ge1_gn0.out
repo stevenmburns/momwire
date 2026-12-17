@@ -1,0 +1,151 @@
+1
+
+
+
+                                ***********************************************
+                                *                                             *
+                                *  NUMERICAL ELECTROMAGNETICS CODE (NEC-4.2)  *
+                                *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          momwire#1457: a 10 m vertical at 7 MHz, its foot at z = 0, GE 1 over a 13 / 0
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+                                 - - - STRUCTURE SPECIFICATION - - -
+
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+
+  WIRE                                                                               NO. OF    FIRST  LAST     TAG
+  NO.        X1         Y1         Z1          X2         Y2         Z2      RADIUS   SEG.     SEG.   SEG.     NO.
+     1    0.00000    0.00000    0.00000     0.00000    0.00000   10.00000    0.00100     11        1    11       1
+
+   GROUND PLANE SPECIFIED.
+
+   WHERE WIRE ENDS TOUCH GROUND, CURRENT WILL BE INTERPOLATED TO IMAGE IN GROUND PLANE.
+
+
+   TOTAL SEGMENTS USED=   11     NO. SEG. IN A SYMMETRIC CELL=   11     SYMMETRY FLAG=  0
+
+
+         - MULTIPLE WIRE JUNCTIONS -
+ JUNCTION    SEGMENTS  (- FOR END 1, + FOR END 2)
+  NONE
+
+
+
+
+                                 - - - - SEGMENTATION DATA - - - -
+
+                                        COORDINATES IN METERS
+
+                         I+ AND I- INDICATE THE SEGMENTS BEFORE AND AFTER I
+
+
+  SEG.   COORDINATES OF SEG. CENTER     SEG.     ORIENTATION ANGLES    WIRE    CONNECTION DATA   TAG
+  NO.       X         Y         Z       LENGTH     ALPHA     BETA      RADIUS    I-   I    I+    NO.
+     1   0.00000   0.00000   0.45455   0.90909   90.00000   0.00000   0.00100     1    1    2      1
+     2   0.00000   0.00000   1.36364   0.90909   90.00000   0.00000   0.00100     1    2    3      1
+     3   0.00000   0.00000   2.27273   0.90909   90.00000   0.00000   0.00100     2    3    4      1
+     4   0.00000   0.00000   3.18182   0.90909   90.00000   0.00000   0.00100     3    4    5      1
+     5   0.00000   0.00000   4.09091   0.90909   90.00000   0.00000   0.00100     4    5    6      1
+     6   0.00000   0.00000   5.00000   0.90909   90.00000   0.00000   0.00100     5    6    7      1
+     7   0.00000   0.00000   5.90909   0.90909   90.00000   0.00000   0.00100     6    7    8      1
+     8   0.00000   0.00000   6.81818   0.90909   90.00000   0.00000   0.00100     7    8    9      1
+     9   0.00000   0.00000   7.72727   0.90909   90.00000   0.00000   0.00100     8    9   10      1
+    10   0.00000   0.00000   8.63636   0.90909   90.00000   0.00000   0.00100     9   10   11      1
+    11   0.00000   0.00000   9.54545   0.90909   90.00000   0.00000   0.00100    10   11    0      1
+
+
+
+
+ ***** INPUT LINE  1  GN   0    0    0    0  1.30000E+01  5.00000E-03  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  2  FR   0    1    0    0  7.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  3  EX   0    1    1    0  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  4  XQ   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 7.0000E+00 MHZ
+                                    WAVELENGTH= 4.2829E+01 METERS
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                        FINITE GROUND.  REFLECTION COEFFICIENT APPROXIMATION
+                                        RELATIVE DIELECTRIC CONST.= 13.000
+                                        CONDUCTIVITY= 5.000E-03 MHOS/METER
+                                        COMPLEX DIELECTRIC CONSTANT= 1.30000E+01-1.28396E+01
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+                                   THIS STRUCTURE IS NOT LOADED
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+     1     1 1.00000E+00 0.00000E+00 1.64431E-02 1.87711E-02 2.64048E+01-3.01432E+01 1.64431E-02 1.87711E-02 8.22157E-03
+
+
+
+                             - - - CURRENTS AND LOCATION - - -
+
+                     LENGTHS NORMALIZED BY WAVELENGTH (OR 2.*PI/CABS(K))
+
+  SEG.  TAG    COORD. OF SEG. CENTER     SEG.            - - - CURRENT (AMPS) - - -
+  NO.   NO.     X        Y        Z      LENGTH     REAL        IMAG.       MAG.        PHASE
+     1    1   0.0000   0.0000   0.0106  0.02123   1.6443E-02  1.8771E-02  2.4955E-02   48.782
+     2    1   0.0000   0.0000   0.0318  0.02123   1.6135E-02  1.8183E-02  2.4310E-02   48.415
+     3    1   0.0000   0.0000   0.0531  0.02123   1.5523E-02  1.7272E-02  2.3223E-02   48.053
+     4    1   0.0000   0.0000   0.0743  0.02123   1.4615E-02  1.6082E-02  2.1731E-02   47.736
+     5    1   0.0000   0.0000   0.0955  0.02123   1.3424E-02  1.4624E-02  1.9851E-02   47.449
+     6    1   0.0000   0.0000   0.1167  0.02123   1.1969E-02  1.2919E-02  1.7611E-02   47.186
+     7    1   0.0000   0.0000   0.1380  0.02123   1.0270E-02  1.0990E-02  1.5042E-02   46.940
+     8    1   0.0000   0.0000   0.1592  0.02123   8.3504E-03  8.8638E-03  1.2178E-02   46.708
+     9    1   0.0000   0.0000   0.1804  0.02123   6.2330E-03  6.5654E-03  9.0529E-03   46.488
+    10    1   0.0000   0.0000   0.2016  0.02123   3.9336E-03  4.1128E-03  5.6911E-03   46.276
+    11    1   0.0000   0.0000   0.2229  0.02123   1.4156E-03  1.4696E-03  2.0405E-03   46.072
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 8.2216E-03 WATTS
+                                           RADIATED POWER= 8.2216E-03 WATTS
+                                           WIRE LOSS     = 0.0000E+00 WATTS
+                                           EFFICIENCY    = 100.00 PERCENT
+
+
+
+
+ ***** INPUT LINE  5  EN   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+ RUN TIME =     0.001

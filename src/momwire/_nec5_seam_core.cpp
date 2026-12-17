@@ -676,15 +676,31 @@ std::string geometry_refusal(const Deck &d) {
             buried = &s;
             break;
         }
-    if (buried == nullptr) return "";
-    const std::set<NodeKey> cnodes = crossing_nodes(d);
-    for (const Span &s : spans) {
-        if (std::max(s.a[2], s.b[2]) <= s.tol) continue;
-        // `contact_ends([pl], 0.0)`, sorted: the end before the start
-        for (const double *e : {s.b, s.a})
-            if (std::fabs(e[2] - 0.0) <= s.tol && !cnodes.count(node_key(e)))
-                return "wire " + s.tag.str() + " stands an END in the ground plane and wire " +
-                       buried->tag.str() + REFUSE_BURIED_WITH_CONTACT_TAIL;
+    if (buried != nullptr) {
+        const std::set<NodeKey> cnodes = crossing_nodes(d);
+        for (const Span &s : spans) {
+            if (std::max(s.a[2], s.b[2]) <= s.tol) continue;
+            // `contact_ends([pl], 0.0)`, sorted: the end before the start
+            for (const double *e : {s.b, s.a})
+                if (std::fabs(e[2] - 0.0) <= s.tol && !cnodes.count(node_key(e)))
+                    return "wire " + s.tag.str() + " stands an END in the ground plane and wire " +
+                           buried->tag.str() + REFUSE_BURIED_WITH_CONTACT_TAIL;
+        }
+    }
+    // `_REFUSE_GE_CONTACT` (momwire#1457): under GE 0 or GE -1 an end in the
+    // plane that no buried wire continues is no contact on NEC-5
+    if (d.ge_flag == Int(0) || d.ge_flag == Int(-1)) {
+        const std::set<NodeKey> cnodes = crossing_nodes(d);
+        for (const Span &s : spans) {
+            if (std::min(s.a[2], s.b[2]) < -s.tol) continue;
+            for (const double *e : {s.b, s.a})
+                if (std::fabs(e[2] - 0.0) <= s.tol && !cnodes.count(node_key(e)))
+                    return "wire " + s.tag.str() + " stands an END in the ground plane on a deck whose GE "
+                           "card says GE " + d.ge_flag.str() + "; NEC-5 leaves that end unconnected to the "
+                           "ground under GE " + d.ge_flag.str() + " (momwire#1457), and this engine serves "
+                           "the connected (GE 1) contact only - write GE 1, or lift the wire clear of the "
+                           "plane";
+        }
     }
     return "";
 }

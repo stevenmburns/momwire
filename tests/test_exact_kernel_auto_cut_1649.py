@@ -72,6 +72,10 @@ def test_a_short_segment_the_user_wrote_still_switches_auto_on(basis, monkeypatc
 
 
 def test_a_deck_with_no_cut_passes_no_skip(monkeypatch):
-    text = "CM 1649\nCE\nGW 1,10,0.,0.,1.,0.,0.,0.,.005\n" + TAIL
+    # GE 1: the end on the plane is a contact, which GE -1 leaves
+    # unconnected and this engine refuses (momwire#1457)
+    text = "CM 1649\nCE\nGW 1,10,0.,0.,1.,0.,0.,0.,.005\n" + TAIL.replace(
+        "GE -1", "GE 1"
+    )
     built = _solver(text, "bs2", monkeypatch)
     assert "exact_kernel_auto_skip" not in built["kwargs"]
