@@ -1478,21 +1478,25 @@ def _short_segment_wires(wires_polylines, n_per_edge_per_wire, radius_per_wire):
     return found
 
 
-def short_segment_message(family, found):
-    """The advisory sentence for `short_segment_wires`' result."""
+def short_segment_message(family, found, wire_labels=None):
+    """The advisory sentence for `short_segment_wires`' result, naming each
+    wire by the deck's own tags when `wire_labels` carries them, else by its
+    index, called that (momwire#2111, `wire_name`)."""
     w0, worst, _ = found[0]
+    first = wire_name(wire_labels, w0)
     if len(found) == 1:
-        who = f"wire {w0} has segments {worst:.3g} radii long (shortest)"
+        who = f"{first} has segments {worst:.3g} radii long (shortest)"
     else:
         named = [
-            f"{w} ({ratio:.3g} radii)" for w, ratio, _n in found[:_SHORT_SEGMENT_NAMED]
+            f"{wire_name(wire_labels, w)} ({ratio:.3g} radii)"
+            for w, ratio, _n in found[:_SHORT_SEGMENT_NAMED]
         ]
         more = len(found) - _SHORT_SEGMENT_NAMED
         if more > 0:
             named.append(f"and {more} more")
         who = (
-            f"wires {', '.join(named)} have segments shorter than "
-            f"{SHORT_SEGMENT_FLOOR:g} radii, worst {worst:.3g} on wire {w0}"
+            f"{', '.join(named)} have segments shorter than "
+            f"{SHORT_SEGMENT_FLOOR:g} radii, worst {worst:.3g} on {first}"
         )
     return (
         f"{family}: {who}; below {SHORT_SEGMENT_FLOOR:g} radii the thin-wire "
@@ -1502,14 +1506,21 @@ def short_segment_message(family, found):
 
 
 def advise_short_segments(
-    family, wires_polylines, n_per_edge_per_wire, radius_per_wire, *, exact_kernel=False
+    family,
+    wires_polylines,
+    n_per_edge_per_wire,
+    radius_per_wire,
+    *,
+    exact_kernel=False,
+    wire_labels=None,
 ):
     """Warn `ShortSegments` once, naming the wires and the worst delta/a.
     Called from every solver's constructor once the mesh is final.
     `exact_kernel`: the exact ring kernel runs in this solve (resolved, not
     requested), which silences it (see `ShortSegments`) -- or, per wire, a
     tuple of bools (`exact_kernel_wires()`, momwire#1619): only the wires it
-    reaches are silent."""
+    reaches are silent. `wire_labels`: per wire, the deck's own tags, which
+    the advisory names (momwire#2111)."""
     per_wire = isinstance(exact_kernel, (tuple, list))
     if exact_kernel and not per_wire:
         return
@@ -1517,7 +1528,11 @@ def advise_short_segments(
     if per_wire:
         found = [f for f in found if not exact_kernel[f[0]]]
     if found:
-        warnings.warn(short_segment_message(family, found), ShortSegments, stacklevel=3)
+        warnings.warn(
+            short_segment_message(family, found, wire_labels),
+            ShortSegments,
+            stacklevel=3,
+        )
 
 
 def solver_gaps(solver, *, junctions_are_gaps=False, end_ports_are_gaps=True):
@@ -1528,16 +1543,26 @@ def solver_gaps(solver, *, junctions_are_gaps=False, end_ports_are_gaps=True):
 
     `end_ports_are_gaps=False` leaves out the ports on a ONE-member junction
     (a lone wire end: the end-port feed), whose gap is geometric rather than
-    the mesh's -- under the exact ring kernel it converges (momwire#1412)."""
+    the mesh's -- under the exact ring kernel it converges (momwire#1412).
+
+    Each wire is named by the deck's own tags when the solver carries them
+    (`_wire_labels`, momwire#2111), else by its index, called that."""
+    labels = getattr(solver, "_wire_labels", None)
     gaps = []
     for i, (w, arc, _v) in enumerate(getattr(solver, "feeds", None) or []):
         pos = "its midpoint" if arc is None else f"{float(arc):.4g} m"
-        gaps.append((f"source {i} (wire {w} at {pos})", [(int(w), arc)]))
+        gaps.append(
+            (f"source {i} ({wire_name(labels, int(w))} at {pos})", [(int(w), arc)])
+        )
     for i, (w, arc, _z) in enumerate(getattr(solver, "lumped_loads", None) or []):
         pos = "its midpoint" if arc is None else f"{float(arc):.4g} m"
-        gaps.append((f"load {i} (wire {w} at {pos})", [(int(w), arc)]))
+        gaps.append(
+            (f"load {i} ({wire_name(labels, int(w))} at {pos})", [(int(w), arc)])
+        )
     for i, (w, end, _v) in enumerate(getattr(solver, "node_gaps", None) or []):
-        gaps.append((f"node gap {i} (wire {w} {end})", [(int(w), end)]))
+        gaps.append(
+            (f"node gap {i} ({wire_name(labels, int(w))} {end})", [(int(w), end)])
+        )
     junctions = getattr(solver, "junctions", None) or []
     ported = set()
     for kind, ports in (

@@ -56,12 +56,17 @@ void BSplineSeamEngine::solver_arguments(const Deck &d, Prepared &p, bool has_gr
     if (mesh.pieces.empty()) throw SeamRaised{"ValueError", "wires must be non-empty"};
     auto part = std::make_shared<BSplinePrepared>();
     BSplineFrontInputs &in = part->inputs;
+    bool named = true;
     for (const SeamPiece &piece : mesh.pieces) {
         in.points.insert(in.points.end(), piece.points.begin(), piece.points.end());
         in.wire_points.push_back(piece.n_points());
         const std::vector<long long> edges = piece.edge_elements();
         in.n_per_edge.emplace_back(edges.begin(), edges.end());
+        // `_serve`'s `wire_labels=[(piece.tag,) ...]` (momwire#2111)
+        named = named && piece.tag.fits_i64();
+        in.labels.push_back({named ? static_cast<int64_t>(piece.tag.i64()) : 0});
     }
+    if (!named) in.labels.clear();
     for (long long s : mesh.feeds)
         in.feeds.push_back({mesh.sites[static_cast<size_t>(s)].piece, mesh.sites[static_cast<size_t>(s)].arclength});
     for (long long s : mesh.gaps)
@@ -148,6 +153,7 @@ bspline::WireArgs wire_args(const BSplineFrontInputs &in) {
     for (const auto &e : in.rlc) wa.rlc.push_back({e.kind, e.r, e.l, e.c, e.skin});
     for (const auto &f : in.feeds) wa.feeds.push_back({f.wire, f.arc});
     for (const auto &g : in.node_gaps) wa.node_gaps.push_back({g.wire, g.end == End::start});
+    wa.labels = in.labels;
     wa.junctions_given = !in.junctions.empty();
     for (const auto &g : in.junctions) {
         std::vector<std::pair<int64_t, bool>> mm;
@@ -202,7 +208,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         std::vector<std::pair<int64_t, bool>> gap_members;
         for (const auto &gp : fr->args.node_gaps) gap_members.emplace_back(gp.wire, gp.at_start);
         fr->basis = bspline::build_basis(fr->geom, fr->args.polylines, fr->args.junctions, fr->radii, in.has_ground,
-                                         in.ground_z, 2, in.has_ground && in.ground_eps_given, gap_members);
+                                         in.ground_z, 2, in.has_ground && in.ground_eps_given, gap_members,
+                                         fr->args.labels.empty() ? nullptr : &fr->args.labels);
         // a wire below the interface (momwire#1517 step 4): the buried fill,
         // wholly below so far (step 4a); a crossing junction's ports are its
         // own (`_node_gap_crossing_junctions`), so before the port columns

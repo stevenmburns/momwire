@@ -4,6 +4,7 @@
 #include "_nec5_seam_core.h"
 #include "_crossing_refusal_text.h"
 #include "_soil_ends_inline.h"
+#include "_wire_names.h"
 
 #if defined(_MSC_VER)
 #pragma float_control(precise, on)
@@ -207,8 +208,10 @@ WireDedup drop_duplicated_wires(WireArgs &args) {
     if (out.radius_per_wire) out.radius.clear();
     out.conductivity.clear();
     out.rlc.clear();
+    out.labels.clear();
     for (int64_t w : dd.kept) {
         out.polylines.push_back(args.polylines[static_cast<size_t>(w)]);
+        if (!args.labels.empty()) out.labels.push_back(args.labels[static_cast<size_t>(w)]);
         out.n_per_edge.push_back(args.n_per_edge[static_cast<size_t>(w)]);
         if (args.radius_per_wire) out.radius.push_back(args.radius[static_cast<size_t>(w)]);
         if (args.has_conductivity) out.conductivity.push_back(args.conductivity[static_cast<size_t>(w)]);
@@ -555,7 +558,8 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
                   const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
                   const std::vector<double> &radii, bool has_ground, double ground_z,
                   int degree, bool lower_medium,
-                  const std::vector<std::pair<int64_t, bool>> &gap_members) {
+                  const std::vector<std::pair<int64_t, bool>> &gap_members,
+                  const std::vector<std::vector<int64_t>> *labels) {
     const int d = degree;
     if (d < 1 || d > 3) throw FrontNotPorted("degree");
     Basis b;
@@ -586,7 +590,7 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
             for (size_t i = 0; i < m; i++) z_at[i] = std::fabs(pl[3 * i + 2] - gz) <= tol;
             for (size_t i = 0; i + 1 < m; i++)
                 if (z_at[i] && z_at[i + 1])
-                    throw FrontValueError("wire " + std::to_string(w) +
+                    throw FrontValueError(mw::wire_name(labels, static_cast<long long>(w)) +
                                           " has an edge lying in the ground plane (both endpoints "
                                           "at ground_z) \xe2\x80\x94 degenerate over a conducting ground");
             // the bare conductor's stand-off floor, 2a (momwire#865)
@@ -620,7 +624,7 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
                 std::snprintf(h_over_a, sizeof h_over_a, "%.2f", h_min / radii[w]);
                 // `SURFACE_HEIGHT_CLASS`: floor_h_over_a 2, mesh_move_pct_at_floor 4, issue #865
                 throw FrontStandOffFloor(
-                    "wire " + std::to_string(w) + " runs at h = " + h_mm + " mm above the interface, h/a = " +
+                    mw::wire_name(labels, static_cast<long long>(w)) + " runs at h = " + h_mm + " mm above the interface, h/a = " +
                     h_over_a +
                     ", below the h/a = 2 validity floor for a BARE conductor, which is mesh stability rather than "
                     "physics: the check moves 4 % at the floor itself. Raise the wire, or give it the jacket it "

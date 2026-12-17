@@ -76,7 +76,7 @@ def test_the_measured_failing_stencil_warns_and_its_neighbour_does_not(
     found = _advice(cls, **_fed(*bad, **kw))
     assert len(found) == 1
     msg = found[0]
-    assert "source 0 (wire 0 at 0.12 m)" in msg
+    assert "source 0 (wire index 0 at 0.12 m)" in msg
     # bspline and razor can take the exact kernel and name it (momwire#1412,
     # #1433); the other families point at momwire#1330
     fix = "momwire#1408" if cls in (BSplineSolver, RazorSolver) else "momwire#1330"
@@ -131,7 +131,7 @@ def test_a_load_is_a_gap():
         feeds=[(0, L / 2, 1 + 0j)],
         lumped_loads=[(0, at, 50.0)],
     )
-    assert len(msg) == 1 and "load 0 (wire 0 at" in msg[0]
+    assert len(msg) == 1 and "load 0 (wire index 0 at" in msg[0]
     wire, npe, at = _loaded(11)
     msg = _advice(
         BSplineSolver,

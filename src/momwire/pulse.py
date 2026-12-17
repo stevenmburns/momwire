@@ -552,6 +552,14 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
         feeds = _sites["feeds"]
         if feeds is None:
             feed_wire_index = _sites["feed_wire_index"][0][0]
+        # Per SOLVED wire, for the messages below (`_wire_spec.wire_name`).
+        self._wire_labels = (
+            None
+            if wire_labels is None
+            else self._wire_dedup.to_solved(wire_labels)
+            if self._wire_dedup is not None
+            else list(wire_labels)
+        )
         cls = type(self).__name__
         for name in unsupported:
             if name in _OUT_OF_SCOPE:
@@ -637,6 +645,7 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
             self.wires_polylines,
             self.n_per_edge_per_wire,
             [self.wire_radius] * len(self.wires_polylines),
+            wire_labels=self._wire_labels,
         )
         # momwire#959 (a stopgap until #1330): segments below the radius AT A
         # GAP leave the delta-gap model unreliable. Advisory, once per solver.
@@ -675,15 +684,16 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
             tol = _ground_spec.ground_touch_tol(pl)
             zmin = float(pl[:, 2].min())
             cls = type(self).__name__
+            name = _wire_spec.wire_name(self._wire_labels, i)
             if zmin < gz - tol:
                 raise ValueError(
-                    f"wire {i} dips below the ground plane "
+                    f"{name} dips below the ground plane "
                     f"(min z = {zmin:.6g} < ground_z = {gz:g}): "
                     + _BURIED_REFUSAL.format(cls=cls)
                 )
             if zmin <= gz + tol:
                 raise NotImplementedError(
-                    f"wire {i} touches the ground plane (min z = {zmin:.6g}, "
+                    f"{name} touches the ground plane (min z = {zmin:.6g}, "
                     f"ground_z = {gz:g}): " + _GROUND_CONTACT_REFUSAL.format(cls=cls)
                 )
 

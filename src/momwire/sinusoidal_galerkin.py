@@ -1649,6 +1649,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
             self.wires_polylines,
             self.n_per_edge_per_wire,
             self._radius_per_wire,
+            wire_labels=self._wire_labels,
         )
         # momwire#959 (a stopgap until #1330): segments below the radius AT A
         # GAP leave the delta-gap model unreliable. Advisory, once per solver.

@@ -2233,6 +2233,16 @@ class RazorSolver(
             feed_wire_index = _sites["feed_wire_index"][0][0]
         lumped_loads = _sites["lumped_loads"]
         node_gaps = _sites["node_gaps"]
+        # momwire#2111: per SOLVED wire, the deck's own tags (`momwire.deck`
+        # passes each wire's GW tags), which the advisories and the sector
+        # route name; None through the Python API, which names indices.
+        self._wire_labels = (
+            None
+            if wire_labels is None
+            else self._wire_dedup.to_solved(wire_labels)
+            if self._wire_dedup is not None
+            else list(wire_labels)
+        )
         for name in unsupported:
             if name in _OUT_OF_SCOPE:
                 raise NotImplementedError(f"{name}: {_OUT_OF_SCOPE[name]}")
@@ -2435,7 +2445,10 @@ class RazorSolver(
         if self.ground_eps is not None and self.ground_model == "refl-coef":
             touching = _ground_spec.contact_ends(self.wires_polylines, self.ground_z)
             if touching:
-                where = ", ".join(f"wire {w} {kind}" for w, kind in touching)
+                where = ", ".join(
+                    f"{_wire_spec.wire_name(self._wire_labels, w, bare=True)} {kind}"
+                    for w, kind in touching
+                )
                 raise NotImplementedError(
                     f"{where} lies in the ground plane: "
                     f"{_ground_spec.CONTACT_UNDER_REFL_COEF_REFUSAL}"
@@ -2707,6 +2720,7 @@ class RazorSolver(
             self.n_per_edge_per_wire,
             self._radius_per_wire,
             exact_kernel=short_ek,
+            wire_labels=self._wire_labels,
         )
         # momwire#959: segments below the radius AT A GAP. Advisory, once per
         # solver. Razor's gaps are knots of zero width, so under the exact
@@ -6413,6 +6427,7 @@ class RazorSolver(
                 self._crossing_node_members(),
                 worth=_RAZOR_NODE_WORTH,
                 levers=_RAZOR_NODE_LEVERS,
+                wire_labels=self._wire_labels,
             )
 
         n = geom["n_basis_total"]

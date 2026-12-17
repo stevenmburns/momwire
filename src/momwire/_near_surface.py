@@ -85,7 +85,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import _medium_spec
+from . import _medium_spec, _wire_spec
 
 
 class NearSurfaceWire(UserWarning):
@@ -250,8 +250,11 @@ def _xyz(p):
     return "(" + ", ".join(_num(float(v)) for v in p) + ")"
 
 
-def near_surface_message(fired):
+def near_surface_message(fired, wire_labels=None):
     """The advisory text for the stretches that fire (longest first).
+
+    The stretch's wires are named by the deck's own tags when `wire_labels`
+    carries them, else by the solver's indices, called that (momwire#2111).
 
     The opening words ("buried wire runs within 2 radii of the ground
     surface") are what the tests match on; reword after them freely, and
@@ -263,7 +266,7 @@ def near_surface_message(fired):
         if len(s.ends) == 2
         else f"at {_xyz(s.ends[0])} m"
     )
-    names = ", ".join(str(w) for w in s.wires)
+    noun, names = _wire_spec.wires_phrase(wire_labels, list(s.wires))
     closest = (
         "it touches the surface"
         if s.closest_radii < 0.05
@@ -277,7 +280,8 @@ def near_surface_message(fired):
         )
     return (
         f"buried wire runs within {ZONE_RADII:.0f} radii of the ground "
-        f"surface: the wire {where} (momwire wire {names}) stays that close for "
+        f"surface: the wire {where} ({noun} {_wire_spec._and_list(names)}) stays "
+        f"that close for "
         f"{s.length_m:.2f} m, and {closest}.{others} So close to the surface "
         f"no thin-wire model, NEC's included, describes the wire properly, and "
         f"the programs disagree: on a test antenna whose four radials each ran "
@@ -292,7 +296,13 @@ def near_surface_message(fired):
 
 
 def warn_near_surface(
-    polylines, media, conductor_radii, ground_z, wavelength, insulation_radius=None
+    polylines,
+    media,
+    conductor_radii,
+    ground_z,
+    wavelength,
+    insulation_radius=None,
+    wire_labels=None,
 ):
     """Emit the advisory if any stretch fires; return its text, else None.
 
@@ -306,7 +316,7 @@ def warn_near_surface(
     fired = stretches_that_fire(stretches, wavelength)
     if not fired:
         return None
-    text = near_surface_message(fired)
+    text = near_surface_message(fired, wire_labels)
     warnings.warn(text, NearSurfaceWire, **_WARN_TARGET)
     return text
 
@@ -332,6 +342,7 @@ def warn_for_solver(solver, media):
         solver.ground_z,
         solver.wavelength,
         getattr(solver, "insulation_radius", None),
+        getattr(solver, "_wire_labels", None),
     )
 
 

@@ -24,7 +24,7 @@ DECKS = Path(__file__).resolve().parent / "fixtures" / "stand_off_floor_865"
 NEC5 = DECKS / "bare_radials_below_floor_nec5.nec"
 NEC4 = DECKS / "bare_radials_below_floor_nec4.nec"
 SENTENCE = (
-    " ***** NEC ERROR - wire 0 runs at h = 0.900 mm above the interface, "
+    " ***** NEC ERROR - wire 1 runs at h = 0.900 mm above the interface, "
     "h/a = 1.50, below the h/a = 2 validity floor for a BARE conductor"
 )
 

@@ -79,7 +79,7 @@ def _build(cls, kw, wires, npe, **extra):
 @ROUTES
 def test_just_under_two_radii_warns_naming_the_wire_and_the_ratio(cls, kw):
     (msg,) = _build(cls, kw, [_dipole(10, 1.99)], [10])
-    assert "wire 0 has segments 1.99 radii long (shortest)" in msg
+    assert "wire index 0 has segments 1.99 radii long (shortest)" in msg
     assert "below 2 radii" in msg and "momwire#1378" in msg
     assert msg.startswith(cls.__name__ + ":")
 
@@ -110,26 +110,34 @@ def test_one_warning_per_solve_with_the_short_wires_named_together(cls, kw):
     msgs = _build(cls, kw, wires, npe)
     assert len(msgs) == 1
     (msg,) = msgs
-    assert "wires 3 (0.5 radii), 4 (1 radii), 1 (1.5 radii)" in msg
-    assert "worst 0.5 on wire 3" in msg
-    assert "wire 0" not in msg and " 2 (" not in msg
+    # Through the Python API each wire is named by its index, called that
+    # (momwire#2111); a deck run names its GW tags.
+    assert (
+        "wire index 3 (0.5 radii), wire index 4 (1 radii), wire index 1 (1.5 radii)"
+        in msg
+    )
+    assert "worst 0.5 on wire index 3" in msg
+    assert "wire index 0" not in msg and " 2 (" not in msg
 
 
 def test_a_long_list_is_cut_to_the_first_few_then_and_n_more():
     ratios = [0.1 * (i + 1) for i in range(9)]
     wires, npe = _four_wires(ratios)
     (msg,) = _build(BSplineSolver, {}, wires, npe)
-    assert "wires 0 (0.1 radii), 1 (0.2 radii), 2 (0.3 radii), 3 (0.4 radii)" in msg
+    assert (
+        "wire index 0 (0.1 radii), wire index 1 (0.2 radii), "
+        "wire index 2 (0.3 radii), wire index 3 (0.4 radii)"
+    ) in msg
     assert "and 5 more" in msg
-    assert "wire 8" not in msg
+    assert "wire index 8" not in msg
 
 
 @ROUTES
 def test_only_the_short_wire_is_named(cls, kw):
     wires, npe = _four_wires([3.0, 1.2])
     (msg,) = _build(cls, kw, wires, npe)
-    assert "wire 1 has segments 1.2 radii long" in msg
-    assert "wire 0" not in msg
+    assert "wire index 1 has segments 1.2 radii long" in msg
+    assert "wire index 0" not in msg
 
 
 def test_the_worst_edge_of_a_bent_wire_speaks_for_it():
@@ -138,7 +146,7 @@ def test_the_worst_edge_of_a_bent_wire_speaks_for_it():
     pl = np.array([(0, 0, 0), (0, 0, 6 * A), (0, 0, 6 * A + 8 * A)], dtype=float)
     # edge 1: 6 A over 6 segments = 1 radius each; edge 2: 8 A over 2 = 4 radii
     (msg,) = _build(BSplineSolver, {}, [pl], [[6, 2]])
-    assert "wire 0 has segments 1 radii long" in msg
+    assert "wire index 0 has segments 1 radii long" in msg
 
 
 # --- the check reads the FINAL mesh ----------------------------------------
@@ -236,7 +244,7 @@ def test_the_class_is_a_userwarning_and_filterable_by_category():
 def test_the_message_reads_as_one_sentence_for_one_wire():
     msg = short_segment_message("BSplineSolver", [(3, 0.62, 12)])
     assert msg == (
-        "BSplineSolver: wire 3 has segments 0.62 radii long (shortest); below 2 "
+        "BSplineSolver: wire index 3 has segments 0.62 radii long (shortest); below 2 "
         "radii the thin-wire kernels are outside their validity and results "
         "stop converging (momwire#1378)."
     )

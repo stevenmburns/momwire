@@ -1009,15 +1009,22 @@ class PreparedMesh:
     ports: PortPlan
 
 
-def prepare_mesh(model: DeckModel) -> PreparedMesh:
+def prepare_mesh(
+    model: DeckModel, wire_names: Sequence[int | None] | None = None
+) -> PreparedMesh:
     """Translate ``model``'s geometry once, for repeated :func:`build_solver`.
 
     The frequency, the kernel and the environment are all operating-point
     choices and none of them appears here; what the handle freezes is the
     structure, which no operating point can move.
+
+    ``wire_names``: as :func:`build_solver` takes them (momwire#2111), for
+    the mesh's own refusals.
     """
     sites, feed_ports, load_ports = _sites(model)
-    mesh = to_polylines(model, tuple((site.wire, site.arclength) for site in sites))
+    mesh = to_polylines(
+        model, tuple((site.wire, site.arclength) for site in sites), wire_names
+    )
     # Read-only from here on (momwire#1943): the handle's whole contract is
     # that every solver sees these very arrays and none writes to them, and a
     # frozen array is what the constructors' per-structure memos
@@ -1344,7 +1351,7 @@ def build_solver(
         environment = armed.environment if armed else model.environment
 
     if mesh is None:
-        prepared = prepare_mesh(model)
+        prepared = prepare_mesh(model, wire_names)
     elif mesh.model is model or mesh.model == model:
         prepared = mesh
     else:

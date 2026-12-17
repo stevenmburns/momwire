@@ -300,10 +300,14 @@ struct Mesh {
     std::vector<WireMaterial> materials;
     std::vector<std::pair<ll, double>> ports;  // (polyline, arclength)
     std::vector<ll> port_order;
+    // `Mesh.wire_origin`: per polyline, the sorted model wires it was chained from
+    std::vector<std::vector<ll>> wire_origin;
 };
 
-// `_polylines.to_polylines`
-Mesh to_polylines(const Model &model, const std::vector<std::pair<ll, double>> &ports) {
+// `_polylines.to_polylines`. `names`: one GW tag per model wire (momwire#2111),
+// or null, as Python's `wire_names`.
+Mesh to_polylines(const Model &model, const std::vector<std::pair<ll, double>> &ports,
+                  const std::vector<ll> *names = nullptr) {
     std::vector<MWire> wires = split_at_plane(model);
     std::vector<Span> spans = spans_of(wires, ports);
     if (spans.empty()) refuse("the model has no wires");
@@ -325,10 +329,13 @@ Mesh to_polylines(const Model &model, const std::vector<std::pair<ll, double>> &
     std::vector<Edge> edges;
     for (std::size_t index = 0; index < spans.size(); index++) {
         ll a = node_id(spans[index].p0), b = node_id(spans[index].p1);
-        if (a == b)
-            refuse("wire " + std::to_string(spans[index].wire) +
+        if (a == b) {
+            const ll w = spans[index].wire;
+            const ll name = names != nullptr ? (*names)[static_cast<std::size_t>(w)] : w;
+            refuse("wire " + std::to_string(name) +
                    " has a span whose two ends fall on one node — a conductor shorter than the 1e-06 m "
                    "node tolerance");
+        }
         edges.push_back({a, b, static_cast<ll>(index)});
     }
     std::vector<std::vector<std::pair<ll, ll>>> adjacency(nodes.size());  // (other node, edge)
@@ -404,6 +411,9 @@ Mesh to_polylines(const Model &model, const std::vector<std::pair<ll, double>> &
         mesh.radii.push_back(head.radius);
         mesh.has_material.push_back(head.has_material);
         mesh.materials.push_back(head.material);
+        std::set<ll> origin;
+        for (ll e : path_edges) origin.insert(spans[static_cast<std::size_t>(edges[static_cast<std::size_t>(e)].span)].wire);
+        mesh.wire_origin.emplace_back(origin.begin(), origin.end());
         for (std::size_t position = 0; position < path_edges.size(); position++) {
             ll span = edges[static_cast<std::size_t>(path_edges[position])].span;
             span_place[static_cast<std::size_t>(span)] = {index, static_cast<ll>(position)};
@@ -504,10 +514,12 @@ Mesh to_polylines(const Model &model, const std::vector<std::pair<ll, double>> &
 struct Prepared {
     Mesh mesh;
     PortPlan ports;
+    // `_solver._wire_labels`: per polyline, the deck's GW tags (empty: none)
+    std::vector<std::vector<ll>> labels;
 };
 
 // `_solver._sites` then `prepare_mesh`
-Prepared prepare_mesh(const Model &model) {
+Prepared prepare_mesh(const Model &model, const std::vector<ll> *names = nullptr) {
     std::vector<PortSite> sites;
     std::vector<std::pair<std::pair<ll, double>, ll>> at;  // (wire, arclength) -> site
     auto find = [&](ll w, double a) -> ll {
@@ -583,7 +595,15 @@ Prepared prepare_mesh(const Model &model) {
     std::vector<std::pair<ll, double>> positions;
     for (const PortSite &s : sites) positions.push_back({s.wire, s.arclength});
     Prepared p;
-    p.mesh = to_polylines(model, positions);
+    p.mesh = to_polylines(model, positions, names);
+    // `_solver._wire_labels` (momwire#2088): per polyline, the sorted distinct
+    // tags of the model wires it was chained from
+    if (names != nullptr)
+        for (const std::vector<ll> &origin : p.mesh.wire_origin) {
+            std::set<ll> tags;
+            for (ll w : origin) tags.insert((*names)[static_cast<std::size_t>(w)]);
+            p.labels.emplace_back(tags.begin(), tags.end());
+        }
     if (p.mesh.port_order.size() != sites.size())
         decline("two port sites in one element (the reference raises KeyError)");
     std::vector<ll> solver_of_model(sites.size(), -1);
@@ -692,6 +712,7 @@ OperatingPoint build_point(const Model &model, const Prepared &prep, const std::
     SolverArgs &a = op.args;
     a.wires = prep.mesh.polylines;
     a.n_per_edge = prep.mesh.edge_elements;
+    a.labels = prep.labels;
     const bool have_drive = group >= 0 && model.group_ran[static_cast<std::size_t>(group)];
     for (std::size_t i = 0; i < prep.mesh.ports.size(); i++) {
         SolverFeed f;
@@ -896,7 +917,18 @@ void build_structure(const StructureSeam &s, const std::string &basis, Structure
     for (const GeometryWire &w : deck.structure.wires)
         if (w.radius < t.smallest_radius) t.smallest_radius = w.radius;
 
-    Prepared prep = prepare_mesh(model);
+    // momwire#2088 / #2111: the deck's own GW tags, one per model wire (the
+    // structure's pieces, in order), for the messages that name a wire
+    // (a tag past 64 bits, which no deck writes, names the index instead)
+    std::vector<ll> names;
+    bool named = true;
+    for (const GeometryPiece &piece : deck.structure.pieces) {
+        const Int &tag = deck.structure.wires[static_cast<std::size_t>(piece.wire)].tag;
+        named = named && tag.fits_i64();
+        names.push_back(named ? tag.i64() : 0);
+    }
+    if (names.size() != model.wires.size()) named = false;
+    Prepared prep = prepare_mesh(model, named ? &names : nullptr);
     const PortalGroup &a = deck.groups[armed];
     struct Key {
         double freq;

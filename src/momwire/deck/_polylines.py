@@ -53,6 +53,7 @@ changes hands.  ``tests/test_deck_nec2_corpus.py`` is that measurement.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -319,12 +320,21 @@ def split_at_plane(model: DeckModel) -> DeckModel:
     return replace(model, wires=tuple(new_wires), node_gaps=tuple(node_gaps))
 
 
-def to_polylines(model: DeckModel, ports: tuple[tuple[int, float], ...]) -> Mesh:
+def to_polylines(
+    model: DeckModel,
+    ports: tuple[tuple[int, float], ...],
+    wire_names: Sequence[int | None] | None = None,
+) -> Mesh:
     """Chain a model's wires into polylines and place its ports on them.
 
     ``ports`` is ``(model wire, arclength)`` per port, in the caller's own
     order; :attr:`Mesh.port_order` says where each one ended up once the
     structure decided the solver's port ordering.
+
+    ``wire_names`` (momwire#2111): one name per model wire, the deck's own
+    ``GW`` tag, from the dialect front end that knows them; a refusal here
+    names the wire by it. ``None`` (or a ``None`` entry) names the model's
+    own wire index instead.
     """
     model = split_at_plane(model)
     spans = _spans(model, ports)
@@ -346,8 +356,10 @@ def to_polylines(model: DeckModel, ports: tuple[tuple[int, float], ...]) -> Mesh
     for index, span in enumerate(spans):
         a, b = node_id(span.p0), node_id(span.p1)
         if a == b:
+            name = None if wire_names is None else wire_names[span.wire]
             raise ValueError(
-                f"wire {span.wire} has a span whose two ends fall on one node "
+                f"wire {span.wire if name is None else name} has a span whose "
+                "two ends fall on one node "
                 f"— a conductor shorter than the {_NODE_EPS} m node tolerance"
             )
         edges.append((a, b, index))
