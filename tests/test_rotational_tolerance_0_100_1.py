@@ -22,7 +22,8 @@ What is held here:
 The screen's axis stands at (0.3, 0.2), not the origin, on purpose: about the
 origin, seven-digit cosines and sines are exact negations and swaps of one
 another, so the typed deck is EXACTLY 2- and 4-fold symmetric and the 1e-9
-reading serves it at N = 4 -- correct, and not the case this file is about.
+reading finds N = 4; since momwire#2340 the 1e-6 reading then takes N
+(test_rotational_higher_order_2340), which is not the case this file is about.
 """
 
 from __future__ import annotations

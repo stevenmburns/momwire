@@ -1400,7 +1400,11 @@ FEATURES: dict[str, Feature] = {
         # 8e-7 m). `drift` is unchanged and still means what it measured: a
         # deck that reads as N sectors at 1e-9 (`_rotational_symmetry.
         # EXACT_REL`), every deck above among them, is read exactly as before
-        # and its Z is the same bits. A deck between 1e-9 and 1e-6 is solved
+        # and its Z is the same bits, unless the 1e-6 reading finds a multiple
+        # of N (momwire#2340: radials about the origin typed at fixed
+        # decimals are exactly 4-fold); that deck, like one between 1e-9 and
+        # 1e-6, is solved at the higher order as below. A deck between 1e-9
+        # and 1e-6 is solved
         # as its exactly symmetric idealisation (the mean of its N copies,
         # rotated) and says so (RotationalSymmetryIdealised, with the largest
         # move). The model is the MEAN of the copies, so for a drive on the

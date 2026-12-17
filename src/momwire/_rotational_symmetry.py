@@ -237,9 +237,16 @@ def _adopt(solver, smap):
         )
     solver.wires_polylines = list(smap.symmetric)
     dist, w = smap.mismatch
+    # A mirror group (momwire#2340) is named by its group, C16v, since its
+    # order counts the mirrors as well as the rotations.
+    shape = (
+        f"{smap.n_sectors}-fold symmetric"
+        if smap.group is None
+        else f"{smap.group.name}-symmetric"
+    )
     text = (
-        f"rotational symmetry: solved the deck as exactly {smap.n_sectors}-fold "
-        f"symmetric; the largest rotated-copy mismatch was {dist:.2g} m "
+        f"rotational symmetry: solved the deck as exactly {shape}; "
+        f"the largest rotated-copy mismatch was {dist:.2g} m "
         f"({_wire_name(smap.wire_labels, w)}), inside the route's bar of "
         f"{TOL_REL:.0e} x {smap.extent:.3g} m."
     )
@@ -1069,14 +1076,40 @@ def _rotation_map(solver, tol_rel) -> SectorMap:
     a deck that fails there is read again at `tol_rel`, and a map from that
     second reading carries the symmetric idealisation the route then solves
     (`_idealised`). The first reading skips the diagnoses, which only a
-    refusal reads; the second gives the refusal the user sees."""
+    refusal reads; the second gives the refusal the user sees.
+
+    A deck that passes the exact reading can pass it at a LOWER order than
+    its own (momwire#2340): 256 radials written at eight decimals, whose
+    2*pi/256 rotation misses the bar by 1.25e-8 m while the 90-degree one
+    maps the printed digits onto each other exactly, reads as 4 sectors.
+    So a deck that passes exactly at N is read again at `tol_rel`, and when
+    that finds N' > N sectors, N' a multiple of N, the looser map is taken,
+    idealised and advised exactly as a deck that failed the exact reading.
+    A deck whose exact order is its full order keeps the exact map, bit for
+    bit; so does one whose higher-order model `_idealised` refuses."""
     if tol_rel > EXACT_REL:
         try:
-            return _read(solver, EXACT_REL, diagnose=False)
+            exact = _read(solver, EXACT_REL, diagnose=False)
         except RotationalSymmetryRefused:
-            pass
-        return _idealised(solver, _read(solver, tol_rel))
+            return _idealised(solver, _read(solver, tol_rel))
+        return _higher_order(solver, exact, tol_rel)
     return _read(solver, tol_rel)
+
+
+def _higher_order(solver, exact, tol_rel):
+    """`exact` (a map read at `EXACT_REL`), or the idealised map of a
+    reading at `tol_rel` that finds a multiple of its sector count
+    (momwire#2340, `_rotation_map`)."""
+    try:
+        loose = _read(solver, tol_rel, diagnose=False)
+    except RotationalSymmetryRefused:
+        return exact
+    if loose.n_sectors <= exact.n_sectors or loose.n_sectors % exact.n_sectors:
+        return exact
+    try:
+        return _idealised(solver, loose)
+    except RotationalSymmetryRefused:
+        return exact
 
 
 def _read(solver, tol_rel, diagnose=True) -> SectorMap:
@@ -1170,12 +1203,8 @@ def _idealised(solver, smap):
       `_ground_spec.ground_touch_tol` (1e-6 of the wire's length, the same
       order as `tol`), since the constructor read ground contact off the
       deck."""
-    from ._ground_spec import ground_touch_tol
-    from ._junction_rule import coincident_end_groups
-
     polylines = [np.asarray(p, dtype=float) for p in solver.wires_polylines]
     axis, n, tol = smap.axis, smap.n_sectors, smap.tol
-    labels = solver.wire_labels
     centre = np.array([axis[0], axis[1], 0.0])
     out = list(polylines)
     for w in smap.axial:
@@ -1196,6 +1225,27 @@ def _idealised(solver, smap):
             if rev and rev[s][c]:
                 q = q[::-1]
             out[smap.sectors[s][c]] = np.ascontiguousarray(q)
+    worst, worst_w = _held_model(
+        solver, polylines, out, tol, smap.extent, f"the mean of its {n} rotated copies"
+    )
+    return smap._replace(
+        symmetric=tuple(out), mismatch=(worst, worst_w), wire_labels=solver.wire_labels
+    )
+
+
+_EVERY_SECTOR = "Every sector must map onto the next under rotation by 2*pi/N."
+
+
+def _held_model(solver, polylines, out, tol, extent, mean_of, rule=_EVERY_SECTOR):
+    """`(largest distance a deck vertex moved, that wire)` from the deck's
+    `polylines` to its symmetric model `out`, or the refusal of a model that
+    is not the deck's own structure (`_idealised`'s three holds). `mean_of`
+    says what a wire's place in the model is, and `rule` what the deck
+    breaks, for the refusals. Freezes `out`'s arrays."""
+    from ._ground_spec import ground_touch_tol
+    from ._junction_rule import coincident_end_groups
+
+    labels = solver.wire_labels
     worst, worst_w = 0.0, 0
     for w, (a, b) in enumerate(zip(polylines, out)):
         d = float(np.max(norm3(a - b)))
@@ -1204,10 +1254,8 @@ def _idealised(solver, smap):
     if worst > tol:
         raise _refuse(
             f"{_wire_name(labels, worst_w)} lies {worst:.2g} m from its place "
-            f"in the deck's symmetric model (the mean of its {n} rotated "
-            f"copies), past the route's bar of {TOL_REL:.0e} x "
-            f"{smap.extent:.3g} m. Every sector must map onto the next under "
-            f"rotation by 2*pi/N."
+            f"in the deck's symmetric model ({mean_of}), past the route's "
+            f"bar of {TOL_REL:.0e} x {extent:.3g} m. {rule}"
         )
     _same_connectivity(polylines, out, labels, coincident_end_groups)
     if solver.ground_z is not None:
@@ -1224,15 +1272,12 @@ def _idealised(solver, smap):
                 raise _refuse(
                     f"{_wire_name(labels, w)} touches the ground plane in the "
                     f"deck and not in its symmetric model (or the reverse): its "
-                    f"rotated copies differ in height by more than the ground "
-                    f"contact tolerance. Every sector must map onto the next "
-                    f"under rotation by 2*pi/N."
+                    f"copies differ in height by more than the ground "
+                    f"contact tolerance. {rule}"
                 )
     for q in out:
         q.setflags(write=False)
-    return smap._replace(
-        symmetric=tuple(out), mismatch=(worst, worst_w), wire_labels=labels
-    )
+    return worst, worst_w
 
 
 def _same_connectivity(deck, model, labels, groups_of):
