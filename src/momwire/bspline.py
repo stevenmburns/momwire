@@ -10353,8 +10353,15 @@ class BSplineSolver(
         in a lossy medium) and permittivity `eps`, each pair at its own
         order: direct pairs added, image pairs (`image`, weighted by `coef`)
         subtracted (momwire#2296). The buried correction's unit, and an
-        oracle's that fills its own direct block in a medium."""
+        oracle's that fills its own direct block in a medium.
+
+        Under `row_of` (an observer-restricted fill) only the pairs that
+        write a kept row are formed (`_bspline_close_pairs.kept_pairs`,
+        momwire#2338): the kept rows are the whole class's to the bit."""
         self._checkpoint()
+        P, Q = _bspline_close_pairs.kept_pairs(P, Q, supp_seg, polys, row_of)
+        if P.size == 0:
+            return
         pi, pj, rows, cols, pidx, sA, sP = self._close_pair_terms(
             geom, P, Q, supp_seg, polys, k, ek, image
         )
