@@ -2134,13 +2134,14 @@ def test_the_mixed_decks_print_as_python(driver, tmp_path):
     block's raised order), a pattern with and without a near field --
     through the two transmitted blocks over the below->above table filled in
     C++ (`_somm_transmitted_core`), byte for byte as `_shell.render(text,
-    basis="bs2")` prints them. GN 3 and a NEC-4 load spelling refuse in
-    this dialect, in its own words."""
+    basis="bs2")` prints them. GN 3 refuses in this dialect, in its own
+    words; the NEC-4 load spelling (m9, LD 0,1,5,5) is served as licensed
+    NEC-5 reads it, end 2 of segment 5 (momwire#1891)."""
     decks = sorted(MIXED_DECKS.glob("*.nec"))
     assert len(decks) == 10
     counts, reasons = _bspline_printouts(driver, decks, tmp_path)
-    assert counts.get("served", 0) == 8 and not reasons, (counts, reasons)
-    assert counts.get("refused", 0) == 2, counts
+    assert counts.get("served", 0) == 9 and not reasons, (counts, reasons)
+    assert counts.get("refused", 0) == 1, counts
 
 
 GRAZING_1672_DECKS = ROOT / "tests" / "fixtures" / "buried_grazing_1672"

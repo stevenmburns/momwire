@@ -955,7 +955,13 @@ class _Nec5Parser:
         return Nec5Node(tag=tag, node=node)
 
     def _end_coded_address(
-        self, card: Card, k: int, *, field_name: str, range_note: str = ""
+        self,
+        card: Card,
+        k: int,
+        *,
+        field_name: str,
+        range_note: str = "",
+        any_end_code: bool = False,
     ) -> tuple[Nec5Node, int]:
         """Fields ``k``/``k+1``/``k+2`` of a connection card as a
         :class:`Nec5Node` plus the value a printout echoes for it.
@@ -991,10 +997,19 @@ class _Nec5Parser:
         — the momwire#1085 probe's loading-table rows print ``5  5`` for
         segment 5 end 1 (node 4), and the momwire#1092 probe's excitation
         rows the same way (this module's ``_ex``).
+
+        ``any_end_code`` is ``LD``'s wider reading (momwire#1891), measured
+        black box on licensed NEC-5 (``tests/fixtures/ld_end_code_1891/``):
+        a nonzero field other than 1 reads as end 2, and the middle field's
+        SIGN is ignored once the field is nonzero (``…,-3,2,…`` is node 3,
+        ``…,-3,1,…`` node 2).  ``EX`` keeps the strict reading: licensed
+        NEC-5 rejects an ``EX`` whose field is 3.
         """
         end_code = card.i(k + 2)
         if end_code == 0:
             return self._address(card, k), abs(card.i(k + 1))
+        if any_end_code:
+            return self._any_end_code_address(card, k, end_code, field_name)
         if end_code not in (1, 2):
             raise DeckError(
                 f"{card.mnemonic} carries {end_code} in its {field_name} "
@@ -1042,7 +1057,43 @@ class _Nec5Parser:
             field_name="LDTAGT",
             range_note=", and a discrete load is one point, never a range "
             "(a range is one LD card per element)",
+            any_end_code=True,
         )
+
+    def _any_end_code_address(
+        self, card: Card, k: int, end_code: int, field_name: str
+    ) -> tuple[Nec5Node, int]:
+        """A nonzero end code read as licensed NEC-5 reads it on ``LD``
+        (momwire#1891): 1 is end 1 of segment ``|LDTAGF|`` (node
+        ``|LDTAGF| - 1``), every other nonzero value end 2 (node
+        ``|LDTAGF|``), and the loading table prints ``|LDTAGF|``.  Still ONE
+        load: ``LD 4,1,5,7`` solves as ``LD 4,1,5,2``, never as a range.
+
+        A zero middle field is refused (licensed NEC-5 stops on it), and so
+        is a segment past the wire's end (licensed NEC-5 runs it as no load
+        at all, an answer with no meaning)."""
+        tag = card.i(k)
+        written = card.i(k + 1)
+        if written == 0:
+            raise DeckError(
+                f"{card.mnemonic} names segment 0 with {end_code} in its "
+                f"{field_name} field; once {field_name} is nonzero the middle "
+                f"field is an element number, and NEC-5 refuses 0 there"
+            )
+        segment = abs(written)
+        wire = self._by_tag.get(tag)
+        if wire is None:
+            raise DeckError(
+                f"{card.mnemonic} names tag {tag}, which no GW card in this "
+                f"deck declares"
+            )
+        if segment > wire.segment_count:
+            raise DeckError(
+                f"{card.mnemonic} addresses segment {segment} of tag {tag}, "
+                f"which has {wire.segment_count} segments"
+            )
+        node = segment - 1 if end_code == 1 else segment
+        return Nec5Node(tag=tag, node=node), segment
 
     # -- geometry ----------------------------------------------------------
 

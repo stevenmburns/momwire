@@ -419,7 +419,8 @@ REFUSALS = [
     pytest.param(("LD 2,1,1,1,50.,0.,0.",), "LD", id="ld-2"),
     pytest.param(("LD 3,1,1,1,50.,0.,0.",), "LD", id="ld-3"),
     pytest.param(("LD 5,1,1,1,5.8E7,0.",), "LD", id="ld-5"),
-    pytest.param(("LD 4,1,1,3,50.,0.",), "LD", id="ld-4-invalid-end-code"),
+    # momwire#1891: NEC-5 serves any nonzero end code, and stops on segment 0
+    pytest.param(("LD 4,1,0,3,50.,0.",), "LD", id="ld-4-end-code-on-segment-0"),
     pytest.param(("EX 1,1,6,0,1.,0.",), "EX", id="ex-1"),
     pytest.param(("EX 5,1,6,0,1.,0.",), "EX", id="ex-5"),
     pytest.param(("RP 1,1,361,1000,90.,0.,0.,1.,0.",), "RP", id="rp-mode-1"),

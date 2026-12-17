@@ -924,13 +924,15 @@ struct Parser {
 
     std::pair<Node, Int> end_coded_address(const Card &card, std::size_t k,
                                            const std::string &field_name,
-                                           const std::string &range_note) {
+                                           const std::string &range_note,
+                                           bool any_end_code = false) {
         const std::string &mn = card.mnemonic;
         Int end_code = card.i(k + 2);
         if (end_code.is_zero()) {
             Node at = address(card, k);
             return {at, card.i(k + 1).abs()};
         }
+        if (any_end_code) return any_end_code_address(card, k, end_code, field_name);
         if (end_code != Int(1) && end_code != Int(2))
             deck_error(mn + " carries " + S(end_code) + " in its " + field_name +
                        " field; this dialect serves 0 (EZNEC's own sign-of-the-"
@@ -959,10 +961,36 @@ struct Parser {
         return {Node{tag, node}, segment};
     }
 
+    // `_nec5._Nec5Parser._any_end_code_address` (momwire#1891): LD's nonzero
+    // end code as licensed NEC-5 reads it -- 1 is end 1 of segment |LDTAGF|,
+    // any other nonzero value end 2, the middle field's sign ignored
+    std::pair<Node, Int> any_end_code_address(const Card &card, std::size_t k,
+                                              const Int &end_code,
+                                              const std::string &field_name) {
+        const std::string &mn = card.mnemonic;
+        Int tag = card.i(k);
+        Int written = card.i(k + 1);
+        if (written.is_zero())
+            deck_error(mn + " names segment 0 with " + S(end_code) + " in its " + field_name +
+                       " field; once " + field_name +
+                       " is nonzero the middle field is an element number, and NEC-5 "
+                       "refuses 0 there");
+        Int segment = written.abs();
+        const Wire *wire = find(tag);
+        if (!wire)
+            deck_error(mn + " names tag " + S(tag) + ", which no GW card in this deck declares");
+        if (segment > wire->segment_count)
+            deck_error(mn + " addresses segment " + S(segment) + " of tag " + S(tag) +
+                       ", which has " + S(wire->segment_count) + " segments");
+        Int node = end_code == Int(1) ? segment - Int(1) : segment;
+        return {Node{tag, node}, segment};
+    }
+
     std::pair<Node, Int> load_address(const Card &card, std::size_t k) {
         return end_coded_address(card, k, "LDTAGT",
                                  ", and a discrete load is one point, never a range "
-                                 "(a range is one LD card per element)");
+                                 "(a range is one LD card per element)",
+                                 true);
     }
 
     // -- geometry --
