@@ -33,6 +33,8 @@ namespace rp = nec5::replay;
 
 const double kPi = 3.141592653589793;
 const double kCLight = 299792458.0;        // momwire._constants.C_LIGHT
+// `deck._networks._LINE_WAVELENGTH_SCALE` (momwire#2239): NEC_C_MHZ_M * 1e6 / C_LIGHT
+const double kLineWavelengthScale = 299.8 * 1e6 / kCLight;
 const double kCMhzM = 299.8;               // _nec4._C_MHZ_M
 const double kChargeResidualFloor = 1e-8;  // portal._CHARGE_RESIDUAL_FLOOR
 const double kSmin = 1e-3;                 // deck._nec2_geometry._SMIN
@@ -1027,7 +1029,10 @@ RunResult solve_group(Ctx &c, const PortalGroup &group, double freq, ll group_in
             return;
         }
         std::vector<int64_t> h(held.begin(), held.end()), dv(driven_ports.begin(), driven_ports.end());
-        const rp::NetState ns = rp::composed(cards, y, z_load, v, h, dv, op.wavelength, *c.np);
+        // `nec_line_wavelength(wavelength)` (momwire#2239): NEC phases its
+        // lines at 299.8/f, not at the SI wavelength the antenna solves at
+        const double line_wavelength = op.wavelength * kLineWavelengthScale;
+        const rp::NetState ns = rp::composed(cards, y, z_load, v, h, dv, line_wavelength, *c.np);
         v_applied = ns.v_applied;
         i_port = ns.i_port;
         i_source = ns.i_source;
