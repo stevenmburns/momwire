@@ -72,10 +72,11 @@ CASES = {
         "served",
         "",
     ),
+    # GE 0 leaves the monopole's foot unconnected on NEC-5 (momwire#1457)
     "pec_without_ge_flag": (
         HEAD + MONO + "GE 0,-1\nGN 1\nFR 0,1,0,0,30.\nEX 0,1,5,0,1.,0.\n" + RP + "EN\n",
-        "served",
-        "",
+        "refused",
+        "card says GE 0; NEC-5 leaves that end unconnected",
     ),
     "gd_monopole": (
         HEAD + MONO + GD + "EX 0,1,-1,0,1.,0.\n" + RP + "EN\n",

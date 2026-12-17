@@ -302,12 +302,15 @@ def test_a_buried_decks_far_field_prints_a_pattern_table(record_property):
 
 def test_an_above_ground_deck_still_gets_its_near_and_far_fields():
     """The two output refusals key on the DECK having a buried wire, not on
-    the ground card, so an all-above deck over the same ground is untouched."""
+    the ground card, so an all-above deck over the same ground is untouched.
+    The monopole stops on the raised radial: a foot in the plane under GE -1
+    is refused on its own (momwire#1457)."""
     text = deck(
         0.5,
         "-1,-1",
         GN0,
         requests="PQ 0\nNE 0,1,1,1,2.,0.,1.,0.,0.,0.\nRP 0,19,1,1000,0.,0.,5.,0.\n",
+        mono_bottom="0.5",
     )
     assert why(text) is None
 

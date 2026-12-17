@@ -1,0 +1,9 @@
+CM momwire#1457: a 10 m vertical at 7 MHz, its foot at z = 0, GE 1 over a 13 / 0.005 Sommerfeld ground
+CE
+GW 1,11,0.,0.,0.,0.,0.,10.,.001
+GE 1
+GN 0,0,0,0,13.,.005
+FR 0,1,0,0,7.
+EX 0,1,1,0,1.,0.
+XQ
+EN

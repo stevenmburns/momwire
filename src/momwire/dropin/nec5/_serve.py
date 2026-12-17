@@ -916,6 +916,21 @@ _REFUSE_GE_BURIED = (
     "the ground, and a structure with buried wires is written with GE -1 - "
     "write GE -1, or raise the wire to the surface"
 )
+# momwire#1457: under GE 0 or GE -1 the licensed NEC-5 leaves a wire end
+# standing in the plane UNCONNECTED to the ground, where GE 1 connects it.
+# Measured 2026-12-17 (black box, nec5-ripplefix and nec5t on Haswell; the
+# laptop's ~/bin/nec5-licensed build aborts on this deck) on an invented 10 m
+# vertical at 7 MHz with its foot at z = 0: over GN 1 it prints 25.362 -
+# j2877.9 under GE 0 and GE -1 alike against 32.621 - j35.990 under GE 1, and
+# over a 13 / 0.005 Sommerfeld ground 47.123 - j2893.7 against 44.637 -
+# j34.249.  This engine connected the end whatever the flag said, the GE 1
+# answer, and does not serve the open end touching its image, so it refuses.
+_REFUSE_GE_CONTACT = (
+    "wire {tag} stands an END in the ground plane on a deck whose GE card "
+    "says GE {ge}; NEC-5 leaves that end unconnected to the ground under "
+    "GE {ge} (momwire#1457), and this engine serves the connected (GE 1) "
+    "contact only - write GE 1, or lift the wire clear of the plane"
+)
 _REFUSE_IN_PLANE_WIRE = (
     "wire {tag} lies in the ground plane (both ends at z = 0) - a horizontal "
     "wire IN a conducting interface is degenerate - raise it above the "
@@ -1505,6 +1520,16 @@ def _geometry_refusal(deck: Nec5Deck) -> str | None:
                     break
         if contacts:
             return _REFUSE_BURIED_WITH_CONTACT.format(cw=contacts[0], bw=buried[0])
+    if deck.ge_flag in (0, -1):
+        # momwire#1457: an end in the plane that no buried wire continues is
+        # a contact only under GE 1 (`_REFUSE_GE_CONTACT`).
+        crossing_nodes = _crossing_nodes(deck)
+        for i in np.flatnonzero(~below).tolist():
+            pl = ends[i]
+            for end_index in _ground_spec.contact_ends([pl], 0.0):
+                end = pl[0] if end_index[1] == "start" else pl[1]
+                if _node_key(tuple(end)) not in crossing_nodes:
+                    return _REFUSE_GE_CONTACT.format(tag=tags[i], ge=deck.ge_flag)
     return None
 
 

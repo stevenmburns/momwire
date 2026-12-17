@@ -830,10 +830,12 @@ def test_addressing_a_shattered_wire_lands_on_the_right_piece():
 # ---------------------------------------------------------------------------
 
 
-BODY = "GW 1 5 -0.5 0. 0. 0.5 0. 0. 1.E-3\nGE 0\nEX 0 1 3 0 1.\nFR 0 1 0 0 14.\n"
+# A dipole 1 m up: the ground cards below follow its GE 0, and a wire lying
+# in the plane under GE 0 over a ground is refused (momwire#1457).
+BODY = "GW 1 5 -0.5 0. 1. 0.5 0. 1. 1.E-3\nGE 0\nEX 0 1 3 0 1.\nFR 0 1 0 0 14.\n"
 # BODY without its FR / EX card, for tests that supply their own.
-BODY_NO_FR = "GW 1 5 -0.5 0. 0. 0.5 0. 0. 1.E-3\nGE 0\nEX 0 1 3 0 1.\n"
-BODY_NO_EX = "GW 1 5 -0.5 0. 0. 0.5 0. 0. 1.E-3\nGE 0\nFR 0 1 0 0 14.\n"
+BODY_NO_FR = "GW 1 5 -0.5 0. 1. 0.5 0. 1. 1.E-3\nGE 0\nEX 0 1 3 0 1.\n"
+BODY_NO_EX = "GW 1 5 -0.5 0. 1. 0.5 0. 1. 1.E-3\nGE 0\nFR 0 1 0 0 14.\n"
 
 
 def test_the_first_execute_card_always_runs():
@@ -2207,8 +2209,9 @@ def test_the_contiguity_message_names_the_first_interposed_card():
 def test_a_deck_with_one_network_card_never_meets_the_contiguity_rule():
     """§#network-contiguity: the rule is about a card DESTROYED by a later
     one, so a deck with a single network card is unaffected wherever the card
-    sits and whatever follows it."""
-    model = parse(PAIR + "TL 1 3 2 3 450. 2.\nGN 1\nFR 0 1 0 0 14.\nXQ\nNX\n")
+    sits and whatever follows it.  (GN -1: PAIR lies in the plane, which a
+    ground under its GE 0 refuses, momwire#1457.)"""
+    model = parse(PAIR + "TL 1 3 2 3 450. 2.\nGN -1\nFR 0 1 0 0 14.\nXQ\nNX\n")
     assert len(model.networks) == 1
 
 

@@ -2071,17 +2071,20 @@ Model Parser::model() {
         m.groups.push_back(g);
     }
 
-    // momwire#489: GE -1 with a wire end standing in the plane under a ground
-    if (st.ground_plane_flag && !st.ground_plane_interpolates) {
+    // momwire#489: GE -1 with a wire end standing in the plane under a ground;
+    // momwire#1457: GE 0 too, which NEC reads as GE -1 there (a GE 0 deck with
+    // buried wires is left to the momwire#2210 refusal below)
+    if (!st.ground_plane_interpolates) {
+        const bool ge_zero = !st.ground_plane_flag;
         bool grounded = false;
         for (std::size_t k = 0; k < ran_.size(); k++)
             if (ran_[k] && groups_[k].environment.ground.kind != Ground::none) grounded = true;
         if (ran_.empty() && ground_.kind != Ground::none) grounded = true;
-        if (grounded) {
-            bool buried = false;
-            for (const FlatWire &w : st.wires)
-                if (std::min(w.p1[2], w.p2[2]) < -(kSmin * (w.length() / static_cast<double>(w.n_seg))))
-                    buried = true;
+        bool buried = false;
+        for (const FlatWire &w : st.wires)
+            if (std::min(w.p1[2], w.p2[2]) < -(kSmin * (w.length() / static_cast<double>(w.n_seg))))
+                buried = true;
+        if (grounded && !(ge_zero && buried)) {
             for (const FlatWire &w : st.wires) {
                 double tol = kSmin * (w.length() / static_cast<double>(w.n_seg));
                 for (int e = 0; e < 2; e++) {
@@ -2090,6 +2093,12 @@ Model Parser::model() {
                     if (std::fabs(p[2]) > tol || crossing_junction_at(st.wires, p, tol)) continue;
                     // momwire#2222: the end of a BURIED wire, not a contact
                     if (other[2] < -tol) continue;
+                    if (ge_zero)
+                        deck_error("GE 0 declares no ground plane, and wire " + S(w.tag) +
+                                   "'s end stands in the plane (z = " + g(p[2]) +
+                                   ") over a ground: NEC leaves that end unconnected there, as it does "
+                                   "under GE -1 (momwire#1457), and this engine serves the interpolated "
+                                   "(GE 1) contact only — write GE 1, or lift the wire clear of the plane");
                     if (buried)
                         deck_error("wire " + S(w.tag) + "'s end stands in the ground plane (z = " + g(p[2]) +
                                    ") on a deck with buried wires, and nothing below continues it: a "

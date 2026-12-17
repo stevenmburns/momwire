@@ -288,9 +288,14 @@ def _check(name, deck):
         assert refusal == shape, name
         return
     if refusal is not None and "GE card says" in refusal:
-        # momwire#2210 sits above the rules this file holds: the walks know
-        # no GE flag, so they are compared on the decks it does not refuse.
-        assert deck.ge_flag != -1, name
+        # momwire#2210 (a buried wire under a GE other than -1) and
+        # momwire#1457 (an end in the plane under GE 0 or -1) sit above the
+        # rules this file holds: the walks know no GE flag, so they are
+        # compared on the decks those do not refuse.
+        if "momwire#1457" in refusal:
+            assert deck.ge_flag in (0, -1), name
+        else:
+            assert deck.ge_flag != -1, name
         return
     assert refusal == _ref_geometry_refusal(deck), name
 

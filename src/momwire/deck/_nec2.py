@@ -1531,15 +1531,26 @@ class _Nec2Parser:
         # on the plane, and the crossing serve is the model regardless of the
         # sign. Only a FREE end in the plane refuses: an in-plane node with no
         # wire continuing both above and below.
-        if structure.ground_plane_flag and not structure.ground_plane_interpolates:
+        #
+        # momwire#1457: GE 0 over a ground reads the same way.  It declares no
+        # plane, so NEC leaves an end standing in it unconnected, exactly as
+        # GE -1 does: a 10 m vertical at 7 MHz with its foot at z = 0 over
+        # GN 1 prints 47.902 - j6779.0 under GE 0 and under GE -1 on nec2c
+        # and on licensed NEC-4.2 alike, and 32.364 - j32.501 under GE 1
+        # (Sommerfeld and GN 0 grounds split the same way).  This engine
+        # connected it, the GE 1 answer, so GE 0 refuses with GE -1 here.  A
+        # GE 0 deck with buried wires is left to the momwire#2210 refusal
+        # below, which names its real mistake.
+        ge_zero = not structure.ground_plane_flag
+        if not structure.ground_plane_interpolates:
             grounded = any(
                 g is not None and g.environment.ground is not None for g in groups
             ) or (not groups and self._ground is not None)
-            if grounded:
-                buried = any(
-                    min(float(w.p1[2]), float(w.p2[2])) < -_SMIN * (w.length / w.n_seg)
-                    for w in structure.wires
-                )
+            buried = any(
+                min(float(w.p1[2]), float(w.p2[2])) < -_SMIN * (w.length / w.n_seg)
+                for w in structure.wires
+            )
+            if grounded and not (ge_zero and buried):
                 for w in structure.wires:
                     tol = _SMIN * (w.length / w.n_seg)
                     for p, other in ((w.p1, w.p2), (w.p2, w.p1)):
@@ -1554,6 +1565,17 @@ class _Nec2Parser:
                             # joined to other buried wires, the solver's own
                             # refusal names it.
                             continue
+                        if ge_zero:
+                            raise DeckError(
+                                f"GE 0 declares no ground plane, and wire "
+                                f"{w.tag}'s end stands in the plane "
+                                f"(z = {float(p[2]):g}) over a ground: NEC "
+                                f"leaves that end unconnected there, as it "
+                                f"does under GE -1 (momwire#1457), and this "
+                                f"engine serves the interpolated (GE 1) "
+                                f"contact only — write GE 1, or lift the wire "
+                                f"clear of the plane"
+                            )
                         if buried:
                             # Never "write GE 1" here: GE 1 is refused for a
                             # deck with buried wires (momwire#2210).
