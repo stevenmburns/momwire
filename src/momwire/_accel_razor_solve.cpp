@@ -1988,6 +1988,13 @@ py::dict bspline_serve_bookkeeping(bool reset) {
     d["team_groups"] = r.team_groups;
     d["team_end_sums"] = r.team_end_sums;
     d["team"] = r.team;
+    d["far_skipped"] = r.far_skipped;
+    d["far_range_skipped"] = r.far_range_skipped;
+    d["far_point_checks"] = r.far_point_checks;
+    d["direct_unread"] = r.direct_unread;
+    d["direct_range_skipped"] = r.direct_range_skipped;
+    d["aca_early"] = r.aca_early;
+    d["range_hits"] = r.range_hits;
     return d;
 }
 
@@ -2606,6 +2613,12 @@ void register_razor_solve(py::module_ &m) {
     m.def("bspline_serve_team", &mw::bspline::set_serve_team, py::arg("on"),
           "TEST HOOK (momwire#2380): the crossing serve's bookkeeping by a team (TEST-ONLY off: the shipped "
           "serial code); returns the previous setting.");
+    m.def("bspline_range_settled", &mw::bspline::set_range_settled, py::arg("on"),
+          "TEST HOOK (momwire#2338): a restricted fill asks an unread block's extent whether it is settled "
+          "before its points (TEST-ONLY off: the points alone); returns the previous setting.");
+    m.def("bspline_dense_beats_aca_early", &mw::bspline::set_dense_beats_aca_early, py::arg("on"),
+          "TEST HOOK (momwire#2338): a far block's route decided once its distinct rho settle it "
+          "(TEST-ONLY off: every rho counted); returns the previous setting.");
     m.def("bspline_share_two_radius_main", &bspline_share_two_radius_main, py::arg("on"),
           "TEST HOOK (momwire#2237 step 1b): share the one-radius two-radius main (TEST-ONLY off); "
           "returns the previous setting.");

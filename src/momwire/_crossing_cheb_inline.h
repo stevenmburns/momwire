@@ -353,6 +353,66 @@ class Table {
         return true;
     }
 
+    // momwire#2338: whether EVERY row (rho, z, d) with lo[a] <= q[a] <= hi[a]
+    // on each axis would `locate` into a built box -- a sufficient condition,
+    // never a necessary one: false also when the range reaches the corner
+    // zone or past the extents (the twin's rows), or covers more than
+    // `budget` candidate boxes. The candidates are, on every level a row in
+    // the range could take (the level is monotone in M = max(rho, z, d)),
+    // the boxes whose index range covers the range clipped to the level's
+    // shell -- no coordinate past its side, and one past the inner side
+    // when the other two cannot reach it: `locate`'s index is monotone in
+    // each coordinate, so no row of the range lands outside them.
+    bool range_built(const double lo[3], const double hi[3], size_t budget) const {
+        for (int a = 0; a < 3; a++)
+            if (!(lo[a] >= 0.0 && lo[a] <= hi[a] && hi[a] <= ext_[a])) return false;
+        const double m_lo = std::max(lo[0], std::max(lo[1], lo[2]));
+        const double m_hi = std::max(hi[0], std::max(hi[1], hi[2]));
+        if (!(m_lo > R0)) return false;
+        auto level = [&](double m) {
+            int e;
+            std::frexp(m / R0, &e);
+            int l = std::max(1, e) - 1;
+            if (l > 0 && m <= lev_[static_cast<size_t>(l) - 1].side) l--;
+            return l;
+        };
+        const int l0 = level(m_lo), l1 = level(m_hi);
+        if (l1 >= static_cast<int>(lev_.size())) return false;
+        size_t n_cand = 0;
+        for (int pass = 0; pass < 2; pass++)
+            for (int l = l0; l <= l1; l++) {
+                const Level &L = lev_[static_cast<size_t>(l)];
+                // a row on level l has M in (prev, side]: no coordinate past
+                // side, and when the other two cannot pass prev, this one does
+                const double prev = l == 0 ? R0 : lev_[static_cast<size_t>(l) - 1].side;
+                int i0[3], i1[3];
+                for (int a = 0; a < 3; a++) {
+                    const double top = std::min(hi[a], L.side);
+                    const bool alone = hi[(a + 1) % 3] <= prev && hi[(a + 2) % 3] <= prev;
+                    const double bot = alone ? std::max(lo[a], prev) : lo[a];
+                    if (bot > top) {
+                        i0[a] = 1;
+                        i1[a] = 0;  // no row of the range on this level
+                        continue;
+                    }
+                    i0[a] = std::min(static_cast<int>(bot / L.h[a]), L.n[a] - 1);
+                    i1[a] = std::min(static_cast<int>(top / L.h[a]), L.n[a] - 1);
+                }
+                if (i0[0] > i1[0] || i0[1] > i1[1] || i0[2] > i1[2]) continue;
+                if (pass == 0) {
+                    n_cand += static_cast<size_t>(i1[0] - i0[0] + 1) * static_cast<size_t>(i1[1] - i0[1] + 1) *
+                              static_cast<size_t>(i1[2] - i0[2] + 1);
+                    if (n_cand > budget) return false;
+                    continue;
+                }
+                for (int x = i0[0]; x <= i1[0]; x++)
+                    for (int y = i0[1]; y <= i1[1]; y++)
+                        for (int z = i0[2]; z <= i1[2]; z++)
+                            if (!built(L.first + (static_cast<size_t>(x) * L.n[1] + y) * L.n[2] + z)) return false;
+            }
+        return true;
+    }
+
     // The point of box b at coordinates t.
     void point(size_t b, const double t[3], double q[3]) const {
         int l, ix[3];

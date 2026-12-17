@@ -2790,6 +2790,15 @@ bool CrossingCheb::settled(const double *re, const double *z, const double *zp, 
     return true;
 }
 
+bool CrossingCheb::settled_range(const double lo[3], const double hi[3], size_t budget) const {
+    for (int a = 0; a < 3; a++)
+        if (!(std::isfinite(lo[a]) && std::isfinite(hi[a]))) return false;
+    // `serve`'s table rows: z >= 0 >= z', located at (rho, z, -z')
+    if (!(lo[1] >= 0.0 && hi[2] <= 0.0)) return false;
+    const double tlo[3] = {lo[0], lo[1], -hi[2]}, thi[3] = {hi[0], hi[1], -lo[2]};
+    return p_->tab.range_built(tlo, thi, budget);
+}
+
 void CrossingCheb::rows(const double *rows, size_t m, Six *out) const {
     const xcheb::Table &T = p_->tab;
     const bool cached = g_cheb_depth_cache.load(std::memory_order_relaxed);

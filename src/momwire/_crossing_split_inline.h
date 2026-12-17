@@ -17,6 +17,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -608,10 +609,123 @@ void aca_factors(const nec5::NumpyLinalg &np, const AX &A, const AX &B, const Sp
 // `key_bits` > 0 (momwire#2237 step 6, a keyed fill): n_rho counts each rho
 // rounded on the triple key's quantum of its own magnitude (`_key_round(rho,
 // rho, bits)`), so a radial field's rotated twin blocks take one route.
+// momwire#2338: the answer is decided as soon as it is known. With n_rho at
+// or past max(m, n) both min()s are saturated, the ACA side is a constant and
+// the dense side grows with n_rho; so once the distinct values seen so far
+// (a lower bound on n_rho) reach max(m, n) and already price dense above ACA,
+// the block is ACA whatever the rest of its rho are. A block with every rho
+// distinct -- most far blocks -- is decided after a fraction of its pairs.
+// Every term is an integer far below 2^53, so the early answer is the full
+// count's to the bit. False counts every rho (the reference the gate holds it
+// to).
+// A set of 64-bit patterns by open addressing (linear probing, power-of-two
+// slots at most half full for `expect` members, then grown): the distinct
+// count `dense_beats_aca`'s early exit reads. 0 marks an empty slot, so the
+// pattern 0 (+0.0) is held by a flag.
+class BitSet {
+  public:
+    explicit BitSet(size_t expect) {
+        size_t cap = 16;
+        while (cap < 2 * expect + 2) cap <<= 1;
+        slot_.assign(cap, 0);
+    }
+    size_t size() const { return n_ + (zero_ ? 1 : 0); }
+    void insert(uint64_t b) {
+        if (b == 0) {
+            zero_ = true;
+            return;
+        }
+        if (2 * (n_ + 1) > slot_.size()) grow();
+        put(b);
+    }
+
+  private:
+    static uint64_t mix(uint64_t x) {
+        x ^= x >> 33;
+        x *= 0xff51afd7ed558ccdull;
+        x ^= x >> 33;
+        return x;
+    }
+    void put(uint64_t b) {
+        const size_t mask = slot_.size() - 1;
+        for (size_t h = mix(b) & mask;; h = (h + 1) & mask) {
+            if (slot_[h] == b) return;
+            if (slot_[h] == 0) {
+                slot_[h] = b;
+                n_++;
+                return;
+            }
+        }
+    }
+    void grow() {
+        std::vector<uint64_t> old(2 * slot_.size(), 0);
+        old.swap(slot_);
+        n_ = 0;
+        for (uint64_t b : old)
+            if (b) put(b);
+    }
+    std::vector<uint64_t> slot_;
+    size_t n_ = 0;
+    bool zero_ = false;
+};
+
+inline std::atomic<bool> &dense_beats_aca_early() {
+    static std::atomic<bool> on{true};
+    return on;
+}
+// The far-block decisions the early exit answered (a test's proof it ran).
+inline std::atomic<int64_t> &dense_beats_aca_early_count() {
+    static std::atomic<int64_t> n{0};
+    return n;
+}
 template <class AX>
 bool dense_beats_aca(const AX &Ac, const AX &Bc, const Spec &sp, double a_wire, int key_bits = 0) {
     const size_t m = sp.iA.size(), n = sp.iB.size();
     if (static_cast<int64_t>(m * n) > DENSE_FAR_MAX_PAIRS) return false;
+    if (dense_beats_aca_early().load(std::memory_order_relaxed)) {
+        const double c = ACA_RULE_COST, g = ACA_COST_GUARD;
+        const double dm = static_cast<double>(m), dn = static_cast<double>(n);
+        const double aca_sat = g * ((dn + c * dn) + (dm + c * dm));  // n_rho >= max(m, n)
+        const size_t big = std::max(m, n);
+        // the least distinct count that decides: past `big`, and pricing dense
+        // over the saturated ACA side
+        double need_d = std::floor((aca_sat - dm * dn) / c) + 1.0;
+        if (need_d < static_cast<double>(big)) need_d = static_cast<double>(big);
+        if (need_d <= dm * dn) {
+            const size_t need = static_cast<size_t>(need_d);
+            // distinct by bits: on finite values (the +0.0 folds -0.0 in),
+            // equality is bit equality, so this is np.unique's count
+            BitSet seen(need);
+            bool finite = true;
+            size_t i = 0;
+            for (; i < m && finite && seen.size() < need; i++) {
+                const double *pa = &Ac.nodes[3 * static_cast<size_t>(sp.iA[i])];
+                for (size_t j = 0; j < n; j++) {
+                    const double *pb = &Bc.nodes[3 * static_cast<size_t>(sp.iB[j])];
+                    double r = std::hypot(std::hypot(pa[0] - pb[0], pa[1] - pb[1]), a_wire);
+                    if (key_bits > 0) r = triple_keys::key_round_one(r, r, key_bits);
+                    if (!std::isfinite(r)) {
+                        finite = false;
+                        break;
+                    }
+                    r += 0.0;
+                    uint64_t b;
+                    std::memcpy(&b, &r, sizeof b);
+                    seen.insert(b);
+                }
+            }
+            if (finite) {
+                const double d = static_cast<double>(seen.size());
+                const double dense = dm * dn + c * d;
+                const double aca = g * ((dn + c * std::min(dn, d)) + (dm + c * std::min(dm, d)));
+                if (i == m) return dense <= aca;  // every rho counted: n_rho = d
+                if (d >= static_cast<double>(big) && dense > aca) {
+                    dense_beats_aca_early_count().fetch_add(1, std::memory_order_relaxed);
+                    return false;
+                }
+            }
+        }
+    }
     std::vector<double> re;
     re.reserve(m * n);
     for (size_t i = 0; i < m; i++) {
