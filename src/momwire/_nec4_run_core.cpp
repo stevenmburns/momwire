@@ -37,6 +37,7 @@ const double kCLight = 299792458.0;        // momwire._constants.C_LIGHT
 const double kLineWavelengthScale = 299.8 * 1e6 / kCLight;
 const double kCMhzM = 299.8;               // _nec4._C_MHZ_M
 const double kChargeResidualFloor = 1e-8;  // portal._CHARGE_RESIDUAL_FLOOR
+const double kCurrentResidualFloor = 1e-13;  // portal._CURRENT_RESIDUAL_FLOOR
 const double kSmin = 1e-3;                 // deck._nec2_geometry._SMIN
 
 [[noreturn]] void decline(const std::string &m) { throw Declined(m); }
@@ -813,6 +814,18 @@ std::vector<cd> segment_currents(Ctx &c, std::size_t point, const std::vector<cd
         const double sign = dot >= 0 ? 1.0 : -1.0;
         out.push_back(scmul(cd(sign, 0.0), vals[j]));
     }
+    // `_CURRENT_RESIDUAL_FLOOR`: a zero's round-off prints 0+0j. np.max over
+    // np.abs, so a NaN anywhere leaves the scale NaN and snaps nothing.
+    double scale = 0.0;
+    bool nan = false;
+    for (const cd &v : out) {
+        const double a = std::hypot(v.real(), v.imag());
+        if (std::isnan(a)) nan = true;
+        if (a > scale) scale = a;
+    }
+    if (!nan && scale > 0.0)
+        for (cd &v : out)
+            if (std::hypot(v.real(), v.imag()) < kCurrentResidualFloor * scale) v = cd(0.0, 0.0);
     return out;
 }
 

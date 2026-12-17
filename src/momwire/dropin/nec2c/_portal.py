@@ -675,6 +675,17 @@ _NETWORK_LOSS_FLOOR = 1e-9
 # on each side of the bar.
 _CHARGE_RESIDUAL_FLOOR = 1e-8
 
+# The currents table's twin of the floor above (momwire#2240). Read at the
+# segment centre, a current that is zero there (the open port of an all-zero
+# NT, a symmetry zero) returns the solve's round-off: 4e-16 of the table
+# maximum on `dipole_nt_all_zero` (nec2c prints 1.5E-17 there), with a sign
+# and phase that differ between the Python launcher and the standalone
+# executable. A genuine current is not near it: the smallest real ones are
+# pinned phantom segments, I = V / 1e10, which under a 1 V drive is 1e-8 of a
+# 10 mA table maximum and 1e-10 of a 1 A one. Under the floor a current prints
+# exactly 0+0j.
+_CURRENT_RESIDUAL_FLOOR = 1e-13
+
 # The two network blocks (momwire#456 phase C), byte for byte out of
 # dipole_tl_shunt_crossed.out — the one committed fixture that prints both row
 # kinds.  ``NETWORK DATA`` carries ONE banner and then a per-kind table header;
@@ -2866,7 +2877,14 @@ class DeckSolver:
             coeffs, self._element_centres(solver), _solved=True
         )
         vals = np.concatenate([np.asarray(v) for v in per_wire], axis=0)
-        return self._segment_signs(solver) * vals[nearest]
+        table = self._segment_signs(solver) * vals[nearest]
+        # Snap a zero's round-off (see `_CURRENT_RESIDUAL_FLOOR`).
+        scale = float(np.max(np.abs(table))) if table.size else 0.0
+        if scale > 0.0:
+            table = np.where(
+                np.abs(table) < _CURRENT_RESIDUAL_FLOOR * scale, 0.0 + 0.0j, table
+            )
+        return table
 
     def _segment_signs(self, solver) -> np.ndarray:
         """Per NEC segment, +1.0 where its matched element runs along the
