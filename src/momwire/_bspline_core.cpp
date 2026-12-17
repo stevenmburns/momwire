@@ -28,6 +28,7 @@
 #include <memory>
 #include <limits>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 // Explicit fused multiply-adds, since the build no longer contracts on its
@@ -3098,6 +3099,17 @@ assemble_Z_bspline_kernel(
 #else
 #define MW_WINDOWED_LANES_1290 0
 #endif
+// The split tile kernel (`assemble_Z_bspline_windowed_lanes_split`) on the
+// native backends only. On the x86-64 baseline (_sse2) build the lanes are
+// the portable backend, where it measured slower than the packed kernel
+// (taper Yagi, 1 in segments, 15 frequencies, reuse on: the assembly's
+// cycles +20 %, and +90 % with the (p, q, v) loops unrolled), so that build
+// keeps the packed tile.
+#if MW_WINDOWED_LANES_1290 && (defined(MW_LANES_AVX2) || defined(MW_LANES_AVX512))
+#define MW_WINDOWED_TILES_SPLIT 1
+#else
+#define MW_WINDOWED_TILES_SPLIT 0
+#endif
 
 #if MW_WINDOWED_LANES_1290
 // The lane kernel of both windowed assemblers (momwire#1290; one body since
@@ -3398,6 +3410,296 @@ assemble_Z_bspline_windowed_lanes(
         }
     }
     MW_THROW_IF_ABORTED();
+}
+
+// The split kernel's (a, b) body: wA, wPhi as fused chains over (p, q), each
+// part read from `base` (+ `plane` for the imaginary) at the plane offsets
+// `po`, and, PATCH, the lanes `em` marks given `exb`'s value at the same
+// offsets instead. `pnb` is the group's polynomial rows (q-th at q n_pad).
+// Full unrolling of the split kernel's (p, q, v) loops: their trip counts
+// are template constants, and a rolled loop reads each plane offset back
+// from memory per step. Unrolling moves no operation of an entry.
+#if defined(__clang__)
+#define MW_SPLIT_UNROLL _Pragma("unroll")
+#elif defined(__GNUC__)
+#define MW_SPLIT_UNROLL _Pragma("GCC unroll 16")
+#else
+#define MW_SPLIT_UNROLL
+#endif
+template <bool PATCH>
+MW_LANES_INLINE mw_lanes::vd split_ld(const double *base, const double *exb, const mw_lanes::vm *em, size_t off,
+                                      int v) {
+    using namespace mw_lanes;
+    const vd x = loadu(base + off + W * v);
+    if constexpr (PATCH) return blend(x, set1(exb[off]), em[v]);
+    else return x;
+}
+
+template <int D, bool PATCH, int V>
+MW_LANES_INLINE void split_chains(const double *base, size_t plane, const size_t *po, const double *exb,
+                                  const mw_lanes::vm *em, const double *pm, const double *pnb, size_t n_pad,
+                                  mw_lanes::vd *sAr, mw_lanes::vd *sAi, mw_lanes::vd *sPr, mw_lanes::vd *sPi) {
+    using namespace mw_lanes;
+    constexpr int NM = D + 1;
+    MW_SPLIT_UNROLL
+    for (int p = 0; p < NM; p++) {
+        const vd mp = set1(pm[p]);
+        MW_SPLIT_UNROLL
+        for (int q = 0; q < NM; q++) {
+            const double *pnq = pnb + (size_t)q * n_pad;
+            const size_t o = po[p * NM + q];
+            vd pr[V];
+            MW_SPLIT_UNROLL
+            for (int v = 0; v < V; v++) {
+                pr[v] = mul(mp, loadu(pnq + W * v));
+                sAr[v] = fmadd(pr[v], split_ld<PATCH>(base, exb, em, o, v), sAr[v]);
+                sAi[v] = fmadd(pr[v], split_ld<PATCH>(base, exb, em, o + plane, v), sAi[v]);
+            }
+            if (p >= 1 && q >= 1) {
+                const vd s = set1((double)(p * q));
+                const size_t ol = po[(p - 1) * NM + (q - 1)];
+                MW_SPLIT_UNROLL
+                for (int v = 0; v < V; v++) {
+                    const vd sp = mul(s, pr[v]);
+                    sPr[v] = fmadd(sp, split_ld<PATCH>(base, exb, em, ol, v), sPr[v]);
+                    sPi[v] = fmadd(sp, split_ld<PATCH>(base, exb, em, ol + plane, v), sPi[v]);
+                }
+            }
+        }
+    }
+}
+
+// The lane kernel above on a SPLIT window (bs2 window assembly, after
+// momwire#2256): J as (d+1, d+1, 2, rows, cols) doubles, each moment's real
+// parts one plane and its imaginary parts the next, as
+// `reuse::window_tile_split` writes a tile. Unweighted, free space, dense Z,
+// on the calling thread: the tiled window's kernel
+// (`assemble_Z_bspline_windowed_tiles_lanes`) and nothing else.
+//
+// WHY. The packed kernel holds an entry as (re, im) in two lanes, so every
+// REAL quantity it forms -- the polynomial product pm * pn, its (p q)
+// multiple, the tangent dot -- is computed twice, once per lane, and every
+// polynomial and tangent load reads each value twice. Here a vector holds
+// W entries' real parts (or imaginary parts), so a real quantity is one
+// lane per entry, and multiplies it into the real and imaginary
+// accumulators as the packed kernel did into the two lanes of one.
+//
+// BIT FOR BIT the packed kernel's: every lane of either computes, per entry,
+// the same IEEE operations on the same operands in the same order -- pr =
+// pm[p] * pn[q]; sA = fma(pr, J, sA) per part over (p, q); sP = fma((p q)
+// pr, J', sP); td = (tm0 tn0 + tm1 tn1) + tm2 tn2; zA = fma(td, sA, zA),
+// zP = zP + sP per (a, b) with the same blend of a skipped (a, b); the same
+// scalar combine. Only which lane holds an operation moves, and no
+// operation reads across lanes.
+template<int D, class ZV>
+static void
+assemble_Z_bspline_windowed_lanes_split(
+    const double *Jd, const int64_t *ss, const double *pl, const double *Td,
+    const int64_t *mi_p, const int64_t *ni_p, size_t n_m, size_t n_n,
+    int64_t i0, int64_t i1, int64_t j0, int64_t j1,
+    double omega_mu, double inv_omega_eps, ZV &z_view
+) {
+    using namespace mw_lanes;
+    static constexpr int NM = D + 1;
+    constexpr int V = 2;                // vectors per part (re or im) of a quantity
+    constexpr size_t L = V * W;         // entries per lane group
+    constexpr size_t TM = 64;           // tile rows (mi)
+    constexpr size_t TN = 16;           // tile columns (ni), a multiple of L
+    static_assert(TN % L == 0, "a tile holds whole lane groups");
+    constexpr int NP = NM * NM;
+    auto seg = [&](int64_t n, int b) { return ss[n * NM + b]; };
+    auto poly = [&](int64_t n, int b, int q) { return pl[(n * NM + b) * NM + q]; };
+    const size_t n_grp = (n_n + L - 1) / L;
+    const size_t n_pad = n_grp * L;
+    // Column side, once per call, one entry per lane: the live mask, the
+    // window-relative J column, the polynomial row and the source tangent;
+    // `goff` / `gcov` as the packed kernel's.
+    std::vector<int64_t> live((size_t)NM * n_pad, 0);
+    std::vector<int64_t> loff((size_t)NM * n_pad, 0);
+    std::vector<double> pn((size_t)NM * NM * n_pad, 0.0);
+    std::vector<double> tn((size_t)NM * 3 * n_pad, 0.0);
+    std::vector<int64_t> goff((size_t)NM * n_grp, -1), gex((size_t)NM * n_grp, -1);
+    std::vector<int64_t> exm((size_t)NM * n_pad, 0);  // -1: the lane reads `gex`
+    std::vector<char> gcov((size_t)NM * n_grp, 0);
+    for (size_t ni = 0; ni < n_n; ni++) {
+        const int64_t n = ni_p[ni];
+        for (int b = 0; b < NM; b++) {
+            const int64_t sn = seg(n, b);
+            if (sn >= j0 && sn < j1) {
+                live[(size_t)b * n_pad + ni] = -1;
+                loff[(size_t)b * n_pad + ni] = sn - j0;
+                for (int c = 0; c < 3; c++) tn[((size_t)b * 3 + c) * n_pad + ni] = Td[sn * 3 + c];
+            }
+            for (int q = 0; q < NM; q++) pn[((size_t)b * NM + q) * n_pad + ni] = poly(n, b, q);
+        }
+    }
+    const size_t J_row = (size_t)(j1 - j0);
+    // HOW A GROUP READS J. In place, at column go + l for lane l, when its
+    // live lanes lie on one run but for lanes that all read ONE other column
+    // `gex` (patched in by a broadcast and a blend), and the run [go, go + L)
+    // is inside the window's row. Otherwise staged, as the packed kernel
+    // stages. The exception is bs2's padding: a basis at a wire's end has
+    // fewer than d + 1 real wings, and the missing wings name segment 0 with
+    // zero polynomials, so the group holding it is one run but for those
+    // lanes. The packed kernel stages such a group (it asks every lane to be
+    // live and on the run), for every row, and on a stepped-taper Yagi of
+    // 1 in segments that staging was a third of this kernel's instructions.
+    //
+    // Every live lane reads the same J value as staging gives it: a run lane
+    // its own column, an exception lane `gex`, which is its own column too. A
+    // dead lane reads some J value of the row (staging: column 0), computes
+    // on it with zero polynomials and tangents, and is dropped by the blend.
+    for (int b = 0; b < NM; b++) {
+        for (size_t gi = 0; gi < n_grp; gi++) {
+            const size_t g = gi * L;
+            const int64_t *lv = &live[(size_t)b * n_pad + g];
+            const int64_t *lo = &loff[(size_t)b * n_pad + g];
+            bool all = true, none = true;
+            for (size_t l = 0; l < L; l++) {
+                all = all && lv[l] != 0;
+                none = none && lv[l] == 0;
+            }
+            gcov[(size_t)b * n_grp + gi] = all ? 1 : (none ? 2 : 0);
+            if (none) continue;
+            // The run: the anchor (column - lane) the most live lanes share.
+            int64_t run = 0;
+            size_t best = 0;
+            for (size_t k = 0; k < L; k++) {
+                if (lv[k] == 0) continue;
+                const int64_t at = lo[k] - (int64_t)k;
+                size_t c = 0;
+                for (size_t l = 0; l < L; l++) c += (lv[l] != 0 && lo[l] - (int64_t)l == at) ? 1 : 0;
+                if (c > best) {
+                    best = c;
+                    run = at;
+                }
+            }
+            int64_t ex = -1;
+            bool ok = run >= 0 && run + (int64_t)L <= (int64_t)J_row;
+            for (size_t l = 0; l < L && ok; l++) {
+                const bool off_run = lv[l] != 0 && lo[l] - (int64_t)l != run;
+                if (!off_run) continue;
+                if (ex < 0) ex = lo[l];
+                ok = lo[l] == ex;
+                exm[(size_t)b * n_pad + g + l] = -1;
+            }
+            if (!ok) {
+                for (size_t l = 0; l < L; l++) exm[(size_t)b * n_pad + g + l] = 0;
+                continue;
+            }
+            goff[(size_t)b * n_grp + gi] = run;
+            gex[(size_t)b * n_grp + gi] = ex;
+        }
+    }
+    const size_t J_plane = (size_t)(i1 - i0) * J_row;
+    // Plane offsets of (pq, re) in the window and in the staging buffer; the
+    // imaginary plane is one plane further on.
+    size_t poff_j[NP], poff_s[NP];
+    for (int pq = 0; pq < NP; pq++) {
+        poff_j[pq] = (size_t)(2 * pq) * J_plane;
+        poff_s[pq] = (size_t)(2 * pq) * L;
+    }
+    const size_t n_tm = (n_m + TM - 1) / TM;
+    const size_t n_tn = (n_pad + TN - 1) / TN;
+    double jst[NP * 2 * L];
+    for (size_t tm = 0; tm < n_tm; tm++) {
+        for (size_t tg = 0; tg < n_tn; tg++) {
+            const size_t mi_end = std::min(n_m, (tm + 1) * TM);
+            const size_t g_end = std::min(n_pad, (tg + 1) * TN);
+            for (size_t mi = tm * TM; mi < mi_end; mi++) {
+                const int64_t m = mi_p[mi];
+                for (size_t g = tg * TN; g < g_end; g += L) {
+                    const size_t gi = g / L;
+                    vd zAr[V], zAi[V], zPr[V], zPi[V];
+                    for (int v = 0; v < V; v++) {
+                        zAr[v] = zero();
+                        zAi[v] = zero();
+                        zPr[v] = zero();
+                        zPi[v] = zero();
+                    }
+                    for (int a = 0; a < NM; a++) {
+                        const int64_t sm = seg(m, a);
+                        if (sm < i0 || sm >= i1) continue;
+                        const vd tm0 = set1(Td[sm * 3 + 0]);
+                        const vd tm1 = set1(Td[sm * 3 + 1]);
+                        const vd tm2 = set1(Td[sm * 3 + 2]);
+                        double pm[NM];
+                        for (int p = 0; p < NM; p++) pm[p] = poly(m, a, p);
+                        const double *Jrow = Jd + (size_t)(sm - i0) * J_row;
+                        for (int b = 0; b < NM; b++) {
+                            const char cov = gcov[(size_t)b * n_grp + gi];
+                            if (cov == 2) continue;
+                            const int64_t go = goff[(size_t)b * n_grp + gi];
+                            const int64_t ge = gex[(size_t)b * n_grp + gi];
+                            vd sAr[V], sAi[V], sPr[V], sPi[V];
+                            for (int v = 0; v < V; v++) {
+                                sAr[v] = zero();
+                                sAi[v] = zero();
+                                sPr[v] = zero();
+                                sPi[v] = zero();
+                            }
+                            const double *pnb = &pn[(size_t)b * NM * n_pad + g];
+                            if (go >= 0 && ge < 0) {
+                                split_chains<D, false, V>(Jrow + go, J_plane, poff_j, nullptr, nullptr, pm, pnb,
+                                                          n_pad, sAr, sAi, sPr, sPi);
+                            } else if (go >= 0) {
+                                vm em[V];
+                                for (int v = 0; v < V; v++) em[v] = load_mask(&exm[(size_t)b * n_pad + g + W * v]);
+                                split_chains<D, true, V>(Jrow + go, J_plane, poff_j, Jrow + ge, em, pm, pnb, n_pad,
+                                                         sAr, sAi, sPr, sPi);
+                            } else {
+                                // Stage the lanes' J contiguously, each part
+                                // its own run; a dead lane reads column 0
+                                // and is masked.
+                                const int64_t *lo = &loff[(size_t)b * n_pad + g];
+                                for (int pq = 0; pq < NP; pq++)
+                                    for (int ri = 0; ri < 2; ri++)
+                                        for (size_t l = 0; l < L; l++)
+                                            jst[(2 * pq + ri) * L + l] = Jrow[poff_j[pq] + ri * J_plane + lo[l]];
+                                split_chains<D, false, V>(jst, L, poff_s, nullptr, nullptr, pm, pnb, n_pad, sAr, sAi,
+                                                          sPr, sPi);
+                            }
+                            const double *tb = &tn[(size_t)b * 3 * n_pad + g];
+                            for (int v = 0; v < V; v++) {
+                                const vd td = add(add(mul(tm0, loadu(tb + W * v)),
+                                                      mul(tm1, loadu(tb + n_pad + W * v))),
+                                                  mul(tm2, loadu(tb + 2 * n_pad + W * v)));
+                                const vd nAr = fmadd(td, sAr[v], zAr[v]);
+                                const vd nAi = fmadd(td, sAi[v], zAi[v]);
+                                const vd nPr = add(zPr[v], sPr[v]);
+                                const vd nPi = add(zPi[v], sPi[v]);
+                                if (cov == 1) {
+                                    zAr[v] = nAr;
+                                    zAi[v] = nAi;
+                                    zPr[v] = nPr;
+                                    zPi[v] = nPi;
+                                } else {
+                                    const vm on = load_mask(&live[(size_t)b * n_pad + g + W * v]);
+                                    zAr[v] = blend(zAr[v], nAr, on);
+                                    zAi[v] = blend(zAi[v], nAi, on);
+                                    zPr[v] = blend(zPr[v], nPr, on);
+                                    zPi[v] = blend(zPi[v], nPi, on);
+                                }
+                            }
+                        }
+                    }
+                    double zArs[L], zAis[L], zPrs[L], zPis[L];
+                    for (int v = 0; v < V; v++) {
+                        storeu(zArs + W * v, zAr[v]);
+                        storeu(zAis + W * v, zAi[v]);
+                        storeu(zPrs + W * v, zPr[v]);
+                        storeu(zPis + W * v, zPi[v]);
+                    }
+                    for (size_t l = 0; l < L && g + l < n_n; l++) {
+                        const int64_t n = ni_p[g + l];
+                        const double Zre = -omega_mu * zAis[l] + zPis[l] * inv_omega_eps;
+                        const double Zim = omega_mu * zArs[l] - zPrs[l] * inv_omega_eps;
+                        z_view(m, n) += std::complex<double>(Zre, Zim);
+                    }
+                }
+            }
+        }
+    }
 }
 #endif
 
@@ -3716,7 +4018,7 @@ assemble_Z_bspline_windowed(
 // 128 x 64 slower and noisier; the gathered window 0.22.
 static constexpr size_t WINDOW_TILE_ROWS = 128;
 static constexpr size_t WINDOW_TILE_COLS = 32;
-static std::atomic<int64_t> g_window_tiled{0}, g_window_whole{0}, g_window_tiles{0};
+static std::atomic<int64_t> g_window_tiled{0}, g_window_whole{0}, g_window_tiles{0}, g_window_split_tiles{0};
 static std::atomic<int64_t> g_wwindow_tiled{0}, g_wwindow_whole{0};
 
 #if MW_WINDOWED_LANES_1290
@@ -3733,10 +4035,13 @@ struct WindowTileZ {
 // window's complex per-pair weights, (i1 - i0, j1 - j0) as the weighted
 // windowed kernel takes them, and each tile gets its own rows' and columns'
 // weights beside its J, in place of the tangents; `scale` as there.
-template <int D, bool WEIGHTED, class ZV>
+// SPLIT (unweighted only): the source is a `WindowSourceSplit`, writing the
+// tile's J as real and imaginary planes, and the tile runs
+// `assemble_Z_bspline_windowed_lanes_split`, the same entries' bits.
+template <int D, bool WEIGHTED, class ZV, bool SPLIT = false, class Src = mw::bspline::WindowSource>
 static void
 assemble_Z_bspline_windowed_tiles_lanes(
-    const mw::bspline::WindowSource &source, const int64_t *ss, const double *pl, const double *Td,
+    const Src &source, const int64_t *ss, const double *pl, const double *Td,
     const std::complex<double> *WA, const std::complex<double> *WP, std::complex<double> scale,
     size_t n_segs, const int64_t *mi_p, size_t n_m, const int64_t *ni_p, size_t n_n,
     int64_t i0, int64_t i1, int64_t j0, int64_t j1, double omega_mu, double inv_omega_eps,
@@ -3754,7 +4059,9 @@ assemble_Z_bspline_windowed_tiles_lanes(
         std::vector<int64_t> rows, cols;
         std::vector<int64_t> ss_l((TR + TC) * NM), lm(TR + TC), gm(TR), gn(TC);
         std::vector<double> pl_l((TR + TC) * NP), td_l;
+        static_assert(!(SPLIT && WEIGHTED), "the split tile is unweighted");
         std::vector<std::complex<double>> J, wa_l, wp_l;
+        std::vector<double> Js;
         int64_t mine = 0;
         // One tile at a time (momwire#2256): a tile's cost is its J fill
         // (`source`: its pairs' class values, or the window's own moments on
@@ -3828,9 +4135,31 @@ assemble_Z_bspline_windowed_tiles_lanes(
                     for (int64_t q = 0; q < nc; q++)
                         for (int c = 0; c < 3; c++) td_l[(size_t)(nr + q) * 3 + c] = Td[cols[(size_t)q] * 3 + c];
                 }
-                J.resize(NP * (size_t)nr * (size_t)nc);
-                source(rows.data(), (size_t)nr, cols.data(), (size_t)nc, J.data());
                 WindowTileZ<ZV> zt{&z_view, gm.data(), gn.data(), (int64_t)tm};
+#if MW_WINDOWED_TILES_SPLIT
+                if constexpr (SPLIT) {
+                    Js.resize(2 * NP * (size_t)nr * (size_t)nc);
+                    source(rows.data(), (size_t)nr, cols.data(), (size_t)nc, Js.data());
+                    assemble_Z_bspline_windowed_lanes_split<D>(Js.data(), ss_l.data(), pl_l.data(), td_l.data(),
+                        lm.data(), lm.data() + tm, tm, tn, 0, nr, nr, nr + nc, omega_mu, inv_omega_eps, zt);
+                    mine++;
+                    continue;
+                }
+#endif
+                J.resize(NP * (size_t)nr * (size_t)nc);
+                if constexpr (!SPLIT) {
+                    source(rows.data(), (size_t)nr, cols.data(), (size_t)nc, J.data());
+                } else {
+                    // A split source on a build without the split kernel
+                    // (callers check WINDOWED_TILES_SPLIT first): the planes
+                    // interleaved back into the packed tile.
+                    Js.resize(2 * NP * (size_t)nr * (size_t)nc);
+                    source(rows.data(), (size_t)nr, cols.data(), (size_t)nc, Js.data());
+                    const size_t plane = (size_t)nr * (size_t)nc;
+                    for (size_t pq = 0; pq < NP; pq++)
+                        for (size_t k = 0; k < plane; k++)
+                            J[pq * plane + k] = std::complex<double>(Js[(2 * pq) * plane + k], Js[(2 * pq + 1) * plane + k]);
+                }
                 assemble_Z_bspline_windowed_lanes<D, false, false, WEIGHTED, false>(
                     reinterpret_cast<const double *>(J.data()), ss_l.data(), pl_l.data(),
                     WEIGHTED ? nullptr : td_l.data(),
@@ -3845,12 +4174,15 @@ assemble_Z_bspline_windowed_tiles_lanes(
     }
     MW_THROW_IF_ABORTED();
     g_window_tiles.fetch_add(tiles.load(), std::memory_order_relaxed);
+    if (SPLIT && MW_WINDOWED_TILES_SPLIT) g_window_split_tiles.fetch_add(tiles.load(), std::memory_order_relaxed);
 }
 #endif
 
+// SPLIT: `source` is a `WindowSourceSplit` (real and imaginary planes).
+template <bool SPLIT, class Src>
 static void
 assemble_Z_bspline_windowed_tiles(
-    const mw::bspline::WindowSource &source,
+    const Src &source,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> support_seg,
     py::array_t<double, py::array::c_style | py::array::forcecast> polys,
     py::array_t<double, py::array::c_style | py::array::forcecast> tangents,
@@ -3896,17 +4228,20 @@ assemble_Z_bspline_windowed_tiles(
         const double *pl = polys.data(), *Td = tangents.data();
         switch (D) {
             case 1:
-                assemble_Z_bspline_windowed_tiles_lanes<1, false>(source, ss, pl, Td, nullptr, nullptr, 1.0,
+                assemble_Z_bspline_windowed_tiles_lanes<1, false, decltype(z_view), SPLIT, Src>(source, ss, pl, Td,
+                    nullptr, nullptr, 1.0,
                     (size_t)n_segs, m_idx.data(), n_m,
                     n_idx.data(), n_n, i0, i1, j0, j1, omega_mu, inv_omega_eps, z_view, cancel_flag);
                 break;
             case 2:
-                assemble_Z_bspline_windowed_tiles_lanes<2, false>(source, ss, pl, Td, nullptr, nullptr, 1.0,
+                assemble_Z_bspline_windowed_tiles_lanes<2, false, decltype(z_view), SPLIT, Src>(source, ss, pl, Td,
+                    nullptr, nullptr, 1.0,
                     (size_t)n_segs, m_idx.data(), n_m,
                     n_idx.data(), n_n, i0, i1, j0, j1, omega_mu, inv_omega_eps, z_view, cancel_flag);
                 break;
             default:
-                assemble_Z_bspline_windowed_tiles_lanes<3, false>(source, ss, pl, Td, nullptr, nullptr, 1.0,
+                assemble_Z_bspline_windowed_tiles_lanes<3, false, decltype(z_view), SPLIT, Src>(source, ss, pl, Td,
+                    nullptr, nullptr, 1.0,
                     (size_t)n_segs, m_idx.data(), n_m,
                     n_idx.data(), n_n, i0, i1, j0, j1, omega_mu, inv_omega_eps, z_view, cancel_flag);
                 break;
@@ -3921,7 +4256,17 @@ assemble_Z_bspline_windowed_tiles(
     for (size_t q = 0; q < nr; q++) rows[q] = i0 + (int64_t)q;
     for (size_t q = 0; q < nc; q++) cols[q] = j0 + (int64_t)q;
     std::vector<std::complex<double>> J((size_t)(NM * NM) * nr * nc);
-    source(rows.data(), nr, cols.data(), nc, J.data());
+    if constexpr (SPLIT) {
+        // The split planes, interleaved back into the windowed kernel's J.
+        std::vector<double> Js(2 * J.size());
+        source(rows.data(), nr, cols.data(), nc, Js.data());
+        const size_t plane = nr * nc;
+        for (size_t pq = 0; pq < (size_t)(NM * NM); pq++)
+            for (size_t k = 0; k < plane; k++)
+                J[pq * plane + k] = std::complex<double>(Js[(2 * pq) * plane + k], Js[(2 * pq + 1) * plane + k]);
+    } else {
+        source(rows.data(), nr, cols.data(), nc, J.data());
+    }
     py::Buffer b;
     b.ptr = J.data();
     b.ndim = 4;
@@ -8366,6 +8711,7 @@ namespace bspline {
 const int FAR_MAX_P = BSPLINE_FAR_MAX_P;
 const int MOMENT_MAX_D = BSPLINE_MOMENT_MAX_D;
 const bool WINDOWED_LANES_1290 = MW_WINDOWED_LANES_1290;
+const bool WINDOWED_TILES_SPLIT = MW_WINDOWED_TILES_SPLIT;
 const bool OFFEDGE_LANES_1290 = MW_OFFEDGE_LANES_1290;
 
 double bspline_j_static_moment_py(
@@ -8867,7 +9213,27 @@ void assemble_Z_bspline_windowed_tiles(
     double mu_,
     py::array_t<std::complex<double>> Z,
     uintptr_t cancel_flag) {
-    ::assemble_Z_bspline_windowed_tiles(source, support_seg, polys, tangents, m_idx, n_idx, i0, i1, j0, j1,
+    ::assemble_Z_bspline_windowed_tiles<false>(source, support_seg, polys, tangents, m_idx, n_idx, i0, i1, j0, j1,
+        omega, eps_, mu_, Z, cancel_flag);
+}
+
+void assemble_Z_bspline_windowed_tiles_split(
+    const WindowSourceSplit &source,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> support_seg,
+    py::array_t<double, py::array::c_style | py::array::forcecast> polys,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tangents,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> m_idx,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> n_idx,
+    int64_t i0,
+    int64_t i1,
+    int64_t j0,
+    int64_t j1,
+    double omega,
+    double eps_,
+    double mu_,
+    py::array_t<std::complex<double>> Z,
+    uintptr_t cancel_flag) {
+    ::assemble_Z_bspline_windowed_tiles<true>(source, support_seg, polys, tangents, m_idx, n_idx, i0, i1, j0, j1,
         omega, eps_, mu_, Z, cancel_flag);
 }
 
@@ -8899,6 +9265,7 @@ WindowTileCounts window_tile_counts() {
     c.tiled = g_window_tiled.load();
     c.whole = g_window_whole.load();
     c.tiles = g_window_tiles.load();
+    c.split_tiles = g_window_split_tiles.load();
     c.wtiled = g_wwindow_tiled.load();
     c.wwhole = g_wwindow_whole.load();
     return c;

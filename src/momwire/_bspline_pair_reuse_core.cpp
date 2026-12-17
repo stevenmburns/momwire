@@ -642,6 +642,45 @@ void window_tile(const Window &w, const int64_t *rows, size_t nr, const int64_t 
     });
 }
 
+void window_tile_split(const Window &w, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double *out) {
+    const FamilyPlan &f = w.plan->fam[0];
+    const int d1 = w.d1;
+    const int64_t dd = int64_t(d1) * d1;
+    const size_t plane = nr * nc;
+    const bool probe = g_window_probe.load(std::memory_order_relaxed) == 1;
+    const int64_t bw = w.bw, m = w.r1 - w.r0;
+    // `window_tile`'s values, each copied as its two parts.
+    pair_reuse::gather_pairs(f, 0, rows, static_cast<ptrdiff_t>(nr), cols, static_cast<ptrdiff_t>(nc),
+                             [&](ptrdiff_t io, ptrdiff_t is, int32_t c, int rel) {
+        double *o = out + io * static_cast<ptrdiff_t>(nc) + is;
+        const int64_t s = cols[is];
+        if (w.own && s >= w.lo[rows[io] - w.r0] && s < w.hi[rows[io] - w.r0] && near_apart(f, c)) {
+            const int64_t i = rows[io] - w.r0, j = s - w.lo[i];
+            const cd *v = w.own + i * bw + j;
+            for (int64_t pq = 0; pq < dd; pq++) {
+                const cd x = v[pq * m * bw];
+                o[(2 * pq) * plane] = x.real();
+                o[(2 * pq + 1) * plane] = x.imag();
+            }
+            return;
+        }
+        const cd *v = w.values + static_cast<int64_t>(c) * dd;
+        if (rel && !probe) {
+            for (int p = 0; p < d1; p++)
+                for (int q = 0; q < d1; q++) {
+                    const cd x = v[q * d1 + p];
+                    o[(2 * (p * d1 + q)) * plane] = x.real();
+                    o[(2 * (p * d1 + q) + 1) * plane] = x.imag();
+                }
+        } else {
+            for (int64_t pq = 0; pq < dd; pq++) {
+                o[(2 * pq) * plane] = v[pq].real();
+                o[(2 * pq + 1) * plane] = v[pq].imag();
+            }
+        }
+    });
+}
+
 void check_image_window(const ImageWindow &w) {
     if (!w.plan || !w.values || !has_image(*w.plan))
         throw std::invalid_argument("bspline pair_reuse: an image window needs a plan with the image block");

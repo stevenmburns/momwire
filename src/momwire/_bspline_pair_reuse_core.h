@@ -366,6 +366,10 @@ struct Window {
 void check_window(const Window &w);
 // out[(pq * nr + io) * nc + is] for rows[io] (in [r0, r1) with `own`), cols[is] in [0, n).
 void window_tile(const Window &w, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, cd *out);
+// The same values split: out[((2 pq + part) * nr + io) * nc + is], part 0
+// the real and 1 the imaginary (`assemble_Z_bspline_windowed_tiles_split`).
+void window_tile_split(const Window &w, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc,
+                       double *out);
 // TEST HOOK (the adversarial gate): 1 copies a reciprocal member as its
 // class's value untransposed, which no correct fill does, so a test can
 // show the fused path is the one that ran and that its gates see it.
