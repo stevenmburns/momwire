@@ -9,7 +9,7 @@ Invented decks, 14.2 MHz, free space:
 And at 3.5 MHz over Sommerfeld ground (eps_r 13, sigma 0.005), GE -1:
   bev_phantom       two 1.5 m buried rods (radius 6 mm), a 150 m wire 2 m up
                     (1 mm) with 470 ohm at the far riser, fed through 10 m of
-                    50 ohm TL from a phantom wire 30 km up pinned by LD 4 1e10
+                    50 ohm TL from a phantom wire 300 m up pinned by LD 4 1e10
                     on both segments, radius 3 mm (neither side's)
   bev_phantom_same  the same with the phantom at the wire's 1 mm
 
