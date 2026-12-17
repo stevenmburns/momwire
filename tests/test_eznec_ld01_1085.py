@@ -190,17 +190,18 @@ def test_explicit_end_applies_to_ld_0_and_ld_1_too():
     assert explicit.sources[0].impedance == implicit.sources[0].impedance
 
 
-def test_an_end_code_outside_zero_one_two_refuses_by_name():
-    """Not a range: the manual's LD section defines a discrete load as a
-    single point (a range is one LD card per element), and this is the
-    refusal that holds that line -- gate 2's negative case."""
-    with pytest.raises(DeckError, match="LDTAGT"):
-        parse_nec5(_with_card("LD 4,1,2,5,10.,20."))
+def test_an_end_code_outside_zero_one_two_reads_as_end_2():
+    """Not a range: a discrete load is a single point.  Licensed NEC-5 reads
+    any nonzero LDTAGT other than 1 as end 2 (momwire#1891,
+    ``tests/test_ld_end_code_1891.py``), so this is served as one load."""
+    (odd,) = parse_nec5(_with_card("LD 4,1,2,5,10.,20.")).loads
+    (end2,) = parse_nec5(_with_card("LD 4,1,2,2,10.,20.")).loads
+    assert odd.at == end2.at == Nec5Node(tag=1, node=2)
 
 
-def test_an_explicit_end_code_needs_a_positive_segment():
-    with pytest.raises(DeckError, match="explicit"):
-        parse_nec5(_with_card("LD 4,1,-1,1,10.,20."))
+def test_an_explicit_end_code_needs_a_nonzero_segment():
+    with pytest.raises(DeckError, match="names segment 0"):
+        parse_nec5(_with_card("LD 4,1,0,1,10.,20."))
 
 
 def test_an_explicit_end_code_names_its_undeclared_tag():
