@@ -14,6 +14,7 @@
 #include "_fma_inline.h"
 #include "_somm_below_grid_core.h"
 #include "_soil_ends_inline.h"
+#include "_wire_names.h"
 #include "xsf/cephes/j0.h"
 #include "xsf/cephes/j1.h"
 
@@ -564,7 +565,7 @@ const char *const kRefuseContactReflCoef =
 
 // `_medium_spec._REFUSE_BURIED_PEC`
 const char *const kRefuseBuriedPec =
-    "wire {w} runs below the ground plane (min z = {zmin:.6g} < ground_z = {gz:g}) over a PERFECTLY"
+    "{wire} runs below the ground plane (min z = {zmin:.6g} < ground_z = {gz:g}) over a PERFECTLY"
     " CONDUCTING ground, which has no lower medium to put it in: the field inside a perfect conduct"
     "or is identically zero, so a wire there is not buried, it is shorted out. A buried wire is ser"
     "ved only under ground_model='sommerfeld' with a ground_eps, where the half-space below the int"
@@ -724,7 +725,8 @@ std::set<std::pair<ll, bool>> crossing_exemption(const std::vector<std::vector<P
 // `_medium_spec.wire_media(polylines, gz, lower_medium=, pec=, crossing_ends=)`:
 // per wire true when BELOW the interface, or Python's ValueError
 std::vector<bool> wire_media(const std::vector<std::vector<Point3>> &pls, double gz, bool lower_medium, bool pec,
-                             const std::set<std::pair<ll, bool>> &crossing_ends) {
+                             const std::set<std::pair<ll, bool>> &crossing_ends,
+                             const std::vector<std::vector<ll>> *labels = nullptr) {
     std::vector<bool> below(pls.size(), false);
     bool any = false;
     for (std::size_t w = 0; w < pls.size(); w++) {
@@ -756,7 +758,10 @@ std::vector<bool> wire_media(const std::vector<std::vector<Point3>> &pls, double
         }
         if (!lower_medium) {
             if (!pec) decline("a buried wire over a reflection-coefficient ground");
-            refuse_impl(py_fill(kRefuseBuriedPec, {{"w", std::to_string(w)}, {"zmin", py_g(zmin)}, {"gz", py_g(gz)}}));
+            // momwire#2111: the deck's own tags, as `wire_name(..., bare=True)`
+            refuse_impl(py_fill(kRefuseBuriedPec, {{"wire", mw::wire_name(labels, static_cast<long long>(w))},
+                                                   {"zmin", py_g(zmin)},
+                                                   {"gz", py_g(gz)}}));
         }
         below[w] = true;
         any = true;
@@ -1459,9 +1464,11 @@ nec4::WireDedup drop_duplicated_wires(const nec4::SolverArgs &in, nec4::SolverAr
     out.conductivity.clear();
     out.distributed.clear();
     out.distributed_present.clear();
+    out.labels.clear();
     for (ll w : dd.kept) {
         const std::size_t u = static_cast<std::size_t>(w);
         out.wires.push_back(in.wires[u]);
+        if (!in.labels.empty()) out.labels.push_back(in.labels.at(u));
         out.n_per_edge.push_back(in.n_per_edge[u]);
         if (!in.uniform_radius) out.radii.push_back(in.radii.at(u));
         if (in.has_conductivity) out.conductivity.push_back(in.conductivity.at(u));
@@ -1781,8 +1788,10 @@ Front front(const nec4::SolverArgs &in, bool galerkin) {
         const std::vector<std::pair<ll, bool>> touching = contact_ends(pls, 0.0);
         if (!touching.empty()) {
             std::string where;
+            // momwire#2111: each wire by the deck's own tags (`wire_name`)
+            const std::vector<std::vector<ll>> *labels = args.labels.empty() ? nullptr : &args.labels;
             for (std::size_t i = 0; i < touching.size(); i++)
-                where += (i ? ", wire " : "wire ") + std::to_string(touching[i].first) +
+                where += (i ? ", " : "") + mw::wire_name(labels, touching[i].first) +
                          (touching[i].second ? " start" : " end");
             refuse_ni(where + " lies in the ground plane: " + kRefuseContactReflCoef);
         }
@@ -1891,7 +1900,8 @@ Front front(const nec4::SolverArgs &in, bool galerkin) {
     f.below_wire.assign(n_w, false);
     if (has_ground) {
         const std::set<std::pair<ll, bool>> exempt = crossing_exemption(pls, gz, f.junctions);
-        f.below_wire = wire_media(pls, gz, lower_medium, args.ground.kind == nec4::Ground::pec, exempt);
+        f.below_wire = wire_media(pls, gz, lower_medium, args.ground.kind == nec4::Ground::pec, exempt,
+                                  args.labels.empty() ? nullptr : &args.labels);
         // the Sinusoidal-Galerkin copy (momwire#1718) fills a wholly buried
         // deck (S11a) and a crossing one (S11b), with its own crossing scope
         // (`_refuse_crossing_scope` refuses nothing there)

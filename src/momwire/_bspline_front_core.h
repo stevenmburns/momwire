@@ -67,6 +67,9 @@ struct WireArgs {
     // declared `junctions`: (wire, at_start) members; none -> inferred
     bool junctions_given = false;
     std::vector<std::vector<std::pair<int64_t, bool>>> junctions;
+    // `wire_labels` (momwire#2111): per wire, the deck's own GW tags, which a
+    // refusal that names a wire names (`_wire_spec.wire_name`); empty: none
+    std::vector<std::vector<int64_t>> labels;
 };
 
 // `WireDedup`: the caller's wire count, the kept wires (caller's indices)
@@ -167,7 +170,8 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
                   const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
                   const std::vector<double> &radii, bool has_ground, double ground_z,
                   int degree = 2, bool lower_medium = false,
-                  const std::vector<std::pair<int64_t, bool>> &gap_members = {});
+                  const std::vector<std::pair<int64_t, bool>> &gap_members = {},
+                  const std::vector<std::vector<int64_t>> *labels = nullptr);
 
 // The constructor's port spec after the duplicate drop, in its order:
 // `feeds` (at least one entry unless node gaps drive), then

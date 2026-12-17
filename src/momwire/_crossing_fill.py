@@ -616,8 +616,8 @@ def warn_coarse_node(arms, *, worth=None, levers=None, wire_labels=None):
             floor_arm, l_min = a, cand
     if l_min is not None and l_min > NODE_TARGET_PANEL:
         panel = (
-            f"from L_min = {l_min * 1000:.1f} mm at the node (wire "
-            f"{floor_arm.wire} leaves the node on a "
+            f"from L_min = {l_min * 1000:.1f} mm at the node "
+            f"({_wire_spec.wire_name(wire_labels, floor_arm.wire)} leaves the node on a "
             f"{floor_arm.slope * 100:.1f} % slope, so the stand-off floor "
             f"forbids anything shorter: a vertex closer than that to the node "
             f"sits below h = {floor_arm.h_floor * 1000:.2f} mm, that wire's "

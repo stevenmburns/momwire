@@ -145,7 +145,8 @@ def test_short_segments_fires_on_a_route_the_exact_kernel_does_not_serve(ek):
     assert s.exact_kernel is True
     assert s.exact_kernel_wires() == (False, False, True)
     (msg,) = by[ShortSegments]
-    assert "wires 0 (" in msg and ", 1 (" in msg and "2 (" not in msg
+    assert "wire index 0 (" in msg and ", wire index 1 (" in msg
+    assert "wire index 2 (" not in msg
 
 
 def test_short_segments_fires_on_a_subclass_that_refuses_it():

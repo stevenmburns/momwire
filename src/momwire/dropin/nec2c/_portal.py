@@ -2049,7 +2049,12 @@ class DeckSolver:
         # below replays this handle instead of re-chaining the model's wires
         # into polylines, and every solver built from it is handed the same
         # coordinate arrays rather than a fresh rounding of one walk.
-        self._mesh = prepare_mesh(self.model)
+        # momwire#2088 / #2111: messages name the deck's own GW tags. The
+        # model's wires are the structure's pieces, in order.
+        self._wire_names = [
+            self.structure.wires[p.wire].tag for p in self.structure.pieces
+        ]
+        self._mesh = prepare_mesh(self.model, self._wire_names)
 
         built = self._build(seed, seed_ek, seed_env)
         # The SOLVER's plan, not the deck's: this class does port algebra on
@@ -2138,11 +2143,8 @@ class DeckSolver:
             extended_kernel=bool(extended_kernel),
             environment=environment,
             mesh=self._mesh,
-            # momwire#2088: advisories name the deck's own GW tags. The
-            # model's wires are the structure's pieces, in order.
-            wire_names=[
-                self.structure.wires[p.wire].tag for p in self.structure.pieces
-            ],
+            # momwire#2088: advisories name the deck's own GW tags.
+            wire_names=self._wire_names,
         )
 
     def _entry(self, built) -> dict:

@@ -1881,6 +1881,17 @@ class BSplineSolver(
         if feeds is None:
             feed_wire_index = _sites["feed_wire_index"][0][0]
         node_gaps = _sites["node_gaps"]
+        # momwire#2111: per SOLVED wire, the deck's own tags (`momwire.deck`
+        # passes each wire's GW tags), which the messages below and the
+        # sector route's refusals and advisory name; None through the Python
+        # API, which names indices.
+        self._wire_labels = (
+            None
+            if wire_labels is None
+            else self._wire_dedup.to_solved(wire_labels)
+            if self._wire_dedup is not None
+            else list(wire_labels)
+        )
         self._cancel = cancel
         # `pair_reuse` (momwire#1982, one switch since momwire#2063 step 4):
         # True, "verify" or a front end's edge-pair hint turn on the census
@@ -2166,7 +2177,10 @@ class BSplineSolver(
         if self.ground_eps is not None and self.ground_model == "refl-coef":
             touching = _ground_spec.contact_ends(self.wires_polylines, self.ground_z)
             if touching:
-                where = ", ".join(f"wire {w} {kind}" for w, kind in touching)
+                where = ", ".join(
+                    f"{_wire_spec.wire_name(self._wire_labels, w, bare=True)} {kind}"
+                    for w, kind in touching
+                )
                 raise NotImplementedError(
                     f"{where} lies in the ground plane: "
                     f"{_ground_spec.CONTACT_UNDER_REFL_COEF_REFUSAL}"
@@ -2412,16 +2426,6 @@ class BSplineSolver(
         # names the geometry while the caller still has it in hand, rather than
         # at the end of a fill. `None` is the whole of the default path: no
         # attribute the dense route reads changes, and no new code runs.
-        # momwire#2111: per SOLVED wire, the deck's own tags (`momwire.deck`
-        # passes each wire's GW tags), which the sector route's refusals and
-        # advisory name; None through the Python API, which names indices.
-        self._wire_labels = (
-            None
-            if wire_labels is None
-            else self._wire_dedup.to_solved(wire_labels)
-            if self._wire_dedup is not None
-            else list(wire_labels)
-        )
         self._rotational_map = None
         # How far the N axis-against-sector copies of Z disagree on the last
         # solve, relative to their largest entry — PLAN-phase1 §4's free check
@@ -2476,6 +2480,7 @@ class BSplineSolver(
             self.n_per_edge_per_wire,
             self._radius_per_wire,
             exact_kernel=short_ek,
+            wire_labels=self._wire_labels,
         )
         # momwire#959: segments below the radius AT A GAP. Advisory, once per
         # solver; its text follows the kernel (thin-wire collapse, or the
@@ -2736,7 +2741,8 @@ class BSplineSolver(
                 z_at = np.abs(pl_arr[:, 2] - gz) <= tol
                 if np.any(z_at[:-1] & z_at[1:]):
                     raise ValueError(
-                        f"wire {w_idx} has an edge lying in the ground plane "
+                        f"{_wire_spec.wire_name(self._wire_labels, w_idx, bare=True)} "
+                        "has an edge lying in the ground plane "
                         "(both endpoints at ground_z) — degenerate over a "
                         "conducting ground"
                     )
@@ -2869,7 +2875,8 @@ class BSplineSolver(
                                 f"are connected: momwire#926."
                             )
                     raise _surface_height.StandOffFloorError(
-                        f"wire {w_idx} runs at h = {h_min * 1e3:.3f} mm above "
+                        f"{_wire_spec.wire_name(self._wire_labels, w_idx, bare=True)} "
+                        f"runs at h = {h_min * 1e3:.3f} mm above "
                         f"the interface, h/a = {h_min / a_w:.2f}, {why}.{graded}"
                         f" See {_surface_height.SURFACE_HEIGHT_CLASS.issue}"
                     )
@@ -2919,6 +2926,7 @@ class BSplineSolver(
                 lower_medium=self._lower_medium(),
                 pec=self.ground_eps is None,
                 crossing_ends=self._grounded_junction_ends(),
+                wire_labels=self._wire_labels,
             )
             self._cached_wire_media = cached
             # momwire#1946: advisory only, read once per solver from the labels.

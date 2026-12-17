@@ -1627,7 +1627,7 @@ def test_the_stand_off_floor_refuses_as_python_does(driver, tmp_path):
         )
         ref = pc.python_printout(nec5.read_bytes().decode("latin-1"), basis="bs2")
     assert (ans["route"], ans["seam"], ans["raised"]) == ("printed", "refused", ""), ans
-    assert b"NEC ERROR - wire 0 runs at h = 0.900 mm" in ref
+    assert b"NEC ERROR - wire 1 runs at h = 0.900 mm" in ref
     assert ans["printout"] == ref, pc.first_difference(ref, ans["printout"])
 
 

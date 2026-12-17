@@ -389,6 +389,9 @@ _ACCEL_HEADERS = [
     # A buried wire's free end in the plane read into the soil (momwire#2222),
     # included by the razor, bspline and sinusoidal front halves.
     "src/momwire/_soil_ends_inline.h",
+    # How a refusal names a wire, the deck tag or the index (momwire#2111),
+    # included by the bspline and sinusoidal front halves.
+    "src/momwire/_wire_names.h",
     # Design D4's vector bracket, included by `_accel_razor.cpp`.
     "src/momwire/_accel_razor_cplx.h",
     # The complex-k Galerkin far fill's vector sweep (momwire#1224), included

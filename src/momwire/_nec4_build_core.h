@@ -75,6 +75,10 @@ struct SolverArgs {
     // on unless the deck is one the cap cannot act on, which then solves
     // without it and says so). Only the point-matched sinusoidal front reads it.
     int nec2_end_cap = 0;
+    // `wire_labels=` (momwire#2088 / #2111): per polyline, the deck's own GW
+    // tags, sorted, which the refusals that name a wire name; empty when the
+    // build had no deck to read them from
+    std::vector<std::vector<long long>> labels;
 };
 
 // `_wire_spec.WireDedup` (momwire#1042): how a solver's INPUT wires map onto

@@ -51,7 +51,7 @@ import re
 
 import numpy as np
 
-from . import _ground_spec
+from . import _ground_spec, _wire_spec
 
 ABOVE = "above"
 BELOW = "below"
@@ -129,7 +129,7 @@ BURIED_PEC_REFUSAL = (
 )
 
 _REFUSE_BURIED_PEC = (
-    "wire {w} runs below the ground plane (min z = {zmin:.6g} < ground_z = {gz:g}) "
+    "{wire} runs below the ground plane (min z = {zmin:.6g} < ground_z = {gz:g}) "
 ) + BURIED_PEC_REFUSAL
 
 BURIED_REFL_REFUSAL = (
@@ -145,7 +145,7 @@ BURIED_REFL_REFUSAL = (
 )
 
 _REFUSE_BURIED_REFL = (
-    "wire {w} runs below the ground plane (min z = {zmin:.6g} < ground_z = {gz:g}) "
+    "{wire} runs below the ground plane (min z = {zmin:.6g} < ground_z = {gz:g}) "
 ) + BURIED_REFL_REFUSAL
 
 
@@ -243,10 +243,14 @@ def is_ends_in_plane_refusal(exc):
     return _ENDS_IN_PLANE_HEAD.match(str(exc)) is not None
 
 
-def buried_no_medium_refusal(w, zmin, ground_z, *, pec):
-    """The no-lower-medium sentence for wire `w`: PEC or refl-coef."""
+def buried_no_medium_refusal(w, zmin, ground_z, *, pec, wire_labels=None):
+    """The no-lower-medium sentence for wire `w`: PEC or refl-coef. It names
+    the deck's own tags when `wire_labels` carries them (momwire#2111, as
+    `_wire_spec.wire_name`), else the index in the C++ front cores' words."""
     template = _REFUSE_BURIED_PEC if pec else _REFUSE_BURIED_REFL
-    return template.format(w=w, zmin=zmin, gz=ground_z)
+    return template.format(
+        wire=_wire_spec.wire_name(wire_labels, w, bare=True), zmin=zmin, gz=ground_z
+    )
 
 
 def grounded_crossing_exemption(polylines, ground_z, groups):
@@ -397,7 +401,9 @@ def soil_free_ends(polylines, ground_z):
     return out, tuple(moved)
 
 
-def wire_media(polylines, ground_z, *, lower_medium, pec, crossing_ends=()):
+def wire_media(
+    polylines, ground_z, *, lower_medium, pec, crossing_ends=(), wire_labels=None
+):
     """One label per wire — `ABOVE` or `BELOW` — or a named `ValueError`.
 
     `lower_medium` is True exactly when the solve's ground carries a medium
@@ -415,6 +421,9 @@ def wire_media(polylines, ground_z, *, lower_medium, pec, crossing_ends=()):
 
     Over free space (`ground_z is None`) every wire is `ABOVE`: z < 0 is legal
     geometry with no interface under it, and this layer must not invent one.
+
+    `wire_labels`: per wire, the deck's own tags (momwire#2111), which the
+    no-lower-medium refusal names.
     """
     if ground_z is None:
         return tuple(ABOVE for _ in polylines)
@@ -450,7 +459,9 @@ def wire_media(polylines, ground_z, *, lower_medium, pec, crossing_ends=()):
                 crossing_refusal(w, zmin, zmax, gz, ends_in_plane=ends_in_plane)
             )
         if not lower_medium:
-            raise ValueError(buried_no_medium_refusal(w, zmin, gz, pec=pec))
+            raise ValueError(
+                buried_no_medium_refusal(w, zmin, gz, pec=pec, wire_labels=wire_labels)
+            )
         labels.append(BELOW)
     labels = tuple(labels)
     if BELOW in labels:

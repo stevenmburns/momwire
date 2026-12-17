@@ -1588,6 +1588,15 @@ class SinusoidalSolver(
         feeds = _sites["feeds"]
         if feeds is None:
             feed_wire_index = _sites["feed_wire_index"][0][0]
+        # momwire#2111: the deck's tags per SOLVED wire, which the messages
+        # below name (`_wire_spec.wire_name`); None through the Python API.
+        self._wire_labels = (
+            None
+            if wire_labels is None
+            else self._wire_dedup.to_solved(wire_labels)
+            if self._wire_dedup is not None
+            else list(wire_labels)
+        )
         if junction_ports:
             self._reject_junction_ports()
         _wire_spec.check_feed_model(feed_model, ("segment", "point"))
@@ -1831,7 +1840,10 @@ class SinusoidalSolver(
         if self.ground_eps is not None and self.ground_model == "refl-coef":
             touching = _ground_spec.contact_ends(self.wires_polylines, self.ground_z)
             if touching:
-                where = ", ".join(f"wire {w} {kind}" for w, kind in touching)
+                where = ", ".join(
+                    f"{_wire_spec.wire_name(self._wire_labels, w, bare=True)} {kind}"
+                    for w, kind in touching
+                )
                 raise NotImplementedError(
                     f"{where} lies in the ground plane: "
                     f"{_ground_spec.CONTACT_UNDER_REFL_COEF_REFUSAL}"
@@ -1918,6 +1930,7 @@ class SinusoidalSolver(
                 self.wires_polylines,
                 self.n_per_edge_per_wire,
                 self._radius_per_wire,
+                wire_labels=self._wire_labels,
             )
             # momwire#959 (a stopgap until #1330): segments below the radius AT A
             # GAP leave the delta-gap model unreliable. Advisory, once per solver.
@@ -1943,23 +1956,8 @@ class SinusoidalSolver(
                 self.junctions,
                 self._radius_per_wire,
                 served=self._nec4_served_junctions(),
-                wire_labels=(
-                    None
-                    if wire_labels is None
-                    else self._wire_dedup.to_solved(wire_labels)
-                    if self._wire_dedup is not None
-                    else list(wire_labels)
-                ),
+                wire_labels=self._wire_labels,
             )
-        # momwire#2111: the deck's tags per SOLVED wire, which the sector
-        # route's refusals and advisory name; None through the Python API.
-        self._wire_labels = (
-            None
-            if wire_labels is None
-            else self._wire_dedup.to_solved(wire_labels)
-            if self._wire_dedup is not None
-            else list(wire_labels)
-        )
         if not hasattr(self, "_node_drive_declared"):
             # momwire#1636: the extended kernel at a bend under delta/a = 2,
             # beside the radius-step advisory above: the point-matched lane
@@ -6350,6 +6348,7 @@ class SinusoidalSolver(
                 lower_medium=self._lower_medium(),
                 pec=self.ground_eps is None,
                 crossing_ends=crossing_ends,
+                wire_labels=self._wire_labels,
             )
             if not self._serves_crossing():
                 # `wire_media` labels a crossing junction's buried member
