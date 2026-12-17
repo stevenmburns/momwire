@@ -1739,8 +1739,13 @@ class SinusoidalSolver(
         # ρ-weighted branch of `_contact_charge_kernel` is reachable from
         # this constructor no longer. The branch stays because the kernel is
         # also the derivation's own statement of what the charge IS.
-        if ground_eps is not None and ground_z is None:
-            raise ValueError("ground_eps requires ground_z to be set")
+        _ground_spec.normalize_ground_kwargs(
+            ground_z,
+            ground_eps,
+            ground_model,
+            None,
+            checks=("eps_needs_z", "model"),
+        )
         self.ground_eps = ground_eps
         # Finite-ground physics model, mirroring BSplineSolver: the
         # default "refl-coef" keeps every existing result bit-exact;
@@ -1749,13 +1754,6 @@ class SinusoidalSolver(
         # tensor (the C++ field-tensor kernel keeps serving it, a scalar
         # commutes with the projection) plus the smooth interpolated
         # remainder (`_field_tensor_sommerfeld_remainder`).
-        if ground_model not in ("refl-coef", "sommerfeld"):
-            raise ValueError(
-                "ground_model must be 'refl-coef' or 'sommerfeld', "
-                f"got {ground_model!r}"
-            )
-        if ground_model == "sommerfeld" and ground_eps is None:
-            raise ValueError("ground_model='sommerfeld' requires ground_eps")
         self.ground_model = ground_model
         self.n_qp_sommerfeld = n_qp_sommerfeld
         # Fill-transient budget, same name/semantics/default as

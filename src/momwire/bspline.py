@@ -2034,13 +2034,13 @@ class BSplineSolver(
         # does not merely degrade at zero clearance, it ends, and this
         # comment used to be the only thing saying so while the code
         # answered anyway.
-        if ground_eps is not None and ground_z is None:
-            raise ValueError("ground_eps requires ground_z to be set")
-        if ground_phi_mode not in _ground_refl.PHI_MODES:
-            raise ValueError(
-                f"ground_phi_mode must be one of {_ground_refl.PHI_MODES}, "
-                f"got {ground_phi_mode!r}"
-            )
+        _ground_spec.normalize_ground_kwargs(
+            ground_z,
+            ground_eps,
+            ground_model,
+            ground_phi_mode,
+            checks=("eps_needs_z", "phi_mode", "model"),
+        )
         self.ground_eps = ground_eps
         self.ground_phi_mode = ground_phi_mode
         # `ground_model` picks the finite-ground physics when `ground_eps`
@@ -2053,13 +2053,6 @@ class BSplineSolver(
         # the remainder block's field-form Galerkin quadrature (the kernel
         # is smooth — the image point is below the plane — so 3 converges;
         # guarded by a q-vs-q+2 test).
-        if ground_model not in ("refl-coef", "sommerfeld"):
-            raise ValueError(
-                "ground_model must be 'refl-coef' or 'sommerfeld', "
-                f"got {ground_model!r}"
-            )
-        if ground_model == "sommerfeld" and ground_eps is None:
-            raise ValueError("ground_model='sommerfeld' requires ground_eps")
         self.ground_model = ground_model
         self.n_qp_sommerfeld = int(n_qp_sommerfeld)
         # NEC's extended thin-wire kernel (momwire#249). See the class

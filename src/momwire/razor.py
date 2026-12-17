@@ -2348,23 +2348,13 @@ class RazorSolver(
         # wording, same ValueErrors, including sommerfeld's requirement of a
         # ground_eps to be the permittivity OF), and the factory's branching
         # then lands where the caller asked.
-        self.ground_z = None if ground_z is None else float(ground_z)
-        if self.ground_z is not None and not np.isfinite(self.ground_z):
-            raise ValueError("ground_z must be finite")
-        if ground_model not in ("refl-coef", "sommerfeld"):
-            raise ValueError(
-                "ground_model must be 'refl-coef' or 'sommerfeld', "
-                f"got {ground_model!r}"
-            )
-        if ground_model == "sommerfeld" and ground_eps is None:
-            raise ValueError("ground_model='sommerfeld' requires ground_eps")
-        if ground_eps is not None and self.ground_z is None:
-            raise ValueError("ground_eps requires ground_z to be set")
-        if ground_phi_mode not in _ground_refl.PHI_MODES:
-            raise ValueError(
-                f"ground_phi_mode must be one of {_ground_refl.PHI_MODES}, "
-                f"got {ground_phi_mode!r}"
-            )
+        self.ground_z = _ground_spec.normalize_ground_kwargs(
+            ground_z,
+            ground_eps,
+            ground_model,
+            ground_phi_mode,
+            checks=("finite_z", "model", "eps_needs_z", "phi_mode"),
+        )
         self.ground_eps = ground_eps
         self.ground_model = ground_model
         self.ground_phi_mode = ground_phi_mode

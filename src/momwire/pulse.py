@@ -580,16 +580,13 @@ class PulseSolver(_ElementCurrents, _SweptPortSolutions, _Cancelable):
 
         # The four attributes `_potential_ground`'s factory reads, and the
         # only place this class touches a ground string at all.
-        self.ground_z = None if ground_z is None else float(ground_z)
-        if self.ground_z is not None and not np.isfinite(self.ground_z):
-            raise ValueError("ground_z must be finite")
-        if ground_model not in ("refl-coef", "sommerfeld"):
-            raise ValueError(
-                "ground_model must be 'refl-coef' or 'sommerfeld', "
-                f"got {ground_model!r}"
-            )
-        if ground_model == "sommerfeld" and ground_eps is None:
-            raise ValueError("ground_model='sommerfeld' requires ground_eps")
+        self.ground_z = _ground_spec.normalize_ground_kwargs(
+            ground_z,
+            ground_eps,
+            ground_model,
+            ground_phi_mode,
+            checks=("finite_z", "model"),
+        )
         # Stored as given, like every other family: a complex eps-tilde or the
         # (eps_r, sigma) pair, folded by `_ground_refl.eps_tilde` at solve
         # time. `complex(pair)` used to sit here and raised TypeError on the

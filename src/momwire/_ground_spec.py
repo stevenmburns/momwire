@@ -288,3 +288,46 @@ CONTACT_UNDER_REFL_COEF_REFUSAL = (
     "the default, for wires standing clear in its 0.1-0.5 lambda validity "
     "window"
 )
+
+
+def normalize_ground_kwargs(
+    ground_z, ground_eps, ground_model, ground_phi_mode, *, checks
+):
+    """Check the constructor's ground keywords; returns `ground_z`.
+
+    `checks` names the checks a family runs, in the order it runs them, and
+    each family keeps its own set and order (sharing audit FE-1, held by
+    tests/test_constructor_spec_fe1.py):
+
+    - ``"finite_z"``: `ground_z` cast to ``float`` (None stays None) and
+      refused when not finite. Without it `ground_z` is returned as given.
+    - ``"model"``: `ground_model` is "refl-coef" or "sommerfeld", and
+      "sommerfeld" has a `ground_eps`.
+    - ``"eps_needs_z"``: a `ground_eps` has a `ground_z`.
+    - ``"phi_mode"``: `ground_phi_mode` is one of `_ground_refl.PHI_MODES`.
+    """
+    for check in checks:
+        if check == "finite_z":
+            ground_z = None if ground_z is None else float(ground_z)
+            if ground_z is not None and not np.isfinite(ground_z):
+                raise ValueError("ground_z must be finite")
+        elif check == "model":
+            if ground_model not in ("refl-coef", "sommerfeld"):
+                raise ValueError(
+                    "ground_model must be 'refl-coef' or 'sommerfeld', "
+                    f"got {ground_model!r}"
+                )
+            if ground_model == "sommerfeld" and ground_eps is None:
+                raise ValueError("ground_model='sommerfeld' requires ground_eps")
+        elif check == "eps_needs_z":
+            if ground_eps is not None and ground_z is None:
+                raise ValueError("ground_eps requires ground_z to be set")
+        elif check == "phi_mode":
+            if ground_phi_mode not in _ground_refl.PHI_MODES:
+                raise ValueError(
+                    f"ground_phi_mode must be one of {_ground_refl.PHI_MODES}, "
+                    f"got {ground_phi_mode!r}"
+                )
+        else:
+            raise ValueError(f"unknown ground check {check!r}")
+    return ground_z
