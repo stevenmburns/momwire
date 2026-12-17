@@ -169,7 +169,11 @@ using Block = CArray;  // (nd, nd, Ni, Nj) C order
 // the kernel calls took 230 ms with the steps and 230 ms without them.
 //
 // Now the outermost split allocates the block once, unfilled, and every
-// leaf scatters its kernel output straight to its final place, in parallel.
+// leaf's kernel call writes its moments straight to their final place
+// (`MomentOut`, inside the kernel's own parallel loop): no per-leaf tensor
+// and no scatter after it (the scatter, `place`, was 24-30 ms a frequency
+// of the stepped-taper Yagi's fill on four threads, and serial below its
+// size floor).
 // `rows` / `cols` map this call's row i / column j to the outermost block's;
 // a nested split composes them (`sub`), so a leaf element lands where the
 // two copies used to put it: out[R[ri[a]]][C[cj[b]]].
@@ -206,7 +210,7 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
 // source-tube radius (or none), on the ladder `lad` already trimmed for it.
 template <class K>
 Block offedge_leaf(const Segs &si, const Segs &sj, double a, K k, int d, int64_t n_qp, const EK &ek,
-                   const Ladder &lad);
+                   const Ladder &lad, const Dst *dst = nullptr);
 
 // `abs(k)`: a real k's magnitude, or CPython's complex abs (hypot) of the
 // lower medium's
@@ -364,17 +368,26 @@ Block offedge(const Segs &si, const Segs &sj, const std::vector<double> &a_rows,
         }
         return out;
     }
-    Block J = offedge_leaf(si, sj, a, k, d, n_qp, ek, lad);
-    if (dst == nullptr) return J;
-    place(*dst->out, dst->Ni, dst->Nj, J, dst->rows, dst->cols, nd);
-    return Block();
+    // a split's leaf: the kernel stores straight into dst->out (`MomentOut`)
+    return offedge_leaf(si, sj, a, k, d, n_qp, ek, lad, dst);
 }
 
 template <class K>
 Block offedge_leaf(const Segs &si, const Segs &sj, double a, K k, int d, int64_t n_qp, const EK &ek,
-                   const Ladder &lad) {
+                   const Ladder &lad, const Dst *dst) {
     constexpr bool CPLX = std::is_same<K, cdouble>::value;
     const size_t Ni = si.n(), Nj = sj.n();
+    // with `dst`, the kernel writes each moment straight to its place in
+    // the outermost block (`MomentOut`), the scatter `place` did after it
+    MomentOut mo;
+    if (dst != nullptr) {
+        mo.base = dst->out->data();
+        mo.Ni = dst->Ni;
+        mo.Nj = dst->Nj;
+        mo.rows = dst->rows.data();
+        mo.cols = dst->cols.data();
+    }
+    const MomentOut *const out = dst != nullptr ? &mo : nullptr;
     const CF li = borrow(si.l, {static_cast<nd::ssize_t>(Ni), 3}),
              ri = borrow(si.r, {static_cast<nd::ssize_t>(Ni), 3}),
              lj = borrow(sj.l, {static_cast<nd::ssize_t>(Nj), 3}),
@@ -402,25 +415,25 @@ Block offedge_leaf(const Segs &si, const Segs &sj, double a, K k, int d, int64_t
                  ra = borrow(ratios, {static_cast<nd::ssize_t>(ratios.size())});
         const CI oa = borrow(orders, {static_cast<nd::ssize_t>(orders.size())});
         if constexpr (CPLX) {
-            return from_nd(seg_seg_full_moments_bspline_cplx_tiered(li, ri, lj, rj, a2, k, d, ta, wa, oa, ra, false));
+            return from_nd(seg_seg_full_moments_bspline_cplx_tiered(li, ri, lj, rj, a2, k, d, ta, wa, oa, ra, false, out));
         } else {
         if (!ek.on)
-            return from_nd(seg_seg_full_moments_bspline_tiered(li, ri, lj, rj, a2, k, d, ta, wa, oa, ra, false));
+            return from_nd(seg_seg_full_moments_bspline_tiered(li, ri, lj, rj, a2, k, d, ta, wa, oa, ra, false, out));
         const CI gi = borrow(ek.group_i, {static_cast<nd::ssize_t>(Ni)}),
                  gj = borrow(ek.group_j, {static_cast<nd::ssize_t>(Nj)});
         return from_nd(seg_seg_full_moments_bspline_ek_tiered(li, ri, lj, rj, a2, k, d, ta, wa, oa, ra, gi,
-                                                               gj, a, false, a_src));
+                                                               gj, a, false, a_src, out));
         }
     }
     const CF ta = borrow(t01, {static_cast<nd::ssize_t>(t01.size())}),
              wa = borrow(w01, {static_cast<nd::ssize_t>(w01.size())});
     if constexpr (CPLX) {
-        return from_nd(seg_seg_full_moments_bspline_cplx(li, ri, lj, rj, a2, k, d, ta, wa, false));
+        return from_nd(seg_seg_full_moments_bspline_cplx(li, ri, lj, rj, a2, k, d, ta, wa, false, out));
     } else {
-        if (!ek.on) return from_nd(seg_seg_full_moments_bspline(li, ri, lj, rj, a2, k, d, ta, wa, false));
+        if (!ek.on) return from_nd(seg_seg_full_moments_bspline(li, ri, lj, rj, a2, k, d, ta, wa, false, out));
         const CI gi = borrow(ek.group_i, {static_cast<nd::ssize_t>(Ni)}),
                  gj = borrow(ek.group_j, {static_cast<nd::ssize_t>(Nj)});
-        return from_nd(seg_seg_full_moments_bspline_ek(li, ri, lj, rj, a2, k, d, ta, wa, gi, gj, a, false, a_src));
+        return from_nd(seg_seg_full_moments_bspline_ek(li, ri, lj, rj, a2, k, d, ta, wa, gi, gj, a, false, a_src, out));
     }
 }
 

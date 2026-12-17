@@ -14,6 +14,7 @@
 
 #include <complex>
 #include <tuple>
+#include <vector>
 
 
 static double
@@ -384,6 +385,100 @@ seg_seg_full_moments_bspline_ek_tiered(
             ndb::in(seg_l_j), ndb::in(seg_r_j), a_squared, k, max_d, ndb::in(tier_t),
             ndb::in(tier_w), ndb::in(tier_n_qp), ndb::in(tier_ratio), ndb::in(group_i),
             ndb::in(group_j), a_ek, reference, a_ek_src));
+}
+
+// momwire#2256 TEST HOOK: the tiered entries writing through a
+// `mw::bspline::MomentOut` into `out` (d+1, d+1, Ni, Nj) at rows / cols,
+// as the C++ fill's split leaves call them. Python never calls these on a
+// solve; the tests hold each written entry to the bits of the plain call.
+static mw::bspline::MomentOut moment_out_of(
+    py::array_t<std::complex<double>, py::array::c_style> &out,
+    const std::vector<size_t> &rows, const std::vector<size_t> &cols, int max_d,
+    size_t n_i, size_t n_j) {
+    if (out.ndim() != 4 || out.shape(0) != max_d + 1 || out.shape(1) != max_d + 1) {
+        throw std::runtime_error("out must be (d+1, d+1, Ni, Nj)");
+    }
+    if (rows.size() != n_i || cols.size() != n_j) {
+        throw std::runtime_error("rows / cols must match N_i / N_j");
+    }
+    mw::bspline::MomentOut mo;
+    mo.base = out.mutable_data();
+    mo.Ni = (size_t)out.shape(2);
+    mo.Nj = (size_t)out.shape(3);
+    for (size_t r : rows) if (r >= mo.Ni) throw std::runtime_error("a row is outside out");
+    for (size_t c : cols) if (c >= mo.Nj) throw std::runtime_error("a column is outside out");
+    mo.rows = rows.data();
+    mo.cols = cols.data();
+    return mo;
+}
+
+static std::vector<size_t> index_vector(
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> a) {
+    std::vector<size_t> v((size_t)a.size());
+    for (size_t i = 0; i < v.size(); i++) {
+        if (a.data()[i] < 0) throw std::runtime_error("a negative index");
+        v[i] = (size_t)a.data()[i];
+    }
+    return v;
+}
+
+static void
+seg_seg_full_moments_bspline_tiered_into(
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_l_i,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_r_i,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_l_j,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_r_j,
+    double a_squared,
+    double k,
+    int max_d,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tier_t,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tier_w,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> tier_n_qp,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tier_ratio,
+    bool reference,
+    py::array_t<std::complex<double>, py::array::c_style> out,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> rows,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> cols) {
+    const std::vector<size_t> ri = index_vector(rows), cj = index_vector(cols);
+    const mw::bspline::MomentOut mo =
+        moment_out_of(out, ri, cj, max_d, (size_t)seg_l_i.shape(0), (size_t)seg_l_j.shape(0));
+    ndb::NumpyHost host;
+    mw::nd::HostScope scope(host);
+    mw::bspline::seg_seg_full_moments_bspline_tiered(ndb::in(seg_l_i), ndb::in(seg_r_i),
+        ndb::in(seg_l_j), ndb::in(seg_r_j), a_squared, k, max_d, ndb::in(tier_t),
+        ndb::in(tier_w), ndb::in(tier_n_qp), ndb::in(tier_ratio), reference, &mo);
+}
+
+static void
+seg_seg_full_moments_bspline_ek_tiered_into(
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_l_i,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_r_i,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_l_j,
+    py::array_t<double, py::array::c_style | py::array::forcecast> seg_r_j,
+    double a_squared,
+    double k,
+    int max_d,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tier_t,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tier_w,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> tier_n_qp,
+    py::array_t<double, py::array::c_style | py::array::forcecast> tier_ratio,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_i,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_j,
+    double a_ek,
+    bool reference,
+    double a_ek_src,
+    py::array_t<std::complex<double>, py::array::c_style> out,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> rows,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> cols) {
+    const std::vector<size_t> ri = index_vector(rows), cj = index_vector(cols);
+    const mw::bspline::MomentOut mo =
+        moment_out_of(out, ri, cj, max_d, (size_t)seg_l_i.shape(0), (size_t)seg_l_j.shape(0));
+    ndb::NumpyHost host;
+    mw::nd::HostScope scope(host);
+    mw::bspline::seg_seg_full_moments_bspline_ek_tiered(ndb::in(seg_l_i), ndb::in(seg_r_i),
+        ndb::in(seg_l_j), ndb::in(seg_r_j), a_squared, k, max_d, ndb::in(tier_t),
+        ndb::in(tier_w), ndb::in(tier_n_qp), ndb::in(tier_ratio), ndb::in(group_i),
+        ndb::in(group_j), a_ek, reference, a_ek_src, &mo);
 }
 
 static py::array_t<std::complex<double>>
@@ -1282,6 +1377,32 @@ void register_bspline(py::module_ &m) {
           py::arg("tier_t"), py::arg("tier_w"),
           py::arg("tier_n_qp"), py::arg("tier_ratio"),
           py::arg("reference") = false);
+    m.def("seg_seg_full_moments_bspline_tiered_into",
+          &seg_seg_full_moments_bspline_tiered_into,
+          "TEST HOOK (momwire#2256): seg_seg_full_moments_bspline_tiered "
+          "writing pair (i, j)'s moments into out[:, :, rows[i], cols[j]], "
+          "as the C++ fill's split leaves do; returns nothing.",
+          py::arg("seg_l_i"), py::arg("seg_r_i"),
+          py::arg("seg_l_j"), py::arg("seg_r_j"),
+          py::arg("a_squared"), py::arg("k"),
+          py::arg("max_d"),
+          py::arg("tier_t"), py::arg("tier_w"),
+          py::arg("tier_n_qp"), py::arg("tier_ratio"),
+          py::arg("reference"), py::arg("out").noconvert(),
+          py::arg("rows"), py::arg("cols"));
+    m.def("seg_seg_full_moments_bspline_ek_tiered_into",
+          &seg_seg_full_moments_bspline_ek_tiered_into,
+          "TEST HOOK (momwire#2256): the extended-kernel twin of "
+          "seg_seg_full_moments_bspline_tiered_into.",
+          py::arg("seg_l_i"), py::arg("seg_r_i"),
+          py::arg("seg_l_j"), py::arg("seg_r_j"),
+          py::arg("a_squared"), py::arg("k"),
+          py::arg("max_d"),
+          py::arg("tier_t"), py::arg("tier_w"),
+          py::arg("tier_n_qp"), py::arg("tier_ratio"),
+          py::arg("group_i"), py::arg("group_j"), py::arg("a_ek"),
+          py::arg("reference"), py::arg("a_ek_src"), py::arg("out").noconvert(),
+          py::arg("rows"), py::arg("cols"));
     m.def("bspline_pair_tiers", &bspline_pair_tiers,
           "The pair-order ladder's tier of every pair (i, j) of a block, "
           "(N_i, N_j) int64 (momwire#1772): the table the tiered off-edge "

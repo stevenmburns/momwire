@@ -862,7 +862,14 @@ struct LaneCtx {
     const int64_t *grp_i, *grp_j;
     double a2_ek, a4_ek, b_ek;
     bool ek_floor;
-    std::complex<double> *J;  // (NM, NM, N_i, N_j), C order
+    // where pair (i, j)'s moment pP lands: J[(pP * J_ni + row(i)) * J_nj +
+    // col(j)], (NM, NM, J_ni, J_nj) C order, row / col the identity unless
+    // the call writes into a caller's block (`mw::bspline::MomentOut`)
+    std::complex<double> *J;
+    size_t J_ni, J_nj;
+    const size_t *J_rows, *J_cols;
+    size_t row(size_t i) const { return J_rows ? J_rows[i] : i; }
+    size_t col(size_t j) const { return J_cols ? J_cols[j] : j; }
 };
 
 // One thread's scratch, and the moment-weight table it holds across groups:
@@ -903,7 +910,7 @@ static void lane_group(const LaneCtx &c, LaneScratch<(D + 1) * (D + 1)> &S,
     const double inv_4pi = 1.0 / (4.0 * M_PI);
     const double k = c.k, k_im = c.k_im;
     const vd v_a2 = set1(c.a_squared);
-    const size_t N_i = c.N_i, N_j = c.N_j;
+    const size_t N_j = c.N_j;
     double *const R = S.R, *const inv_R_4pi = S.inv_R_4pi, *const phases = S.phases;
     double *const cos_phases = S.cos_phases, *const sin_phases = S.sin_phases;
     double *const G_re = S.G_re, *const G_im = S.G_im, *const decay = S.decay;
@@ -1044,14 +1051,18 @@ static void lane_group(const LaneCtx &c, LaneScratch<(D + 1) * (D + 1)> &S,
         }
         for (int pP = 0; pP < NMM; pP++) store(acc_im + pP * LN, acc[pP]);
     }
+    // W consecutive destination columns: one interleaved store
+    bool run_out = run;
+    for (size_t l = 1; l < LN; l++) run_out = run_out && c.col(jl[l]) == c.col(jl[0]) + l;
+    const size_t ri = c.row(i);
     for (int pP = 0; pP < NMM; pP++) {
-        std::complex<double> *row = c.J + ((size_t)pP * N_i + i) * N_j;
-        if (run) {
-            store_interleaved(reinterpret_cast<double *>(row + jl[0]),
+        std::complex<double> *row = c.J + ((size_t)pP * c.J_ni + ri) * c.J_nj;
+        if (run_out) {
+            store_interleaved(reinterpret_cast<double *>(row + c.col(jl[0])),
                               load(acc_re + pP * LN), load(acc_im + pP * LN));
         } else {
             for (size_t l = 0; l < LN; l++) {
-                row[jl[l]] = std::complex<double>(acc_re[pP * LN + l], acc_im[pP * LN + l]);
+                row[c.col(jl[l])] = std::complex<double>(acc_re[pP * LN + l], acc_im[pP * LN + l]);
             }
         }
     }
@@ -1077,7 +1088,6 @@ static void lane_group_mixed(const LaneCtx &c, LaneScratch<(D + 1) * (D + 1)> &S
     const double inv_4pi = 1.0 / (4.0 * M_PI);
     const double k = c.k, k_im = c.k_im;
     const vd v_a2 = set1(c.a_squared);
-    const size_t N_i = c.N_i, N_j = c.N_j;
     double *const R = S.R, *const inv_R_4pi = S.inv_R_4pi, *const phases = S.phases;
     double *const cos_phases = S.cos_phases, *const sin_phases = S.sin_phases;
     double *const G_re = S.G_re, *const G_im = S.G_im, *const decay = S.decay;
@@ -1214,7 +1224,7 @@ static void lane_group_mixed(const LaneCtx &c, LaneScratch<(D + 1) * (D + 1)> &S
     }
     for (int pP = 0; pP < NMM; pP++) {
         for (size_t l = 0; l < LN; l++) {
-            c.J[((size_t)pP * N_i + il[l]) * N_j + jl[l]] =
+            c.J[((size_t)pP * c.J_ni + c.row(il[l])) * c.J_nj + c.col(jl[l])] =
                 std::complex<double>(acc_re[pP * LN + l], acc_im[pP * LN + l]);
         }
     }
@@ -1369,7 +1379,12 @@ seg_seg_full_moments_bspline_kernel_impl(
     // momwire#1368: the SOURCE tube's radius b of NEC Eq 89's two-radius
     // factor (T1 = b^2 a^2 / 4R^4, T2 = b^2 / 2R^2, `a_ek` the observer's);
     // negative = b = a_ek, the equal-radius factor to the bit.
-    double a_ek_src = -1.0
+    double a_ek_src = -1.0,
+    // momwire#2256: the moments written straight into a caller's block
+    // (`mw::bspline::MomentOut`), and an empty array returned; null, this
+    // call's own (NM, NM, N_i, N_j) array. Where a moment is stored moves
+    // no bit of it.
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     static_assert(!(EK && COMPLEX_K),
                   "the extended kernel is served for a real k only");
@@ -1405,8 +1420,17 @@ seg_seg_full_moments_bspline_kernel_impl(
     size_t N_j = slj.shape(0);
     const size_t n_tiers = ladder.n_tiers();
 
-    py::array_t<std::complex<double>> J({(size_t)NM, (size_t)NM, N_i, N_j});
-    auto j_view = J.mutable_unchecked<4>();
+    py::array_t<std::complex<double>> J({(size_t)NM, (size_t)NM, out ? size_t(0) : N_i,
+                                         out ? size_t(0) : N_j});
+    if (out && N_i * N_j > 0 &&
+        (out->base == nullptr || out->rows == nullptr || out->cols == nullptr)) {
+        throw std::runtime_error("seg_seg_full_moments_bspline: a MomentOut needs its block and both maps");
+    }
+    // pair (i, j)'s moment pP lands at J_out[(pP * J_ni + row(i)) * J_nj + col(j)]
+    std::complex<double> *const J_out = out ? out->base : (N_i * N_j > 0 ? J.mutable_data() : nullptr);
+    const size_t J_ni = out ? out->Ni : N_i, J_nj = out ? out->Nj : N_j;
+    const size_t *const J_rows = out ? out->rows : nullptr;
+    const size_t *const J_cols = out ? out->cols : nullptr;
 
     // Phase 0: release the GIL for the heavy compute region below.
     py::gil_scoped_release release;
@@ -1737,8 +1761,9 @@ seg_seg_full_moments_bspline_kernel_impl(
             }
         }
 
+        const size_t ri = J_rows ? J_rows[i] : i, cj = J_cols ? J_cols[j] : j;
         for (int pP = 0; pP < NMM; pP++) {
-            j_view(pP / NM, pP % NM, i, j) =
+            J_out[((size_t)pP * J_ni + ri) * J_nj + cj] =
                 std::complex<double>(acc_re[pP], acc_im[pP]);
         }
     };
@@ -1882,7 +1907,11 @@ seg_seg_full_moments_bspline_kernel_impl(
         ctx.a4_ek = a4_ek;
         ctx.b_ek = b_ek;
         ctx.ek_floor = ek_floor;
-        ctx.J = N_i * N_j > 0 ? &j_view(0, 0, 0, 0) : nullptr;
+        ctx.J = J_out;
+        ctx.J_ni = J_ni;
+        ctx.J_nj = J_nj;
+        ctx.J_rows = J_rows;
+        ctx.J_cols = J_cols;
 
         // First pass: whole groups of consecutive columns; an odd order's
         // pairs are walked here, an even one's that straddle wait.
@@ -2041,11 +2070,12 @@ seg_seg_full_moments_bspline_kernel(
     double k_im,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    bool reference = false
+    bool reference = false,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     return seg_seg_full_moments_bspline_kernel_impl<D, COMPLEX_K>(
         seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, k_im,
-        ladder_from_rule(gl_t, gl_w), reference);
+        ladder_from_rule(gl_t, gl_w), reference, nullptr, nullptr, 0.0, -1.0, out);
 }
 
 // Batched (swept-k) variant of seg_seg_full_moments_bspline_kernel.
@@ -2308,7 +2338,8 @@ seg_seg_full_moments_bspline_kernel_ek(
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_j,
     double a_ek,
     bool reference = false,
-    double a_ek_src = -1.0
+    double a_ek_src = -1.0,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     if (group_i.ndim() != 1 || group_j.ndim() != 1 ||
         (seg_l_i.ndim() == 2 && group_i.shape(0) != seg_l_i.shape(0)) ||
@@ -2331,7 +2362,7 @@ seg_seg_full_moments_bspline_kernel_ek(
     // `tests/test_ek_pair_order_ladder_1362.py`.
     return seg_seg_full_moments_bspline_kernel_impl<D, false, true>(
         seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0,
-        ladder, reference, group_i.data(), group_j.data(), a_ek, a_ek_src);
+        ladder, reference, group_i.data(), group_j.data(), a_ek, a_ek_src, out);
 }
 
 // Swept-k (batched) variant of seg_seg_full_moments_bspline_kernel_ek.
@@ -5928,18 +5959,19 @@ seg_seg_full_moments_bspline(
     int max_d,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    bool reference
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     switch (max_d) {
         case 1:
             return seg_seg_full_moments_bspline_kernel<1, false>(
-                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, gl_t, gl_w, reference);
+                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, gl_t, gl_w, reference, out);
         case 2:
             return seg_seg_full_moments_bspline_kernel<2, false>(
-                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, gl_t, gl_w, reference);
+                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, gl_t, gl_w, reference, out);
         case 3:
             return seg_seg_full_moments_bspline_kernel<3, false>(
-                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, gl_t, gl_w, reference);
+                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, gl_t, gl_w, reference, out);
         default:
             throw std::runtime_error(
                 "seg_seg_full_moments_bspline: max_d must be 1, 2 or 3 "
@@ -5968,7 +6000,8 @@ seg_seg_full_moments_bspline_cplx(
     int max_d,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    bool reference
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     if (k.imag() > 0.0) {
         throw std::runtime_error(
@@ -5979,15 +6012,15 @@ seg_seg_full_moments_bspline_cplx(
         case 1:
             return seg_seg_full_moments_bspline_kernel<1, true>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
-                k.real(), k.imag(), gl_t, gl_w, reference);
+                k.real(), k.imag(), gl_t, gl_w, reference, out);
         case 2:
             return seg_seg_full_moments_bspline_kernel<2, true>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
-                k.real(), k.imag(), gl_t, gl_w, reference);
+                k.real(), k.imag(), gl_t, gl_w, reference, out);
         case 3:
             return seg_seg_full_moments_bspline_kernel<3, true>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
-                k.real(), k.imag(), gl_t, gl_w, reference);
+                k.real(), k.imag(), gl_t, gl_w, reference, out);
         default:
             throw std::runtime_error(
                 "seg_seg_full_moments_bspline_cplx: max_d must be 1, 2 or 3 "
@@ -6015,19 +6048,20 @@ seg_seg_full_moments_bspline_tiered(
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_w,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> tier_n_qp,
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_ratio,
-    bool reference
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     PairOrderLadder ladder = ladder_from_arrays(tier_t, tier_w, tier_n_qp, tier_ratio);
     switch (max_d) {
         case 1:
             return seg_seg_full_moments_bspline_kernel_impl<1, false>(
-                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, ladder, reference);
+                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, ladder, reference, nullptr, nullptr, 0.0, -1.0, out);
         case 2:
             return seg_seg_full_moments_bspline_kernel_impl<2, false>(
-                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, ladder, reference);
+                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, ladder, reference, nullptr, nullptr, 0.0, -1.0, out);
         case 3:
             return seg_seg_full_moments_bspline_kernel_impl<3, false>(
-                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, ladder, reference);
+                seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, 0.0, ladder, reference, nullptr, nullptr, 0.0, -1.0, out);
         default:
             throw std::runtime_error(
                 "seg_seg_full_moments_bspline_tiered: max_d must be 1, 2 or 3 "
@@ -6048,7 +6082,8 @@ seg_seg_full_moments_bspline_cplx_tiered(
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_w,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> tier_n_qp,
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_ratio,
-    bool reference
+    bool reference,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     if (k.imag() > 0.0) {
         throw std::runtime_error(
@@ -6060,15 +6095,15 @@ seg_seg_full_moments_bspline_cplx_tiered(
         case 1:
             return seg_seg_full_moments_bspline_kernel_impl<1, true>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
-                k.real(), k.imag(), ladder, reference);
+                k.real(), k.imag(), ladder, reference, nullptr, nullptr, 0.0, -1.0, out);
         case 2:
             return seg_seg_full_moments_bspline_kernel_impl<2, true>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
-                k.real(), k.imag(), ladder, reference);
+                k.real(), k.imag(), ladder, reference, nullptr, nullptr, 0.0, -1.0, out);
         case 3:
             return seg_seg_full_moments_bspline_kernel_impl<3, true>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
-                k.real(), k.imag(), ladder, reference);
+                k.real(), k.imag(), ladder, reference, nullptr, nullptr, 0.0, -1.0, out);
         default:
             throw std::runtime_error(
                 "seg_seg_full_moments_bspline_cplx_tiered: max_d must be 1, 2 or 3 "
@@ -7065,22 +7100,23 @@ seg_seg_full_moments_bspline_ek(
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_j,
     double a_ek,
     bool reference,
-    double a_ek_src
+    double a_ek_src,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     const PairOrderLadder ladder = ladder_from_rule(gl_t, gl_w);
     switch (max_d) {
         case 1:
             return seg_seg_full_moments_bspline_kernel_ek<1>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, ladder,
-                group_i, group_j, a_ek, reference, a_ek_src);
+                group_i, group_j, a_ek, reference, a_ek_src, out);
         case 2:
             return seg_seg_full_moments_bspline_kernel_ek<2>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, ladder,
-                group_i, group_j, a_ek, reference, a_ek_src);
+                group_i, group_j, a_ek, reference, a_ek_src, out);
         case 3:
             return seg_seg_full_moments_bspline_kernel_ek<3>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, ladder,
-                group_i, group_j, a_ek, reference, a_ek_src);
+                group_i, group_j, a_ek, reference, a_ek_src, out);
         default:
             throw std::runtime_error(
                 "seg_seg_full_moments_bspline_ek: max_d must be 1, 2 or 3 "
@@ -7110,7 +7146,8 @@ seg_seg_full_moments_bspline_ek_tiered(
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_j,
     double a_ek,
     bool reference,
-    double a_ek_src
+    double a_ek_src,
+    const mw::bspline::MomentOut *out = nullptr
 ) {
     const PairOrderLadder ladder =
         ladder_from_arrays(tier_t, tier_w, tier_n_qp, tier_ratio);
@@ -7118,15 +7155,15 @@ seg_seg_full_moments_bspline_ek_tiered(
         case 1:
             return seg_seg_full_moments_bspline_kernel_ek<1>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, ladder,
-                group_i, group_j, a_ek, reference, a_ek_src);
+                group_i, group_j, a_ek, reference, a_ek_src, out);
         case 2:
             return seg_seg_full_moments_bspline_kernel_ek<2>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, ladder,
-                group_i, group_j, a_ek, reference, a_ek_src);
+                group_i, group_j, a_ek, reference, a_ek_src, out);
         case 3:
             return seg_seg_full_moments_bspline_kernel_ek<3>(
                 seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, ladder,
-                group_i, group_j, a_ek, reference, a_ek_src);
+                group_i, group_j, a_ek, reference, a_ek_src, out);
         default:
             throw std::runtime_error(
                 "seg_seg_full_moments_bspline_ek_tiered: max_d must be 1, 2 or 3 "
@@ -8406,9 +8443,10 @@ py::array_t<std::complex<double>> seg_seg_full_moments_bspline(
     int max_d,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    bool reference) {
+    bool reference,
+    const mw::bspline::MomentOut *out) {
     return ::seg_seg_full_moments_bspline(seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k, max_d,
-        gl_t, gl_w, reference);
+        gl_t, gl_w, reference, out);
 }
 
 py::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx(
@@ -8421,9 +8459,10 @@ py::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx(
     int max_d,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_t,
     py::array_t<double, py::array::c_style | py::array::forcecast> gl_w,
-    bool reference) {
+    bool reference,
+    const mw::bspline::MomentOut *out) {
     return ::seg_seg_full_moments_bspline_cplx(seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k,
-        max_d, gl_t, gl_w, reference);
+        max_d, gl_t, gl_w, reference, out);
 }
 
 py::array_t<std::complex<double>> seg_seg_full_moments_bspline_tiered(
@@ -8438,9 +8477,10 @@ py::array_t<std::complex<double>> seg_seg_full_moments_bspline_tiered(
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_w,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> tier_n_qp,
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_ratio,
-    bool reference) {
+    bool reference,
+    const mw::bspline::MomentOut *out) {
     return ::seg_seg_full_moments_bspline_tiered(seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k,
-        max_d, tier_t, tier_w, tier_n_qp, tier_ratio, reference);
+        max_d, tier_t, tier_w, tier_n_qp, tier_ratio, reference, out);
 }
 
 py::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx_tiered(
@@ -8455,9 +8495,10 @@ py::array_t<std::complex<double>> seg_seg_full_moments_bspline_cplx_tiered(
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_w,
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> tier_n_qp,
     py::array_t<double, py::array::c_style | py::array::forcecast> tier_ratio,
-    bool reference) {
+    bool reference,
+    const mw::bspline::MomentOut *out) {
     return ::seg_seg_full_moments_bspline_cplx_tiered(seg_l_i, seg_r_i, seg_l_j, seg_r_j,
-        a_squared, k, max_d, tier_t, tier_w, tier_n_qp, tier_ratio, reference);
+        a_squared, k, max_d, tier_t, tier_w, tier_n_qp, tier_ratio, reference, out);
 }
 
 py::array_t<int64_t> bspline_pair_tiers(
@@ -8582,9 +8623,10 @@ py::array_t<std::complex<double>> seg_seg_full_moments_bspline_ek(
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_j,
     double a_ek,
     bool reference,
-    double a_ek_src) {
+    double a_ek_src,
+    const mw::bspline::MomentOut *out) {
     return ::seg_seg_full_moments_bspline_ek(seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared, k,
-        max_d, gl_t, gl_w, group_i, group_j, a_ek, reference, a_ek_src);
+        max_d, gl_t, gl_w, group_i, group_j, a_ek, reference, a_ek_src, out);
 }
 
 py::array_t<std::complex<double>> seg_seg_full_moments_bspline_ek_tiered(
@@ -8603,10 +8645,11 @@ py::array_t<std::complex<double>> seg_seg_full_moments_bspline_ek_tiered(
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> group_j,
     double a_ek,
     bool reference,
-    double a_ek_src) {
+    double a_ek_src,
+    const mw::bspline::MomentOut *out) {
     return ::seg_seg_full_moments_bspline_ek_tiered(seg_l_i, seg_r_i, seg_l_j, seg_r_j, a_squared,
         k, max_d, tier_t, tier_w, tier_n_qp, tier_ratio, group_i, group_j, a_ek, reference,
-        a_ek_src);
+        a_ek_src, out);
 }
 
 py::array_t<std::complex<double>> seg_seg_full_moments_bspline_swept_ek(
