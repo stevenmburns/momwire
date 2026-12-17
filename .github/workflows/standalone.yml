@@ -1745,6 +1745,22 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-gdb
+      # Windows 7 SP1: mingw-w64 r777 (2026-12-16 on the runner image) made
+      # winpthreads import GetSystemTimePreciseAsFileTime, which Windows 7
+      # lacks, and the Win7 import gate below refused both fat programs. Hold
+      # the runtime at the last revision that passed (r598) until winpthreads
+      # falls back on its own; crt, headers and winpthreads move together.
+      - name: hold mingw-w64 runtime at r598 (Windows 7 imports)
+        shell: msys2 {0}
+        run: |
+          v=14.0.0.r598.ge3d18511f-1
+          base=https://repo.msys2.org/mingw/ucrt64
+          pacman -U --noconfirm \
+            $base/mingw-w64-ucrt-x86_64-headers-$v-any.pkg.tar.zst \
+            $base/mingw-w64-ucrt-x86_64-crt-$v-any.pkg.tar.zst \
+            $base/mingw-w64-ucrt-x86_64-libwinpthread-$v-any.pkg.tar.zst \
+            $base/mingw-w64-ucrt-x86_64-winpthreads-$v-any.pkg.tar.zst
+          pacman -Q mingw-w64-ucrt-x86_64-crt mingw-w64-ucrt-x86_64-winpthreads
       - name: toolchain
         shell: msys2 {0}
         run: |
