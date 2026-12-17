@@ -1,0 +1,153 @@
+1
+
+
+
+                                ***********************************************
+                                *                                             *
+                                *  NUMERICAL ELECTROMAGNETICS CODE (NEC-4.2)  *
+                                *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          momwire#1814: a conductivity and a per-metre RLC on one wire                 
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+                                 - - - STRUCTURE SPECIFICATION - - -
+
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+
+  WIRE                                                                               NO. OF    FIRST  LAST     TAG
+  NO.        X1         Y1         Z1          X2         Y2         Z2      RADIUS   SEG.     SEG.   SEG.     NO.
+     1    0.00000   -0.25000    0.00000     0.00000    0.25000    0.00000    0.00050     11        1    11       1
+
+   TOTAL SEGMENTS USED=   11     NO. SEG. IN A SYMMETRIC CELL=   11     SYMMETRY FLAG=  0
+
+
+         - MULTIPLE WIRE JUNCTIONS -
+ JUNCTION    SEGMENTS  (- FOR END 1, + FOR END 2)
+  NONE
+
+
+
+
+                                 - - - - SEGMENTATION DATA - - - -
+
+                                        COORDINATES IN METERS
+
+                         I+ AND I- INDICATE THE SEGMENTS BEFORE AND AFTER I
+
+
+  SEG.   COORDINATES OF SEG. CENTER     SEG.     ORIENTATION ANGLES    WIRE    CONNECTION DATA   TAG
+  NO.       X         Y         Z       LENGTH     ALPHA     BETA      RADIUS    I-   I    I+    NO.
+     1   0.00000  -0.22727   0.00000   0.04545    0.00000  90.00000   0.00050     0    1    2      1
+     2   0.00000  -0.18182   0.00000   0.04545    0.00000  90.00000   0.00050     1    2    3      1
+     3   0.00000  -0.13636   0.00000   0.04545    0.00000  90.00000   0.00050     2    3    4      1
+     4   0.00000  -0.09091   0.00000   0.04545    0.00000  90.00000   0.00050     3    4    5      1
+     5   0.00000  -0.04545   0.00000   0.04545    0.00000  90.00000   0.00050     4    5    6      1
+     6   0.00000   0.00000   0.00000   0.04545    0.00000  90.00000   0.00050     5    6    7      1
+     7   0.00000   0.04545   0.00000   0.04545    0.00000  90.00000   0.00050     6    7    8      1
+     8   0.00000   0.09091   0.00000   0.04545    0.00000  90.00000   0.00050     7    8    9      1
+     9   0.00000   0.13636   0.00000   0.04545    0.00000  90.00000   0.00050     8    9   10      1
+    10   0.00000   0.18182   0.00000   0.04545    0.00000  90.00000   0.00050     9   10   11      1
+    11   0.00000   0.22727   0.00000   0.04545    0.00000  90.00000   0.00050    10   11    0      1
+
+
+
+
+ ***** INPUT LINE  1  LD   5    1    0    0  1.00000E+04  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  2  LD   2    1    0    0  5.00000E+01  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  3  FR   0    1    0    0  2.99793E+02  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  4  GN  -1    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  5  EX   0    1    6    0  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  6  XQ   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 2.9979E+02 MHZ
+                                    WAVELENGTH= 1.0000E+00 METERS
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                            FREE SPACE
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+
+       LOCATION          RESISTANCE   INDUCTANCE  CAPACITANCE       IMPEDANCE (OHMS)     CONDUCTIVITY    TYPE
+    ITAG FROM THRU          OHMS        HENRYS       FARADS        REAL      IMAGINARY    MHOS/METER
+
+       1                                                                                 1.0000E+04     WIRE  
+
+       1                5.0000E+01                                                                     SERIES (PER METER) 
+
+          NOTE: SOME OF THE ABOVE SEGMENTS HAVE BEEN LOADED TWICE - IMPEDANCES ADDED
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+     1     6 1.00000E+00 0.00000E+00 5.97306E-03-2.74000E-03 1.38313E+02 6.34478E+01 5.97306E-03-2.74000E-03 2.98653E-03
+
+
+
+                             - - - CURRENTS AND LOCATION - - -
+
+                     LENGTHS NORMALIZED BY WAVELENGTH (OR 2.*PI/CABS(K))
+
+  SEG.  TAG    COORD. OF SEG. CENTER     SEG.            - - - CURRENT (AMPS) - - -
+  NO.   NO.     X        Y        Z      LENGTH     REAL        IMAG.       MAG.        PHASE
+     1    1   0.0000  -0.2273   0.0000  0.04545   1.0115E-03 -6.7391E-04  1.2154E-03  -33.674
+     2    1   0.0000  -0.1818   0.0000  0.04545   2.6756E-03 -1.7197E-03  3.1806E-03  -32.731
+     3    1   0.0000  -0.1364   0.0000  0.04545   4.0443E-03 -2.4747E-03  4.7414E-03  -31.462
+     4    1   0.0000  -0.0909   0.0000  0.04545   5.0896E-03 -2.9104E-03  5.8629E-03  -29.762
+     5    1   0.0000  -0.0455   0.0000  0.04545   5.7477E-03 -2.9714E-03  6.4703E-03  -27.337
+     6    1   0.0000   0.0000   0.0000  0.04545   5.9731E-03 -2.7400E-03  6.5715E-03  -24.642
+     7    1   0.0000   0.0455   0.0000  0.04545   5.7477E-03 -2.9714E-03  6.4703E-03  -27.337
+     8    1   0.0000   0.0909   0.0000  0.04545   5.0896E-03 -2.9104E-03  5.8629E-03  -29.762
+     9    1   0.0000   0.1364   0.0000  0.04545   4.0443E-03 -2.4747E-03  4.7414E-03  -31.462
+    10    1   0.0000   0.1818   0.0000  0.04545   2.6756E-03 -1.7197E-03  3.1806E-03  -32.731
+    11    1   0.0000   0.2273   0.0000  0.04545   1.0115E-03 -6.7391E-04  1.2154E-03  -33.674
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 2.9865E-03 WATTS
+                                           RADIATED POWER= 1.8015E-03 WATTS
+                                           WIRE LOSS     = 1.1851E-03 WATTS
+                                           EFFICIENCY    =  60.32 PERCENT
+
+
+
+
+ ***** INPUT LINE  7  EN   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+ RUN TIME =     0.001

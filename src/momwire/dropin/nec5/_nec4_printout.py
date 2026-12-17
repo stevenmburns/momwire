@@ -545,7 +545,7 @@ def _load_row(row: LoadRow) -> str:
     and the series/parallel shapes, which no capture carries, are NEC-5's too.
     """
     if row.kind != "FIXED IMPEDANCE":
-        return _printout._load_row(row)
+        return _whole_wire_address(row, _printout._load_row(row))
     canvas = [" "] * 118
 
     def place(text: str, end: int) -> None:
@@ -558,7 +558,19 @@ def _load_row(row: LoadRow) -> str:
     if row.reactance is not None:
         place(_printout._e(row.reactance, 11, 4), 86)
     place(row.kind.ljust(16), 118)
-    return "".join(canvas)
+    return _whole_wire_address(row, "".join(canvas))
+
+
+def _whole_wire_address(row: LoadRow, line: str) -> str:
+    """NEC-4.2's LOCATION columns for a card whose FROM and THRU are both 0
+    (momwire#1661): blank FROM and THRU after the tag of a whole wire, and
+    ``ALL`` in the tag column for every segment (tag 0 too), measured on the
+    licensed NEC-4.2 for every LD type.  NEC-5's row, which the other shapes
+    borrow, prints the zeros."""
+    if row.node_from or row.node_thru:
+        return line
+    tag = f"{row.tag:d}" if row.tag else "ALL"
+    return f"{tag:>8}" + " " * 10 + line[18:]
 
 
 def _port_row(row: PortRow) -> str:

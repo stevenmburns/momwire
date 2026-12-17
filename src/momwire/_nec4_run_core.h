@@ -179,7 +179,7 @@ class PortalSolve {
     void far_elements(const PortalRun &r, std::vector<double> &mid, std::vector<std::complex<double>> &moment);
     // `_near_field_lines`' readout: one NE / NH grid's rows
     PrintNearBlock near_field(const nec5::Card &card, const PortalRun &r);
-    bool loaded_twice(long long group_index) const;
+    bool loaded_twice(long long group_index, const std::vector<nec5::Card> &cards) const;
     // `global_segment(*structure.locate(tag, seg))`
     long long global_segment(const Int &tag, const Int &seg) const;
     // `live_cards(model, plan, group)`'s cards

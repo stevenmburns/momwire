@@ -1032,6 +1032,18 @@ const char *const kNetworkTransparent[] = {"PT", "PQ", "MP"};
 // `_LD_RUN_TRANSPARENT` (momwire#1812): the cards an LD run survives; the nec4
 // dialect adds EK
 const char *const kLdRunTransparent[] = {"PT", "PQ", "MP", "CM", "CE"};
+// `REFUSE_LD_CLEAR_IN_RUN` / `refuse_second_material` (momwire#1814)
+const char *const kRefuseLdClearInRun =
+    "LD -1 directly after another LD card is not served by this engine (momwire#1814): NEC does not "
+    "clear the loads there, and answers with an extra load its loading table does not show; put LD "
+    "-1 before the run of LD cards it is meant to clear, or drop it";
+std::string refuse_second_material(ll ldtyp, const std::string &where) {
+    const std::string what = ldtyp == 5 ? "conductivity" : "per-unit-length RLC";
+    return "LD " + std::to_string(ldtyp) + " gives " + where + " a second " + what +
+           " in one run of LD cards, which this engine does not serve (momwire#1814): NEC adds the "
+           "two, and this engine carries one " +
+           what + " per wire; write one card per wire";
+}
 
 template <std::size_t N>
 bool in(const std::string &m, const char *const (&set)[N]) {
@@ -1233,6 +1245,7 @@ class Parser {
     std::set<Pair> loaded_;
     std::map<Pair, LoadSpec> load_spec_at_;
     bool ld_run_open_ = false;  // `_ld_run_open` (momwire#1812)
+    bool ld_opens_run_ = false;  // `_ld_opens_run` (momwire#1814)
     MaterialState materials_;
     std::map<ll, std::pair<double, double>> wire_insulation_;  // (radius, eps_r)
 
@@ -1496,6 +1509,7 @@ class Parser {
         }
         Int ldtyp_i = card.i(0);
         if (ldtyp_i == Int(-1)) {
+            if (!ld_opens_run_) deck_error(kRefuseLdClearInRun);
             discard_loads();
             return;
         }
@@ -1577,6 +1591,8 @@ class Parser {
         if (r == 0.0 && l == 0.0 && c == 0.0) return;
         DistributedRLC spec{ldtyp == 2 ? "series" : "parallel", r, l, c};
         if (tag.is_zero() && first.is_zero()) {
+            if (materials_.has_global_distributed || !materials_.wire_distributed.empty())
+                deck_error(refuse_second_material(ldtyp, "every wire"));
             materials_.has_global_distributed = true;
             materials_.global_distributed = spec;
             return;
@@ -1588,7 +1604,12 @@ class Parser {
                        " per-unit-length loading on a partial-wire segment range is not supported by "
                        "this engine — a distributed RLC is a wire property and covers whole wires "
                        "only");
-        for (const auto &kv : bw) materials_.wire_distributed[kv.first] = spec;
+        for (const auto &kv : bw) {
+            if (materials_.has_global_distributed || materials_.wire_distributed.count(kv.first))
+                deck_error(refuse_second_material(
+                    ldtyp, "wire " + S(structure().wires[static_cast<std::size_t>(kv.first)].tag)));
+            materials_.wire_distributed[kv.first] = spec;
+        }
     }
 
     void ld5(const Int &tag, const Int &first, const Int &last, double sigma, double mu) {
@@ -1598,6 +1619,8 @@ class Parser {
                        "(`wire_internal_impedance` hard-codes vacuum permeability) and refuses a "
                        "non-unity value rather than silently modelling it as copper");
         if (tag.is_zero() && first.is_zero()) {
+            if (materials_.has_global_conductivity || !materials_.wire_conductivity.empty())
+                deck_error(refuse_second_material(5, "every wire"));
             materials_.has_global_conductivity = true;
             materials_.global_conductivity = sigma;
             return;
@@ -1608,7 +1631,12 @@ class Parser {
             deck_error(
                 "LD 5 conductivity on a partial-wire segment range is not supported by this engine — "
                 "per-wire conductivity covers whole wires only");
-        for (const auto &kv : bw) materials_.wire_conductivity[kv.first] = sigma;
+        for (const auto &kv : bw) {
+            if (materials_.has_global_conductivity || materials_.wire_conductivity.count(kv.first))
+                deck_error(refuse_second_material(
+                    5, "wire " + S(structure().wires[static_cast<std::size_t>(kv.first)].tag)));
+            materials_.wire_conductivity[kv.first] = sigma;
+        }
     }
 
     // -- IS
@@ -1828,7 +1856,8 @@ class Parser {
         // `_ld_run_open` (momwire#1812): the first LD of a new run discards
         // every earlier load; any card but the transparent ones ends a run
         if (m == "LD") {
-            if (!ld_run_open_) discard_loads();
+            ld_opens_run_ = !ld_run_open_;
+            if (ld_opens_run_) discard_loads();
             ld_run_open_ = true;
         } else if (!in(m, kLdRunTransparent) && !(m == "EK" && dialect_ == Dialect::nec4)) {
             ld_run_open_ = false;

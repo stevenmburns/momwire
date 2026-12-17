@@ -915,7 +915,7 @@ def _run(
                 loads=tuple(_load_row(card) for card in group.loads),
                 fill_seconds=result.fill_ms / 1000.0,
                 factor_seconds=result.factor_ms / 1000.0,
-                loaded_twice=solver.loaded_twice(index),
+                loaded_twice=solver.loaded_twice(index, group.loads),
             )
             if preamble
             else None

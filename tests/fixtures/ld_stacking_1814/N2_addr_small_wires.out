@@ -1,0 +1,107 @@
+
+
+
+                               __________________________________________
+                              |                                          |
+                              |  NUMERICAL ELECTROMAGNETICS CODE (nec2c) |
+                              |   Translated to 'C' in Double Precision  |
+                              |__________________________________________|
+
+
+
+                               ---------------- COMMENTS ----------------
+                               momwire#1661: LD 4 and LD 1 each on one whole wire
+                              
+
+
+
+                               -------- STRUCTURE SPECIFICATION --------
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+  WIRE                                                                                 SEG FIRST  LAST  TAG
+   No:        X1         Y1         Z1         X2         Y2         Z2       RADIUS   No:   SEG   SEG  No:
+     1     0.00000   -0.25000    0.00000    0.00000    0.25000    0.00000    0.00050     3     1     3    1
+     2     0.20000   -0.26000    0.00000    0.20000    0.26000    0.00000    0.00050     3     4     6    2
+
+     TOTAL SEGMENTS USED: 6   SEGMENTS IN A SYMMETRIC CELL: 6   SYMMETRY FLAG: 0
+
+
+                               ---------- SEGMENTATION DATA ----------
+                                        COORDINATES IN METERS
+                            I+ AND I- INDICATE THE SEGMENTS BEFORE AND AFTER I
+
+   SEG    COORDINATES OF SEGM CENTER     SEGM    ORIENTATION ANGLES    WIRE    CONNECTION DATA   TAG
+   No:       X         Y         Z      LENGTH     ALPHA      BETA    RADIUS    I-     I    I+   No:
+     1    0.0000   -0.1667    0.0000    0.1667    0.0000   90.0000    0.0005     0     1     2     1
+     2    0.0000   -0.0000    0.0000    0.1667    0.0000   90.0000    0.0005     1     2     3     1
+     3    0.0000    0.1667    0.0000    0.1667    0.0000   90.0000    0.0005     2     3     0     1
+     4    0.2000   -0.1733    0.0000    0.1733    0.0000   90.0000    0.0005     0     4     5     2
+     5    0.2000    0.0000    0.0000    0.1733    0.0000   90.0000    0.0005     4     5     6     2
+     6    0.2000    0.1733    0.0000    0.1733    0.0000   90.0000    0.0005     5     6     0     2
+
+
+
+  DATA CARD No:   1 LD   4     1     0     0  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+  DATA CARD No:   2 LD   1     2     0     0  1.00000E+04  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+  DATA CARD No:   3 FR   0     1     0     0  2.99793E+02  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+  DATA CARD No:   4 GN  -1     0     0     0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+  DATA CARD No:   5 EX   0     1     2     0  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+  DATA CARD No:   6 XQ   0     0     0     0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+
+                               --------- FREQUENCY --------
+                                FREQUENCY : 2.9979E+02 MHz
+                                WAVELENGTH: 1.0000E+00 Mtr
+
+                        APPROXIMATE INTEGRATION EMPLOYED FOR SEGMENTS 
+                        THAT ARE MORE THAN 1.000 WAVELENGTHS APART
+
+
+                          ------ STRUCTURE IMPEDANCE LOADING ------
+  LOCATION        RESISTANCE  INDUCTANCE  CAPACITANCE     IMPEDANCE (OHMS)   CONDUCTIVITY  CIRCUIT
+  ITAG FROM THRU     OHMS       HENRYS      FARADS       REAL     IMAGINARY   MHOS/METER      TYPE
+     1                                                1.0000E+00                           FIXED IMPEDANCE 
+     2            1.0000E+04                                                               PARALLEL
+
+
+                            -------- ANTENNA ENVIRONMENT --------
+                            FREE SPACE
+
+
+                             ---------- MATRIX TIMING ----------
+                               FILL: 0 msec  FACTOR: 0 msec
+
+
+                        --------- ANTENNA INPUT PARAMETERS ---------
+  TAG   SEG       VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)     POWER
+  No:   No:     REAL      IMAGINARY     REAL      IMAGINARY     REAL      IMAGINARY    REAL       IMAGINARY   (WATTS)
+    1     2  1.0000E+00  0.0000E+00  9.5636E-03 -5.0540E-03  8.1737E+01  4.3195E+01  9.5636E-03 -5.0540E-03  4.7818E-03
+
+
+                           -------- CURRENTS AND LOCATION --------
+                                  DISTANCES IN WAVELENGTHS
+
+   SEG  TAG    COORDINATES OF SEGM CENTER     SEGM    ------------- CURRENT (AMPS) -------------
+   No:  No:       X         Y         Z      LENGTH     REAL      IMAGINARY    MAGN        PHASE
+     1    1    0.0000   -0.1667    0.0000   0.16666  4.9447E-03 -2.9638E-03  5.7649E-03  -30.937
+     2    1    0.0000   -0.0000    0.0000   0.16666  9.5636E-03 -5.0540E-03  1.0817E-02  -27.855
+     3    1    0.0000    0.1667    0.0000   0.16666  4.9447E-03 -2.9638E-03  5.7649E-03  -30.937
+     4    2    0.2000   -0.1733    0.0000   0.17333 -2.1881E-05  1.8014E-05  2.8342E-05  140.536
+     5    2    0.2000    0.0000    0.0000   0.17333 -2.0837E-05  3.0668E-05  3.7077E-05  124.194
+     6    2    0.2000    0.1733    0.0000   0.17333 -2.1881E-05  1.8014E-05  2.8342E-05  140.536
+
+
+                               ---------- POWER BUDGET ---------
+                               INPUT POWER   =  4.7818E-03 Watts
+                               RADIATED POWER=  4.6751E-03 Watts
+                               STRUCTURE LOSS=  1.0664E-04 Watts
+                               NETWORK LOSS  =  0.0000E+00 Watts
+                               EFFICIENCY    =   97.77 Percent
+
+
+
+  DATA CARD No:   7 EN   0     0     0     0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+  TOTAL RUN TIME: 0 msec
