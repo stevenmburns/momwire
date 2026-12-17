@@ -1580,10 +1580,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
                 f"feed_readout must be 'centre' or 'variational', got {feed_readout!r}"
             )
         self.feed_readout = feed_readout
-        if feed_model not in ("segment", "point"):
-            raise ValueError(
-                f"feed_model must be 'segment' or 'point', got {feed_model!r}"
-            )
+        _wire_spec.check_feed_model(feed_model, ("segment", "point"))
         self.feed_model = feed_model
         # Node gaps (issue #305) are BSplineSolver's wire-end spelling of the
         # series port this family already carries as `node_ports` (M5b): each

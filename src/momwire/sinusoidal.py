@@ -1590,10 +1590,7 @@ class SinusoidalSolver(
             feed_wire_index = _sites["feed_wire_index"][0][0]
         if junction_ports:
             self._reject_junction_ports()
-        if feed_model not in ("segment", "point"):
-            raise ValueError(
-                f"feed_model must be 'segment' or 'point', got {feed_model!r}"
-            )
+        _wire_spec.check_feed_model(feed_model, ("segment", "point"))
         if feed_model == "point":
             self._reject_point_feed_model()
         self.feed_model = feed_model
@@ -1823,9 +1820,7 @@ class SinusoidalSolver(
         # (`_medium_spec.soil_free_ends`), before anything reads the geometry.
         wires, self.soil_ends = _medium_spec.soil_free_ends(wires, self.ground_z)
         self.wires_polylines = [np.asarray(w, dtype=float) for w in wires]
-        for i, pl in enumerate(self.wires_polylines):
-            if pl.ndim != 2 or pl.shape[0] < 2 or pl.shape[1] != 3:
-                raise ValueError(f"wire {i}: polyline must be (M, 3) with M >= 2")
+        _wire_spec.check_polylines(self.wires_polylines)
 
         # momwire#282 stage 1: ground CONTACT under the reflection-
         # coefficient ground is refused, at construction. Same condition,
@@ -1877,59 +1872,30 @@ class SinusoidalSolver(
             insulation_loss_tangent,
         )
 
-        if n_per_edge_per_wire is None:
-            n_per_edge_per_wire = [None] * n_w
-        if len(n_per_edge_per_wire) != n_w:
-            raise ValueError(
-                f"n_per_edge_per_wire length {len(n_per_edge_per_wire)} "
-                f"!= number of wires {n_w}"
-            )
+        self.n_per_edge_per_wire = _wire_spec.normalize_mesh(
+            self.wires_polylines,
+            n_per_edge_per_wire,
+            self.nsegs,
+            int_counts=False,
+            every_edge=False,
+            terse=False,
+        )
 
-        self.n_per_edge_per_wire = []
-        for i, (pl, npe) in enumerate(zip(self.wires_polylines, n_per_edge_per_wire)):
-            n_edges_w = pl.shape[0] - 1
-            if npe is None:
-                npe = self.nsegs
-            if np.isscalar(npe):
-                npe = [int(npe)] * n_edges_w
-            npe = list(npe)
-            if len(npe) != n_edges_w:
-                raise ValueError(
-                    f"wire {i}: n_per_edge length {len(npe)} "
-                    f"!= number of edges {n_edges_w}"
-                )
-            self.n_per_edge_per_wire.append(npe)
-
-        if feeds is None:
-            if not (0 <= feed_wire_index < n_w):
-                raise ValueError(f"feed_wire_index {feed_wire_index} out of range")
-            self.feeds = [(int(feed_wire_index), feed_arclength, 1.0 + 0.0j)]
-        else:
-            # feeds=[] is legal only when the model is driven entirely through
-            # junction ports (issue #172's rule, mirrored from BSplineSolver)
-            # or through node ports/gaps (#182/#305) — the Galerkin subclass
-            # declares those BEFORE super().__init__ runs, via the attribute,
-            # because this base's signature never learns the port kwargs.
-            if (
-                len(feeds) == 0
-                and not junction_ports
-                and not getattr(self, "_node_drive_declared", False)
-            ):
-                raise ValueError("feeds must contain at least one entry")
-            norm = []
-            for i, f in enumerate(feeds):
-                if len(f) != 3:
-                    raise ValueError(
-                        f"feeds[{i}]: expected (wire_index, arclength, voltage), got {f!r}"
-                    )
-                w_i, arc_i, v_i = f
-                if not (0 <= w_i < n_w):
-                    raise ValueError(
-                        f"feeds[{i}]: wire_index {w_i} out of range [0, {n_w})"
-                    )
-                arc_i = None if arc_i is None else float(arc_i)
-                norm.append((int(w_i), arc_i, complex(v_i)))
-            self.feeds = norm
+        # feeds=[] is legal only when the model is driven entirely through
+        # junction ports (issue #172's rule, mirrored from BSplineSolver) or
+        # through node ports/gaps (#182/#305) — the Galerkin subclass declares
+        # those BEFORE super().__init__ runs, via the attribute, because this
+        # base's signature never learns the port kwargs.
+        self.feeds = _wire_spec.normalize_feeds(
+            feeds,
+            feed_wire_index,
+            feed_arclength,
+            n_w,
+            other_ports=(
+                junction_ports,
+                getattr(self, "_node_drive_declared", False),
+            ),
+        )
 
         self.feed_wire_index = self.feeds[0][0] if self.feeds else None
         self.feed_arclength = self.feeds[0][1] if self.feeds else None

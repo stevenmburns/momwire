@@ -2125,10 +2125,7 @@ class BSplineSolver(
         # containing s_f (Eq 187's convention). Both are gap models, so
         # combining "segment" with the cos²-bump `feed_smoothing_factor` is
         # meaningless — each replaces the point drive outright.
-        if feed_model not in ("point", "segment"):
-            raise ValueError(
-                f"feed_model must be 'point' or 'segment', got {feed_model!r}"
-            )
+        _wire_spec.check_feed_model(feed_model, ("point", "segment"))
         if feed_model == "segment" and feed_smoothing_factor is not None:
             raise ValueError(
                 "feed_model='segment' and feed_smoothing_factor are mutually "
@@ -2147,9 +2144,7 @@ class BSplineSolver(
         # (`_medium_spec.soil_free_ends`), before anything reads the geometry.
         wires, self.soil_ends = _medium_spec.soil_free_ends(wires, self.ground_z)
         self.wires_polylines = [np.asarray(w, dtype=float) for w in wires]
-        for i, pl in enumerate(self.wires_polylines):
-            if pl.ndim != 2 or pl.shape[0] < 2 or pl.shape[1] != 3:
-                raise ValueError(f"wire {i}: polyline must be (M, 3) with M >= 2")
+        _wire_spec.check_polylines(self.wires_polylines)
         # momwire#2237 (`snap_congruent`): rotated copies that agree only to
         # the deck's print precision become exact copies, HERE, before the
         # ground contact, the junctions or any fill reads a coordinate. The
@@ -2222,51 +2217,25 @@ class BSplineSolver(
         self._cached_loading_gram = None
         self._cached_charge_gram = None
 
-        if n_per_edge_per_wire is None:
-            n_per_edge_per_wire = [None] * n_w
-        if len(n_per_edge_per_wire) != n_w:
-            raise ValueError(
-                f"n_per_edge_per_wire length {len(n_per_edge_per_wire)} != n_wires {n_w}"
-            )
+        self.n_per_edge_per_wire = _wire_spec.normalize_mesh(
+            self.wires_polylines,
+            n_per_edge_per_wire,
+            self.nsegs,
+            int_counts=False,
+            every_edge=False,
+            terse=True,
+        )
 
-        self.n_per_edge_per_wire = []
-        for i, (pl, npe) in enumerate(zip(self.wires_polylines, n_per_edge_per_wire)):
-            n_edges_w = pl.shape[0] - 1
-            if npe is None:
-                npe = self.nsegs
-            if np.isscalar(npe):
-                npe = [int(npe)] * n_edges_w
-            npe = list(npe)
-            if len(npe) != n_edges_w:
-                raise ValueError(
-                    f"wire {i}: n_per_edge length {len(npe)} != n_edges {n_edges_w}"
-                )
-            self.n_per_edge_per_wire.append(npe)
-
-        if feeds is None:
-            if not (0 <= feed_wire_index < n_w):
-                raise ValueError(f"feed_wire_index {feed_wire_index} out of range")
-            self.feeds = [(int(feed_wire_index), feed_arclength, 1.0 + 0.0j)]
-        else:
-            if len(feeds) == 0 and not junction_ports and not node_gaps:
-                # Junction ports (issue #172) and node gaps (issue #305) are
-                # drive/readout ports in their own right, so a solve driven
-                # entirely through them needs no gap feed at all.
-                raise ValueError("feeds must contain at least one entry")
-            norm = []
-            for i, f in enumerate(feeds):
-                if len(f) != 3:
-                    raise ValueError(
-                        f"feeds[{i}]: expected (wire_index, arclength, voltage), got {f!r}"
-                    )
-                w_i, arc_i, v_i = f
-                if not (0 <= w_i < n_w):
-                    raise ValueError(
-                        f"feeds[{i}]: wire_index {w_i} out of range [0, {n_w})"
-                    )
-                arc_i = None if arc_i is None else float(arc_i)
-                norm.append((int(w_i), arc_i, complex(v_i)))
-            self.feeds = norm
+        # Junction ports (issue #172) and node gaps (issue #305) are
+        # drive/readout ports in their own right, so a solve driven entirely
+        # through them needs no gap feed at all.
+        self.feeds = _wire_spec.normalize_feeds(
+            feeds,
+            feed_wire_index,
+            feed_arclength,
+            n_w,
+            other_ports=(junction_ports, node_gaps),
+        )
 
         # Back-compat scalars — None when driven entirely through junction
         # ports (feeds=[] with junction_ports, issue #172).

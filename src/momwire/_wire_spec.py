@@ -112,6 +112,117 @@ def seg_radius(radius_per_wire, segs_per_wire):
     return np.repeat(radius_per_wire, segs_per_wire)
 
 
+def check_polylines(wires_polylines):
+    """Refuse a wire that is not an ``(M, 3)`` polyline with ``M >= 2``.
+    `wires_polylines` are arrays already."""
+    for i, pl in enumerate(wires_polylines):
+        if pl.ndim != 2 or pl.shape[0] < 2 or pl.shape[1] != 3:
+            raise ValueError(f"wire {i}: polyline must be (M, 3) with M >= 2")
+
+
+def normalize_mesh(
+    wires_polylines, n_per_edge_per_wire, nsegs, *, int_counts, every_edge, terse
+):
+    """`n_per_edge_per_wire` → one list of per-edge segment counts per wire.
+
+    A wire's entry is None (every edge `nsegs`), a scalar (every edge that
+    count, as ``int``) or one count per edge. The families differ, and each
+    keeps its own behaviour (sharing audit FE-1, held by
+    tests/test_constructor_spec_fe1.py):
+
+    - `int_counts`: a per-edge sequence is cast entry by entry to ``int``;
+      False keeps its entries as given (``list(npe)``).
+    - `every_edge`: refuse a count below 1, after the length check.
+    - `terse`: the length messages say ``n_wires`` / ``n_edges`` and not
+      ``number of wires`` / ``number of edges``.
+    """
+    n_w = len(wires_polylines)
+    if n_per_edge_per_wire is None:
+        n_per_edge_per_wire = [None] * n_w
+    if len(n_per_edge_per_wire) != n_w:
+        wires_word = "n_wires" if terse else "number of wires"
+        raise ValueError(
+            f"n_per_edge_per_wire length {len(n_per_edge_per_wire)} "
+            f"!= {wires_word} {n_w}"
+        )
+    edges_word = "n_edges" if terse else "number of edges"
+    out = []
+    for i, (pl, npe) in enumerate(zip(wires_polylines, n_per_edge_per_wire)):
+        n_edges_w = pl.shape[0] - 1
+        if npe is None:
+            npe = nsegs
+        if np.isscalar(npe):
+            npe = [int(npe)] * n_edges_w
+        npe = [int(v) for v in npe] if int_counts else list(npe)
+        if len(npe) != n_edges_w:
+            raise ValueError(
+                f"wire {i}: n_per_edge length {len(npe)} != {edges_word} {n_edges_w}"
+            )
+        if every_edge and any(v < 1 for v in npe):
+            raise ValueError(f"wire {i}: every edge needs >= 1 segment")
+        out.append(npe)
+    return out
+
+
+FEEDS_EMPTY_REFUSAL = "feeds must contain at least one entry"
+
+
+def normalize_feeds(
+    feeds,
+    feed_wire_index,
+    feed_arclength,
+    n_wires,
+    *,
+    other_ports=(),
+    empty_refusal=FEEDS_EMPTY_REFUSAL,
+    empty_after_entries=False,
+):
+    """`feeds` → ``[(wire_index, arclength or None, complex voltage), ...]``.
+
+    ``feeds=None`` is one 1 V feed on `feed_wire_index` at `feed_arclength`.
+    An empty list is refused with `empty_refusal` unless one of
+    `other_ports` (the family's other drive specs) is truthy; their
+    truthiness is read only for an empty list, in order, stopping at the
+    first truthy one. Emptiness is tested with ``len(feeds)`` before the
+    entries are read, or, with `empty_after_entries`, on the normalised list
+    after them, which is razor2p's order.
+    """
+    if feeds is None:
+        if not (0 <= feed_wire_index < n_wires):
+            raise ValueError(f"feed_wire_index {feed_wire_index} out of range")
+        return [(int(feed_wire_index), feed_arclength, 1.0 + 0.0j)]
+    if not empty_after_entries and len(feeds) == 0 and _no_port(other_ports):
+        raise ValueError(empty_refusal)
+    norm = []
+    for i, f in enumerate(feeds):
+        if len(f) != 3:
+            raise ValueError(
+                f"feeds[{i}]: expected (wire_index, arclength, voltage), got {f!r}"
+            )
+        w_i, arc_i, v_i = f
+        if not (0 <= w_i < n_wires):
+            raise ValueError(
+                f"feeds[{i}]: wire_index {w_i} out of range [0, {n_wires})"
+            )
+        norm.append((int(w_i), None if arc_i is None else float(arc_i), complex(v_i)))
+    if empty_after_entries and not norm and _no_port(other_ports):
+        raise ValueError(empty_refusal)
+    return norm
+
+
+def _no_port(ports):
+    return all(not p for p in ports)
+
+
+def check_feed_model(feed_model, allowed):
+    """Refuse a `feed_model` outside the two-entry `allowed`, which the
+    message names in the family's own order."""
+    if feed_model not in allowed:
+        raise ValueError(
+            f"feed_model must be {allowed[0]!r} or {allowed[1]!r}, got {feed_model!r}"
+        )
+
+
 def check_junction_coincidence(wires_polylines, n_per_edge_per_wire, junctions):
     """Refuse junction groups whose member wire-ends do not coincide.
 
