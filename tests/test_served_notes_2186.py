@@ -76,7 +76,11 @@ def test_a_radial_screen_is_served_by_rotational_symmetry(tmp_path):
     lines = text.splitlines()
     # line 2 may go on to say "uncertified on this platform" (macOS)
     assert " +rotational_symmetry" in lines[1], lines[1]
-    assert lines[2] == " momwire: rotational_symmetry used (4 sectors)"
+    # 32 radials at eight decimals about the origin: exact only at 4 sectors,
+    # which the route took before momwire#2340; now all 32, idealised.
+    assert lines[2].startswith(
+        " momwire: rotational_symmetry used (32 sectors, deck snapped by up to "
+    ), lines[2]
     assert lines[3:5] == ["", ""]
 
 
