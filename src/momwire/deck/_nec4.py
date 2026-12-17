@@ -509,6 +509,9 @@ class _Nec4Parser(_Nec2Parser):
     # NEC-2's KH (`nec2_far_approx`) is not this dialect's: KH refuses here
     # whatever that feature says.
     _reads_kh = False
+    # NEC-4.2's LD 5 is the exact internal impedance, not nec2c's surface
+    # impedance (momwire#2400).
+    _nec2c_skin = False
 
     def __init__(self) -> None:
         super().__init__()

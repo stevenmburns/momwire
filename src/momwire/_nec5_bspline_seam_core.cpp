@@ -145,7 +145,7 @@ bspline::WireArgs wire_args(const BSplineFrontInputs &in) {
     wa.has_conductivity = in.has_conductivity;
     wa.conductivity = in.conductivity;
     wa.has_rlc = in.has_rlc;
-    for (const auto &e : in.rlc) wa.rlc.push_back({e.kind, e.r, e.l, e.c});
+    for (const auto &e : in.rlc) wa.rlc.push_back({e.kind, e.r, e.l, e.c, e.skin});
     for (const auto &f : in.feeds) wa.feeds.push_back({f.wire, f.arc});
     for (const auto &g : in.node_gaps) wa.node_gaps.push_back({g.wire, g.end == End::start});
     wa.junctions_given = !in.junctions.empty();
@@ -283,6 +283,7 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         r.r = e.r;
         r.l = e.l;
         r.c = e.c;
+        r.skin = e.skin;
         fr->loading.rlc.push_back(r);
     }
     // `exact_kernel="auto"` (`_resolve_exact_kernel_auto`): on when the route

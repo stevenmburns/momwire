@@ -155,6 +155,7 @@ struct Conductivity {  // Nec5Conductivity
 struct DistributedRLC {  // _wire_loading.DistributedRLC
     std::string kind;  // "series", "parallel"
     double r = 0, l = 0, c = 0;
+    double skin = 0;  // the nec2 dialect's only (momwire#2400): 0 here
 };
 
 struct DistributedRLCCard {  // Nec5DistributedRLC

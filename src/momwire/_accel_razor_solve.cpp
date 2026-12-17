@@ -619,6 +619,7 @@ mw::razor::FrontInputs front_inputs(const py::dict &kw) {
                 e.r = v.attr("r").cast<double>();
                 e.l = v.attr("l").cast<double>();
                 e.c = v.attr("c").cast<double>();
+                e.skin = v.attr("skin").cast<double>();
             }
             in.loading.rlc.push_back(e);
         }
@@ -1355,7 +1356,7 @@ py::dict seam_kwargs(const mw::nec5::Prepared &p) {
                 rlc.append(py::none());
             else
                 rlc.append(rlc_type(e.kind == mw::razor::WireRLC::series ? "series" : "parallel",
-                                    e.r, e.l, e.c));
+                                    e.r, e.l, e.c, e.skin));
         }
         kw["distributed_rlc"] = rlc;
     }
@@ -1598,7 +1599,7 @@ py::dict bspline_kwargs(const mw::nec5::Prepared &p) {
             if (e.kind == 0)
                 rlc.append(py::none());
             else
-                rlc.append(rlc_type(e.kind == 1 ? "series" : "parallel", e.r, e.l, e.c));
+                rlc.append(rlc_type(e.kind == 1 ? "series" : "parallel", e.r, e.l, e.c, e.skin));
         }
         kw["distributed_rlc"] = rlc;
     }
@@ -1687,7 +1688,7 @@ py::list bspline_front_geometry(py::bytes latin1, uintptr_t syrk_addr,
         wa.has_conductivity = in.has_conductivity;
         wa.conductivity = in.conductivity;
         wa.has_rlc = in.has_rlc;
-        for (const auto &e : in.rlc) wa.rlc.push_back({e.kind, e.r, e.l, e.c});
+        for (const auto &e : in.rlc) wa.rlc.push_back({e.kind, e.r, e.l, e.c, e.skin});
         for (const auto &f : in.feeds) wa.feeds.push_back({f.wire, f.arc});
         for (const auto &g : in.node_gaps) wa.node_gaps.push_back({g.wire, g.end == mw::nec5::End::start});
         wa.junctions_given = !in.junctions.empty();

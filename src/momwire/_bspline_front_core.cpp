@@ -50,7 +50,7 @@ double round9(double x) { return std::nearbyint(x * 1e9) / 1e9 + 0.0; }
 bool same_value(double a, double b) { return (std::isnan(a) && std::isnan(b)) || a == b; }
 bool same_rlc(const WireArgs::RLC &a, const WireArgs::RLC &b) {
     if (a.kind == 0 || b.kind == 0) return a.kind == b.kind;
-    return a.kind == b.kind && a.r == b.r && a.l == b.l && a.c == b.c;
+    return a.kind == b.kind && a.r == b.r && a.l == b.l && a.c == b.c && a.skin == b.skin;
 }
 
 }  // namespace

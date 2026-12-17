@@ -55,6 +55,7 @@ const ll kMaxCount = 1000000;       // frequencies, address ranges
 
 const double kPi = 3.141592653589793;  // math.pi
 const double kDeg = kPi / 180.0;       // _nec2_geometry._DEG
+const double kNec2cMu0 = 120.0 * kPi / 2.998e8;  // _wire_loading.NEC2C_MU0
 const double kSmin = 1e-3;             // _SMIN
 const double kNodeEps = 1e-9;          // _NODE_EPS
 const double kDefaultFrequencyMHz = 299.8;
@@ -1938,6 +1939,21 @@ class Parser {
             double d = piece.length() / static_cast<double>(piece.n_seg);
             distributed.c = distributed.c * d * d;
         }
+        if (has_c && dialect_ == Dialect::nec2) {
+            // `_material_for`: nec2c's LD 5 is the surface impedance
+            // (momwire#2400, `_wire_loading.nec2c_skin`), carried beside any
+            // LD 2 / LD 3 as the distributed entry's `skin`
+            const double radius = structure().wires[static_cast<std::size_t>(wire)].radius;
+            const double skin = std::sqrt(kNec2cMu0 / (2.0 * conductivity)) / (2.0 * kPi * radius);
+            if (!has_d) {
+                has_d = true;
+                distributed = DistributedRLC();
+                distributed.kind = "series";
+            }
+            distributed.skin = skin;
+            has_c = false;
+            conductivity = 0;
+        }
         if (!has_c && ii == wire_insulation_.end() && !has_d) return false;
         out = WireMaterial();
         out.has_conductivity = has_c;
@@ -2288,6 +2304,7 @@ std::string dump_model(const Model &m, const std::string &p) {
                 o.f(d + ".r", mt.distributed.r);
                 o.f(d + ".l", mt.distributed.l);
                 o.f(d + ".c", mt.distributed.c);
+                o.f(d + ".skin", mt.distributed.skin);
             } else {
                 o.none(r + ".distributed_rlc");
             }

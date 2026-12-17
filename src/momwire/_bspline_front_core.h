@@ -49,7 +49,7 @@ struct WireArgs {
     std::vector<double> conductivity;
     struct RLC {
         int kind = 0;
-        double r = 0, l = 0, c = 0;
+        double r = 0, l = 0, c = 0, skin = 0;
     };
     bool has_rlc = false;
     std::vector<RLC> rlc;

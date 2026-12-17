@@ -69,8 +69,9 @@ struct LoadSpec {  // model.LoadSpec
 struct DistributedRLC {  // _wire_loading.DistributedRLC
     std::string kind;  // "series" (LD 2), "parallel" (LD 3)
     double r = 0, l = 0, c = 0;
+    double skin = 0;  // the nec2 dialect's LD 5 (momwire#2400)
     bool operator==(const DistributedRLC &o) const {
-        return kind == o.kind && r == o.r && l == o.l && c == o.c;
+        return kind == o.kind && r == o.r && l == o.l && c == o.c && skin == o.skin;
     }
     bool operator!=(const DistributedRLC &o) const { return !(*this == o); }
 };

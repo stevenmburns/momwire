@@ -13,6 +13,7 @@ import math
 
 import pytest
 
+from momwire._wire_loading import nec2c_skin
 from momwire.deck import DeckError, parse, parse_card, tokenize
 from momwire.deck._nec2 import (
     _ARMING_CARDS,
@@ -1822,18 +1823,34 @@ def test_the_expansion_limit_counts_the_card_as_written_not_the_replicas():
     )
 
 
+def _ld5(wire):
+    """The conductivity a wire's LD 5 was read with, or None.  The nec2
+    dialect carries it as nec2c's surface impedance (momwire#2400), a
+    ``skin`` on the wire's distributed RLC with no conductivity left; this
+    inverts :func:`~momwire._wire_loading.nec2c_skin` checking it is exactly
+    that for some conductivity the test names."""
+    m = wire.material
+    if m is None or m.distributed_rlc is None or not m.distributed_rlc.skin:
+        return None
+    assert m.conductivity is None
+    for sigma in (5.8e7,):
+        if m.distributed_rlc.skin == nec2c_skin(wire.radius, sigma):
+            return sigma
+    raise AssertionError(m.distributed_rlc)
+
+
 def test_ld5_conductivity_inside_a_live_cell_reaches_every_copy():
     """§#the-symmetric-cell: a type-5 conductivity lands in the same matrix
     diagonal a lumped load does, so it is cell-scoped the same way."""
     model = parse(_CELL_PAIR.format(ld="LD 5 1 0 0 5.8e7\n"))
-    assert [w.material.conductivity for w in model.wires] == [5.8e7, 5.8e7]
+    assert [_ld5(w) for w in model.wires] == [5.8e7, 5.8e7]
 
 
 def test_ld5_whole_structure_conductivity_serves_under_a_live_cell():
     """§#the-symmetric-cell: the whole-structure form already names every
     copy, so it never reaches the cell rule at all."""
     model = parse(_CELL_PAIR.format(ld="LD 5 0 0 0 5.8e7\n"))
-    assert [w.material.conductivity for w in model.wires] == [5.8e7, 5.8e7]
+    assert [_ld5(w) for w in model.wires] == [5.8e7, 5.8e7]
 
 
 def test_is_under_a_live_cell_refuses_by_name():
@@ -1868,7 +1885,7 @@ def test_ld5_whole_structure_form():
         "GW 2 4 0. 1. 0. 1. 1. 0. 1.E-3\n"
         "GE 0\nEX 0 1 3 0 1.\nFR 0 1 0 0 14.\nLD 5 0 0 0 5.8e7\nXQ\nNX\n"
     )
-    assert [w.material.conductivity for w in model.wires] == [5.8e7, 5.8e7]
+    assert [_ld5(w) for w in model.wires] == [5.8e7, 5.8e7]
 
 
 def test_ld5_ranged_form_sets_it_per_wire():
@@ -1878,7 +1895,7 @@ def test_ld5_ranged_form_sets_it_per_wire():
         "GW 2 4 0. 1. 0. 1. 1. 0. 1.E-3\n"
         "GE 0\nEX 0 1 3 0 1.\nFR 0 1 0 0 14.\nLD 5 1 0 0 5.8e7\nXQ\nNX\n"
     )
-    assert model.wires[0].material.conductivity == 5.8e7
+    assert _ld5(model.wires[0]) == 5.8e7
     assert model.wires[1].material is None
 
 
@@ -1894,7 +1911,7 @@ def test_ld5_mu_omitted_or_unity_all_serve_the_same_conductivity(ld_tail):
         "GE 0\nEX 0 1 3 0 1.\nFR 0 1 0 0 14.\n"
         f"LD 5 0 0 0 5.8e7{ld_tail}\nXQ\nNX\n"
     )
-    assert [w.material.conductivity for w in model.wires] == [5.8e7, 5.8e7]
+    assert [_ld5(w) for w in model.wires] == [5.8e7, 5.8e7]
 
 
 def test_ld5_refuses_a_non_unity_permeability_by_name():

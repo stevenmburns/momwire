@@ -85,7 +85,7 @@ cd wire_internal_impedance(double omega, double radius, double sigma) {
 
 // `rlc_impedance(kind, r, l, c, omega)` with `omega` a 0-d array (the
 // per-metre reading, `DistributedRLC.impedance_per_metre`).
-cd rlc_per_metre(const WireRLC &e, double omega) {
+cd rlc_triple_per_metre(const WireRLC &e, double omega) {
     const auto j_omega = [&](double v) {
         return scalar_mul(fused_mul(cd(0.0, 1.0), cd(omega, 0.0)), cd(v, 0.0));
     };
@@ -101,6 +101,17 @@ cd rlc_per_metre(const WireRLC &e, double omega) {
     if (truthy(e.l)) y = add(y, np_div(cd(1.0, 0.0), j_omega(e.l)));
     if (truthy(e.c)) y = add(y, j_omega(e.c));
     return np_div(cd(1.0, 0.0), y);
+}
+
+// `DistributedRLC.impedance_per_metre`: the triple, then nec2c's LD 5
+// (momwire#2400), t = skin * sqrt(omega) added to both parts.
+cd rlc_per_metre(const WireRLC &e, double omega) {
+    cd z = rlc_triple_per_metre(e, omega);
+    if (truthy(e.skin)) {
+        const double t = e.skin * std::sqrt(omega);
+        z = cd(z.real() + t, z.imag() + t);
+    }
+    return z;
 }
 
 }  // namespace

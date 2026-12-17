@@ -20,6 +20,7 @@ import math
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
+from .._wire_loading import nec2c_skin
 from ._cards import Card, DeckError, gw_field_refusal, ld_rlc_refusal, parse_card
 from ._nec2_geometry import _SMIN, Nec2Structure, build_geometry
 from .model import (
@@ -307,6 +308,11 @@ class _Nec2Parser:
     # (NEC-2's interaction approximation, `momwire._nec2_far_approx`). The
     # nec4 dialect's subclass does not: its engine's KH is not NEC-2's.
     _reads_kh = True
+    # Whether an ``LD 5`` reads as nec2c's surface impedance (momwire#2400,
+    # :func:`~momwire._wire_loading.nec2c_skin`) rather than the exact
+    # internal impedance.  The nec4 dialect's subclass keeps the exact one,
+    # which is what licensed NEC-4.2 answers.
+    _nec2c_skin = True
 
     def __init__(self, nec2_far_approx: bool | None = None) -> None:
         # `nec2_far_approx` as a caller passed it (None defers to
@@ -1390,6 +1396,17 @@ class _Nec2Parser:
             piece = self.structure.wires[wire]
             d = piece.length / piece.n_seg
             distributed = replace(distributed, c=distributed.c * d * d)
+        if conductivity is not None and self._nec2c_skin:
+            # nec2c reads LD 5 as the strong-skin-effect surface impedance at
+            # every skin depth (momwire#2400), a per-metre series term the
+            # wire's distributed RLC carries beside any LD 2 / LD 3 of its
+            # own, so the two still ADD as in NEC.
+            skin = nec2c_skin(self.structure.wires[wire].radius, conductivity)
+            if distributed is None:
+                distributed = DistributedRLC("series", skin=skin)
+            else:
+                distributed = replace(distributed, skin=skin)
+            conductivity = None
         if conductivity is None and insulation is None and distributed is None:
             return None
         if insulation is not None:

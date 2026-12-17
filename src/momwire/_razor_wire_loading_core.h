@@ -22,6 +22,7 @@ namespace razor {
 struct WireRLC {
     enum Kind : int8_t { none = 0, series = 1, parallel = 2 } kind = none;
     double r = 0, l = 0, c = 0;
+    double skin = 0;  // `DistributedRLC.skin`: (1 + j) skin sqrt(omega) beside the triple
 };
 
 // The loading `configure_loading` keeps: `wire_conductivity` (absent, or one

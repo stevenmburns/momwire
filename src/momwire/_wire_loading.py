@@ -349,6 +349,29 @@ def rlc_impedance(kind, r, l, c, omega):  # noqa: E741 — NEC's own field name
     raise ValueError(f"unknown RLC kind {kind!r}")
 
 
+# nec2c's vacuum permeability (momwire#2400): Z0 = 120*pi ohm over
+# c = 299.8 Mm/s, measured black box as the one of three candidates that
+# reproduces nec2c's LD 5 on all 16 probe decks
+# (`tests/fixtures/ld_dialect_2399_2400/README.txt`).
+NEC2C_MU0 = 120.0 * 3.141592653589793 / 2.998e8
+
+
+def nec2c_skin(radius, sigma):
+    """The ``skin`` coefficient of nec2c's ``LD 5`` on a wire of ``radius``
+    [m] and conductivity ``sigma`` [S/m] (momwire#2400).
+
+    nec2c answers an ``LD 5`` with the strong-skin-effect surface impedance
+    Z' = (1 + j)·sqrt(w·mu/(2·sigma))/(2·pi·a) Ohm/m at EVERY skin depth,
+    the asymptote of :func:`wire_internal_impedance`, never the exact
+    Bessel ratio (black box, numbers only, a/delta from 0.09 to 166).  This
+    returns sqrt(mu/(2·sigma))/(2·pi·a); :class:`DistributedRLC` multiplies
+    it by sqrt(w).
+    """
+    return float(np.sqrt(NEC2C_MU0 / (2.0 * sigma))) / (
+        2.0 * 3.141592653589793 * radius
+    )
+
+
 @dataclass(frozen=True)
 class DistributedRLC:
     """A wire's DISTRIBUTED series impedance, spelled as an R/L/C triple
@@ -380,6 +403,11 @@ class DistributedRLC:
     r: float = 0.0
     l: float = 0.0  # noqa: E741 — NEC's own field name for the inductance
     c: float = 0.0
+    # nec2c's reading of an ``LD 5`` conductivity (momwire#2400): a series
+    # term (1 + j)·skin·sqrt(w) Ohm/m added OUTSIDE the triple, whatever its
+    # kind.  0 is none.  Only the ``nec2`` dialect writes it
+    # (:meth:`momwire.deck._nec2._Nec2Parser._material_for`).
+    skin: float = 0.0
 
     def __post_init__(self):
         if self.kind not in ("series", "parallel"):
@@ -392,6 +420,8 @@ class DistributedRLC:
                 f"distributed_rlc R'/L'/C' must be >= 0, got "
                 f"({self.r}, {self.l}, {self.c})"
             )
+        if not self.skin >= 0.0:
+            raise ValueError(f"distributed_rlc skin must be >= 0, got {self.skin}")
         if self.kind == "parallel" and self.r == 0.0 and self.l == 0.0:
             # 1/R' and 1/jwL' are the only two branches that can carry the
             # DC/low-frequency admittance; with both absent the parallel
@@ -406,7 +436,14 @@ class DistributedRLC:
 
     def impedance_per_metre(self, omega):
         """Z'(omega) [Ohm/m]; ``omega`` scalar or array."""
-        return rlc_impedance(self.kind, self.r, self.l, self.c, omega)
+        z = rlc_impedance(self.kind, self.r, self.l, self.c, omega)
+        if self.skin:
+            # (1 + j)·t, t = skin·sqrt(w): two real roundings, then the
+            # same t added to both parts (the C++ twin,
+            # `_razor_wire_loading_core.cpp`'s `rlc_per_metre`, adds it so)
+            t = self.skin * np.sqrt(np.asarray(omega, dtype=float))
+            z = z + (t + 1j * t)
+        return z
 
 
 def normalize_distributed_rlc(value, n_wires):

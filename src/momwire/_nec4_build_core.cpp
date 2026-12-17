@@ -1052,6 +1052,7 @@ void dump_args(Out &o, const std::string &p, const SolverArgs &a) {
                               o.f(r + ".r", a.distributed[i].r);
                               o.f(r + ".l", a.distributed[i].l);
                               o.f(r + ".c", a.distributed[i].c);
+                              o.f(r + ".skin", a.distributed[i].skin);
                           }
                       }});
     if (a.ground.kind == Ground::none) {

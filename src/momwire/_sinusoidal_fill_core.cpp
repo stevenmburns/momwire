@@ -1778,6 +1778,7 @@ razor::WireLoading wire_loading(const nec4::SolverArgs &args) {
                 r.r = d.r;
                 r.l = d.l;
                 r.c = d.c;
+                r.skin = d.skin;
             }
             w.rlc.push_back(r);
         }
