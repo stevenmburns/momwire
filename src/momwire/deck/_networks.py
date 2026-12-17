@@ -39,6 +39,9 @@ The translation, card by card
   expresses, so this path uses it for both and has no branch to get wrong.
 * ``vf = 1`` and ``k1 = k2 = 0``: an ideal lossless line at free-space
   velocity is the whole of what a ``TL`` card can say.
+* the line's PHASE is NEC's, 2π·length/λ with λ = 299.8/f metres
+  (``NEC_C_MHZ_M``, momwire#2239), not the SI c the antenna is solved at.
+  The two differ by 25 ppm, which a long line turns into a visible angle.
 
 ``NT`` — ``Y11 = F1+jF2``, ``Y12 = F3+jF4``, ``Y22 = F5+jF6``:
 
@@ -75,6 +78,7 @@ import math
 import numpy as np
 
 from .. import _lapack
+from .._constants import C_LIGHT
 from ..networks import TL, Admittance, Driven, Network, NetworkReducer, PortOnWire
 from .model import DeckModel, DeckWire, NetworkCard
 
@@ -280,6 +284,27 @@ def flat_network(
     return network, port_to_idx
 
 
+# NEC's metre-megahertz product, which phases a TL card (momwire#2239).
+# Measured 2026-12-17, black box, on an invented 11-segment dipole fed at
+# 299.8 MHz through a 50 ohm TL into a 0.02 S end shunt on a short far wire:
+# a 1000.125 m line and a 100.125 m line print the same drive impedance to
+# every digit on nec2c 1.3.1 (32.448 + j5.697), licensed NEC-4.2 (32.448 +
+# j5.6969) and licensed NEC-5 (31.110 + j4.063), which only a 1 m wavelength
+# at 299.8 MHz does; at the SI c the two lines are 0.15 and 0.1275 wavelength
+# past whole and print differently.  Every NEC dialect therefore phases its
+# lines at 299.8.  The NEC-5 drop-in already solves at 299.8/f; the NEC-2
+# and NEC-4.2 slots solve the antenna at the SI c, so their lines take
+# :func:`nec_line_wavelength`.
+NEC_C_MHZ_M = 299.8
+_LINE_WAVELENGTH_SCALE = NEC_C_MHZ_M * 1e6 / C_LIGHT
+
+
+def nec_line_wavelength(wavelength: float) -> float:
+    """The wavelength NEC phases a ``TL`` card at, from the SI one the
+    antenna was solved at (momwire#2239): 299.8/f rather than c/f."""
+    return wavelength * _LINE_WAVELENGTH_SCALE
+
+
 def build_reducer(
     model: DeckModel, plan, *, group: int, voltages, held: tuple[int, ...] = ()
 ):
@@ -294,7 +319,9 @@ def build_reducer(
     if built is None:
         return None
     network, port_to_idx = built
-    return NetworkReducer(network, port_to_idx, plan.n_ports)
+    # Handed NEC's line wavelength (`nec_line_wavelength`), so the design's c
+    # is NEC's too: a frequency the reducer reads back is then the deck's.
+    return NetworkReducer(network, port_to_idx, plan.n_ports, c_light_mhz_m=NEC_C_MHZ_M)
 
 
 def reduced_ports(reducer, y_eff, wavelength: float, n_ports: int, driven):

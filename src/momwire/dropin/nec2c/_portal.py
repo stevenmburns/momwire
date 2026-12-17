@@ -195,7 +195,13 @@ from ...deck import parse_with_structure
 # semantics live ONCE and the dialect is where a card's meaning is decided
 # (design doc ``networks-move-into-the-engine.md``); the portal supplies the
 # only thing that module cannot know, which is the antenna's admittance.
-from ...deck._networks import build_reducer, card_branches, live_cards, reduced_ports
+from ...deck._networks import (
+    build_reducer,
+    card_branches,
+    live_cards,
+    nec_line_wavelength,
+    reduced_ports,
+)
 
 # Which solver families take a deck's ``LD`` lumped load as their OWN
 # construction kwarg instead of as the port-algebra stamp every other family
@@ -2339,8 +2345,14 @@ class DeckSolver:
         # The read-back - pinned ports restored from their boundary
         # condition, the source current off the termination branch - is the
         # NEC-5 seam's too (`deck._networks.reduced_ports`, momwire#1336).
+        # NEC phases its lines at 299.8/f, not at the SI wavelength the
+        # antenna was solved at (momwire#2239).
         return reduced_ports(
-            reducer, y_eff, wavelength, n, [port for port, _seg, _v in driven]
+            reducer,
+            y_eff,
+            nec_line_wavelength(wavelength),
+            n,
+            [port for port, _seg, _v in driven],
         )
 
     def _phased_drive(self, group_index, y, z_load, wavelength, driven):
