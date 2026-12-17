@@ -900,6 +900,9 @@ CASES: list[tuple[str, tuple[str, ...], str, str]] = [
         deck(DIPOLE, "LD 7 1 1 1 1"),
         "LD type 7 is not supported",
     ),
+    # A structure-wide and a per-wire LD 5 in one run: NEC adds the two
+    # internal impedances, so both readers refuse it (momwire#1814); an LD 2
+    # beside the structure-wide LD 5 composes with it and is served.
     (
         "ld5_whole_and_wire",
         ("nec2", "nec4"),
@@ -908,7 +911,23 @@ CASES: list[tuple[str, tuple[str, ...], str, str]] = [
             "LD 5 0 0 0 5.8e7",
             "LD 5 2 0 0 3.5e7",
         ),
+        "a second conductivity in one run of LD cards",
+    ),
+    (
+        "ld5_whole_and_ld2_wire",
+        ("nec2", "nec4"),
+        deck(
+            DIPOLE + "GW 2 5 .3 0 -.1 .3 0 .1 .001\n",
+            "LD 5 0 0 0 5.8e7",
+            "LD 2 2 0 0 3.5 0 0",
+        ),
         "parsed",
+    ),
+    (
+        "ld_clear_inside_a_run",
+        ("nec2", "nec4"),
+        deck(DIPOLE, "LD 4 1 2 2 50 0", "LD -1"),
+        "LD -1 directly after another LD card",
     ),
     (
         "ld5_partial",

@@ -502,6 +502,17 @@ std::vector<std::string> segmentation_rows(const nec4::PortalDeck &deck, const n
     return rows;
 }
 
+// `loading_address(card, all_cell=" ALL" + 10 blanks, tag_width=5)`
+// (momwire#1661, momwire#1814): tag 0 blank, FROM and THRU blank when both
+// are 0, ALL for every segment, and a THRU of 0 printed as FROM
+std::string loading_address(const Card &card) {
+    const Int tag = card.i(1), first = card.i(2), last = card.i(3);
+    if (tag.is_zero() && first.is_zero() && last.is_zero()) return " ALL" + std::string(10, ' ');
+    const std::string head = tag.is_zero() ? std::string(5, ' ') : d(tag, 5);
+    if (first.is_zero() && last.is_zero()) return head + std::string(10, ' ');
+    return head + " " + d(first, 4) + " " + d(last.is_zero() ? first : last, 4);
+}
+
 // `_loading_rows(cards)`: a PortalError (the run's ERROR frame) on a type
 // the table has no column for
 std::vector<std::string> loading_rows(const std::vector<Card> &cards) {
@@ -516,7 +527,10 @@ std::vector<std::string> loading_rows(const std::vector<Card> &cards) {
                 present[k] = true;
                 cells[k] = card.f(4 + static_cast<std::size_t>(k));
             }
-            tail = (kind == Int(1) || kind == Int(3)) ? "   PARALLEL" : "    SERIES ";
+            tail = kind == Int(1)   ? "   PARALLEL"
+                   : kind == Int(3) ? "   PARALLEL (PER METER)"
+                   : kind == Int(2) ? "   SERIES (PER METER)"
+                                    : "    SERIES ";
         } else if (kind == Int(4)) {
             present[3] = present[4] = true;
             cells[3] = card.f(4);
@@ -529,7 +543,7 @@ std::vector<std::string> loading_rows(const std::vector<Card> &cards) {
         } else {
             throw nec4::Refusal("LD type " + kind.str() + " is not supported by this engine");
         }
-        std::string r = " " + d(card.i(1), 5) + " " + d(card.i(2), 4) + " " + d(card.i(3), 4);
+        std::string r = " " + loading_address(card);
         for (int k = 0; k < 6; k++) r += loading_cell(present[k], cells[k]);
         rows.push_back(r + tail);
     }
@@ -859,7 +873,7 @@ std::vector<std::string> run_block(nec4::PortalSolve &ps, const nec4::BuildTable
         if (!rows.empty()) {
             add(out, kLoadingTableHeader);
             out.insert(out.end(), rows.begin(), rows.end());
-            if (ps.loaded_twice(group_index)) out.emplace_back(kLoadedTwice);
+            if (ps.loaded_twice(group_index, group.loads)) out.emplace_back(kLoadedTwice);
         } else {
             out.emplace_back(kLoadingNone);
         }

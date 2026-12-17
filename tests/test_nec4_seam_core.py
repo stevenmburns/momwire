@@ -112,7 +112,11 @@ CASES: list[tuple[str, str, str]] = [
     ),
     (
         "ld_cleared",
-        deck(body="LD 4 1 2 2 50 0\nLD -1\nLD 4 1 3 3 20 5\n" + FR + EX + "XQ\n"),
+        # the GN ends the first run, so the LD -1 opens the next one (inside
+        # a run it is refused, momwire#1814)
+        deck(
+            body="LD 4 1 2 2 50 0\nGN -1\nLD -1\nLD 4 1 3 3 20 5\n" + FR + EX + "XQ\n"
+        ),
         SERVED,
     ),
     ("gm_then_gs", deck(GW + "GM 0 0 0 0 30 0 0 .1 0\nGS 0 0 .5\n"), SERVED),

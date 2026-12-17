@@ -1495,12 +1495,22 @@ def test_every_ex_segment_across_every_group_becomes_one_union_port_set():
 
 
 def test_ld_minus_one_nullifies_every_load_but_not_is_insulation():
-    """§#ld--loading: ``LD -1`` clears the whole list — and only loads."""
+    """§#ld--loading: ``LD -1`` clears the whole list — and only loads.  It
+    opens its own run of LD cards here (the GN ends the first); inside a run
+    it is refused (momwire#1814, below)."""
     model = parse(
-        BODY + "IS 0 1 0 0 5. 0. 0.002\nLD 0 1 2 2 50. 0. 0.\nLD -1\nXQ\nNX\n"
+        BODY + "IS 0 1 0 0 5. 0. 0.002\nLD 0 1 2 2 50. 0. 0.\nGN -1\nLD -1\nXQ\nNX\n"
     )
     assert model.loads == ()
     assert model.wires[0].material.insulation_radius == 0.002
+
+
+def test_ld_minus_one_inside_a_run_is_refused():
+    """momwire#1814: NEC clears nothing there and answers with a load its
+    loading table never shows, so the card is refused rather than read as
+    the clear it was before."""
+    with pytest.raises(DeckError, match="LD -1 directly after another LD card"):
+        parse(BODY + "LD 0 1 2 2 50. 0. 0.\nLD -1\nXQ\nNX\n")
 
 
 def test_ld_series_and_parallel_rlc():

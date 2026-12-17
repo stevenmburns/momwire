@@ -591,6 +591,9 @@ _LOADING_TYPE_TAIL = MappingProxyType(
     {
         "SERIES": "    SERIES ",
         "PARALLEL": "   PARALLEL",
+        # nec2c's per-metre rows (LD 2 / LD 3, momwire#1814)
+        "SERIES (PER METER)": "   SERIES (PER METER)",
+        "PARALLEL (PER METER)": "   PARALLEL (PER METER)",
         "FIXED IMPEDANCE": "   FIXED IMPEDANCE ",
         "WIRE": "     WIRE  ",
     }
@@ -2235,19 +2238,24 @@ class DeckSolver:
         self._cache[key] = entry
         return entry
 
-    def loaded_twice(self, group_index: int) -> bool:
-        """Do two lumped loads in force at execute group ``group_index``
-        share a segment (momwire#1807)?
+    def loaded_twice(self, group_index: int, cards: tuple[Card, ...] = ()) -> bool:
+        """Do two loads in force at execute group ``group_index`` share a
+        segment (momwire#1807, momwire#1814)?
 
         Both oracles then add the two impedances and close the loading table
         with a "LOADED TWICE - IMPEDANCES ADDED" note (nec2c and the licensed
-        NEC-4.2, each in its own layout).  Read off the model, where a stacked
-        pair is two entries at one position and a card written twice is one
-        entry in force twice.
+        NEC-4.2, each in its own layout).  Two lumped loads are read off the
+        model, where a stacked pair is two entries at one position and a card
+        written twice is one entry in force twice.  A wire MATERIAL (``LD 5``
+        conductivity, ``LD 2``/``LD 3`` per-metre RLC) is no port load, so it
+        is read off ``cards``, the group's LD cards: a material and any other
+        load on one segment draw the note on both oracles too (momwire#1814:
+        an LD 5 or LD 2 on the wire beside an LD 0 on segment 8, or an LD 5
+        and an LD 2 on one wire).
         """
         live = self._group_loads.get(group_index, ())
         at = [self.model.loads[k][:2] for k in live]
-        return len(set(at)) != len(at)
+        return len(set(at)) != len(at) or material_loaded_twice(cards, self.segments)
 
     def _load_impedances(
         self, omega: float, group_index: int | None = None
@@ -3468,17 +3476,74 @@ def _segmentation_rows(deck: PortalDeck, solver: DeckSolver) -> list[str]:
     return rows
 
 
+# The types whose LD card is a wire MATERIAL rather than a port load.
+_MATERIAL_LD_TYPES = frozenset({2, 3, 5})
+
+
+def ld_card_segments(card: Card, segments) -> frozenset[int]:
+    """The global segment numbers an ``LD`` card names: a nonzero tag counts
+    that tag's segments (FROM 0 is all of them), tag 0 counts globally (FROM
+    and THRU 0 is every segment), and a THRU of 0 is FROM alone
+    (momwire#1814: ``LD 0 1 8 0`` loads segment 8, on nec2c and NEC-4.2)."""
+    tag, first = card.i(1), card.i(2)
+    last = card.i(3) or first
+    hits = []
+    count = 0
+    for seg in segments:
+        if tag:
+            if seg.tag != tag:
+                continue
+            count += 1
+            if first and not first <= count <= last:
+                continue
+        elif first and not first <= seg.number <= last:
+            continue
+        hits.append(seg.number)
+    return frozenset(hits)
+
+
+def material_loaded_twice(cards: tuple[Card, ...], segments) -> bool:
+    """Does a wire material share a segment with another load in force
+    (:meth:`DeckSolver.loaded_twice`)?  A zero-valued card loads nothing."""
+    named = [
+        (card.i(0) in _MATERIAL_LD_TYPES, ld_card_segments(card, segments))
+        for card in cards
+        if card.i(0) != -1 and any(card.f(k) for k in range(4, 7))
+    ]
+    return any(
+        (mine or theirs) and hits & others
+        for i, (mine, hits) in enumerate(named)
+        for theirs, others in named[i + 1 :]
+    )
+
+
+def loading_address(card: Card, *, all_cell: str, tag_width: int) -> str:
+    """A loading row's ``ITAG FROM THRU`` columns as both oracles print them
+    (momwire#1661, momwire#1814): tag 0 blank, FROM and THRU blank when both
+    are 0 (the whole wire), ``all_cell`` for tag, FROM and THRU all 0 (every
+    segment), and a THRU of 0 printed as FROM.  ``tag_width`` is the dialect's
+    ITAG column; FROM and THRU are four wide after one space each."""
+    tag, first, last = card.i(1), card.i(2), card.i(3)
+    if tag == 0 and first == 0 and last == 0:
+        return all_cell
+    head = " " * tag_width if tag == 0 else f"{tag:{tag_width}d}"
+    if first == 0 and last == 0:
+        return head + " " * 10
+    return f"{head} {first:4d} {last or first:4d}"
+
+
 def _loading_rows(cards: tuple[Card, ...]) -> list[str]:
     """The LOADING table's rows for the ``LD`` cards in force at one execute
     card (:attr:`ExecuteGroup.loads`, momwire#1069)."""
     rows = []
     for card in cards:
         kind = card.i(0)
-        tag, first, last = card.i(1), card.i(2), card.i(3)
         cells = [None] * 6
         if kind in (0, 1, 2, 3):
             cells[0], cells[1], cells[2] = card.f(4), card.f(5), card.f(6)
             name = "PARALLEL" if kind in (1, 3) else "SERIES"
+            if kind in (2, 3):
+                name += " (PER METER)"
         elif kind == 4:
             cells[3], cells[4] = card.f(4), card.f(5)
             name = "FIXED IMPEDANCE"
@@ -3488,7 +3553,8 @@ def _loading_rows(cards: tuple[Card, ...]) -> list[str]:
         else:
             raise PortalError(f"LD type {kind} is not supported by this engine")
         rows.append(
-            f" {tag:5d} {first:4d} {last:4d}"
+            " "
+            + loading_address(card, all_cell=" ALL" + " " * 10, tag_width=5)
             + "".join(_loading_cell(v) for v in cells)
             + _LOADING_TYPE_TAIL[name]
         )
@@ -4144,7 +4210,7 @@ def _render_run_block(
         rows = _loading_rows(group.loads)
         if rows:
             out += [*_LOADING_TABLE_HEADER, *rows]
-            if solver.loaded_twice(group_index):
+            if solver.loaded_twice(group_index, group.loads):
                 out.append(_LOADED_TWICE)
         else:
             out.append(_LOADING_NONE)

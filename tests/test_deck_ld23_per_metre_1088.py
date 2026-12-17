@@ -215,8 +215,9 @@ def test_nec2_zero_valued_card_is_a_no_op():
 
 def test_nec2_ld_minus_one_clears_the_per_metre_loading():
     """``LD -1`` nullifies every load read so far, and the per-metre RLC is
-    read under the same mnemonic."""
-    model = parse_nec2(NEC2_TWO_WIRES + "LD 2 0 0 0 1.5 0. 0.\nLD -1\nXQ\nNX\n")
+    read under the same mnemonic.  The GN ends the run, so the ``LD -1``
+    opens the next one (inside a run it is refused, momwire#1814)."""
+    model = parse_nec2(NEC2_TWO_WIRES + "LD 2 0 0 0 1.5 0. 0.\nGN -1\nLD -1\nXQ\nNX\n")
     assert [w.material for w in model.wires] == [None, None]
 
 

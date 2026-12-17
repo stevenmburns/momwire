@@ -301,9 +301,18 @@ std::string nec5_load_row(const PrintLoadRow &row) {
     return canvas;
 }
 
+// `_nec4_printout._whole_wire_address` (momwire#1661): FROM and THRU both 0
+// print blank after the tag of a whole wire, and ALL for every segment
+std::string whole_wire_address(const PrintLoadRow &row, const std::string &line) {
+    if (row.node_from != 0 || row.node_thru != 0) return line;
+    const std::string tag = row.tag != 0 ? std::to_string(row.tag) : "ALL";
+    const std::string head = tag.size() < 8 ? sp(8 - tag.size()) + tag : tag;
+    return head + sp(10) + line.substr(18);
+}
+
 // `_nec4_printout._load_row`
 std::string load_row(const PrintLoadRow &row) {
-    if (row.kind != "FIXED IMPEDANCE") return nec5_load_row(row);
+    if (row.kind != "FIXED IMPEDANCE") return whole_wire_address(row, nec5_load_row(row));
     std::string canvas = sp(118);
     if (row.tag) place(canvas, std::to_string(row.tag), 8);
     if (row.node_from) place(canvas, std::to_string(row.node_from), 13);
@@ -311,7 +320,7 @@ std::string load_row(const PrintLoadRow &row) {
     place(canvas, e(row.resistance, 11, 4), 73);
     if (row.has_reactance) place(canvas, e(row.reactance, 11, 4), 86);
     place(canvas, ljust(row.kind, 16), 118);
-    return canvas;
+    return whole_wire_address(row, canvas);
 }
 
 // `_nec4_printout._port_row`

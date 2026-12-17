@@ -77,7 +77,9 @@ def test_ld_minus_one_between_runs_unloads_the_next_one():
 
 
 def test_a_load_cleared_before_any_run_is_not_in_the_model():
-    model = parse(DIPOLE + "LD 0 1 3 3 50. 0. 0.\nLD -1\n" + DRIVE + "XQ\nNX\n")
+    # The GN ends the run, so the LD -1 opens the next one: inside a run it
+    # is refused (momwire#1814).
+    model = parse(DIPOLE + "LD 0 1 3 3 50. 0. 0.\nGN -1\nLD -1\n" + DRIVE + "XQ\nNX\n")
     assert model.loads == ()
     assert model.groups[0].loads == ()
 

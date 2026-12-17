@@ -1,0 +1,10 @@
+CM momwire#1814: the second conductivity alone
+CE
+GW 1,11,0.,-.25,0.,0.,.25,0.,.0005
+GE 0
+LD 5,1,0,0,2.e6,0.
+FR 0,1,0,0,299.7925
+GN -1
+EX 0,1,6,0,1.,0.
+XQ
+EN

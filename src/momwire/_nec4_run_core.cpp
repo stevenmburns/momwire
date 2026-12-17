@@ -509,16 +509,51 @@ std::vector<cd> load_impedances(const BuildTables &bt, ll n_ports, double omega,
     return z;
 }
 
-// `DeckSolver.loaded_twice(group_index)` (momwire#1807): two loads in force
-// at one position share one port, so a repeated port is a stacked pair (no
-// nec4 basis carries its loads natively, so every load has a port).
-bool loaded_twice(const BuildTables &bt, ll group_index) {
+// `portal.ld_card_segments(card, segments)` (momwire#1814): the global
+// segment numbers an LD card names, a THRU of 0 being FROM alone
+std::set<ll> ld_card_segments(const nec5::Card &card, const std::vector<SegmentRow> &segments) {
+    const Int tag = card.i(1), first = card.i(2);
+    const Int last = card.i(3).is_zero() ? first : card.i(3);
+    std::set<ll> hits;
+    ll count = 0;
+    for (const SegmentRow &seg : segments) {
+        if (!tag.is_zero()) {
+            if (!(seg.tag == tag)) continue;
+            count++;
+            if (!first.is_zero() && !(first <= Int(count) && Int(count) <= last)) continue;
+        } else if (!first.is_zero() && !(first <= Int(seg.number) && Int(seg.number) <= last)) {
+            continue;
+        }
+        hits.insert(seg.number);
+    }
+    return hits;
+}
+
+// `DeckSolver.loaded_twice(group_index, cards)` (momwire#1807, momwire#1814):
+// two loads in force at one position share one port, so a repeated port is a
+// stacked pair (no nec4 basis carries its loads natively, so every load has a
+// port); a wire material (LD 2, 3, 5) is no port, so `material_loaded_twice`
+// reads it off the group's LD cards
+bool loaded_twice(const BuildTables &bt, ll group_index, const std::vector<nec5::Card> &cards) {
     for (const auto &g : bt.group_loads) {
         if (g.first != group_index) continue;
         std::set<ll> seen;
         for (ll k : g.second)
             if (!seen.insert(bt.model_loads.at(static_cast<std::size_t>(k)).first).second) return true;
     }
+    std::vector<std::pair<bool, std::set<ll>>> named;
+    for (const nec5::Card &card : cards) {
+        const Int t = card.i(0);
+        if (t == Int(-1)) continue;
+        if (!(card.f(4) != 0.0 || card.f(5) != 0.0 || card.f(6) != 0.0)) continue;
+        named.push_back({t == Int(2) || t == Int(3) || t == Int(5), ld_card_segments(card, bt.segments)});
+    }
+    for (std::size_t i = 0; i < named.size(); i++)
+        for (std::size_t j = i + 1; j < named.size(); j++) {
+            if (!named[i].first && !named[j].first) continue;
+            for (ll s : named[i].second)
+                if (named[j].second.count(s)) return true;
+        }
     return false;
 }
 
@@ -1527,7 +1562,7 @@ PrintRun run(Ctx &c, const PortalGroup &group, ll index, double freq, const RunR
             }
         }
         for (const nec5::Card &ld : group.loads) p.loads.push_back(load_row(ld));
-        p.loaded_twice = loaded_twice(c.sb->tables, index);
+        p.loaded_twice = loaded_twice(c.sb->tables, index, group.loads);
         p.fill_seconds = static_cast<double>(static_cast<ll>(std::nearbyint(r.fill_seconds * 1000.0))) / 1000.0;
         p.factor_seconds =
             static_cast<double>(static_cast<ll>(std::nearbyint(r.factor_seconds * 1000.0))) / 1000.0;
@@ -1903,8 +1938,8 @@ PrintNearBlock PortalSolve::near_field(const nec5::Card &card, const PortalRun &
     return nec4::near_field(impl_->c, card, rr);
 }
 
-bool PortalSolve::loaded_twice(long long group_index) const {
-    return nec4::loaded_twice(impl_->sb->tables, group_index);
+bool PortalSolve::loaded_twice(long long group_index, const std::vector<nec5::Card> &cards) const {
+    return nec4::loaded_twice(impl_->sb->tables, group_index, cards);
 }
 
 long long PortalSolve::global_segment(const nec5::Int &tag, const nec5::Int &seg) const {
