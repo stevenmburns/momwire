@@ -260,12 +260,21 @@ void assemble(const PlanHandle &h, C128 values, int64_t r0, int64_t r1, py::obje
         throw std::invalid_argument("bspline pair_reuse: one tangent per segment of the plan");
     ndb::NumpyHost host;
     mw::nd::HostScope scope(host);
-    mw::bspline::assemble_Z_bspline_windowed_tiles(
-        [&w](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, cd *out) {
-            br::window_tile(w, rows, nr, cols, nc, out);
-        },
-        ndb::in(support_seg), ndb::in(polys), ndb::in(tangents), ndb::in(m_idx), ndb::in(n_idx), r0, r1, 0, n,
-        omega, eps, mu, ndb::in(Z), cancel_flag);
+    // The fill's choice of tile (`window_tiles`, `_bspline_fill_core.cpp`).
+    if (mw::bspline::WINDOWED_TILES_SPLIT)
+        mw::bspline::assemble_Z_bspline_windowed_tiles_split(
+            [&w](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double *out) {
+                br::window_tile_split(w, rows, nr, cols, nc, out);
+            },
+            ndb::in(support_seg), ndb::in(polys), ndb::in(tangents), ndb::in(m_idx), ndb::in(n_idx), r0, r1, 0, n,
+            omega, eps, mu, ndb::in(Z), cancel_flag);
+    else
+        mw::bspline::assemble_Z_bspline_windowed_tiles(
+            [&w](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, cd *out) {
+                br::window_tile(w, rows, nr, cols, nc, out);
+            },
+            ndb::in(support_seg), ndb::in(polys), ndb::in(tangents), ndb::in(m_idx), ndb::in(n_idx), r0, r1, 0, n,
+            omega, eps, mu, ndb::in(Z), cancel_flag);
 }
 
 // momwire#2063 step 2a: observer rows r0..r1 against every source, the
@@ -546,6 +555,7 @@ void register_bspline_pair_reuse(py::module_ &m) {
         d["tiled"] = c.tiled;
         d["whole"] = c.whole;
         d["tiles"] = c.tiles;
+        d["split_tiles"] = c.split_tiles;
         d["weighted_tiled"] = c.wtiled;
         d["weighted_whole"] = c.wwhole;
         return d;

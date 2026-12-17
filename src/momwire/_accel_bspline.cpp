@@ -1623,6 +1623,9 @@ void register_bspline(py::module_ &m) {
     // kernel; either way they take `reference`, which runs the per-entry
     // loop that kernel is gated against.
     m.attr("windowed_lanes_1290") = mw::bspline::WINDOWED_LANES_1290;
+    // Whether the pair_reuse tiled window runs the split lane kernel
+    // (`assemble_Z_bspline_windowed_tiles_split`): AVX2 and AVX-512 builds.
+    m.attr("windowed_tiles_split") = mw::bspline::WINDOWED_TILES_SPLIT;
     // momwire#1290: whether the off-edge moment kernel (plain, cplx and both
     // tiered entries) carries the AVX2 lane path; either way they take
     // `reference`, which walks every pair alone.

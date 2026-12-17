@@ -35,6 +35,11 @@ extern const int MOMENT_MAX_D;
 // AVX2 lane kernels (momwire#1290), which the extension reports.
 extern const bool WINDOWED_LANES_1290;
 extern const bool OFFEDGE_LANES_1290;
+// Whether the tiled window's split lane kernel is compiled
+// (`assemble_Z_bspline_windowed_tiles_split`): the AVX2 and AVX-512 lane
+// backends. A caller with a choice of source takes the split one where this
+// is true and the packed one (`assemble_Z_bspline_windowed_tiles`) elsewhere.
+extern const bool WINDOWED_TILES_SPLIT;
 
 
 // momwire#2256: where an off-edge moment kernel call writes. By default a
@@ -478,6 +483,28 @@ void assemble_Z_bspline_windowed_tiles(
     double mu_,
     nd::array_t<std::complex<double>> Z,
     uintptr_t cancel_flag);
+// The call above with the window's J SPLIT: `source(rows, nr, cols, nc,
+// out)` writes C-contiguous (d+1, d+1, 2, nr, nc) doubles, each moment's
+// real parts then its imaginary parts, and the tiles run the split lane
+// kernel. Z is added to exactly as the call above adds to it, bit for bit.
+using WindowSourceSplit = std::function<void(const int64_t *rows, size_t nr, const int64_t *cols, size_t nc,
+                                             double *out)>;
+void assemble_Z_bspline_windowed_tiles_split(
+    const WindowSourceSplit &source,
+    nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> support_seg,
+    nd::array_t<double, nd::array::c_style | nd::array::forcecast> polys,
+    nd::array_t<double, nd::array::c_style | nd::array::forcecast> tangents,
+    nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> m_idx,
+    nd::array_t<int64_t, nd::array::c_style | nd::array::forcecast> n_idx,
+    int64_t i0,
+    int64_t i1,
+    int64_t j0,
+    int64_t j1,
+    double omega,
+    double eps_,
+    double mu_,
+    nd::array_t<std::complex<double>> Z,
+    uintptr_t cancel_flag);
 // momwire#2063 step 2a: `assemble_Z_bspline_weighted_windowed` on a window
 // whose moments are never materialised, as the call above is to
 // `assemble_Z_bspline_windowed`: the image block's assembly from its class
@@ -507,6 +534,7 @@ void assemble_Z_bspline_weighted_windowed_tiles(
 // weighted twin's (momwire#2063 step 2a).
 struct WindowTileCounts {
     int64_t tiled = 0, whole = 0, tiles = 0, wtiled = 0, wwhole = 0;
+    int64_t split_tiles = 0;  // of `tiles`, those run by the split lane kernel
 };
 WindowTileCounts window_tile_counts();
 

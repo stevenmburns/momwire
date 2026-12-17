@@ -687,6 +687,27 @@ std::vector<SameEdgeArc> same_edge_arcs(const Geometry &g, const std::vector<dou
     return edges;
 }
 
+// The tiled window assembled from the class values (momwire#2166): the
+// split tile and its split kernel where this build compiles that kernel
+// (`WINDOWED_TILES_SPLIT`), else the packed tile. Either is the gathered
+// window's sum to the bit.
+template <class... Args>
+void window_tiles(const reuse::Window &win, Args &&...args) {
+    if (WINDOWED_TILES_SPLIT) {
+        assemble_Z_bspline_windowed_tiles_split(
+            [&win](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double *out) {
+                reuse::window_tile_split(win, rows, nr, cols, nc, out);
+            },
+            std::forward<Args>(args)...);
+    } else {
+        assemble_Z_bspline_windowed_tiles(
+            [&win](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, cdouble *out) {
+                reuse::window_tile(win, rows, nr, cols, nc, out);
+            },
+            std::forward<Args>(args)...);
+    }
+}
+
 // `_reuse_values(plan, geom, k, ladder, ek)`: each class's (d+1, d+1)
 // moments, the shipped off-edge fill over each group's observer rows against
 // the union of its representatives' sources; an image group's (momwire#2063
@@ -1530,11 +1551,7 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
             }
             reuse::check_window(win);
             const std::vector<int64_t> m_idx = touching(w0, w1);
-            assemble_Z_bspline_windowed_tiles(
-                [&win](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, cdouble *out) {
-                    reuse::window_tile(win, rows, nr, cols, nc, out);
-                },
-                sa, pa, ta, borrow(m_idx, {static_cast<nd::ssize_t>(m_idx.size())}),
+            window_tiles(win, sa, pa, ta, borrow(m_idx, {static_cast<nd::ssize_t>(m_idx.size())}),
                 borrow(all_n, {static_cast<nd::ssize_t>(all_n.size())}), w0, w1, 0, N, omega, eps, mu, Za, 0);
             continue;
         }
@@ -1797,11 +1814,7 @@ std::vector<cdouble> compute_Z_tensor_reuse(const Geometry &g, const Basis &b,
     win.values = values->data();
     win.d1 = nd;
     reuse::check_window(win);
-    assemble_Z_bspline_windowed_tiles(
-        [&win](const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, cdouble *out) {
-            reuse::window_tile(win, rows, nr, cols, nc, out);
-        },
-        sa, pa, ta, na, na, 0, N, 0, N, omega, eps, mu, Za, 0);
+    window_tiles(win, sa, pa, ta, na, na, 0, N, 0, N, omega, eps, mu, Za, 0);
     return Z;
 }
 
