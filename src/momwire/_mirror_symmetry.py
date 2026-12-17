@@ -426,7 +426,7 @@ def read(solver, tol_rel):
     and rotations (a name outside `MIRROR_GROUNDS`: a solver family's
     terrain or two-media ground) is refused by name before any group is
     read."""
-    from ._rotational_symmetry import EXACT_REL, SectorMap, _refuse
+    from ._rotational_symmetry import EXACT_REL, RotationalSymmetryRefused, _refuse
 
     polylines = [np.asarray(p, dtype=float) for p in solver.wires_polylines]
     extent = max(float(np.max(np.abs(p))) for p in polylines)
@@ -450,7 +450,32 @@ def read(solver, tol_rel):
                 f"idealisation the way the rotation route does."
             )
         return None
-    tol = EXACT_REL * extent
+    exact = _group_map(solver, group, polylines, EXACT_REL * extent, extent)
+    if tol_rel <= EXACT_REL:
+        return exact
+    # momwire#2340, as `_rotational_symmetry._rotation_map`: a deck exact
+    # at a SMALLER group than its own (256 radials at eight decimals read as
+    # C4v) takes the group the loose bar finds when its order is a multiple
+    # of the exact one's, solved as that group's symmetric idealisation.
+    # A deck whose exact group is its whole group keeps the exact map, bit
+    # for bit, and so does one whose larger group's model is refused.
+    tol = tol_rel * extent
+    loose = find_group(polylines, tol)
+    if loose is None or loose.order <= group.order or loose.order % group.order:
+        return exact
+    try:
+        return _idealised(
+            solver, _group_map(solver, loose, polylines, tol, extent), polylines
+        )
+    except RotationalSymmetryRefused:
+        return exact
+
+
+def _group_map(solver, group, polylines, tol, extent):
+    """The `SectorMap` of `group`, read at `tol`, once `check_attributes`
+    holds."""
+    from ._rotational_symmetry import SectorMap
+
     check_attributes(solver, group, polylines, tol)
     fixed = tuple(
         w
@@ -465,6 +490,52 @@ def read(solver, tol_rel):
         tol=tol,
         extent=extent,
         group=group,
+    )
+
+
+def _idealised(solver, smap, polylines):
+    """`smap` with the deck's exactly `smap.group`-symmetric idealisation
+    attached (momwire#2340), or the refusal of a model that is not the deck's
+    own structure, by `_rotational_symmetry._idealised`'s three holds.
+
+    The model is that of `_rotational_symmetry._idealised`, over the whole
+    group: each orbit's representative is the MEAN of its |G| images carried
+    back by their elements (a reversed image read backwards), and every
+    member is the mean carried out again. The mean is invariant under the
+    representative's stabiliser, so a wire the group maps onto itself (one
+    in a mirror plane, a bar reversed by a mirror, a wire on the axis) lands
+    in that plane or on the axis, whichever element wrote it."""
+    from ._rotational_symmetry import _held_model
+
+    group = smap.group
+    centre = np.array([group.axis[0], group.axis[1], 0.0])
+    mats = [_xy_matrix(e, group.n_rot, group.mirror) for e in group.elements]
+    out = list(polylines)
+    for r in group.rep_wires():
+        acc = np.zeros_like(polylines[r])
+        for M, perm, flip in zip(mats, group.wire_perm, group.wire_flip):
+            pl = polylines[perm[r]]
+            if flip[r]:
+                pl = pl[::-1]
+            # M is orthogonal: rows times M apply its inverse.
+            acc += (pl - centre) @ M
+        mean = acc / group.order
+        for M, perm, flip in zip(mats, group.wire_perm, group.wire_flip):
+            q = mean @ M.T + centre
+            if flip[r]:
+                q = q[::-1]
+            out[perm[r]] = np.ascontiguousarray(q)
+    worst, worst_w = _held_model(
+        solver,
+        polylines,
+        out,
+        smap.tol,
+        smap.extent,
+        f"the mean of its {group.order} images under {group.name}",
+        f"Every wire must map onto a wire under each element of {group.name}.",
+    )
+    return smap._replace(
+        symmetric=tuple(out), mismatch=(worst, worst_w), wire_labels=solver.wire_labels
     )
 
 
