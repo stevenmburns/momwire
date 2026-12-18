@@ -2162,10 +2162,17 @@ py::list bspline_buried_stages(py::bytes latin1, std::vector<uintptr_t> blas, bo
             // pairs, after the buried fill (momwire#1619 stage 1), as the
             // printout applies it: "auto" engages on a buried deck whose
             // above-ground segments are short -- a plane split's sliver
-            // included -- so the stages a gate compares carry it too
-            if (fr.exact_kernel)
+            // included -- so the stages a gate compares carry it too; then
+            // the buried coaxial pairs at Re(k_m) (momwire#2418)
+            if (fr.exact_kernel) {
                 mw::bspline::add_exact_correction(Z, fr.geom, fr.basis, fr.radii, fp, fr.omega, mw::nec5::BSPLINE_EPS,
                                                   mw::nec5::BSPLINE_MU, 256.0, &fr.basis.below_wire);
+                const mw::bspline::BuriedMedium bm = mw::bspline::buried_medium(
+                    fr.ground_eps_r, fr.ground_sigma, fr.omega, mw::nec5::BSPLINE_EPS, fr.k);
+                mw::bspline::add_exact_correction(Z, fr.geom, fr.basis, fr.radii, fp, fr.omega, mw::nec5::BSPLINE_EPS,
+                                                  mw::nec5::BSPLINE_MU, 256.0, &fr.basis.below_wire, true,
+                                                  bm.k_m.real(), bm.eps_m);
+            }
             py::gil_scoped_acquire acquire;
             d["Z"] = Z;
             if (cross) {

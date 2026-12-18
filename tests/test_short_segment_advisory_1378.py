@@ -205,6 +205,12 @@ def test_a_plane_split_that_shortens_the_mesh_is_seen(basis):
         warnings.simplefilter("always")
         build_solver(model, basis=basis, frequency_mhz=300.0)
     msgs = [str(w.message) for w in caught if issubclass(w.category, ShortSegments)]
+    if basis == "bs2":
+        # bs2's exact kernel corrects buried pairs since momwire#2418, so
+        # "auto" engages on the 1.5-radius halves and the advisory, which
+        # stays silent where the exact kernel runs, is not owed here
+        assert msgs == []
+        return
     assert len(msgs) == 1
     assert "1.5 radii" in msgs[0]
 
