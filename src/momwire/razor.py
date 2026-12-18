@@ -187,9 +187,12 @@ the testing-path integral of Z_s against each tent:
 In the wing idiom that is two numbers per shared segment — 3h/8 when the
 path half and the tent ramp rise at the same end of the segment, h/8 when
 they rise at opposite ends — times the σ·σ that dots the path's direction
-with the current's. `_loading_stencil` carries the full derivation, the
-sign's oracle, the junction and grounded-end readings, and why the
-resulting L is symmetric while the field matrix is not.
+with the current's. razor2p (`nec5_quadrature`) weights the same pairs by
+the tents' Galerkin overlap instead, h/3 and h/6, because that is the
+weighting licensed NEC-5 answers with at every mesh (momwire#2416, Steve
+2026-12-18). `_loading_stencil` carries the full derivation, the sign's
+oracle, the junction and grounded-end readings, the lane split's evidence,
+and why the resulting L is symmetric while the field matrix is not.
 
 DISTRIBUTED loading (`wire_conductivity`, `insulation_radius`,
 `insulation_eps_r`, `insulation_loss_tangent`, `distributed_rlc`) is the
@@ -1333,6 +1336,14 @@ _CXX_CONTEXTS = threading.local()
 _CXX_POOL_MAX_BASIS = 1024
 # TEST-ONLY: keep a copy of the filled Z (before the LU) as `solver._cxx_z`.
 _CXX_WANT_Z = False
+
+# The series-loading stencil's two weights per shared segment, (same end,
+# opposite end) times h (`RazorSolver._loading_stencil`): the razor-path
+# integral of the tent for plain razor, the tents' Galerkin overlap for
+# razor2p (momwire#2416). `Front::loading_stencil` carries razor2p's in C++,
+# spelled 1.0 / 3.0 and 1.0 / 6.0, the same doubles.
+_LOAD_WEIGHTS_PATH = (0.375, 0.125)
+_LOAD_WEIGHTS_GRAM = (1.0 / 3.0, 1.0 / 6.0)
 
 # The razor2p FRONT half in C++ (`_razor_front_core.cpp`, unit 1 of the
 # standalone executable): under the same opt-in, a `compute_port_solution`
@@ -4387,6 +4398,37 @@ class RazorSolver(
         `wire_loss_power` uses that one, because dissipated power is a
         physical integral and does not care which rule tested the equation.
 
+        **razor2p takes the Gram instead** (`nec5_quadrature=True`;
+        momwire#2416, Steve 2026-12-18: the twin answers as NEC-5 does AT
+        EACH MESH, not only in the limit). The pairs, σ's and segments are
+        the ones above; only the two numbers change, to the overlap of the
+        two tents on the shared segment,
+
+            ∫_0^h (τ/h)² dτ = h/3          (same end)
+            ∫_0^h (τ/h)(1 − τ/h) dτ = h/6  (opposite ends)
+
+        i.e. the series term is Galerkin-tested on the tent rather than
+        tested on the razor path. Every other reading here carries over: a
+        uniform row still sums to Z'·h (h/6 + 2h/3 + h/6), L is still
+        symmetric, and σ = 0 still drops the grounded image wing. The two
+        rows differ by (Z'h/24)·(−1, 2, −1), a second difference of the
+        current, so both converge to one limit and differ at a finite mesh
+        by Z'h³I''/24: invisible on copper (2 mΩ), and 10 % of the drive
+        resistance on an `LD 3` of 1e5 Ω/m at 11 segments, up to 22 % on
+        heavier loads (`scratch/razor2p-heavy-ld/`). Against licensed NEC-5
+        at the same segmentation the Gram reproduces the printout to its
+        rounding over that study's 80 decks (worst 0.008 %; no other (A, B)
+        does), and on the junction, buried and crossing decks of
+        `scratch/razor2p-load-weighting/`, where keeping the path weights on
+        the junction and crossing tents alone is worse. One place it does
+        not: a load ON a grounded tent's base segment. There licensed
+        NEC-5's monopole is not its own mirror dipole (2.7 % to 5 % apart),
+        razor2p's is (to the printout), and no weighting reads NEC-5's
+        convention; it is pinned and left open
+        (`tests/test_razor2p_load_weighting_2416.py`). Plain razor keeps the
+        path weights: it has no reference engine to answer as, and the path
+        rule is its own consistent test.
+
         **Junction tents need no special case.** A junction tent is two
         wings on two real segments exactly like an interior tent's, with σ
         telling each half which way the through-current runs there; a load
@@ -4441,18 +4483,16 @@ class RazorSolver(
         the integral collapses to L[p, p] += Z_L — one diagonal entry, no
         stencil, no geometry. `_apply_loading` adds it directly.
 
-        **The closed form is lane-independent, deliberately.**
-        `nec5_quadrature` swaps the path rule for NEC-5's identified
-        two-point centroid trapezoid (momwire#316), but that is a
-        quadrature choice about a KERNEL integrand; this integrand is a
-        product of two linear ramps, so there is no accuracy to trade and
-        the closed form above IS the path integral in both lanes. Measured
-        against the binary before it was decided: applying the trapezoid to
-        the loading integral too moves the `LD 5` copper increment by
-        ~0.002 Ω (0.8180 → 0.8162 + …j at N=24), which is below the
-        printed resolution the twin lane is gated at — so the binary cannot
-        discriminate, and the exact integral is chosen on principle rather
-        than on a fit.
+        **The closed form is exact in both lanes; the lanes differ only in
+        WHICH integral.** `nec5_quadrature` swaps the path rule for NEC-5's
+        identified two-point centroid trapezoid (momwire#316), but that is a
+        quadrature choice about a KERNEL integrand; the loading integrand is
+        a product of two linear ramps, so each weighting is integrated
+        exactly, never by the trapezoid. (Applying the trapezoid to the
+        loading integral moves the `LD 5` copper increment by ~0.002 Ω,
+        0.8180 → 0.8162 + …j at N=24, which the binary cannot see.) The
+        copper rows could not tell the path weights from the Gram either;
+        the heavy-load rows could, and chose the Gram for the twin lane.
 
         Returns ``(rows, cols, seg, vals)`` arrays for the distributed term;
         `vals` is the real geometric weight above, so the per-solve work is
@@ -4499,7 +4539,8 @@ class RazorSolver(
         seg = seg_of_entry[left]
         h = np.asarray(geom["seg_h"], dtype=np.float64)[seg]
         same_end = ent_rise[left] == ent_rise[right]
-        vals = np.where(same_end, 0.375, 0.125) * h
+        a, b = _LOAD_WEIGHTS_GRAM if self.nec5_quadrature else _LOAD_WEIGHTS_PATH
+        vals = np.where(same_end, a, b) * h
         vals *= ent_sigma[left] * ent_sigma[right]
         return {
             "rows": ent_basis[left],
@@ -5040,7 +5081,7 @@ class RazorSolver(
             "image": None,
             # Wire loading's k-independent half (momwire#427). The stencil
             # is pure geometry — which path half meets which tent ramp on
-            # which segment, and the 3h/8 / h/8 that is — so it belongs
+            # which segment, and the two weights that is — so it belongs
             # here; the Z_s(ω) it is scaled by does NOT, because the
             # skin-effect internal impedance and the insulation reactance
             # both move with ω, so they are built per solved wavenumber in

@@ -195,6 +195,14 @@ impedance is a local reciprocal object); it is *not* the Galerkin Gram
 dissipated power is a physical integral and does not care which rule tested
 the equation.
 
+razor2p (`nec5_quadrature=True`) takes the Gram for the loading term too:
+licensed NEC-5, its reference, answers with it at every mesh (momwire#2416,
+Steve 2026-12-18). The two weightings converge to one limit and differ at a
+finite mesh by `Z′h³I″/24`: invisible on copper, 22 % of the drive
+resistance on an `LD 3` of 1e6 Ω/m at 11 segments, where razor2p now reads
+the licensed printout to its rounding
+(`tests/test_razor2p_load_weighting_2416.py`).
+
 Two spellings, one equation:
 
 - **Distributed** — `wire_conductivity`, `insulation_radius`,

@@ -14,6 +14,9 @@ lives), with the binary on `NEC5_EXE`:
         /home/smburns/antennas/antennaknobs/.venv/bin/python \
         scripts/capture_razor_loading_nec5_lane.py
 
+When only razor's answer moved, `--razor-only` (momwire's own venv, no
+binary) keeps the recorded NEC-5 column and recomputes the razor columns.
+
 Only the binary's PRINTED impedances are recorded; nothing about NEC-5's
 internals is read, quoted or inferred here.
 
@@ -141,7 +144,32 @@ def razor_z(n, case, **mode):
 
 
 # --------------------------------------------------------------------------
+def main_razor_only() -> None:
+    """`--razor-only`: keep the golden's recorded NEC-5 column and recompute
+    the two razor columns in this tree — for a change to razor's own answer
+    (momwire#2416 moved razor2p's loading weights), where the binary's
+    printouts did not move and need no rerun. Runs in momwire's own venv."""
+    sys.path.insert(0, str(REPO / "tests"))
+    from golden_razor_loading_nec5 import LOADED_LADDERS
+
+    rows: dict[str, list[tuple[int, complex, complex, complex]]] = {}
+    for name in CASES:
+        out = []
+        for n, zn, _zq, _zg in LOADED_LADDERS[name]:
+            zq = razor_z(n, name, nec5_quadrature=True)
+            zg = razor_z(n, name)
+            out.append((n, zn, zq, zg))
+            print(f"{name:>15} N={n:<3} nec5={zn:.4f} n5q={zq:.4f} gl={zg:.4f}")
+        rows[name] = out
+
+    _write_golden(rows)
+    _report(rows)
+
+
 def main() -> None:
+    if "--razor-only" in sys.argv[1:]:
+        main_razor_only()
+        return
     from antennaknobs.engines.nec5 import NEC5Engine
 
     sys.path.insert(0, str(Path.home() / "antennas/antennaknobs/scripts"))
