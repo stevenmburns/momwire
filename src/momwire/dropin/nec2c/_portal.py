@@ -232,7 +232,11 @@ from ...deck._solver import (
 # asks whether ``Nec2Structure`` should be promoted to ``momwire.deck``'s
 # public surface anyway, which only becomes load-bearing if the portal is
 # ever a third-party consumer again.
-from ...deck._nec2 import _LD_RUN_TRANSPARENT, REFUSE_NEAR_FIELD_REFL_COEF
+from ...deck._nec2 import (
+    _LD_RUN_TRANSPARENT,
+    REFUSE_NEAR_FIELD_REFL_COEF,
+    ex0_volts,
+)
 
 # `LD 0`'s series R + jwL + 1/(jwC): the network core's own evaluator, the
 # one the design library and `momwire.networks` already read. The portal kept
@@ -1410,7 +1414,11 @@ def parse_deck(body: str, dialect: str = "nec2") -> PortalDeck:
             if sources_stale:
                 sources.clear()
                 sources_stale = False
-            sources.append((card.i(1), card.i(2), complex(card.f(4), card.f(5))))
+            # EX 0 at zero volts drives at 1 V, as the dialect's own read
+            # does (momwire#2412); any other EX type is the dialect's to
+            # refuse, and arrives here as the card wrote it.
+            volts = ex0_volts(card) if card.i(0) == 0 else complex(card.f(4), card.f(5))
+            sources.append((card.i(1), card.i(2), volts))
         elif card.mnemonic in _EXECUTE_CARDS:
             # The dialect decided which execute cards run; this walk only has
             # to stay in step with it, one entry per execute card in order.

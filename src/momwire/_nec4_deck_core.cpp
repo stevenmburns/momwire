@@ -1395,9 +1395,7 @@ class Parser {
             sources_stale_ = false;
         }
         Int tag = card.i(1), seg = card.i(2);
-        std::complex<double> voltage(card.f(4), card.f(5));
-        if (voltage.real() == 0 && voltage.imag() == 0) voltage = std::complex<double>(1.0, 0.0);
-        sources_.push_back(Source{tag, seg, voltage});
+        sources_.push_back(Source{tag, seg, ex0_volts(card)});
     }
 
     void ex(const Card &card) {
