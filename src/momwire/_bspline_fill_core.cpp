@@ -2150,17 +2150,28 @@ std::vector<cdouble> spline_eval_wire(const Basis &b, const Geometry &g, const s
     if (!derivative)
         for (double v : s_eval)
             if (std::isnan(v)) throw FrontNotPorted("a NaN current sample position");
-    // `_wire_span_polynomials`: band[s, b] the polynomial of basis s + b
+    // `_wire_span_polynomials`: band[s, b] the polynomial of basis s + b,
+    // or on a wire with feed breaks (momwire#2407) of basis seg_first[s] + b,
+    // its wings by support
     const size_t n_seg = arc.size() - 1;
+    const std::vector<int64_t> *seg_first =
+        w < b.seg_first.size() && !b.seg_first[w].empty() ? &b.seg_first[w] : nullptr;
     std::vector<double> band(n_seg * nd * nd, 0.0);
     std::vector<cdouble> band_c(n_seg * nd, cdouble(0.0, 0.0));
     for (const auto &jm : b.wire_globals[w]) {
         const int64_t j = jm.first, m = jm.second;
-        const int64_t seg_lo = std::max<int64_t>(0, j - d), seg_hi = std::min<int64_t>(static_cast<int64_t>(n_seg), j + 1);
-        for (int wi = 0; wi < nd; wi++) {
-            const int64_t span = seg_lo + wi;
-            if (!(span < seg_hi)) continue;
-            const int64_t bb = j - span;
+        std::vector<int64_t> wings;
+        if (seg_first != nullptr) {
+            for (size_t s2 = 0; s2 < n_seg; s2++)
+                if ((*seg_first)[s2] <= j && j <= (*seg_first)[s2] + d) wings.push_back(static_cast<int64_t>(s2));
+        } else {
+            const int64_t seg_lo = std::max<int64_t>(0, j - d);
+            const int64_t seg_hi = std::min<int64_t>(static_cast<int64_t>(n_seg), j + 1);
+            for (int64_t s2 = seg_lo; s2 < seg_hi; s2++) wings.push_back(s2);
+        }
+        for (size_t wi = 0; wi < wings.size(); wi++) {
+            const int64_t span = wings[wi];
+            const int64_t bb = j - (seg_first != nullptr ? (*seg_first)[static_cast<size_t>(span)] : span);
             for (int p = 0; p < nd; p++)
                 band[(static_cast<size_t>(span) * nd + bb) * nd + p] =
                     b.polys[(static_cast<size_t>(m) * nd + wi) * nd + p];
@@ -2201,6 +2212,31 @@ std::vector<cdouble> spline_eval_wire(const Basis &b, const Geometry &g, const s
             out[q] = val;
         }
     }
+    if (derivative && w < b.breaks.size() && !b.breaks[w].empty()) {
+        // momwire#2407: at a break knot the slope jumps (the gap's charge of
+        // each sign); read there, it is the mean of its two sides, the left
+        // one at the knot's float below (`np.nextafter(arc[kb], -inf)`)
+        const double tol = 1e-9 * std::max(arc.back(), 1.0);
+        for (int64_t kb : b.breaks[w]) {
+            const double at = arc[static_cast<size_t>(kb)];
+            const double sl = std::nextafter(at, -std::numeric_limits<double>::infinity());
+            int64_t span = static_cast<int64_t>(std::upper_bound(arc.begin(), arc.end(), sl) - arc.begin()) - 1;
+            span = std::min<int64_t>(std::max<int64_t>(span, 0), static_cast<int64_t>(n_seg) - 1);
+            const double u = sl - arc[static_cast<size_t>(span)];
+            const cdouble *coef = &sp[static_cast<size_t>(span) * nd];
+            cdouble left = np_cmul(cdouble(static_cast<double>(d), 0.0), coef[d]);
+            for (int p = d - 1; p >= 1; p--) {
+                const cdouble t = np_cmul(left, cdouble(u, 0.0));
+                const cdouble pc = np_cmul(cdouble(static_cast<double>(p), 0.0), coef[p]);
+                left = cdouble(t.real() + pc.real(), t.imag() + pc.imag());
+            }
+            for (size_t q = 0; q < n; q++)
+                if (std::fabs(s_eval[q] - at) <= tol) {
+                    const cdouble sum(out[q].real() + left.real(), out[q].imag() + left.imag());
+                    out[q] = np_cmul(cdouble(0.5, 0.0), sum);
+                }
+        }
+    }
     return out;
 }
 
@@ -2220,9 +2256,21 @@ std::vector<std::vector<cdouble>> spline_readout(const Basis &b, const Geometry 
         }
     }
     std::vector<std::vector<cdouble>> solved(n_solved);
-    for (size_t w = 0; w < n_solved; w++)
-        solved[w] = spline_eval_wire(b, g, coeffs, w, s_array == nullptr ? g.per_wire[w].arc_at_knot : s_solved[w],
-                                     derivative);
+    for (size_t w = 0; w < n_solved; w++) {
+        std::vector<double> s_w;
+        if (s_array != nullptr) {
+            s_w = s_solved[w];
+        } else {
+            // the mesh knots, less the ones `feed_break` inserted
+            // (momwire#2407): the caller's mesh
+            const WireGeometry &pw = g.per_wire[w];
+            for (size_t i = 0; i < pw.arc_at_knot.size(); i++)
+                if (std::find(pw.inserted_knots.begin(), pw.inserted_knots.end(), static_cast<int64_t>(i)) ==
+                    pw.inserted_knots.end())
+                    s_w.push_back(pw.arc_at_knot[i]);
+        }
+        solved[w] = spline_eval_wire(b, g, coeffs, w, std::move(s_w), derivative);
+    }
     if (!dd.active) return solved;
     // `dedup.to_input`: a dropped copy reads zeros
     std::vector<std::vector<cdouble>> input(static_cast<size_t>(dd.n_input));

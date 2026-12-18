@@ -656,13 +656,15 @@ endif()
 # executable's own bytes can be held to Python's before Steve raises a reach
 # (the route has to exist at the level first). Each name must have a C++
 # route this basis carries (EXE_CERTIFYING in momwire_razor2p.cpp), and a
-# branch here defining its MW_EXE_CERTIFY_<NAME>: crossing_cheb on bs2's
-# route, either dialect. No release build sets it: shipped, a feature past
-# its reach is refused.
+# branch here defining its MW_EXE_CERTIFY_<NAME>: crossing_cheb and
+# feed_break (momwire#2407) on bs2's route, either dialect. No release build
+# sets it: shipped, a feature past its reach is refused.
 set(MW_EXE_CERTIFY "" CACHE STRING "certification build only: features run past their reach")
 foreach(_mw_f IN LISTS MW_EXE_CERTIFY)
   if(_mw_f STREQUAL "crossing_cheb" AND (MW_EXE_BASIS STREQUAL "bspline_nec5" OR MW_EXE_BASIS STREQUAL "bspline_nec42"))
     target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_CERTIFY_CROSSING_CHEB=1)
+  elseif(_mw_f STREQUAL "feed_break" AND (MW_EXE_BASIS STREQUAL "bspline_nec5" OR MW_EXE_BASIS STREQUAL "bspline_nec42"))
+    target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_CERTIFY_FEED_BREAK=1)
   else()
     message(FATAL_ERROR "MW_EXE_CERTIFY: ${_mw_f} has no certification route on MW_EXE_BASIS=${MW_EXE_BASIS}")
   endif()

@@ -202,14 +202,32 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         // momwire#2222: `BSplineSolver.__init__`'s order, the dedup first
         if (in.has_ground) bspline::soil_free_ends(fr->args, in.ground_z);
         bspline::check_ports(fr->args);
-        fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge);
+        // momwire#2407 (`feed_break`, read from the requested set as the
+        // solver reads its flag): each point feed at a segment centre has
+        // that segment solved as two halves (`_feed_refine_sites`), and every
+        // point feed on an interior knot of the solved mesh puts a C0 break
+        // in the basis there (`_feed_break_sites`). Off, neither is formed:
+        // the geometry and the basis of the flag-off route, bit for bit.
+        const bool feed_break = ::ni_eval::requested_features().feed_break;
+        bspline::FeedRefine refine;
+        if (feed_break) {
+            refine = bspline::feed_refine_sites(fr->args);
+            // Python solves such a feed without the break and warns
+            // (FeedBreakDeclined); this copy does not write that advisory
+            if (refine.declined) throw bspline::FrontNotPorted("feed_break: a feed it declines");
+        }
+        fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge,
+                                           refine.sites.empty() ? nullptr : &refine.sites);
+        const bspline::WireSites breaks =
+            feed_break ? bspline::feed_break_sites(fr->args, fr->geom) : bspline::WireSites();
         fr->radii = fr->args.radius;
         if (!fr->args.radius_per_wire) fr->radii.assign(fr->args.polylines.size(), fr->args.radius[0]);
         std::vector<std::pair<int64_t, bool>> gap_members;
         for (const auto &gp : fr->args.node_gaps) gap_members.emplace_back(gp.wire, gp.at_start);
         fr->basis = bspline::build_basis(fr->geom, fr->args.polylines, fr->args.junctions, fr->radii, in.has_ground,
                                          in.ground_z, 2, in.has_ground && in.ground_eps_given, gap_members,
-                                         fr->args.labels.empty() ? nullptr : &fr->args.labels);
+                                         fr->args.labels.empty() ? nullptr : &fr->args.labels,
+                                         breaks.empty() ? nullptr : &breaks);
         // a wire below the interface (momwire#1517 step 4): the buried fill,
         // wholly below so far (step 4a); a crossing junction's ports are its
         // own (`_node_gap_crossing_junctions`), so before the port columns

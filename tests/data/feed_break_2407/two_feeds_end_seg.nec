@@ -1,0 +1,12 @@
+CM momwire#2407 invented wire fed at two segment centres, one of them the
+CM end segment, plus a parasitic wire
+CE
+GW 1,15,0.,-5.,10.,0.,5.,10.,.0005
+GW 2,15,1.,-5.,10.,1.,5.,10.,.0005
+GE 0,-1
+FR 0,1,0,0,14.
+GN -1
+EX 0,1,1,0,1.,0.
+EX 0,1,9,0,0.,1.
+XQ 0
+EN

@@ -290,6 +290,14 @@ struct Features {
     // point-matched sinusoidal lane's. Its reach is level 1, so no
     // executable carries it (no EXE_FEATURES row) and none requests it.
     bool transmitted_anchors = false;
+    // momwire#2407: bs2's C0 basis break at a point feed (`feed_break`). Not
+    // a near-interface lever either: bs2's front reads it from the REQUESTED
+    // set when it builds the geometry and the basis
+    // (`BSplineSeamEngine::build`), as `BSplineSolver` reads its flag at
+    // construction. Its reach is level 1, so it has no EXE_FEATURES row: a
+    // certification build (MW_EXE_CERTIFY=feed_break) requests it on the two
+    // bs2 executables, and the in-process hooks' `features=` do.
+    bool feed_break = false;
 };
 Features &requested_features();
 const Features &active_features();
