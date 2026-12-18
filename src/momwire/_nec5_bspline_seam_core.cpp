@@ -294,11 +294,11 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         fr->loading.rlc.push_back(r);
     }
     // `exact_kernel="auto"` (`_resolve_exact_kernel_auto`): on when the route
-    // serves it and some segment it can correct is shorter than 3 radii. On
-    // a deck with buried wires those are the above-ground segments
-    // (momwire#1619 stage 1, `_exact_kernel_h_and_a`), and a wholly buried
-    // deck has none. A coaxial line across a radius step takes its cross
-    // job in `add_exact_correction`.
+    // serves it and some segment it can correct is shorter than 3 radii --
+    // every segment, a buried one included (momwire#2418) -- or the error
+    // estimate at a reduced-kernel node gap exceeds
+    // `EXACT_KERNEL_AUTO_GAP_ERROR`. A coaxial line across a radius step
+    // takes its cross job in `add_exact_correction`.
     {
         // `_solved_wires`: the skipped seam pieces as solved wires
         std::vector<uint8_t> skip(fr->args.polylines.size(), 0);
@@ -307,8 +307,24 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
             for (int64_t k : in.exact_auto_skip)
                 if (k == input) skip[w] = 1;
         }
-        fr->exact_kernel = bspline::exact_kernel_auto(fr->geom, fr->radii,
-                                                      fr->buried ? &fr->basis.below_wire : nullptr, &skip);
+        // momwire#2418: every segment, a buried one included (bs2 corrects
+        // both media's coaxial pairs); else the node gaps' error estimate
+        fr->exact_kernel = bspline::exact_kernel_auto(fr->geom, fr->radii, nullptr, &skip);
+        if (!fr->exact_kernel) {
+            // `omega` and `k` as below (`self.k`), and `_buried_medium()`'s k_m
+            const double c = 1.0 / std::sqrt(BSPLINE_EPS * BSPLINE_MU);
+            const double omega = (2.0 * 3.141592653589793) * (c / in.wavelength);
+            const double k = omega / c;
+            double k_below = 0.0;
+            if (fr->buried)
+                k_below = std::abs(bspline::buried_medium(in.ground_eps_r, in.ground_sigma, omega, BSPLINE_EPS, k).k_m);
+            std::vector<std::pair<int64_t, bool>> gaps;
+            for (const auto &gp : fr->args.node_gaps) gaps.emplace_back(gp.wire, gp.at_start);
+            const double est = bspline::exact_kernel_gap_estimate(fr->geom, fr->radii, gaps, fr->args.junctions,
+                                                                  fr->buried ? &fr->basis.below_wire : nullptr,
+                                                                  &skip, in.extended_kernel, k, k_below);
+            fr->exact_kernel = est > bspline::EXACT_KERNEL_AUTO_GAP_ERROR;
+        }
     }
     // `self.c = 1 / np.sqrt(self.eps * self.mu)`, `freq = c / wavelength`,
     // `omega = 2 * np.pi * freq`, `k = omega / c`

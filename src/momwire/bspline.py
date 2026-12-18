@@ -920,6 +920,9 @@ def _evict_fifo(cache: dict, limit: int) -> None:
 # information — the all-None spec is the kernel layer's spelling for "the
 # whole block is eligible".
 _EK_SAME_EDGE = _EK(a=None, group_i=None, group_j=None)
+# `_exact_kernel_base_J`'s "the solver's own same-edge spec" (momwire#2418: a
+# buried block passes None explicitly).
+_EK_DEFAULT = object()
 
 # momwire#631. A horizontal edge's own PEC image is the SAME arc translated
 # by -2h in z, so its moment block is the same-edge kernel at an effective
@@ -1716,15 +1719,18 @@ class BSplineSolver(
         gap's width is the mesh's; a fixed geometric gap is two facing wire
         ends driven through `junction_ports`.
 
-        **Buried wires** (momwire#1619 stage 1): served IN PART
-        (`_exact_kernel_seam.BURIED_ABOVE_ONLY`). The correction acts on the
-        coaxial pairs whose two segments are both above the ground -- the
-        upper medium, where k is real -- after the buried fill, and every
-        pair that touches a buried segment keeps the fill's kernel; "auto"
-        reads the above-ground segments only. The lower medium's complex
-        wavenumber is stage 2. A wholly buried deck is refused.
+        **Buried wires** (momwire#1619 stage 1, momwire#2418): after the
+        buried fill, the correction acts on the coaxial pairs whose two
+        segments are both above the ground, at the upper medium's real k,
+        and on those whose two segments are both buried, at Re(k_m) and in
+        the lower medium's permittivity
+        (`_exact_kernel_seam.below_kernel_wavenumber`, which derives the
+        error bound: O(Im(k_m)|k_m|a^2) relative to the correction). A pair
+        spanning the interface keeps the fill's kernel
+        (`_exact_kernel_seam.BURIED_BOTH_MEDIA`). A wholly buried deck is
+        served.
 
-        Not served: a wholly buried deck, a complex wavenumber or
+        Not served: a complex free-space wavenumber or
         permittivity, `use_singular_enrichment`, `rotational_symmetry` and
         the H-matrix/array subclasses (refused by name). A junction of three or
         more wires is not excluded: its collinear through-pair takes the
@@ -1734,13 +1740,23 @@ class BSplineSolver(
         **"auto"** (momwire#1408 follow-up) resolves once, at construction,
         to True iff (i) this route serves the kernel -- not a subclass that
         refuses it, not `use_singular_enrichment`, not `rotational_symmetry`,
-        some wire above ground, no complex wavenumber or permittivity -- and
-        (ii) some segment it can correct (an above-ground one, on a buried
-        deck) is fat for its length, h/a < `EXACT_KERNEL_AUTO_H_OVER_A`
-        (3). Every segment is in a coaxial group (its own, at least), so
-        (ii) is "the correction would act on a segment that short". The
-        threshold is the kernel-error table's: the extended kernel's error
-        is 2.1e-3 at |z|/a = 3 and 3.1e-2 at 1. Where (i) fails, "auto"
+        no complex free-space wavenumber or permittivity -- and either
+        (ii) some segment it can correct is fat for its length, h/a <
+        `EXACT_KERNEL_AUTO_H_OVER_A` (3), or (iii) a C0 gap the fill gives
+        the reduced kernel predicts a relative error over
+        `EXACT_KERNEL_AUTO_GAP_ERROR` (momwire#2418). Every segment is in a
+        coaxial group (its own, at least), so (ii) is "the correction would
+        act on a segment that short". Its threshold is the kernel-error
+        table's: the extended kernel's error is 2.1e-3 at |z|/a = 3 and
+        3.1e-2 at 1. (iii) is the node gap's own excess: where two wires
+        meet at a fed knot (a node gap, a junction port, a `feed_break`
+        break) the reduced kernel adds a shunt susceptance w|eps|a f(h/a)
+        there, and the estimate is 10 |k a| f(h/a) on the gap's segments
+        (a buried one, at |k_m|; an above-ground one only when
+        `extended_kernel=False`), measured on the solved mesh, so
+        `feed_break`'s halves are what it sees
+        (`_exact_kernel_gap_estimate`, kept as `exact_kernel_gap_estimate`;
+        `_exact_kernel_seam.gap_excess` holds f). Where (i) fails, "auto"
         resolves False silently -- it never raises where True would refuse
         -- and a restricted-row fill reached under "auto" skips the
         correction rather than refusing it. `exact_kernel_requested` holds
@@ -2700,6 +2716,10 @@ class BSplineSolver(
     # momwire#1619 stage 1: the coaxial pairs whose two segments are both
     # above the ground take the correction after the buried fill.
     _serves_exact_kernel_above_buried = True
+    # momwire#2418: and the buried coaxial pairs, at Re(k_m)
+    # (`_exact_kernel_seam.below_kernel_wavenumber`), so a wholly buried deck
+    # is served and "auto" asks every segment.
+    _serves_exact_kernel_below_buried = True
 
     def _exact_kernel_any_above(self):
         return any(m != _medium_spec.BELOW for m in self._wire_media())
@@ -2713,10 +2733,76 @@ class BSplineSolver(
         a = self._seg_radius(geom)
         seg_off = np.asarray(geom["seg_offsets"], dtype=np.int64)
         wire = np.repeat(np.arange(seg_off.size - 1), np.diff(seg_off))
-        if self._exact_kernel_buried():
+        if self._exact_kernel_buried() and not self._serves_exact_kernel_below_buried:
             above = ~np.asarray(self._below_segments(geom), dtype=bool)
             return h[above], a[above], wire[above]
         return h, a, wire
+
+    def _exact_kernel_gap_estimate(self):
+        """momwire#2418: the largest `_exact_kernel_seam.gap_error_estimate`
+        over the C0 gaps' segments that the fill gives the REDUCED kernel --
+        a buried segment always, an above-ground one when
+        `extended_kernel=False`. The C0 gaps are each node gap's and each
+        junction port's junction (every member's end segment) and each
+        `feed_break` break (its two segments on the SOLVED mesh, so a fed
+        segment centre is measured on its halves). k is the segment's
+        medium's: |k_m| below. The wires "auto" skips are skipped here too.
+        The executables' C++ mirrors the node-gap half
+        (`bspline::exact_kernel_gap_estimate`): their seams spell no junction
+        port and carry no `feed_break`."""
+        geom = self._build_geometry()
+        # `_exact_kernel_h_and_a`'s lengths, which the C++ twin reproduces
+        h_all = norm3(geom["seg_r"] - geom["seg_l"])
+        off = np.asarray(geom["seg_offsets"], dtype=np.int64)
+        below = (
+            np.asarray(self._below_segments(geom), dtype=bool)
+            if self._exact_kernel_buried()
+            else np.zeros(int(geom["n_segs_total"]), dtype=bool)
+        )
+        k_below = None
+        skip = set(self.exact_kernel_auto_skip)
+        segs = []
+
+        def end_seg(w, end):
+            return int(off[w]) if end == "start" else int(off[w + 1]) - 1
+
+        groups = []
+        for w, end, _v in self.node_gaps or []:
+            group = next(
+                (
+                    g
+                    for g in self.junctions
+                    if (int(w), end) in [(int(m), e) for m, e in g]
+                ),
+                [(int(w), end)],
+            )
+            groups.append(group)
+        for j, _v in self.junction_ports or []:
+            if len(self.junctions[j]) >= 2:
+                groups.append(self.junctions[j])
+        for group in groups:
+            segs.extend((int(m), end_seg(int(m), e)) for m, e in group)
+        for w, knots in self._feed_break_sites(geom).items():
+            for kk in knots:
+                segs.extend(
+                    ((int(w), int(off[w]) + kk - 1), (int(w), int(off[w]) + kk))
+                )
+        est = 0.0
+        for w, q in segs:
+            if w in skip:
+                continue
+            if below[q]:
+                if k_below is None:
+                    k_below = abs(complex(self._buried_medium()[3]))
+                k_abs = k_below
+            elif self.extended_kernel:
+                continue
+            else:
+                k_abs = abs(complex(self.k))
+            h = float(h_all[q])
+            a = float(self._radius_per_wire[w])
+            est = max(est, _exact_kernel_seam.gap_error_estimate(k_abs, a, h))
+        return est
 
     def _rotational_ground_kind(self):
         """The ground's name for the rotational-symmetry rule (momwire#1029
@@ -9964,8 +10050,22 @@ class BSplineSolver(
                     # after the whole buried fill (its loading included).
                     self._checkpoint()
                     self._add_exact_kernel_correction(
-                        Z, geom, supp_seg, polys, self.k, above_only=True
+                        Z, geom, supp_seg, polys, self.k, medium="above"
                     )
+                    if self._serves_exact_kernel_below_buried:
+                        # momwire#2418: then the below/below ones, at Re(k_m)
+                        # in the lower medium's permittivity.
+                        self._checkpoint()
+                        _eps_t, eps_m, _k_p, k_m, _c2, _a_m = self._buried_medium()
+                        self._add_exact_kernel_correction(
+                            Z,
+                            geom,
+                            supp_seg,
+                            polys,
+                            _exact_kernel_seam.below_kernel_wavenumber(k_m),
+                            medium="below",
+                            eps=eps_m,
+                        )
                 return Z
             return self._compute_Z_operator_buried(
                 geom, supp_seg, polys, rows=rows, compact=compact
@@ -10100,25 +10200,28 @@ class BSplineSolver(
                 edges.setdefault(i, []).append((sl, arc, a_w))
         return [(S, lab, edges[i]) for i, (S, lab) in enumerate(lines)]
 
-    def _exact_kernel_jobs(self, geom, above_only=False):
+    def _exact_kernel_jobs(self, geom, medium=None):
         """[(segment indices, edges, radius labels or None)]: every coaxial
         group (labels None), then every stepped line's cross job
         (momwire#1438). The two own disjoint pairs, so their corrections
         add; a deck with no step has no cross job.
 
-        `above_only` (momwire#1619 stage 1, a deck with buried wires): each
-        job cut to its above-ground segments, so no pair touching a buried
-        one is corrected. Media are per wire and an edge lies on one wire,
-        so an edge is kept or dropped whole. A job left empty is dropped,
-        and so is a cross job left with one radius: its pairs were the step
-        into the buried wire."""
+        `medium` (a deck with buried wires): "above" (momwire#1619 stage 1)
+        cuts each job to its above-ground segments, so no pair touching a
+        buried one is corrected; "below" (momwire#2418) to its buried ones.
+        Either way no pair spanning the interface is corrected. Media are per
+        wire and an edge lies on one wire, so an edge is kept or dropped
+        whole. A job left empty is dropped, and so is a cross job left with
+        one radius: its pairs were the step across the interface."""
         jobs = [(S, g_edges, None) for S, g_edges in self._exact_kernel_groups(geom)]
         jobs += [
             (S, g_edges, lab) for S, lab, g_edges in self._exact_kernel_lines(geom)
         ]
-        if not above_only:
+        if medium is None:
             return jobs
         above = ~np.asarray(self._below_segments(geom), dtype=bool)
+        if medium == "below":
+            above = ~above
         out = []
         for S, g_edges, lab in jobs:
             keep = above[S]
@@ -10132,7 +10235,9 @@ class BSplineSolver(
             out.append((S[keep], edges, lab))
         return out
 
-    def _exact_kernel_base_J(self, geom, S, g_edges, k, rows=None, fill=None):
+    def _exact_kernel_base_J(
+        self, geom, S, g_edges, k, rows=None, fill=None, ek_se=_EK_DEFAULT
+    ):
         """The (d+1, d+1, n, n) moments the free-space fill put on the
         group's pairs, recomputed through the same kernels with the same
         arguments (`_build_J_blocks` restricted to the group), so the
@@ -10142,7 +10247,9 @@ class BSplineSolver(
         returns only those observer rows, (d+1, d+1, r1 - r0, n): every
         kernel below takes an observer window natively, as the chunked fill
         uses them. `fill` is `_exact_kernel_fill_spec`'s (ek, ladder), hoisted
-        by a caller that walks many windows."""
+        by a caller that walks many windows. `ek_se`: the same-edge EK spec
+        the fill used (default: the solver's; None for a buried block,
+        momwire#2418)."""
         d = self.degree
         seg_l, seg_r = geom["seg_l"], geom["seg_r"]
         n = S.size
@@ -10172,7 +10279,8 @@ class BSplineSolver(
                 ek=ek_g,
                 ladder=ladder,
             )
-        ek_se = _EK_SAME_EDGE if self.extended_kernel else None
+        if ek_se is _EK_DEFAULT:
+            ek_se = _EK_SAME_EDGE if self.extended_kernel else None
         loc = np.full(int(geom["n_segs_total"]), -1, dtype=np.int64)
         loc[S] = np.arange(n)
         for sl, arc, a_w in g_edges:
@@ -10197,16 +10305,20 @@ class BSplineSolver(
             )
         return J
 
-    def _exact_kernel_fill_spec(self, geom, k, above_only=False):
+    def _exact_kernel_fill_spec(self, geom, k, medium=None):
         """(ek, ladder): the whole-mesh EK spec and pair-order ladder the
-        fill used, which the base moments must reproduce. `above_only`
+        fill used, which the base moments must reproduce. `medium="above"`
         (momwire#1619): the buried fill's above/above blocks' spec
-        (`_ek_spec_above`, `_build_J_blocks_subset`'s ladder)."""
-        if above_only:
-            ek = self._ek_spec_above(geom) if self.extended_kernel else None
-            above = ~np.asarray(self._below_segments(geom), dtype=bool)
+        (`_ek_spec_above`, `_build_J_blocks_subset`'s ladder); "below"
+        (momwire#2418): its below/below blocks', which never extend."""
+        if medium is not None:
+            below = np.asarray(self._below_segments(geom), dtype=bool)
+            mine = below if medium == "below" else ~below
+            ek = None
+            if medium == "above" and self.extended_kernel:
+                ek = self._ek_spec_above(geom)
             return ek, self._fill_ladder(
-                k, geom["seg_l"][above], geom["seg_r"][above], None
+                k, geom["seg_l"][mine], geom["seg_r"][mine], None
             )
         ek = self._ek_spec(geom) if self.extended_kernel else None
         return ek, self._fill_ladder(k, geom["seg_l"], geom["seg_r"], ek)
@@ -10248,7 +10360,7 @@ class BSplineSolver(
         return int(self.swept_mem_mb * 1024 * 1024) // 16
 
     def _add_exact_kernel_correction(
-        self, Z, geom, supp_seg, polys, k, above_only=False
+        self, Z, geom, supp_seg, polys, k, medium=None, eps=None
     ):
         """Z += Z_exact - Z_base over every coaxial group (momwire#1408),
         and over the cross-radius pairs of every line with a radius step
@@ -10276,14 +10388,20 @@ class BSplineSolver(
         are recomputed as `_exact_kernel_base_J` does, which stays behind
         `_EXACT_KERNEL_BASE_DEDUP` as the reference.
 
-        `above_only` (momwire#1619 stage 1): a deck with buried wires, Z its
-        whole buried fill. Only the coaxial pairs whose two segments are
-        both above ground are corrected (`_exact_kernel_jobs`), against the
-        base the buried fill's above/above direct block put there
-        (`_exact_kernel_fill_spec`); the rest keeps the fill's kernel."""
+        `medium` (a deck with buried wires, Z its whole buried fill):
+        "above" (momwire#1619 stage 1) corrects only the coaxial pairs whose
+        two segments are both above ground (`_exact_kernel_jobs`), against
+        the base the buried fill's above/above direct block put there
+        (`_exact_kernel_fill_spec`); "below" (momwire#2418) the buried ones,
+        against the below/below block's base (reduced kernel), with `k` the
+        real wavenumber the caller evaluates them at
+        (`_exact_kernel_seam.below_kernel_wavenumber`) and `eps` the lower
+        medium's permittivity, which the assembly divides the scalar
+        potential by. A pair spanning the interface keeps the fill's kernel.
+        """
         if not _EXACT_KERNEL_ROW_WINDOWS:
             return self._add_exact_kernel_correction_whole(
-                Z, geom, supp_seg, polys, k, above_only
+                Z, geom, supp_seg, polys, k, medium, eps
             )
         d = self.degree
         nd = d + 1
@@ -10292,13 +10410,25 @@ class BSplineSolver(
         seg_a = self._seg_radius(geom)
         n_total = int(geom["n_segs_total"])
         polys_c = np.ascontiguousarray(polys, dtype=np.float64)
+        if eps is None:
+            eps = self.eps
+        in_medium = bool(np.iscomplexobj(eps))
         accel = (
             _HAVE_BSPLINE_WINDOWED_ASSEMBLE_ACCEL
             and d <= _BSPLINE_ASSEMBLE_ACCEL_MAX_D
-            and not np.iscomplexobj(self.eps)
+            and (not in_medium or _HAVE_BSPLINE_WINDOWED_CPLX_EPS_ACCEL)
         )
-        fill = self._exact_kernel_fill_spec(geom, k, above_only)
-        for S, g_edges, lab in self._exact_kernel_jobs(geom, above_only):
+        assemble = (
+            _acc.assemble_Z_bspline_windowed_cplx_eps
+            if accel and in_medium
+            else (_acc.assemble_Z_bspline_windowed if accel else None)
+        )
+        eps_arg = complex(eps) if in_medium else float(eps)
+        fill = self._exact_kernel_fill_spec(geom, k, medium)
+        # The below/below block never extends (`_ek_subset`), its same-edge
+        # moments included.
+        ek_se = _EK_SAME_EDGE if self.extended_kernel and medium != "below" else None
+        for S, g_edges, lab in self._exact_kernel_jobs(geom, medium):
             n = S.size
             _axis, x0, sgn, h = _exact_kernel_seam.group_frame(S, seg_l, seg_r, tang)
             budget = self.swept_mem_mb * 1024 * 1024
@@ -10351,7 +10481,7 @@ class BSplineSolver(
                     n_qp_same_edge=self.n_qp_pair_same_edge,
                     ek=fill[0],
                     ladder=fill[1],
-                    ek_se=_EK_SAME_EDGE if self.extended_kernel else None,
+                    ek_se=ek_se,
                     n_segs_total=n_total,
                     cross_lab=lab,
                 )
@@ -10373,7 +10503,7 @@ class BSplineSolver(
                     base.subtract_from(dJ, r0, r1)
                 else:
                     bJ = self._exact_kernel_base_J(
-                        geom, S, g_edges, k, rows=slice(r0, r1), fill=fill
+                        geom, S, g_edges, k, rows=slice(r0, r1), fill=fill, ek_se=ek_se
                     )
                     if lab is not None:
                         # The same-radius pairs are the one-radius groups'.
@@ -10383,7 +10513,7 @@ class BSplineSolver(
                 sB = supp_loc[B]
                 M = B[np.any((sB >= r0) & (sB < r1), axis=1)]
                 if accel:
-                    _acc.assemble_Z_bspline_windowed(
+                    assemble(
                         np.ascontiguousarray(dJ),
                         supp_loc,
                         polys_c,
@@ -10395,14 +10525,14 @@ class BSplineSolver(
                         0,
                         int(n),
                         float(self.omega),
-                        float(self.eps),
+                        eps_arg,
                         float(self.mu),
                         Z,
                         self._cancel_flag,
                     )
                 else:
                     self._assemble_Z_window_numpy(
-                        Z, dJ, supp_loc, polys_c, tan_loc, M, B, r0, r1, n
+                        Z, dJ, supp_loc, polys_c, tan_loc, M, B, r0, r1, n, eps=eps
                     )
                 del dJ
 
@@ -10412,7 +10542,8 @@ class BSplineSolver(
         The near-coaxial pairs (two collinear wires: a feed split, a mast in
         sections) are kept, except where the exact ring kernel runs and
         replaces their moments whole: every segment's, or on a buried deck
-        the above-ground ones' (`_exact_kernel_jobs(above_only=True)`)."""
+        each medium's own (`_exact_kernel_jobs(medium=...)`; on a family that
+        serves the above-ground half only, the above-ground ones')."""
         exact = bool(self._exact_kernel_resolved()[0])
         key = (self._geometry_cache_key(), exact)
         hit = self._close_pair_cache
@@ -10424,7 +10555,10 @@ class BSplineSolver(
         owned = None
         if exact:
             owned = np.ones(int(geom["n_segs_total"]), dtype=bool)
-            if self._exact_kernel_buried():
+            if (
+                self._exact_kernel_buried()
+                and not self._serves_exact_kernel_below_buried
+            ):
                 owned &= ~np.asarray(self._below_segments(geom), dtype=bool)
         pairs = _bspline_close_pairs.close_pair_census(
             geom["seg_l"],
@@ -10685,7 +10819,9 @@ class BSplineSolver(
         )
         _bspline_close_pairs.scatter(Z, rows, cols, vals, row_of=row_of)
 
-    def _assemble_Z_window_numpy(self, Z, J, supp, polys, tan, M, N, r0, r1, n):
+    def _assemble_Z_window_numpy(
+        self, Z, J, supp, polys, tan, M, N, r0, r1, n, eps=None
+    ):
         """Z[M, N] += the assembly of one observer-row window J (d+1, d+1,
         r1 - r0, n) whose source window is [0, n): the numpy twin of
         `assemble_Z_bspline_windowed`, wings outside either window skipped
@@ -10718,11 +10854,11 @@ class BSplineSolver(
                     )
                 del J_blk
         Z[np.ix_(M, N)] += 1j * self.omega * self.mu * Z_A + Z_Phi / (
-            1j * self.omega * self.eps
+            1j * self.omega * (self.eps if eps is None else eps)
         )
 
     def _add_exact_kernel_correction_whole(
-        self, Z, geom, supp_seg, polys, k, above_only=False
+        self, Z, geom, supp_seg, polys, k, medium=None, eps=None
     ):
         """The pre-#1411 route: each group's whole (d+1)²·n² correction block
         at once, assembled by `_assemble_Z`. The reference the row-window
@@ -10733,16 +10869,22 @@ class BSplineSolver(
         tang = geom["tangents"]
         seg_a = self._seg_radius(geom)
         n_total = int(geom["n_segs_total"])
-        fill = self._exact_kernel_fill_spec(geom, k, above_only)
-        for S, g_edges, lab in self._exact_kernel_jobs(geom, above_only):
+        fill = self._exact_kernel_fill_spec(geom, k, medium)
+        ek_se = _EK_SAME_EDGE if self.extended_kernel and medium != "below" else None
+        asm_kw = {} if eps is None else {"eps": eps}
+        for S, g_edges, lab in self._exact_kernel_jobs(geom, medium):
             n = S.size
             _axis, x0, sgn, h = _exact_kernel_seam.group_frame(S, seg_l, seg_r, tang)
             if lab is None:
                 dJ = _exact_kernel.coaxial_block(x0, sgn, h, float(seg_a[S[0]]), k, nd)
-                dJ -= self._exact_kernel_base_J(geom, S, g_edges, k, fill=fill)
+                dJ -= self._exact_kernel_base_J(
+                    geom, S, g_edges, k, fill=fill, ek_se=ek_se
+                )
             else:
                 dJ = _exact_kernel.coaxial_cross_block(x0, sgn, h, seg_a[S], lab, k, nd)
-                base = self._exact_kernel_base_J(geom, S, g_edges, k, fill=fill)
+                base = self._exact_kernel_base_J(
+                    geom, S, g_edges, k, fill=fill, ek_se=ek_se
+                )
                 base[:, :, lab[:, None] == lab[None, :]] = 0.0
                 dJ -= base
                 del base
@@ -10757,7 +10899,12 @@ class BSplineSolver(
             td = np.zeros((n + 1, n + 1))
             td[:n, :n] = tang[S] @ tang[S].T
             dZ = self._assemble_Z(
-                dJx, np.ascontiguousarray(loc[supp_seg[B]]), polys[B], geom, td_all=td
+                dJx,
+                np.ascontiguousarray(loc[supp_seg[B]]),
+                polys[B],
+                geom,
+                td_all=td,
+                **asm_kw,
             )
             Z[np.ix_(B, B)] += dZ
 

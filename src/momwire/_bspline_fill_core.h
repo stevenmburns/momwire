@@ -222,6 +222,26 @@ bool exact_kernel_auto(const Geometry &g, const std::vector<double> &radius_per_
                        const std::vector<uint8_t> *below_wire = nullptr,
                        const std::vector<uint8_t> *skip = nullptr);
 
+// momwire#2418: `_exact_kernel_seam.gap_excess` (the reduced kernel's
+// node-gap excess f(h/a), log-log linear on `GAP_EXCESS_REDUCED`) and
+// `gap_error_estimate` (10 |k| a f(h/a)), in Python's arithmetic order.
+double gap_excess(double h_over_a);
+double gap_error_estimate(double k_abs, double a, double h);
+// "auto"'s second engagement test, above `EXACT_KERNEL_AUTO_GAP_ERROR`.
+constexpr double EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6;
+
+// `BSplineSolver._exact_kernel_gap_estimate`, the node-gap half the seams
+// spell: for each node gap, every member end segment of its junction (its own
+// end alone when no junction names it) that the fill gives the reduced kernel
+// (a buried one, `below_wire`; an above-ground one when `!extended_kernel`),
+// at |k_m| below and k above; the largest estimate, 0 when none. A wire
+// flagged in `skip` is not asked.
+double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
+                                 const std::vector<std::pair<int64_t, bool>> &node_gaps,
+                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
+                                 const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
+                                 bool extended_kernel, double k, double k_below_abs);
+
 // `_add_exact_kernel_correction(Z, geom, supp_seg, polys, k)` (momwire#1408,
 // #1411, #1421): per one-radius coaxial group, observer-row windows of the
 // exact ring-kernel moments (`mw::ek::CoaxialRows`) minus the base moments
@@ -237,10 +257,18 @@ bool exact_kernel_auto(const Geometry &g, const std::vector<double> &radius_per_
 // segments (`_exact_kernel_jobs(above_only=True)`), a cross job left with
 // one radius is dropped, and the base is the above/above block's
 // (`_ek_spec_above`: buried segments never extend).
+//
+// `below_medium` (momwire#2418, `medium="below"`, with `below_wire` set):
+// every job cut to its BURIED segments instead, the exact moments and the
+// base both at the real wavenumber `k_below` (Re(k_m),
+// `_exact_kernel_seam.below_kernel_wavenumber`), the base the below/below
+// block's (reduced kernel, same-edge included), assembled in the lower
+// medium's permittivity `eps_below`.
 void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basis &b,
                           const std::vector<double> &radius_per_wire, const FillParams &fp, double omega,
                           double eps, double mu, double swept_mem_mb,
-                          const std::vector<uint8_t> *below_wire = nullptr);
+                          const std::vector<uint8_t> *below_wire = nullptr, bool below_medium = false,
+                          double k_below = 0.0, cdouble eps_below = cdouble(0.0, 0.0));
 
 // TEST HOOKS (momwire#2291): `add_exact_correction`'s base subtraction on
 // every thread, per process: the Toeplitz task phases run on a team and their

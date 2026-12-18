@@ -3189,9 +3189,64 @@ bool exact_kernel_auto(const Geometry &g, const std::vector<double> &radius_per_
     return false;
 }
 
+double gap_excess(double h_over_a) {
+    static const double t[8][2] = {{0.78125, 185.4}, {1.5625, 20.92}, {3.125, 4.96}, {6.25, 1.62},
+                                   {12.5, 0.754},    {25.0, 0.377},   {50.0, 0.231}, {100.0, 0.151}};
+    const double x = h_over_a;
+    int i = 0;
+    while (i < 8 - 2 && x > t[i + 1][0]) i++;
+    const double x0 = t[i][0], y0 = t[i][1], x1 = t[i + 1][0], y1 = t[i + 1][1];
+    const double slope = std::log(y1 / y0) / std::log(x1 / x0);
+    return y0 * std::exp(slope * std::log(x / x0));
+}
+
+double gap_error_estimate(double k_abs, double a, double h) { return 10.0 * k_abs * a * gap_excess(h / a); }
+
+double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
+                                 const std::vector<std::pair<int64_t, bool>> &node_gaps,
+                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
+                                 const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
+                                 bool extended_kernel, double k, double k_below_abs) {
+    double est = 0.0;
+    for (const auto &gap : node_gaps) {
+        std::vector<std::pair<int64_t, bool>> group{gap};
+        for (const auto &j : junctions) {
+            bool hit = false;
+            for (const auto &m : j) hit = hit || m == gap;
+            if (hit) {
+                group = j;
+                break;
+            }
+        }
+        for (const auto &m : group) {
+            const size_t w = static_cast<size_t>(m.first);
+            if (skip != nullptr && w < skip->size() && (*skip)[w]) continue;
+            const bool below = below_wire != nullptr && (*below_wire)[w];
+            if (!below && extended_kernel) continue;
+            const size_t s = static_cast<size_t>(m.second ? g.seg_offsets[w]
+                                                          : g.seg_offsets[w] + g.per_wire[w].n_total - 1);
+            double d[3];
+            for (int c = 0; c < 3; c++) d[c] = g.seg_r[3 * s + c] - g.seg_l[3 * s + c];
+            const double k_abs = below ? k_below_abs : std::fabs(k);
+            est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[w], nnorm3(d)));
+        }
+    }
+    return est;
+}
+
 void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basis &b,
-                          const std::vector<double> &radius_per_wire, const FillParams &fp, double omega,
-                          double eps, double mu, double swept_mem_mb, const std::vector<uint8_t> *below_wire) {
+                          const std::vector<double> &radius_per_wire, const FillParams &fp_in, double omega,
+                          double eps, double mu, double swept_mem_mb, const std::vector<uint8_t> *below_wire,
+                          bool below_medium, double k_below, cdouble eps_below) {
+    // momwire#2418: the buried pass runs at Re(k_m) with the below/below
+    // block's reduced kernel, same-edge moments included
+    FillParams fp_below;
+    if (below_medium) {
+        fp_below = fp_in;
+        fp_below.k = k_below;
+        fp_below.extended_kernel = false;
+    }
+    const FillParams &fp = below_medium ? fp_below : fp_in;
     const int d = fp.degree, nd = d + 1;
     const int64_t n_total = g.n_segs_total, n_basis = b.n_basis;
     std::vector<double> seg_a;
@@ -3270,13 +3325,15 @@ void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basi
         }
     }
     if (below_wire != nullptr) {
-        // `_exact_kernel_jobs(above_only=True)`: each job cut to its
-        // above-ground segments; an edge lies on one wire, so it goes whole
+        // `_exact_kernel_jobs(medium="above")`: each job cut to its
+        // above-ground segments ("below", momwire#2418: its buried ones); an
+        // edge lies on one wire, so it goes whole
+        const uint8_t mine = below_medium ? 1 : 0;
         std::vector<Job> kept;
         for (Job &j : jobs) {
             Job k;
             for (size_t i = 0; i < j.S.size(); i++)
-                if (!below[static_cast<size_t>(j.S[i])]) {
+                if ((below[static_cast<size_t>(j.S[i])] != 0 ? 1 : 0) == mine) {
                     k.S.push_back(j.S[i]);
                     if (!j.lab.empty()) k.lab.push_back(j.lab[i]);
                 }
@@ -3286,7 +3343,7 @@ void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basi
                 if (labs.size() < 2) continue;
             }
             for (const GEdge &e : j.edges)
-                if (!below[static_cast<size_t>(e.start)]) k.edges.push_back(e);
+                if ((below[static_cast<size_t>(e.start)] != 0 ? 1 : 0) == mine) k.edges.push_back(e);
             kept.push_back(std::move(k));
         }
         jobs = std::move(kept);
@@ -3393,8 +3450,12 @@ void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basi
             const nd::array_t<std::complex<double>, nd::array::c_style | nd::array::forcecast> Jw =
                 borrow(dJ, {nd, nd, static_cast<nd::ssize_t>(r1 - r0), static_cast<nd::ssize_t>(n)});
             const CI Ma = borrow(M, {static_cast<nd::ssize_t>(M.size())});
-            assemble_Z_bspline_windowed(Jw, sa, pa, ta, Ma, Ba, r0, r1, 0, n, omega, eps, mu, Za, 0, nd::none(),
-                                        false);
+            if (below_medium)
+                assemble_Z_bspline_windowed_cplx_eps(Jw, sa, pa, ta, Ma, Ba, r0, r1, 0, n, omega, eps_below, mu, Za,
+                                                     0, nd::none(), false);
+            else
+                assemble_Z_bspline_windowed(Jw, sa, pa, ta, Ma, Ba, r0, r1, 0, n, omega, eps, mu, Za, 0, nd::none(),
+                                            false);
         }
     }
 }
@@ -5355,7 +5416,9 @@ void add_close_pairs_buried(std::vector<cdouble> &Z, const Geometry &g, const Ba
     }
     std::vector<int64_t> I, J, Ii, Ji;
     std::vector<uint8_t> owned(static_cast<size_t>(n));
-    for (int64_t s = 0; s < n; s++) owned[static_cast<size_t>(s)] = below[static_cast<size_t>(s)] ? 0 : 1;
+    // momwire#2418: the exact kernel owns the near-coaxial pairs of both
+    // media now (`_close_pair_census`), the buried ones included
+    for (int64_t s = 0; s < n; s++) owned[static_cast<size_t>(s)] = 1;
     cp::census(g.seg_l.data(), g.seg_r.data(), edge_of.data(), a_row.data(), n, I, J,
                fp.close_pairs_exact ? owned.data() : nullptr);
     const std::vector<int64_t> none(static_cast<size_t>(n), -1);
