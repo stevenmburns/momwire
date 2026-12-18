@@ -523,6 +523,22 @@ class _Nec4Parser(_Nec2Parser):
         # one port set across every execute group.
         self._source_kind: dict[tuple[int, int], int] = {}
 
+    def card(self, card: Card) -> None:
+        if card.mnemonic == "TL" and not any(
+            c.mnemonic == "GE" for c in self._geometry_cards
+        ):
+            # Licensed NEC-4.2, black box (momwire#2426,
+            # tests/fixtures/geometry_tl_2426): a TL inside the geometry
+            # section halts it with a structure geometry data error.  NEC-5's
+            # connection-tolerance card is not a NEC-4.2 card.
+            raise DeckError(
+                "TL arrives before GE; before GE a TL card is NEC-5's "
+                "connection-tolerance card, which NEC-4.2 does not read (it stops "
+                "on the card with a structure geometry data error), and a "
+                "transmission line comes after GE"
+            )
+        super().card(card)
+
     def _geometry(self, card: Card) -> None:
         if card.mnemonic == "GE":
             if card.i(0) not in (-1, 0, 1):

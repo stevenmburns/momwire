@@ -139,6 +139,42 @@ def runs(*cards: str) -> str:
 BIG = "1" + "0" * 400  # an integer literal that parses to inf
 
 CASES = {
+    # -- the geometry-section TL, NEC-5's connection tolerance (momwire#2426) --
+    "geometry TL before the wires": (
+        deck(wires="TL 0 0 0.1\n" + GW1 + GW2),
+        "parsed",
+    ),
+    "geometry TL between the wires": (
+        deck(wires=GW1 + "TL 0,0,0.001\n" + GW2),
+        "parsed",
+    ),
+    "geometry TL, a later card wins": (
+        deck(wires="TL 0 0 0.1\n" + GW1 + "TL 0 0 1e-9\n" + GW2),
+        "parsed",
+    ),
+    "geometry TL with nonzero integers": (
+        deck(wires="TL 1 3 0.1\n" + GW1 + GW2),
+        "parsed",
+    ),
+    "geometry TL without TNODE": (deck(wires="TL 0 0\n" + GW1 + GW2), "parsed"),
+    "geometry TL with zero TNODE": (deck(wires=GW1 + "TL 0 0 0\n" + GW2), "parsed"),
+    "geometry TL with negative TNODE": (
+        deck(wires=GW1 + "TL 0 0 -0.5\n" + GW2),
+        "parsed",
+    ),
+    "geometry TL with TNODE one segment": (
+        deck(wires=GW1 + "TL 0 0 1\n" + GW2),
+        "parsed",
+    ),
+    "geometry TL with TNODE past a segment": (
+        deck(wires=GW1 + "TL 0 0 5\n" + GW2),
+        "leaves an element with no edge length",
+    ),
+    "geometry TL with infinite TNODE": (
+        deck(wires=GW1 + "TL 0 0 1e999\n" + GW2),
+        "geometry tolerance card TL needs a finite TNODE",
+    ),
+    "TL after GE is a line": (deck("TL 1,3,2,3,50,5"), "parsed"),
     # -- framing and the tokenizer --
     "dipole": (DIPOLE, "parsed"),
     "crlf": (DIPOLE.replace("\n", "\r\n"), "parsed"),

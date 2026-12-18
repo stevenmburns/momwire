@@ -866,6 +866,7 @@ struct Parser {
     bool has_ge = false;
     Int ge_flag;
     Int ge_second = -1;
+    double join_fraction = 1e-4;  // `_JOIN_FRACTION`, or a geometry TL's TNODE (momwire#2426)
     bool geometry_file = false;
     Ground ground;
     std::vector<Source> sources;
@@ -1614,6 +1615,25 @@ struct Parser {
         load_cards.push_back({LoadCardRef::conductivity, conductivities.size() - 1});
     }
 
+    // `_Nec5Parser._geometry_tl` (momwire#2426)
+    void geometry_tl(const Card &card) {
+        card.i(0);
+        card.i(1);
+        const double tnode = card.f(2);
+        if (!std::isfinite(tnode))
+            deck_error("geometry tolerance card TL needs a finite TNODE (field 3, the connection "
+                       "tolerance as a fraction of the segment length at a node), got " +
+                       py_g(tnode) + "; before GE, TL is the tolerance card, not a transmission line");
+        if (tnode > 1.0)  // `_MAX_TNODE`
+            deck_error("geometry tolerance card TL asks for a tolerance of " + py_g(tnode) +
+                       " times the segment length, which leaves an element with no edge length: "
+                       "NEC-5 stops on it, reporting that the edge length of an element is zero "
+                       "after applying the tolerance");
+        geometry_cards.push_back(card);
+        // a missing, zero or negative TNODE is NEC-5's default (`_JOIN_FRACTION`)
+        join_fraction = tnode > 0.0 ? tnode : 1e-4;
+    }
+
     void tl(const Card &card) {
         Node a = address(card, 0);
         Node b = address(card, 2);
@@ -1824,6 +1844,8 @@ struct Parser {
             const std::string why = gw_field_refusal(c);
             if (!why.empty()) deck_error(why);
         }
+        // `_Nec5Parser._geometry_tl`: before GE, TL is the connection-tolerance card
+        if (mn == "TL" && !has_ge) return geometry_tl(c);
         // `_ECHOED_INTEGERS`: the fields the printout echoes as integers,
         // read here first so a NaN or an infinity refuses by card and field
         const bool geometry = mn == "GW" || mn == "GA" || mn == "GH" || mn == "CW" ||
@@ -1898,8 +1920,7 @@ struct Parser {
     }
 
     // `_nec5._joined`: every end NEC-5 joins to an earlier end, moved onto it.
-    static std::vector<Wire> joined(const std::vector<Wire> &in) {
-        const double kJoinFraction = 1e-4;  // `_JOIN_FRACTION`
+    static std::vector<Wire> joined(const std::vector<Wire> &in, double kJoinFraction) {
         std::vector<std::pair<Point3, double>> nodes;
         std::vector<Wire> out;
         out.reserve(in.size());
@@ -1976,7 +1997,7 @@ struct Parser {
         d.comments = comments;
         d.ce_text = ce_text;
         d.source_text = utf8(latin1_source);
-        d.wires = joined(wires);
+        d.wires = joined(wires, join_fraction);
         d.geometry_cards = geometry_cards;
         d.has_symmetry = symmetry(d.symmetry);
         d.geometry_too_large = geometry_too_large;

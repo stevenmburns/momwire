@@ -1,0 +1,36 @@
+1
+
+
+
+                                ***********************************************
+                                *                                             *
+                                *  NUMERICAL ELECTROMAGNETICS CODE (NEC-4.2)  *
+                                *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          invented: two collinear 5 m wires, geometry tolerance card probe (momwire#242
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+                                 - - - STRUCTURE SPECIFICATION - - -
+
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+
+  WIRE                                                                               NO. OF    FIRST  LAST     TAG
+  NO.        X1         Y1         Z1          X2         Y2         Z2      RADIUS   SEG.     SEG.   SEG.     NO.
+     1    0.00000    0.00000    0.00000     5.00000    0.00000    0.00000    0.00100      5        1     5       1
+ DATAGN: STRUCTURE GEOMETRY DATA ERROR
+ TL  0    0   0.10000   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000

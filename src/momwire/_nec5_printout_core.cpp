@@ -2950,7 +2950,7 @@ Lines geometry_echo(const Card &card) {
                 sp(10) + "Catenary length =" + e(length, 12, 5) + "    Total segment length =" +
                     e(0.0, 12, 5)};
     }
-    const int reals = m == "GW" ? 7 : m == "GA" ? 4 : (m == "GH" || m == "GM") ? 6 : m == "GS" ? 1 : 0;
+    const int reals = m == "GW" ? 7 : m == "GA" ? 4 : (m == "GH" || m == "GM") ? 6 : m == "GS" || m == "TL" ? 1 : 0;
     std::string values;
     for (int k = 0; k < reals; k++) values += e(card.f(static_cast<std::size_t>(2 + k)), 13, 5);
     if (m == "GM") {

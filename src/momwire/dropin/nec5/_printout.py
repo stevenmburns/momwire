@@ -1432,7 +1432,7 @@ def _geometry_echo(card: Card) -> list[str]:
             + "    Total segment length ="
             + _e(0.0, 12, 5),
         ]
-    reals = {"GW": 7, "GA": 4, "GH": 6, "GM": 6, "GS": 1, "GX": 0}[m]
+    reals = {"GW": 7, "GA": 4, "GH": 6, "GM": 6, "GS": 1, "GX": 0, "TL": 1}[m]
     values = "".join(_e(card.f(2 + k), 13, 5) for k in range(reals))
     if m == "GM":
         its = int(card.f(8) + 0.5)
