@@ -248,6 +248,15 @@ def _listening(room: Path) -> list[str]:
     ]
 
 
+def _daemon_logs(room: Path) -> dict[str, str]:
+    """Every daemon log in the room, for an assertion message: when the
+    resident path fails the launcher falls back silently, and the one-shot's
+    own error is all a failed run shows (momwire#2406)."""
+    return {
+        log.name: log.read_text(errors="replace")[-2000:] for log in room.glob("*.log")
+    }
+
+
 def _stop(room: Path) -> None:
     """Ask every daemon this room started to go, by pid out of its own log."""
     for line in _listening(room):
@@ -1487,7 +1496,11 @@ def test_the_c_and_python_launchers_send_and_write_the_same_bytes(
                 out = tmp_path / "c.out"
                 proc = _run(bundle, NEC5_NAME, [str(deck), str(out)], room)
                 assert proc.returncode == 0, proc.stderr
-                assert out.read_bytes() == b" canned printout\r\n", proc.stderr
+                assert out.read_bytes() == b" canned printout\r\n", (
+                    proc.stderr,
+                    _daemon_logs(room),
+                    (setting, str(deck)),
+                )
                 capsys.readouterr()
                 py_out = tmp_path / "py.out"
                 monkeypatch.setattr("sys.argv", [NEC5_NAME, str(deck), str(py_out)])
@@ -1845,3 +1858,45 @@ def test_a_silent_server_costs_the_c_launcher_its_bound_not_forever(
     finally:
         _stop(room)
         shutil.rmtree(bundle, ignore_errors=True)
+
+
+_COUNTING_SHIM = (
+    "#!/bin/sh\n"
+    'echo "$@" >> "$MW_SHIM_CALLS"\n'
+    'for arg in "$@"; do\n'
+    '    if [ "$arg" = "--serve" ]; then echo "--serve needs --socket PATH" >&2; exit 3; fi\n'
+    "done\n"
+    f'exec "{sys.executable}" "{ENTRY}" "$@"\n'
+)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform == "win32", reason="unix sockets only")
+def test_a_socket_path_over_sun_path_never_spawns_a_daemon_2406(
+    client_exe, tmp_path, monkeypatch
+):
+    """A runtime directory so long that the socket name passes sun_path (108
+    bytes on Linux, 104 on macOS: the build's own limit is what counts) is
+    refused by the launcher up front: no daemon is spawned to die at bind(),
+    and the deck is still answered by the one-shot rung.  Built past the
+    Linux limit so the same test holds on every platform."""
+    calls = tmp_path / "calls.txt"
+    monkeypatch.setenv("MW_SHIM_CALLS", str(calls))
+    bundle = _bundle(client_exe, _COUNTING_SHIM, names=(NEC5_NAME,))
+    room = Path(tempfile.mkdtemp(prefix="mw-cc-room-"))
+    long_room = room / ("r" * 120)
+    long_room.mkdir()
+    deck = tmp_path / "d.nec"
+    deck.write_bytes(_DUP_DECK.read_bytes())
+    out = tmp_path / "c.out"
+    try:
+        proc = _run(bundle, NEC5_NAME, [str(deck), str(out)], long_room)
+        assert proc.returncode == 0, proc.stderr
+        assert out.exists() and out.read_bytes(), proc.stderr
+        argvs = calls.read_text().splitlines()
+        assert argvs, "the one-shot rung never ran"
+        assert not any("--serve" in line for line in argvs), argvs
+        assert _listening(long_room) == []
+    finally:
+        shutil.rmtree(bundle, ignore_errors=True)
+        shutil.rmtree(room, ignore_errors=True)

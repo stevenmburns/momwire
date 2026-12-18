@@ -2275,6 +2275,23 @@ static int plan(setup_t *setup, const char *argv0)
     }
 
     choose_pin(setup);
+#ifndef _WIN32
+    /* momwire#2406: a unix address over sun_path (108 bytes on Linux, 104 on
+     * macOS, terminator included) can be neither connected to nor bound.
+     * Refuse it by name here -- the daemon would only die at bind() inside a
+     * detached process, and the client would wait out its spawn for nothing. */
+    if (strcmp(setup->pin, "unix") == 0) {
+        struct sockaddr_un limit;
+        size_t have = strlen(setup->unix_path);
+        if (have + 1 > sizeof limit.sun_path) {
+            note("socket path is %lu bytes, over the %lu-byte AF_UNIX limit: %s "
+                 "(set MOMWIRE_PORTAL_RUNTIME_DIR to a shorter directory)",
+                 (unsigned long)have, (unsigned long)(sizeof limit.sun_path - 1),
+                 setup->unix_path);
+            return -1;
+        }
+    }
+#endif
     copy_str(setup->address, sizeof setup->address,
              strcmp(setup->pin, "tcp") == 0 ? setup->tcp_path : setup->unix_path);
     if (snprintf(setup->log_path, sizeof setup->log_path, "%s.log", setup->address) >=
