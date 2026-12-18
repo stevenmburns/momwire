@@ -115,6 +115,30 @@ jobs:
       # silently (site/figures are excluded by [tool.ruff.format]).
       - run: ruff format --check
 
+  # momwire#2303: build on ubuntu-22.04's stock GCC 11 and check that every
+  # accelerator calls only vector-math routines glibc exports, and loads.
+  # GCC 11 reads the libmvec blocks' `declare simd simdlen(4)` in an SSE2
+  # compile as `_ZGVbN4v_cos`, which glibc lacks, so the SSE2 variant failed
+  # to load there; ubuntu-24.04's GCC 13 and the wheels' toolchain never emit
+  # it, so no other job can see the bug. Native changes only.
+  linux-gcc11:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-22.04  # pinned on purpose: its stock GCC 11 is the subject
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: gcc --version
+      - run: pip install --upgrade pip
+      - run: pip install "setuptools>=61.0" wheel pybind11
+      - run: pip install -e .[test] --no-build-isolation
+        env:
+          MOMWIRE_REQUIRE_ACCEL: '1'
+      - run: python -m pytest tests/test_libmvec_abi.py -v -rs -p no:cacheprovider
+
   test:
     needs: changes
     if: github.event_name != 'workflow_dispatch' || inputs.lanes == 'all'

@@ -71,6 +71,7 @@ LANE_TO_JOB = {
     "crossgate": "test-crossgate",
     "memgate": "test-memgate",
     "nightly": "test-nightly",
+    "libmvec": "linux-gcc11",
 }
 
 # ci.yml jobs whose pytest runs ANOTHER repo's tests against this PR's momwire.

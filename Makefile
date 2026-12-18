@@ -67,7 +67,7 @@ endif
 # a breach of the 16GB box's heavy-process budget.
 .NOTPARALLEL:
 
-.PHONY: build test pynec macos-set integration slow nightly crossgate memgate lint gates ccache-stats
+.PHONY: build test pynec macos-set integration slow nightly crossgate memgate lint gates ccache-stats libmvec
 
 # Rebuild the C++ extensions in place, through ccache when available.
 # MOMWIRE_REQUIRE_ACCEL=1 makes a compile failure FAIL the lane: setup.py's
@@ -105,6 +105,12 @@ macos-set:
 # ci.yml `test-integration` job — subprocess/socket/CLI/printout seams.
 integration:
 	$(PY) pytest tests/ -m "integration and not slow and not memgate"
+
+# ci.yml `linux-gcc11` job (momwire#2303): every accelerator calls only
+# vector-math routines glibc exports, and loads. CI runs it on ubuntu-22.04's
+# GCC 11, the compiler that showed the bug; locally it checks this box's build.
+libmvec:
+	$(PY) pytest tests/test_libmvec_abi.py -v -rs -p no:cacheprovider
 
 # ci.yml `test-slow` job — the >couple-seconds tests.
 slow:
