@@ -98,8 +98,9 @@ def _bent(ratio, **kw):
 
 
 def _screen(**kw):
-    """A fat buried wire under a fed mast: a route the exact kernel does not
-    serve (buried wires)."""
+    """A fat buried wire under a fed mast. Until momwire#2418 a route the
+    exact kernel served in part (the mast, #1619 stage 1); bs2 now corrects
+    the buried wires too."""
     return dict(
         wires=[
             np.array([(0.0, 0.0, -0.05), (0.5, 0.0, -0.05)]),
@@ -137,16 +138,15 @@ def test_short_segments_fires_where_it_does_not(deck):
 
 
 @pytest.mark.parametrize("ek", [True, "auto"])
-def test_short_segments_fires_on_a_route_the_exact_kernel_does_not_serve(ek):
-    """Buried: the exact kernel runs on the mast (momwire#1619 stage 1) but
-    not on the buried wires, whose pairs keep the fill's kernel, so the
-    advisory stands -- naming the buried wires and not the mast."""
+def test_short_segments_silent_on_a_buried_deck_bs2_corrects_whole(ek):
+    """Buried: bs2's exact kernel runs on the mast (momwire#1619 stage 1)
+    and, since momwire#2418, on the buried wires too, so no wire is left
+    with the fill's kernel and the advisory is silent, as on a free-space
+    deck. (Before #2418 it named the two buried wires.)"""
     s, by = _caught(**_screen(exact_kernel=ek))
     assert s.exact_kernel is True
-    assert s.exact_kernel_wires() == (False, False, True)
-    (msg,) = by[ShortSegments]
-    assert "wire index 0 (" in msg and ", wire index 1 (" in msg
-    assert "wire index 2 (" not in msg
+    assert s.exact_kernel_wires() == (True, True, True)
+    assert ShortSegments not in by
 
 
 def test_short_segments_fires_on_a_subclass_that_refuses_it():
@@ -203,22 +203,23 @@ def test_gap_floor_off_names_the_exact_kernel():
 
 
 # Razor took the exact kernel in momwire#1433; its "could, did not" text
-# is held in tests/test_exact_kernel_razor_1433.py. On the buried deck the
-# exact kernel runs on the mast since momwire#1619 stage 1, and a gap on a
-# BURIED wire, which it does not reach, keeps the thin-wire text.
+# is held in tests/test_exact_kernel_razor_1433.py. On the buried deck bs2's
+# exact kernel runs on the mast since momwire#1619 stage 1 and on the buried
+# wires since momwire#2418, so a gap on a BURIED wire, which it now reaches,
+# takes the exact-kernel text (it kept the thin-wire text before).
 @pytest.mark.parametrize(
     "cls, deck",
     [(BSplineSolver, _screen(exact_kernel="auto"))],
     ids=["bspline-buried"],
 )
-def test_gap_floor_without_an_exact_kernel_points_at_1330(cls, deck):
+def test_gap_floor_on_a_buried_wire_takes_the_exact_kernel_text(cls, deck):
     # the feed on the buried radial, meshed under the radius there
     deck = dict(deck, feeds=[(0, 0.25, 1 + 0j)], n_per_edge_per_wire=[[80], [4], [20]])
     s, by = _caught(cls, **deck)
     assert s.exact_kernel is True
     (msg,) = by[GapMeshFloor]
-    assert "toward 0 ohm" in msg and "momwire#1330" in msg
-    assert "exact_kernel=True" not in msg
+    assert "Under the exact ring kernel" in msg and "momwire#1408" in msg
+    assert "toward 0 ohm" not in msg and "momwire#1330" not in msg
 
 
 @pytest.mark.parametrize("ek", [True, "auto"])

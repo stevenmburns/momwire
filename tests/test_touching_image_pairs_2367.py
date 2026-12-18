@@ -25,10 +25,14 @@ SLANT = (
 )
 
 # fx_slant_base_source's Z_in at base 384 with no ladder and the touching
-# image pairs graded (`scratch/2367-touching-image/sweep1`, Rocketlake): the
-# old record's 384-point answer sat 4.0e-8 from it, the shipped base 128
-# without the rule 5.3e-3.
-SLANT_LIMIT = complex(86.621665610, -18.928654567)
+# image pairs graded. First measured with bs2's exact kernel off
+# (`scratch/2367-touching-image/sweep1`, Rocketlake: 86.621665610 -
+# j18.928654567; the old record's 384-point answer sat 4.0e-8 from it, the
+# shipped base 128 without the rule 5.3e-3). momwire#2418 turns "auto" on
+# here (a buried node gap), which moves Z by 1.1e-4; re-measured then
+# (`scratch/2418-fix/slant_limit.txt`, Haswell): 128, 256 and 384 agree to
+# 1e-9, and the base 8 sits 4e-9 from them.
+SLANT_LIMIT = complex(86.611828840, -18.928219736)
 
 
 def _sloper(**kw):
