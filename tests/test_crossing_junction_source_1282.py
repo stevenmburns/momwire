@@ -74,7 +74,13 @@ PINNED = {
     # node-gap spelling instead of the knot gap. Only that bs2 entry moves,
     # 0.23 ohm, toward NEC-5 (2.2061 -> 1.9838 ohm). Before:
     # 71.7022582105 + 2.1805195725j. Measured on Rocketlake.
-    "bs2": (71.1209327873 + 1.1959561344j, 71.7169012288 + 1.9538783414j),
+    # momwire#2418: bs2's exact kernel corrects buried coaxial pairs, and
+    # "auto" engages on the junction source's buried C0 gap (estimate
+    # 4.4e-3). end1 moves 4.8 milliohm, 1.9215 -> 1.9262 ohm from NEC-5 (bs2
+    # is judged by its own converged limit, not by NEC-5); the moved
+    # placement 0.25 milliohm. Before: 71.1209327873 + 1.1959561344j /
+    # 71.7169012288 + 1.9538783414j. Measured on Haswell.
+    "bs2": (71.1206833096 + 1.2007441180j, 71.7168939282 + 1.9536281781j),
     "bs1": (70.9991655466 + 0.9470253701j, 71.6020801445 + 1.6875193744j),
     # momwire#1354: the mixed-potential fill. The direct fill read
     # 71.2220705882 + 1.2490278872j / 71.7861410477 + 2.2249137096j; the new
