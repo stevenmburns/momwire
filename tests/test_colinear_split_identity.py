@@ -119,7 +119,8 @@ def test_apex_fed_split_matches_single_wire(radius, degree):
     """#305's first validation bullet: the apex-fed split must reproduce
     the single-wire gap at both radii of the #300 confusion, any degree.
     Measured 2026-08-12: ~0.03 Ω at d=1, ~0.7 Ω at d=2 (see the d=1 pin
-    below for why the tent case is nearly exact)."""
+    below for why the tent case is nearly exact, and for which side the d=2
+    gap belongs to)."""
     zs = _z_single(radius, degree)
     za = _z_apex(radius, degree)
     assert abs(za - zs) < 2.0, f"single {zs:.3f} vs apex {za:.3f}"
@@ -129,7 +130,12 @@ def test_apex_identity_is_nearly_exact_at_degree_one():
     """At d=1 the apex node gap IS the single wire's knot-fed tent basis:
     the two directional half-tents under the KCL row reassemble the tent
     the single wire feeds, so the identity is discretization-exact up to
-    constraint elimination (measured 0.027 Ω; the d=2 case carries a real
-    ~0.7 Ω march term from the split's C0 node). Pinned so the exactness
-    can't silently degrade into 'within the 2 Ω gate'."""
+    constraint elimination (measured 0.027 Ω). At d=2 the two spellings are
+    different discretisations and the ~0.7 Ω is the SINGLE wire's error, not
+    the split's: its C1 spline holds dI/ds continuous across the gap, while
+    the split's C0 node lets the gap's charge jump. Under refinement the
+    split reaches licensed NEC-5's limit in R first and the single wire
+    follows at order ~0.8 (momwire#2407; `feed_break` gives the single wire
+    the split's basis). Pinned so the exactness can't silently degrade into
+    'within the 2 Ω gate'."""
     assert abs(_z_apex(1e-3, 1) - _z_single(1e-3, 1)) < 0.1
