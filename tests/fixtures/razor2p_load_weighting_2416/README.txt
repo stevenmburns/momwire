@@ -76,5 +76,9 @@ So:
   counts: it keeps image theory, and NEC-5's grounded-base convention is
   left as an open question (Steve's call), pinned here so that a change on
   either side is seen.
+- Since momwire#2440 (Steve, 2026-12-18: razor2p follows NEC-5 on
+  answers) razor2p's grounded row takes half its load over PEC, and the
+  two gnd_ld3_heavy rows read NEC-5's monopole: 2779.4 - j2567.6 (0.003 %)
+  and 2070.1 - j1531.5 (0.000 %). The table above is the #2416 record.
 
 tests/test_razor2p_load_weighting_2416.py holds them.

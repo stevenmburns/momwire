@@ -36,7 +36,10 @@ asked for:
 4. **the grounded tent, exactly halved.** A loaded monopole over PEC is
    half its loaded mirror dipole — with distributed loss, with a mirrored
    pair of lumped loads, and (the base-gap convention) with a base load Z_L
-   answering to a centre load of 2·Z_L on the dipole.
+   answering to a centre load of 2·Z_L on the dipole. On razor2p a load ON
+   the base segment is the one exception: there it answers as licensed
+   NEC-5 does, the grounded row taking half its load (momwire#2440), so
+   only the loss row moves, and only where the base segment is loaded.
 5. **the NEC-5 twin lane.** `tests/golden_razor_loading_nec5.py` carries the
    binary's printed impedances for an unloaded ladder, an `LD 4` at the fed
    knot, the same `LD 4` mid-element and `LD 5` copper. What is gated is the
@@ -285,7 +288,9 @@ def test_two_loads_at_one_knot_are_in_series():
 # 4. the grounded tent: a loaded monopole is half its loaded mirror dipole
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize("lane", LANES, ids=LANE_IDS)
-@pytest.mark.parametrize("kind", ("distributed", "mirrored-pair", "base-gap"))
+@pytest.mark.parametrize(
+    "kind", ("distributed", "distributed-above-base", "mirrored-pair", "base-gap")
+)
 def test_loading_on_the_grounded_tent_halves_the_mirror_model(kind, lane):
     """Loading a grounded radiator over PEC == loading its mirror model.
 
@@ -306,15 +311,43 @@ def test_loading_on_the_grounded_tent_halves_the_mirror_model(kind, lane):
       halved row: the base gap is half the dipole's gap, so an impedance in
       it counts double when the model is unfolded.
 
-    Measured relatives 3e-15 … 1e-13 across the three rows, both lanes,
-    n ∈ {8, 24} — LU roundoff, not agreement.
+    * **distributed-above-base** — the same loss on every segment but the
+      base one (the monopole split at its first knot, the dipole at both
+      mirrored first knots): the base segment carries no load, so the
+      grounded row has none either.
+
+    Measured relatives 3e-15 … 1e-13 across the rows, both lanes, n ∈ {8,
+    24} — LU roundoff, not agreement.
+
+    What moved (momwire#2440): razor2p's **distributed** row. Loss ON the
+    base segment answers as licensed NEC-5 does, the grounded row taking
+    half its load (`RazorSolver._loading_stencil`), which is not its mirror
+    dipole's halving: copper here moves 3.3e-4 off it. That row now holds
+    the gap open, and `tests/test_razor2p_grounded_base_load_2440.py` holds
+    the answer against NEC-5. Plain razor keeps all four rows; razor2p keeps
+    the other three, the above-base loss and both lumped readings included.
     """
     n = 24
     h = MONO_LEN / n
     arc = h * (n // 2)
+    mono_wires, mono_npe, dip_wires, dip_npe = MONOPOLE, [[n]], MIRROR, [[2 * n]]
+    dip_feed = dict(feed_arclength=MONO_LEN)
     if kind == "distributed":
         mono_kw = dict(wire_conductivity=SIGMA)
         dip_kw = dict(wire_conductivity=SIGMA)
+    elif kind == "distributed-above-base":
+        z = np.array([0.0, 0.0, 1.0])
+        mono_wires = [np.array([0 * z, h * z]), np.array([h * z, MONO_LEN * z])]
+        mono_npe = [[1], [n - 1]]
+        dip_wires = [
+            np.array([-MONO_LEN * z, -h * z]),
+            np.array([-h * z, h * z]),
+            np.array([h * z, MONO_LEN * z]),
+        ]
+        dip_npe = [[n - 1], [2], [n - 1]]
+        dip_feed = dict(feed_wire_index=1, feed_arclength=h)
+        mono_kw = dict(wire_conductivity=[np.inf, SIGMA])
+        dip_kw = dict(wire_conductivity=[SIGMA, np.inf, SIGMA])
     elif kind == "mirrored-pair":
         mono_kw = dict(lumped_loads=[(0, arc, ZL)])
         dip_kw = dict(lumped_loads=[(0, MONO_LEN + arc, ZL), (0, MONO_LEN - arc, ZL)])
@@ -324,10 +357,14 @@ def test_loading_on_the_grounded_tent_halves_the_mirror_model(kind, lane):
 
     common = dict(wire_radius=NEC5_RAD, wavelength=NEC5_WL, **lane)
     z_mono, _ = _z(
-        MONOPOLE, [[n]], feed_arclength=0.0, ground_z=0.0, **mono_kw, **common
+        mono_wires, mono_npe, feed_arclength=0.0, ground_z=0.0, **mono_kw, **common
     )
-    z_dip, _ = _z(MIRROR, [[2 * n]], feed_arclength=MONO_LEN, **dip_kw, **common)
+    z_dip, _ = _z(dip_wires, dip_npe, **dip_feed, **dip_kw, **common)
     rel = abs(z_mono - z_dip / 2.0) / abs(z_mono)
+    if kind == "distributed" and lane:
+        # razor2p, loss on the base segment: NEC-5's answer, not the mirror's.
+        assert 1e-4 < rel < 1e-3, f"{z_mono} vs {z_dip / 2.0} (rel {rel:.3e})"
+        return
     assert rel < 1e-11, f"{z_mono} vs {z_dip / 2.0} (rel {rel:.3e})"
 
 
@@ -566,12 +603,20 @@ def test_the_razor2p_stencil_is_the_galerkin_overlap(wires, npe, kw):
     (momwire#2416): the same pairs, σ's and segments as the razor path
     stencil, only the two numbers changed to h/3 and h/6. The same three
     decks, so an interior tent, a junction and a grounded tent are each
-    held; L stays symmetric."""
+    held. Over the PEC plane the grounded tent's ROW is half the overlap
+    (momwire#2440, licensed NEC-5's answer), so there L is symmetric
+    everywhere but that row's two entries; elsewhere it is symmetric."""
     sim = _sim(wires, npe, wire_conductivity=SIGMA, nec5_quadrature=True, **kw)
     geom = sim._build_geometry()
     L = _dense_stencil(sim, geom)
-    assert np.allclose(L, _gram_quadrature_stencil(geom), rtol=1e-12, atol=1e-15)
-    assert np.allclose(L, L.T, rtol=1e-13)
+    want = _gram_quadrature_stencil(geom)
+    g = geom["grounded_bases"]
+    assert g.size == (1 if "ground_z" in kw else 0)
+    want[g, :] *= 0.5
+    assert np.allclose(L, want, rtol=1e-12, atol=1e-15)
+    sym = L.copy()
+    sym[g, :] *= 2.0
+    assert np.allclose(sym, sym.T, rtol=1e-13)
 
 
 @pytest.mark.parametrize(
@@ -945,9 +990,11 @@ def test_the_lumped_stamp_is_one_diagonal_entry():
 
 
 @pytest.mark.parametrize(
-    "lane,top_sum", [({}, 7 / 8), ({"nec5_quadrature": True}, 5 / 6)], ids=LANE_IDS
+    "lane,top_sum,ground_sum",
+    [({}, 7 / 8, 1 / 2), ({"nec5_quadrature": True}, 5 / 6, 1 / 4)],
+    ids=LANE_IDS,
 )
-def test_the_grounded_tent_loads_its_real_wing_only(lane, top_sum):
+def test_the_grounded_tent_loads_its_real_wing_only(lane, top_sum, ground_sum):
     """The contact tent's image wing carries no conductor, so no loading.
 
     `_loading_stencil` drops σ = 0 entries, which is the grounded tent's
@@ -962,8 +1009,10 @@ def test_the_grounded_tent_loads_its_real_wing_only(lane, top_sum):
     and the grounded COLUMN is the mirror statement: only the contact
     segment appears in it, because the image wing is not metal. razor2p's
     Galerkin overlap (momwire#2416) reads the same way with its own
-    numbers: the grounded row h/3 + h/6 = h/2, interior rows h, and the
-    topmost row h/2 + h/3 = 5h/6 (its terminal segment holds only itself).
+    numbers: interior rows h, and the topmost row h/2 + h/3 = 5h/6 (its
+    terminal segment holds only itself). Its grounded row is h/6 + h/12 =
+    h/4 over this PEC plane, not h/3 + h/6 = h/2: the row takes half its
+    load there, licensed NEC-5's answer (momwire#2440).
     """
     sim = _sim(MONOPOLE, [[12]], ground_z=0.0, wire_conductivity=SIGMA, **lane)
     geom = sim._build_geometry()
@@ -974,7 +1023,7 @@ def test_the_grounded_tent_loads_its_real_wing_only(lane, top_sum):
     assert grounded.size == 1
     g = int(grounded[0])
     rows = L.sum(axis=1)
-    assert np.isclose(rows[g], 0.5 * h, rtol=1e-13)
+    assert np.isclose(rows[g], ground_sum * h, rtol=1e-13)
     # The grounded tent is basis n_interior..; the free-end neighbour is the
     # LAST interior tent, whose upper wing sits on the terminal segment.
     top = geom["n_basis_interior"] - 1

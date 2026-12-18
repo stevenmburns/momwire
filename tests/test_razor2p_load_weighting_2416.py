@@ -18,7 +18,9 @@ segments (0.030 %, against 0.30 % on the old weights). The old weights miss
 every heavy row by 0.25 % to 22 %; the copper rows by nothing a bar sees.
 
 A load ON the grounded base segment is pinned separately: there licensed
-NEC-5's monopole is not its own mirror dipole, razor2p's is.
+NEC-5's monopole is not its own mirror dipole, and razor2p answers as the
+monopole (momwire#2440: the grounded row takes half its load over PEC;
+`tests/test_razor2p_grounded_base_load_2440.py` holds it on 51 decks).
 
 The Python package runs `_loading_stencil`; the standalone executable runs
 its C++ twin `Front::loading_stencil`, which the package reaches only under
@@ -102,18 +104,18 @@ def test_razor2p_reads_licensed_nec5s_drive_impedance(name, bar):
 
 
 @pytest.mark.parametrize("n", COUNTS)
-def test_the_loaded_grounded_monopole_is_nec5s_own_mirror_dipole(n):
+def test_the_loaded_grounded_monopole_is_nec5s_own_monopole(n):
     """A load on the grounded base segment: razor2p's monopole is licensed
-    NEC-5's MIRROR dipole (all of it loaded, two mirrored sources) to the
-    printout, i.e. razor2p keeps image theory there. Licensed NEC-5's own
-    monopole is 2.7 % (11 segments) and 4.8 % (41) away from its mirror
-    dipole, a grounded-base convention neither weighting reads; whether the
-    twin should follow it is an open question (Steve's call). The second
-    assertion is the tripwire for a change on either side."""
+    NEC-5's MONOPOLE to the printout (0.003 % at 11 segments, 0 at 41), not
+    its mirror dipole (all of it loaded, two mirrored sources), which NEC-5
+    puts 2.7 % (11) and 4.8 % (41) away. Steve, 2026-12-18: "Razor2p should
+    follow nec5 on answers, not always on methods" (momwire#2440). Until
+    then razor2p kept image theory here and read the mirror dipole; the
+    second assertion is the tripwire for a return to it."""
     z = razor2p(f"gnd_ld3_heavy_{n}")
     mirror, mono = oracle(f"gndmirror_ld3_heavy_{n}"), oracle(f"gnd_ld3_heavy_{n}")
-    assert _gap(z, mirror) < 2e-4, (z, mirror)
-    assert _gap(z, mono) > 0.01, (z, mono)
+    assert _gap(z, mono) < 2e-4, (z, mono)
+    assert _gap(z, mirror) > 0.01, (z, mirror)
 
 
 @pytest.mark.parametrize(

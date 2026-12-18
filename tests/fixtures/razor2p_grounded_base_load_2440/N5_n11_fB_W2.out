@@ -1,0 +1,129 @@
+1
+ x13
+
+
+
+                                ***********************************************
+                                *                                             *
+                                *  NUMERICAL ELECTROMAGNETICS CODE (NEC-5)    *
+                                *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          momwire#2440 grounded-base load probe (invented)                             
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+                                 - - - STRUCTURE SPECIFICATION - - -
+
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+ Model definition commands:
+
+ GW    1    11  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  2.50000E-01  5.00000E-04
+ GE    1    0
+
+   GROUND PLANE SPECIFIED.
+
+   WHERE WIRE ENDS TOUCH GROUND, CURRENT WILL BE INTERPOLATED TO IMAGE IN GROUND PLANE.
+
+
+ Number of nodes :    12
+ Number of wire elements :    11
+ Number of patch elements:     0
+ Number unknowns:    11
+
+
+
+
+ ***** INPUT LINE  1  LD   2    1    0    0  2.00000E+04  5.00000E-06  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  2  GN   1    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  3  FR   0    1    0    0  2.99793E+02  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  4  EX   4    1   -1    0  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  5  XQ   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 2.9979E+02 MHZ
+                                    WAVELENGTH= 1.0000E+00 METERS
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                          PERFECT GROUND
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+
+       LOCATION          RESISTANCE   INDUCTANCE  CAPACITANCE       IMPEDANCE (OHMS)     CONDUCTIVITY    TYPE
+    ITAG FROM THRU          OHMS        HENRYS       FARADS        REAL      IMAGINARY    MHOS/METER
+
+       1    1   11      2.0000E+04   5.0000E-06                                                        SERIES (PER METER) 
+ALLOCATE CM:            121
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+   1     1 2  6.2678E+02 -5.4923E+02  1.0000E+00  0.0000E+00  6.2678E+02 -5.4923E+02  9.0249E-04  7.9082E-04  3.1339E+02
+
+
+
+                                       - - - Wire Currents - - -
+
+                             Lengths normalized by wavelength (or 2.*pi/CABS(k))
+
+  Elem.  Tag            Coord. of seg. center          Seg.            - - - Current (Amps) - - -
+   No.   No.     X            Y            Z           Length       Real         Imag.        Mag.         Phase
+      1    1  0.00000E+00  0.00000E+00  1.13634E-02  2.27267E-02  8.01984E-01 -1.86241E-01  8.23325E-01  -13.0738
+      2    1  0.00000E+00  0.00000E+00  3.40901E-02  2.27267E-02  4.40674E-01 -4.14918E-01  6.05269E-01  -43.2757
+      3    1  0.00000E+00  0.00000E+00  5.68168E-02  2.27267E-02  1.56899E-01 -4.30943E-01  4.58616E-01  -69.9942
+      4    1  0.00000E+00  0.00000E+00  7.95435E-02  2.27267E-02 -3.69030E-02 -3.46812E-01  3.48770E-01  -96.0738
+      5    1  0.00000E+00  0.00000E+00  1.02270E-01  2.27267E-02 -1.42925E-01 -2.25927E-01  2.67340E-01 -122.3181
+      6    1  0.00000E+00  0.00000E+00  1.24997E-01  2.27267E-02 -1.79423E-01 -1.09710E-01  2.10306E-01 -148.5558
+      7    1  0.00000E+00  0.00000E+00  1.47724E-01  2.27267E-02 -1.70335E-01 -2.08563E-02  1.71607E-01 -173.0193
+      8    1  0.00000E+00  0.00000E+00  1.70450E-01  2.27267E-02 -1.37705E-01  3.23831E-02  1.41461E-01  166.7666
+      9    1  0.00000E+00  0.00000E+00  1.93177E-01  2.27267E-02 -9.74622E-02  5.14451E-02  1.10207E-01  152.1728
+     10    1  0.00000E+00  0.00000E+00  2.15904E-01  2.27267E-02 -5.79874E-02  4.32857E-02  7.23616E-02  143.2599
+     11    1  0.00000E+00  0.00000E+00  2.38630E-01  2.27267E-02 -1.95047E-02  1.67504E-02  2.57101E-02  139.3445
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 3.1339E+02 WATTS
+                                           RADIATED POWER=-5.1460E+01 WATTS
+                                           WIRE LOSS     = 3.6485E+02 WATTS
+                                           EFFICIENCY    = -16.42 PERCENT
+
+
+
+
+ ***** INPUT LINE  6  EN   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+ RUN TIME =     0.001

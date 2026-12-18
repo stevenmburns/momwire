@@ -190,7 +190,9 @@ they rise at opposite ends — times the σ·σ that dots the path's direction
 with the current's. razor2p (`nec5_quadrature`) weights the same pairs by
 the tents' Galerkin overlap instead, h/3 and h/6, because that is the
 weighting licensed NEC-5 answers with at every mesh (momwire#2416, Steve
-2026-12-18). `_loading_stencil` carries the full derivation, the sign's
+2026-12-18), and over the PEC plane its grounded tent's row takes half its
+load, licensed NEC-5's answer there and not image theory's (momwire#2440).
+`_loading_stencil` carries the full derivation, the sign's
 oracle, the junction and grounded-end readings, the lane split's evidence,
 and why the resulting L is symmetric while the field matrix is not.
 
@@ -4420,14 +4422,35 @@ class RazorSolver(
         rounding over that study's 80 decks (worst 0.008 %; no other (A, B)
         does), and on the junction, buried and crossing decks of
         `scratch/razor2p-load-weighting/`, where keeping the path weights on
-        the junction and crossing tents alone is worse. One place it does
-        not: a load ON a grounded tent's base segment. There licensed
-        NEC-5's monopole is not its own mirror dipole (2.7 % to 5 % apart),
-        razor2p's is (to the printout), and no weighting reads NEC-5's
-        convention; it is pinned and left open
-        (`tests/test_razor2p_load_weighting_2416.py`). Plain razor keeps the
-        path weights: it has no reference engine to answer as, and the path
-        rule is its own consistent test.
+        the junction and crossing tents alone is worse. A load ON a
+        grounded tent's base segment over the PEC plane takes one more
+        rule, below (momwire#2440). Plain razor keeps the path weights: it
+        has no reference engine to answer as, and the path rule is its own
+        consistent test.
+
+        **razor2p over the PEC plane: a grounded tent's ROW takes half its
+        load** (momwire#2440; Steve, 2026-12-18: "Razor2p should follow nec5
+        on answers, not always on methods"). Licensed NEC-5's loaded
+        grounded monopole is not its own mirror dipole: 2779.5 - j2567.6
+        against 2676.9 - j2552.0 at 11 segments. Its answer is the Gram
+        above with the grounded row's entries halved, (h/6, h/12) where the
+        image reading gives (h/3, h/6), and every other row as it was, the
+        first tent's included, so L is no longer symmetric there. A
+        one-segment vertical reads the coefficient directly (one unknown,
+        the loading increment over Z_s·h is 0.166665 on the printout), and
+        a free four-coefficient fit of the base block on 14-16 decks per
+        segment count returns (2, 1, 2, 4)/12 at 2, 3, 11 and 21 segments.
+        Over 400 invented decks (LD 2, 3, 5 at four conductivities; base
+        only, base and the next, the next only, the whole wire; 2 to 41
+        segments; slanted, top-down, inverted-L and paired verticals) it
+        reads the printout to 0.009 % (`scratch/razor2p-grounded-base-load/`).
+        It is a statement about NEC-5's answer, not a method razor2p shares:
+        the image reading is the physically consistent one, which plain
+        razor keeps. Only the PEC plane: over the Sommerfeld ground
+        licensed NEC-5's loading increment reads the full real half (within
+        1.5 % on the image reading, up to 47 % off on the halved one), so
+        `ground_eps` keeps it. A LUMPED load at the contact knot is not
+        touched: NEC-5 reads it at full value, as `_apply_loading` adds it.
 
         **Junction tents need no special case.** A junction tent is two
         wings on two real segments exactly like an interior tent's, with σ
@@ -4475,6 +4498,10 @@ class RazorSolver(
         lumped load at the contact knot is likewise the base GAP's load, in
         series with the base gap's source, and lands on that tent's diagonal
         at full value — the same convention as the feed voltage there.
+        That is plain razor's reading everywhere and razor2p's over the
+        Sommerfeld ground; razor2p over the PEC plane then halves the
+        grounded ROW's distributed entries, licensed NEC-5's answer
+        (momwire#2440, above), and leaves the lumped one at full value.
 
         **Lumped loads are the delta case of the same integral.** A load at
         knot p is Z_s(l) = Z_L·δ(l − l_p). Only P_p contains knot p (its
@@ -4542,12 +4569,25 @@ class RazorSolver(
         a, b = _LOAD_WEIGHTS_GRAM if self.nec5_quadrature else _LOAD_WEIGHTS_PATH
         vals = np.where(same_end, a, b) * h
         vals *= ent_sigma[left] * ent_sigma[right]
+        if self._grounded_row_half_load():
+            # momwire#2440: the grounded tents' rows take half (docstring).
+            vals[np.isin(ent_basis[left], geom["grounded_bases"])] *= 0.5
         return {
             "rows": ent_basis[left],
             "cols": ent_basis[right],
             "seg": seg,
             "vals": vals,
         }
+
+    def _grounded_row_half_load(self):
+        """Whether a grounded tent's row takes half its series load
+        (momwire#2440, `_loading_stencil`): razor2p over the PEC plane.
+        `Front::loading_stencil` asks the same, `has_ground && !compose`."""
+        return (
+            self.nec5_quadrature
+            and self.ground_z is not None
+            and self.ground_eps is None
+        )
 
     def _load_in_place(self, Z, prepared, geom, omega, *, restrict=None):
         """Add the wire loading and its charge term to `Z` in place, from the

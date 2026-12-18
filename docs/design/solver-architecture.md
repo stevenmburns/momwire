@@ -1041,7 +1041,9 @@ any other), and the grounded-end tent needs no case either: its side-A wing
 is its own image and carries σ = 0, which drops both the image half of its
 testing path and the image half of its column, leaving the real base
 segment. That is the loading-side statement of the halved row that already
-makes a base-fed monopole return Z_dipole/2.
+makes a base-fed monopole return Z_dipole/2. razor2p over the PEC plane
+then halves the grounded row's distributed load once more, licensed NEC-5's
+answer rather than the mirror's (momwire#2440).
 
 **The sign is an oracle result, not a convention.** The siblings assemble G
 with the opposite global sign and therefore SUBTRACT their loading term;

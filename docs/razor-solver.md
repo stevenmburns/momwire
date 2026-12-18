@@ -201,7 +201,14 @@ Steve 2026-12-18). The two weightings converge to one limit and differ at a
 finite mesh by `Z′h³I″/24`: invisible on copper, 22 % of the drive
 resistance on an `LD 3` of 1e6 Ω/m at 11 segments, where razor2p now reads
 the licensed printout to its rounding
-(`tests/test_razor2p_load_weighting_2416.py`).
+(`tests/test_razor2p_load_weighting_2416.py`). Over the PEC plane razor2p's
+grounded tent's ROW takes half its load, (h/6, h/12), where image theory
+gives (h/3, h/6): licensed NEC-5's loaded grounded monopole is not its own
+mirror dipole, and Steve's rule is that razor2p follows NEC-5 on answers,
+not always on methods (momwire#2440, 2026-12-18;
+`tests/test_razor2p_grounded_base_load_2440.py`, 51 invented decks read to
+0.007 %). Over the Sommerfeld ground the row keeps its whole real half, as
+NEC-5's does there.
 
 Two spellings, one equation:
 
@@ -237,7 +244,9 @@ both the image half of its testing path and the image half of its column —
 so loading it means loading the real base segment, and a lumped load at the
 contact knot is the base GAP's load at full value. Unfolded, a loaded
 monopole over PEC is exactly half its loaded mirror dipole (with a base load
-`Z_L` answering to `2·Z_L` in the dipole's centre gap).
+`Z_L` answering to `2·Z_L` in the dipole's centre gap) — on plain razor
+always, and on razor2p unless the base segment carries a distributed load,
+where its grounded row takes half (above, momwire#2440).
 
 The stencil is pure geometry and rides the k-independent prepare half;
 `Z_s(ω)` is not (skin effect goes as `√ω`, insulation reactance as `ω`) and
@@ -588,7 +597,8 @@ row's sentence).
   NEC-5's own contact deck is not NEC-5's own mirror deck halved).
 - `tests/test_razor_loading.py` — wire loading: the drive-point and
   Thevenin identities exact to LU roundoff, the loaded monopole halved onto
-  its loaded mirror dipole three ways, the stencil against a direct path
+  its loaded mirror dipole four ways (razor2p's base-segment loss excepted,
+  momwire#2440), the stencil against a direct path
   quadrature, the NEC-5 `LD` lane on the loading INCREMENT, the
   cross-formulation difference-of-differences at N = 192, and the schedule
   (swept == per-k over a skin-effect loss that moves with ω).
