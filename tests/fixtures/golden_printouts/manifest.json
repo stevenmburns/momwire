@@ -1,5 +1,5 @@
 {
- "commit": "9bb432e668e5faeef7597222e5358dedb3cb58ab",
+ "commit": "4c6745378d3354abac9143baac7562705e84d655",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -7,23 +7,15 @@
  ],
  "stamp_mask": "<engine stamp>",
  "regime": {
-  "momwire": "0.105.0",
+  "momwire": "0.107.0",
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
-  "python": "3.12.3",
+  "python": "3.12.15",
   "machine": "x86_64",
   "system": "Linux",
   "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
-   {
-    "user_api": "blas",
-    "internal_api": "openblas",
-    "num_threads": 1,
-    "filepath": "libscipy_openblas-5f890258.so",
-    "version": "0.3.31.dev",
-    "architecture": "Haswell"
-   },
    {
     "user_api": "blas",
     "internal_api": "openblas",
@@ -38,6 +30,14 @@
     "num_threads": 1,
     "filepath": "libgomp.so.1.0.0",
     "version": null
+   },
+   {
+    "user_api": "blas",
+    "internal_api": "openblas",
+    "num_threads": 1,
+    "filepath": "libscipy_openblas-5f890258.so",
+    "version": "0.3.31.dev",
+    "architecture": "Haswell"
    }
   ],
   "somm_disk_cache": "0"
@@ -545,7 +545,7 @@
    "basis": "razor2p",
    "golden": "razor2p/eznec_ld01_1085__synthetic_ld01.out",
    "deck_sha256": "77f3a8929365d9c7ea206e6a83ea8320229a132b3913200fa782b1878b7d6daf",
-   "printout_sha256": "c23e7af22effad12822bcb9af7340a421969f8ac5c7aef1979a1b84e7d4fba7d"
+   "printout_sha256": "587a9bce1b1faa095fa26500a6fee59e695c6db3954d4da6e216bb4b31f14d9f"
   },
   {
    "deck": "eznec_ld23_1088/synthetic_ld23.nec",
@@ -559,7 +559,7 @@
    "basis": "razor2p",
    "golden": "razor2p/eznec_ld23_1088__synthetic_ld23.out",
    "deck_sha256": "4b510d251bb72930b7dbce5547e2a6a97237604844aef35395a38c4a5f0fc22b",
-   "printout_sha256": "6c301f5065dbce206d4c8384ec8402bd5c2144493006b538458b2b6ecc6132ca"
+   "printout_sha256": "bf7cbeee7c62bf16815ef73ba9c2519e6a30ff985a7b6c247a672410ff2d1176"
   },
   {
    "deck": "eznec_ld5_1082/synthetic_ld5.nec",
@@ -573,7 +573,7 @@
    "basis": "razor2p",
    "golden": "razor2p/eznec_ld5_1082__synthetic_ld5.out",
    "deck_sha256": "fc7179df5013f900ea19cb6bd12b15214ceb5b8480393979bab4b34088e5eaef",
-   "printout_sha256": "8299e4c814974d862b727fe2bcc5db5ef29cb365183f13d184e0c0148e47db4e"
+   "printout_sha256": "37afbf7aa28c2c1b328e001f1cff07313aa4e94f08c01e518bcbc7a936777097"
   },
   {
    "deck": "eznec_ld5_virtual_1096/synthetic_ld5_virtual.nec",
@@ -587,7 +587,7 @@
    "basis": "razor2p",
    "golden": "razor2p/eznec_ld5_virtual_1096__synthetic_ld5_virtual.out",
    "deck_sha256": "359f0a72b577a46501b643edb794faeec675bd6666ae1d0e9ac789f16dd2eb9f",
-   "printout_sha256": "a4b451ed48610aab503793113f6d73d3fd5810bc3681bfced93cde677b1a7178"
+   "printout_sha256": "8e42cab91bb81c8e58e415480609c0257cfc6f9474bd14282ea34be49fea2cc7"
   },
   {
    "deck": "eznec_load_probes_1110/0183.nec",
@@ -713,7 +713,7 @@
    "basis": "razor2p",
    "golden": "razor2p/eznec_one_field_ge_1116__WA7ARK-OCF-Load-Xfmr-TL.out",
    "deck_sha256": "cf180af00cade16d68620f49e75e2ab0deab7b906c905caf85c28ee8509109e0",
-   "printout_sha256": "319a24ad7da74eaaccf757c97e70dc4eba94d85385d4d8e4d1ca7468c8dc3810"
+   "printout_sha256": "313b51dad85dcee8d8c5bf0102cbe7ab4d2da33fcb7dbd7bd8c00b4c060ddb98"
   },
   {
    "deck": "eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec",
@@ -727,7 +727,7 @@
    "basis": "razor2p",
    "golden": "razor2p/eznec_one_field_ge_1116__WA7ARK-OCF-LoadOnly.out",
    "deck_sha256": "0a48c6283adbff31a6e38b695a6ebfe906f968dea46ee6eb820e7fab16dc30e0",
-   "printout_sha256": "3df4bd35a02403e1c4fc32c8647a884e96dc41f5bb5ecd2621d1fa9490eea729"
+   "printout_sha256": "55cda61ed445c4e00318812823f3e8f97603dc661ba3f6072323f2ef06bc1091"
   },
   {
    "deck": "eznec_probe_ex_1099/synthetic_probe_ex.nec",
