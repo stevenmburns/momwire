@@ -51,6 +51,16 @@ using nec5::Int;
 
 enum class Dialect { nec2, nec4 };
 
+// The volts an `EX 0` card drives (`deck._nec2.ex0_volts`, momwire#1041 and
+// momwire#2412): its fifth and sixth fields, zero read as 1 V, as nec2c,
+// NEC-4.2 and NEC-5 read it. One rule for the deck read and for the portal
+// walk of the same cards (`_nec4_seam_core.cpp`).
+inline std::complex<double> ex0_volts(const nec5::Card &card) {
+    std::complex<double> voltage(card.f(4), card.f(5));
+    if (voltage.real() == 0 && voltage.imag() == 0) return std::complex<double>(1.0, 0.0);
+    return voltage;
+}
+
 struct Declined : std::runtime_error {
     explicit Declined(const std::string &why) : std::runtime_error(why) {}
 };

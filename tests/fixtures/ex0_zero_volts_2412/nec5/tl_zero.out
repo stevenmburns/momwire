@@ -1,0 +1,160 @@
+1
+ x13
+
+
+
+                                ***********************************************
+                                *                                             *
+                                *  NUMERICAL ELECTROMAGNETICS CODE (NEC-5)    *
+                                *                                             *
+                                ***********************************************
+
+
+
+
+                      **********************************************************
+
+                          momwire#2412: EX 0 at 0 V, invented deck                                     
+                                                                                                       
+
+                      **********************************************************
+
+
+
+
+
+                                 - - - STRUCTURE SPECIFICATION - - -
+
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+ Model definition commands:
+
+ GW    1    11  0.00000E+00  0.00000E+00 -2.35000E-01  0.00000E+00  0.00000E+00  2.35000E-01  1.00000E-03
+ GW    2    11  1.00000E-01  0.00000E+00 -2.35000E-01  1.00000E-01  0.00000E+00  2.35000E-01  1.00000E-03
+ GE    0    0
+
+ Number of nodes :    24
+ Number of wire elements :    22
+ Number of patch elements:     0
+ Number unknowns:    20
+
+
+
+
+ ***** INPUT LINE  1  FR   0    1    0    0  2.99793E+02  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  2  TL   1    6    2    6  5.00000E+01  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  3  EX   0    1    6    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** INPUT LINE  4  RP   0    1    1 1000  9.00000E+01  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 2.9979E+02 MHZ
+                                    WAVELENGTH= 1.0000E+00 METERS
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                            FREE SPACE
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+                                   THIS STRUCTURE IS NOT LOADED
+ALLOCATE CM:            400
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                            - - - NETWORK DATA - - -
+
+      - FROM -    - TO -           TRANSMISSION LINE               -  -  SHUNT ADMITTANCES (MHOS)  -  -              LINE
+      TAG  SEG.   TAG  SEG.      IMPEDANCE      LENGTH            - END ONE -                 - END TWO -            TYPE
+      NO.   NO.   NO.   NO.         OHMS        METERS         REAL          IMAG.         REAL          IMAG.
+        1     6     2    17     5.0000E+01    1.0000E-01    0.0000E+00    0.0000E+00    0.0000E+00    0.0000E+00   STRAIGHT
+
+
+
+                           - - - STRUCTURE EXCITATION DATA AT NETWORK CONNECTION POINTS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+   2    17 1  1.0077E+00 -1.0509E+00  2.8930E-02 -6.2875E-03  4.0798E+01 -2.7459E+01  1.6869E-02  1.1354E-02  1.7880E-02
+   1     6 1  1.0000E+00  0.0000E+00 -1.2384E-02  2.1690E-03 -7.8347E+01 -1.3722E+01 -1.2384E-02  2.1690E-03 -6.1919E-03
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+   1     6 1  1.0000E+00  0.0000E+00  2.3376E-02  8.9276E-03  3.7334E+01 -1.4259E+01  2.3376E-02  8.9276E-03  1.1688E-02
+
+
+
+                                       - - - Wire Currents - - -
+
+                             Lengths normalized by wavelength (or 2.*pi/CABS(k))
+
+  Elem.  Tag            Coord. of seg. center          Seg.            - - - Current (Amps) - - -
+   No.   No.     X            Y            Z           Length       Real         Imag.        Mag.         Phase
+      1    1  0.00000E+00  0.00000E+00 -2.13631E-01  4.27262E-02 -1.87487E-03  4.73026E-05  1.87546E-03  178.5547
+      2    1  0.00000E+00  0.00000E+00 -1.70905E-01  4.27262E-02 -5.33154E-03  2.13532E-04  5.33581E-03  177.7065
+      3    1  0.00000E+00  0.00000E+00 -1.28179E-01  4.27262E-02 -8.21822E-03  5.02092E-04  8.23354E-03  176.5039
+      4    1  0.00000E+00  0.00000E+00 -8.54524E-02  4.27262E-02 -1.04581E-02  8.77369E-04  1.04949E-02  175.2045
+      5    1  0.00000E+00  0.00000E+00 -4.27262E-02  4.27262E-02 -1.18840E-02  1.31862E-03  1.19570E-02  173.6685
+      6    1  0.00000E+00  0.00000E+00  0.00000E+00  4.27262E-02 -1.23794E-02  1.86160E-03  1.25186E-02  171.4480
+      7    1  0.00000E+00  0.00000E+00  4.27262E-02  4.27262E-02 -1.18991E-02  1.83936E-03  1.20404E-02  171.2128
+      8    1  0.00000E+00  0.00000E+00  8.54524E-02  4.27262E-02 -1.04802E-02  1.25513E-03  1.05551E-02  173.1707
+      9    1  0.00000E+00  0.00000E+00  1.28179E-01  4.27262E-02 -8.23853E-03  7.82503E-04  8.27561E-03  174.5743
+     10    1  0.00000E+00  0.00000E+00  1.70905E-01  4.27262E-02 -5.34464E-03  3.92698E-04  5.35905E-03  175.7977
+     11    1  0.00000E+00  0.00000E+00  2.13631E-01  4.27262E-02 -1.87920E-03  1.10451E-04  1.88244E-03  176.6363
+     12    2  9.99975E-02  0.00000E+00 -2.13631E-01  4.27262E-02  4.32319E-03 -1.28661E-03  4.51058E-03  -16.5734
+     13    2  9.99975E-02  0.00000E+00 -1.70905E-01  4.27262E-02  1.21888E-02 -3.54109E-03  1.26928E-02  -16.1996
+     14    2  9.99975E-02  0.00000E+00 -1.28179E-01  4.27262E-02  1.86353E-02 -5.21497E-03  1.93512E-02  -15.6339
+     15    2  9.99975E-02  0.00000E+00 -8.54524E-02  4.27262E-02  2.36682E-02 -6.33181E-03  2.45005E-02  -14.9773
+     16    2  9.99975E-02  0.00000E+00 -4.27262E-02  4.27262E-02  2.70352E-02 -6.82488E-03  2.78834E-02  -14.1680
+     17    2  9.99975E-02  0.00000E+00  0.00000E+00  4.27262E-02  2.86019E-02 -6.59731E-03  2.93529E-02  -12.9887
+     18    2  9.99975E-02  0.00000E+00  4.27262E-02  4.27262E-02  2.76012E-02 -6.29996E-03  2.83110E-02  -12.8575
+     19    2  9.99975E-02  0.00000E+00  8.54524E-02  4.27262E-02  2.40938E-02 -5.95089E-03  2.48178E-02  -13.8738
+     20    2  9.99975E-02  0.00000E+00  1.28179E-01  4.27262E-02  1.89581E-02 -4.93217E-03  1.95892E-02  -14.5829
+     21    2  9.99975E-02  0.00000E+00  1.70905E-01  4.27262E-02  1.23971E-02 -3.36042E-03  1.28445E-02  -15.1664
+     22    2  9.99975E-02  0.00000E+00  2.13631E-01  4.27262E-02  4.39682E-03 -1.22294E-03  4.56373E-03  -15.5434
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 1.1688E-02 WATTS
+                                           RADIATED POWER= 1.1688E-02 WATTS
+                                           WIRE LOSS     = 0.0000E+00 WATTS
+                                           EFFICIENCY    = 100.00 PERCENT
+
+
+
+                                                - - - RADIATION PATTERNS - - -
+
+  - - ANGLES - -          - POWER GAINS -        - - - POLARIZATION - - -    - - - E(THETA) - - -    - - - E(PHI) - - -
+  THETA     PHI        VERT.   HOR.    TOTAL      AXIAL     TILT   SENSE     MAGNITUDE    PHASE      MAGNITUDE    PHASE 
+ DEGREES  DEGREES       DB      DB      DB        RATIO     DEG.               VOLTS     DEGREES       VOLTS     DEGREES
+   90.00     0.00       2.35 -999.99    2.35    0.00000    -0.00  LINEAR    1.09727E+00   129.19    0.00000E+00     0.00
+
+
+
+
+
+
+ ***** INPUT LINE  5  EN   0    0    0    0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+ RUN TIME =     0.001

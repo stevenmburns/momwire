@@ -119,7 +119,12 @@ PortalDeck parse_deck(const std::string &text, Dialect dialect = Dialect::nec4) 
                 sources.clear();
                 sources_stale = false;
             }
-            sources.push_back(PortalSource{card.i(1), card.i(2), {card.f(4), card.f(5)}});
+            // EX 0 at zero volts drives at 1 V (momwire#2412), the dialect's
+            // own read; any other type keeps the card's two fields
+            sources.push_back(PortalSource{card.i(1), card.i(2),
+                                           card.i(0).is_zero()
+                                               ? ex0_volts(card)
+                                               : std::complex<double>(card.f(4), card.f(5))});
         } else if (is_execute(m)) {
             std::size_t k = executes++;
             bool armed = k < model.groups.size() && model.group_ran[k];

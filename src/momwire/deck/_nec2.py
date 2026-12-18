@@ -217,6 +217,25 @@ REFUSE_NEAR_FIELD_REFL_COEF = (
 )
 
 
+def ex0_volts(card: Card) -> complex:
+    """The volts an ``EX 0`` card drives: its fifth and sixth fields, with
+    zero read as 1 V.
+
+    NEC drives a voltage source written with zero volts at 1 V
+    (momwire#1041). Measured on a dipole: `EX 0 1 6 0 0. 0.` and
+    `EX 0 1 6 1 0` print V = 1.0 and the 1 V impedance on nec2c 1.3.1 and on
+    the ae6ty oracle alike; licensed NEC-4.2 and NEC-5 do the same, with
+    another source driving or not (momwire#2412). Taken literally, the port
+    is not driven and its impedance reads 0/0 (momwire#962).
+
+    The one rule for every reader of an ``EX 0``: this module's own dialect
+    parse, the NEC-2 portal's walk of the deck's cards, and (through the
+    C++ twin ``ex0_volts`` in ``_nec4_deck_core.h``) the NEC-4.2 slot's.
+    """
+    voltage = complex(card.f(4), card.f(5))
+    return 1 + 0j if voltage == 0 else voltage
+
+
 def _directive(text: str, keyword: str) -> int | None:
     """``QQ n`` / ``FF n`` out of a comment body."""
     parts = text.split()
@@ -519,15 +538,7 @@ class _Nec2Parser:
             self._sources = []
             self._sources_stale = False
         tag, seg = card.i(1), card.i(2)
-        voltage = complex(card.f(4), card.f(5))
-        if voltage == 0:
-            # NEC drives a voltage source written with zero volts at 1 V
-            # (momwire#1041). Measured on a dipole: `EX 0 1 6 0 0. 0.` and
-            # `EX 0 1 6 1 0` print V = 1.0 and the 1 V impedance on nec2c 1.3.1
-            # and on the ae6ty oracle alike. Taken literally, the port is not
-            # driven and its impedance reads 0/0 (momwire#962).
-            voltage = 1 + 0j
-        self._sources.append((tag, seg, voltage))
+        self._sources.append((tag, seg, ex0_volts(card)))
 
     # -- EK (spec ``#ek--extended-thin-wire-kernel``) -----------------------
 
