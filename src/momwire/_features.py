@@ -298,14 +298,14 @@ class Feature:
     # one. The maintainer marks it, in its own PR.
     pragma: bool = False
     # The issue whose measurement shows the off route UNCONVERGED, for a
-    # promoted feature that corrects the default answer rather than
-    # approximating it (0: none). Its `drift` is then the off route's
-    # measured error against the converged answer, which the feature
-    # reaches, so DEFAULT_DRIFT_MAX does not bound it: the bar is the
-    # convergence evidence in the entry. The maintainer's call, in its own
-    # PR. Never pragma-eligible (a default-on feature never is), and never a
+    # feature that corrects the answer rather than approximating it (0:
+    # none), promoted or still opt-in (feed_break, momwire#2407, Steve
+    # 12-18). Its `drift` is then the off route's measured error against
+    # the converged answer, which the feature reaches, so DEFAULT_DRIFT_MAX
+    # does not bound it: the bar is the convergence evidence in the entry.
+    # The maintainer's call, in its own PR. Never a pragma, and never a
     # "faster" switch to a front end: it moves the printed answer, toward
-    # the converged one.
+    # the converged one, and a front end labels it "more accurate".
     corrects: int = 0
 
     @property
@@ -1562,7 +1562,7 @@ FEATURES: dict[str, Feature] = {
             since="2026-12-17",
             kwarg="feed_break",
             paths=("tests/test_feed_break_2407.py",),
-            label="bs2: C0 basis at the feed (more accurate)",
+            label="bs2: C0 basis at the feed",
             summary=(
                 "Lets bs2's current bend at a point feed, as a real gap's "
                 "charge does, instead of holding it smooth there. A feed at a "
@@ -1573,6 +1573,7 @@ FEATURES: dict[str, Feature] = {
             ),
             drift=0.7,
             offer=True,
+            corrects=2407,
         ),
     )
 }
