@@ -46,7 +46,9 @@ or one printed digit off. ``--rtol win32`` is PRINTOUT_RTOL_WIN32 below,
 ``--rtol macos`` PRINTOUT_RTOL_MACOS (momwire#1559), ``--rtol linux-aarch64``
 PRINTOUT_RTOL_LINUX_AARCH64 (the one-off arm64 executables).
 Each such deck records its ratio, and the summary prints the worst. The
-python-against-launcher check stays byte for byte: those are one Python.
+python-against-launcher check stays byte for byte at a fixed thread count:
+those are one Python. At auto threads the launcher's count follows its load,
+so that check is within PRINTOUT_RTOL_AUTO_THREADS (momwire#2300).
 """
 
 from __future__ import annotations
@@ -156,6 +158,26 @@ ILL_POSED = {
 }
 HOOK = SPLIT / "exe_arrays_hook.py"
 
+# Python's printout against the launcher's, at AUTO threads (momwire#2300).
+# `python` is this process on every core; the launcher's resident server
+# divides the cores among its busy workers, so a launcher answer is computed
+# at `cores // busy` threads, and BLAS's summation order (so the last bits of
+# the LU) follows that count. Which count a deck gets depends on what else is
+# in flight, so the two are one Python at DIFFERENT thread counts, and byte
+# equality between them is a coin the scheduler tosses: it flipped only the
+# columns that sit at round-off (the real and imaginary parts of a 1e10-ohm
+# load line, whose imaginary part is cancellation noise beside 1.0000E+10;
+# a gyrator network's 1e-10 column). At a fixed count, or with one worker,
+# both are one run and the check stays byte for byte.
+# DERIVED, not chosen: 16 cores, 8 concurrent callers (2 threads each), every
+# fixture deck and NX chain twice (2156 launcher runs): 6 not byte-identical,
+# all three decks named in the issue, none differing in text; worst ratio
+# 4.72e-16 (wl_ld5_tag0_nt_gyrator_free_0185, ~2 eps), then 1.9e-17
+# (wl_ld5_tag0_nt_pins_free_0215) and 6.2e-18 (ground_rod_efhw_wa7ark). The
+# bar is ~21x the worst, as the Windows bar's 12x was, and nine decades inside
+# the printed digits' 1e-5.
+PRINTOUT_RTOL_AUTO_THREADS = 1e-14
+
 
 def _arg(args, flag, default=None):
     if flag in args:
@@ -258,7 +280,7 @@ def main(argv=None):
             "linux-aarch64": PRINTOUT_RTOL_LINUX_AARCH64,
         }
         rtol = named[rtol] if rtol in named else float(rtol)
-    worst_ratio, within, ill_posed = 0.0, 0, 0
+    worst_ratio, within, ill_posed, auto_within = 0.0, 0, 0, 0
     if exe is None:
         raise SystemExit("--exe EXE is required")
     # One count for every side, or neither set: "auto", the executable's own
@@ -311,9 +333,15 @@ def main(argv=None):
                 ref = a.get("launcher", python)
                 problems = []
                 if python != ref:
-                    problems.append(
-                        "python != launcher: " + pc.first_difference(ref, python)
-                    )
+                    q = None if threads != "auto" else pt.ratio(ref, python)
+                    if q is not None and q <= PRINTOUT_RTOL_AUTO_THREADS:
+                        # the same run at another thread count: round-off
+                        rec["python_ratio"] = q
+                        auto_within += 1
+                    else:
+                        problems.append(
+                            "python != launcher: " + pc.first_difference(ref, python)
+                        )
                 if standalone and a["route"].startswith("refused:"):
                     # a decline of the C++ route: this build's named refusal
                     refusals[a["route"].split(":", 1)[1]] += 1
@@ -397,6 +425,12 @@ def main(argv=None):
             f"printouts not byte-identical but within rtol {rtol:g}: {within}; "
             f"worst ratio {worst_ratio:.3g}; ill-posed by construction "
             f"(numbers not compared): {ill_posed}"
+        )
+    if threads == "auto":
+        print(
+            "python vs launcher at auto threads, not byte-identical but within "
+            f"rtol {PRINTOUT_RTOL_AUTO_THREADS:g} (the launcher's thread count "
+            f"follows its load): {auto_within}"
         )
     print(f"mismatches {mismatches}")
     return 1 if mismatches else 0
