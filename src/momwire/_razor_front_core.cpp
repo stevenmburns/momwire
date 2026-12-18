@@ -1935,9 +1935,14 @@ SolveInputs Front::solve_inputs(uintptr_t cancel_flag) const {
 // razor2p's, `_LOAD_WEIGHTS_GRAM` (the tents' Galerkin overlap, which
 // licensed NEC-5 answers with at every mesh, momwire#2416): this front
 // serves `nec5_quadrature=True` only, so plain razor's path weights
-// (3/8, 1/8) never reach it.
+// (3/8, 1/8) never reach it. Over the PEC plane a grounded tent's ROW takes
+// half (momwire#2440, `_grounded_row_half_load`): the last factor, a power
+// of two, so the entry is Python's bit for bit.
 void Front::loading_stencil() {
     const std::vector<cd> z_wire = series_impedance_per_wire(omega, radius_per_wire, loading);
+    std::vector<char> half_row(static_cast<size_t>(n_basis), 0);
+    if (has_ground && !compose)
+        for (int64_t b : grounded_bases) half_row[static_cast<size_t>(b)] = 1;
     struct Entry {
         int64_t basis, seg;
         bool rise;
@@ -1964,6 +1969,7 @@ void Front::loading_stencil() {
             for (size_t b = i; b < j; b++) {
                 double v = (ent[a].rise == ent[b].rise ? 1.0 / 3.0 : 1.0 / 6.0) * seg_h[s];
                 v *= ent[a].sigma * ent[b].sigma;
+                if (half_row[static_cast<size_t>(ent[a].basis)]) v *= 0.5;
                 load_rows.push_back(ent[a].basis);
                 load_cols.push_back(ent[b].basis);
                 load_vals.push_back(cd(mw_fma::exact(z.real(), v, -(z.imag() * 0.0)),
