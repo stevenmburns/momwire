@@ -1,5 +1,5 @@
 {
- "commit": "9db1c8af3d9fcf1603043c39cfd0436947655a64",
+ "commit": "6ee339b78fe8e5e8fb3cae945948d4f827c3bb9a",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
@@ -7,11 +7,18 @@
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
-  "python": "3.12.3",
+  "python": "3.12.13",
   "machine": "x86_64",
   "system": "Linux",
-  "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
+  "cpu": "Intel(R) Core(TM) i7-4770K CPU @ 3.50GHz",
   "threadpools_during_render": [
+   {
+    "user_api": "openmp",
+    "internal_api": "openmp",
+    "num_threads": 1,
+    "filepath": "libgomp.so.1.0.0",
+    "version": null
+   },
    {
     "user_api": "blas",
     "internal_api": "openblas",
@@ -19,13 +26,6 @@
     "filepath": "libscipy_openblas64_-4b78795a.so",
     "version": "0.3.34.237.2",
     "architecture": "Haswell"
-   },
-   {
-    "user_api": "openmp",
-    "internal_api": "openmp",
-    "num_threads": 1,
-    "filepath": "libgomp.so.1.0.0",
-    "version": null
    },
    {
     "user_api": "blas",
@@ -749,7 +749,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/bspline_printout_buried__ab_hub8.out",
    "deck_sha256": "dbce33efe9211711860aa1ef03ebedd10de0030832328853c9b235885b707a84",
-   "printout_sha256": "42e87bf7097685348889850f22298a372fb085eeb6e6e0ee4f89c25b845f3707"
+   "printout_sha256": "c091166e3431cd778f7bd5572f2ec13cbce1bdbaa956090b3516056dbd387e5d"
   },
   {
    "deck": "bspline_printout_buried/ab_hub8.nec",
