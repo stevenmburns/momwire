@@ -1,0 +1,10 @@
+--engine bs2-on --n 4 --m 16 --out results.jsonl
+--engine bs2-off --n 4 --m 16 --out results.jsonl
+--engine razor2p --n 4 --m 16 --out results.jsonl
+--engine bs1-on --n 4 --m 16 --out results.jsonl
+--engine sg --n 4 --m 16 --out results.jsonl
+--engine bs2-on --n 8 --m 16 --out results.jsonl
+--engine bs2-off --n 8 --m 16 --out results.jsonl
+--engine razor2p --n 8 --m 16 --out results.jsonl
+--engine bs1-on --n 8 --m 16 --out results.jsonl
+--engine sg --n 8 --m 16 --out results.jsonl
