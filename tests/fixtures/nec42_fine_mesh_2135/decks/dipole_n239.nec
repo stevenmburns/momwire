@@ -1,0 +1,8 @@
+CM momwire#2135: invented 5 m dipole, 0.5 mm wire, 239 segments, centre fed
+CE
+GW 1 239 0.0 0.0 -2.5 0.0 0.0 2.5 5.0E-04
+GE 0
+EX 0 1 120 0 1.0 0.0
+FR 0 1 0 0 28.47 0.0
+XQ 0
+EN
