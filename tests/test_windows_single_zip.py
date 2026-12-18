@@ -123,9 +123,52 @@ def test_the_shim_is_one_switch():
     assert 'cfg "build-$b-sse2" $basis sse2\n' in build["run"]
 
 
+SINGLE_JOBS = ["windows-single", "windows-single-launcher", "windows-single-fat"]
+
+
+def test_the_gate_passes_are_sharded_not_dropped():
+    # momwire#2227: the build job hands its staged tree to two gate jobs, one
+    # runner per basis. Every pass the one job ran must still run: both bases,
+    # and in each, the contract tests, the launcher comparison (avx2, sse2),
+    # the SDE gate and fat == one-variant.
+    jobs = _jobs()
+    for name in SINGLE_JOBS[1:]:
+        job = jobs[name]
+        assert job["needs"] == "windows-single"
+        assert job["if"] == jobs["windows-single"]["if"]
+        assert job["strategy"]["matrix"]["basis"] == ["razor2p", "bs2"]
+        assert job["strategy"]["fail-fast"] is False
+        names = [
+            s["with"]["name"]
+            for s in job["steps"]
+            if s.get("uses", "").startswith("actions/download-artifact")
+        ]
+        assert names == ["windows-single-dist"]
+    build = jobs["windows-single"]["steps"]
+    hand = [s for s in build if s.get("with", {}).get("name") == "windows-single-dist"]
+    assert len(hand) == 1
+    assert "single-one" in hand[0]["with"]["path"]
+    text = "\n".join(
+        s.get("run", "") for n in SINGLE_JOBS[1:] for s in jobs[n]["steps"]
+    )
+    for needle in (
+        "test_standalone_nopython.py",
+        "exe_compare.py",
+        "'avx2', 'sse2'",
+        "'wsm', 'snb', 'hsw'",
+        "fat_compare.py",
+    ):
+        assert needle in text, needle
+    # nothing a gate needs is left behind in the build job
+    left = "\n".join(s.get("run", "") for s in build)
+    for gone in ("pytest", "exe_compare.py", "fat_compare.py", "sde.exe"):
+        assert gone not in left, gone
+
+
 def test_the_release_attach_is_tag_only_and_gated():
     job = _jobs()["release-windows-single"]
-    assert job["needs"] == "windows-single"
+    # the build and its two gate jobs (momwire#2227), never the build alone
+    assert job["needs"] == SINGLE_JOBS
     assert job["if"] == _jobs()["release-windows"]["if"]
     attach = job["steps"][-1]
     assert attach["with"]["files"] == ASSET
