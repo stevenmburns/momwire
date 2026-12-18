@@ -1506,6 +1506,68 @@ FEATURES: dict[str, Feature] = {
             drift=1e-9,
             offer=False,
         ),
+        # A C0 break in bs2's basis at a point feed (momwire#2407). bs2's
+        # degree-2 spline is C1 along a wire, so a delta gap inside one wire
+        # forces dI/ds continuous across the gap: on a symmetric drive the
+        # charge at the feed is held at zero, where a real gap carries a
+        # charge of each sign. On, a point feed that sits on one of the wire's
+        # own interior knots gets that knot at multiplicity d, so the basis is
+        # C0 there and its slope is free on each side: exactly the space of
+        # the same wire spelled as two wires meeting at the feed with a node
+        # gap (the NEC-5 knot feed's spelling), which bs2 already solved
+        # better. Off is the flag-off route, bit for bit. A feed off the knots
+        # (the middle of an odd-count wire) is not moved to one and is solved
+        # as off, with a FeedBreakDeclined warning; nor does the break act on
+        # the segment or smoothed feed models, or at degree 1 (already C0).
+        #
+        # Not an approximation: it CORRECTS an unconverged term. The issue's
+        # ladders (free-space dipole, inverted V at 90 and 120 degrees, a
+        # three-wire junction, against licensed NEC-5's Richardson limit in R)
+        # put the off route's error at order ~0.8 in N, 0.5 ohm of 63.6 at 10
+        # segments a half; on, the knot spelling's 0.03 ohm. Both converge to
+        # the same limit. So `drift` is the off route's error, as large as the
+        # mesh makes it (docs/2026-12-17-bs2-feed-break-2407.md).
+        #
+        # `drift`, |dZin|/|Zin| on against off (Rocketlake, avx2, 2026-12-17),
+        # on invented decks, each fed on a knot:
+        #   half-wave dipoles, inverted Vs, a yagi's driven element, an
+        #     off-centre-fed dipole, at 10 segments a half   4.5e-3 to 6e-3
+        #   a delta loop fed mid-side, 20 a side             1.2e-2
+        #   a 10 m dipole at 3.5 MHz (electrically short)    4.2e-2
+        #   the same at 28 MHz (near a full wave, Z ~ 4 k)   6.5e-1 at 10 a half,
+        #                                                    8.4e-2 at 160
+        #   a quarter-wave dipole tuned by a 4.65 uH coil    4.5e-1 (its small
+        #     loaded Z magnifies the bare dipole's 3.8e-2 move in X)
+        # 0.7 bounds them. The golden corpora move 0 of 108 and 0 of 92 in Z:
+        # the NEC-5 seam already cuts a wire at a knot feed into a node gap
+        # (this feature's basis), and the NEC-4.2 and NEC-2 dialects feed a
+        # segment's centre, which declines. Line 2 still names it when on.
+        #
+        # Reach 1, the hosted app, the lowest a new feature takes. Python-kind:
+        # a basis built from the shipped kernels, so a drop-in runs it stamped
+        # uncertified. No executable carries it (their C++ basis has no
+        # break), so they refuse the variable.
+        Feature(
+            name="feed_break",
+            reach=1,
+            env="MOMWIRE_X_FEED_BREAK",
+            solvers=("bspline",),
+            kind="python",
+            issue=2407,
+            since="2026-12-17",
+            kwarg="feed_break",
+            paths=("tests/test_feed_break_2407.py",),
+            label="bs2: C0 basis at the feed (more accurate)",
+            summary=(
+                "Lets bs2's current bend at a feed that sits on a segment end, "
+                "as a real gap's charge does, instead of holding it smooth "
+                "there. The answer converges faster and moves toward the "
+                "converged one; it is not an approximation. A feed in the "
+                "middle of a segment is solved as usual."
+            ),
+            drift=0.7,
+            offer=True,
+        ),
     )
 }
 

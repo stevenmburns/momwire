@@ -612,7 +612,61 @@ def _design_matrix_band(vals, first, n_seg, d):
     return padded[:, :, :width].copy()
 
 
-def _wire_span_polynomials(coeffs, polys, kept, local_to_global, n_seg, d):
+class FeedBreakDeclined(UserWarning):
+    """`feed_break` is on, but a point feed does not sit on one of its
+    wire's interior knots (momwire#2407): the middle of a segment, or a
+    wire's end. That feed is solved as the flag-off route solves it."""
+
+
+def _feed_break_knots(arc, breaks, d):
+    """The clamped knot vector of one wire whose interior knots ``breaks``
+    (indices into ``arc``) carry multiplicity ``d``: C0 there (momwire#2407).
+    """
+    reps = np.ones(arc.shape[0], dtype=np.int64)
+    reps[list(breaks)] = d
+    return np.concatenate([np.full(d, 0.0), np.repeat(arc, reps), np.full(d, arc[-1])])
+
+
+def _feed_break_seg_first(n_seg, breaks, d):
+    """``seg_first[s]``: the first of the d+1 bases nonzero on segment s of a
+    wire with C0 breaks at the interior knots ``breaks`` (each knot of
+    multiplicity d adds d-1 bases, all after it). Without breaks this is
+    ``s``, the rule every unbroken wire's band uses."""
+    shift = np.zeros(n_seg, dtype=np.int64)
+    for k in breaks:
+        shift[k:] += d - 1
+    return np.arange(n_seg, dtype=np.int64) + shift
+
+
+def _design_matrix_band_broken(vals, first, seg_first, d):
+    """`_design_matrix_band` for a wire with C0 breaks: band column b of
+    segment s holds basis ``seg_first[s] + b``. A sample on a break knot
+    resolves to the last copy of that knot, which can start its row up to
+    d bases past the segment's first; every entry outside the band is
+    checked to be zero, as there."""
+    n_seg = seg_first.shape[0]
+    width = d + 1
+    data = vals.reshape(n_seg, width, width)
+    off = first.reshape(n_seg, width) - seg_first[:, None]
+    if off.min() < 0 or off.max() > d:
+        raise AssertionError(
+            f"design-matrix span offset outside [0, {d}]: {off.min()}..{off.max()}"
+        )
+    padded = np.zeros((n_seg, width, width + d), dtype=np.float64)
+    np.put_along_axis(padded, off[:, :, None] + np.arange(width), data, axis=2)
+    if np.any(padded[:, :, width:] != 0.0):
+        raise AssertionError("nonzero design-matrix entry outside the segment band")
+    return padded[:, :, :width].copy()
+
+
+def _basis_support(j, seg_first, d):
+    """The segments basis ``j`` is nonzero on, ascending: its wings."""
+    return np.nonzero((seg_first <= j) & (j <= seg_first + d))[0]
+
+
+def _wire_span_polynomials(
+    coeffs, polys, kept, local_to_global, n_seg, d, seg_first=None
+):
     """The solved current on each knot span of one wire, as a polynomial.
 
     Returns (n_seg, d+1) complex: row s holds the coefficients, lowest
@@ -627,6 +681,20 @@ def _wire_span_polynomials(coeffs, polys, kept, local_to_global, n_seg, d):
     """
     out = np.zeros((n_seg, d + 1), dtype=np.complex128)
     if not kept:
+        return out
+    if seg_first is not None:
+        # A wire with C0 feed breaks (momwire#2407): wings by support.
+        band = np.zeros((n_seg, d + 1, d + 1), dtype=np.float64)
+        band_c = np.zeros((n_seg, d + 1), dtype=np.complex128)
+        cs = np.asarray(coeffs)
+        for i, (kj, _kind, _junc, _end) in enumerate(kept):
+            m_i = local_to_global[i]
+            for w, s_i in enumerate(_basis_support(kj, seg_first, d)):
+                b = kj - seg_first[s_i]
+                band[s_i, b, :] = polys[m_i, w, :]
+                band_c[s_i, b] = cs[m_i]
+        for b in range(d + 1):
+            out += band_c[:, b, None] * band[:, b, :]
         return out
     j = np.array([kj for (kj, _kind, _junc, _end) in kept], dtype=np.int64)
     m = np.array([local_to_global[i] for i in range(len(kept))], dtype=np.int64)
@@ -1365,6 +1433,20 @@ class BSplineSolver(
         always the drive's dual, so `"segment"` reads the gap-AVERAGED
         current, matching `SinusoidalGalerkinSolver(feed_readout=
         "variational")` rather than its default centre readout.
+        At degree 2 a point gap inside a wire sits in a C1 spline, which
+        holds dI/ds continuous across the gap, so the charge a gap carries
+        on each side cannot form there: the answer converges at order ~0.8
+        in N, mostly in R (in X on an electrically short dipole). The same
+        wire split at the feed into two wires driven by a node gap (the
+        NEC-5 knot feed's spelling) has a C0 node and lands on the
+        converged R far sooner. `feed_break=True` (momwire#2407, opt-in)
+        gives a point feed on an interior knot that C0 basis.
+    feed_break : None, True or False (momwire#2407, an opt-in feature,
+        `MOMWIRE_X_FEED_BREAK`). On, each point feed on one of its wire's
+        interior knots puts that knot at multiplicity `degree`: the basis
+        of the wire split there, on the one wire. A point feed off the
+        knots is solved as off, with a `FeedBreakDeclined` warning; the
+        segment and smoothed feed models, and degree 1, are unchanged.
     junctions : list of [(wire_idx, "start"|"end"), ...] tuples, each entry
         one junction node where K wire endpoints meet.
     n_qp_pair : Gauss-Legendre nodes per segment per axis for CROSS-EDGE and
@@ -1828,6 +1910,7 @@ class BSplineSolver(
         partial_rotational_symmetry=None,
         pair_reuse=None,
         mixed_lu=None,
+        feed_break=None,
         factored_columns=None,
         height_sheet_recal=None,
         crossing_table=None,
@@ -1914,6 +1997,7 @@ class BSplineSolver(
             kcl_nullspace=kcl_nullspace,
             snap_congruent=snap_congruent,
             mixed_lu=mixed_lu,
+            feed_break=feed_break,
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
             ),
@@ -2005,6 +2089,11 @@ class BSplineSolver(
         # (`_lapack.mixed_lu_scope`, opened around `_lu_solve` only). Off is
         # the flag-off solve, bit for bit.
         self._mixed_lu = bound["mixed_lu"]
+        # momwire#2407: a C0 break in the basis at each point feed on an
+        # interior knot (`_feed_break_sites`). Off is the flag-off basis, bit
+        # for bit: no break is ever computed.
+        self._feed_break = bound["feed_break"]
+        self._feed_break_cache = None
         if degree < 1:
             raise ValueError(f"degree must be >= 1, got {degree}")
         if degree > _BSPLINE_MAX_DEGREE:
@@ -2456,6 +2545,17 @@ class BSplineSolver(
             partial_bound=bound["partial_rotational_symmetry"],
             readings=_rotational_symmetry.READINGS,
         )
+        if (
+            self._feed_break
+            and self._rotational_map is not None
+            and self._feed_break_sites(self._build_geometry())
+        ):
+            raise ValueError(
+                "feed_break (momwire#2407) does not serve the rotational "
+                "symmetry sector route: the break is on one sector's wire only. "
+                "Build the solver with feed_break=False or rotational_symmetry="
+                "False"
+            )
         if self.exact_kernel_requested == "auto":
             self.exact_kernel = self._resolve_exact_kernel_auto()
         # The advisories below read the RESOLVED kernel (momwire#1412), so they
@@ -3448,6 +3548,59 @@ class BSplineSolver(
     # Basis polynomial extraction
     # ------------------------------------------------------------------
 
+    def _feed_break_sites(self, geom):
+        """``{wire: (knot index, ...)}``: where `feed_break` (momwire#2407)
+        puts a C0 break in the basis. Empty when the feature is off, at
+        degree 1 (a knot is C0 already), and for the segment and smoothed
+        feed models. A point feed within 1e-9 of the wire's length (the
+        source vector's own slack) of an interior knot breaks there; any
+        other point feed is solved as off and warned about once
+        (`FeedBreakDeclined`). Depends only on the feeds and the mesh."""
+        if not getattr(self, "_feed_break", False):
+            return {}
+        if self.degree < 2 or self.feed_model != "point":
+            return {}
+        if self.feed_smoothing_factor is not None:
+            return {}
+        cached = self._feed_break_cache
+        if cached is not None and cached[0] is geom:
+            return cached[1]
+        sites: dict[int, set] = {}
+        declined = []
+        for w_i, arc_i, _v in self.feeds:
+            arc = geom["per_wire"][w_i]["arc_at_knot"]
+            wire_arc = float(arc[-1])
+            s_f = float(arc_i) if arc_i is not None else wire_arc / 2.0
+            slack = 1e-9 * max(wire_arc, 1.0)
+            k = int(np.argmin(np.abs(arc - s_f)))
+            if 0 < k < arc.shape[0] - 1 and abs(float(arc[k]) - s_f) <= slack:
+                sites.setdefault(int(w_i), set()).add(k)
+            else:
+                declined.append((int(w_i), s_f))
+        if declined and cached is None:
+            warnings.warn(
+                "feed_break: "
+                + ", ".join(f"the feed on wire {w} at {s:.6g} m" for w, s in declined)
+                + " does not sit on an interior knot of its wire, so it is "
+                "solved without the break (momwire#2407); give the wire a "
+                "segment count that puts a knot at the feed",
+                FeedBreakDeclined,
+                stacklevel=3,
+            )
+        out = {w: tuple(sorted(ks)) for w, ks in sorted(sites.items())}
+        self._feed_break_cache = (geom, out)
+        return out
+
+    def _seg_first(self, geom, w_idx, breaks=None):
+        """`_feed_break_seg_first` for wire `w_idx`, or None when it has no
+        break (the unbroken band rule)."""
+        if breaks is None:
+            breaks = self._feed_break_sites(geom)
+        if w_idx not in breaks:
+            return None
+        n_seg = geom["per_wire"][w_idx]["arc_at_knot"].shape[0] - 1
+        return _feed_break_seg_first(n_seg, breaks[w_idx], self.degree)
+
     def _build_basis_polynomials(self, geom):
         """Extract polynomial coefficients per (basis, wing).
 
@@ -3498,6 +3651,11 @@ class BSplineSolver(
             # and the node gaps are not part of it either.
             tuple(sorted(self._node_gap_crossing_junctions())),
         )
+        # momwire#2407: the feed breaks shape the basis. Keyed only when
+        # there are some, so the flag-off key is the one it always was.
+        feed_breaks = self._feed_break_sites(geom)
+        if feed_breaks:
+            basis_key = basis_key + (tuple(feed_breaks.items()),)
         cached_entry = _BASIS_POLY_CACHE.get(basis_key)
         if cached_entry is not None:
             cached_basis, cached_advisory = cached_entry
@@ -3535,10 +3693,17 @@ class BSplineSolver(
         for w_idx, pw in enumerate(geom["per_wire"]):
             arc = pw["arc_at_knot"]
             wire_arc = arc[-1]
-            interior_knots = arc.copy()
-            knots = np.concatenate(
-                [np.full(d, 0.0), interior_knots, np.full(d, wire_arc)]
-            )
+            seg_first = None
+            if w_idx in feed_breaks:
+                knots = _feed_break_knots(arc, feed_breaks[w_idx], d)
+                seg_first = _feed_break_seg_first(
+                    arc.shape[0] - 1, feed_breaks[w_idx], d
+                )
+            else:
+                interior_knots = arc.copy()
+                knots = np.concatenate(
+                    [np.full(d, 0.0), interior_knots, np.full(d, wire_arc)]
+                )
             wire_knots.append(knots)
             n_basis_w = len(knots) - d - 1  # = N_w + d
 
@@ -3589,9 +3754,14 @@ class BSplineSolver(
             # All basis values at all sample points in one
             # `_bspline_basis_rows` call, kept in the (n_total_w, d+1, d+1) band: band column b
             # of segment s is basis s+b, the only bases that segment sees.
-            DM_seg = _design_matrix_band(
-                *_bspline_basis_rows(u_flat, knots, d), n_total_w, d
-            )
+            if seg_first is None:
+                DM_seg = _design_matrix_band(
+                    *_bspline_basis_rows(u_flat, knots, d), n_total_w, d
+                )
+            else:
+                DM_seg = _design_matrix_band_broken(
+                    *_bspline_basis_rows(u_flat, knots, d), seg_first, d
+                )
 
             # V_unit_inv @ vals: convert d+1 basis values per segment to
             # poly coeffs (in u_local). Then divide by h_seg^p column-wise
@@ -3615,13 +3785,19 @@ class BSplineSolver(
 
             per_basis_local_to_global = {}
             for kept_idx, (j, kind, junc_idx, end_pos) in enumerate(kept):
-                seg_lo = max(0, j - d)
-                seg_hi = min(n_total_w, j + 1)
-                n_actual = seg_hi - seg_lo
+                if seg_first is None:
+                    seg_lo = max(0, j - d)
+                    seg_hi = min(n_total_w, j + 1)
+                    seg_rows = np.arange(seg_lo, seg_hi)
+                    band_col = j - seg_rows
+                else:
+                    # momwire#2407: a broken wire's wings, by support.
+                    seg_rows = _basis_support(j, seg_first, d)
+                    band_col = j - seg_first[seg_rows]
+                n_actual = seg_rows.shape[0]
 
                 supp_seg_m = np.zeros(n_wings, dtype=np.int64)
                 polys_m = np.zeros((n_wings, n_poly), dtype=np.float64)
-                seg_rows = np.arange(seg_lo, seg_hi)
                 supp_seg_m[:n_actual] = seg_off + seg_rows
                 # Basis j sits at band column j - s of segment s, which
                 # walks d, d-1, ... down the wing (or j, j-1, ... for the
@@ -3629,7 +3805,7 @@ class BSplineSolver(
                 polys_m[:n_actual, :] = poly_per_seg[
                     seg_rows[:, None],
                     np.arange(n_poly)[None, :],
-                    (j - seg_rows)[:, None],
+                    band_col[:, None],
                 ]
 
                 all_supp_seg.append(supp_seg_m)
@@ -11173,6 +11349,12 @@ class BSplineSolver(
                 f"{who}: this deck lists a wire twice and the copy was "
                 "dropped before the solve (momwire#1042); remove the duplicate"
             )
+        if self._feed_break_sites(self._build_geometry()):
+            raise ValueError(
+                f"{who}: not supported with feed_break (momwire#2407): a "
+                "moving point port would need its own break; build the solver "
+                "with feed_break=False"
+            )
         wire = int(wire)
         n_w = len(self.wires_polylines)
         if not 0 <= wire < n_w:
@@ -11824,7 +12006,13 @@ class BSplineSolver(
                 continue
             kept, local_to_global = wire_basis_global[w_idx]
             span_polys = _wire_span_polynomials(
-                coeffs, polys, kept, local_to_global, len(arc_at_knot) - 1, d
+                coeffs,
+                polys,
+                kept,
+                local_to_global,
+                len(arc_at_knot) - 1,
+                d,
+                seg_first=self._seg_first(geom, w_idx),
             )
             slope = _eval_span_polynomials(
                 span_polys, arc_at_knot, s_eval, derivative=True
@@ -11900,7 +12088,13 @@ class BSplineSolver(
                         "a current sample position along a wire is not a finite number"
                     )
                 span_polys = _wire_span_polynomials(
-                    coeffs, polys, kept, local_to_global, len(arc_at_knot) - 1, d
+                    coeffs,
+                    polys,
+                    kept,
+                    local_to_global,
+                    len(arc_at_knot) - 1,
+                    d,
+                    seg_first=self._seg_first(geom, w_idx),
                 )
                 I_out += _eval_span_polynomials(
                     span_polys, arc_at_knot, s_eval, derivative=False
