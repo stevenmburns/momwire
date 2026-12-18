@@ -1,0 +1,4 @@
+q=0 n_qp_pair=8 ladder=((4.0, 4),) exact=True Z=86.611828841-18.928219740j
+q=128 n_qp_pair=128 ladder=() exact=True Z=86.611828840-18.928219736j
+q=256 n_qp_pair=256 ladder=() exact=True Z=86.611828840-18.928219736j
+q=384 n_qp_pair=384 ladder=() exact=True Z=86.611828840-18.928219736j
