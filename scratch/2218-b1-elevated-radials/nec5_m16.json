@@ -1,0 +1,27 @@
+{
+ "exe_sha256": "4f27b568bb35890bbe08cf7c67ce0661e251353f0e596289e004ba8f567e255b",
+ "legs_only": false,
+ "rows": [
+  {
+   "n": 4,
+   "m": 16,
+   "sha": "32d221f9780c5f1ac2df14acef5288fbce4b4c9ac051cf8ded778541eb0d44c7",
+   "re": 84.955,
+   "im": 27.671
+  },
+  {
+   "n": 8,
+   "m": 16,
+   "sha": "275c8829a211b984876bbc456dd5fe452f695f3bf8af38d863bc0bf00d443c99",
+   "re": 55.775,
+   "im": 1.611
+  },
+  {
+   "n": 16,
+   "m": 16,
+   "sha": "bf48bd691e6bcc56ea762d840618b3f33fb9e3f16fb44cefbcce09a6ad932404",
+   "re": 42.611,
+   "im": -11.919
+  }
+ ]
+}

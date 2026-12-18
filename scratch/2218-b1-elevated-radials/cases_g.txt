@@ -1,0 +1,12 @@
+--engine bs2-on --n 4 --m 0 --parts 1,1,16 --out parts.jsonl
+--engine bs2-off --n 4 --m 0 --parts 1,1,16 --out parts.jsonl
+--engine sg --n 4 --m 0 --parts 1,1,16 --out parts.jsonl
+--engine razor2p --n 4 --m 0 --parts 1,1,16 --out parts.jsonl
+--engine bs2-on --n 4 --m 0 --parts 1,1,2 --out parts.jsonl
+--engine bs2-off --n 4 --m 0 --parts 1,1,2 --out parts.jsonl
+--engine sg --n 4 --m 0 --parts 1,1,2 --out parts.jsonl
+--engine razor2p --n 4 --m 0 --parts 1,1,2 --out parts.jsonl
+--engine bs2-on --n 4 --m 0 --parts 1,1,8 --out parts.jsonl
+--engine bs2-off --n 4 --m 0 --parts 1,1,8 --out parts.jsonl
+--engine sg --n 4 --m 0 --parts 1,1,8 --out parts.jsonl
+--engine razor2p --n 4 --m 0 --parts 1,1,8 --out parts.jsonl
