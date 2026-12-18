@@ -2014,6 +2014,63 @@ jobs:
             "$($e.Name): $v; stream $n structures"
             if ($n -lt 1) { exit 1 }
           }
+      # The name rides on the ZIP FILE, as windows-nopython's does: canonical
+      # only on a pushed tag. The zip is checked as a user receives it.
+      - name: name, zip and check the zip
+        shell: pwsh
+        run: |
+          $stem = 'momwire-nec5-windows-x64-single'
+          $base = if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_EVENT_NAME -eq 'push') { $stem }
+                  elseif ($env:MOMWIRE_SIGN_MODE -eq 'azure') { "$stem-SIGNTEST" }
+                  else { "$stem-SELFSIGNED-rehearsal" }
+          "BUNDLE=$base" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Compress-Archive -Path dist\momwire-nec5-windows-x64-single -DestinationPath "dist\$base.zip"
+          python scripts/windows_static/check_single_zip.py "dist\$base.zip"
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.BUNDLE }}
+          path: dist/${{ env.BUNDLE }}.zip
+          if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
+      - name: hand the staged tree and the one-variant references to the gate jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-single-dist
+          path: |
+            dist/momwire-nec5-windows-x64-single
+            single-one
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+
+  # windows-single's launcher gates (momwire#2227), split off its runner as
+  # windows-nopython-launcher was: the contract tests and every fixture deck
+  # against the launcher, which need the momwire environment (built here) and
+  # the staged tree (windows-single-dist). One runner per basis.
+  windows-single-launcher:
+    needs: windows-single
+    if: ${{ github.event_name != 'pull_request' && inputs.linux_arm64 != 'only' }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        basis: [razor2p, bs2]
+    env:
+      GATE_BASIS: ${{ matrix.basis }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-single-dist
+          path: .
       # The Python reference the gates compare with, as in windows-nopython
       - name: momwire environment
         shell: pwsh
@@ -2021,8 +2078,7 @@ jobs:
           python -m venv venv
           venv\Scripts\python -m pip install -q -U pip setuptools wheel pybind11
           venv\Scripts\python -m pip install -q -e ".[test]"
-      - name: contract tests (the fat pair)
-        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+      - name: contract tests (${{ matrix.basis }}, the fat program)
         shell: pwsh
         run: |
           $D = (Resolve-Path dist\momwire-nec5-windows-x64-single).Path
@@ -2030,25 +2086,22 @@ jobs:
           $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
           $env:MW_EXE_EXPECT_TOOLCHAIN = "ucrt64"
           $fail = 0
-          $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-razor2p.exe"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs -p no:cacheprovider
-          if ($LASTEXITCODE) { $fail = 1 }
-          $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-bs2.exe"
-          $env:MOMWIRE_STANDALONE_BASIS = "bs2"
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs -p no:cacheprovider
+          $cheb = 'tests/test_crossing_cheb_1173.py'
+          $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-$env:GATE_BASIS.exe"
+          if ($env:GATE_BASIS -eq 'bs2') { $env:MOMWIRE_STANDALONE_BASIS = "bs2"; $cheb = 'tests/test_crossing_cheb_bs2_1173.py' }
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py $cheb -rs -p no:cacheprovider
           if ($LASTEXITCODE) { $fail = 1 }
           exit $fail
       # The shipped files themselves, each path forced in turn, within
       # PRINTOUT_RTOL_WIN32 of the launcher; a deck not served refused by name.
-      - name: every fixture deck and the NX chains (the fat pair, avx2 and sse2)
-        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+      - name: every fixture deck and the NX chains (${{ matrix.basis }}, avx2 and sse2)
         shell: pwsh
         run: |
           $D = (Resolve-Path dist\momwire-nec5-windows-x64-single).Path
           $env:PATH = "$PWD\venv\Scripts;$env:PATH"
           $env:OPENBLAS_NUM_THREADS = "1"; $env:OMP_NUM_THREADS = "1"
           $fail = 0
-          foreach ($b in @(@('razor2p', 'momwire-nec5-razor2p'), @('bs2', 'momwire-nec5-bs2'))) {
+          foreach ($b in @(@('razor2p', 'momwire-nec5-razor2p'), @('bs2', 'momwire-nec5-bs2') | Where-Object { $_[0] -eq $env:GATE_BASIS })) {
             foreach ($v in 'avx2', 'sse2') {
               # avx2 is what this runner's CPU picks; sse2 is forced, the launcher's too
               if ($v -eq 'sse2') { $env:MOMWIRE_FORCE_VARIANT = 'sse2' } else { Remove-Item Env:MOMWIRE_FORCE_VARIANT -ErrorAction Ignore }
@@ -2062,8 +2115,48 @@ jobs:
             }
           }
           exit $fail
+      - name: upload the comparison
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: standalone-windows-single-${{ matrix.basis }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: exe-single-*.jsonl
+          if-no-files-found: ignore
+
+
+  # windows-single's byte-for-byte gates (momwire#2227): the fat program under
+  # Intel SDE and fat == one-variant, which need only the staged tree and the
+  # one-variant references (windows-single-dist), a Python to drive
+  # fat_compare.py (standard library only) and gdb. One runner per basis.
+  windows-single-fat:
+    needs: windows-single
+    if: ${{ github.event_name != 'pull_request' && inputs.linux_arm64 != 'only' }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        basis: [razor2p, bs2]
+    env:
+      GATE_BASIS: ${{ matrix.basis }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-single-dist
+          path: .
+      # gdb: fat_compare.py's backtrace of a hang (MW_GDB)
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gdb
       - uses: petarpetrovt/setup-sde@v6.0
-        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
         with:
           environmentVariableName: SDE_PATH
           sdeVersion: 10.13.1
@@ -2071,8 +2164,7 @@ jobs:
       # the avx2 path on Haswell, under Intel SDE, which faults on any
       # instruction the emulated CPU lacks, static initialisers included. Each
       # printout must be the one-variant executable's bytes.
-      - name: the fat pair under SDE (wsm, snb -> sse2; hsw -> avx2)
-        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+      - name: the fat program under SDE (${{ matrix.basis }}; wsm, snb -> sse2; hsw -> avx2)
         shell: pwsh
         run: |
           $sde = Join-Path $env:SDE_PATH 'sde.exe'
@@ -2080,7 +2172,7 @@ jobs:
                      "tests\fixtures\bspline_printout_buried\ab_hub16.nec",
                      "tests\fixtures\eznec\decks\0068_nbs-yagi-ant-book-p-18-7.nec")
           $fail = 0
-          foreach ($b in @(@('razor2p', 'momwire-nec5-razor2p'), @('bs2', 'momwire-nec5-bs2'))) {
+          foreach ($b in @(@('razor2p', 'momwire-nec5-razor2p'), @('bs2', 'momwire-nec5-bs2') | Where-Object { $_[0] -eq $env:GATE_BASIS })) {
             $fat = (Resolve-Path "dist\momwire-nec5-windows-x64-single\$($b[1]).exe").Path
             foreach ($cpu in 'wsm', 'snb', 'hsw') {
               $want = if ($cpu -eq 'hsw') { 'avx2' } else { 'sse2' }
@@ -2109,13 +2201,12 @@ jobs:
             }
           }
           exit $fail
-      - name: fat == one-variant, every fixture deck (razor2p and bs2, avx2 and sse2)
-        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+      - name: fat == one-variant, every fixture deck (${{ matrix.basis }}, avx2 and sse2)
         shell: pwsh
         run: |
           $env:MW_GDB = "$env:RUNNER_TEMP\msys64\ucrt64\bin\gdb.exe"
           $fail = 0
-          foreach ($b in @(@('razor2p', 'momwire-nec5-razor2p'), @('bs2', 'momwire-nec5-bs2'))) {
+          foreach ($b in @(@('razor2p', 'momwire-nec5-razor2p'), @('bs2', 'momwire-nec5-bs2') | Where-Object { $_[0] -eq $env:GATE_BASIS })) {
             foreach ($v in 'avx2', 'sse2') {
               "=== $($b[1]) $v"
               python scripts/windows_static/fat_compare.py "dist\momwire-nec5-windows-x64-single\$($b[1]).exe" $v "single-one\momwire-nec5-$($b[0])-$v.exe" `
@@ -2124,39 +2215,13 @@ jobs:
             }
           }
           exit $fail
-      - name: upload the comparison
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: standalone-windows-single-${{ github.run_id }}-${{ github.run_attempt }}
-          path: exe-single-*.jsonl
-          if-no-files-found: ignore
-      # The name rides on the ZIP FILE, as windows-nopython's does: canonical
-      # only on a pushed tag. The zip is checked as a user receives it.
-      - name: name, zip and check the zip
-        shell: pwsh
-        run: |
-          $stem = 'momwire-nec5-windows-x64-single'
-          $base = if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_EVENT_NAME -eq 'push') { $stem }
-                  elseif ($env:MOMWIRE_SIGN_MODE -eq 'azure') { "$stem-SIGNTEST" }
-                  else { "$stem-SELFSIGNED-rehearsal" }
-          "BUNDLE=$base" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Compress-Archive -Path dist\momwire-nec5-windows-x64-single -DestinationPath "dist\$base.zip"
-          python scripts/windows_static/check_single_zip.py "dist\$base.zip"
-          if ($LASTEXITCODE) { exit 1 }
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.BUNDLE }}
-          path: dist/${{ env.BUNDLE }}.zip
-          if-no-files-found: error
-          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
 
   # The single-file zip, on a pushed tag only (release-windows's guard), and
   # only from a green windows-single. Its own job: a failed preview never
   # holds back the MSVC zip.
   release-windows-single:
     name: attach the single-file Windows executables to the release (preview)
-    needs: windows-single
+    needs: [windows-single, windows-single-launcher, windows-single-fat]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest became 26.04 on 2026-10-28
     permissions:

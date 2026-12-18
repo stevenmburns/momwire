@@ -85,6 +85,8 @@ id = "exe-nec5-bs2-razor2p-windows-mingw"
 description = "the nec5-bs2 and nec5-razor2p single-file MinGW-w64 (UCRT64) executables on Windows, avx2 and sse2 in one file (preview)"
 jobs = [
     "standalone.yml:windows-single",  # tags, main pushes and dispatch; never on a pull request
+    "standalone.yml:windows-single-launcher",  # its contract tests and launcher comparison, one runner per basis (momwire#2227)
+    "standalone.yml:windows-single-fat",  # its SDE and fat == one-variant gates, one runner per basis (momwire#2227)
 ]
 
 [[level]]
