@@ -1,0 +1,11 @@
+CM momwire#2411 invented bisection deck: a 6.0 mm buried rod 1.5 m meshed 24, a 1 mm vertical from the interface to 10 m (0.25 m segments), fed at its base
+CE
+GW 1 24 0 0 -1.5 0 0 0 0.006
+GW 2 1 0 0 0 0 0 0.25 0.001
+GW 3 39 0 0 0.25 0 0 10 0.001
+GE -1
+GN 2 0 0 0 13 0.005
+EX 0 2 1 0 1 0
+FR 0 1 0 0 3.5 0
+XQ
+EN
