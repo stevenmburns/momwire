@@ -342,7 +342,13 @@ _CROSSING_OBLIQUE_REFUSAL = (
 # against NEC-4.2's -28.1j / -26.6j and NEC-5's -34.7j; momwire#1632), and
 # the crossing's two-k recipe is built on it. NEC-4.2 cannot adjudicate the node either: its
 # crossing junction is discontinuous in the radius ratio (1.1 mm on 1 mm moves
-# its X by -340 ohm where NEC-5 moves 0.5).
+# its X by -340 ohm where NEC-5 moves 0.5). That was measured on #1630's 1-radial
+# hub at 14 MHz, with the step on the ABOVE wire (a 1.1 mm vertical on a 1 mm
+# drop). On momwire#2411's shape, a 1.5 m buried rod under a 1 mm vertical at
+# 3.5 MHz, a 1.1 mm rod moves NEC-4.2's X by under 0.4 ohm; what fails there is
+# the mesh instead: with a 6 mm rod its answer moves 34 % between 6 and 24 rod
+# segments and its input resistance goes negative
+# (`tests/fixtures/nec42_two_radius_crossing_2411/`).
 _CROSSING_TWO_RADIUS_REFUSAL = (
     "SinusoidalSolver does not serve a TWO-RADIUS crossing node (one wire "
     "radius above the interface and another below, momwire#1630): measured "

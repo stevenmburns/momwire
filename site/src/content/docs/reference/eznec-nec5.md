@@ -474,6 +474,53 @@ advisory naming the source. Only a source of fixed width converges past it,
 and no deck card asks for one. Through momwire's own API, nec5-bs2's end-port
 feed does: two facing wire ends a real gap apart, under the exact kernel.
 
+### The NEC-4.2 slot where a buried rod meets a wire of another radius
+
+A crossing node joins a wire below the ground interface to a wire above it,
+such as a ground rod under a vertical or under a Beverage's riser. When the two
+wires have different radii, `nec42-bs2` does not follow licensed NEC-4.2. This
+is a documented gap, kept on purpose (momwire#2411): licensed NEC-4.2's answer
+there does not settle as the mesh is refined.
+
+Measured on invented decks at 3.5 MHz over Sommerfeld ground (εr 13,
+σ 0.005 S/m). A 1.5 m rod below the interface joins a 1 mm vertical, 10 m tall
+and fed at its base. Input impedance in ohms:
+
+| rod | rod segments | licensed NEC-4.2 | licensed NEC-5 | nec42-bs2 |
+|---|---|---|---|---|
+| 6 mm | 6 | 130.7 − j585.3 | 101.4 − j581.7 | 100.4 − j574.0 |
+| 6 mm | 24 | −39.8 − j489.4 | 100.7 − j581.5 | 100.2 − j573.9 |
+| 1 mm | 6 | 131.3 − j586.7 | 131.4 − j593.4 | 130.9 − j585.7 |
+| 1 mm | 24 | 132.3 − j586.9 | 130.9 − j593.1 | 130.8 − j585.6 |
+
+- **Two radii.** Licensed NEC-4.2 moves 34 % between 6 and 24 rod segments, and
+  its input resistance goes negative. On a variant with a 0.3 m fed segment
+  and 48 rod segments, it reads −1786 + j408 Ω, against 100.9 − j585.6 Ω on
+  NEC-5 and 100.5 − j575.9 Ω on `nec42-bs2`. Licensed NEC-5 and `nec42-bs2` each move
+  by under 1 Ω. They sit about 1.3 % apart, nearly all of it in X. Most of
+  that gap comes from where the two dialects put the feed: a knot in NEC-5, a
+  segment centre in NEC-4.2. The NEC-5 slot, `nec5-bs2`, reads the same deck
+  0.4 % from licensed NEC-5.
+- **One radius.** `nec42-bs2` agrees with licensed NEC-4.2 to 0.2–0.3 % on this
+  single crossing, and to 0.6–0.8 % on a whole uniform-radius Beverage (two
+  rods, a 150 m wire 2 m up).
+- **At a coarse mesh**, licensed NEC-4.2 barely responds to the rod's radius.
+  Going from a 1 mm to a 6 mm rod moves its R by 0.6 Ω, where NEC-5 and
+  `nec42-bs2` move it by about 30 Ω.
+
+**A coarse riser moves NEC-4.2 too, with one radius.** On a uniform 1 mm
+Beverage, a riser written as one 1.7 m segment above a 0.3 m fed segment moves
+licensed NEC-4.2 by about 10 % (575.8 − j36.7 Ω). Splitting that riser into 7
+segments gives 636.1 − j56.7 Ω. Licensed NEC-5 and `nec42-bs2` move by under
+0.5 % between those two meshes. When you compare against NEC-4.2, mesh every
+riser and rod so that neighbouring segments at a junction have similar lengths.
+In the measured case, about 0.25 m everywhere near the ground brought NEC-4.2
+to within 1.1–1.5 % of NEC-5. Intermediate length ratios were not measured.
+
+The decks and both licensed engines' printouts are in
+`tests/fixtures/nec42_two_radius_crossing_2411/`. The full bisection is in
+`docs/2026-12-17-nec42-two-radius-crossing-2411.md`.
+
 :::caution[Not a supported configuration]
 No part of EZNEC knows momwire exists, and nothing here has been reviewed or
 endorsed by EZNEC's author. The drop-in engine was built black-box, from the decks
