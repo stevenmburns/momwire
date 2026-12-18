@@ -1875,6 +1875,12 @@ class Parser {
         }
         auto hit = refused_by_name(dialect_).find(m);
         if (hit != refused_by_name(dialect_).end()) deck_error(hit->second);
+        // `_Nec4Parser.card`: a TL before GE is NEC-5's tolerance card (momwire#2426)
+        if (dialect_ == Dialect::nec4 && m == "TL") {
+            bool saw_ge = false;
+            for (const Card &g : geometry_cards_) saw_ge = saw_ge || g.mnemonic == "GE";
+            if (!saw_ge) deck_error("TL arrives before GE; before GE a TL card is NEC-5's connection-tolerance card, which NEC-4.2 does not read (it stops on the card with a structure geometry data error), and a transmission line comes after GE");
+        }
         if (in(m, kArmingCards)) {
             armed_ = true;
             if (in(m, kOperatorCards) && executed_) operator_dirty_ = true;

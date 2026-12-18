@@ -362,6 +362,11 @@ CASES: list[tuple[str, str, str]] = [
         "EX 4 is not served by this engine's nec4 dialect",
     ),
     ("chain_open_end", "CM a\nCE\n" + GW + "GE 0\n" + FR + EX + "XQ\nNX\n", SERVED),
+    (
+        "geometry_tl_refused",
+        deck(geometry="TL 0 0 0.1\n" + GW),
+        "TL arrives before GE",
+    ),
     ("text_after_en", deck() + "garbage ' \xe9 after EN\n", SERVED),
 ]
 
