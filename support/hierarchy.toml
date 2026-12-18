@@ -132,6 +132,7 @@ jobs = [
 "ci.yml:changes" = "path filter"
 "ci.yml:lint" = "ruff; not a platform"
 "ci.yml:consumer-contract" = "antennaknobs main's boundary tests against this PR's momwire (momwire#1882); see [advisory]"
+"ci.yml:linux-gcc11" = "builds on ubuntu-22.04's stock GCC 11 and checks every accelerator calls only vector-math routines glibc exports, and loads (momwire#2303); a toolchain check, not a platform"
 "required.yml:required" = "the one check branch protection names; waits on the jobs scripts/support_matrix.py selects"
 "eznec-dropin.yml:changes" = "path filter"
 "eznec-dropin.yml:release" = "attaches the drop-in to a release"
