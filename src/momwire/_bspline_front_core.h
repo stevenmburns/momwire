@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -23,6 +24,10 @@ struct WireGeometry {
     std::vector<std::vector<double>> edge_arc_edges;  // per edge, n_e + 1
     std::vector<double> arc_at_knot;             // n_total + 1
     int64_t n_total = 0;
+    // `inserted_knots` (`feed_break`, momwire#2407): the knots of this wire
+    // that halving a fed segment added to the solved mesh, as indices into
+    // `arc_at_knot`; a readout at the mesh knots drops them. Empty otherwise.
+    std::vector<int64_t> inserted_knots;
 };
 
 struct Geometry {
@@ -126,8 +131,32 @@ void soil_free_ends(WireArgs &args, double gz);
 // `polylines[w]`: (n_points, 3) row-major; `n_per_edge[w]`: one count per
 // edge. Throws std::invalid_argument("wire W edge E has zero length") where
 // Python raises that ValueError.
+//
+// `refine` (`feed_break`, momwire#2407; `_feed_refine_sites`): per wire, the
+// caller's segments (indices along the wire, ascending) each solved as two
+// halves (`_halved_wire_geometry`). Null or empty: the flag-off geometry.
+using WireSites = std::map<int64_t, std::vector<int64_t>>;
 Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
-                        const std::vector<std::vector<int64_t>> &n_per_edge);
+                        const std::vector<std::vector<int64_t>> &n_per_edge,
+                        const WireSites *refine = nullptr);
+
+// `feed_break` (momwire#2407), on a point feed with no smoothing at degree
+// 2: `_feed_refine_sites`, per wire the caller's segments whose centre
+// carries a feed (read off `args`' wires, counts and feeds alone).
+// `on_knot` is set when a feed sits on an interior knot (broken there with
+// no halving); a feed on neither (the middle of a segment off its centre,
+// or a wire's end) is `declined`, which Python solves as off with a
+// FeedBreakDeclined warning.
+struct FeedRefine {
+    WireSites sites;
+    bool on_knot = false;
+    bool declined = false;
+};
+FeedRefine feed_refine_sites(const WireArgs &args);
+
+// `_feed_break_sites(geom)`: per wire, the interior knots of the SOLVED mesh
+// a point feed sits on (each halved centre among them), ascending.
+WireSites feed_break_sites(const WireArgs &args, const Geometry &g);
 
 // `_build_basis_polynomials` (with `_wire_endpoint_status` and
 // `_kcl_row_junctions`): per kept basis its (d+1) wing segments and their
@@ -158,6 +187,12 @@ struct Basis {
     // junctions a node gap names, grounded by geometry but given a KCL row
     // and served a gap (per junction, true when so)
     std::vector<bool> gap_crossing;
+    // `feed_break` (momwire#2407): per wire, its knots of multiplicity d
+    // (indices into `arc_at_knot`), and `seg_first[s]`, the first of the d+1
+    // bases nonzero on segment s (`_feed_break_seg_first`). Both empty for a
+    // wire with no break, whose segment s sees bases s..s+d.
+    std::vector<std::vector<int64_t>> breaks;
+    std::vector<std::vector<int64_t>> seg_first;
 };
 
 // `ground_z` given or not; `radii` per wire (the conductor's, for the
@@ -171,7 +206,8 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
                   const std::vector<double> &radii, bool has_ground, double ground_z,
                   int degree = 2, bool lower_medium = false,
                   const std::vector<std::pair<int64_t, bool>> &gap_members = {},
-                  const std::vector<std::vector<int64_t>> *labels = nullptr);
+                  const std::vector<std::vector<int64_t>> *labels = nullptr,
+                  const WireSites *breaks = nullptr);
 
 // The constructor's port spec after the duplicate drop, in its order:
 // `feeds` (at least one entry unless node gaps drive), then

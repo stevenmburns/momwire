@@ -576,9 +576,15 @@ std::vector<std::string> features_requested() {
 // raised. No release build defines these: shipped, a feature without an
 // EXE_FEATURES row is refused. crossing_cheb's table route is bs2's on both
 // dialects, so nec42-bs2 (level 9, past its reach 8) certifies it here.
+// feed_break (momwire#2407, reach 1) is bs2's front on both dialects
+// (`BSplineSeamEngine::build`): it has no EXE_FEATURES row, so only a
+// certification build runs it.
 const char *const EXE_CERTIFYING[][2] = {
 #ifdef MW_EXE_CERTIFY_CROSSING_CHEB
     {"crossing_cheb", "bs2"},
+#endif
+#ifdef MW_EXE_CERTIFY_FEED_BREAK
+    {"feed_break", "bs2"},
 #endif
     {nullptr, nullptr},
 };
@@ -734,19 +740,25 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
         rt_serial::withdraw_features(withdrawn);
         rt_threads::withdraw_features(withdrawn);
     }
-    // registry order: a certifying feature first, as its entry precedes there
+    // registry order, `_features.stamp`'s: the carried features in theirs,
+    // then a certifying feature with no EXE_FEATURES row (feed_break, the
+    // registry's last entry), each named once
     bool uncertified = false;
     for (const auto &c : EXE_CERTIFYING)
-        if (c[0] != nullptr && std::find(stamped.begin(), stamped.end(), c[0]) != stamped.end()) {
-            g_feature_stamp += std::string("+") + c[0];
+        if (c[0] != nullptr && std::find(stamped.begin(), stamped.end(), c[0]) != stamped.end())
             uncertified = true;
-        }
     for (const ExeFeature &f : EXE_FEATURES)
         for (const std::string &name : stamped)
             if (name == f.name) {
                 g_feature_stamp += std::string("+") + f.name;
                 break;
             }
+    for (const auto &c : EXE_CERTIFYING) {
+        if (c[0] == nullptr || std::find(stamped.begin(), stamped.end(), c[0]) == stamped.end()) continue;
+        bool carried = false;
+        for (const ExeFeature &f : EXE_FEATURES) carried = carried || std::string(f.name) == c[0];
+        if (!carried) g_feature_stamp += std::string("+") + c[0];
+    }
     // past its reach, line 2 says so after the names, as `_features.stamp`
     if (uncertified) {
         g_feature_stamp += " uncertified on this platform";

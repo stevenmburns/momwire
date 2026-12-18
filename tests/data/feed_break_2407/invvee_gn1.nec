@@ -1,0 +1,12 @@
+CM momwire#2407 invented inverted V over a perfect ground: a one-segment
+CM apex wire, fed at its centre, between two sloping legs
+CE
+GW 1,1,0.,-.1,12.,0.,.1,12.,.001
+GW 2,9,0.,-.1,12.,0.,-7.5,7.,.001
+GW 3,9,0.,.1,12.,0.,7.5,7.,.001
+GE 1
+GN 1
+FR 0,2,0,0,7.1,.05
+EX 0,1,1,0,1.,0.
+XQ 0
+EN

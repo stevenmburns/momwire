@@ -1550,8 +1550,24 @@ FEATURES: dict[str, Feature] = {
         #
         # Reach 1, the hosted app, the lowest a new feature takes. Python-kind:
         # a basis built from the shipped kernels, so a drop-in runs it stamped
-        # uncertified. No executable carries it (their C++ basis has no
-        # break), so they refuse the variable.
+        # uncertified, and so does Python on any platform below its reach.
+        #
+        # The executables' C++ route carries it (momwire#2407 follow-up): bs2's
+        # front (`BSplineSeamEngine::build`, `_bspline_front_core.cpp`, both
+        # dialects, so nec5-bs2 and nec42-bs2) halves a fed segment centre,
+        # raises the break knot to multiplicity d, and reads back on the
+        # caller's mesh (`spline_readout`), as `BSplineSolver` does. It is
+        # requested through the C++ feature set (`ni_eval::Features::
+        # feed_break`), and the in-process hook `bspline_nec4_printout(features=
+        # ["feed_break"])` holds that route to the Python slot byte for byte,
+        # arrays to the bit, in every lane (tests/test_feed_break_cxx_2407.py).
+        # At reach 1 it has no EXE_FEATURES row, so a release executable still
+        # refuses the variable (exit 2, its one sentence); a certification
+        # build (CMake MW_EXE_CERTIFY=feed_break on bspline_nec5 or
+        # bspline_nec42) runs it and stamps it uncertified on line 2, as the
+        # drop-in does, which is how its bytes are held to the launcher's
+        # before the reach is raised. On the NEC-5 dialect it never acts: the
+        # seam already cuts a knot feed into a node gap, so only line 2 moves.
         Feature(
             name="feed_break",
             reach=1,
@@ -1561,7 +1577,11 @@ FEATURES: dict[str, Feature] = {
             issue=2407,
             since="2026-12-17",
             kwarg="feed_break",
-            paths=("tests/test_feed_break_2407.py",),
+            paths=(
+                "tests/test_feed_break_2407.py",
+                "tests/test_feed_break_cxx_2407.py",
+                "tests/data/feed_break_2407/*",
+            ),
             label="bs2: C0 basis at the feed",
             summary=(
                 "Lets bs2's current bend at a point feed, as a real gap's "

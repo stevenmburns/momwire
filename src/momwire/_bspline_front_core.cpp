@@ -229,16 +229,99 @@ WireDedup drop_duplicated_wires(WireArgs &args) {
     return dd;
 }
 
+namespace {
+
+// `_halved_wire_geometry(pl, npe_list, halve, w_idx)` (`feed_break`,
+// momwire#2407): one wire with the caller's segments `halve` each solved as
+// two halves. Every edge is cut into uniform sub-edges (runs) at the halved
+// segments' ends and centres; each run is laid out as `_build_geometry` lays
+// out an edge, from its own end points, and the halves' shared knot is
+// recorded in `inserted_knots`. numpy's operations one at a time, as above.
+WireGeometry halved_wire_geometry(const std::vector<double> &pl, const std::vector<int64_t> &npe,
+                                  const std::vector<int64_t> &halve, size_t w) {
+    WireGeometry wg;
+    wg.edge_offsets.push_back(0);
+    const size_t n_pts = pl.size() / 3;
+    int64_t seg0 = 0;  // the caller's segment index at the edge's start
+    for (size_t e = 0; e + 1 < n_pts; e++) {
+        const double *p0 = &pl[3 * e], *p1 = &pl[3 * e + 3];
+        const double v[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+        const double edge_len = std::sqrt((v[0] * v[0] + v[1] * v[1]) + v[2] * v[2]);
+        if (edge_len < 1e-15)
+            throw std::invalid_argument("wire " + std::to_string(w) + " edge " + std::to_string(e) +
+                                        " has zero length");
+        const double tan[3] = {v[0] / edge_len, v[1] / edge_len, v[2] / edge_len};
+        const int64_t n_e = npe[e];
+        const double ne = static_cast<double>(n_e);
+        // the runs, as (start fraction, end fraction, segment count)
+        struct Run {
+            double t0, t1;
+            int64_t n;
+        };
+        std::vector<Run> runs;
+        int64_t start = 0;
+        for (int64_t k : halve) {
+            if (k < seg0 || k >= seg0 + n_e) continue;
+            const int64_t j = k - seg0;
+            if (j > start) runs.push_back({static_cast<double>(start) / ne, static_cast<double>(j) / ne, j - start});
+            const double mid = (static_cast<double>(j) + 0.5) / ne;
+            runs.push_back({static_cast<double>(j) / ne, mid, 1});
+            runs.push_back({mid, static_cast<double>(j + 1) / ne, 1});
+            start = j + 1;
+        }
+        if (start < n_e) runs.push_back({static_cast<double>(start) / ne, 1.0, n_e - start});
+        for (size_t r = 0; r < runs.size(); r++) {
+            const double t0 = runs[r].t0, t1 = runs[r].t1;
+            const int64_t n_r = runs[r].n;
+            double q0[3], q1[3];
+            for (int c = 0; c < 3; c++) {
+                q0[c] = (1.0 - t0) * p0[c] + t0 * p1[c];
+                q1[c] = (1.0 - t1) * p0[c] + t1 * p1[c];
+            }
+            const double dq[3] = {q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]};
+            const double sub_len = std::sqrt((dq[0] * dq[0] + dq[1] * dq[1]) + dq[2] * dq[2]);
+            const std::vector<double> t = linspace(0.0, 1.0, n_r + 1);
+            std::vector<double> pts(static_cast<size_t>(3 * (n_r + 1)));
+            for (int64_t i = 0; i <= n_r; i++)
+                for (int c = 0; c < 3; c++) {
+                    const double ti = t[static_cast<size_t>(i)];
+                    pts[static_cast<size_t>(3 * i + c)] = (1.0 - ti) * q0[c] + ti * q1[c];
+                }
+            for (int64_t i = 0; i < n_r; i++)
+                for (int c = 0; c < 3; c++) {
+                    wg.seg_l.push_back(pts[static_cast<size_t>(3 * i + c)]);
+                    wg.seg_r.push_back(pts[static_cast<size_t>(3 * (i + 1) + c)]);
+                    wg.tangents.push_back(tan[c]);
+                }
+            const double h_r = sub_len / static_cast<double>(n_r);
+            for (int64_t i = 0; i < n_r; i++) wg.h_per_seg.push_back(h_r);
+            wg.edge_arc_edges.push_back(linspace(0.0, sub_len, n_r + 1));
+            wg.edge_offsets.push_back(wg.edge_offsets.back() + n_r);
+            // a first half: the run after it starts at its end, a centre
+            if (n_r == 1 && r + 1 < runs.size() && runs[r + 1].t0 == t1 &&
+                std::fabs(std::fmod(t1 * ne, 1.0) - 0.5) < 1e-9)
+                wg.inserted_knots.push_back(wg.edge_offsets.back());
+        }
+        seg0 += n_e;
+    }
+    return wg;
+}
+
+}  // namespace
+
 Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
-                        const std::vector<std::vector<int64_t>> &n_per_edge) {
+                        const std::vector<std::vector<int64_t>> &n_per_edge, const WireSites *refine) {
     Geometry g;
     g.seg_offsets.push_back(0);
     for (size_t w = 0; w < polylines.size(); w++) {
         const std::vector<double> &pl = polylines[w];
         const size_t n_pts = pl.size() / 3;
         WireGeometry wg;
-        wg.edge_offsets.push_back(0);
-        for (size_t e = 0; e + 1 < n_pts; e++) {
+        const auto halved = refine != nullptr ? refine->find(static_cast<int64_t>(w)) : WireSites::const_iterator();
+        const bool halve = refine != nullptr && halved != refine->end();
+        if (halve) wg = halved_wire_geometry(pl, n_per_edge[w], halved->second, w);
+        else wg.edge_offsets.push_back(0);
+        for (size_t e = 0; !halve && e + 1 < n_pts; e++) {
             const double *p0 = &pl[3 * e], *p1 = &pl[3 * e + 3];
             const double v[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
             // `float(norm3(edge_vec))`: math.sqrt((x*x + y*y) + z*z)
@@ -554,12 +637,86 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
     return below;
 }
 
+namespace {
+
+// `int(np.argmin(np.abs(arc - s_f)))`: the first nearest knot.
+size_t nearest_knot(const std::vector<double> &arc, double s_f) {
+    size_t k = 0;
+    double best = std::fabs(arc[0] - s_f);
+    for (size_t i = 1; i < arc.size(); i++) {
+        const double d = std::fabs(arc[i] - s_f);
+        if (d < best) {
+            best = d;
+            k = i;
+        }
+    }
+    return k;
+}
+
+}  // namespace
+
+FeedRefine feed_refine_sites(const WireArgs &args) {
+    FeedRefine out;
+    std::map<int64_t, std::set<int64_t>> sites;
+    for (const WireArgs::Feed &f : args.feeds) {
+        const size_t w = static_cast<size_t>(f.wire);
+        const std::vector<double> &pl = args.polylines[w];
+        // the caller's mesh: `np.full(n_e, edge_len / n_e)` per edge, cumsum
+        std::vector<double> h;
+        for (size_t e = 0; e < args.n_per_edge[w].size(); e++) {
+            const double *p0 = &pl[3 * e], *p1 = &pl[3 * e + 3];
+            const double v[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+            const double edge_len = std::sqrt((v[0] * v[0] + v[1] * v[1]) + v[2] * v[2]);
+            const int64_t n_e = args.n_per_edge[w][e];
+            h.insert(h.end(), static_cast<size_t>(n_e), edge_len / static_cast<double>(n_e));
+        }
+        std::vector<double> arc(1, 0.0);
+        double run = 0.0;
+        for (size_t i = 0; i < h.size(); i++) {
+            run = i == 0 ? h[0] : run + h[i];
+            arc.push_back(run);
+        }
+        const double wire_arc = arc.back();
+        const double s_f = f.arc;
+        const double slack = 1e-9 * std::max(wire_arc, 1.0);
+        const size_t k = nearest_knot(arc, s_f);
+        if (std::fabs(arc[k] - s_f) <= slack) {
+            if (!(0 < k && k + 1 < arc.size())) out.declined = true;
+            else out.on_knot = true;
+            continue;
+        }
+        // `np.clip(np.searchsorted(arc, s_f, side="right") - 1, 0, h.size - 1)`
+        int64_t seg = search_right(arc, s_f) - 1;
+        seg = std::min<int64_t>(std::max<int64_t>(seg, 0), static_cast<int64_t>(h.size()) - 1);
+        if (std::fabs(0.5 * (arc[static_cast<size_t>(seg)] + arc[static_cast<size_t>(seg) + 1]) - s_f) <= slack)
+            sites[f.wire].insert(seg);
+        else
+            out.declined = true;
+    }
+    for (const auto &kv : sites) out.sites[kv.first] = std::vector<int64_t>(kv.second.begin(), kv.second.end());
+    return out;
+}
+
+WireSites feed_break_sites(const WireArgs &args, const Geometry &g) {
+    std::map<int64_t, std::set<int64_t>> sites;
+    for (const WireArgs::Feed &f : args.feeds) {
+        const std::vector<double> &arc = g.per_wire[static_cast<size_t>(f.wire)].arc_at_knot;
+        const double slack = 1e-9 * std::max(arc.back(), 1.0);
+        const size_t k = nearest_knot(arc, f.arc);
+        if (0 < k && k + 1 < arc.size() && std::fabs(arc[k] - f.arc) <= slack)
+            sites[f.wire].insert(static_cast<int64_t>(k));
+    }
+    WireSites out;
+    for (const auto &kv : sites) out[kv.first] = std::vector<int64_t>(kv.second.begin(), kv.second.end());
+    return out;
+}
+
 Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &polylines,
                   const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
                   const std::vector<double> &radii, bool has_ground, double ground_z,
                   int degree, bool lower_medium,
                   const std::vector<std::pair<int64_t, bool>> &gap_members,
-                  const std::vector<std::vector<int64_t>> *labels) {
+                  const std::vector<std::vector<int64_t>> *labels, const WireSites *breaks) {
     const int d = degree;
     if (d < 1 || d > 3) throw FrontNotPorted("degree");
     Basis b;
@@ -654,13 +811,32 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
     const int W = d + 1;
     std::vector<std::vector<std::pair<int64_t, double>>> junction_dirs(junctions.size());
     b.wire_globals.resize(g.per_wire.size());
+    b.breaks.resize(g.per_wire.size());
+    b.seg_first.resize(g.per_wire.size());
     int64_t m_global = 0;
     for (size_t w = 0; w < g.per_wire.size(); w++) {
         const WireGeometry &pw = g.per_wire[w];
         const std::vector<double> &arc = pw.arc_at_knot;
         const double wire_arc = arc.back();
         std::vector<double> knots(static_cast<size_t>(d), 0.0);
-        knots.insert(knots.end(), arc.begin(), arc.end());
+        const auto br = breaks != nullptr ? breaks->find(static_cast<int64_t>(w)) : WireSites::const_iterator();
+        const bool broken = breaks != nullptr && br != breaks->end();
+        std::vector<int64_t> &seg_first = b.seg_first[w];
+        if (broken) {
+            // `_feed_break_knots`: each break knot at multiplicity d (C0
+            // there), and `_feed_break_seg_first`: each adds d - 1 bases,
+            // all after it
+            b.breaks[w] = br->second;
+            std::vector<int64_t> reps(arc.size(), 1);
+            for (int64_t k : br->second) reps[static_cast<size_t>(k)] = d;
+            for (size_t i = 0; i < arc.size(); i++) knots.insert(knots.end(), static_cast<size_t>(reps[i]), arc[i]);
+            seg_first.assign(arc.size() - 1, 0);
+            for (size_t s2 = 0; s2 + 1 < arc.size(); s2++) seg_first[s2] = static_cast<int64_t>(s2);
+            for (int64_t k : br->second)
+                for (size_t s2 = static_cast<size_t>(k); s2 + 1 < arc.size(); s2++) seg_first[s2] += d - 1;
+        } else {
+            knots.insert(knots.end(), arc.begin(), arc.end());
+        }
         knots.insert(knots.end(), static_cast<size_t>(d), wire_arc);
         b.wire_knots.push_back(knots);
         const int64_t n_basis_w = static_cast<int64_t>(knots.size()) - d - 1;
@@ -718,13 +894,18 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
         std::vector<double> pps(static_cast<size_t>(N * W * W));  // (s, p, col)
         for (int64_t s2 = 0; s2 < N; s2++) {
             double DM[4][4] = {};
+            // `_design_matrix_band_broken` on a broken wire: band column b of
+            // segment s is basis seg_first[s] + b, and a sample on a break
+            // knot can start its row up to d bases past it
+            const int64_t base = broken ? seg_first[static_cast<size_t>(s2)] : s2;
+            const int64_t off_max = broken ? d : 1;
             for (int i = 0; i < W; i++) {
-                const int64_t off = first[static_cast<size_t>(s2 * W + i)] - s2;
-                if (off < 0 || off > 1) throw FrontNotPorted("design-matrix span offset");
+                const int64_t off = first[static_cast<size_t>(s2 * W + i)] - base;
+                if (off < 0 || off > off_max) throw FrontNotPorted("design-matrix span offset");
                 for (int c = 0; c < W; c++) {
                     const int64_t col = c + off;
                     const double v = vals[static_cast<size_t>((s2 * W + i) * W + c)];
-                    if (col == W) {
+                    if (col >= W) {
                         if (v != 0.0) throw FrontNotPorted("design-matrix band");
                     } else {
                         DM[i][col] = v;
@@ -743,14 +924,25 @@ Basis build_basis(const Geometry &g, const std::vector<std::vector<double>> &pol
         }
         for (const Kept &kb : kept) {
             b.wire_globals[w].push_back({kb.j, m_global});
-            const int64_t seg_lo = std::max<int64_t>(0, kb.j - d);
-            const int64_t seg_hi = std::min<int64_t>(N, kb.j + 1);
+            // the wings: segments seg_lo.. on an unbroken wire, and on a
+            // broken one `_basis_support` (seg_first[s] <= j <= seg_first[s]
+            // + d), ascending, basis j at band column j - seg_first[s]
+            std::vector<int64_t> rows;
+            if (broken) {
+                for (int64_t s2 = 0; s2 < N; s2++)
+                    if (seg_first[static_cast<size_t>(s2)] <= kb.j && kb.j <= seg_first[static_cast<size_t>(s2)] + d)
+                        rows.push_back(s2);
+            } else {
+                for (int64_t s2 = std::max<int64_t>(0, kb.j - d); s2 < std::min<int64_t>(N, kb.j + 1); s2++)
+                    rows.push_back(s2);
+            }
             for (int a = 0; a < W; a++) {
-                const int64_t s2 = seg_lo + a;
-                const bool on = s2 < seg_hi;
+                const bool on = static_cast<size_t>(a) < rows.size();
+                const int64_t s2 = on ? rows[static_cast<size_t>(a)] : 0;
+                const int64_t col = on ? kb.j - (broken ? seg_first[static_cast<size_t>(s2)] : s2) : 0;
                 b.supp_seg.push_back(on ? seg_off + s2 : 0);
                 for (int p2 = 0; p2 < W; p2++)
-                    b.polys.push_back(on ? pps[static_cast<size_t>((s2 * W + p2) * W + (kb.j - s2))] : 0.0);
+                    b.polys.push_back(on ? pps[static_cast<size_t>((s2 * W + p2) * W + col)] : 0.0);
             }
             if (kb.kind == 1) {
                 junction_dirs[static_cast<size_t>(kb.junction)].push_back({m_global, kb.start ? 1.0 : -1.0});

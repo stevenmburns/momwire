@@ -1,0 +1,10 @@
+CM momwire#2407 invented 10 m dipole, 20 segments, fed at segment 10's centre
+CE
+GW 1,20,0.,-5.,10.,0.,5.,10.,.0005
+GE 0,-1
+FR 0,1,0,0,14.
+GN -1
+EX 0,1,10,0,1.,0.
+PQ 0
+RP 0,1,37,1000,90.,0.,0.,10.,0.
+EN

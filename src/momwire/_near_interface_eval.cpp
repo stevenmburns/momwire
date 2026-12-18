@@ -1024,6 +1024,7 @@ bool *feature_slot(Features &f, const std::string &name) {
     if (name == "crossing_cheb") return &f.crossing_cheb;
     if (name == "transmitted_anchors") return &f.transmitted_anchors;
     if (name == "pair_reuse") return &f.pair_reuse;
+    if (name == "feed_break") return &f.feed_break;
     return nullptr;
 }
 }  // namespace
@@ -1065,6 +1066,7 @@ std::string requested_stamp() {
     if (f.exact_kernel_series) s += "+exact_kernel_series";
     if (f.crossing_anchors) s += "+crossing_anchors";
     if (f.crossing_cheb) s += "+crossing_cheb";
+    if (f.feed_break) s += "+feed_break";
     if (!s.empty() && g_stamp_uncertified) s += " uncertified on this platform";
     return s;
 }
