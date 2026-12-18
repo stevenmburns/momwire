@@ -311,6 +311,17 @@ each set of copies; NEC-4.2 stops on such a deck too. Delete the copy. A
 
 Each source's impedance agrees with the licensed NEC-4.2 to within about 2 %.
 
+On fine meshes `momwire-nec42-sinusoidal` parts from the licensed NEC-4.2
+(momwire#2135). The slot follows NEC-4.2 to about 0.1 Ω of input reactance
+while segments are longer than about λ/500. Below that, NEC-4.2's input
+reactance steps up each time the mesh is refined past five, six, seven, ...
+segment lengths per 0.01 λ (+0.19, +0.11, +0.07 Ω on a half-wave dipole of
+0.5 mm wire at 28 MHz), and the slot does not follow: the gap levels off at
+about 0.4 to 1.5 Ω of reactance on the decks measured. On a hentenna
+neither ladder has converged by 41 times the base mesh: NEC-4.2's own
+falls 2 Ω between 11 and 41 times, as the slot's does. The measurements are in
+`docs/2026-12-17-nec42-fine-mesh-2135.md`.
+
 **Both slots solve with the extended thin-wire kernel** (momwire#1326).
 NEC-5's own kernel behaves as the extended one, and NEC-4.2 has a single
 thin-wire model with no kernel switch: an `EK` card in a NEC-4.2 deck is read,
