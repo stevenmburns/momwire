@@ -17,6 +17,11 @@ momwire#1614 on razor):
 * "auto" reads the above-ground segments only, and a wholly buried deck is
   still refused under True and resolves False under "auto".
 
+momwire#2418 then took bs2 the rest of the way: its buried coaxial pairs are
+corrected too, at Re(k_m) (tests/test_exact_kernel_buried_2418.py), so on bs2
+"auto" asks every segment, a wholly buried deck is served, and only a pair
+spanning the interface keeps the fill's kernel. razor2p is stage 1 as above.
+
 The decks are synthetic stand-ins for the deck shape the issue measured: a
 19.05 mm vertical about 5 m tall over buried radials of 1.026 mm at 14 MHz,
 GN 0 13/0.005, its base on a hub (a one-segment stub down to the radials), on
@@ -162,17 +167,26 @@ def test_auto_engages_on_a_fat_vertical_over_buried_radials(family, deck):
     assert solver(family, DECKS[deck](COARSE)).exact_kernel is False
 
 
-@pytest.mark.parametrize("family", sorted(FAMILIES))
-def test_auto_reads_the_above_ground_segments_only(family):
-    """A fat, short BURIED stub (h/a 0.67, coaxial with the vertical and at
-    its radius, the buried side one radius throughout) does not engage
-    "auto": its pairs are stage 2's. The segments asked are the vertical's
-    alone."""
-    s = solver(family, hub(COARSE, stub_a=A_V, stub_n=2, radial_a=A_V))
+def test_auto_reads_the_above_ground_segments_only():
+    """razor2p: a fat, short BURIED stub (h/a 0.67, coaxial with the vertical
+    and at its radius, the buried side one radius throughout) does not
+    engage "auto": its pairs are stage 2's. The segments asked are the
+    vertical's alone."""
+    s = solver("razor2p", hub(COARSE, stub_a=A_V, stub_n=2, radial_a=A_V))
     assert s.exact_kernel is False
     h, a, _wire = s._exact_kernel_h_and_a()
     assert h.size == COARSE and np.all(a == A_V)
     assert np.all(h >= SEAM.EXACT_KERNEL_AUTO_H_OVER_A * a)
+
+
+def test_bs2_auto_reads_the_buried_segments_too():
+    """bs2 (momwire#2418): the same buried stub engages "auto", since its
+    pairs are corrected now; every segment is asked."""
+    d = hub(COARSE, stub_a=A_V, stub_n=2, radial_a=A_V)
+    s = solver("bs2", d)
+    assert s.exact_kernel is True
+    h, _a, _wire = s._exact_kernel_h_and_a()
+    assert h.size == sum(n for (n,) in d["n_per_edge_per_wire"])
 
 
 BURIED_DIPOLE = dict(
@@ -182,14 +196,22 @@ BURIED_DIPOLE = dict(
 )
 
 
-@pytest.mark.parametrize("family", sorted(FAMILIES))
-def test_a_wholly_buried_deck_is_still_refused(family):
-    """Nothing above ground, nothing to correct: True refuses by name at the
-    fill and "auto" resolves False, as before."""
-    assert solver(family, BURIED_DIPOLE).exact_kernel is False
-    s = solver(family, BURIED_DIPOLE, exact=True)
+def test_a_wholly_buried_deck_is_still_refused_on_razor():
+    """razor2p: nothing above ground, nothing to correct: True refuses by
+    name at the fill and "auto" resolves False, as before."""
+    assert solver("razor2p", BURIED_DIPOLE).exact_kernel is False
+    s = solver("razor2p", BURIED_DIPOLE, exact=True)
     with pytest.raises(NotImplementedError, match="buried wires"):
         s.compute_impedance()
+
+
+def test_a_wholly_buried_deck_is_served_on_bs2():
+    """bs2 (momwire#2418): True corrects the buried pairs and moves Z; "auto"
+    stays off here (h/a 8.4, and a one-wire point feed is no C0 gap)."""
+    assert solver("bs2", BURIED_DIPOLE).exact_kernel is False
+    on = _z(solver("bs2", BURIED_DIPOLE, exact=True))
+    off = _z(solver("bs2", BURIED_DIPOLE, exact=False))
+    assert abs(on - off) > 1e-6 * abs(off)
 
 
 @pytest.mark.parametrize("family", sorted(FAMILIES))
@@ -206,16 +228,35 @@ def test_true_is_served_on_a_mixed_deck(family):
 def test_a_wholly_buried_basis_keeps_its_row_and_column(family, deck):
     """Every pair touching a buried segment keeps the fill's kernel, so the
     row and column of a basis with no above-ground support are the same
-    bits with the exact kernel on or off -- and the vertical's are not."""
+    bits with the exact kernel on or off -- and the vertical's are not.
+
+    bs2 corrects its buried coaxial pairs too since momwire#2418, so there
+    only the pairs between a wholly buried basis and one with no buried
+    support (the interface-spanning pairs) keep their bits."""
     d = DECKS[deck](FINE)
     z_off, buried = _matrix(solver(family, d, exact=False))
     z_on, buried_on = _matrix(solver(family, d, exact=True))
     assert np.array_equal(buried, buried_on)
     assert buried.sum() >= 4 * 5
-    assert np.array_equal(z_on[buried, :], z_off[buried, :])
-    assert np.array_equal(z_on[:, buried], z_off[:, buried])
     moved = np.abs(z_on - z_off)
     assert moved[np.ix_(~buried, ~buried)].max() > 1e-6 * np.abs(z_off).max()
+    if family == "bs2":
+        above = _above_only(solver(family, d, exact=False))
+        assert above.sum() >= 5
+        assert np.array_equal(z_on[np.ix_(buried, above)], z_off[np.ix_(buried, above)])
+        assert np.array_equal(z_on[np.ix_(above, buried)], z_off[np.ix_(above, buried)])
+        return
+    assert np.array_equal(z_on[buried, :], z_off[buried, :])
+    assert np.array_equal(z_on[:, buried], z_off[:, buried])
+
+
+def _above_only(s):
+    """bs2: the per-basis mask of bases with no buried support."""
+    geom = s._build_geometry()
+    supp, polys = s._build_basis_polynomials(geom)[:2]
+    below = np.asarray(s._below_segments(geom), dtype=bool)
+    live = np.any(polys != 0.0, axis=2)
+    return ~(below[np.where(supp >= 0, supp, 0)] & live).any(axis=1)
 
 
 def test_bs2_jobs_are_cut_to_the_above_ground_segments():
@@ -227,7 +268,7 @@ def test_bs2_jobs_are_cut_to_the_above_ground_segments():
     below = np.asarray(s._below_segments(geom), dtype=bool)
     every = s._exact_kernel_jobs(geom)
     assert any(lab is not None for _S, _e, lab in every)
-    jobs = s._exact_kernel_jobs(geom, above_only=True)
+    jobs = s._exact_kernel_jobs(geom, medium="above")
     assert jobs and all(lab is None for _S, _e, lab in jobs)
     for S, edges, _lab in jobs:
         assert not below[S].any()
@@ -321,6 +362,12 @@ def test_swapped_kernel_reproduces_the_buried_fill(monkeypatch, family, deck, ek
         lambda z, a, k: (np.zeros(np.shape(z), complex), kern(z, a, k)),
     )
     cls = FAMILIES[family][0]
+    if family == "bs2":
+        # This gate is the above-ground pass's. The buried pass (momwire#2418)
+        # corrects against the reduced kernel its block was filled with, and
+        # its own gates (tests/test_exact_kernel_buried_2418.py) hold the
+        # base and the census-owned pairs it brings back.
+        monkeypatch.setattr(cls, "_serves_exact_kernel_below_buried", False)
     calls = []
     orig = cls._add_exact_kernel_correction
 

@@ -35,6 +35,8 @@ and each solver keeps the lines that assemble a primitive into its own rows.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from . import _medium_spec
@@ -48,6 +50,40 @@ EXACT_KERNEL_CHOICES = (False, True, "auto")
 # "auto" engages when some segment's length is below this many radii (the
 # kernel-error table: EK 2.1e-3 at |z|/a = 3, 3.1e-2 at 1).
 EXACT_KERNEL_AUTO_H_OVER_A = 3.0
+
+# momwire#2418: "auto" also engages from an ERROR ESTIMATE at a node gap.
+#
+# Where two wires meet at a fed knot (a node gap, a port on a junction of two
+# or more wires, or a `feed_break` break), the basis is C0 and the gap's two
+# segments carry a charge the reduced thin-wire kernel gets wrong: an excess
+# shunt susceptance dB = w |eps| a f(h/a), f a function of h/a alone, which
+# the exact ring kernel removes (scratch/2418-node-gap, T4; re-measured in
+# scratch/2418-fix/f_main.jsonl, a split dipole in a homogeneous lossless
+# medium at lambda/L = 3.6 and 40, radii 0.5-2 mm, where |Z| is large and the
+# shunt dominates the move). Its share of Z is |Z| dB = |Z| w |eps| a f.
+#
+# f, as (h/a, f) knots of the measured envelope (the larger of the radii and
+# lengths at each h/a), interpolated and extrapolated linearly in log-log:
+GAP_EXCESS_REDUCED = (
+    (0.78125, 185.4),
+    (1.5625, 20.92),
+    (3.125, 4.96),
+    (6.25, 1.62),
+    (12.5, 0.754),
+    (25.0, 0.377),
+    (50.0, 0.231),
+    (100.0, 0.151),
+)
+# |Z| before the solve: a conservative proxy, |Z| <= 10 eta_m (the medium's
+# wave impedance), so the estimate is 10 |k a| f(h/a) (w |eps| eta_m = |k|
+# for mu = mu0). On the golden corpus's node-gap feeds |Z| / eta0 runs from
+# 0.03 to 2.6, and to 25.8 on the two antiresonant loop decks (0081/0083);
+# the study's buried dipole is 2.7 eta_m.
+GAP_ESTIMATE_Z_OVER_ETA = 10.0
+# Engage above this predicted relative error: half a unit in the fifth figure
+# of the largest five-figure mantissa (0.5 / 99999), so a five-figure
+# printout is unaffected where the switch stays off.
+EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6
 
 # The route refusals, one spelling for every family (momwire#1408).
 RESTRICTED_ROUTE_REFUSAL = (
@@ -67,10 +103,82 @@ BURIED_ABOVE_ONLY = (
     "observes at a crossing node) keeps the fill's kernel, because the "
     "lower medium's wavenumber is complex (momwire#1619)"
 )
+# What a family that serves the BELOW-ground pairs too does (momwire#2418):
+# the sentence its docstrings read.
+BURIED_BOTH_MEDIA = (
+    "exact_kernel on a deck with buried wires corrects the coaxial pairs "
+    "whose two segments are in one medium: the above-ground pairs at the "
+    "upper medium's wavenumber, and the buried pairs at the real part of "
+    "the lower medium's (the correction is static to O((k a)^2) where it "
+    "lives, `below_kernel_wavenumber`); a pair spanning the interface keeps "
+    "the fill's kernel (momwire#2418)"
+)
 LOSSY_REFUSAL = (
     "exact_kernel=True is refused in a lossy medium (complex k or "
     "permittivity) (momwire#1408)"
 )
+
+
+def gap_excess(h_over_a):
+    """The reduced kernel's node-gap excess f(h/a) (`GAP_EXCESS_REDUCED`),
+    log-log linear between knots and beyond the ends. Plain float arithmetic
+    in a fixed order: the executables' C++ mirrors it
+    (`bspline::gap_excess`), and the "auto" decision must be the same bit."""
+    t = GAP_EXCESS_REDUCED
+    x = float(h_over_a)
+    i = 0
+    while i < len(t) - 2 and x > t[i + 1][0]:
+        i += 1
+    x0, y0 = t[i]
+    x1, y1 = t[i + 1]
+    slope = math.log(y1 / y0) / math.log(x1 / x0)
+    return y0 * math.exp(slope * math.log(x / x0))
+
+
+def gap_error_estimate(k_abs, a, h):
+    """The predicted relative error the exact kernel would remove at one
+    reduced-kernel node-gap segment: GAP_ESTIMATE_Z_OVER_ETA |k| a f(h/a)."""
+    return GAP_ESTIMATE_Z_OVER_ETA * float(k_abs) * float(a) * gap_excess(h / a)
+
+
+def below_kernel_wavenumber(k_m):
+    """The real wavenumber the exact ring kernel's correction is evaluated at
+    on a buried wire (momwire#2418): Re(k_m), the lower medium's k_m being
+    complex in a lossy soil. The fill keeps k_m everywhere else; only the
+    correction Z_exact - Z_base on the buried coaxial pairs takes Re(k_m), BOTH
+    halves of it (the exact moments and the base the correction removes), and
+    it is assembled in the lower medium's own permittivity eps0 eps~.
+
+    The error bound. Write the correction's kernel as
+        D(z; k) = K_exact(z; k) - K_reduced(z; k),
+        K_exact   = (1/2pi) int_0^2pi e^(-jkR) / (4 pi R) dphi,
+                    R^2 = z^2 + rho^2,  rho = 2a sin(phi/2),
+        K_reduced = e^(-jkr) / (4 pi r),  r^2 = z^2 + a^2.
+    Then dD/dk = (-j / 4pi) (<e^(-jkR)> - e^(-jkr)), <.> the ring average.
+    With k = k_r - j k_i and k_i >= 0 (a passive soil), |e^(-jks)| <= 1 for
+    s >= 0, so |e^(-jkR) - e^(-jkr)| <= |k| |R - r|; and
+    |R - r| = |rho^2 - a^2| / (R + r) <= min(a, 3a^2 / (2|z|)). Integrating
+    dD/dk from k_r to k_m along the imaginary direction:
+        |D(z; k_m) - D(z; k_r)| <= (k_i |k_m| / 4pi) min(a, 3a^2 / (2|z|))
+                                 = [1 / (4 pi a)] k_i |k_m| a^2 min(1, 3a / (2|z|)).
+    The correction itself is O(1 / (4 pi a)) where it acts (|z| a few radii:
+    the static part (<1/R> - 1/r) / 4pi), so relative to it the error is
+    O(k_i |k_m| a^2) <= |k_m a|^2, falling off as a/|z| beyond a radius. Far
+    out, where D is no longer static, the same bound is O(k_i |k_m| a^2 a/|z|)
+    relative to the kernel's near scale, and the Z entry there is the
+    thin-wire kernel to O((a/z)^2) anyway. On momwire#2418's soil (eps_r 13,
+    sigma 5 mS/m, 300 MHz, a = 0.5 mm) k_i |k_m| a^2 = 1.5e-6.
+
+    Why Re(k_m) rather than k = 0 or |k_m|: the expansion
+    D = D_0 - (k^2/2)(<R> - r) + j (k^3/6) a^2 + ... makes the leading error
+    (k_m^2 - k_e^2)/2 (<R> - r) for an evaluation point k_e. k_e = Re(k_m)
+    leaves |2 k_r k_i + k_i^2| ~ 2 k_r k_i; k_e = 0 leaves |k_m|^2, larger
+    by |k_m| / (2 k_i) (43 on that soil); k_e = |k_m| leaves 2 k_i |k_m|,
+    no better. Evaluating at k_m itself needs a complex-k exact kernel, which
+    the C++ kernel (shared with the executables) is not; the measurement in
+    scratch/2418-fix/ compares Re(k_m) against the numpy kernel run at the
+    complex k_m."""
+    return float(np.real(k_m))
 
 
 def parse_option(exact_kernel):
@@ -195,6 +303,12 @@ class ExactKernelOption:
     # as every family did before; a wholly buried deck is refused either way,
     # since nothing on it is above ground.
     _serves_exact_kernel_above_buried = False
+    # Whether this family serves the BELOW-ground pairs too (momwire#2418,
+    # bs2 only): the coaxial pairs whose two segments are both buried take the
+    # correction at Re(k_m) (`below_kernel_wavenumber`), assembled in the
+    # lower medium's permittivity, so a wholly buried deck is served and
+    # "auto" asks every segment (`BURIED_BOTH_MEDIA`). Implies the above half.
+    _serves_exact_kernel_below_buried = False
     EXACT_KERNEL_CHOICES = EXACT_KERNEL_CHOICES
     EXACT_KERNEL_AUTO_H_OVER_A = EXACT_KERNEL_AUTO_H_OVER_A
     # Whether this family can drive a gap of FIXED width (bs2's end-port
@@ -230,9 +344,18 @@ class ExactKernelOption:
         deck by a family that serves its above-ground half."""
         raise NotImplementedError
 
+    def _exact_kernel_gap_estimate(self):
+        """The largest predicted relative error at a node gap the fill gives
+        the reduced kernel (momwire#2418, `gap_error_estimate`), over the
+        segments "auto" asks; 0.0 for a family without the estimate."""
+        return 0.0
+
     def _exact_kernel_buried_served(self):
-        """Whether this buried deck's route serves the correction in part:
-        the family serves the above-ground half and there is one."""
+        """Whether this buried deck's route serves the correction: the family
+        serves both media (momwire#2418), or it serves the above-ground half
+        and there is one."""
+        if self._serves_exact_kernel_below_buried:
+            return True
         return bool(
             self._serves_exact_kernel_above_buried and self._exact_kernel_any_above()
         )
@@ -259,16 +382,24 @@ class ExactKernelOption:
 
     def _resolve_exact_kernel_auto(self):
         """`exact_kernel="auto"`'s value: True iff this route serves the
-        exact kernel and some segment it can correct is shorter than
-        `EXACT_KERNEL_AUTO_H_OVER_A` radii -- on a buried deck an above-ground
-        one (`_exact_kernel_h_and_a`). Never raises a refusal."""
+        exact kernel and either some segment it can correct is shorter than
+        `EXACT_KERNEL_AUTO_H_OVER_A` radii -- on a family that serves the
+        above-ground half of a buried deck only, an above-ground one
+        (`_exact_kernel_h_and_a`) -- or the predicted error at a node gap the
+        fill gives the reduced kernel exceeds `EXACT_KERNEL_AUTO_GAP_ERROR`
+        (momwire#2418, `_exact_kernel_gap_estimate`). Never raises a refusal.
+        The estimate is kept as `exact_kernel_gap_estimate`."""
+        self.exact_kernel_gap_estimate = 0.0
         if not self._exact_kernel_servable():
             return False
         h, a, wire = self._exact_kernel_h_and_a()
         short = h < self.EXACT_KERNEL_AUTO_H_OVER_A * a
         if self.exact_kernel_auto_skip:
             short &= ~np.isin(wire, self.exact_kernel_auto_skip)
-        return bool(np.any(short))
+        if bool(np.any(short)):
+            return True
+        self.exact_kernel_gap_estimate = float(self._exact_kernel_gap_estimate())
+        return self.exact_kernel_gap_estimate > EXACT_KERNEL_AUTO_GAP_ERROR
 
     def _exact_kernel_servable(self):
         """Whether this solver's construction-time route serves the exact
@@ -303,7 +434,7 @@ class ExactKernelOption:
         n = len(self.wires_polylines)
         if not self.exact_kernel:
             return (False,) * n
-        if not self._exact_kernel_buried():
+        if not self._exact_kernel_buried() or self._serves_exact_kernel_below_buried:
             return (True,) * n
         return tuple(m != _medium_spec.BELOW for m in self._wire_media())
 

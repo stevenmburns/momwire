@@ -302,9 +302,16 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
     // momwire#1619 stage 1: on a buried deck the correction follows the whole
     // buried fill, its loading included (`_compute_Z_operator`), over the
     // above-ground coaxial pairs only
-    if (fr.exact_kernel && fr.buried)
+    if (fr.exact_kernel && fr.buried) {
         bspline::add_exact_correction(Z, fr.geom, fr.basis, fr.radii, fp, fr.omega, BSPLINE_EPS, BSPLINE_MU, 256.0,
                                       &fr.basis.below_wire);
+        // momwire#2418: then the buried coaxial pairs, at Re(k_m) in the
+        // lower medium's permittivity (`below_kernel_wavenumber`)
+        const bspline::BuriedMedium bm =
+            bspline::buried_medium(fr.ground_eps_r, fr.ground_sigma, fr.omega, BSPLINE_EPS, fr.k);
+        bspline::add_exact_correction(Z, fr.geom, fr.basis, fr.radii, fp, fr.omega, BSPLINE_EPS, BSPLINE_MU, 256.0,
+                                      &fr.basis.below_wire, true, bm.k_m.real(), bm.eps_m);
+    }
     if (Z_out) *Z_out = Z;
     if (B_out) *B_out = fr.B;
     const auto t_factor = std::chrono::steady_clock::now();

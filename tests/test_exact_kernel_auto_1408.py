@@ -170,13 +170,14 @@ def _screen(**kw):
         )
 
 
-def test_buried_resolves_off():
-    """The screen's mast is coarse (h/a 66): "auto" resolves False. Since
-    momwire#1619 stage 1 the route serves the above-ground half of a buried
-    deck, so True is not refused here any more; a wholly buried deck still is
-    (`tests/test_exact_kernel_buried_above_1619.py`)."""
+def test_buried_riser_resolves_on():
+    """The screen's mast is coarse (h/a 66) but its BURIED riser is 2.5
+    radii a segment. Before momwire#2418 "auto" asked the above-ground
+    segments only and resolved False; bs2 corrects buried pairs now, so the
+    riser engages it. True is served (momwire#1619 stage 1, and #2418 for the
+    buried half)."""
     s = _screen(exact_kernel="auto")
-    assert s.exact_kernel is False
+    assert s.exact_kernel is True
     true = _screen(exact_kernel=True)
     assert true._exact_kernel_route_refusal(None, False) is None
 
