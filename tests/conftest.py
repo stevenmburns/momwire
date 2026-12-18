@@ -463,14 +463,17 @@ def _skip_past_reach(items):
             )
 
 
-# tryfirst is LOAD-BEARING (momwire#403). xdist's worker hook rewrites each
-# grouped item's nodeid to "id@group" in its own pytest_collection_modifyitems,
-# and that hook runs BEFORE a conftest's plain hookimpl — so a group marker
-# added here without tryfirst is silently ignored and loadgroup degrades to
-# plain load: portal tests spread across every worker (measured: all 4, and
-# the cliff exactness tests reddened). A file-level pytestmark would also
-# work for the portal files, but memgate grouping keys on a MARKER, which
-# only a hook can see.
+# tryfirst was LOAD-BEARING under xdist < 3.9 (momwire#403): its worker hook
+# rewrote each grouped item's nodeid to "id@group" in its own
+# pytest_collection_modifyitems, which ran BEFORE a conftest's plain hookimpl,
+# so a group marker added without tryfirst was silently ignored and loadgroup
+# degraded to plain load (portal tests spread across every worker; the cliff
+# exactness tests reddened). xdist >= 3.9 (the pin, momwire#2328) reads the
+# group names in pytest_collection_finish, after every modifyitems hook, so the
+# order no longer matters; tryfirst stays, harmless, and
+# tests/test_loadgroup_groups.py holds the grouping itself. A file-level
+# pytestmark would also work for the portal files, but memgate grouping keys
+# on a MARKER, which only a hook can see.
 @_pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items):
     _skip_past_reach(items)
