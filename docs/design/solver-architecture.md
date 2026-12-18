@@ -1031,7 +1031,11 @@ razor tests on a path, so `Z = Z_free + L` with
 
 In the path/wing idiom that integral is two constants on a shared segment —
 `3h/8` when the row's path half and the column's tent ramp rise at the same
-end, `h/8` when they rise at opposite ends — times σ_row·σ_col. Junction
+end, `h/8` when they rise at opposite ends — times σ_row·σ_col. razor2p
+(`nec5_quadrature=True`) weights the same pairs by the tents' Galerkin
+overlap, `h/3` and `h/6`, because licensed NEC-5 answers with that weighting
+at every mesh (momwire#2416, Steve 2026-12-18; the two agree on copper and
+part by up to 22 % on a heavy `LD 3` at 11 segments). Junction
 tents need no case (a junction tent is two wings on two real segments like
 any other), and the grounded-end tent needs no case either: its side-A wing
 is its own image and carries σ = 0, which drops both the image half of its

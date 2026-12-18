@@ -6,8 +6,12 @@ E_tan = Z_s(l)·I(l), razor tests the condition on a PATH, so the extra
 matrix is L[m, n] = ∫_{P_m} Z_s(l) Λ_n(l) dl and `Z = Z_free + L`. In the
 wing idiom it is `3h/8` when the row's path half and the column's tent ramp
 rise at the same end of a shared segment, `h/8` when they rise at opposite
-ends, times σ_row·σ_col. A lumped load is the delta case of the same
-integral and collapses to one diagonal entry.
+ends, times σ_row·σ_col. razor2p (`nec5_quadrature=True`) weights the same
+pairs by the tents' Galerkin overlap, `h/3` and `h/6`, which is what licensed
+NEC-5 answers with at every mesh (momwire#2416;
+`tests/test_razor2p_load_weighting_2416.py` holds it against the binary's
+printouts). A lumped load is the delta case of the same integral and
+collapses to one diagonal entry.
 
 The gates below are in oracle order, strongest first — the order momwire#427
 asked for:
@@ -501,7 +505,8 @@ def test_the_stencil_is_the_path_integral_it_claims_to_be(wires, npe, kw):
     own testing paths, over an interior tent (dipole), a bent wire and a
     junction (inverted-V) and a grounded tent (monopole). It catches a
     swapped 3/8-vs-1/8, a missed neighbour and a mis-signed wing at once,
-    without going near a solve.
+    without going near a solve. This is plain razor's lane; razor2p weights
+    the same pairs by the Galerkin overlap (the next test).
 
     Two structural readings ride along. L is SYMMETRIC — swapping row and
     column swaps the two rise flags, which the "same end?" test does not see
@@ -513,10 +518,83 @@ def test_the_stencil_is_the_path_integral_it_claims_to_be(wires, npe, kw):
     column exists to carry the missing eighth.
     """
     sim = _sim(wires, npe, wire_conductivity=SIGMA, **kw)
+    assert not sim.nec5_quadrature
     geom = sim._build_geometry()
     L = _dense_stencil(sim, geom)
     assert np.allclose(L, _quadrature_stencil(sim, geom), rtol=1e-12, atol=1e-15)
     assert np.allclose(L, L.T, rtol=1e-13)
+
+
+def _gram_quadrature_stencil(geom):
+    """∫ Λ_m Λ_n dl by QUADRATURE: the tents' Galerkin overlap, segment by
+    segment, from the geometry's wing tables alone.
+
+    The independent path to razor2p's closed form (h/3, h/6): on every
+    segment, every pair of real wings (σ ≠ 0) on it, each wing's linear
+    shape evaluated at three Gauss-Legendre nodes (exact for the quadratic
+    product), times σ_m·σ_n for the two currents' directions.
+    """
+    x, w = np.polynomial.legendre.leggauss(3)
+    t, w = 0.5 * (x + 1.0), 0.5 * w
+    h = np.asarray(geom["seg_h"], dtype=np.float64)
+    ws, wr, wg = geom["wing_seg"], geom["wing_rise"], geom["wing_sigma"]
+    n_b = geom["n_basis_total"]
+    L = np.zeros((n_b, n_b))
+    wings = [(b, j) for b in range(n_b) for j in (0, 1) if wg[b, j] != 0.0]
+    for m, i in wings:
+        for n, j in wings:
+            s = ws[m, i]
+            if ws[n, j] != s:
+                continue
+            shape_m = t if wr[m, i] else 1.0 - t
+            shape_n = t if wr[n, j] else 1.0 - t
+            L[m, n] += wg[m, i] * wg[n, j] * h[s] * float(w @ (shape_m * shape_n))
+    return L
+
+
+@pytest.mark.parametrize(
+    "wires,npe,kw",
+    [
+        (DIPOLE, [[12]], {}),
+        (INVVEE, [[8, 8]], {}),
+        (MONOPOLE, [[12]], {"ground_z": 0.0}),
+    ],
+    ids=("dipole", "invvee", "monopole"),
+)
+def test_the_razor2p_stencil_is_the_galerkin_overlap(wires, npe, kw):
+    """razor2p's closed form equals a direct quadrature of ∫ Λ_m Λ_n dl
+    (momwire#2416): the same pairs, σ's and segments as the razor path
+    stencil, only the two numbers changed to h/3 and h/6. The same three
+    decks, so an interior tent, a junction and a grounded tent are each
+    held; L stays symmetric."""
+    sim = _sim(wires, npe, wire_conductivity=SIGMA, nec5_quadrature=True, **kw)
+    geom = sim._build_geometry()
+    L = _dense_stencil(sim, geom)
+    assert np.allclose(L, _gram_quadrature_stencil(geom), rtol=1e-12, atol=1e-15)
+    assert np.allclose(L, L.T, rtol=1e-13)
+
+
+@pytest.mark.parametrize(
+    "lane,row",
+    [({}, (1 / 8, 3 / 4, 1 / 8)), ({"nec5_quadrature": True}, (1 / 6, 2 / 3, 1 / 6))],
+    ids=LANE_IDS,
+)
+def test_an_interior_row_carries_its_lanes_two_weights(lane, row):
+    """The anchor, read straight off the matrix: an interior row of a
+    uniform wire is (h/8, 3h/4, h/8) on plain razor (the razor-path
+    integral) and (h/6, 2h/3, h/6) on razor2p (the Galerkin overlap that
+    reproduces licensed NEC-5, momwire#2416). Both sum to h: a constant
+    current sees the whole path's Z′·h either way, which is why the copper
+    rows could not tell the two apart and a heavy load could."""
+    n = 12
+    sim = _sim(DIPOLE, [[n]], wire_conductivity=SIGMA, **lane)
+    geom = sim._build_geometry()
+    L = _dense_stencil(sim, geom)
+    h = 2.0 * DIP_HALF / n
+    m = n // 2 - 1  # an interior tent, away from both free ends
+    got = L[m, m - 1 : m + 2] / h
+    assert np.allclose(got, row, rtol=1e-13), got
+    assert np.count_nonzero(L[m]) == 3
 
 
 # --------------------------------------------------------------------------
@@ -866,7 +944,10 @@ def test_the_lumped_stamp_is_one_diagonal_entry():
     assert np.array_equal(diff, np.zeros_like(diff))
 
 
-def test_the_grounded_tent_loads_its_real_wing_only():
+@pytest.mark.parametrize(
+    "lane,top_sum", [({}, 7 / 8), ({"nec5_quadrature": True}, 5 / 6)], ids=LANE_IDS
+)
+def test_the_grounded_tent_loads_its_real_wing_only(lane, top_sum):
     """The contact tent's image wing carries no conductor, so no loading.
 
     `_loading_stencil` drops σ = 0 entries, which is the grounded tent's
@@ -879,9 +960,12 @@ def test_the_grounded_tent_loads_its_real_wing_only():
                                carries no basis to hold the missing h/8
 
     and the grounded COLUMN is the mirror statement: only the contact
-    segment appears in it, because the image wing is not metal.
+    segment appears in it, because the image wing is not metal. razor2p's
+    Galerkin overlap (momwire#2416) reads the same way with its own
+    numbers: the grounded row h/3 + h/6 = h/2, interior rows h, and the
+    topmost row h/2 + h/3 = 5h/6 (its terminal segment holds only itself).
     """
-    sim = _sim(MONOPOLE, [[12]], ground_z=0.0, wire_conductivity=SIGMA)
+    sim = _sim(MONOPOLE, [[12]], ground_z=0.0, wire_conductivity=SIGMA, **lane)
     geom = sim._build_geometry()
     L = _dense_stencil(sim, geom)
     n_b = geom["n_basis_total"]
@@ -894,7 +978,7 @@ def test_the_grounded_tent_loads_its_real_wing_only():
     # The grounded tent is basis n_interior..; the free-end neighbour is the
     # LAST interior tent, whose upper wing sits on the terminal segment.
     top = geom["n_basis_interior"] - 1
-    assert np.isclose(rows[top], 0.875 * h, rtol=1e-13)
+    assert np.isclose(rows[top], top_sum * h, rtol=1e-13)
     mid = [i for i in range(n_b) if i not in (g, top)]
     assert np.allclose(rows[mid], h, rtol=1e-13)
     # The grounded column reaches only the contact segment's two tents.

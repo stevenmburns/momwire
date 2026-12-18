@@ -40,3 +40,7 @@ five figures on razor2p, its twin). The two engines' answers on a load of
 added; bs2, which is neither's basis, is further from NEC-5 than razor2p is.
 
 tests/test_ld3_nec5_2416.py holds them.
+
+Later (momwire#2416 fix, 2026-12-18): razor2p's per-length load now takes the
+tents' Galerkin overlap, and its column above reads the licensed one to five
+figures at every n (tests/fixtures/razor2p_load_weighting_2416/).

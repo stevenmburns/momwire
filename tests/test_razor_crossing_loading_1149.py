@@ -7,7 +7,9 @@ half tents, one per medium, and the loading term on it had not been derived.
 **The derivation** (`RazorSolver._loading_stencil`, "The crossing tent").
 Razor's loading term is the testing-path integral of the surface impedance
 times each tent, ``L[m, n] = ∫_{P_m} Z_s Λ_n dl``. It has no kernel, so it is
-a sum of per-SEGMENT closed forms (3h/8, h/8). A crossing node is a knot, so
+a sum of per-SEGMENT closed forms ((3h/8, h/8) when U3 landed; razor2p's are
+the Galerkin overlap (h/3, h/6) since momwire#2416, and nothing below depends on
+which). A crossing node is a knot, so
 no segment straddles the plane and every segment lies wholly in one medium.
 The crossing row's path is split at the knot by the fill too, and on each
 half the current is the WHOLE tent's (only one half tent is nonzero on each

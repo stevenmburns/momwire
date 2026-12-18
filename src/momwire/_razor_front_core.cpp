@@ -1930,8 +1930,12 @@ SolveInputs Front::solve_inputs(uintptr_t cancel_flag) const {
 
 // `_loading_stencil(geom)` (every ordered pair of wing entries sharing a
 // segment, segment-major, each segment's entries in their stable order;
-// `(3/8 or 1/8) * h * sigma_l * sigma_r`), times `loading_for`'s z_seg at
-// the fill's omega (numpy's complex-by-real product).
+// `(1/3 or 1/6) * h * sigma_l * sigma_r`), times `loading_for`'s z_seg at
+// the fill's omega (numpy's complex-by-real product). The weights are
+// razor2p's, `_LOAD_WEIGHTS_GRAM` (the tents' Galerkin overlap, which
+// licensed NEC-5 answers with at every mesh, momwire#2416): this front
+// serves `nec5_quadrature=True` only, so plain razor's path weights
+// (3/8, 1/8) never reach it.
 void Front::loading_stencil() {
     const std::vector<cd> z_wire = series_impedance_per_wire(omega, radius_per_wire, loading);
     struct Entry {
@@ -1958,7 +1962,7 @@ void Front::loading_stencil() {
         const cd z = z_wire[static_cast<size_t>(wire_of[s])];
         for (size_t a = i; a < j; a++)
             for (size_t b = i; b < j; b++) {
-                double v = (ent[a].rise == ent[b].rise ? 0.375 : 0.125) * seg_h[s];
+                double v = (ent[a].rise == ent[b].rise ? 1.0 / 3.0 : 1.0 / 6.0) * seg_h[s];
                 v *= ent[a].sigma * ent[b].sigma;
                 load_rows.push_back(ent[a].basis);
                 load_cols.push_back(ent[b].basis);
