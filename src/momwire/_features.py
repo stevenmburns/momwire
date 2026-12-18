@@ -1530,9 +1530,11 @@ FEATURES: dict[str, Feature] = {
         # holds over radius 0.1 to 5 mm, 3.5 and 28 MHz, and a Sommerfeld
         # ground. It is NOT a fix where bs2's node gap itself goes wrong: at a
         # segment only ~3 radii long in a dielectric (a 0.5 m dipole buried at
-        # 300 MHz, refined to 321) the two-wire spelling drifts from both
-        # licensed engines, and on inherits it; halving the fed segment gets
-        # there a doubling sooner (docs/2026-12-17-bs2-feed-break-2407.md).
+        # 300 MHz, refined to 321) bs2's reduced kernel adds an excess on the
+        # node gap's own segments, and on inherits it; halving the fed segment
+        # gets there a doubling sooner. No gap-fed engine converges in R there
+        # (licensed NEC-5 included; momwire#2418), so compare G
+        # (docs/2026-12-17-bs2-feed-break-2407.md).
         #
         # `drift`, |dZin|/|Zin| on against off (Rocketlake, avx2, 2026-12-17):
         #   invented half-wave dipoles, inverted Vs, a yagi, an off-centre-fed
