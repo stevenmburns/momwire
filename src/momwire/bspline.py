@@ -612,6 +612,77 @@ def _design_matrix_band(vals, first, n_seg, d):
     return padded[:, :, :width].copy()
 
 
+def _halved_wire_geometry(pl, npe_list, halve, w_idx):
+    """One wire's `_build_geometry` entry with the caller's segments
+    ``halve`` (indices along the wire) each solved as two halves
+    (`feed_break`, momwire#2407). Every edge is cut into uniform sub-edges
+    at the halved segments' ends and centres, so each sub-edge stays a
+    uniform run, as every same-edge consumer expects; the halves' shared
+    knot is recorded in ``inserted_knots``. A collinear sub-edge boundary is
+    electrically nothing: measured as a known zero, a wire cut into
+    collinear edges moves Z by 1e-11."""
+    halve = set(int(k) for k in halve)
+    seg_l_w, seg_r_w, tan_w, h_w_list = [], [], [], []
+    edge_offsets = [0]
+    edge_arc_edges = []
+    inserted = []
+    seg0 = 0  # caller's segment index at the edge's start
+    for e_idx in range(pl.shape[0] - 1):
+        p0 = pl[e_idx]
+        p1 = pl[e_idx + 1]
+        edge_vec = p1 - p0
+        edge_len = float(norm3(edge_vec))
+        if edge_len < 1e-15:
+            raise ValueError(f"wire {w_idx} edge {e_idx} has zero length")
+        tan = edge_vec / edge_len
+        n_e = npe_list[e_idx]
+        local = sorted(k - seg0 for k in halve if seg0 <= k < seg0 + n_e)
+        # Sub-edges as (start fraction, end fraction, segment count).
+        runs = []
+        start = 0
+        for j in local:
+            if j > start:
+                runs.append((start / n_e, j / n_e, j - start))
+            mid = (j + 0.5) / n_e
+            runs.append((j / n_e, mid, 1))
+            runs.append((mid, (j + 1) / n_e, 1))
+            start = j + 1
+        if start < n_e:
+            runs.append((start / n_e, 1.0, n_e - start))
+        for r_i, (t0, t1, n_r) in enumerate(runs):
+            q0 = (1 - t0) * p0 + t0 * p1
+            q1 = (1 - t1) * p0 + t1 * p1
+            sub_len = float(norm3(q1 - q0))
+            t_node = np.linspace(0.0, 1.0, n_r + 1)
+            pts = (1 - t_node[:, None]) * q0[None, :] + t_node[:, None] * q1[None, :]
+            seg_l_w.append(pts[:-1])
+            seg_r_w.append(pts[1:])
+            tan_w.append(np.tile(tan, (n_r, 1)))
+            h_w_list.append(np.full(n_r, sub_len / n_r))
+            edge_arc_edges.append(np.linspace(0.0, sub_len, n_r + 1))
+            edge_offsets.append(edge_offsets[-1] + n_r)
+            if (
+                n_r == 1
+                and r_i + 1 < len(runs)
+                and runs[r_i + 1][0] == t1
+                and (abs((t1 * n_e) % 1.0 - 0.5) < 1e-9)
+            ):
+                inserted.append(edge_offsets[-1])
+        seg0 += n_e
+    h_per_seg_w = np.concatenate(h_w_list)
+    return {
+        "seg_l": np.vstack(seg_l_w),
+        "seg_r": np.vstack(seg_r_w),
+        "tangents": np.vstack(tan_w),
+        "h_per_seg": h_per_seg_w,
+        "edge_offsets": edge_offsets,
+        "edge_arc_edges": edge_arc_edges,
+        "arc_at_knot": np.concatenate([[0.0], np.cumsum(h_per_seg_w)]),
+        "n_total": int(h_per_seg_w.shape[0]),
+        "inserted_knots": tuple(inserted),
+    }
+
+
 class FeedBreakDeclined(UserWarning):
     """`feed_break` is on, but a point feed does not sit on one of its
     wire's interior knots (momwire#2407): the middle of a segment, or a
@@ -1439,14 +1510,21 @@ class BSplineSolver(
         in N, mostly in R (in X on an electrically short dipole). The same
         wire split at the feed into two wires driven by a node gap (the
         NEC-5 knot feed's spelling) has a C0 node and lands on the
-        converged R far sooner. `feed_break=True` (momwire#2407, opt-in)
-        gives a point feed on an interior knot that C0 basis.
+        converged R far sooner. That holds at a segment-centre feed (odd
+        counts, every NEC-2/4 deck) as at a knot. `feed_break=True`
+        (momwire#2407, opt-in) gives a point feed that C0 basis.
     feed_break : None, True or False (momwire#2407, an opt-in feature,
         `MOMWIRE_X_FEED_BREAK`). On, each point feed on one of its wire's
         interior knots puts that knot at multiplicity `degree`: the basis
-        of the wire split there, on the one wire. A point feed off the
-        knots is solved as off, with a `FeedBreakDeclined` warning; the
-        segment and smoothed feed models, and degree 1, are unchanged.
+        of the wire split there, on the one wire. A point feed at a
+        segment's centre has that segment solved as two halves with the
+        break between them; `currents_at_knots`, `current_slopes` and the
+        printouts still answer on the caller's segments (at the break the
+        slope reads as the mean of its two sides). A point feed on neither
+        is solved as off, with a `FeedBreakDeclined` warning; the segment
+        and smoothed feed models, and degree 1, are unchanged. A deck it
+        breaks declines the rotational-symmetry sector route, and
+        `port_sites` refuses it.
     junctions : list of [(wire_idx, "start"|"end"), ...] tuples, each entry
         one junction node where K wire endpoints meet.
     n_qp_pair : Gauss-Legendre nodes per segment per axis for CROSS-EDGE and
@@ -2535,6 +2613,9 @@ class BSplineSolver(
                 "rotational symmetry: exact_kernel=True does not serve the sector"
                 " route's restricted rows (momwire#1408)."
                 if self.exact_kernel_requested is True
+                else "rotational symmetry: feed_break (momwire#2407) breaks the "
+                "basis at a feed on one sector's wire only."
+                if self._feed_break_acts()
                 else None
             ),
             partial=(
@@ -2545,11 +2626,7 @@ class BSplineSolver(
             partial_bound=bound["partial_rotational_symmetry"],
             readings=_rotational_symmetry.READINGS,
         )
-        if (
-            self._feed_break
-            and self._rotational_map is not None
-            and self._feed_break_sites(self._build_geometry())
-        ):
+        if self._rotational_map is not None and self._feed_break_acts():
             raise ValueError(
                 "feed_break (momwire#2407) does not serve the rotational "
                 "symmetry sector route: the break is on one sector's wire only. "
@@ -2702,6 +2779,11 @@ class BSplineSolver(
         # `cached_geom is geom`, so returning the same object also lets
         # the basis-poly cache resolve through the module path below.
         geom_key = self._geometry_cache_key()
+        # momwire#2407: each fed segment centre `feed_break` halves. Keyed only
+        # when there are some, so the flag-off key is the one it always was.
+        refine = self._feed_refine_sites()
+        if refine:
+            geom_key = geom_key + (("feed_break", tuple(refine.items())),)
         cached = _GEOMETRY_CACHE.get(geom_key)
         if cached is not None:
             self._cached_geometry = cached
@@ -2721,6 +2803,17 @@ class BSplineSolver(
             h_w_list = []
             edge_offsets = [0]
             edge_arc_edges = []
+            if w_idx in refine:
+                per_wire.append(
+                    _halved_wire_geometry(pl, npe_list, refine[w_idx], w_idx)
+                )
+                pw = per_wire[-1]
+                seg_offsets.append(seg_offsets[-1] + pw["n_total"])
+                h_list.append(pw["h_per_seg"])
+                tangents_list.append(pw["tangents"])
+                seg_l_list_all.append(pw["seg_l"])
+                seg_r_list_all.append(pw["seg_r"])
+                continue
             for e_idx in range(pl.shape[0] - 1):
                 p0 = pl[e_idx]
                 p1 = pl[e_idx + 1]
@@ -3548,25 +3641,102 @@ class BSplineSolver(
     # Basis polynomial extraction
     # ------------------------------------------------------------------
 
+    def _feed_break_active(self):
+        """Whether `feed_break` (momwire#2407) can act on this solver at all:
+        on, degree >= 2 (a knot is C0 already at degree 1), and the point
+        feed model with no smoothing."""
+        return (
+            bool(getattr(self, "_feed_break", False))
+            and self.degree >= 2
+            and self.feed_model == "point"
+            and self.feed_smoothing_factor is None
+        )
+
+    def _feed_refine_sites(self):
+        """``{wire: (segment index, ...)}``: the segments of the CALLER's mesh
+        whose centre carries a point feed under `feed_break` (momwire#2407).
+        `_build_geometry` solves each as two segments of half its length, so
+        the feed sits on the knot between them and `_feed_break_sites` breaks
+        it there. The caller's mesh, its segment numbering and every readout
+        at its own knots are unchanged (`_inserted_knots`). A point feed on a
+        knot needs no refinement; one that is neither on a knot nor on a
+        segment centre is solved as off and warned about once
+        (`FeedBreakDeclined`). Read off the wires, counts and feeds alone."""
+        cached = getattr(self, "_feed_refine_cache", None)
+        if cached is not None:
+            return cached
+        if not self._feed_break_active() or getattr(self, "feeds", None) is None:
+            return {}
+        self._feed_on_knot = False
+        sites: dict[int, set] = {}
+        declined = []
+        for w_i, arc_i, _v in self.feeds:
+            pl = self.wires_polylines[w_i]
+            h = []
+            for e_idx, n_e in enumerate(self.n_per_edge_per_wire[w_i]):
+                edge_len = float(norm3(pl[e_idx + 1] - pl[e_idx]))
+                h.append(np.full(n_e, edge_len / n_e))
+            h = np.concatenate(h)
+            arc = np.concatenate([[0.0], np.cumsum(h)])
+            wire_arc = float(arc[-1])
+            s_f = float(arc_i) if arc_i is not None else wire_arc / 2.0
+            slack = 1e-9 * max(wire_arc, 1.0)
+            k = int(np.argmin(np.abs(arc - s_f)))
+            if abs(float(arc[k]) - s_f) <= slack:
+                if not 0 < k < arc.shape[0] - 1:
+                    declined.append((int(w_i), s_f))
+                else:
+                    self._feed_on_knot = True
+                continue
+            seg = int(
+                np.clip(np.searchsorted(arc, s_f, side="right") - 1, 0, h.size - 1)
+            )
+            if abs(0.5 * (arc[seg] + arc[seg + 1]) - s_f) <= slack:
+                sites.setdefault(int(w_i), set()).add(seg)
+            else:
+                declined.append((int(w_i), s_f))
+        if declined:
+            warnings.warn(
+                "feed_break: "
+                + ", ".join(f"the feed on wire {w} at {s:.6g} m" for w, s in declined)
+                + " sits neither on an interior knot nor on a segment centre of "
+                "its wire, so it is solved without the break (momwire#2407)",
+                FeedBreakDeclined,
+                stacklevel=4,
+            )
+        out = {w: tuple(sorted(v)) for w, v in sorted(sites.items())}
+        self._feed_refine_cache = out
+        return out
+
+    def _feed_break_acts(self):
+        """Whether `feed_break` breaks the basis anywhere on this deck: a
+        point feed on an interior knot or a segment centre. Read off the
+        caller's mesh, so before any geometry is built."""
+        return bool(self._feed_refine_sites()) or bool(
+            getattr(self, "_feed_on_knot", False)
+        )
+
+    def _inserted_knots(self, geom, w_idx):
+        """The knots of wire `w_idx` that `feed_break` added to the solved
+        mesh (each fed segment centre, momwire#2407), as indices into its
+        ``arc_at_knot``: empty for every other wire and with the feature off.
+        A readout at the mesh knots drops them, so it answers on the
+        caller's mesh."""
+        return geom["per_wire"][w_idx].get("inserted_knots", ())
+
     def _feed_break_sites(self, geom):
         """``{wire: (knot index, ...)}``: where `feed_break` (momwire#2407)
-        puts a C0 break in the basis. Empty when the feature is off, at
-        degree 1 (a knot is C0 already), and for the segment and smoothed
-        feed models. A point feed within 1e-9 of the wire's length (the
-        source vector's own slack) of an interior knot breaks there; any
-        other point feed is solved as off and warned about once
-        (`FeedBreakDeclined`). Depends only on the feeds and the mesh."""
-        if not getattr(self, "_feed_break", False):
-            return {}
-        if self.degree < 2 or self.feed_model != "point":
-            return {}
-        if self.feed_smoothing_factor is not None:
+        puts a C0 break in the basis: every point feed on an interior knot of
+        the SOLVED mesh, which includes each fed segment centre that
+        `_feed_refine_sites` halved. Empty when the feature cannot act
+        (`_feed_break_active`)."""
+        if not self._feed_break_active():
             return {}
         cached = self._feed_break_cache
         if cached is not None and cached[0] is geom:
             return cached[1]
+        self._feed_refine_sites()  # warns once for a feed it cannot serve
         sites: dict[int, set] = {}
-        declined = []
         for w_i, arc_i, _v in self.feeds:
             arc = geom["per_wire"][w_i]["arc_at_knot"]
             wire_arc = float(arc[-1])
@@ -3575,18 +3745,6 @@ class BSplineSolver(
             k = int(np.argmin(np.abs(arc - s_f)))
             if 0 < k < arc.shape[0] - 1 and abs(float(arc[k]) - s_f) <= slack:
                 sites.setdefault(int(w_i), set()).add(k)
-            else:
-                declined.append((int(w_i), s_f))
-        if declined and cached is None:
-            warnings.warn(
-                "feed_break: "
-                + ", ".join(f"the feed on wire {w} at {s:.6g} m" for w, s in declined)
-                + " does not sit on an interior knot of its wire, so it is "
-                "solved without the break (momwire#2407); give the wire a "
-                "segment count that puts a knot at the feed",
-                FeedBreakDeclined,
-                stacklevel=3,
-            )
         out = {w: tuple(sorted(ks)) for w, ks in sorted(sites.items())}
         self._feed_break_cache = (geom, out)
         return out
@@ -11995,6 +12153,10 @@ class BSplineSolver(
             knots_vec = wire_knots[w_idx]
             if s_array is None:
                 s_eval = np.clip(arc_at_knot, knots_vec[0], knots_vec[-1])
+                inserted = self._inserted_knots(geom, w_idx)
+                if inserted:
+                    # momwire#2407: the caller's mesh knots only.
+                    s_eval = np.delete(s_eval, list(inserted))
             else:
                 s_eval = np.clip(
                     np.asarray(s_array[w_idx], dtype=np.float64),
@@ -12017,6 +12179,25 @@ class BSplineSolver(
             slope = _eval_span_polynomials(
                 span_polys, arc_at_knot, s_eval, derivative=True
             )
+            breaks = self._feed_break_sites(geom).get(w_idx)
+            if breaks:
+                # momwire#2407: at a break knot the slope jumps (the gap's
+                # charge of each sign); read there, it is the mean of its two
+                # sides, which a symmetric drive makes zero, as the unbroken
+                # basis reads it.
+                tol = 1e-9 * max(float(arc_at_knot[-1]), 1.0)
+                for kb in breaks:
+                    at = np.abs(s_eval - arc_at_knot[kb]) <= tol
+                    if np.any(at):
+                        left = _eval_span_polynomials(
+                            span_polys,
+                            arc_at_knot,
+                            np.full(
+                                int(at.sum()), np.nextafter(arc_at_knot[kb], -np.inf)
+                            ),
+                            derivative=True,
+                        )
+                        slope[at] = 0.5 * (slope[at] + left)
             # A sample that is not a number reads as not a number, as the
             # scipy spline this replaces returned it (its out-of-range
             # answer); clipping cannot move one into the wire.
@@ -12070,6 +12251,10 @@ class BSplineSolver(
             knots_vec = wire_knots[w_idx]
             if s_array is None:
                 s_eval = np.clip(arc_at_knot, knots_vec[0], knots_vec[-1])
+                inserted = self._inserted_knots(geom, w_idx)
+                if inserted:
+                    # momwire#2407: the caller's mesh knots only.
+                    s_eval = np.delete(s_eval, list(inserted))
             else:
                 s_eval = np.clip(
                     np.asarray(s_array[w_idx], dtype=np.float64),

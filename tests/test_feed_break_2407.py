@@ -10,10 +10,13 @@ one-wire spelling is still 0.5 ohm off and converging at order ~0.8
 (docs/2026-12-17-bs2-feed-break-2407.md).
 
 With `feed_break` on, a point feed on an interior knot gets that knot at
-multiplicity d: the two-wire spelling's basis on the one wire. Off is the
+multiplicity d: the two-wire spelling's basis on the one wire. A point feed
+at a segment centre, where bs2 (and every NEC-2/4 deck) feeds natively, has
+that segment solved as two halves with the break between them. Off is the
 flag-off route, bit for bit.
 """
 
+import re
 import warnings
 
 import numpy as np
@@ -122,11 +125,59 @@ def test_the_current_at_the_feed_is_the_splits_and_the_slope_jumps():
     assert abs(dI[0].imag) > 1e-4
 
 
-def test_a_feed_off_the_knots_declines_with_a_warning():
-    """An odd count puts the centre feed mid-segment: solved as off."""
+def _half_split(n):
+    """The fair two-wire spelling of an odd (2n+1) one-wire mesh fed at its
+    middle segment's centre: n segments of h on each wire, then a half
+    segment at the feed end, the two wires meeting at the feed."""
+    h = 2 * L / (2 * n + 1)
+    return BSplineSolver(
+        wires=[
+            np.array([P0, (0.0, -h / 2, 10.0), PC]),
+            np.array([PC, (0.0, h / 2, 10.0), P1]),
+        ],
+        n_per_edge_per_wire=[[n, 1], [1, n]],
+        feeds=[],
+        junctions=[[(0, "end"), (1, "start")]],
+        node_gaps=[(0, "end", 1.0 + 0j)],
+        wavelength=WL,
+        wire_radius=A,
+    )
+
+
+@pytest.mark.parametrize("n", [5, 10])
+def test_a_segment_centre_feed_is_halved_and_matches_the_half_segment_split(n):
+    """An odd count puts the centre feed at a segment centre, where bs2
+    feeds natively: on, that segment is solved as two halves with the break
+    between them, which is the two-wire spelling with a half segment at each
+    feed end."""
+    z_on = _z(_one(2 * n + 1, feed_break=True))
+    assert _rel(z_on, _z(_half_split(n))) <= 1e-9
+    assert _rel(z_on, _z(_one(2 * n + 1))) > 1e-3
+
+
+def test_a_halved_segment_reads_back_on_the_callers_mesh():
+    """The readouts answer on the caller's 21 segments: 22 knots, the
+    current at the feed equal to the input current (momwire#2240's rule for
+    a fed row), and the slope there the mean of its two sides."""
+    s = _one(21, feed_break=True)
+    ps = s.compute_port_solution()
+    c = np.asarray(ps.coeffs)[:, 0]
+    y = complex(np.asarray(ps.y).ravel()[0])
+    assert s.currents_at_knots(c)[0].shape == (22,)
+    assert s.current_slopes(c)[0].shape == (22,)
+    i_feed = complex(s.currents_at_knots(c, [np.array([L])])[0][0])
+    assert abs(i_feed - y) <= 1e-12 * abs(y)
+    slope = complex(s.current_slopes(c, [np.array([L])])[0][0])
+    side = complex(s.current_slopes(c, [np.array([L + 1e-3])])[0][0])
+    assert abs(slope) < 1e-9 * abs(side)
+    pl = s.feed_placements()[0]
+    assert pl.wire == 0 and abs(pl.placed - L) < 1e-12
+
+
+def test_a_feed_neither_on_a_knot_nor_a_centre_declines_with_a_warning():
     with pytest.warns(FeedBreakDeclined):
-        z_on = _z(_one(21, feed_break=True))
-    assert z_on == _z(_one(21))
+        z_on = _z(_one(21, arc=L + 0.1, feed_break=True))
+    assert z_on == _z(_one(21, arc=L + 0.1))
 
 
 def test_degree_one_is_unchanged():
@@ -206,3 +257,48 @@ def test_two_feeds_on_one_wire():
         y = np.asarray(s.compute_y_matrix())
     assert y.shape == (2, 2)
     assert abs(y[0, 1] - y[1, 0]) <= 1e-12 * abs(y[0, 1])
+
+
+_ODD_DECK = (
+    "CM momwire#2407 invented 10 m dipole, 21 segments, fed at the centre\n"
+    "CE\nGW 1,21,0.,-5.,10.,0.,5.,10.,.0005\nGE 0,-1\nFR 0,1,0,0,14.\n"
+    "GN -1\nEX 0,1,11,0,1.,0.\nXQ 0\nEN\n"
+)
+_FLOAT = re.compile(r"[-+]?\d*\.\d+E[-+]\d\d")
+
+
+def _printout_rows(text):
+    lines = text.splitlines()
+    i = next(k for k, ln in enumerate(lines) if "ANTENNA INPUT PARAMETERS" in ln)
+    f = next(
+        _FLOAT.findall(lines[j])
+        for j in range(i + 1, i + 8)
+        if len(_FLOAT.findall(lines[j])) >= 6
+    )
+    k = next(k for k, ln in enumerate(lines) if "CURRENTS AND LOCATION" in ln)
+    rows = [
+        ln.split()
+        for ln in lines[k + 1 : k + 60]
+        if len(ln.split()) >= 9 and ln.split()[0].isdigit() and ln.split()[1].isdigit()
+    ]
+    return (f[2], f[3]), rows
+
+
+def test_a_nec4_printout_keeps_the_decks_segments_and_its_fed_row(monkeypatch):
+    """A NEC-4.2-dialect deck feeds segment 11's centre: on, the printout
+    still has 21 current rows, and the fed row is the input current
+    (momwire#2240's rule), while the solve under it halved segment 11."""
+    from momwire.dropin.nec5 import _shell
+
+    monkeypatch.delenv("MOMWIRE_X_FEED_BREAK", raising=False)
+    off = _shell.render(_ODD_DECK, basis="bs2", dialect="nec4")
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "1")
+    on = _shell.render(_ODD_DECK, basis="bs2", dialect="nec4")
+    assert "+feed_break" in on.splitlines()[1]
+    i_off, rows_off = _printout_rows(off)
+    i_on, rows_on = _printout_rows(on)
+    assert len(rows_on) == len(rows_off) == 21
+    fed = complex(float(rows_on[10][6]), float(rows_on[10][7]))
+    i_in = complex(float(i_on[0]), float(i_on[1]))
+    assert abs(fed - i_in) <= 1e-4 * abs(i_in)  # the row prints five figures
+    assert abs(i_in - complex(float(i_off[0]), float(i_off[1]))) > 1e-3 * abs(i_in)

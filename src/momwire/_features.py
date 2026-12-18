@@ -1510,38 +1510,41 @@ FEATURES: dict[str, Feature] = {
         # degree-2 spline is C1 along a wire, so a delta gap inside one wire
         # forces dI/ds continuous across the gap: on a symmetric drive the
         # charge at the feed is held at zero, where a real gap carries a
-        # charge of each sign. On, a point feed that sits on one of the wire's
-        # own interior knots gets that knot at multiplicity d, so the basis is
-        # C0 there and its slope is free on each side: exactly the space of
-        # the same wire spelled as two wires meeting at the feed with a node
-        # gap (the NEC-5 knot feed's spelling), which bs2 already solved
-        # better. Off is the flag-off route, bit for bit. A feed off the knots
-        # (the middle of an odd-count wire) is not moved to one and is solved
-        # as off, with a FeedBreakDeclined warning; nor does the break act on
-        # the segment or smoothed feed models, or at degree 1 (already C0).
+        # charge of each sign. On, a point feed on one of the wire's interior
+        # knots gets that knot at multiplicity d, so the basis is C0 there and
+        # its slope is free on each side: the space of the same wire spelled
+        # as two wires meeting at the feed with a node gap. A point feed at a
+        # segment's CENTRE (where every NEC-2/4 deck, and antennaknobs' odd
+        # meshes, feed) has that segment solved as two of half its length with
+        # the break between them; readouts stay on the caller's segments. Off
+        # is the flag-off route, bit for bit. A feed neither on a knot nor on a
+        # centre is solved as off with a FeedBreakDeclined warning; the break
+        # never acts on the segment or smoothed feed models, or at degree 1
+        # (already C0), and a deck it acts on declines the sector route.
         #
-        # Not an approximation: it CORRECTS an unconverged term. The issue's
-        # ladders (free-space dipole, inverted V at 90 and 120 degrees, a
-        # three-wire junction, against licensed NEC-5's Richardson limit in R)
-        # put the off route's error at order ~0.8 in N, 0.5 ohm of 63.6 at 10
-        # segments a half; on, the knot spelling's 0.03 ohm. Both converge to
-        # the same limit. So `drift` is the off route's error, as large as the
-        # mesh makes it (docs/2026-12-17-bs2-feed-break-2407.md).
+        # It CORRECTS an unconverged term rather than approximating one. On a
+        # 10 m dipole at 14 MHz against licensed NEC-5's limit in R, the off
+        # error is order ~0.8 in N at both parities (+8.2e-3 even, +4.4e-3 odd
+        # at 10 a half); on, -4.8e-4 and -6.1e-4, and it matches the fair
+        # two-wire spelling (n + n, or n + h/2 + h/2 + n) to 1e-10. The same
+        # holds over radius 0.1 to 5 mm, 3.5 and 28 MHz, and a Sommerfeld
+        # ground. It is NOT a fix where bs2's node gap itself goes wrong: at a
+        # segment only ~3 radii long in a dielectric (a 0.5 m dipole buried at
+        # 300 MHz, refined to 321) the two-wire spelling drifts from both
+        # licensed engines, and on inherits it; halving the fed segment gets
+        # there a doubling sooner (docs/2026-12-17-bs2-feed-break-2407.md).
         #
-        # `drift`, |dZin|/|Zin| on against off (Rocketlake, avx2, 2026-12-17),
-        # on invented decks, each fed on a knot:
-        #   half-wave dipoles, inverted Vs, a yagi's driven element, an
-        #     off-centre-fed dipole, at 10 segments a half   4.5e-3 to 6e-3
-        #   a delta loop fed mid-side, 20 a side             1.2e-2
-        #   a 10 m dipole at 3.5 MHz (electrically short)    4.2e-2
-        #   the same at 28 MHz (near a full wave, Z ~ 4 k)   6.5e-1 at 10 a half,
-        #                                                    8.4e-2 at 160
-        #   a quarter-wave dipole tuned by a 4.65 uH coil    4.5e-1 (its small
-        #     loaded Z magnifies the bare dipole's 3.8e-2 move in X)
-        # 0.7 bounds them. The golden corpora move 0 of 108 and 0 of 92 in Z:
-        # the NEC-5 seam already cuts a wire at a knot feed into a node gap
-        # (this feature's basis), and the NEC-4.2 and NEC-2 dialects feed a
-        # segment's centre, which declines. Line 2 still names it when on.
+        # `drift`, |dZin|/|Zin| on against off (Rocketlake, avx2, 2026-12-17):
+        #   invented half-wave dipoles, inverted Vs, a yagi, an off-centre-fed
+        #     dipole at 10 a half, knot fed              4.5e-3 to 6e-3
+        #   the same at odd counts, centre fed           2.9e-3 to 5e-3
+        #   a delta loop fed mid-side                    1.2e-2 (7.2e-3 odd)
+        #   a 10 m dipole at 28 MHz (near a full wave)   6.5e-1 at 10 a half
+        #   a quarter-wave dipole tuned by a coil        4.5e-1 (2.4e-1 odd)
+        #   the stable corpus: 33 of its NEC-4.2-dialect bs2 rows move,
+        #     1.3e-3 to 1.8e-1, and 5.8e-1 on the buried dipole above
+        # 0.7 bounds them. The NEC-5 corpus moves 0 of 108: its seam already
+        # cuts a wire at a knot feed into a node gap (this feature's basis).
         #
         # Reach 1, the hosted app, the lowest a new feature takes. Python-kind:
         # a basis built from the shipped kernels, so a drop-in runs it stamped
@@ -1559,11 +1562,12 @@ FEATURES: dict[str, Feature] = {
             paths=("tests/test_feed_break_2407.py",),
             label="bs2: C0 basis at the feed (more accurate)",
             summary=(
-                "Lets bs2's current bend at a feed that sits on a segment end, "
-                "as a real gap's charge does, instead of holding it smooth "
-                "there. The answer converges faster and moves toward the "
-                "converged one; it is not an approximation. A feed in the "
-                "middle of a segment is solved as usual."
+                "Lets bs2's current bend at a point feed, as a real gap's "
+                "charge does, instead of holding it smooth there. A feed at a "
+                "segment's centre has that segment solved as two halves. On "
+                "ordinary wires the answer converges faster and moves toward "
+                "the converged one; it is not an approximation. Segments only a "
+                "few radii long, in a buried wire above all, are not helped."
             ),
             drift=0.7,
             offer=True,
