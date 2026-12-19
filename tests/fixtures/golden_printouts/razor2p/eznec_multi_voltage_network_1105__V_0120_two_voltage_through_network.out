@@ -290,9 +290,10 @@ ALLOCATE CM:           3844
                                         - - - POWER BUDGET - - -
 
                                            INPUT POWER   = 2.7918E-02 WATTS
-                                           RADIATED POWER= 4.8680E-02 WATTS
+                                           RADIATED POWER= 2.0762E-02 WATTS
                                            WIRE LOSS     = 7.1501E-03 WATTS
-                                           EFFICIENCY    = 174.37 PERCENT
+                                           NETWORK LOSS  = 6.0169E-06 WATTS
+                                           EFFICIENCY    =  74.37 PERCENT
 
 
 
