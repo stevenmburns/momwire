@@ -546,6 +546,17 @@ class HMatrixFragmented(UserWarning):
 #                            14 MHz   4.57        4.57        0.070    silent
 #     1 m loop, 16 x 12 seg, 1 MHz    3.63e-05   -4.23e-04     489     fires
 #     three parallel dipoles, 14 MHz  15.65       15.65       2.2e-06  silent
+#   the 32 x 16 loop 3 m over a Sommerfeld ground (13, 0.005 S/m)
+#     1.0 MHz                         4.89e-03    2.34e-03     623     fires
+#     3.5 MHz                         4.90e-02    4.96e-02     8.9     fires
+#     3.5 MHz, lossless 230 pF load   4.62e-02    4.22e-02      14     fires
+#     14 MHz                          3.92        3.92        0.084    silent
+#
+# The grounded 3.5 MHz row is the estimate's conservative side, not a miss:
+# R is off by 1.3 % there, but X by 0.15 ohm, and the floor estimates
+# |dZ_in| (0.44 ohm, 3x the true |dZ|) with no way to know the error would
+# fall mostly in X. An advisory there reads "R is not assured", which is
+# true; the same loop with its tuning capacitor is off by 8.7 %.
 #
 # and over the banked catalog (tests/fixtures/catalog_geometries.json, all
 # three rungs, `compute_impedance`): the 21 single-feed cells peak at 3.2e-04
