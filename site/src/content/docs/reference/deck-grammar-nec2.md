@@ -246,12 +246,27 @@ produce a group's worth of output.
 An execute card runs only if something has changed since the last one. The
 **arming** cards are `EX`, `FR`, `LD`, `GN`, `EK`, `TL` and `NT` — the cards
 that move the operator, the drive, or the network composed with them. A second
-execute card with nothing new between it and the first produces no output at
-all.
+execute card with nothing new between it and the first runs nothing:
+
+- an `XQ` there prints only its card echo;
+- an `RP`, `NE` or `NH` there prints its own table of the run before it,
+  under its card echo, and nothing else: no input parameters, currents or
+  power budget of its own. So `RP` then `NE` prints both the pattern and the
+  near field from one solve, and so do `NE` then `RP`, `XQ` then both, and
+  two `RP` cards. After a frequency sweep the table is the last frequency's.
+  nec2c prints exactly this (momwire#1465), and so does this engine since
+  momwire#1611. Such a card is read as strictly as one that runs: a form
+  refused on a running card is refused here too.
 
 Explicitly **not** arming: `GD`, `MP` and `PT`. `GD` moves nothing outside the
 far field's cliff modes; `MP` is advisory; `PT` changes what a run prints, not
 what it computes. None of them can turn a bare `XQ` into a fresh run.
+
+One shape around them is refused where its table would stand: a further
+`RP 2` or `RP 3` after a `GD` card read since the run. nec2c draws that
+pattern over the new second medium; this engine answers a further table from
+the run already solved, which did not read the `GD` card. Put the `RP` card
+before the `GD` card, or repeat an `EX` card after it so the pattern runs.
 
 The first execute card of a deck always runs.
 
@@ -1388,13 +1403,14 @@ Run the structure with whatever is in force. `I1` and every other field are
 ignored.
 
 `XQ` produces a solve and its impedance/current readout. An `XQ` with nothing
-new since the previous execute card produces no output at all — see
-[Arming](#arming).
+new since the previous execute card runs nothing and prints only its echo —
+see [Arming](#arming).
 
 ## RP — radiation pattern
 
 A far-field pattern. `RP` is an **execute** card: it runs the pending group and
-then reports.
+then reports. With nothing new since the run before it, it runs nothing and
+prints its pattern of that run (see [Arming](#arming)).
 
 | field | meaning |
 |---|---|
@@ -1415,7 +1431,7 @@ is honoured. Measured against the NEC-2 engine SimNEC ships
 
 | digit | oracle's behaviour | here |
 |---|---|---|
-| `A` (units) | `0` prints no `AVERAGE POWER GAIN` line; any non-zero value (`1`, `2`, `5`, ...) prints it. `2` also leaves the table with no rows, only the average | honoured: the line for any non-zero `A`, no rows for `2` |
+| `A` (units) | `0` prints no `AVERAGE POWER GAIN` line; any non-zero value (`1`, `2`, `5`, ...) prints it. `2` also leaves the table with no rows, only the average. Only over a two-dimensional grid (at least two theta and two phi values): a single cut prints its rows and no average, whatever the digit | honoured: the line for any non-zero `A`, no rows for `2`, both only over a two-dimensional grid (momwire#1611) |
 | `D` (tens) | non-zero relabels the gain columns `DIRECTIVE GAINS` instead of `POWER GAINS` (values unchanged on this lossless deck) | not honoured; always `POWER GAINS` |
 | `N` (hundreds) | non-zero appends a `NORMALIZED GAIN` block (major axis, with its normalisation factor) | not honoured; no block |
 | `X` (thousands) | non-zero labels the first two gain columns `VERTC` / `HORIZ`; zero labels them `MAJOR` / `MINOR` | not honoured; always `VERTC` / `HORIZ` |
@@ -1452,7 +1468,9 @@ RP mode <m> is not supported by this engine (modes 0, 2, 3 only)
 
 ## NE — near electric field
 
-A rectangular grid of near-field E samples. `NE` is an **execute** card.
+A rectangular grid of near-field E samples. `NE` is an **execute** card; with
+nothing new since the run before it, it prints its grid of that run (see
+[Arming](#arming)).
 
 | field | meaning |
 |---|---|
