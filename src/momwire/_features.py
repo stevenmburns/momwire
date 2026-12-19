@@ -1325,11 +1325,16 @@ FEATURES: dict[str, Feature] = {
         # kappa u64, the ordinary one lower):
         #   n     1079     2153     4307     5931     7539     9329
         #   Zin   4.6e-12  9.2e-12  9.9e-12  2.0e-11  3.3e-11  1.9e-11
-        # 3.3e-11 at worst, 3x under the bound. The bound is measured, not a
+        # 3.3e-11 at worst, 3x under the bound. Re-measured 12-19 on
+        # Rocketlake through antennaknobs' engine (its mesh has moved, so the
+        # orders differ a little), every rung refined:
+        #   n     1059     2113     4223     5811     7375     9141
+        #   Zin   7.0e-12  1.7e-12  8.1e-12  2.6e-11  4.2e-11  2.6e-11
+        # 4.2e-11 at worst, 2.4x under the bound. The bound is measured, not a
         # guarantee: a deck finer or worse conditioned than these may exceed
-        # it, still far under LAST_DIGITS_DRIFT (a five-figure printout). Large decks
-        # (n 2404 to 10442, bs2 / sg / razor2p / bs2 with kcl_nullspace)
-        # print byte-identically bar timing and line 2.
+        # it, still far under LAST_DIGITS_DRIFT (a five-figure printout).
+        # Large decks (n 2404 to 10442, bs2 / sg / razor2p / bs2 with
+        # kcl_nullspace) print byte-identically bar timing and line 2.
         #
         # Speed (5 paired runs, medians, AVX-512 off; one frequency of the
         # NEC-5 whip): sinusoidal whip, 13 frequencies, 8 threads 1.19x, 1
