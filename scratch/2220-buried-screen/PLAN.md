@@ -139,3 +139,28 @@ P-A2. The same 17 % (within a few points) appears on the free-space vertical
 P-A3. bs2seg and sinusoidal track NEC-4.2 within 2e-2 at every rung (same
       source model), so the gap at x1 is a SOURCE-MODEL difference that
       closes as the segment gap narrows.
+
+## Amendment 2 (2026-12-19, after M0-M4 and M6, BEFORE the runs it governs)
+
+Seen so far (results.md): the 17 % is the same in free space with no screen
+and no ground (b, c refuted); bs2seg does NOT track NEC-4.2 (9.7 % at x1),
+so P-A3 fails for bs2seg and M1 does not confirm d1 as registered. On the
+NEC-5 seam, bs2 at a knot gap 0.333 m from the open end sits near the common
+limit already at N = 30 (B 1.524e-4) where the slot's mid-cell point gap at
+N = 45 reads 1.393e-4. The NEC-5 seam CUTS a bs2 wire at an addressed node
+(`_CUT_SPELLING`, a node gap: the spline is C0 there), the NEC-4.2 slot does
+not (a delta gap inside a C1 spline).
+
+New hypothesis (e): bs2's error here is the UNCUT gap: a C1 spline cannot
+carry the jump in dI/ds a delta gap imposes, so the gap's charge is smeared
+over the neighbouring cells. Near an open end, where the feed admittance is
+small, the smear is a large fraction of it. This is #2360's mechanism
+(uncut knot gap slow, cut stable), without a buried wire.
+
+M7. Same N = 30 mesh, same physical point (a knot 0.333 m from the open
+    end), the only change being cut vs uncut: bs2's point gap on the uncut
+    knot (the slot's build_solver path with the feed arclength set to the
+    knot) vs the NEC-5 seam's cut node gap. Ladder N = 30, 60, 90, 150.
+    CONFIRMS (e) if the uncut lane at N = 30 sits >= 5 % in B below the cut
+    lane and converges toward it slowly (sublinear in h); REFUTES (e) if the
+    two agree within 1 % at N = 30.
