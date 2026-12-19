@@ -855,11 +855,18 @@ std::vector<std::string> network_lines(nec4::PortalSolve &ps, const nec4::BuildT
     return out;
 }
 
-// `_run_block(deck, solver, group, freq, group_index)`: `_run_records` and
-// `_render_run_block`
+// `_report_lines(card, solver, result, freq_mhz)`
+std::vector<std::string> report_lines(const Card &card, nec4::PortalSolve &ps, const nec4::PortalRun &r,
+                                      const nec4::PortalGroup &group, double freq_mhz) {
+    return card.mnemonic == "RP" ? pattern_lines(card, ps, r, group, freq_mhz) : near_field_lines(card, ps, r, group);
+}
+
+// `_run_records(solver, group, freq, group_index)` and `_render_run_block`;
+// the solve is left in `solved` for a further card of the run to read
 std::vector<std::string> run_block(nec4::PortalSolve &ps, const nec4::BuildTables &bt, const nec4::PortalGroup &group,
-                                   double freq_mhz, ll group_index) {
-    const nec4::PortalRun r = ps.solve_group(group, freq_mhz, group_index);
+                                   double freq_mhz, ll group_index, nec4::PortalRun &solved) {
+    solved = ps.solve_group(group, freq_mhz, group_index);
+    const nec4::PortalRun &r = solved;
     const double wavelength = r.wavelength;
     std::vector<std::string> out;
     if (group.refilled) {
@@ -968,15 +975,63 @@ std::vector<std::string> run_block(nec4::PortalSolve &ps, const nec4::BuildTable
     out.push_back(pad + "NETWORK LOSS  =" + e(r.p_network, 12, 4) + " Watts");
     out.push_back(pad + "EFFICIENCY    =" + f(r.efficiency, 8, 2) + " Percent");
     if (group.has_report) {
-        const std::vector<std::string> body = group.report.mnemonic == "RP"
-                                                  ? pattern_lines(group.report, ps, r, group, freq_mhz)
-                                                  : near_field_lines(group.report, ps, r, group);
+        const std::vector<std::string> body = report_lines(group.report, ps, r, group, freq_mhz);
         out.emplace_back("");
         out.emplace_back("");
         out.insert(out.end(), body.begin(), body.end());
         out.emplace_back("");
     }
     return out;
+}
+
+// `_FURTHER_CLIFF_AFTER_GD`
+std::string further_cliff_after_gd(ll mode) {
+    return "RP " + std::to_string(mode) +
+           " after a GD card read since the run it reports on is not served: this engine answers a further "
+           "pattern from the run already solved, and that run did not read the GD card; put the RP card before "
+           "the GD card, or repeat an EX card after the GD card so the pattern runs with it";
+}
+
+// `_further_table(card, solver, result, freq, gd_since_run)` (momwire#1611):
+// one more table of a run already solved, under the further card's echo
+std::vector<std::string> further_table(const Card &card, nec4::PortalSolve &ps, const nec4::PortalRun &r,
+                                       const nec4::PortalGroup &group, double freq_mhz, bool gd_since_run) {
+    std::vector<std::string> out(2, std::string());
+    try {
+        if (card.mnemonic == "RP") {
+            const ll mode = i64(card.i(0));
+            if ((mode == 2 || mode == 3) && gd_since_run) throw nec4::Refusal(further_cliff_after_gd(mode));
+        }
+        const std::vector<std::string> body = report_lines(card, ps, r, group, freq_mhz);
+        out.insert(out.end(), body.begin(), body.end());
+        out.emplace_back("");
+    } catch (const nec4::Refusal &x) {
+        append_error(out, x.message);
+    }
+    out.insert(out.end(), 3, std::string());
+    return out;
+}
+
+// `_further_cards(deck)`: {echo number: run} for every further RP / NE / NH
+// card, the plan `_nec4_printout.further_tables` shares with the NEC-4.2 slot
+std::map<ll, std::size_t> further_cards(const nec4::PortalDeck &deck) {
+    std::map<ll, std::size_t> reports;
+    bool have_run = false;
+    std::size_t run = 0, index = 0;
+    ll number = 0;
+    for (const Card &card : deck.data_cards) {
+        number++;
+        if (!is_execute(card.mnemonic)) continue;
+        const std::size_t g = index++;
+        if (g >= deck.group_ran.size()) break;  // the walk declines it
+        if (deck.group_ran[g]) {
+            have_run = true;
+            run = g;
+        } else if (have_run && card.mnemonic != "XQ") {
+            reports[number] = run;
+        }
+    }
+    return reports;
 }
 
 bool deck_error(const nec5::ParseError &x) {
@@ -1103,25 +1158,44 @@ bool render_deck(const std::string &body, const DeckOptions &options, nec4::Engi
         }
         out.emplace_back("");
 
+        const std::map<ll, std::size_t> reports = further_cards(deck);
+        // the run each further card reads: its last frequency's solve
+        std::map<std::size_t, std::pair<double, nec4::PortalRun>> solved;
+        bool gd_since_run = false;
         std::size_t group_index = 0;
         ll number = 0;
         for (const Card &card : deck.data_cards) {
             number++;
             out.push_back(fmt_data_card(number, card));
+            if (card.mnemonic == "GD") gd_since_run = true;
             if (!is_execute(card.mnemonic)) continue;
             if (group_index >= deck.groups.size()) decline("an execute card the walk did not record");
             const std::size_t index = group_index++;
-            if (!deck.group_ran[index]) continue;
+            if (!deck.group_ran[index]) {
+                const auto report = reports.find(number);
+                if (report == reports.end()) continue;
+                const auto run = solved.find(report->second);
+                if (run == solved.end()) continue;
+                const std::vector<std::string> ft = further_table(card, ps, run->second.second,
+                                                                  deck.groups[report->second], run->second.first,
+                                                                  gd_since_run);
+                out.insert(out.end(), ft.begin(), ft.end());
+                continue;
+            }
+            gd_since_run = false;
             const nec4::PortalGroup &group = deck.groups[index];
             out.emplace_back("");
             out.emplace_back("");
             try {
+                nec4::PortalRun last;
                 for (std::size_t i = 0; i < group.freqs_mhz.size(); i++) {
                     if (i) out.insert(out.end(), 2, std::string());
                     const std::vector<std::string> rb =
-                        run_block(ps, bt, group, group.freqs_mhz[i], static_cast<ll>(index));
+                        run_block(ps, bt, group, group.freqs_mhz[i], static_cast<ll>(index), last);
                     out.insert(out.end(), rb.begin(), rb.end());
                 }
+                if (!reports.empty() && !group.freqs_mhz.empty())
+                    solved[index] = std::make_pair(group.freqs_mhz.back(), std::move(last));
             } catch (const nec4::Refusal &x) {
                 append_error(out, x.message);
             }

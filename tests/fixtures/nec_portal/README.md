@@ -94,3 +94,29 @@ authority for them, and it is sufficient.
 
 Recorded as issue #802; provenance decision made by the repository owner
 2026-08-09.
+
+## Addition 2026-12-19: the four further-table decks (momwire#1465, #1611)
+
+`dipole_further_rp_ne`, `dipole_further_ne_rp`, `dipole_further_xq_rp_ne` and
+`dipole_further_rp_rp` are momwire#1465's four shapes: an `RP`, `NE` or `NH`
+card with nothing new since the run before it, which nec2c answers with one
+more table of that run under the card's own echo.
+
+- **Oracle:** `nec2c-ubuntu-x86` `5b4az.ae6ty.1.17`, the corpus's own
+  `oracle_version`, from a SimNEC 2.3 install
+  (`~/.SimNEC/2/3/Examples/nec2c.ae6ty/bin/`, sha256 `14c062703538...`), run
+  as a black box on a Linux x86-64 laptop. Neither haswell's `/usr/bin/nec2c`
+  (1.3.1, a different program) nor the SimNEC 5.x installs (1.23) were used.
+- **Method:** `scripts/nec_portal_capture.py --oracle <that binary> --out-dir
+  <scratch>`, then the four pairs and their four manifest entries copied in.
+  Nothing else in the corpus was touched: the hand-maintained
+  `oracle_version_note` stays, and the regenerate's other output was used only
+  as a check.
+- **Check that the binary is the corpus's:** the same run reproduced every
+  committed synthetic fixture byte for byte. The differences were the
+  expected ones: the five `*_pq_*` decks (captured on 1.23, see
+  `oracle_version_note`; the VERSION banner, plus one dust digit, 8.7740E-20
+  against 8.7741E-20, in `dipole_pq_toggle`), and the ten `catalog_*` decks, whose designs
+  antennaknobs has re-exported since they were captured. The catalog pairs
+  are unchanged here.
+- **Decks:** invented, on the corpus's 9-segment dipole.

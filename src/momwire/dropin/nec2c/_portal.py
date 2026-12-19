@@ -851,7 +851,9 @@ _GEOMETRY_CARDS = frozenset({"GW", "GA", "GH", "GM", "GS", "GX", "GR", "GE"})
 # just report requests: nec2c executes on reading them and then prints their
 # table after the power budget, which is why ``dipole_rp_pattern.out`` echoes
 # EX / FR / RP, runs, and only then echoes the trailing ``XQ`` — an ``XQ`` with
-# nothing new since the last execution produces no output at all.
+# nothing new since the last execution prints only its echo. An ``RP``/``NE``/
+# ``NH`` there prints one more table of that run under its echo (momwire#1611,
+# `_further_table`).
 _EXECUTE_CARDS = frozenset({"XQ", "RP", "NE", "NH"})
 
 # Cards that end a deck body. The framing caller normally splits on them
@@ -1897,7 +1899,7 @@ class GroupResult:
     need for a walk (:meth:`DeckSolver.current_elements`,
     :func:`_network_lines`, :func:`_pattern_lines`,
     :func:`_near_field_lines`); U3 removes the reach-through from
-    :func:`_run_block`'s own row building only — those still take
+    :func:`_render_run_block`'s own row building only — those still take
     ``solver`` directly, and splitting them is deliberately NOT this unit.
     """
 
@@ -4331,27 +4333,71 @@ def _render_run_block(
         f"{pad}EFFICIENCY    ={result.efficiency:8.2f} Percent",
     ]
     if group.report is not None:
-        report = group.report
-        if report.mnemonic == "RP":
-            body = _pattern_lines(report, solver, result, freq_mhz)
-        else:
-            body = _near_field_lines(report, solver, result)
         # Two blanks before the report, and one MORE after it than a plain XQ
         # block carries — render_deck's own three make the four the oracle
         # prints between the compute-time line and the trailing XQ echo.
-        out += ["", "", *body, ""]
+        out += ["", "", *_report_lines(group.report, solver, result, freq_mhz), ""]
     return out
 
 
-def _run_block(
-    deck: PortalDeck,
-    solver: DeckSolver,
-    group: ExecuteGroup,
-    freq_mhz: float,
-    group_index: int = 0,
+def _report_lines(
+    card: Card, solver: DeckSolver, result: GroupResult, freq_mhz: float
 ) -> list[str]:
-    records = _run_records(solver, group, freq_mhz, group_index)
-    return _render_run_block(deck, solver, group, freq_mhz, records, group_index)
+    """The table one ``RP``/``NE``/``NH`` card asks of a solved run: the
+    run's own card's, and a further card's (:func:`_further_table`)."""
+    if card.mnemonic == "RP":
+        return _pattern_lines(card, solver, result, freq_mhz)
+    return _near_field_lines(card, solver, result)
+
+
+# A further cliff pattern (RP 2 / RP 3) after a GD card read since the run it
+# reports on. nec2c prints it over the NEW second medium (oracle 1.17,
+# 2026-12-19, an invented GN 2 deck with RP 0 / GD / RP 2); the run's solve
+# carries the medium in force when it ran, and the deck reader records none
+# for a card that runs nothing, so the table is refused where it would stand
+# rather than printed over the old medium. The NEC-4.2 slot refuses the same
+# shape (`_nec4._served_shape`).
+_FURTHER_CLIFF_AFTER_GD = (
+    "RP {mode} after a GD card read since the run it reports on is not "
+    "served: this engine answers a further pattern from the run already "
+    "solved, and that run did not read the GD card; put the RP card before "
+    "the GD card, or repeat an EX card after the GD card so the pattern runs "
+    "with it"
+)
+
+
+def _further_table(
+    card: Card,
+    solver: DeckSolver,
+    result: GroupResult,
+    freq_mhz: float,
+    gd_since_run: bool,
+) -> list[str]:
+    """A further ``RP``/``NE``/``NH`` card's answer, under its echo: one more
+    table of the run before it, read off that run's solve (momwire#1611,
+    the plan :func:`~momwire.dropin.nec5._nec4_printout.further_tables`
+    shares with the NEC-4.2 slot).
+
+    nec2c prints the card's table and nothing else: no FREQUENCY block, no
+    input parameters, currents or power budget (the four decks of
+    momwire#1465 in ``tests/fixtures/nec_portal/``). Its spacing is the run's
+    own report's, two blanks above the table and four under it; after a
+    sweep the table is the last frequency's, as nec2c prints it.
+    """
+    out = ["", ""]
+    try:
+        if card.mnemonic == "RP" and card.i(0) in _CLIFF_KIND and gd_since_run:
+            raise PortalError(_FURTHER_CLIFF_AFTER_GD.format(mode=card.i(0)))
+        out += [*_report_lines(card, solver, result, freq_mhz), ""]
+    except (
+        PortalError,
+        ValueError,
+        NotImplementedError,
+        np.linalg.LinAlgError,
+        _features.FeatureNotCertified,
+    ) as exc:
+        _append_error(out, exc)
+    return [*out, "", "", ""]
 
 
 @_features.in_context("dropin")
@@ -4414,6 +4460,31 @@ def _refuse_duplicate_wires(deck: PortalDeck) -> None:
         raise PortalError(sentence)
 
 
+def _further_cards(deck: PortalDeck) -> dict[int, int]:
+    """``{echo number: run}`` for every further ``RP``/``NE``/``NH`` card of
+    the deck, ``run`` the group index of the run it prints one more table of
+    (momwire#1611).
+
+    The plan is the NEC-4.2 printout's
+    (:func:`~momwire.dropin.nec5._nec4_printout.further_tables`), over this
+    printout's echo numbering, the ``DATA CARD No:`` ordinals.  It is asked
+    only of a deck with an execute card that runs nothing: the NEC-5 drop-in
+    package it lives in is not this launcher's to load for every deck.
+    """
+    if all(group is not None for group in deck.groups):
+        return {}
+    # Imported on use (see above).
+    from ..nec5._nec4_printout import further_tables
+
+    executes = [
+        (number, card)
+        for number, card in enumerate(deck.data_cards, start=1)
+        if card.mnemonic in _EXECUTE_CARDS
+    ]
+    _echo_at, further = further_tables(executes, deck.groups)
+    return {number: run for run, cards in further.items() for number, _c in cards}
+
+
 def _render_deck(body: str) -> tuple[list[str], list[str]]:
     """:func:`render_deck`'s body."""
     out: list[str] = ["", "", ""]
@@ -4470,25 +4541,45 @@ def _render_deck(body: str) -> tuple[list[str], list[str]]:
         out += ["", ""]
     out.append("")
 
+    reports = _further_cards(deck)
+    # The run each further card reads: group index -> (frequency, records) of
+    # its last frequency. A run that failed leaves no entry, and a further
+    # card of it prints its echo alone: there is no solve to read.
+    solved: dict[int, tuple[float, RunRecords]] = {}
+    gd_since_run = False
     group_index = 0
     number = 0
     for card in deck.data_cards:
         number += 1
         out.append(fmt_data_card(number, card))
+        if card.mnemonic == "GD":
+            gd_since_run = True
         if card.mnemonic not in _EXECUTE_CARDS:
             continue
         group = deck.groups[group_index]
         group_index += 1
         if group is None:
-            # A bare XQ trailing an RP/NE/NH: echoed, runs nothing, prints
-            # nothing — not even the blank lines a real run is wrapped in.
+            # An execute card with nothing new since the run before it. An
+            # XQ is echoed and prints nothing, not even the blank lines a
+            # real run is wrapped in; an RP/NE/NH prints its table of that
+            # run (momwire#1611).
+            run = reports.get(number)
+            if run in solved:
+                freq, records = solved[run]
+                out += _further_table(card, solver, records.result, freq, gd_since_run)
             continue
+        gd_since_run = False
         out += ["", ""]
         try:
             for i, freq in enumerate(group.freqs_mhz):
                 if i:
                     out += ["", ""]
-                out += _run_block(deck, solver, group, freq, group_index - 1)
+                records = _run_records(solver, group, freq, group_index - 1)
+                out += _render_run_block(
+                    deck, solver, group, freq, records, group_index - 1
+                )
+            if reports:
+                solved[group_index - 1] = (freq, records)
         except (
             PortalError,
             ValueError,

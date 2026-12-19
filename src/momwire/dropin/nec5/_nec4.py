@@ -55,6 +55,7 @@ from ._nec4_printout import (
     SegmentRow,
     StructureRow,
     WireRow,
+    further_tables,
     render_nec4_printout,
     value_row,
 )
@@ -257,21 +258,12 @@ def _unmeasured(what: str) -> str:
 
 
 _EXECUTE = frozenset({"RP", "XQ", "NE", "NH"})
-_REPORTS = frozenset({"RP", "NE", "NH"})
 
 
 def _further_tables(text: str, deck) -> tuple[list[int | None], dict[int, list]]:
     """Where each run's cards sit in the echo, and the tables asked of a run
-    after it ran.
-
-    Returns ``(echo_at, further)``.  ``echo_at`` has one entry per entry of
-    ``deck.groups``: the echo number of its execute card, ``None`` for an
-    idle one.  ``further`` maps a run's group index to the ``(echo number,
-    card)`` of every ``RP``/``NE``/``NH`` card after it that the deck reader
-    found nothing new for (its ``None`` groups): the licensed engine prints
-    one more table of the same run for each, in card order (momwire#1463,
-    p20-p28).  An idle ``XQ`` is not among them: it prints nothing (p27), so
-    its echo joins the cards echoed in front of whatever follows.
+    after it ran: :func:`~._nec4_printout.further_tables` over this
+    printout's echo numbering (the post-``GE`` cards).
 
     Until momwire#1463 every idle card was skipped, an ``RP`` or ``NE``
     included, and its table was missing from the printout with nothing said.
@@ -286,22 +278,7 @@ def _further_tables(text: str, deck) -> tuple[list[int | None], dict[int, list]]
             f"{len(numbered)} execute cards against {len(deck.groups)} execute "
             f"runs: this engine cannot place the card echo"
         )
-    echo_at: list[int | None] = []
-    further: dict[int, list] = {}
-    run = None
-    for index, ((number, card), group) in enumerate(
-        zip(numbered, deck.groups, strict=True)
-    ):
-        if group is not None:
-            run = index
-            echo_at.append(number)
-            continue
-        echo_at.append(None)
-        if card.mnemonic in _REPORTS:
-            # The first execute card of a deck always runs, so a run stands
-            # in front of every idle card.
-            further.setdefault(run, []).append((number, card))
-    return echo_at, further
+    return further_tables(numbered, deck.groups)
 
 
 def _served_table(card) -> None:

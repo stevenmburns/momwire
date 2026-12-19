@@ -761,14 +761,10 @@ CASES: list[tuple[str, tuple[str, ...], str, str]] = [
         "parsed",
     ),
     (
+        # an idle RP is read as strictly as one that runs, in both dialects
+        # since momwire#1611 (nec2c prints its table)
         "unarmed_rp_mode_1",
-        ("nec2",),
-        deck(DIPOLE, tail="FR 0 1 0 0 300\nEX 0 1 6 0 1\nXQ\nRP 1 1 1\nEN\n"),
-        "parsed",
-    ),
-    (
-        "unarmed_rp_mode_1_nec4",
-        ("nec4",),
+        ("nec2", "nec4"),
         deck(DIPOLE, tail="FR 0 1 0 0 300\nEX 0 1 6 0 1\nXQ\nRP 1 1 1\nEN\n"),
         "RP mode 1 is not supported",
     ),

@@ -110,12 +110,12 @@ captures show, and nothing else:
   ``XQ`` then both, and two ``RP`` cards each print every table, in card
   order, each under its own card's echo, with the input parameters, currents
   and power budget printed once.  A further ``XQ`` there prints nothing.
-  The ``nec2`` reading drops every such card (its arming rule, measured on a
-  trailing ``XQ``); this dialect keeps the model's group list as the parent
-  builds it, one entry per execute card and ``None`` for these, and reads
-  each such card for its refusals (``_unarmed_execute``).  The slot's
-  printout finds the cards again by position and prints their tables from
-  the run already solved (``eznec._nec4``).
+  The model's group list is the parent's, one entry per execute card and
+  ``None`` for these, and the parent reads each such card for its refusals
+  (``_unarmed_execute``, both dialects' rule since momwire#1611, when nec2c
+  was measured printing the same tables).  The slot's printout finds the
+  cards again by position and prints their tables from the run already
+  solved (``eznec._nec4``).
 
 Everything else the captures carry is a ``nec2`` card with the ``nec2``
 meaning: ``GW``, ``LD 4`` and ``LD 5``, ``FR 0``, ``GN -1``/``1``/``2`` (``GN 1``
@@ -566,16 +566,6 @@ class _Nec4Parser(_Nec2Parser):
                 f"from the zenith and phi from +x, in degrees)"
             )
         return coordinates
-
-    def _unarmed_execute(self, card: Card) -> None:
-        """A further ``RP``/``NE``/``NH`` after a run asks for one more table
-        of that run (module docstring), so it is read as strictly as the card
-        that ran: a form this dialect refuses is refused here too, not
-        skipped because nothing was solved for it."""
-        if card.mnemonic == "RP":
-            self._far_field(card)
-        elif card.mnemonic in ("NE", "NH"):
-            self._near_field(card)
 
     def _ek(self, card: Card) -> None:
         """Ignored: NEC-4.2's ``EK`` has no effect (module docstring), so

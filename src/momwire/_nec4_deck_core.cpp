@@ -1797,8 +1797,9 @@ class Parser {
     }
 
     // -- execution
+    // `_Nec2Parser._unarmed_execute`: a further RP/NE/NH is read as strictly
+    // as the card that ran, in both dialects (momwire#1611)
     void unarmed_execute(const Card &card) {
-        if (dialect_ != Dialect::nec4) return;
         if (card.mnemonic == "RP") {
             far_field(card);
         } else if (card.mnemonic == "NE" || card.mnemonic == "NH") {

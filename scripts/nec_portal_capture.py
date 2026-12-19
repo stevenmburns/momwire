@@ -1100,6 +1100,40 @@ def _synthetic_decks() -> dict[str, str]:
         "XQ\n"
     )
 
+    # momwire#1465 / #1611: an RP, NE or NH card with nothing new since the
+    # run before it runs nothing, and still prints its table of that run,
+    # under its own echo and with nothing else (no input parameters, currents
+    # or power budget of its own). These four are the shapes #1465 measured:
+    # RP then NE, NE then RP, an XQ run then both, and two RP cards.
+    further_rp = "RP 0 7 13 1001 0 0 30 30 1000\n"
+    further_ne = "NE 0 3 1 3 -1. 0. -1. 1. 0. 1.\n"
+    further_head = _DIPOLE_GW + "GE 0\nEX 0 1 5 0 1.\nFR 0 1 0 0 30. 0\n"
+    decks["dipole_further_rp_ne"] = (
+        "CE dipole, RP then NE: both tables (momwire#1465)\n"
+        + further_head
+        + further_rp
+        + further_ne
+    )
+    decks["dipole_further_ne_rp"] = (
+        "CE dipole, NE then RP: both tables (momwire#1465)\n"
+        + further_head
+        + further_ne
+        + further_rp
+    )
+    decks["dipole_further_xq_rp_ne"] = (
+        "CE dipole, XQ then RP then NE: both tables (momwire#1465)\n"
+        + further_head
+        + "XQ\n"
+        + further_rp
+        + further_ne
+    )
+    decks["dipole_further_rp_rp"] = (
+        "CE dipole, two RP cards: both patterns (momwire#1465)\n"
+        + further_head
+        + further_rp
+        + "RP 0 3 1 1001 0 0 45 0 1000\n"
+    )
+
     # The jar's own deck, raw and as NEC2Daemon.submit() actually frames it.
     decks["split_dipole_qq"] = SPLIT_DIPOLE_QQ
     decks["split_dipole_qq_daemon_framed"] = DAEMON_PREFIX + SPLIT_DIPOLE_QQ

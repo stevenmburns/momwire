@@ -50,7 +50,9 @@ that changes nothing echoes its cards and prints its own table alone
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from . import _printout
 from ._printout import (
@@ -75,6 +77,8 @@ __all__ = [
     "SegmentValueRow",
     "ArcRow",
     "CatenaryRow",
+    "REPORT_CARDS",
+    "further_tables",
     "HelixRow",
     "MoveRow",
     "ReflectRow",
@@ -419,6 +423,55 @@ _FAR_GROUND_INDENT = " " * 40
 _SECTION_GAP = _printout._SECTION_GAP
 _PATTERN_GAP = _printout._PATTERN_GAP
 _STRUCTURE_GAP = _printout._STRUCTURE_GAP
+
+
+# --------------------------------------------------------------------------
+# the run plan: which execute card prints what
+# --------------------------------------------------------------------------
+
+# The execute cards that ask for a table of their own.
+REPORT_CARDS = frozenset({"RP", "NE", "NH"})
+
+
+def further_tables(
+    executes: Sequence[tuple[int, Any]], groups: Sequence[object | None]
+) -> tuple[list[int | None], dict[int, list[tuple[int, Any]]]]:
+    """Which execute card runs, and which only prints one more table of the
+    run before it (momwire#1463, momwire#1611).
+
+    ``executes`` is every execute card in deck order as ``(echo number,
+    card)``; ``groups`` is the deck reader's list, one entry per execute card,
+    ``None`` for a card it found nothing new for.  Returns ``(echo_at,
+    further)``: ``echo_at[k]`` is the echo number of the ``k``-th execute
+    card when it runs, ``None`` when it does not, and ``further`` maps a run's
+    group index to the ``(echo number, card)`` of every ``RP``/``NE``/``NH``
+    card after it that runs nothing.
+
+    Both printouts that serve a NEC-2 family deck print each such card's echo,
+    then that card's table read off the run already solved, and nothing else:
+    no input parameters, currents or power budget of its own.  The licensed
+    NEC-4.2 does (probes p20-p28), and so does nec2c (oracle
+    ``5b4az.ae6ty.1.17``: ``RP`` then ``NE``, ``NE`` then ``RP``, ``XQ`` then
+    both, and two ``RP`` cards, the four decks of momwire#1465 in
+    ``tests/fixtures/nec_portal/``).  An idle ``XQ`` is not among them: it
+    prints only its echo in both.  The layouts differ; the plan is this
+    function, shared by the NEC-4.2 slot (:mod:`._nec4`) and the nec2c portal
+    (:mod:`momwire.dropin.nec2c._portal`).
+    """
+    echo_at: list[int | None] = []
+    further: dict[int, list[tuple[int, Any]]] = {}
+    run = None
+    for index, ((number, card), group) in enumerate(zip(executes, groups, strict=True)):
+        if group is not None:
+            run = index
+            echo_at.append(number)
+            continue
+        echo_at.append(None)
+        if card.mnemonic in REPORT_CARDS and run is not None:
+            # The first execute card of a deck always runs, so a run stands
+            # in front of every idle card.
+            further.setdefault(run, []).append((number, card))
+    return echo_at, further
 
 
 # --------------------------------------------------------------------------

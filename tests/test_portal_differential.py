@@ -575,9 +575,10 @@ def test_the_support_matrix_covers_the_whole_corpus():
     # for the `PQ` charge report, plus the two momwire#1069 captured for load
     # scoping per execute group, plus the three momwire#1079 captured for
     # RP's XNDA digits, plus the one momwire#2001 captured for GM's renumbering
-    # in place. The count is written out so a deck that quietly stops being
-    # measured shows up here.
-    assert len(SUPPORTED) == 71
+    # in place, plus the four momwire#1611 captured for momwire#1465 (further
+    # RP/NE tables). The count is written out so a deck that quietly stops
+    # being measured shows up here.
+    assert len(SUPPORTED) == 75
 
 
 @pytest.mark.integration
