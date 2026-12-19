@@ -115,6 +115,27 @@ TWO_RODS = (
     "GW 1 4 0 0 -.5 0 0 0 .001\nGW 2 10 0 0 0 0 0 5 .001\n"
     "GW 3 4 {sep} 0 -.5 {sep} 0 0 .001\nGW 4 10 {sep} 0 0 {sep} 0 5 .001\n"
 )
+TWO_RODS_THICK = TWO_RODS.replace(" .001\n", " .01\n")
+
+
+def rods(spec) -> str:
+    """Buried rods each risen to its own crossing node and on as a monopole,
+    one `(x, radius)` per rod."""
+    out = []
+    for i, (x, a) in enumerate(spec):
+        out.append(f"GW {2 * i + 1} 4 {x} 0 -.5 {x} 0 0 {a}\n")
+        out.append(f"GW {2 * i + 2} 10 {x} 0 0 {x} 0 5 {a}\n")
+    return "".join(out)
+
+
+# momwire#2314: the pair binding the floor is the smallest separation / floor,
+# not the closest: 1 mm rods 0.015 m apart (0.75 of 0.02 m) and 5 mm rods
+# 0.02 m apart (0.667 of 0.03 m) bind on the 5 mm pair.
+MIXED_RADIUS_RODS = rods([(0, 0.001), (0.015, 0.001), (1, 0.005), (1.02, 0.005)])
+# ... and at a = 0.02 / 6 the two terms tie exactly (6 x 0.0033333333333333335
+# == 0.02 in binary): the floor is 0.02 m and the metre term is the one named.
+TIE_RODS = TWO_RODS.replace(" .001\n", " .0033333333333333335\n")
+GROUND = "GN 2 0 0 0 13 .005\n"
 
 CASES = [
     ("dipole", deck(DIPOLE, FR + "EX 0 1 6 0 1\nXQ\n"), "fronts"),
@@ -255,6 +276,49 @@ CASES = [
         ),
         "fronts",
     ),
+    # momwire#2314: 10 mm rods, where six radii (0.06 m) binds over 0.02 m
+    (
+        "two_thick_crossing_nodes_5cm",
+        deck(
+            TWO_RODS_THICK.format(sep=0.05),
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
+    (
+        "two_thick_crossing_nodes_12cm",
+        deck(
+            TWO_RODS_THICK.format(sep=0.12),
+            "GN 2 0 0 0 13 .005\n" + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
+    # momwire#2314: the binding pair, and the tie between the two terms
+    (
+        "mixed_radius_crossing_nodes",
+        deck(MIXED_RADIUS_RODS, GROUND + FR + "EX 0 2 3 0 1\nXQ\n", ge="GE -1"),
+        "fronts",
+    ),
+    (
+        "tie_crossing_nodes_under",
+        deck(
+            TIE_RODS.format(sep=0.0199),
+            GROUND + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
+    (
+        "tie_crossing_nodes_at",
+        deck(
+            TIE_RODS.format(sep=0.02),
+            GROUND + FR + "EX 0 2 3 0 1\nXQ\n",
+            ge="GE -1",
+        ),
+        "fronts",
+    ),
     # momwire#1042: a wire listed twice is solved once, or refused by name
     (
         "duplicate_merged",
@@ -293,14 +357,33 @@ def test_a_hand_written_deck_has_the_same_front(name, text, expect, acc):
 def test_crossing_nodes_under_the_floor_refuse_with_the_floor_words(acc):
     """momwire#2209: at 1 cm the C++ half refuses on the 0.02 m crossing-node
     floor (and names the remedy), not on the one-node rule; at 5 cm it does
-    not reach the floor."""
+    not reach the floor. momwire#2314: 10 mm rods refuse at 5 cm on the
+    six-radii term, which the sentence names, and are served at 12 cm. The
+    pair named is the first argmin of separation / floor, and at a = 0.02 / 6
+    m, where the two terms tie, the metre term is the one named."""
     names = dict((c[0], c[1]) for c in CASES)
     under = nc.cxx_front(names["two_crossing_nodes_1cm"], acc)
     over = nc.cxx_front(names["two_crossing_nodes_5cm"], acc)
-    floor = "from 0.02 m apart".encode().hex()
+    floor = "from max(0.02 m, 6 x the larger wire radius at either node) apart".encode().hex()
     remedy = "Move the two nodes at least 0.02 m apart".encode().hex()
     assert floor in under and remedy in under
     assert floor not in over
+    thick = nc.cxx_front(names["two_thick_crossing_nodes_5cm"], acc)
+    thick_over = nc.cxx_front(names["two_thick_crossing_nodes_12cm"], acc)
+    binds = "Here the wire radius binds: a = 0.01 m, so the floor is 6a = 0.06 m"
+    assert binds.encode().hex() in thick
+    assert "or use thinner wires at them".encode().hex() in thick
+    assert floor not in thick_over
+    # the binding pair is junctions 2 and 3 (the 5 mm rods), not the closest
+    mixed = nc.cxx_front(names["mixed_radius_crossing_nodes"], acc)
+    pair = "crossing junctions 2 and 3, at (1, 0) and (1.02, 0), stand 0.02 m"
+    assert pair.encode().hex() in mixed
+    assert "a = 0.005 m, so the floor is 6a = 0.03 m".encode().hex() in mixed
+    # the tie: the floor is 0.02 m, the metre term is named, 0.02 m is served
+    tie = nc.cxx_front(names["tie_crossing_nodes_under"], acc)
+    assert "Here the 0.02 m term binds (a = 0.00333333 m".encode().hex() in tie
+    assert "or use thinner wires".encode().hex() not in tie
+    assert floor not in nc.cxx_front(names["tie_crossing_nodes_at"], acc)
 
 
 def _values(dump: str, name: str) -> list[str]:

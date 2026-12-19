@@ -943,7 +943,8 @@ Measured 2026-09-22 (`tests/test_razor_two_radius_1149.py`,
 ### Several crossing nodes, the pre-flight, the advisory (momwire#1149 U2b)
 
 The shared scope serves any number of crossing nodes from
-`MIN_CROSSING_NODE_SEPARATION_M` apart (antennaknobs plan U9), and razor's
+`crossing_node_floor` apart, max(0.02 m, 6 wire radii) (antennaknobs plan
+U9, momwire#2314), and razor's
 fill never assumed one: every crossing tent is a column of the one node term,
 and the cross-node pairs are the same formula at a larger separation. Those
 pairs are not small beside the own-node ones — the term is the remainder's
