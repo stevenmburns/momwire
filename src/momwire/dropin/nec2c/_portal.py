@@ -1673,6 +1673,23 @@ def _loading_cell(value: float | None) -> str:
 # --------------------------------------------------------------------------
 
 
+def _advise_r_resolution(entry, port, v_gap, v_applied, i_source):
+    """momwire#1101: hand an H-matrix solve its served drive, so it can say
+    when its own error estimate is as large as the R it served
+    (`HMatrixSolver.advise_r_resolution`). One source only, where the served
+    drive is its own adjoint; the answer is not touched."""
+    advise = getattr(entry["solver"], "advise_r_resolution", None)
+    current = complex(i_source[port])
+    if advise is None or current == 0:
+        return
+    advise(
+        entry["signs"] * v_gap,
+        current,
+        complex(v_applied[port]) / current,
+        coeffs=entry["X"],
+    )
+
+
 def _y_and_port_coeffs(solver):
     """``(Y, X)`` from ONE momwire fill: the short-circuit port admittance
     matrix and the per-port basis-coefficient columns behind it — momwire's
@@ -2643,6 +2660,8 @@ class DeckSolver:
             driven = [(port, segment, complex(v_applied[port]))]
 
         coeffs = entry["X"] @ (entry["signs"] * v_gap)
+        if not phased and len(driven) == 1:
+            _advise_r_resolution(entry, driven[0][0], v_gap, v_applied, i_source)
         seg_currents = self._segment_currents(entry["solver"], coeffs)
         # omega from the operator's own wavelength, not from the deck's MHz
         # field: the two agree, and this is the one the solve ran at.

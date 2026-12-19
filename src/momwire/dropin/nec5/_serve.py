@@ -5779,6 +5779,29 @@ def _in_stage(name: str, build):
         return build()
 
 
+def _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrators):
+    """momwire#1101: hand an H-matrix solve its served drive, so it can say
+    when its own error estimate is as large as the R it served
+    (`HMatrixSolver.advise_r_resolution`). One voltage source only, where the
+    served drive is its own adjoint; the answer is not touched."""
+    advise = getattr(solver, "advise_r_resolution", None)
+    if advise is None or len(deck.sources) != 1:
+        return
+    (source,) = deck.sources
+    if source.at in gyrators:
+        return
+    index = by_address[source.at].index
+    current = complex(state.i_source[index])
+    if current == 0:
+        return
+    advise(
+        _lapack.matmul(_transform(mesh), state.v_gap),
+        current,
+        complex(state.v_applied[index]) / current,
+        coeffs=solution.coeffs,
+    )
+
+
 def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
     structure = prepared.structure
     mesh = prepared.mesh
@@ -5816,6 +5839,7 @@ def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
         for source in deck.sources
     )
     p_in = float(sum(row.power for row in source_rows))
+    _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrators)
     # Every wire was a perfect conductor at this seam through momwire#1082
     # (the dialect had no LD 5 and no IS), so the budget's WIRE LOSS line
     # used to carry the LD loads' watts and nothing else — which is where
