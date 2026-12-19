@@ -1,0 +1,24 @@
+# momwire#2314 v2 census, 3a49851df213ff0c250a621bc9e1831e398fd765, Rocketlake 2026-12-19
+# python census_table.py <one census dir per lane>  (gates-v2.sh census)
+test: 1467 checks, 229 sites; served->served 1425, refused->refused 24, served->refused 18, refused->served 0
+integration: 0 checks, 0 sites; served->served 0, refused->refused 0, served->refused 0, refused->served 0
+slow: 521 checks, 68 sites; served->served 521, refused->refused 0, served->refused 0, refused->served 0
+crossgate: 4 checks, 2 sites; served->served 4, refused->refused 0, served->refused 0, refused->served 0
+nightly: 0 checks, 0 sites; served->served 0, refused->refused 0, served->refused 0, refused->served 0
+memgate: 0 checks, 0 sites; served->served 0, refused->refused 0, served->refused 0, refused->served 0
+goldens: 0 checks, 0 sites; served->served 0, refused->refused 0, served->refused 0, refused->served 0
+stable: 12 checks, 1 sites; served->served 12, refused->refused 0, served->refused 0, refused->served 0
+sa-razor2p: 44 checks, 9 sites; served->served 44, refused->refused 0, served->refused 0, refused->served 0
+sa-bs2: 76 checks, 11 sites; served->served 76, refused->refused 0, served->refused 0, refused->served 0
+sa-nec42: 12 checks, 2 sites; served->served 12, refused->refused 0, served->refused 0, refused->served 0
+exe-razor2p: 18 checks, 2 sites; served->served 18, refused->refused 0, served->refused 0, refused->served 0
+exe-bs2: 28 checks, 2 sites; served->served 28, refused->refused 0, served->refused 0, refused->served 0
+all lanes: 2182 checks, {(False, False): 2140, (True, True): 24, (False, True): 18}
+flips: 18 checks at 7 sites
+  test  served->refused  a=0.005 sep=0.04  x3  tests/test_crossing_node_floor_2314.py::test_a_two_radius_deck_takes_the_larger_radius_at_its_nodes
+  test  served->refused  a=0.004 sep=0.03996  x3  tests/test_crossing_node_floor_2314.py::test_served_just_over_the_floor_and_refused_just_under_it[0.004-0.05-0.04]
+  test  served->refused  a=0.01 sep=0.0999  x3  tests/test_crossing_node_floor_2314.py::test_served_just_over_the_floor_and_refused_just_under_it[0.01-0.0125-0.1]
+  test  served->refused  a=0.01 sep=0.0999  x3  tests/test_crossing_node_floor_2314.py::test_served_just_over_the_floor_and_refused_just_under_it[0.01-0.1-0.1]
+  test  served->refused  a=0.01 sep=0.02  x3  tests/test_crossing_node_floor_2314.py::test_ten_millimetre_wires_whose_surfaces_touch_are_refused
+  test  served->refused  a=0.01 sep=0.08  x2  tests/test_razor_core_standalone.py::test_crossing_nodes_under_the_floor_are_refused_as_python_refuses[thick_8cm]
+  test  served->refused  a=0.01 sep=0.05  x1  tests/test_sinusoidal_front_core.py::test_a_hand_written_deck_has_the_same_front[two_thick_crossing_nodes_5cm]
