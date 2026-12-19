@@ -1122,12 +1122,17 @@ def test_gu3_9_the_depth_range_is_keyed_exactly_and_the_radius_is_bucketed():
     assert g1 is g2, "the radius bucket stopped sharing"
     g3 = trans.get_grid_below_above(et, kp, 2.0, 0.15, 0.16, om)
     assert g3 is not g1, "the depth range got bucketed"
-    # node positions really do coincide across radius buckets
+    # node positions really do coincide across radius buckets: since
+    # momwire#2215 each bucket takes its own integer subdivision of the
+    # shipped step (`r_subdivision`), so it is the SHIPPED nodes, every
+    # r_subdiv-th from the inner pad, that coincide
     g4 = trans.get_grid_below_above(et, kp, 20.0, 0.15, 0.15, om)
-    n = min(g1.n_r, g4.n_r)
-    r1 = np.exp(g1.lnr0 + g1.dlnr * np.arange(n))
-    r4 = np.exp(g4.lnr0 + g4.dlnr * np.arange(n))
-    assert np.allclose(r1, r4, rtol=0, atol=1e-12)
+    pad = trans._PAD_ROWS
+    r1 = np.exp(g1.lnr0 + g1.dlnr * np.arange(g1.n_r))[pad :: g1.r_subdiv]
+    r4 = np.exp(g4.lnr0 + g4.dlnr * np.arange(g4.n_r))[pad :: g4.r_subdiv]
+    n = min(r1.size, r4.size)
+    assert n >= 4
+    assert np.allclose(r1[:n], r4[:n], rtol=0, atol=1e-12)
     som._GRID_CACHE.clear()
 
 

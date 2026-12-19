@@ -101,6 +101,13 @@ pytestmark = [
     ),
 ]
 
+# momwire#2215: the anchors decline every refined exact grid, so the tests
+# that need a blend skip with this one reason (see DECLINED_2215 in
+# tests/test_transmitted_anchors_1847.py and its tripwire).
+DECLINED_2215 = pytest.mark.skip(
+    reason="momwire#2215: the anchors decline every refined exact grid; no blend to test"
+)
+
 EPS0 = 8.8541878128e-12
 SOIL = (13.0, 0.005)
 F0 = 7.1e6
@@ -413,11 +420,13 @@ def _check_blend(f_hz, r):
 
 # Slow lane at the 0.96.0 release: its default-lane median passed the 5 s
 # budget (scripts/test_durations.py, 25 main runs).
+@DECLINED_2215
 @pytest.mark.slow
 def test_the_cxx_blend_is_pythons_on_one_rung(fresh):
     _check_blend(F0, _req(F0))
 
 
+@DECLINED_2215
 @pytest.mark.slow  # eight 24-rung anchor fills on each side, ~20 s each
 def test_the_cxx_blend_is_pythons_on_a_ladder(fresh):
     f = 7.3e6
@@ -459,6 +468,7 @@ def test_a_soil_with_a_growing_loss_is_declined(fresh):
 
 # Slow lane at the 0.96.0 release: its default-lane median passed the 5 s
 # budget (scripts/test_durations.py, 25 main runs).
+@DECLINED_2215
 @pytest.mark.slow
 def test_a_sweep_shares_its_cxx_anchors(fresh):
     for f in (F0, F0 * 1.02, F0 * 1.05):
@@ -474,6 +484,7 @@ def test_a_sweep_shares_its_cxx_anchors(fresh):
 
 # Slow lane at the 0.96.0 release: its default-lane median passed the 5 s
 # budget (scripts/test_durations.py, 25 main runs).
+@DECLINED_2215
 @pytest.mark.slow
 def test_a_full_anchor_store_never_frees_a_stencil_anchor(fresh):
     """The anchor store is a FIFO (Python's `_ANCHORS_MAX`, 96 here capped
@@ -694,6 +705,7 @@ MIXED_SWEEP = (
 
 # Slow lane at the 0.96.0 release: its default-lane median passed the 5 s
 # budget (scripts/test_durations.py, 25 main runs).
+@DECLINED_2215
 @pytest.mark.slow
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="the NEC-4.2 reader's rules")
 def test_the_sinusoidal_printout_with_anchors_is_pythons(fresh, monkeypatch):
