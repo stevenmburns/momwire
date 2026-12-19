@@ -1,0 +1,9 @@
+CM m8free_split: vertical cut at the 0.333 m feed (1 + 14 segments), node gap
+CE
+GW 1 1 0.0 0.0 1.0 0.0 0.0 1.333333333 0.001
+GW 10 14 0.0 0.0 1.333333333 0.0 0.0 11.0 0.001
+GE 0 0
+EX 0 1 1 0 1.0 0.0
+FR 0 1 0 0 7.0 0
+XQ
+EN

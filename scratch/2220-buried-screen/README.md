@@ -207,3 +207,67 @@ python table.py > results.md
 ```
 (`m6_d2_nec5` is the committed fixture `d2_elev_screen.nec5.nec` with its
 NE/NH cards dropped and `XQ` added.)
+
+## Addendum 2026-12-19: the proposed cut already ships, as `feed_break` (#2407)
+
+The proposal above already exists. momwire's opt-in feature `feed_break`
+(momwire#2407; `bspline.py` `_feed_break_knots`, `_halved_wire_geometry`)
+solves a point feed at a segment centre as two half-segments with a C0 break
+between them. This is the cut, made on the slot's own front end, which the
+caveat above said had not been measured. It was run here two ways:
+
+- the shipped slot: `MOMWIRE_X_FEED_BREAK=1 momwire-nec42-bs2`
+  (`runs/*/launch_bs2fb/`);
+- `run_mw.py ... bs2fb` (the roster entry plus `feed_break=True`).
+
+The two agree digit for digit on every deck.
+
+It engaged on every run:
+
+- no `FeedBreakDeclined`, and no warning other than the buried-wire EK
+  advisory that d2 always carries;
+- `_feed_break_acts()` is True;
+- the knot inserted at arclength 0.333333 m is visible in the solved mesh:
+  17 / 47 / 137 knots on the vertical for 15 / 45 / 135 segments, one more
+  than the plain mesh;
+- the broken knot index is 1 / 2 / 5, as the `feed_break` field in
+  `runs/m4*/fb.jsonl` records;
+- the printout's line 2 reads `+feed_break uncertified on this platform` (the
+  feature's reach does not cover haswell).
+
+|ΔZ/Z| against the converged Z of the main study (bs2-cut through the NEC-5
+seam at N = 150: d2 24.909 − j6461.9, free space 10.491 − j6502.4; about
+±1 %, from the residual gap-capacitance drift):
+
+| deck | mesh | NEC-4.2 | bs2 slot (uncut) | bs2 + feed_break | bs2 cut (NEC-5 seam) |
+|---|---|---|---|---|---|
+| d2 as filed | ×1 | 49.0 % | 23.7 % | **1.58 %** | 1.89 % (1 + 14 split), 1.57 % at N = 30 |
+| d2 | ×3 | 14.8 % | 10.3 % | **0.47 %** | 0.39 % at N = 90 |
+| d2 | ×9 | 5.8 % | 4.2 % | **0.30 %** | (reference lane) |
+| vertical alone, free space | ×1 | 49.3 % | 23.9 % | **1.58 %** | — |
+| vertical alone | ×3 | 14.9 % | 10.4 % | **0.47 %** | — |
+| vertical alone | ×9 | 5.8 % | 4.2 % | **0.31 %** | — |
+
+The bs2 + feed_break Z values are:
+
+- d2: 25.450 − j6564.0 / 25.037 − j6492.3 / 24.752 − j6442.2
+- free space: 10.721 − j6605.3 / 10.546 − j6533.0 / 10.425 − j6482.4
+
+How to read the table:
+
+- With `feed_break`, the slot's bs2 is within 1.6 % of the converged Z at the
+  deck's own mesh, against 23.7 % without it, and it tracks the cut NEC-5-seam
+  lane. The reference is itself a cut-bs2 lane. The independent check is that
+  NEC-4.2 and razor2p rise onto the same value from below, and bs2 +
+  feed_break moves less than 2 % across ×1–×9 while the uncut lane moves 20 %.
+- Against NEC-4.2, `feed_break` makes the slot's agreement WORSE: 31.8 % at
+  ×1, 5.8 % at ×9 (`results.md`). That is NEC-4.2's unconverged answer, as
+  the main study found.
+
+**d2 is evidence for promoting `feed_break`.** It is a NEC-4.2-slot deck, with
+no buried fed wire, where the flag takes bs2 from 24 % to 1.6 % off the
+converged answer at the user's mesh. The same holds on the vertical in free
+space, so the evidence does not depend on burial. The proposal reduces to
+promoting `feed_break`, which is Steve's call. It also needs the caution
+already stated: the NEC-4.2 comparison tables will read worse on decks like
+this one, because NEC-4.2 is the unconverged engine.

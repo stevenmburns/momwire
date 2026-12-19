@@ -1,0 +1,8 @@
+CM m7free_j1 N=30, feed moved to the 0.333 m knot by run_mw
+CE
+GW 1 30 0.0 0.0 1.0 0.0 0.0 11.0 0.001
+GE 0
+EX 0 1 1 0 1.0 0.0
+FR 0 1 0 0 7.0 0
+XQ
+EN

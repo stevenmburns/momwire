@@ -1,0 +1,1 @@
+{"deck": "m7free_j2", "engine": "bs2@0.333333", "z": [13.41292089253908, -7374.080357362012], "wall_s": 0.245, "feeds": [[0, 0.083333]], "extended_kernel": true, "solver": "BSplineSolver", "feed_model": "point", "solver_feeds": [[0, 0.3333333333333333]], "exact_kernel": "False", "warnings": [], "momwire": "0.108.0"}

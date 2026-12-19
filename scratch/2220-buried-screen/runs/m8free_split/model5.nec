@@ -1,0 +1,9 @@
+CM m8free_split: the same, vertical alone in free space
+CE
+GW 1 1 0.0 0.0 1.0 0.0 0.0 1.333333333 0.001
+GW 10 14 0.0 0.0 1.333333333 0.0 0.0 11.0 0.001
+GE 0 0
+EX 0 1 1 0 1.0 0.0
+FR 0 1 0 0 7.0 0
+XQ
+EN

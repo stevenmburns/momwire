@@ -35,10 +35,31 @@ EXTRA = {
     "bs2": ("bs2", {}),
     "bs2seg": ("bs2", {"feed_model": "segment"}),
     "bs2smooth": ("bs2", {"feed_smoothing_factor": 1.0}),
+    # README addendum 2026-12-19: the shipped opt-in cut (momwire#2407)
+    "bs2fb": ("bs2", {"feed_break": True}),
     "sinusoidal": ("sinusoidal", {}),
 }
 # "<engine>_rk": the same, with build_solver(extended_kernel=False) -- the
 # reduced thin-wire kernel, which is what sinusoidal falls back to here.
+
+
+def _feed_break_report(s):
+    """Did feed_break engage: its own predicate, the broken knots, and the
+    knots it inserted (read off the solver's cached geometry)."""
+    if not hasattr(s, "_feed_break_acts"):
+        return None
+    rep = {"on": bool(getattr(s, "_feed_break", False)), "acts": s._feed_break_acts()}
+    cache = getattr(s, "_feed_break_cache", None)
+    if cache is not None:
+        geom, sites = cache
+        rep["sites"] = {str(w): [int(k) for k in ks] for w, ks in sites.items()}
+        rep["inserted_arc"] = {}
+        for w in sites:
+            arc = geom["per_wire"][w]["arc_at_knot"]
+            ins = s._inserted_knots(geom, w)
+            rep["inserted_arc"][str(w)] = [round(float(arc[i]), 6) for i in ins]
+            rep[f"n_knots_wire_{w}"] = len(arc)
+    return rep
 
 
 def main():
@@ -91,6 +112,7 @@ def main():
         "solver_feeds": [[int(f[0]), float(f[1])] for f in s.feeds],
         "exact_kernel": str(getattr(s, "exact_kernel", None)),
         "warnings": sorted({str(w.message)[:120] for w in caught}),
+        "feed_break": _feed_break_report(s),
         "momwire": getattr(momwire, "__version__", None)
         or __import__("importlib.metadata").metadata.version("momwire"),
     }
