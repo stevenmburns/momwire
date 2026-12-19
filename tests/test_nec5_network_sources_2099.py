@@ -19,6 +19,11 @@ there):
 * **#2098, the connection-point table.** Points whose address carries an
   EX 0 print after the rest, each group in card order; with an EX 0 at every
   point there is no table.
+* **#2274, the power budget.** An EX 0 at a network connection point is HELD
+  there rather than counted as feeding the structure, and so is an EX 4
+  whose nearest EX 0 card above it is held. NETWORK LOSS is the held rows'
+  watts less what the connection points deliver, and RADIATED is INPUT less
+  both losses, negative when the held rows outweigh the structure's share.
 
 razor2p is NEC-5's formulation twin and is held to the rows at 1e-3, the
 tolerance tests/test_nec5_series_ex_one_gap.py holds the off-network repeat
@@ -124,6 +129,71 @@ def test_razor_2p_lands_on_the_licensed_rows(name):
     scale = max(abs(c) for c in theirs)
     assert max(abs(a - b) for a, b in zip(mine, theirs, strict=True)) < (
         TWIN_TOLERANCE * scale
+    )
+
+
+SERIES = Path(__file__).parent / "fixtures" / "nec5_series_ex"
+SERIES_AT_NETWORK = ("network_one_card", "network_two_halves", "nt_two_halves")
+BUDGET = ("INPUT POWER", "RADIATED POWER", "WIRE LOSS", "NETWORK LOSS", "EFFICIENCY")
+# the seam's presence floor for the NETWORK LOSS line, relative to INPUT
+# POWER (`_serve._NETWORK_LOSS_DUST`); NEC-5 prints its round-off crumbs
+NETWORK_LOSS_DUST = 1e-9
+
+
+def _budget(lines: list[str]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for line in lines:
+        for label in BUDGET:
+            if line.strip().startswith(label):
+                out[label] = float(line.split("=")[1].split()[0])
+    out.setdefault("NETWORK LOSS", 0.0)
+    if out["NETWORK LOSS"] < NETWORK_LOSS_DUST * max(out["INPUT POWER"], 1.0):
+        out["NETWORK LOSS"] = 0.0
+    return out
+
+
+@pytest.mark.parametrize(
+    "path",
+    [FIXTURES / f"{name}.nec" for name in SERVED]
+    + [SERIES / f"{name}.nec" for name in SERIES_AT_NETWORK],
+    ids=lambda path: path.stem,
+)
+def test_razor_2p_lands_on_the_licensed_budget(path):
+    """#2274: every line of the budget, the negative radiated powers of
+    `probe_loaded_tl_end` and `tl_end_probe_pair_ex4` included, each held to
+    the twin's tolerance of the input power, and the NETWORK LOSS line present
+    exactly where the oracle prints one above the dust."""
+    ours = _budget(render(path.read_text(), basis=TWIN).splitlines())
+    lines = path.with_suffix(".out").read_text(encoding="latin-1").splitlines()
+    theirs = _budget(lines)
+    scale = theirs["INPUT POWER"]
+    for label in BUDGET[:4]:
+        assert abs(ours[label] - theirs[label]) < TWIN_TOLERANCE * scale, label
+    assert abs(ours["EFFICIENCY"] - theirs["EFFICIENCY"]) < 100 * TWIN_TOLERANCE
+    assert (ours["NETWORK LOSS"] > 0) == (theirs["NETWORK LOSS"] > 0)
+
+
+@pytest.mark.parametrize("basis", BASES)
+def test_an_ex4_below_a_held_probe_is_held_too(basis):
+    """#2274's card order, exact inside one basis. `probe_loaded_tl_end` cards
+    a probe at a TL end above an off-network EX 4, and NEC-5 holds the EX 4
+    with it: its whole row is NETWORK LOSS and the efficiency prints -25.60 %.
+    `order_ex4_above_tl_end_probe` is the same deck with the two cards
+    swapped, and there the EX 4 feeds the structure."""
+    held = serve(parse_nec5(deck("probe_loaded_tl_end")), basis=basis)
+    counted = serve(parse_nec5(deck("order_ex4_above_tl_end_probe")), basis=basis)
+    kinds = [s.kind for s in parse_nec5(deck("probe_loaded_tl_end")).sources]
+    ex4 = held.sources[kinds.index(4)]
+    budget, other = held.power, counted.power
+    assert other.input_power == pytest.approx(budget.input_power, rel=1e-9)
+    assert other.network_loss is None
+    assert budget.network_loss == pytest.approx(ex4.power, rel=1e-6)
+    assert budget.radiated_power < 0
+    assert budget.radiated_power == pytest.approx(
+        budget.input_power - budget.wire_loss - budget.network_loss, rel=1e-9
+    )
+    assert other.radiated_power == pytest.approx(
+        other.input_power - other.wire_loss, rel=1e-9
     )
 
 

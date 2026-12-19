@@ -22,6 +22,10 @@ deck of the executables' corpus gate.
 | `cut_pair_loaded.nec` | #2096 with an `LD 4` on one side |
 | `order_two_tl.nec` | #2098: two `TL` cards, an `EX 0` on one end of each: the points without one print first |
 | `order_all_points_driven.nec` | #2098: an `EX 0` at every connection point: no connection-point table |
+| `order_ex4_above_tl_end_probe.nec` | #2274: `probe_loaded_tl_end` with its two cards swapped: the `EX 4` above the probe feeds the structure |
+| `order_ex4_either_side_of_tl_end_probe.nec` | #2274: an `EX 4` above a `TL`-end probe is counted and one below it is held |
+| `order_ex4_at_tl_end_above_probe.nec` | #2274: an `EX 4` at a `TL` end with no `EX 0` above it is counted (efficiency over 100 %) |
+| `order_nt_end_probe_above_ex4_at_far_end.nec` | #2274: an `EX 4` at the far `NT` end below a held probe is held |
 
 What NEC-5 prints, observed:
 
@@ -40,8 +44,18 @@ What NEC-5 prints, observed:
   those carrying one, each in card order; with an `EX 0` at every point there
   is no table.
 
-Not covered: the power budget. On eight of these decks (every one with a
-source at a `TL` end, and `nt_end_pair`) NEC-5's RADIATED POWER and NETWORK
-LOSS lines differ from the seam's, as they already did on
-`nec5_series_ex/network_one_card`, served before these shapes were; the
-cut pairs and `probe_loaded_nt_end` agree.
+The power budget (momwire#2274, probes in `scratch/2274-power-budget/`):
+
+* An `EX 0` whose address is a connection point is HELD: its row is not
+  counted as feeding the structure. An `EX 4` is held when the nearest `EX 0`
+  card above it is held, wherever the `EX 4` itself sits.
+* `NETWORK LOSS` = the held rows' watts − Σ(connection-point powers, every
+  point, printed or not); `RADIATED POWER` = `INPUT POWER` − `NETWORK LOSS` −
+  `WIRE LOSS`; the `NETWORK LOSS` line prints only when it is positive.
+* Held rows can outweigh the structure's share: `probe_loaded_tl_end` and
+  `tl_end_probe_pair_ex4` print a radiated power of −4.8650 W and an
+  efficiency of −25.60 %.
+
+Re-running these decks through NEC-5 on 2026-12-19 reproduced every printout
+except for its round-off crumbs: a `NETWORK LOSS` line of order 1e-17 W, and
+the last digit of a 1e-10 V probe's connection-point impedance.
