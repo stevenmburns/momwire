@@ -684,9 +684,26 @@ def _halved_wire_geometry(pl, npe_list, halve, w_idx):
 
 
 class FeedBreakDeclined(UserWarning):
-    """`feed_break` is on, but a point feed does not sit on one of its
-    wire's interior knots (momwire#2407): the middle of a segment, or a
-    wire's end. That feed is solved as the flag-off route solves it."""
+    """`feed_break` is on, but a point port does not sit on one of its
+    wire's interior knots or segment centres (the middle of a segment off
+    its centre, or a wire's end), or the segments beside its break would be
+    under `FEED_BREAK_MIN_H_OVER_A` radii long (momwire#2407). That port is
+    solved as the flag-off route solves it. Warned only when the feature
+    was asked for (its keyword True, or its variable on), not when it is
+    merely on by default: a decline is then the rule, not news."""
+
+
+# momwire#2407's guard: the break is kept only where the SOLVED segments on
+# either side of it are at least this many radii long (half the caller's
+# segment at a centre port, the two neighbours at a knot port). Measured
+# (scratch/2407-sites/PLAN.md, section 5): on a ladder the uncut spelling
+# converges onto the cut one while the solved segment beside the break is
+# 5.05 radii or more, in free space and buried alike (0.5 m dipole at
+# 300 MHz, a = 0.25..2 mm; 1 m deep in er 13, sigma 0.005; 10 m at
+# 7.15 MHz); at 3.79 radii it stops (flat), and at 3.37 and below the cut
+# spelling's own short-segment fault takes over (bs2's reduced kernel on a
+# node gap's segments). 4 sits in that gap.
+FEED_BREAK_MIN_H_OVER_A = 4.0
 
 
 def _feed_break_knots(arc, breaks, d):
@@ -2192,6 +2209,9 @@ class BSplineSolver(
         # interior knot (`_feed_break_sites`). Off is the flag-off basis, bit
         # for bit: no break is ever computed.
         self._feed_break = bound["feed_break"]
+        # Asked for (keyword True or variable on), not merely on by default:
+        # only then is a decline worth a warning (`FeedBreakDeclined`).
+        self._feed_break_asked = _features.requested("feed_break", feed_break) is True
         self._feed_break_cache = None
         if degree < 1:
             raise ValueError(f"degree must be >= 1, got {degree}")
@@ -3766,9 +3786,11 @@ class BSplineSolver(
           no measured gain (scratch/2407-sites/PLAN.md). Silent: it is the
           rule, not a refusal.
         - a port neither on a knot nor on a segment centre, or on a wire's
-          end: warned once (`FeedBreakDeclined`).
+          end, and a port whose solved segments beside the break would be
+          under `FEED_BREAK_MIN_H_OVER_A` radii (the guard): declined, warned
+          once when the feature was asked for (`FeedBreakDeclined`).
 
-        Read off the wires, counts and feeds alone."""
+        Read off the wires, counts, radii and feeds alone."""
         cached = getattr(self, "_feed_refine_cache", None)
         if cached is not None:
             return cached
@@ -3807,7 +3829,8 @@ class BSplineSolver(
             else:
                 declined.append((int(w_i), s_f))
                 placed.append(None)
-        if declined:
+        asked = getattr(self, "_feed_break_asked", True)
+        if declined and asked:
             warnings.warn(
                 "feed_break: "
                 + ", ".join(f"the feed on wire {w} at {s:.6g} m" for w, s in declined)
@@ -3818,20 +3841,44 @@ class BSplineSolver(
             )
         ports = set()
         sites: dict[int, set] = {}
+        short = []
         for i, p in enumerate(placed):
             if p is None:
                 continue
-            w, u, _h = p
+            w, u, h = p
             if any(
                 j != i and q is not None and q[0] == w and abs(q[1] - u) <= 2
                 for j, q in enumerate(placed)
             ):
                 continue  # a run
+            # the guard: the solved segments beside the break
+            a = float(self._radius_per_wire[w])
+            h_s = (
+                0.5 * float(h[(u - 1) // 2])
+                if u % 2
+                else min(float(h[u // 2 - 1]), float(h[u // 2]))
+            )
+            if h_s < FEED_BREAK_MIN_H_OVER_A * a:
+                short.append((w, h_s / a))
+                continue
             ports.add(i)
             if u % 2:
                 sites.setdefault(w, set()).add((u - 1) // 2)
             else:
                 self._feed_on_knot = True
+        if short and asked:
+            warnings.warn(
+                "feed_break: "
+                + ", ".join(
+                    f"the port on wire {w} would break between segments "
+                    f"{r:.3g} radii long"
+                    for w, r in short
+                )
+                + f", under the {FEED_BREAK_MIN_H_OVER_A:g} below which the break "
+                "stops helping, so it is solved without the break (momwire#2407)",
+                FeedBreakDeclined,
+                stacklevel=4,
+            )
         self._feed_break_ports = frozenset(ports)
         out = {w: tuple(sorted(v)) for w, v in sorted(sites.items())}
         self._feed_refine_cache = out

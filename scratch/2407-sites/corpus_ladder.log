@@ -1,0 +1,23 @@
+== p3_rlc_loads.nec: reference rung x27 off 59.479-113.973j on 59.479-113.973j
+  x1   off 60.856-123.400j  on 59.268-115.652j  |on-off| 5.75e-02  vs off-ref: off 7.41e-02 on 1.32e-02  vs on-ref: off 7.41e-02 on 1.32e-02
+  x3   off 60.110-118.455j  on 59.223-114.187j  |on-off| 3.28e-02  vs off-ref: off 3.52e-02 on 2.60e-03  vs on-ref: off 3.52e-02 on 2.60e-03
+  x9   off 59.738-115.816j  on 59.081-112.625j  |on-off| 2.50e-02  vs off-ref: off 1.45e-02 on 1.09e-02  vs on-ref: off 1.45e-02 on 1.09e-02
+  x27  off 59.479-113.973j  on 59.479-113.973j  |on-off| 0.00e+00  vs off-ref: off 0.00e+00 on 0.00e+00  vs on-ref: off 0.00e+00 on 0.00e+00
+== 0225_dipole-ld4.nec: reference rung x27 off 108.724+39.999j on 108.724+39.999j
+  x1   off 106.555+39.723j  on 107.811+37.932j  |on-off| 1.92e-02  vs off-ref: off 1.89e-02 on 1.95e-02  vs on-ref: off 1.89e-02 on 1.95e-02
+  x3   off 107.612+39.775j  on 108.362+38.716j  |on-off| 1.13e-02  vs off-ref: off 9.79e-03 on 1.15e-02  vs on-ref: off 9.79e-03 on 1.15e-02
+  x9   off 108.259+39.925j  on 108.844+39.102j  |on-off| 8.75e-03  vs off-ref: off 4.06e-03 on 7.82e-03  vs on-ref: off 4.06e-03 on 7.82e-03
+  x27  off 108.724+39.999j  on 108.724+39.999j  |on-off| 0.00e+00  vs off-ref: off 0.00e+00 on 0.00e+00  vs on-ref: off 0.00e+00 on 0.00e+00
+== 0233_dipole-13p9mhz-xq.nec: reference rung x27 off 0.094-8264.560j on 0.094-8264.560j
+  x1   off 0.107-8867.890j  on 0.094-8314.620j  |on-off| 6.24e-02  vs off-ref: off 7.30e-02 on 6.06e-03  vs on-ref: off 7.30e-02 on 6.06e-03
+  x3   off 0.100-8547.310j  on 0.093-8241.470j  |on-off| 3.58e-02  vs off-ref: off 3.42e-02 on 2.79e-03  vs on-ref: off 3.42e-02 on 2.79e-03
+  x9   off 0.096-8381.110j  on 0.091-8152.370j  |on-off| 2.73e-02  vs off-ref: off 1.41e-02 on 1.36e-02  vs on-ref: off 1.41e-02 on 1.36e-02
+  x27  off 0.094-8264.560j  on 0.094-8264.560j  |on-off| 0.00e+00  vs off-ref: off 0.00e+00 on 0.00e+00  vs on-ref: off 0.00e+00 on 0.00e+00
+== 0239_dipole-buried-gn3.nec: reference rung x9 off 264.423+54.268j on 273.298-11.194j
+  x1   off 181.762+131.303j  on 268.631+36.460j  |on-off| 5.74e-01  vs off-ref: off 4.19e-01 on 6.78e-02  vs on-ref: off 6.19e-01 on 1.75e-01
+  x3   off 239.591+93.306j  on 272.798+15.419j  |on-off| 3.29e-01  vs off-ref: off 1.71e-01 on 1.47e-01  vs on-ref: off 4.01e-01 on 9.73e-02
+  x9   off 264.423+54.268j  on 273.298-11.194j  |on-off| 2.45e-01  vs off-ref: off 0.00e+00 on 2.45e-01  vs on-ref: off 2.42e-01 on 0.00e+00
+== p9_above_and_buried_gn2.nec: reference rung x9 off 33.116-4908.230j on 30.535-4713.180j
+  x1   off 45.916-5803.880j  on 31.199-4786.710j  |on-off| 1.75e-01  vs off-ref: off 1.82e-01 on 2.48e-02  vs on-ref: off 2.31e-01 on 1.56e-02
+  x3   off 36.680-5184.470j  on 30.798-4742.540j  |on-off| 8.52e-02  vs off-ref: off 5.63e-02 on 3.38e-02  vs on-ref: off 1.00e-01 on 6.23e-03
+  x9   off 33.116-4908.230j  on 30.535-4713.180j  |on-off| 3.97e-02  vs off-ref: off 0.00e+00 on 3.97e-02  vs on-ref: off 4.14e-02 on 0.00e+00

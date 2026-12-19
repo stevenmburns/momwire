@@ -312,9 +312,16 @@ def test_feed_break_halves_are_what_the_estimate_measures():
     assert on.exact_kernel is True
 
 
-def test_feed_break_halves_cross_the_3_radii_rule():
+def test_feed_break_halves_never_cross_the_3_radii_rule():
     """In free space under the extended kernel (no estimate), h/a = 5 does
-    not engage "auto", and `feed_break`'s halves at 2.5 radii do."""
+    not engage "auto". `feed_break` would halve the fed segment to 2.5
+    radii, under its own guard (`FEED_BREAK_MIN_H_OVER_A`, 4), so the break
+    is declined and "auto" stays off. A break the guard keeps leaves halves
+    of at least 4 radii, above the 3-radii rule, so the break alone never
+    engages it. (Before the guard, momwire#2407, the 2.5-radii halves did.)"""
+    from momwire.bspline import FEED_BREAK_MIN_H_OVER_A
+
+    assert FEED_BREAK_MIN_H_OVER_A > 3.0
     nseg = 21
     a = (L / nseg) / 5.0
     off = _one_wire(nseg, ground=False, wire_radius=a, extended_kernel=True)
@@ -322,4 +329,10 @@ def test_feed_break_halves_cross_the_3_radii_rule():
     on = _one_wire(
         nseg, ground=False, wire_radius=a, extended_kernel=True, feed_break=True
     )
-    assert on.exact_kernel is True
+    assert on._feed_refine_sites() == {}
+    assert on.exact_kernel is False
+    kept = _one_wire(
+        nseg, ground=False, wire_radius=a / 1.6, extended_kernel=True, feed_break=True
+    )
+    assert kept._feed_refine_sites() == {0: (10,)}
+    assert kept.exact_kernel is False

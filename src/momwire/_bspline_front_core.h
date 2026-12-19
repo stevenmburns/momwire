@@ -147,9 +147,12 @@ Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
 // `ports[i]` is `_feed_break_ports`: feed i is broken. A port within one
 // segment of another on its wire (a RUN: an LD over a range, a spread feed)
 // is not, silently; nor is a port on neither a knot nor a segment centre,
-// or on a wire's end, which is `declined` (Python solves it as off with a
-// FeedBreakDeclined warning). `on_knot` is set when a kept port sits on an
+// or on a wire's end, or one whose solved segments beside the break are
+// under FEED_BREAK_MIN_H_OVER_A radii: `declined` (Python solves it as
+// off, with a FeedBreakDeclined warning when the feature was asked for). `on_knot` is set when a kept port sits on an
 // interior knot (broken there with no halving).
+// `bspline.FEED_BREAK_MIN_H_OVER_A` (momwire#2407's guard).
+constexpr double FEED_BREAK_MIN_H_OVER_A = 4.0;
 struct FeedRefine {
     WireSites sites;
     std::vector<bool> ports;
