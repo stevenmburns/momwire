@@ -157,9 +157,9 @@ ALLOCATE CM:            144
                                         - - - POWER BUDGET - - -
 
                                            INPUT POWER   = 8.0328E+01 WATTS
-                                           RADIATED POWER= 1.6066E+02 WATTS
+                                           RADIATED POWER= 8.0328E+01 WATTS
                                            WIRE LOSS     = 0.0000E+00 WATTS
-                                           EFFICIENCY    = 200.00 PERCENT
+                                           EFFICIENCY    = 100.00 PERCENT
 
 
 

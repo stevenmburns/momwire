@@ -1,5 +1,5 @@
 {
- "commit": "4c6745378d3354abac9143baac7562705e84d655",
+ "commit": "941434516defe687968d55d4d1f6165b1f12e68d",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -7,11 +7,11 @@
  ],
  "stamp_mask": "<engine stamp>",
  "regime": {
-  "momwire": "0.107.0",
+  "momwire": "0.108.0",
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
-  "python": "3.12.15",
+  "python": "3.12.3",
   "machine": "x86_64",
   "system": "Linux",
   "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
@@ -510,28 +510,28 @@
    "basis": "bs2",
    "golden": "bs2/eznec_gyrator_1134__Cardioidmodnec2.out",
    "deck_sha256": "531647d58e6d64830e31c249e8472c7563c48bf52dac84af1c91e7de329c59e2",
-   "printout_sha256": "a6084ce05f44ea29b251a9555752f2cee2594e113a8425381dfe0c0b78c655e1"
+   "printout_sha256": "1ac42f57209c96108f66acc8046ab1be876a589cc041592a496f252d9f169107"
   },
   {
    "deck": "eznec_gyrator_1134/Cardioidmodnec2.nec",
    "basis": "razor2p",
    "golden": "razor2p/eznec_gyrator_1134__Cardioidmodnec2.out",
    "deck_sha256": "531647d58e6d64830e31c249e8472c7563c48bf52dac84af1c91e7de329c59e2",
-   "printout_sha256": "0829858a0ad236a7151481c1b7922d147dbe09f86d7aa9777d8f818dae156336"
+   "printout_sha256": "3a139f7cf4421d309db83801f80ec54993f3b76379002880c760fabf0bdd1d91"
   },
   {
    "deck": "eznec_gyrator_1134/gyrator_current.nec",
    "basis": "bs2",
    "golden": "bs2/eznec_gyrator_1134__gyrator_current.out",
    "deck_sha256": "fdb5eaaad23ddf4eac7eee059e52a209f6347769e625d0128796d1105f8678b9",
-   "printout_sha256": "3d3de21cb13b4b2bb1d502e8a74ecf8be437af3b2c88aad20f14e52658d045bd"
+   "printout_sha256": "b5be9a37c23ed15cc758bef35f981c87d06c08da67d060ad4091229caa6f0fb9"
   },
   {
    "deck": "eznec_gyrator_1134/gyrator_current.nec",
    "basis": "razor2p",
    "golden": "razor2p/eznec_gyrator_1134__gyrator_current.out",
    "deck_sha256": "fdb5eaaad23ddf4eac7eee059e52a209f6347769e625d0128796d1105f8678b9",
-   "printout_sha256": "1e6fb2d63e0d9d2ccc56bde23744116eac7cab6d13e41f492c68298b19f0988a"
+   "printout_sha256": "a8ec0103dd17248649033017cedb4709be00f6775d2f9a1ff7c59fa45098ed2c"
   },
   {
    "deck": "eznec_ld01_1085/synthetic_ld01.nec",
@@ -678,14 +678,14 @@
    "basis": "bs2",
    "golden": "bs2/eznec_multi_voltage_network_1105__V_0120_two_voltage_through_network.out",
    "deck_sha256": "bbafb7caaf726619e94b9411153c2bdee5d315169f7930e4171dcd679e30ad66",
-   "printout_sha256": "db8f8161fe04a0c36d0a9924827bbebf730674e90a359cb780ba65c25d510e18"
+   "printout_sha256": "e314c2f6d172faa668dc4a076d7503dfb31220be59a4ca17e2bfc673a95359f4"
   },
   {
    "deck": "eznec_multi_voltage_network_1105/V_0120_two_voltage_through_network.nec",
    "basis": "razor2p",
    "golden": "razor2p/eznec_multi_voltage_network_1105__V_0120_two_voltage_through_network.out",
    "deck_sha256": "bbafb7caaf726619e94b9411153c2bdee5d315169f7930e4171dcd679e30ad66",
-   "printout_sha256": "5a6fc7d0dfe68a38cbd6b2a8504ca4a6b9acd8d266ce4aa2dfa0313273af6007"
+   "printout_sha256": "266e399bba31b4aa62b295d4d75f794df84a2ac028be33768060327cc5690726"
   },
   {
    "deck": "eznec_ne_spherical_1257/dipole-ne1-free.nec",
@@ -706,14 +706,14 @@
    "basis": "bs2",
    "golden": "bs2/eznec_one_field_ge_1116__WA7ARK-OCF-Load-Xfmr-TL.out",
    "deck_sha256": "cf180af00cade16d68620f49e75e2ab0deab7b906c905caf85c28ee8509109e0",
-   "printout_sha256": "8eb1cdcfca22b697f257b7c1f553574e930609095407b6f6683e8cada796c139"
+   "printout_sha256": "3fa2a06aff667264ebc82df7d852cad2c8b6f3ba9d453dde5a1491815e42a88b"
   },
   {
    "deck": "eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec",
    "basis": "razor2p",
    "golden": "razor2p/eznec_one_field_ge_1116__WA7ARK-OCF-Load-Xfmr-TL.out",
    "deck_sha256": "cf180af00cade16d68620f49e75e2ab0deab7b906c905caf85c28ee8509109e0",
-   "printout_sha256": "313b51dad85dcee8d8c5bf0102cbe7ab4d2da33fcb7dbd7bd8c00b4c060ddb98"
+   "printout_sha256": "4e94d2785b27e049e0a97e7e5f5b54af799892c26f68ccd9e2a3ccb5b3c6ecfc"
   },
   {
    "deck": "eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec",
