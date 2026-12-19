@@ -81,7 +81,9 @@ from ._sommerfeld_transmitted import (
     grazing_floor,
     grid_extent,
     ladder_nodes,
+    r_subdivision,
     t_surfaces_direct,
+    theta_subdivision,
 )
 
 # The anchor ladder: frequencies F_REF * exp(j * STEP), blended over POINTS
@@ -463,11 +465,22 @@ def get_grid(
     # R, and the metres bucket can sit above the exact grid's wavelength
     # bucket, so a lattice whose floor is higher could be asked under it.
     try:
-        th_exact = grid_extent(k2, r_max, zp_min, r_min=r_min)[2]
+        _, rmax_exact, th_exact = grid_extent(k2, r_max, zp_min, r_min=r_min)
     except ValueError:
         STATS["declined"] += 1
         return None
     if lat.th_min > th_exact * (1.0 + 1e-9) + 1e-15:
+        STATS["declined"] += 1
+        return None
+    # momwire#2215: this lattice and the exact nodes `_on_exact_nodes`
+    # resamples onto are on the shipped ln R step. A request whose exact grid
+    # takes a finer one (the lower medium's lateral wave on the theta = 0 row,
+    # `r_subdivision`) would inherit the coarse step's error through the
+    # blend, so the exact grid serves it.
+    if (
+        r_subdivision(eps_t, k2, rmax_exact) != 1
+        or theta_subdivision(eps_t, k2, rmax_exact) != 1
+    ):
         STATS["declined"] += 1
         return None
     # The served nodes follow the request's own range, not just the family's.

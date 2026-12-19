@@ -244,6 +244,44 @@ _LADDER_MIN = 9
 # uniform lattice can hold both the near decade and the far wavelength.
 _R_STEP_LOG = 0.10
 _DTH_DEG = 3.0
+
+# The ln R step a grid actually takes is `_R_STEP_LOG / n`, n = `r_subdivision`
+# (momwire#2215). On and near the interface (the θ = 0 row) the surface
+# carries the LOWER medium's own lateral wave, e^{−jk_m ρ}, besides the air
+# one the divide-out flattens. Relative to the divide-out its phase runs
+# (Re k_m − k_p)·ρ, so no fixed Δln R holds it as R grows, and it lives as far
+# out as the soil's loss lets it, e^{−|Im k_m|·ρ}; across θ it is evanescent
+# over z = R·θ, so it also needs θ rows in the first few degrees. Measured on
+# the shipped lattice (`scratch/2215-row0/`, every ln R and θ mid-cell against
+# direct quadrature, null floor 1e-3 of each surface's max along the line):
+# soil C (5, 1 mS/m) at 28.4 MHz, |z′| = 0.3 m, reads 7.3e-2 on the θ = 0 row
+# at 1.72 λ_p inside the 2 λ_p table; dry sand (3, 0.1 mS/m) reads 1.4e-2 at
+# 7 MHz; fresh water (80, 10 mS/m) reads O(1) at 21 MHz. The error is the
+# cubic interpolant's, h⁴ (C/28.4: 7.3e-2, 5.8e-3, 1.2e-3, 3.6e-4 at
+# n = 1, 2, 3, 4).
+#
+# So each axis takes an INTEGER subdivision of its shipped step, from one
+# dimensionless number per axis, the wave's phase out to its envelope:
+#
+#     F = max(Re k_m − k_p, 0)/k_p · min(k_p·r_max, ENVELOPE·k_p/|Im k_m|)
+#     n = ⌈1 + GAIN·max(F − KNEE, 0)^POW⌉    (θ: times the step over 3°)
+#
+# KNEE, GAIN and the envelopes are fitted to the sweep (5 grounds × 1.8–30 MHz
+# × |z′| 0.05 / 0.3 m × 2 and 8 λ_p tables) as the smallest bound with no cell
+# under its measured requirement, then validated at the rule's own lattice;
+# `scratch/2215-row0/RESULTS.md` has both. The bound is loose by about 1.8x in
+# total nodes against the per-cell need, and the ln R knee sits under every
+# ground's F: the cells just outside the G-U3-8 near band (R ≈ 0.01–0.02 λ_p,
+# θ ≈ 24–30°) read 1.1–1.8e-3 on the shipped step at 1.8–7 MHz, so every
+# buried table takes at least two ln R steps per shipped one.
+_ROW0_R_ENVELOPE = 2.0
+_ROW0_R_KNEE = 1.0
+_ROW0_R_GAIN = 0.40
+_ROW0_R_POW = 1.0
+_ROW0_T_ENVELOPE = 1.0
+_ROW0_T_KNEE = 1.9
+_ROW0_T_GAIN = 0.33
+_ROW0_T_POW = 1.2
 # The θ step of a grid tabulated past `_R_EDGE_LAMBDA_P` (see `_R_CAP_LAMBDA_P`
 # for the measurement): 3° reads 1.6e-3 / 5.9e-3 at 5–8 λ_p on soils A / B,
 # 2° reads 4.5e-4, 1.5° reads 2.2e-4 — the 1e-3 bar with a 4x margin, at
@@ -1075,7 +1113,9 @@ class TransmittedGrid:
         self.r_min = r_min_bucket(r_min, lam_p)
         self.r_cap = _R_CAP_LAMBDA_P * lam_p
         self.r_max = min(max(float(r_max), 4.0 * self.r_min), self.r_cap)
-        dth_deg = theta_step_deg(self.r_max, lam_p)
+        # momwire#2215: the θ step's integer subdivision, from the same bound.
+        self.th_subdiv = theta_subdivision(self.eps_t, self.k2, self.r_max)
+        dth_deg = theta_step_deg(self.r_max, lam_p) / self.th_subdiv
 
         zp_top = abs(float(zp_max))
         if zp_top > _ZPRIME_MAX_LAMBDA_M * lam_m * (1.0 + 1e-9):
@@ -1086,10 +1126,13 @@ class TransmittedGrid:
         if self.n_zp != 1 and self.n_zp < 4:  # pragma: no cover - rule floors at 9
             raise AssertionError(f"ladder of {self.n_zp} rungs cannot carry a cubic")
 
-        self.lnr0 = math.log(self.r_min) - _PAD_ROWS * _R_STEP_LOG
-        self.dlnr = _R_STEP_LOG
+        # momwire#2215: an integer subdivision of the shipped step, sized to
+        # the lower medium's lateral wave on the θ = 0 row (`r_subdivision`).
+        self.r_subdiv = r_subdivision(self.eps_t, self.k2, self.r_max)
+        self.dlnr = _R_STEP_LOG / self.r_subdiv
+        self.lnr0 = math.log(self.r_min) - _PAD_ROWS * self.dlnr
         self.n_r = (
-            int(math.ceil(math.log(self.r_max / self.r_min) / _R_STEP_LOG))
+            int(math.ceil(math.log(self.r_max / self.r_min) / self.dlnr))
             + 1
             + 2 * _PAD_ROWS
         )
@@ -1167,7 +1210,7 @@ class TransmittedGrid:
                     "which diverges as 1/R² — there is no analytic limit "
                     "node to clamp to, unlike the ±=± remainder families. "
                     "Add rungs at the bottom of the log axis (they cost "
-                    f"{1.0 / _R_STEP_LOG:.0f} nodes per e-fold) or refuse "
+                    f"{1.0 / self.dlnr:.0f} nodes per e-fold) or refuse "
                     "the pair"
                 )
             if float(np.max(rf)) > self.r_max * (1.0 + 1e-9):
@@ -1255,6 +1298,49 @@ class TransmittedGrid:
             "is itself frequency-dependent, so no rescaling of one lattice "
             "carries the other"
         )
+
+
+def _row0_wave(eps_t, k2, r_max, envelope):
+    """The lower medium's lateral wave on the θ = 0 row, as the one number
+    the step is sized from: the phase it runs relative to the divide-out,
+    (Re k_m − k_p)·ρ, out to where it has died, ρ = `envelope`/|Im k_m|, or
+    to the grid's reach, whichever is nearer. Dimensionless; 0 for a ground
+    with Re k_m ≤ k_p, which has no such wave to resolve."""
+    k2 = float(k2)
+    km = k_medium(complex(eps_t), k2)
+    q = max(km.real - k2, 0.0) / k2
+    alpha = max(-km.imag, 0.0) / k2
+    x = k2 * float(r_max)
+    if alpha > 0.0:
+        x = min(x, envelope / alpha)
+    return q * x
+
+
+def r_subdivision(eps_t, k2, r_max):
+    """How many ln R steps a grid over (…, `r_max`] on this soil takes per
+    `_R_STEP_LOG` (momwire#2215): at least 2 on every ground swept, more
+    the farther the lower medium's lateral wave runs along the θ = 0 row.
+
+    An INTEGER subdivision, so every refined lattice still holds every node
+    of the shipped one, `r_min_bucket`'s whole-step coincidence included. A
+    closed form in (ε̃, k₂, r_max), all three already in the grid's cache key,
+    so the key needs nothing new and the C++ twin computes the same n.
+    """
+    w = max(_row0_wave(eps_t, k2, r_max, _ROW0_R_ENVELOPE) - _ROW0_R_KNEE, 0.0)
+    return max(1, int(math.ceil(1.0 + _ROW0_R_GAIN * w**_ROW0_R_POW - 1e-9)))
+
+
+def theta_subdivision(eps_t, k2, r_max):
+    """How many θ steps a grid over (…, `r_max`] takes per `theta_step_deg`
+    (momwire#2215): the same wave across the θ axis, where it is evanescent
+    over z = R·θ and so lives in the first rows over the interface (the
+    shipped 3° step read 1.2e-2 there on the issue's cell with the ln R step
+    already fixed). Scaled by the step it subdivides, so the 1.5° step past
+    `_R_EDGE_LAMBDA_P` asks half as much of the same wave."""
+    w = max(_row0_wave(eps_t, k2, r_max, _ROW0_T_ENVELOPE) - _ROW0_T_KNEE, 0.0)
+    lam_p = 2.0 * np.pi / float(k2)
+    scale = theta_step_deg(r_max, lam_p) / _DTH_DEG
+    return max(1, int(math.ceil((1.0 + _ROW0_T_GAIN * w**_ROW0_T_POW) * scale - 1e-9)))
 
 
 def r_min_bucket(r_min, lam_p):

@@ -35,6 +35,17 @@ from momwire.deck import build_solver, parse_nec2
 # An experimental feature (`momwire._features`, reach 1).
 pytestmark = pytest.mark.reach(1)
 
+# momwire#2215: every exact transmitted grid now takes an integer refinement
+# of the shipped lattice (`r_subdivision` >= 2 on every swept ground), and the
+# anchors' metres lattice is on the shipped steps, so `get_grid` declines
+# every request and the exact grid serves it. The tests that need a blend
+# skip with this one reason until the anchors carry the subdivision;
+# `tests/test_transmitted_row0_2215.py::test_the_anchors_decline_a_refined_request`
+# is the tripwire that fails the day they do.
+DECLINED_2215 = pytest.mark.skip(
+    reason="momwire#2215: the anchors decline every refined exact grid; no blend to test"
+)
+
 EPS0 = 8.8541878128e-12
 SOIL = (13.0, 0.005)
 F0 = 7.1e6
@@ -88,6 +99,7 @@ def test_off_by_default(monkeypatch):
     som._GRID_CACHE.clear()
 
 
+@DECLINED_2215
 def test_the_blend_is_the_exact_fill_on_its_lattice(filled):
     g, r, stats, _ = filled
     assert stats["anchor_fills"] == anchors.ANCHOR_POINTS and stats["blends"] == 1
@@ -104,6 +116,7 @@ def test_the_blend_is_the_exact_fill_on_its_lattice(filled):
     assert float(np.max(err / scale)) < 1e-7
 
 
+@DECLINED_2215
 def test_the_served_grid_sits_on_the_exact_grids_nodes(filled):
     """The served rows are the exact grid's, whatever the metres lattice's
     phase, and hold the exact grid's values to the resampling error."""
@@ -129,6 +142,7 @@ def test_the_served_grid_sits_on_the_exact_grids_nodes(filled):
     assert float(np.max(err / scale)) < 1e-5
 
 
+@DECLINED_2215
 def test_the_blend_answers_like_the_exact_grid(filled):
     g, r, _, _ = filled
     exact = trans.TransmittedGrid(
@@ -150,6 +164,7 @@ def test_the_blend_answers_like_the_exact_grid(filled):
         assert float(np.max(np.abs(a[k] - b[k]))) < 2e-3 * scale, k
 
 
+@DECLINED_2215
 def test_a_sweep_shares_its_anchors(filled):
     base = anchors.STATS["anchor_fills"]
     for f in (F0 * 1.02, F0 * 1.05):
@@ -158,6 +173,7 @@ def test_a_sweep_shares_its_anchors(filled):
     assert anchors.STATS["anchor_fills"] - base <= 1
 
 
+@DECLINED_2215
 def test_anchors_round_trip_through_the_disk(filled, monkeypatch):
     g, r, _, d = filled
     monkeypatch.setenv("MOMWIRE_SOMM_CACHE", "1")
@@ -275,6 +291,7 @@ def _zin(text, f_mhz, on, monkeypatch, basis="sinusoidal"):
 
 
 # Slow lane at the 0.88.0 pre-tag check: 11.6 s median on the Linux test job.
+@DECLINED_2215
 @pytest.mark.slow
 def test_z_with_anchors_agrees_with_the_exact_grid(monkeypatch):
     z_off = _zin(SERVED, 7.1, False, monkeypatch)
@@ -302,6 +319,7 @@ EN
 
 
 # Slow lane: eight anchor fills and two solves, 12-15 s on Rocketlake.
+@DECLINED_2215
 @pytest.mark.slow
 @pytest.mark.parametrize(
     ("text", "f_mhz"),

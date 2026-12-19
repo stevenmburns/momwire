@@ -44,6 +44,9 @@ constexpr double ZPRIME_MAX_LAMBDA_M = 0.25;
 constexpr double LADDER_PER_DECADE = 18.0, LADDER_PER_QUARTER = 8.0;
 constexpr int64_t LADDER_MIN = 9;
 constexpr double R_STEP_LOG = 0.10, DTH_DEG = 3.0, DTH_FAR_DEG = 1.5;
+// The fitted constants of `r_subdivision` and `theta_subdivision` (momwire#2215).
+constexpr double ROW0_R_ENVELOPE = 2.0, ROW0_R_KNEE = 1.0, ROW0_R_GAIN = 0.40, ROW0_R_POW = 1.0;
+constexpr double ROW0_T_ENVELOPE = 1.0, ROW0_T_KNEE = 1.9, ROW0_T_GAIN = 0.33, ROW0_T_POW = 1.2;
 constexpr int64_t PAD_ROWS = 2;
 constexpr double R_MIN_LAMBDA_P = 0.001, R_MIN_FLOOR_LAMBDA_P = 1e-6, R_CAP_LAMBDA_P = 8.0;
 // The cap before momwire#2214: a bucket edge (`r_bucket`), the switch to
@@ -156,9 +159,38 @@ static void r_bucket(double r_max, double lam_p, double &key_wl, double &top_wl)
     top_wl = std::min(key_wl, edge);
 }
 
+// `_row0_wave(eps_t, k2, r_max, envelope)` (momwire#2215): the lower
+// medium's lateral wave on the theta = 0 row, each line the Python line it
+// copies.
+static double row0_wave(cd eps_t, double k2, double r_max, double envelope) {
+    const cd km = somm_below::k_medium(eps_t, k2);
+    const double q = std::max(km.real() - k2, 0.0) / k2;
+    const double alpha = std::max(-km.imag(), 0.0) / k2;
+    double x = k2 * r_max;
+    if (alpha > 0.0) x = std::min(x, envelope / alpha);
+    return q * x;
+}
+
+// `r_subdivision(eps_t, k2, r_max)`: the ln R steps per `R_STEP_LOG`.
+static int64_t r_subdivision(cd eps_t, double k2, double r_max) {
+    const double w = std::max(row0_wave(eps_t, k2, r_max, ROW0_R_ENVELOPE) - ROW0_R_KNEE, 0.0);
+    return std::max<int64_t>(1,
+                             static_cast<int64_t>(std::ceil(1.0 + ROW0_R_GAIN * std::pow(w, ROW0_R_POW) - 1e-9)));
+}
+
 // `theta_step_deg(r_max, lam_p)`.
 static double theta_step_deg(double r_max, double lam_p) {
     return r_max <= R_EDGE_LAMBDA_P * lam_p * (1.0 + 1e-9) ? DTH_DEG : DTH_FAR_DEG;
+}
+
+// `theta_subdivision(eps_t, k2, r_max)`: the theta steps per
+// `theta_step_deg`, scaled by that step over `DTH_DEG`.
+static int64_t theta_subdivision(cd eps_t, double k2, double r_max) {
+    const double w = std::max(row0_wave(eps_t, k2, r_max, ROW0_T_ENVELOPE) - ROW0_T_KNEE, 0.0);
+    const double lam_p = (2.0 * PI) / k2;
+    const double scale = theta_step_deg(r_max, lam_p) / DTH_DEG;
+    return std::max<int64_t>(
+        1, static_cast<int64_t>(std::ceil((1.0 + ROW0_T_GAIN * std::pow(w, ROW0_T_POW)) * scale - 1e-9)));
 }
 
 double grazing_floor(double r_max, double zp_min) {
@@ -252,11 +284,12 @@ void t_surfaces(cd eps_t, double k2, double omega, double mu, const double *rho,
 
 namespace {
 
-// `TransmittedGrid`'s ln R axis over [r_min, r_max]: `PAD_ROWS` rows past
-// either end. The anchored grid's served nodes (`exact_nodes`) are rows of it.
-void exact_r_axis(double r_min, double r_max, double &lnr0, int64_t &n_r) {
-    lnr0 = std::log(r_min) - static_cast<double>(PAD_ROWS) * R_STEP_LOG;
-    n_r = static_cast<int64_t>(std::ceil(std::log(r_max / r_min) / R_STEP_LOG)) + 1 + 2 * PAD_ROWS;
+// `TransmittedGrid`'s ln R axis over [r_min, r_max] on the step `dlnr`
+// (`R_STEP_LOG / r_subdivision`): `PAD_ROWS` rows past either end. The
+// anchored grid's served nodes (`exact_nodes`) are rows of it.
+void exact_r_axis(double r_min, double r_max, double dlnr, double &lnr0, int64_t &n_r) {
+    lnr0 = std::log(r_min) - static_cast<double>(PAD_ROWS) * dlnr;
+    n_r = static_cast<int64_t>(std::ceil(std::log(r_max / r_min) / dlnr)) + 1 + 2 * PAD_ROWS;
 }
 
 // `TransmittedGrid`'s theta axis, the grazing floor `th_min` to pi/2 in about
@@ -295,11 +328,13 @@ Grid layout_grid(cd eps_t, double k2, double r_max, double zp_min, double zp_max
     g.zp_min = g.zp_nodes.front();
     g.zp_max = g.zp_nodes.back();
 
-    exact_r_axis(g.r_min, g.r_max, g.lnr0, g.n_r);
-    g.dlnr = R_STEP_LOG;
+    g.dlnr = R_STEP_LOG / static_cast<double>(r_subdivision(eps_t, k2, g.r_max));
+    exact_r_axis(g.r_min, g.r_max, g.dlnr, g.lnr0, g.n_r);
     g.th_min = grazing_floor(g.r_max, g.zp_min);
     g.th0 = g.th_min;
-    theta_axis(g.th_min, theta_step_deg(g.r_max, g.lam_p), g.n_th, g.dth);
+    theta_axis(g.th_min,
+               theta_step_deg(g.r_max, g.lam_p) / static_cast<double>(theta_subdivision(eps_t, k2, g.r_max)),
+               g.n_th, g.dth);
     g.lnz0 = std::log(g.zp_min);
     g.dlnz = g.n_zp > 1 ? (std::log(g.zp_max) - g.lnz0) / static_cast<double>(g.n_zp - 1) : 0.0;
 
@@ -447,7 +482,9 @@ std::mutex g_mutex;
 
 namespace fs = std::filesystem;
 
-const char MAGIC[] = "MWTRANSGRID2\n";
+// MWTRANSGRID3 (momwire#2215): the ln R step became per grid, so a file
+// written on the old fixed step is never read as a lattice it is not.
+const char MAGIC[] = "MWTRANSGRID3\n";
 
 uint64_t fnv1a(const std::string &b) {
     uint64_t h = 1469598103934665603ull;
@@ -982,6 +1019,13 @@ bool plan(cd eps_t, double k2, double r_max, double zp_min, double zp_max, doubl
         why = "grazing-floor";
         return false;
     }
+    // momwire#2215: the anchors' metres lattice and the exact nodes they
+    // resample onto are on the shipped ln R step; a request whose exact grid
+    // takes a finer one is served by the exact grid
+    if (r_subdivision(eps_t, k2, rmax_x) != 1 || theta_subdivision(eps_t, k2, rmax_x) != 1) {
+        why = "r-subdivision";
+        return false;
+    }
     return true;
 }
 
@@ -994,7 +1038,7 @@ Lattice exact_nodes(const Grid &blend, double k2, double r_max, double zp_min, d
     grid_extent(k2, r_max, zp_min, has_r_min, r_min, rmin_e, rmax_e, th_e);
     double lnr0;
     int64_t n_exact;
-    exact_r_axis(rmin_e, rmax_e, lnr0, n_exact);
+    exact_r_axis(rmin_e, rmax_e, R_STEP_LOG, lnr0, n_exact);  // `plan` declined a refined lattice
     Lattice N;
     N.r_min = blend.r_min > rmin_e ? blend.r_min : rmin_e;  // max(rmin_e, blend.r_min)
     N.r_max = r_max < rmax_e ? r_max : rmax_e;              // min(rmax_e, r_max)
