@@ -117,3 +117,25 @@ M6  NEC-5 seam cross-check (the issue's "prior art" bullet): d2's .nec5.nec
 - b/c confirmed if M2 removes the gap with the screen/soil.
 - a: report which engine converges where from M4; the converged answer for
   a delta gap at 0.333 m is bs2-point's limit (if it has one) and razor2p's.
+
+## Amendment 1 (2026-12-19, after the NEC-4.2 runs, BEFORE any momwire run)
+
+Declared, not hidden: the NEC-4.2 black-box runs of M0, M2, M3 and M4
+(x1, x3, x5, x9) came first, because they need no momwire build. Seen:
+d2_base reproduces the committed printout exactly (51.3079 - j9627.74);
+NEC-4.2's OWN Z moves strongly along the fixed-feed ladder (B = 1.039,
+1.348, 1.414, 1.463 e-4 S at x1, x3, x5, x9), and the vertical alone in free
+space moves the same way (1.030 -> 1.453 e-4). Added after seeing x9, as an
+extension of M4: NEC-4.2 at x15 (d2) and x15, x27 (free space), and the same
+rungs for the momwire engines.
+
+New predictions, registered before any momwire number:
+
+P-A1. bs2-point's x1 Z sits CLOSER to the fixed-feed converged limit (the
+      common value the engines approach at x15-x27) than NEC-4.2's x1 does;
+      the 17 % is mostly NEC-4.2's (and the segment gap's) x1 error.
+P-A2. The same 17 % (within a few points) appears on the free-space vertical
+      with no screen and no ground (M2 ii). Refutes (b) and (c) if so.
+P-A3. bs2seg and sinusoidal track NEC-4.2 within 2e-2 at every rung (same
+      source model), so the gap at x1 is a SOURCE-MODEL difference that
+      closes as the segment gap narrows.
