@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -657,7 +658,9 @@ size_t nearest_knot(const std::vector<double> &arc, double s_f) {
 
 FeedRefine feed_refine_sites(const WireArgs &args) {
     FeedRefine out;
-    std::map<int64_t, std::set<int64_t>> sites;
+    // per feed: its wire and half-segment position (2k on knot k, 2s + 1 on
+    // segment s's centre), wire -1 when declined
+    std::vector<std::pair<int64_t, int64_t>> placed;
     for (const WireArgs::Feed &f : args.feeds) {
         const size_t w = static_cast<size_t>(f.wire);
         const std::vector<double> &pl = args.polylines[w];
@@ -681,25 +684,46 @@ FeedRefine feed_refine_sites(const WireArgs &args) {
         const double slack = 1e-9 * std::max(wire_arc, 1.0);
         const size_t k = nearest_knot(arc, s_f);
         if (std::fabs(arc[k] - s_f) <= slack) {
-            if (!(0 < k && k + 1 < arc.size())) out.declined = true;
-            else out.on_knot = true;
+            if (!(0 < k && k + 1 < arc.size())) {
+                out.declined = true;
+                placed.emplace_back(-1, 0);
+            } else {
+                placed.emplace_back(f.wire, static_cast<int64_t>(2 * k));
+            }
             continue;
         }
         // `np.clip(np.searchsorted(arc, s_f, side="right") - 1, 0, h.size - 1)`
         int64_t seg = search_right(arc, s_f) - 1;
         seg = std::min<int64_t>(std::max<int64_t>(seg, 0), static_cast<int64_t>(h.size()) - 1);
-        if (std::fabs(0.5 * (arc[static_cast<size_t>(seg)] + arc[static_cast<size_t>(seg) + 1]) - s_f) <= slack)
-            sites[f.wire].insert(seg);
-        else
+        if (std::fabs(0.5 * (arc[static_cast<size_t>(seg)] + arc[static_cast<size_t>(seg) + 1]) - s_f) <= slack) {
+            placed.emplace_back(f.wire, 2 * seg + 1);
+        } else {
             out.declined = true;
+            placed.emplace_back(-1, 0);
+        }
+    }
+    std::map<int64_t, std::set<int64_t>> sites;
+    out.ports.assign(placed.size(), false);
+    for (size_t i = 0; i < placed.size(); i++) {
+        const int64_t w = placed[i].first, u = placed[i].second;
+        if (w < 0) continue;
+        bool in_run = false;
+        for (size_t j = 0; j < placed.size() && !in_run; j++)
+            in_run = j != i && placed[j].first == w && std::llabs(placed[j].second - u) <= 2;
+        if (in_run) continue;  // a run: an LD over a range, a spread feed
+        out.ports[i] = true;
+        if (u % 2) sites[w].insert((u - 1) / 2);
+        else out.on_knot = true;
     }
     for (const auto &kv : sites) out.sites[kv.first] = std::vector<int64_t>(kv.second.begin(), kv.second.end());
     return out;
 }
 
-WireSites feed_break_sites(const WireArgs &args, const Geometry &g) {
+WireSites feed_break_sites(const WireArgs &args, const Geometry &g, const FeedRefine &refine) {
     std::map<int64_t, std::set<int64_t>> sites;
-    for (const WireArgs::Feed &f : args.feeds) {
+    for (size_t i = 0; i < args.feeds.size(); i++) {
+        if (i >= refine.ports.size() || !refine.ports[i]) continue;
+        const WireArgs::Feed &f = args.feeds[i];
         const std::vector<double> &arc = g.per_wire[static_cast<size_t>(f.wire)].arc_at_knot;
         const double slack = 1e-9 * std::max(arc.back(), 1.0);
         const size_t k = nearest_knot(arc, f.arc);

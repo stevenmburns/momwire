@@ -219,7 +219,7 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge,
                                            refine.sites.empty() ? nullptr : &refine.sites);
         const bspline::WireSites breaks =
-            feed_break ? bspline::feed_break_sites(fr->args, fr->geom) : bspline::WireSites();
+            feed_break ? bspline::feed_break_sites(fr->args, fr->geom, refine) : bspline::WireSites();
         fr->radii = fr->args.radius;
         if (!fr->args.radius_per_wire) fr->radii.assign(fr->args.polylines.size(), fr->args.radius[0]);
         std::vector<std::pair<int64_t, bool>> gap_members;
