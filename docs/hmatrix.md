@@ -227,6 +227,19 @@ Web UI / server: registered under the `hmatrix` model key.
 > is exactly the shape that can be too big for the fallback, and trading a
 > slow answer for an out-of-memory one is not a fix.
 
+> **The route says when it cannot resolve R** (momwire#1101). Its compression
+> and solve errors are relative to the structure, so they land on Z_in as an
+> absolute floor: invisible on a 50 ohm antenna, larger than R itself on a
+> small, heavily reactive loop (R of milliohms beside |X| of a kilohm). After
+> a single-source solve, `HMatrixSolver.resistance_floor` estimates that
+> floor from the solve already paid for (the GMRES residual projected on the
+> served currents, plus each far block's last ACA term projected the same
+> way). When the floor is at least |R| the answer is still served, with an
+> `HMatrixUnresolvedResistance` advisory that names the way out: the dense
+> `bs2` basis, or `aca_tol` and `solve_tol` tightened together. The
+> derivation and the measurements are the comment above the class in
+> `hmatrix.py`.
+
 Knobs: `aca_eta` (admissibility looseness), `aca_leaf_size` (cluster leaf
 size), `aca_tol` (per-block ACA truncation tolerance, default **1e-6** since
 momwire#971 — see the warning below; it is NOT the error in Z), `solve_tol`
