@@ -10,8 +10,11 @@ below is inferred only from these printouts and the 13 + 3 fixture printouts
 in `tests/fixtures/nec5_network_sources_2099/` and
 `tests/fixtures/nec5_series_ex/`.
 
-- `gen.py` writes the `a*`-`e*` decks, `gen2.py` the `f*` decks (run them
-  inside `decks/`).
+- `gen.py` writes the `a*`-`e*` decks, `gen2.py` the `f*` decks and `gen3.py`
+  the `g*` decks (run them inside `decks/`). The `g*` decks repeat the `f*`
+  card orders with every `EX 0` a 1e-10 V probe at a loaded node, which is the
+  mixed shape the NEC-5 seam serves. It refuses an `EX 0` generator beside an
+  `EX 4`.
 - `analyze.py <out>...` prints each budget beside the candidate sums.
 - `fit.py <out>...` finds, for each deck, which source rows NEC-5 subtracts
   (`S`) to reach the loss its RADIATED POWER line implies.
@@ -57,3 +60,21 @@ The evidence for card order (`fit.py` column `S` = subtracted, `-` = held):
 The `b*` (NT) and `c*` (lossy TL) decks read the same rule with real
 network loss in it. In `e*` an LD 5 shows WIRE LOSS entering only through
 item 2.
+
+EZNEC's gyrator current source is an `EX 0` on an `NT` end of its parked
+wire, so the rule holds it. `decks/gyrator_current.nec5.out` is NEC-5's
+printout of `tests/fixtures/eznec_gyrator_1134/gyrator_current.nec`, which is
+one of our own decks. NEC-5 prints its efficiency as 100.00 %, and the seam's
+old double count printed 200 %.
+
+## Seam against NEC-5 after the change
+
+razor2p: every deck the seam serves lands within 2e-3 of INPUT POWER on
+RADIATED POWER and NETWORK LOSS, and within 0.2 points on EFFICIENCY. That
+covers all of `a*`-`e*` but `d03`, all of `g*`, `f09`, and every fixture deck
+in `nec5_network_sources_2099/` and `nec5_series_ex/`. The seam refuses `d03`
+and the other `f*` decks, because they mix an `EX 0` generator with an `EX 4`.
+bs2 follows the same rule (the same signs and the same lines present), and
+its numbers sit a few percent from NEC-5's. That is the basis talking: bs2
+lands just as far off on network-free decks such as
+`nec5_series_ex/one_card`.
