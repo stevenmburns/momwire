@@ -1188,25 +1188,27 @@ class _Nec2Parser:
     # -- execution ---------------------------------------------------------
 
     def _unarmed_execute(self, card: Card) -> None:
-        """An execute card that runs nothing: read past, in this dialect.
+        """An execute card that runs nothing (the arming rule above).
 
-        The hook is the nec4 dialect's (momwire#1463), where an ``RP``,
-        ``NE`` or ``NH`` after the run still prints its table and so has to
-        be a card this engine reads.
-
-        The arming rule above was measured on a trailing ``XQ``.  nec2c
-        prints a further ``RP``/``NE``/``NH`` table as well (oracle
-        ``5b4az.ae6ty.1.17``, 2026-10-13: ``RP`` then ``NE``, ``NE`` then
-        ``RP``, ``XQ`` then both, and two ``RP`` cards each print every
-        table under one ANTENNA INPUT PARAMETERS block), and the nec2
-        portal does not print it yet: its printout is not the NEC-4.2
-        slot's, so momwire#1463 left this dialect as it found it.
+        A further ``RP``/``NE``/``NH`` asks for one more table of the run
+        before it, so it is read as strictly as the card that ran: a form
+        this dialect refuses is refused here too, not skipped because nothing
+        was solved for it.  The rule was the nec4 dialect's first
+        (momwire#1463), and is both dialects' since momwire#1611: nec2c
+        prints that table as well (oracle ``5b4az.ae6ty.1.17``, the four
+        decks of momwire#1465 in ``tests/fixtures/nec_portal/``), and the
+        nec2 portal prints it since.  An idle ``XQ`` reads no field.
         """
+        if card.mnemonic == "RP":
+            self._far_field(card)
+        elif card.mnemonic in ("NE", "NH"):
+            self._near_field(card)
 
     def _execute(self, card: Card) -> None:
         if not self._armed and self._executed:
-            # An execute card with nothing new since the previous one
-            # produces no output at all.
+            # An execute card with nothing new since the previous one runs
+            # nothing; an RP/NE/NH prints one more table of the run before
+            # it (`_unarmed_execute`), an XQ only its echo.
             self._unarmed_execute(card)
             self.groups.append(None)
             return

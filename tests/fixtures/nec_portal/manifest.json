@@ -115,6 +115,34 @@
       "stderr": "\nERROR-NEC2C: nec2c: Error reading input file - aborting\n"
     },
     {
+      "name": "dipole_further_ne_rp",
+      "returncode": 253,
+      "deck_sha256": "de4030bcc982f4d958b1a27d553981e2f5cdc1b92608a61c602ce1705faae1c8",
+      "out_sha256": "19586baf722af2134da7c2a931965f893a63b259d36544a14ea1c8b1b0829cc1",
+      "stderr": "\nERROR-NEC2C: nec2c: Error reading input file - aborting\n"
+    },
+    {
+      "name": "dipole_further_rp_ne",
+      "returncode": 253,
+      "deck_sha256": "c5f548ef368295c819589010f1c729056a3795a3e52462e773465799ad1519f8",
+      "out_sha256": "80cdfc614c2f18571e51ea70d8f67cf232a8ec5cfb9e8a2bae1bee6f9451f226",
+      "stderr": "\nERROR-NEC2C: nec2c: Error reading input file - aborting\n"
+    },
+    {
+      "name": "dipole_further_rp_rp",
+      "returncode": 253,
+      "deck_sha256": "13e7ee34783c1c39c8a017bed676c2389f9af151ea5ae7d06c24d74d24a71ecc",
+      "out_sha256": "6d14f13ff45f39f0232b5b887713c65a6b8e1b0314e399ad2b549df536eb283c",
+      "stderr": "\nERROR-NEC2C: nec2c: Error reading input file - aborting\n"
+    },
+    {
+      "name": "dipole_further_xq_rp_ne",
+      "returncode": 253,
+      "deck_sha256": "d371ba526b1824d79a052c28080a95d4a04e3c2779b364dbbf18b59161816b54",
+      "out_sha256": "0e9269ac876930318b00e92041b9d63e318d02eb11049c721c2357e316b2f396",
+      "stderr": "\nERROR-NEC2C: nec2c: Error reading input file - aborting\n"
+    },
+    {
       "name": "dipole_gd_cliff_sommerfeld",
       "returncode": 253,
       "deck_sha256": "bb26c229132d96e327ac610911ab6dac27915e06ede7078b7c91a330e04022e8",
