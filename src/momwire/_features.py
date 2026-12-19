@@ -1527,8 +1527,21 @@ FEATURES: dict[str, Feature] = {
             drift=1e-9,
             offer=False,
         ),
-        # A C0 break in bs2's basis at a point feed (momwire#2407). bs2's
-        # degree-2 spline is C1 along a wire, so a delta gap inside one wire
+        # A C0 break in bs2's basis at a point port (momwire#2407): a source,
+        # and since 2026-12-19 (Steve: "extend it to loads, TLs, and network
+        # ends") named as what it always did on the centre-addressed paths,
+        # where an LD 0/1/4 load and a TL / NT end are 0 V feeds of the solve.
+        # The break moves only each port's own gap susceptance (Im Y_ii; Re Y
+        # and Y_ij are unchanged to ~1e-8 in the limit), so it matters at a
+        # high-impedance site: at x1, a trap 2.4e-2 -> 1.2e-2, a TL end at a
+        # 3 kohm point 2.2e-1 -> 1.3e-2, an NT port there 1.2e-1 -> 1.7e-2;
+        # at a 50 ohm load or a low-impedance TL / NT end it moves Zin
+        # <= 1.5e-3, below what a ladder resolves (scratch/2407-sites/PLAN.md).
+        # A RUN of ports (within one segment of each other: an LD over a
+        # range, one lumped load per segment) is not broken: no measured gain,
+        # twice the unknowns. LD 2 / 3 / 5 are materials, never ports.
+        #
+        # bs2's degree-2 spline is C1 along a wire, so a delta gap inside one wire
         # forces dI/ds continuous across the gap: on a symmetric drive the
         # charge at the feed is held at zero, where a real gap carries a
         # charge of each sign. On, a point feed on one of the wire's interior
@@ -1601,16 +1614,20 @@ FEATURES: dict[str, Feature] = {
             paths=(
                 "tests/test_feed_break_2407.py",
                 "tests/test_feed_break_cxx_2407.py",
+                "tests/test_feed_break_sites_2407.py",
                 "tests/data/feed_break_2407/*",
             ),
-            label="bs2: C0 basis at the feed",
+            label="bs2: C0 basis at feeds, loads and ports",
             summary=(
-                "Lets bs2's current bend at a point feed, as a real gap's "
-                "charge does, instead of holding it smooth there. A feed at a "
-                "segment's centre has that segment solved as two halves. On "
-                "ordinary wires the answer converges faster and moves toward "
-                "the converged one; it is not an approximation. Segments only a "
-                "few radii long, in a buried wire above all, are not helped."
+                "Lets bs2's current bend at a point feed, a lumped load or a "
+                "TL / NT end, as a real gap's charge does, instead of holding "
+                "it smooth there. Such a point at a segment's centre has that "
+                "segment solved as two halves. The answer moves toward the "
+                "converged one, most at a high-impedance point such as a trap "
+                "or a full-wave feed; it is not an approximation. A load over "
+                "a range of segments, and a distributed load, are left smooth. "
+                "Segments only a few radii long, in a buried wire above all, "
+                "are not helped."
             ),
             drift=0.7,
             offer=True,

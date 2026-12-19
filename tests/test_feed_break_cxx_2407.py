@@ -8,8 +8,9 @@ multiplicity d, and the readouts answer on the deck's own segments.
 
 What is held, on the invented decks in tests/data/feed_break_2407 (odd- and
 even-count dipoles, an inverted V over a perfect ground with a one-segment fed
-apex wire, a yagi, a loaded dipole over a Sommerfeld ground, and a wire fed at
-two segment centres, one its end segment):
+apex wire, a yagi, a loaded dipole over a Sommerfeld ground, a wire fed at two
+segment centres, one its end segment, and two dipoles carrying a trap, a TL
+end and a run of loads):
 
 - in every lane, through the in-process hook the executables' route is built
   from (`bspline_nec4_printout(features=["feed_break"])`), the NEC-4.2 slot's
@@ -53,7 +54,10 @@ DECKS = sorted(DATA.glob("*.nec"))
 # segment centre (every NEC-4.2 feed is one). The NEC-4.2 slot solves a
 # lumped load (LD 0-4) as a port at its segment's centre, so Python's
 # `feed_break` breaks there too, and so does this copy: the loaded dipole's
-# LD 0 card adds a second halved centre.
+# LD 0 card adds a second halved centre. The trap, TL and run deck: the feed,
+# the single-segment trap (LD 1) and the TL's far end each add a halved
+# centre (the TL's near end is the feed's site); the LD 0 over segments
+# 15-17 is a run (ports one segment apart) and adds none.
 GROWTH = {
     "dipole_odd21.nec": 2,
     "dipole_even20.nec": 2,
@@ -61,6 +65,7 @@ GROWTH = {
     "yagi3.nec": 2,
     "dipole_loaded_gn2.nec": 4,
     "two_feeds_end_seg.nec": 4,
+    "sites_trap_tl_run.nec": 6,
 }
 
 acc = _accel.acc

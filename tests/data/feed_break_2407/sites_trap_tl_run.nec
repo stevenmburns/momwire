@@ -1,0 +1,14 @@
+CM momwire#2407 invented: a trap, a TL end and a run of loads
+CM (LD 0 over segments 15-17) on two parallel dipoles
+CE
+GW 1,21,0.,-5.,10.,0.,5.,10.,.001
+GW 2,21,2.,-5.,10.,2.,5.,10.,.001
+GE 0,-1
+LD 1,1,5,5,20000.,1.E-6,5.627E-11
+LD 0,1,15,17,5.,0.,0.
+TL 1,11,2,11,450.,3.,0.,0.,0.,0.
+FR 0,1,0,0,14.2
+GN -1
+EX 0,1,11,0,1.,0.
+XQ 0
+EN

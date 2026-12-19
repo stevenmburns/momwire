@@ -142,21 +142,26 @@ Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
 
 // `feed_break` (momwire#2407), on a point feed with no smoothing at degree
 // 2: `_feed_refine_sites`, per wire the caller's segments whose centre
-// carries a feed (read off `args`' wires, counts and feeds alone).
-// `on_knot` is set when a feed sits on an interior knot (broken there with
-// no halving); a feed on neither (the middle of a segment off its centre,
-// or a wire's end) is `declined`, which Python solves as off with a
-// FeedBreakDeclined warning.
+// carries a kept point port (read off `args`' wires, counts and feeds
+// alone). Every feed is a port: a source, a lumped load, a TL / NT end.
+// `ports[i]` is `_feed_break_ports`: feed i is broken. A port within one
+// segment of another on its wire (a RUN: an LD over a range, a spread feed)
+// is not, silently; nor is a port on neither a knot nor a segment centre,
+// or on a wire's end, which is `declined` (Python solves it as off with a
+// FeedBreakDeclined warning). `on_knot` is set when a kept port sits on an
+// interior knot (broken there with no halving).
 struct FeedRefine {
     WireSites sites;
+    std::vector<bool> ports;
     bool on_knot = false;
     bool declined = false;
 };
 FeedRefine feed_refine_sites(const WireArgs &args);
 
 // `_feed_break_sites(geom)`: per wire, the interior knots of the SOLVED mesh
-// a point feed sits on (each halved centre among them), ascending.
-WireSites feed_break_sites(const WireArgs &args, const Geometry &g);
+// a kept port (`refine.ports`) sits on (each halved centre among them),
+// ascending.
+WireSites feed_break_sites(const WireArgs &args, const Geometry &g, const FeedRefine &refine);
 
 // `_build_basis_polynomials` (with `_wire_endpoint_status` and
 // `_kcl_row_junctions`): per kept basis its (d+1) wing segments and their

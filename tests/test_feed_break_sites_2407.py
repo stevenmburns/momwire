@@ -1,0 +1,299 @@
+"""momwire#2407: `feed_break` at every point port, not only at a source.
+
+On the centre-addressed paths (the NEC-2 portal, the NEC-4.2 slot, the
+`BSplineSolver` API) a lumped load (LD 0, 1, 4), a TL end and an NT end are
+point ports of the solve: 0 V entries of ``feeds``, delta gaps whose voltage
+jump makes the charge jump as a source's does. `feed_break` breaks bs2's
+spline at each of them (Steve, 2026-12-19: "extend it to loads, TLs, and
+network ends").
+
+What the measurement behind it found (scratch/2407-sites/PLAN.md):
+
+- the break moves only each port's own gap susceptance, Im Y_ii of the
+  short-circuit Y: Re Y and Y_ij (i != j) are the same with it on or off
+  (to ~1e-4 at the coarsest rung, ~1e-8 in the limit). So it matters where
+  the site's impedance is high (a trap, a TL or NT end at a current
+  minimum, a full-wave or off-centre feed) and is negligible at a 50 ohm
+  load or a TL end on a low-impedance point;
+- the cut spelling is the hand cut: the wire split at the site into two
+  wires with a node-gap port there, to 1e-13;
+- a RUN of ports (an LD over a range of segments, one lumped load per
+  segment) gains nothing and doubles the unknowns, so it is not cut;
+- a distributed load (LD 2 / LD 3 / LD 5, `distributed_rlc`) is a material
+  in the fill, never a port, so it is never cut.
+
+The reference in the "closer" tests is the UNCUT spelling's own fine rung
+(x27), which favours the uncut answer: the cut one beats it at x1 anyway.
+Zin is compared, not G: G is the same either way, and Zin carries the gap
+susceptance, which drifts as the mesh refines in both spellings.
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from momwire import BSplineSolver
+
+C0 = 299792458.0
+A = 1e-3
+
+pytestmark = pytest.mark.reach(1)
+
+
+@pytest.fixture(autouse=True)
+def _no_env(monkeypatch):
+    monkeypatch.delenv("MOMWIRE_X_FEED_BREAK", raising=False)
+
+
+def _y(wires, npe, feeds, f, on, **kw):
+    s = BSplineSolver(
+        wires=wires,
+        n_per_edge_per_wire=npe,
+        feeds=feeds,
+        wavelength=C0 / f,
+        wire_radius=A,
+        feed_break=on,
+        **kw,
+    )
+    return np.asarray(s.compute_port_solution().y, dtype=complex)
+
+
+def _zin(Y, Ynet):
+    """Port 0 driven at 1 V, the rest closed by the passive network Ynet."""
+    T = Y + Ynet
+    V = np.zeros(T.shape[0], dtype=complex)
+    V[0] = 1.0
+    V[1:] = np.linalg.solve(T[1:, 1:], -T[1:, 0])
+    return 1.0 / (T[0] @ V)
+
+
+def _rel(a, b):
+    return abs(a - b) / abs(b)
+
+
+# A 10 m dipole at 14.2 MHz fed at its centre, a parallel trap (1 uH,
+# resonant at 21.2 MHz, 20 kohm) at the centre of segment 3 of 11.
+F14 = 14.2e6
+W = 2 * math.pi * F14
+_C_TRAP = 1.0 / ((2 * math.pi * 21.2e6) ** 2 * 1e-6)
+Z_TRAP = 1.0 / (1 / 2e4 + 1 / (1j * W * 1e-6) + 1j * W * _C_TRAP)
+
+
+def _trap(m, on):
+    n = 11 * m
+    Y = _y(
+        [np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+        [[n]],
+        [(0, 5.0, 1.0 + 0j), (0, 2.5 * 10.0 / 11, 0j)],
+        F14,
+        on,
+    )
+    Yn = np.zeros_like(Y)
+    Yn[1, 1] = 1 / Z_TRAP
+    return _zin(Y, Yn)
+
+
+# A 5.2 m half-wave (fed) beside a 10.4 m full-wave at 28 MHz, 2 m apart,
+# the full-wave driven at its centre (~3 kohm) through a TL or an NT.
+F28 = 28e6
+_B28 = 2 * math.pi * F28 / C0 * 3.0
+Y_TL = (1 / 450.0) * np.array(
+    [
+        [-1j / math.tan(_B28), 1j / math.sin(_B28)],
+        [1j / math.sin(_B28), -1j / math.tan(_B28)],
+    ]
+)
+_YS, _YH = 1 / (1j * 800.0), 1j * 5e-4
+Y_NT = np.array([[_YS + _YH, -_YS], [-_YS, _YS + _YH]])
+
+
+def _pair(m, on, ynet):
+    n = 11 * m
+    Y = _y(
+        [
+            np.array([(0.0, -2.6, 0.0), (0.0, 2.6, 0.0)]),
+            np.array([(2.0, -5.2, 0.0), (2.0, 5.2, 0.0)]),
+        ],
+        [[n], [n]],
+        [(0, 2.6, 1.0 + 0j), (1, 5.2, 0j)],
+        F28,
+        on,
+    )
+    return _zin(Y, ynet)
+
+
+SITES = {
+    "trap": _trap,
+    "tl_end": lambda m, on: _pair(m, on, Y_TL),
+    "nt_port": lambda m, on: _pair(m, on, Y_NT),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(SITES))
+def test_cut_is_nearer_the_fine_answer_than_uncut_at_x1(kind):
+    """Measured (x1 error against the uncut x27): trap 2.4e-2 uncut, 1.2e-2
+    cut; TL end 2.2e-1 and 1.3e-2; NT port 1.2e-1 and 1.7e-2."""
+    z = SITES[kind]
+    ref = z(27, False)
+    assert _rel(z(1, True), ref) < 0.6 * _rel(z(1, False), ref)
+
+
+def test_the_break_moves_only_the_ports_own_susceptance():
+    """Re Y and the transfer admittance are the same either way; only
+    Im Y_ii moves (the gap's charge)."""
+    args = (
+        [np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+        [[33]],
+        [(0, 5.0, 1.0 + 0j), (0, 2.5 * 10.0 / 11, 0j)],
+        F14,
+    )
+    off, on = _y(*args, False), _y(*args, True)
+    assert np.max(np.abs(on.real - off.real)) < 1e-3 * np.max(np.abs(off.real))
+    assert _rel(on[0, 1], off[0, 1]) < 1e-3
+    assert abs(on[1, 1].imag - off[1, 1].imag) > 1e-2 * abs(off[1, 1].imag)
+
+
+def test_a_load_site_is_the_hand_cut():
+    """The trap's site cut by hand (two wires meeting at it, the site a
+    node-gap port) is the one wire with `feed_break`, to 1e-12."""
+    n, h = 11, 10.0 / 11
+    ys = -5.0 + 2.5 * h
+    one = _y(
+        [np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+        [[n]],
+        [(0, 5.0, 1.0 + 0j), (0, 2.5 * h, 0j)],
+        F14,
+        True,
+    )
+    cut = _y(
+        [
+            np.array([(0.0, -5.0, 0.0), (0.0, ys - h / 2, 0.0), (0.0, ys, 0.0)]),
+            np.array([(0.0, ys, 0.0), (0.0, ys + h / 2, 0.0), (0.0, 5.0, 0.0)]),
+        ],
+        [[2, 1], [1, 8]],
+        [(1, -ys, 1.0 + 0j)],
+        F14,
+        True,
+        junctions=[[(0, "end"), (1, "start")]],
+        node_gaps=[(0, "end", 0j)],
+    )
+    zo = _zin(one, np.diag([0, 1 / Z_TRAP]))
+    zc = _zin(cut, np.diag([0, 1 / Z_TRAP]))
+    assert _rel(zo, zc) <= 1e-12
+
+
+def test_a_run_of_loads_is_not_cut():
+    """An LD over every segment (one lumped load per segment) is a run: no
+    port is cut, the feed inside it included, so on is off bit for bit."""
+    n = 11
+    feeds = [(0, 5.0, 1.0 + 0j)] + [
+        (0, (k - 0.5) * 10.0 / n, 0j) for k in range(1, n + 1) if k != 6
+    ]
+    args = ([np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])], [[n]], feeds, F14)
+    assert np.array_equal(_y(*args, True), _y(*args, False))
+
+
+def test_two_ports_one_segment_apart_are_a_run_and_two_apart_are_not():
+    def solver(arcs):
+        return BSplineSolver(
+            wires=[np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+            n_per_edge_per_wire=[[11]],
+            feeds=[(0, a, 1.0 + 0j) for a in arcs],
+            wavelength=C0 / F14,
+            wire_radius=A,
+            feed_break=True,
+        )
+
+    h = 10.0 / 11
+    assert solver([5.5 * h, 4.5 * h])._feed_refine_sites() == {}
+    assert solver([5.5 * h, 3.5 * h])._feed_refine_sites() == {0: (3, 5)}
+
+
+def test_a_distributed_load_is_not_cut():
+    """LD 2's per-metre R is a material: only the source is a port."""
+    from momwire._wire_loading import DistributedRLC
+
+    s = BSplineSolver(
+        wires=[np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+        n_per_edge_per_wire=[[11]],
+        feeds=[(0, 5.0, 1.0 + 0j)],
+        wavelength=C0 / F14,
+        wire_radius=A,
+        feed_break=True,
+        distributed_rlc=DistributedRLC("series", r=10.0, l=0.0, c=0.0),
+    )
+    assert s._feed_refine_sites() == {0: (5,)}
+
+
+def test_no_interior_port_is_bit_identical_on_or_off():
+    """Two wires driven by a node gap where they meet: no interior port, so
+    the break has nowhere to act."""
+    args = dict(
+        wires=[
+            np.array([(0.0, -5.0, 0.0), (0.0, 0.0, 0.0)]),
+            np.array([(0.0, 0.0, 0.0), (0.0, 5.0, 0.0)]),
+        ],
+        n_per_edge_per_wire=[[5], [5]],
+        feeds=[],
+        junctions=[[(0, "end"), (1, "start")]],
+        node_gaps=[(0, "end", 1.0 + 0j)],
+        wavelength=C0 / F14,
+        wire_radius=A,
+    )
+    on = BSplineSolver(feed_break=True, **args).compute_y_matrix()
+    off = BSplineSolver(feed_break=False, **args).compute_y_matrix()
+    assert np.array_equal(np.asarray(on), np.asarray(off))
+
+
+_LD_RANGE_DECK = (
+    "CM momwire#2407 invented dipole, LD 0 over every segment\n"
+    "CE\nGW 1,11,0.,-5.,10.,0.,5.,10.,.001\nGE 0,-1\n"
+    "LD 0,1,1,11,9.,0.,0.\nFR 0,1,0,0,14.2\nGN -1\nEX 0,1,6,0,1.,0.\nXQ 0\nEN\n"
+)
+
+
+def test_an_ld_range_in_the_nec4_slot_is_not_cut(monkeypatch):
+    """The deck front end expands the range into eleven point loads, a run:
+    on, the printout's numbers are off's."""
+    from momwire.dropin.nec5 import _shell
+
+    off = _shell.render(_LD_RANGE_DECK, basis="bs2", dialect="nec4")
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "1")
+    on = _shell.render(_LD_RANGE_DECK, basis="bs2", dialect="nec4")
+
+    def body(t):
+        return [ln for ln in t.splitlines()[2:] if "TIME" not in ln and "SEC" not in ln]
+
+    assert body(on) == body(off)
+
+
+# The coordinator's high-impedance feeds (0.108.0, Haswell): a 10.4 m dipole,
+# a = 1 mm, free space; even counts, so both feeds sit on a knot.
+@pytest.mark.parametrize(
+    ("f", "frac"),
+    [(28e6, 0.5), (14e6, 0.1)],
+    ids=["full_wave_centre_28MHz", "ten_percent_14MHz"],
+)
+def test_a_high_impedance_feed_is_nearer_the_fine_answer_cut(f, frac):
+    """28 MHz centre: uncut 3076+j1958 at 10 segments (X's sign wrong),
+    4250-j547 at 30; cut 3165-j1912, 3085-j1952; the uncut ladder reaches
+    3285-j1846 at 270 and the cut one 2968-j2005 (each still drifting with
+    the gap susceptance, which has no limit). 14 MHz, 10 % from an end:
+    uncut 597.6-j153.2, 591.1-j176.0; cut 578.8-j196.3, 578.8-j194.0;
+    uncut at 270, 582.4-j188.4. G is the same either way (2e-7 from 90
+    segments), so it cannot tell them apart."""
+
+    def z(n, on):
+        Y = _y(
+            [np.array([(0.0, -5.2, 10.0), (0.0, 5.2, 10.0)])],
+            [[n]],
+            [(0, frac * 10.4, 1.0 + 0j)],
+            f,
+            on,
+        )
+        return 1.0 / Y[0, 0]
+
+    ref = z(270, False)
+    for n in (10, 30):
+        assert _rel(z(n, True), ref) < 0.6 * _rel(z(n, False), ref), n

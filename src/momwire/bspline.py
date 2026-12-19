@@ -1517,17 +1517,22 @@ class BSplineSolver(
         counts, every NEC-2/4 deck) as at a knot. `feed_break=True`
         (momwire#2407, opt-in) gives a point feed that C0 basis.
     feed_break : None, True or False (momwire#2407, an opt-in feature,
-        `MOMWIRE_X_FEED_BREAK`). On, each point feed on one of its wire's
-        interior knots puts that knot at multiplicity `degree`: the basis
-        of the wire split there, on the one wire. A point feed at a
-        segment's centre has that segment solved as two halves with the
-        break between them; `currents_at_knots`, `current_slopes` and the
-        printouts still answer on the caller's segments (at the break the
-        slope reads as the mean of its two sides). A point feed on neither
-        is solved as off, with a `FeedBreakDeclined` warning; the segment
-        and smoothed feed models, and degree 1, are unchanged. A deck it
-        breaks declines the rotational-symmetry sector route, and
-        `port_sites` refuses it.
+        `MOMWIRE_X_FEED_BREAK`). On, each point port (every entry of
+        `feeds`: a source, and on the centre-addressed paths a lumped load
+        or a TL / NT end, each a 0 V feed) on one of its wire's interior
+        knots puts that knot at multiplicity `degree`: the basis of the
+        wire split there, on the one wire. A port at a segment's centre has
+        that segment solved as two halves with the break between them;
+        `currents_at_knots`, `current_slopes` and the printouts still answer
+        on the caller's segments (at the break the slope reads as the mean
+        of its two sides). A port within one segment of another on its wire
+        (a run: an LD over a range of segments, a spread feed) is not
+        broken. A port on neither a knot nor a centre is solved as off,
+        with a `FeedBreakDeclined` warning; the segment and smoothed feed
+        models, and degree 1, are unchanged. A distributed load
+        (`distributed_rlc`, `wire_conductivity`) is a material, not a port,
+        and is never broken. A deck it breaks declines the
+        rotational-symmetry sector route, and `port_sites` refuses it.
     junctions : list of [(wire_idx, "start"|"end"), ...] tuples, each entry
         one junction node where K wire endpoints meet.
     n_qp_pair : Gauss-Legendre nodes per segment per axis for CROSS-EDGE and
@@ -3740,21 +3745,40 @@ class BSplineSolver(
 
     def _feed_refine_sites(self):
         """``{wire: (segment index, ...)}``: the segments of the CALLER's mesh
-        whose centre carries a point feed under `feed_break` (momwire#2407).
+        whose centre carries a point port under `feed_break` (momwire#2407).
         `_build_geometry` solves each as two segments of half its length, so
-        the feed sits on the knot between them and `_feed_break_sites` breaks
+        the port sits on the knot between them and `_feed_break_sites` breaks
         it there. The caller's mesh, its segment numbering and every readout
-        at its own knots are unchanged (`_inserted_knots`). A point feed on a
-        knot needs no refinement; one that is neither on a knot nor on a
-        segment centre is solved as off and warned about once
-        (`FeedBreakDeclined`). Read off the wires, counts and feeds alone."""
+        at its own knots are unchanged (`_inserted_knots`).
+
+        A point port is every entry of ``feeds``: a source, and on the
+        centre-addressed paths a lumped load (LD 0, 1, 4) or a TL / NT end,
+        each of which the deck front ends hand over as a 0 V feed. Each is a
+        delta gap with a voltage jump, so the charge jumps there as at a
+        source. A port on a knot needs no refinement. Two kinds are solved
+        without the break (`_feed_break_ports` leaves them out):
+
+        - a RUN: a port within one segment of another port on the same wire
+          (half-segment positions at most 2 apart). An LD over a range of
+          segments (one lumped load per segment, NEC's reading) or a feed
+          spread over sub-feeds is a distributed excitation, not a point
+          discontinuity, and breaking every member doubles the unknowns for
+          no measured gain (scratch/2407-sites/PLAN.md). Silent: it is the
+          rule, not a refusal.
+        - a port neither on a knot nor on a segment centre, or on a wire's
+          end: warned once (`FeedBreakDeclined`).
+
+        Read off the wires, counts and feeds alone."""
         cached = getattr(self, "_feed_refine_cache", None)
         if cached is not None:
             return cached
         if not self._feed_break_active() or getattr(self, "feeds", None) is None:
             return {}
         self._feed_on_knot = False
-        sites: dict[int, set] = {}
+        # Per feed: (wire, half-segment position u, caller segment lengths),
+        # or None when declined; u = 2k on knot k, 2s + 1 on segment s's
+        # centre.
+        placed: list = []
         declined = []
         for w_i, arc_i, _v in self.feeds:
             pl = self.wires_polylines[w_i]
@@ -3771,16 +3795,18 @@ class BSplineSolver(
             if abs(float(arc[k]) - s_f) <= slack:
                 if not 0 < k < arc.shape[0] - 1:
                     declined.append((int(w_i), s_f))
+                    placed.append(None)
                 else:
-                    self._feed_on_knot = True
+                    placed.append((int(w_i), 2 * k, h))
                 continue
             seg = int(
                 np.clip(np.searchsorted(arc, s_f, side="right") - 1, 0, h.size - 1)
             )
             if abs(0.5 * (arc[seg] + arc[seg + 1]) - s_f) <= slack:
-                sites.setdefault(int(w_i), set()).add(seg)
+                placed.append((int(w_i), 2 * seg + 1, h))
             else:
                 declined.append((int(w_i), s_f))
+                placed.append(None)
         if declined:
             warnings.warn(
                 "feed_break: "
@@ -3790,6 +3816,23 @@ class BSplineSolver(
                 FeedBreakDeclined,
                 stacklevel=4,
             )
+        ports = set()
+        sites: dict[int, set] = {}
+        for i, p in enumerate(placed):
+            if p is None:
+                continue
+            w, u, _h = p
+            if any(
+                j != i and q is not None and q[0] == w and abs(q[1] - u) <= 2
+                for j, q in enumerate(placed)
+            ):
+                continue  # a run
+            ports.add(i)
+            if u % 2:
+                sites.setdefault(w, set()).add((u - 1) // 2)
+            else:
+                self._feed_on_knot = True
+        self._feed_break_ports = frozenset(ports)
         out = {w: tuple(sorted(v)) for w, v in sorted(sites.items())}
         self._feed_refine_cache = out
         return out
@@ -3812,9 +3855,9 @@ class BSplineSolver(
 
     def _feed_break_sites(self, geom):
         """``{wire: (knot index, ...)}``: where `feed_break` (momwire#2407)
-        puts a C0 break in the basis: every point feed on an interior knot of
-        the SOLVED mesh, which includes each fed segment centre that
-        `_feed_refine_sites` halved. Empty when the feature cannot act
+        puts a C0 break in the basis: every point port `_feed_refine_sites`
+        keeps (`_feed_break_ports`), on an interior knot of the SOLVED mesh,
+        which includes each segment centre it halved. Empty when the feature cannot act
         (`_feed_break_active`)."""
         if not self._feed_break_active():
             return {}
@@ -3822,8 +3865,11 @@ class BSplineSolver(
         if cached is not None and cached[0] is geom:
             return cached[1]
         self._feed_refine_sites()  # warns once for a feed it cannot serve
+        allowed = getattr(self, "_feed_break_ports", frozenset())
         sites: dict[int, set] = {}
-        for w_i, arc_i, _v in self.feeds:
+        for i, (w_i, arc_i, _v) in enumerate(self.feeds):
+            if i not in allowed:
+                continue
             arc = geom["per_wire"][w_i]["arc_at_knot"]
             wire_arc = float(arc[-1])
             s_f = float(arc_i) if arc_i is not None else wire_arc / 2.0
