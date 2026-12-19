@@ -212,9 +212,9 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         bspline::FeedRefine refine;
         if (feed_break) {
             refine = bspline::feed_refine_sites(fr->args);
-            // Python solves such a feed without the break and warns
-            // (FeedBreakDeclined); this copy does not write that advisory
-            if (refine.declined) throw bspline::FrontNotPorted("feed_break: a feed it declines");
+            // a declined port is solved without the break, as Python solves
+            // it (whose FeedBreakDeclined advisory, written only when the
+            // feature was asked for, this copy does not write)
         }
         fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge,
                                            refine.sites.empty() ? nullptr : &refine.sites);

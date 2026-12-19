@@ -297,3 +297,75 @@ def test_a_high_impedance_feed_is_nearer_the_fine_answer_cut(f, frac):
     ref = z(270, False)
     for n in (10, 30):
         assert _rel(z(n, True), ref) < 0.6 * _rel(z(n, False), ref), n
+
+
+# ---- the guard (momwire#2407) ---------------------------------------------------
+
+
+def _dipole(n, a, **kw):
+    return BSplineSolver(
+        wires=[np.array([(0.0, -0.25, 0.0), (0.0, 0.25, 0.0)])],
+        n_per_edge_per_wire=[[n]],
+        feeds=[(0, 0.25, 1.0 + 0j)],
+        wavelength=1.0,
+        wire_radius=a,
+        **kw,
+    )
+
+
+def test_the_guard_declines_a_break_between_short_segments():
+    """A 0.5 m dipole at 300 MHz, a = 0.5 mm: at 297 segments the halved
+    segment would be 0.84 mm, 1.68 radii, under the threshold (4): solved
+    as off. At 99 segments (5.05 radii) it breaks."""
+    from momwire.bspline import FEED_BREAK_MIN_H_OVER_A, FeedBreakDeclined
+
+    assert FEED_BREAK_MIN_H_OVER_A == 4.0
+    with pytest.warns(FeedBreakDeclined, match="radii long"):
+        z_asked = _dipole(297, 5e-4, feed_break=True).compute_y_matrix()
+    off = _dipole(297, 5e-4, feed_break=False).compute_y_matrix()
+    assert np.array_equal(np.asarray(z_asked), np.asarray(off))
+    assert _dipole(99, 5e-4, feed_break=True)._feed_refine_sites() == {0: (49,)}
+
+
+def test_on_by_default_a_decline_is_silent(recwarn, monkeypatch):
+    """Were the feature on by default (its promotion, which waits on the
+    routes that refuse it), a guarded or misplaced port would be the rule,
+    not news: only an explicit request warns. The registry's default is
+    patched here to hold that path before the promotion."""
+    import dataclasses
+
+    from momwire import _features
+    from momwire.bspline import FeedBreakDeclined
+
+    monkeypatch.delenv("MOMWIRE_X_FEED_BREAK", raising=False)
+    fb = _features.FEATURES["feed_break"]
+    monkeypatch.setitem(
+        _features.FEATURES, "feed_break", dataclasses.replace(fb, default=True)
+    )
+    assert _dipole(99, 5e-4)._feed_refine_sites() == {0: (49,)}, "default not on"
+    _dipole(297, 5e-4).compute_y_matrix()
+    s = BSplineSolver(
+        wires=[np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+        n_per_edge_per_wire=[[21]],
+        feeds=[(0, 5.1, 1.0 + 0j)],
+        wavelength=C0 / F14,
+        wire_radius=A,
+    )
+    s.compute_y_matrix()
+    assert not [w for w in recwarn if issubclass(w.category, FeedBreakDeclined)]
+
+
+def test_the_guard_reads_the_solved_segments_at_a_knot_port():
+    """A knot port is not halved: its two neighbours must each be 4 radii."""
+    from momwire.bspline import FeedBreakDeclined
+
+    # 20 segments of 25 mm on a 0.5 m dipole: 5 radii at a = 5 mm keeps
+    # it, 4.17 at 6 mm keeps it, 3.85 at 6.5 mm declines it.
+    assert _dipole(20, 5e-3, feed_break=True)._feed_refine_sites() == {}
+    s = _dipole(20, 6e-3, feed_break=True)
+    s._feed_refine_sites()
+    assert s._feed_break_ports == frozenset({0})
+    with pytest.warns(FeedBreakDeclined, match="radii long"):
+        s = _dipole(20, 6.5e-3, feed_break=True)
+        s._feed_refine_sites()
+    assert s._feed_break_ports == frozenset()

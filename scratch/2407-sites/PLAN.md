@@ -210,3 +210,111 @@ fault, its short wavelength just puts ordinary meshes there. Threshold:
 h_s >= 4 a, i.e. a centre port needs its caller segment >= 8 a, a knot port
 both neighbours >= 4 a. Below it the port is solved without the break
 (`FeedBreakDeclined`).
+
+### 6. Promotion: what default-on WOULD move (Part B, measured, not landed)
+
+Measured with the promotion applied (reach 9, default on). It was then
+withdrawn: see section 7. The committed tree keeps the feature opt-in, so no
+golden moves in it.
+
+Golden checks after `default=True`, Rocketlake avx2:
+
+- `golden_printouts.py --check` (the NEC-5-dialect corpus, bs2 and razor2p):
+  **0 of 108 moved.** A NEC-5-dialect deck addresses its ports at node gaps,
+  where bs2's basis is already broken, so the break never acts there. Section
+  4's node-gap test holds the same fact.
+- `--corpus stable --check`: **31 of 92 moved, every one a `nec4 bs2` row.**
+  Those are the NEC-4.2-dialect decks with a centre-addressed source, load or
+  TL end. No sinusoidal, razor2p or NEC-5-dialect row moved.
+
+The per-deck move is in `golden_moves.tsv` (`moves.py`): the first source's
+Zin with the break on and off, and the worst |dZ|/|Z| over every source.
+
+| family | decks | worst \|dZ\|/\|Z\| |
+|---|---|---|
+| 10 m half-wave dipole (ex0, ex6, gn1/2/3, gd, ld5, elevation, 3d, near field, xq, ne1) | 15 | 1.5e-2 |
+| dipole with LD 4 load | 1 | 1.9e-2 |
+| high-Z short dipole (13.9 MHz, -j8868) | 1 | 6.2e-2 |
+| RLC-loaded dipole (p3) | 1 | 5.8e-2 |
+| TL- and NT-fed arrays (cardioid, foursquare, m1, m2, p6) | 5 | 1.3e-3 to 2.4e-2 |
+| junction, three frequencies, gn2 7 MHz, rp ranges (p1, p2, p7, p16, p29, p31) | 6 | 5.3e-3 to 2.2e-2 |
+| buried dipole, GN 3 (0239) | 1 | 5.7e-1 |
+| above-and-buried (p9) | 1 | 1.8e-1 |
+| rf8 crossing (stable_path_b1_2298) | 1 | 6.4e-3 |
+
+The moved printouts and only their manifest hashes were rewritten. The
+manifest's `commit` and `regime` were left alone (the golden precedent). They
+were rendered on Rocketlake, while the manifest's regime is Haswell. The check
+reproduces bit-for-bit on Rocketlake: 0 of 92 moved after the rewrite.
+
+**Do the moves go toward the converged limit?** `corpus_ladder.py` refines
+each sample deck at x1/x3/x9(/x27): every GW count times m, and every address
+moved to the same physical centre. Output: `corpus_ladder.log`. The error is
+at x1, against the finest rung:
+
+| deck | ref | off | on | toward? |
+|---|---|---|---|---|
+| p3 RLC loads | x27 | 7.4e-2 | 1.3e-2 | yes, 5.6x |
+| 0233 short dipole, -j8265 | x27 | 7.3e-2 | 6.1e-3 | yes, 12x |
+| 0225 dipole + LD 4 (about 108 ohm) | x27 | 1.9e-2 | 2.0e-2 | no: equal |
+| 0239 buried GN 3 | x9 on | 6.2e-1 | 1.8e-1 | yes |
+| 0239 buried GN 3 | x9 off | 4.2e-1 | 6.8e-2 | yes |
+| p9 above + buried | x9 on | 2.3e-1 | 1.6e-2 | yes |
+| p9 above + buried | x9 off | 1.8e-1 | 2.5e-2 | yes |
+
+On the 0.5 m decks (0225, p3, 0233) the x27 rung's on and off are identical:
+the guard declines there, because 297 segments of 1.68 mm put h_s = 0.84 mm
+against a = 0.5 mm, which is 1.7a. That rung is therefore "a fine mesh with no
+break", not a reference that favours either spelling.
+
+Against it, the high-Z rows (0233 and p3) win by 12x and 5.6x. The buried rows
+(0239 and p9) win against either spelling's fine rung. The low-Z row (0225,
+about 108 ohm) is a draw at x1. That repeats section 2's low-Z result: the
+delta gap's logarithmic susceptance drift is as large as the break's effect,
+and no finite reference can say which spelling is nearer. At x9, off is nearer
+the x27 rung (4.1e-3 against 7.8e-3). That rung is unbroken, so this is
+expected, and it is not evidence against the break.
+
+### 7. Why default-on was not landed: the routes that refuse the break
+
+With the promotion applied, `make test` (Rocketlake avx2) reported 306 failed
+and 14 errors. With it withdrawn, the guard alone passes (the gates are in the
+guard commit). The failures split into three kinds:
+
+1. **Routes that refuse a broken basis** now refuse every fed bs2 deck,
+   because the break is on unless asked off. About 75 tests fail this way:
+   - rotational symmetry's sector route ("the break is on one sector's wire
+     only"), and everything built on it: kcl_nullspace's sector form,
+     mirrors, off-axis, singular policy, the compact route and the fill
+     report;
+   - `port_sites` and `port_sites_swept` ("a moving point port would need
+     its own break");
+   - `rows=` crossing restriction, when a broken basis is partly covered.
+2. **Speed routes that lose their premise** without refusing:
+   - array_block sees two element shapes where it saw one (the break sits on
+     the fed element only), so the lattice-FFT path and its counts move;
+   - bs2 pair/image/remainder-plane/sweep reuse (2063, 2172, 2020, 1809)
+     loses the identical-wire structure it keys on;
+   - `test_bspline_own_readouts_1489` and the pair_reuse core size arrays by
+     the unbroken basis: broadcast errors (8,) vs (9,).
+3. **Answer pins that move**:
+   - SG against bs2 (`test_sinusoidal_galerkin` and the sg_* files, about
+     6.6e-2 against a 1.2e-2 pin);
+   - the NEC-2 twins (sinusoidal bend, ld5 skin, ld runs);
+   - `test_portal_differential`: the portal path against the in-process
+     solve. The portal does not carry the break, so the two disagree. That
+     is a ROUTE split, and it must be closed before default-on, not
+     re-pinned;
+   - the NEC-4.2 printout hand decks, and the degree-3 convergence premise
+     (`test_bspline_degree3_883`).
+
+Each kind needs a decision, not a re-pin:
+- When the feature is on only by default, does a refusing route decline
+  (slower, same answer as dense) or drop the break (fast, answer differs
+  from dense)?
+- Should array_block and the reuse paths learn the break?
+- Should the portal carry it?
+
+That is the promotion's remaining work, and the precedence rule is Steve's
+call. The full promotion diff, with goldens and executables, is kept outside
+the repo, so it can be re-applied once those are settled.

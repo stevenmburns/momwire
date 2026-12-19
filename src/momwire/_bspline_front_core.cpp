@@ -661,6 +661,7 @@ FeedRefine feed_refine_sites(const WireArgs &args) {
     // per feed: its wire and half-segment position (2k on knot k, 2s + 1 on
     // segment s's centre), wire -1 when declined
     std::vector<std::pair<int64_t, int64_t>> placed;
+    std::vector<std::vector<double>> hs;  // each feed's caller segment lengths
     for (const WireArgs::Feed &f : args.feeds) {
         const size_t w = static_cast<size_t>(f.wire);
         const std::vector<double> &pl = args.polylines[w];
@@ -683,6 +684,7 @@ FeedRefine feed_refine_sites(const WireArgs &args) {
         const double s_f = f.arc;
         const double slack = 1e-9 * std::max(wire_arc, 1.0);
         const size_t k = nearest_knot(arc, s_f);
+        hs.push_back(h);
         if (std::fabs(arc[k] - s_f) <= slack) {
             if (!(0 < k && k + 1 < arc.size())) {
                 out.declined = true;
@@ -711,6 +713,17 @@ FeedRefine feed_refine_sites(const WireArgs &args) {
         for (size_t j = 0; j < placed.size() && !in_run; j++)
             in_run = j != i && placed[j].first == w && std::llabs(placed[j].second - u) <= 2;
         if (in_run) continue;  // a run: an LD over a range, a spread feed
+        // the guard (`FEED_BREAK_MIN_H_OVER_A`): the solved segments beside
+        // the break, half the caller's at a centre port, both neighbours at
+        // a knot port
+        const std::vector<double> &h = hs[i];
+        const double a = args.radius_per_wire ? args.radius[static_cast<size_t>(w)] : args.radius[0];
+        const double h_s = (u % 2) ? 0.5 * h[static_cast<size_t>((u - 1) / 2)]
+                                   : std::min(h[static_cast<size_t>(u / 2 - 1)], h[static_cast<size_t>(u / 2)]);
+        if (h_s < FEED_BREAK_MIN_H_OVER_A * a) {
+            out.declined = true;
+            continue;
+        }
         out.ports[i] = true;
         if (u % 2) sites[w].insert((u - 1) / 2);
         else out.on_knot = true;
