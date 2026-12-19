@@ -2657,8 +2657,27 @@ RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const Nump
             data.connections.insert(data.connections.end(), held.begin(), held.end());
         }
     }
-    // `p_network = -sum(row.power for row in connections)` (0 with none)
-    const double p_network = network_powers.empty() ? 0.0 : -py_sum(network_powers);
+    // `_held_sources` (momwire#2274): an EX 0 at a connection point is held,
+    // and so is an EX 4 whose nearest EX 0 above it is held. A held source's
+    // row watts go to NETWORK LOSS:
+    // `sum(held rows' power) - sum(row.power for row in connections)`, and with
+    // none held `-sum(row.power for row in connections)` (0 with none)
+    std::vector<double> held_powers;
+    {
+        bool held = false;
+        for (std::size_t k = 0; k < deck.sources.size(); k++) {
+            const Source &src = deck.sources[k];
+            if (src.kind.is_zero()) {
+                held = false;
+                for (int64_t index : points)
+                    if (same_node(p.mesh.sites[static_cast<std::size_t>(index)].at, src.at)) held = true;
+            }
+            if (held) held_powers.push_back(powers[k]);
+        }
+    }
+    const double p_network = !held_powers.empty() ? py_sum(held_powers) - py_sum(network_powers)
+                             : network_powers.empty() ? 0.0
+                                                      : -py_sum(network_powers);
     const double p_radiated = (p_in - p_network) - p_load;
     if (p_network > 1e-9 * std::max(p_in, 1.0)) {
         data.has_network_loss = true;
