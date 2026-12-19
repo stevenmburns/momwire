@@ -135,7 +135,8 @@ def _image_coeffs(eps_r, sigma, freq_hz, rx, ry, rz):
     by :func:`_image_moments`), which is why perfect ground is ``(-1, +1)``
     here and ``RRV=RRH=-(1.,0.)`` in NEC. Algebraically identical — NEC writes
     the ratio ``ZRATI = 1./SQRT(EPSC)`` (theory manual eq. 179's ``Z_R``)
-    where this writes ``q = sqrt(eps_c - sin²θ)``, and ``ZRATI*ZRSIN`` reduces
+    where this writes ``q = sqrt(eps_c - sin²θ)`` (spelled
+    ``sqrt((eps_c - 1) + cos²θ)``, below), and ``ZRATI*ZRSIN`` reduces
     to ``q/eps_c`` — but the sign convention is ours, and the mapping is the
     thing to check first if a reflected field ever comes out inverted.
 
@@ -150,7 +151,20 @@ def _image_coeffs(eps_r, sigma, freq_hz, rx, ry, rz):
     tries to rescue a deck that asks for a cliff into vacuum.
     """
     eps_c = _eps_complex(eps_r, sigma, freq_hz)
-    q = np.sqrt(eps_c - rx * rx - ry * ry)
+    # ``q = sqrt((eps_c - 1) + cos²)``: the same quantity as
+    # ``sqrt(eps_c - sin²θ)`` (``rx² + ry² + rz² = 1``), spelled so that
+    # ``eps_c = 1`` gives ``q = |rz|`` EXACTLY and both coefficients vanish
+    # (momwire#2428, antennaknobs#1545's twin); the old spelling left ~1e-13
+    # there, growing toward grazing (up to 3.3e-9 at 0.006° elevation over
+    # the test's azimuths). The radicand's imaginary part is ``eps_c``'s own,
+    # as the old spelling left it: a ``+ rz*rz`` on the complex would turn a
+    # ``-0.0`` into ``+0.0`` and flip csqrt's branch on a lossless
+    # ``eps_r < 1``.
+    rz = np.asarray(rz, dtype=float)
+    rad = np.empty(rz.shape, dtype=complex)
+    rad.real = (eps_c.real - 1.0) + rz * rz
+    rad.imag = eps_c.imag
+    q = np.sqrt(rad)
     with np.errstate(invalid="ignore", divide="ignore"):
         return (rz - q) / (rz + q), (eps_c * rz - q) / (eps_c * rz + q)
 

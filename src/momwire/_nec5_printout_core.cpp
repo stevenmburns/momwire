@@ -1470,9 +1470,12 @@ void transmitted_moments(const Grid &g, double k_p, cd k_m, const std::vector<do
 
 // `_image_coeffs(eps_r, sigma, freq_hz, rx, ry, rz)` at one direction, given
 // `_eps_complex`'s value: `(rho_h, rho_v)`, numpy's array arithmetic.
+// The radicand is `(eps_c - 1) + rz^2` with eps_c's own imaginary part
+// (momwire#2428): eps_c = 1 gives qq = |rz| exactly, and both coefficients 0.
 void image_coeffs(cd eps_c, double rx, double ry, double rz, cd &rho_h, cd &rho_v) {
-    const cd under(eps_c.real() - rx * rx, eps_c.imag() - 0.0);
-    const cd qq = np_csqrt(cd(under.real() - ry * ry, under.imag() - 0.0));
+    (void)rx;
+    (void)ry;
+    const cd qq = np_csqrt(cd((eps_c.real() - 1.0) + rz * rz, eps_c.imag()));
     rho_h = np_cdiv(cd(rz - qq.real(), 0.0 - qq.imag()), cd(rz + qq.real(), 0.0 + qq.imag()));
     const cd e_rz = np_cmul(eps_c, cd(rz, 0.0));
     rho_v = np_cdiv(c_sub(e_rz, qq), c_add(e_rz, qq));
@@ -1603,16 +1606,15 @@ void far_moments(const Grid &g, double k, const std::vector<double> &mid_all,
         } else {
             const cd eps_c = eps_complex(eps_r, sigma, freq_hz);
             for (int64_t i = 0; i < g.nt * g.np_; i++) {
-                const double rx = g.rx[i], ry = g.ry[i], rz = g.rz[i];
+                const double rz = g.rz[i];
                 const int64_t it = i / g.np_, ip = i % g.np_;
                 const double cp = g.cos_p[ip], sp = g.sin_p[ip], ct = g.cos_t[it], st = g.sin_t[it];
                 const double h_hat[3] = {-sp, cp, 0.0};
                 const double v_hat[3] = {(-cp) * ct, (-sp) * ct, st};
                 const cd *mi = &img[static_cast<std::size_t>(3 * i)];
                 const cd m_h = dot3(mi, h_hat), m_v = dot3(mi, v_hat);
-                // `_image_coeffs`
-                const cd under(eps_c.real() - rx * rx, eps_c.imag() - 0.0);
-                const cd qq = np_csqrt(cd(under.real() - ry * ry, under.imag() - 0.0));
+                // `_image_coeffs` (momwire#2428's radicand, `image_coeffs` above)
+                const cd qq = np_csqrt(cd((eps_c.real() - 1.0) + rz * rz, eps_c.imag()));
                 const cd rho_h = np_cdiv(cd(rz - qq.real(), 0.0 - qq.imag()), cd(rz + qq.real(), 0.0 + qq.imag()));
                 const cd e_rz = np_cmul(eps_c, cd(rz, 0.0));
                 const cd rho_v = np_cdiv(c_sub(e_rz, qq), c_add(e_rz, qq));
