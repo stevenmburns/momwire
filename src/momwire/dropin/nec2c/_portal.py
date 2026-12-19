@@ -3768,8 +3768,16 @@ def _pattern_lines(
     raw2 = floor_scale * floor_scale
     # XNDA's A digit (momwire#1079, measured on the oracle: 0, 1, 2, 5, 11,
     # 101, 1002...): 0 prints no average, any other digit prints the AVERAGE
-    # POWER GAIN line, and 2 prints that line INSTEAD of the rows.
-    rows_printed = card.i(3) % 10 != 2
+    # POWER GAIN line, and 2 prints that line INSTEAD of the rows.  Only over
+    # a two-dimensional grid, though: a single theta or phi cut prints its
+    # rows and neither the line nor the two blanks above it, whatever the
+    # digit (oracle 1.17, 2026-12-19, invented dipole decks: 3x1, 1x3, 2x1
+    # and 1x1 grids under A = 1 and A = 2 print rows alone; 3x2 and 2x2
+    # average). momwire#1611 found it: momwire#1465's two-RP deck asks for a
+    # single cut.
+    plane = n_theta > 1 and n_phi > 1
+    averaged = plane and card.i(3) % 10 != 0
+    rows_printed = not (averaged and card.i(3) % 10 == 2)
     for j in range(n_phi if rows_printed else 0):
         for i in range(n_theta):
             et, ep = complex(e_theta[i, j]), complex(e_phi[i, j])
@@ -3799,8 +3807,9 @@ def _pattern_lines(
                     ep,
                 )
             )
-    out += ["", ""]
-    if card.i(3) % 10:  # XNDA's A digit: any nonzero value asks for the average
+    if plane:
+        out += ["", ""]
+    if averaged:
         out.append(_average_gain_line(g_v + g_h, thetas, d_theta, d_phi, n_phi))
     out.append(_PATTERN_TIME)
     return out

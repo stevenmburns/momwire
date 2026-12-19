@@ -61,8 +61,11 @@ _BURIED_WIRE = "GW 1 9 0. -2.5 -0.5 0. 2.5 -0.5 0.001"
 _ABOVE_WIRE = "GW 1 9 0. -2.5 5. 0. 2.5 5. 0.001"
 _DRIVE = "EX 0 1 5 0 1.\nFR 0 1 0 0 14.0 1"
 # XNDA 1001: the trailing A digit asks for the AVERAGE POWER GAIN line, which
-# is where a buried deck's ground loss becomes a number.
+# is where a buried deck's ground loss becomes a number.  nec2c prints it over
+# a two-dimensional grid only (momwire#1611), so the rows come off the single
+# cut `_RP` and the average off `_RP_AVERAGED`, the same thetas at two phis.
 _RP = "RP 0 3 1 1001 60. 0. 15. 0."
+_RP_AVERAGED = "RP 0 3 2 1001 60. 0. 15. 90."
 # What the old image path printed for _BURIED_WIRE, kept as the thing the
 # served table must NOT be.
 _IMAGED_TOTAL_DB = {60.0: -20.55, 75.0: -25.72}
@@ -163,6 +166,9 @@ def test_rp_on_a_buried_deck_serves_the_transmitted_pattern(
     # The one row NEC floors, here for the same reason it does above ground.
     assert rows[90.0][2] == "-999.99"
 
+    rc, out, err = _run(_deck(_BURIED_WIRE, _GN2, _RP_AVERAGED))
+    assert rc == 0 and err == ""
+    assert _errors(out) == []
     average = _average_power_gain(out)
     record_property("buried_average_power_gain", f"{average:.4E}")
     assert 0.0 < average < 1.0, (
@@ -185,7 +191,7 @@ def test_rp_over_a_sommerfeld_ground_serves_when_nothing_is_buried(
     recorded beside the buried deck's so the two are one comparison rather
     than two loose numbers — the gap between them IS the soil's absorption.
     """
-    rc, out, err = _run(_deck(_ABOVE_WIRE, _GN2, _RP))
+    rc, out, err = _run(_deck(_ABOVE_WIRE, _GN2, _RP_AVERAGED))
     assert rc == 0 and err == ""
     assert _errors(out) == []
     assert "RADIATION PATTERNS" in out

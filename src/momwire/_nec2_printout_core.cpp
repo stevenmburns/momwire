@@ -702,7 +702,10 @@ std::vector<std::string> pattern_lines(const Card &card, nec4::PortalSolve &ps, 
     add(out, kPatternTableHeader);
     const double raw2 = floor_scale * floor_scale;
     ll xnda_digit = pymod(i64(card.i(3)), 10);
-    const bool rows_printed = xnda_digit != 2;
+    // averaged over a two-dimensional grid only (momwire#1611)
+    const bool plane = n_theta > 1 && n_phi > 1;
+    const bool averaged = plane && xnda_digit != 0;
+    const bool rows_printed = !(averaged && xnda_digit == 2);
     for (ll j = 0; j < (rows_printed ? n_phi : 0); j++)
         for (ll i = 0; i < n_theta; i++) {
             const std::size_t q = static_cast<std::size_t>(i * n_phi + j);
@@ -717,9 +720,11 @@ std::vector<std::string> pattern_lines(const Card &card, nec4::PortalSolve &ps, 
                           f(axial, 12, 4) + f(tilt, 10, 2) + " " + ljust(sense, 6) + e(cabs(et), 12, 4) +
                           f(phase_deg(et), 10, 2) + e(cabs(ep), 12, 4) + f(phase_deg(ep), 10, 2));
         }
-    out.emplace_back("");
-    out.emplace_back("");
-    if (xnda_digit != 0) {
+    if (plane) {
+        out.emplace_back("");
+        out.emplace_back("");
+    }
+    if (averaged) {
         // `average_gain(g_v + g_h, thetas, d_theta, d_phi, n_phi)`, nec2c's rule
         std::vector<double> band(static_cast<std::size_t>(n_theta));
         const auto np_max = [](double x, double y) { return std::isnan(x) ? x : std::isnan(y) ? y : (x >= y ? x : y); };
