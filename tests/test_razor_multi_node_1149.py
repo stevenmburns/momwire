@@ -1,7 +1,7 @@
 """razor2p on decks with SEVERAL crossing nodes — momwire#1149 U2b-3.
 
 The shared crossing scope has served any number of crossing junctions from
-`MIN_CROSSING_NODE_SEPARATION_M` apart since antennaknobs plan U9, and razor's
+`crossing_node_floor` apart since antennaknobs plan U9, and razor's
 scan and assembly never assumed one: `_crossing_tents` lists every tent that
 spans the plane and `_crossing_node_charges` evaluates every row endpoint
 against every tent's node, so a second node is a second column of point
