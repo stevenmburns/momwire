@@ -1,16 +1,16 @@
 {
- "commit": "6ee339b78fe8e5e8fb3cae945948d4f827c3bb9a",
+ "commit": "0328f4c847095db64789d444eb603fed54742892",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
-  "momwire": "0.107.0",
+  "momwire": "0.108.0",
   "accelerator_variant": "avx2",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
-  "python": "3.12.13",
+  "python": "3.12.3",
   "machine": "x86_64",
   "system": "Linux",
-  "cpu": "Intel(R) Core(TM) i7-4770K CPU @ 3.50GHz",
+  "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
    {
     "user_api": "openmp",
@@ -23,16 +23,16 @@
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
-    "filepath": "libscipy_openblas64_-4b78795a.so",
-    "version": "0.3.34.237.2",
+    "filepath": "libscipy_openblas-5f890258.so",
+    "version": "0.3.31.dev",
     "architecture": "Haswell"
    },
    {
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
-    "filepath": "libscipy_openblas-5f890258.so",
-    "version": "0.3.31.dev",
+    "filepath": "libscipy_openblas64_-4b78795a.so",
+    "version": "0.3.34.237.2",
     "architecture": "Haswell"
    }
   ],
@@ -245,7 +245,7 @@
    "basis": "sinusoidal",
    "golden": "nec4-sinusoidal/eznec_nec42__probes__p9_above_and_buried_gn2.out",
    "deck_sha256": "d1ba8fc89f72baaa6d6425cc1e283cda4635a8adb2ada0af559bbba3931a64a2",
-   "printout_sha256": "ce40c8e0a3d8193c07b0f355bdc916f6b18708082766da433202e4d9da83242f"
+   "printout_sha256": "686dd59dba5e8867026358b47947338bede6365de13ffbcffb6a75253e597d69"
   },
   {
    "deck": "eznec_nec42/probes/p10_fat_dipole.nec",
