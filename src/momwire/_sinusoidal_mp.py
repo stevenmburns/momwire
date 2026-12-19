@@ -1434,12 +1434,12 @@ def remainder_Q_field(
     )
     if I.size == 0:
         return
-    # Listed pairs index the class list; `I` / `J` are positions in `segs`.
-    loc = np.full(np.asarray(starts).size - 1, -1, dtype=np.int64)
-    loc[segs] = np.arange(segs.size)
-    I_loc, J_loc = loc[I], loc[J]
-    keep = (I_loc >= 0) & (J_loc >= 0)
-    I_loc, J_loc, Qp = I_loc[keep], J_loc[keep], Qp[keep]
+    # The lister was handed the class's own arrays, so `I` / `J` are already
+    # positions in `segs`; `segs[I]` is the global id (momwire#1783: they used
+    # to go through a global-id -> position table, the identity only when the
+    # class is a prefix of the deck, which dropped or misplaced the pairs of a
+    # buried class listed after an above wire).
+    I_loc, J_loc = I, J
     dJ = np.zeros((I_loc.size, N_SHAPES, N_SHAPES), dtype=np.complex128)
 
     def _moments(obs_segs, src_segs, qq):
