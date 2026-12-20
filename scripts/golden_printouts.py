@@ -31,8 +31,13 @@ ONE thread (`threadpoolctl`) for every render, here and in the test: OpenBLAS's
 one-thread LU rounds differently from its multi-thread path (the reason
 `serve/_pool.py` floors the pool at two), and one thread is what an xdist test
 worker runs. The Sommerfeld disk store is off (`MOMWIRE_SOMM_CACHE=0`), as the
-test session has it. The manifest records the commit, the accelerator lane,
-the BLAS library and its kernel architecture, numpy/scipy, and the machine.
+test session has it. The below table's sweep anchors are off for every render
+(`MOMWIRE_BELOW_ANCHORS=off`, `_anchors_off`): at their default, `auto`, a
+buried deck reads an exact table or one blended from anchors depending on what
+the process already holds, and the two differ by 1e-12 to 1e-11 in Z
+(momwire#2198), so a render would depend on the cases before it. The manifest
+records the commit, the accelerator lane, the BLAS library and its kernel
+architecture, numpy/scipy, and the machine.
 
 Line 2 of a printout is the engine stamp, which names the momwire version and
 lane; it is masked (in every run of a multi-run printout, where it repeats),
@@ -48,6 +53,7 @@ pipeline printed, and rewriting it to make a red test green deletes the record.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -277,11 +283,37 @@ def stable_golden_path(deck: str, dialect: str, basis: str) -> Path:
     return STABLE / f"{dialect}-{basis}" / name
 
 
+@contextlib.contextmanager
+def _anchors_off():
+    """`MOMWIRE_BELOW_ANCHORS=off` for one render, the caller's value back
+    after it (momwire#2198, Steve 2026-12-18: the cache dependence is
+    accepted in production and pinned off in the byte gates).
+
+    `reset_sweep_state` alone does not make `auto` order-independent: it
+    forgets Python's seen list and anchors, but the C++ fill keeps its own in
+    process-lifetime memos (`fill_source`, held static by the accelerator's
+    buried routes) that nothing resets. With the anchors off every table is
+    the exact fill at the deck's own eps_t, whatever ran before. Both sides
+    read the variable at each table lookup (`anchor_mode`,
+    `anchor_mode_env`), so scoping it to the render is enough."""
+    name = "MOMWIRE_BELOW_ANCHORS"
+    before = os.environ.get(name)
+    os.environ[name] = "off"
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = before
+
+
 def render_raw(deck: str, basis: str, dialect: str = "nec5") -> str:
     """One deck's printout as the EZNEC entry writes it, line 2 and all, in
-    the pinned regime: one BLAS/OpenMP thread, and the below/below sweep
-    state forgotten first (it is per-process, `tests/conftest.py`), so a
-    case answers the same whichever cases ran before it."""
+    the pinned regime: one BLAS/OpenMP thread, the below table's anchors off
+    (`_anchors_off`), and the below/below sweep state forgotten first (it is
+    per-process, `tests/conftest.py`), so a case answers the same whichever
+    cases ran before it."""
     from threadpoolctl import threadpool_limits
 
     from momwire.dropin.nec5 import _shell
@@ -292,7 +324,7 @@ def render_raw(deck: str, basis: str, dialect: str = "nec5") -> str:
     text = _shell.read_deck(FIXTURES / deck)
     if text is None:
         raise FileNotFoundError(FIXTURES / deck)
-    with threadpool_limits(limits=1):
+    with threadpool_limits(limits=1), _anchors_off():
         return _shell.render(text, basis=basis, dialect=dialect)
 
 
@@ -344,7 +376,8 @@ def mask_stamp(text: str, basis: str) -> str:
 
 
 def render(deck: str, basis: str) -> str:
-    """One deck's printout, as the EZNEC entry renders it, in the pinned regime."""
+    """One deck's printout, as the EZNEC entry renders it, in the pinned regime
+    (one BLAS/OpenMP thread, the below table's anchors off)."""
     from threadpoolctl import threadpool_limits
 
     from momwire.dropin.nec5 import _shell
@@ -352,7 +385,7 @@ def render(deck: str, basis: str) -> str:
     text = _shell.read_deck(FIXTURES / deck)
     if text is None:
         raise FileNotFoundError(FIXTURES / deck)
-    with threadpool_limits(limits=1):
+    with threadpool_limits(limits=1), _anchors_off():
         printout = _shell.render(text, basis=basis)
     if "NEC ERROR" in printout:
         raise AssertionError(
