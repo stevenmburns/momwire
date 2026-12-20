@@ -50,7 +50,8 @@ from ._capabilities import Capabilities
 # `compute_port_solution()` returns one of these — Y plus the per-port
 # solution columns that one fill + one factorisation already produced.
 from ._port_solution import PortSolution
-from ._port_sites import PortSites, terminate_ports
+from ._port_sites import PortSites, terminate_ports, terminated_load_power
+from ._load_power import lumped_load_power
 from ._feed_snap import FeedPlacement
 from .bspline import BSplineSolver
 from .harrington import HarringtonSolver
@@ -160,6 +161,8 @@ __all__ = [
     "PortSolution",
     "PortSites",
     "terminate_ports",
+    "terminated_load_power",
+    "lumped_load_power",
     "FeedPlacement",
     "Capabilities",
     "CancelToken",

@@ -233,7 +233,11 @@ Two spellings, one equation:
   the same snapping the feeds use, two loads at one knot are in series, and a
   load at a K ≥ 3 junction is refused for the reason a source there is.
   `lumped_load_power(coeffs)` reads back each load's OWN watts,
-  `½·Re(Z_L)·|I(knot)|²`, in the same `(total, per_load)` shape — a separate
+  `½·Re(Z_L)·|I(knot)|²`, in the same `(total, per_load)` shape, through
+  `momwire.lumped_load_power` — the definition the port algebra's loads read
+  on every other family too (`momwire.terminated_load_power`, both printout
+  budgets; momwire#1340), so razor hands its knot current to the shared
+  readout rather than keeping a formula of its own. It is a separate
   readout because `wire_loss_power` counts metal and a load is a component,
   so a power budget wanting both has to add both. Both take ONE solve's
   coefficient vector; neither answers a `compute_port_solution()` block.

@@ -535,6 +535,7 @@ from ...deck._networks import flat_network, reduced_ports
 from ...deck._solver import _NATIVE_LOADING, basis_entry, construct_solver
 from ...deck.model import NetworkCard
 from ...networks import NetworkReducer
+from ..._load_power import lumped_load_power
 
 # The far-field readout has ONE owner, and since momwire#719 U1 it is a
 # neutral module: element currents to E(THETA)/E(PHI), the gain columns and
@@ -5900,7 +5901,8 @@ def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
     # wire from the same `coeffs` the current/charge tables read — 0.0 when
     # `deck.wire_conductivity` is empty, so every captured printout keeps
     # its identity untouched.
-    p_load = 0.5 * float(np.sum(np.real(state.z_load) * np.abs(state.i_port) ** 2))
+    # The loads' watts through the one shared definition (momwire#1340).
+    p_load = lumped_load_power(state.z_load, state.i_port)[0]
     if deck.wire_conductivity:
         p_load += solver.wire_loss_power(coeffs, omega)[0]
     points = _connection_points(cards)

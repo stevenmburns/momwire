@@ -179,6 +179,13 @@ Results and control:
   momwire#1915).
 - `terminate_ports` — a Y matrix with some ports terminated in series loads,
   e.g. a load at a `PortSites` position seen from the feed.
+- `terminated_load_power` — each terminated load's watts, ½·Re(Z_L)·|I_L|²
+  at peak phasors, for a drive on the ports left open: the load-power readout
+  of every family that serves a load as a port (momwire#1340).
+- `lumped_load_power` — the one definition of a lumped load's power,
+  ½·Re(Z_L)·|I|² from matching impedances and peak currents, that
+  `terminated_load_power`, `RazorSolver.lumped_load_power` and both printout
+  budgets read.
 - `DistributedRLC` — a wire's per-metre series or parallel RLC (NEC's `LD 2`
   / `LD 3`), the `distributed_rlc` kwarg every loading family takes beside
   `wire_conductivity` and the insulation pair.

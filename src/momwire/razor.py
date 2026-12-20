@@ -375,6 +375,7 @@ from . import (
     _ground_refl,
     _ground_spec,
     _lapack,
+    _load_power,
     _medium_spec,
     _crossing_fill,
     _exact_kernel,
@@ -8825,8 +8826,12 @@ class RazorSolver(
         """Ohmic power dissipated in each LUMPED load, from a solve's coeffs
         (momwire#433, following on #427/#431).
 
-        P_load[i] = ½·Re(Z_Li)·|I(knot_i)|² — the same ``(total_watts,
-        per_load_watts)`` convention as `wire_loss_power`, but this is a
+        P_load[i] = ½·Re(Z_Li)·|I(knot_i)|², read through
+        `momwire._load_power.lumped_load_power` — the one definition the
+        port algebra's loads on every other family read too (momwire#1340),
+        so this is razor's knot current handed to the shared readout, not a
+        second formula. The same ``(total_watts, per_load_watts)``
+        convention as `wire_loss_power`, but this is a
         SUM over the loads' own delta terms, not a physical integral over
         the wire: `_loading_stencil`'s "Lumped loads are the delta case of
         the same integral" reading says a load at knot p is Z_s(l) =
@@ -8920,8 +8925,9 @@ class RazorSolver(
         geom = self._build_geometry()
         idx, z_l = _wire_loading.loading_for(self, self.omega, geom).lumped
         i_knot = alpha[: geom["n_basis_total"]][idx]
-        per_load = 0.5 * np.real(z_l) * np.abs(i_knot) ** 2
-        return float(per_load.sum()), per_load
+        # The shared definition every route reads (momwire#1340): the port
+        # algebra's loads and these are the same ½·Re(Z_L)·|I|².
+        return _load_power.lumped_load_power(z_l, i_knot)
 
     def compute_impedance_swept(self, k_array):
         """Drive-point impedance(s) over a batch of wavenumbers.

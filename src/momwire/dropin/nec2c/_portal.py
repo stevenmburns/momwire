@@ -276,6 +276,7 @@ from ..._far_readout import (
     pattern_fields,
 )
 from ... import _lapack, _mesh_walk
+from ..._load_power import lumped_load_power
 from ..._near_buried import element_counts
 from ..._near_readout import (
     NEAR_FIELD_SUBDIV,
@@ -2712,7 +2713,9 @@ class DeckSolver:
         p_in = 0.5 * float(
             sum((volts * np.conj(i_source[p])).real for p, _s, volts in driven)
         )
-        p_load = 0.5 * float(np.sum(np.real(z_load) * np.abs(i_port) ** 2))
+        # A port-stamped load's watts through the one shared definition
+        # (momwire#1340), the same readout razor's native loads use below.
+        p_load = lumped_load_power(z_load, i_port)[0]
         p_wire = 0.0
         if self._lossy:
             p_wire = float(entry["solver"].wire_loss_power(coeffs)[0])
@@ -2723,7 +2726,9 @@ class DeckSolver:
         # this the load's watts would land in ``p_rad`` by subtraction and the
         # printed EFFICIENCY would read a lossy antenna as a good one — and
         # disagree with every sibling basis on the same deck, which counts the
-        # same watts in ``p_load``.
+        # same watts in ``p_load``. Both terms read ``lumped_load_power``
+        # (momwire#1340); only the current each is handed differs, a port's
+        # here and a load knot's there.
         p_lumped = 0.0
         if self._native_loading and getattr(entry["solver"], "lumped_loads", ()):
             p_lumped = float(entry["solver"].lumped_load_power(coeffs)[0])

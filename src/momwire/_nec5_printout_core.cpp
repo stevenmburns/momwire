@@ -2615,8 +2615,10 @@ RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const Nump
         data.sources.push_back(row);
     }
     const double p_in = py_sum(powers);
-    // `0.5 * float(np.sum(np.real(z_load) * np.abs(i_port) ** 2))`: numpy's
-    // hypot, its square, its product, and np.sum's identity plus pairwise sum
+    // `lumped_load_power(state.z_load, state.i_port)[0]` (`_load_power.py`,
+    // momwire#1340), i.e. `0.5 * float(np.sum(np.real(z) * np.abs(i) ** 2))`:
+    // numpy's hypot, its square, its product, and np.sum's identity plus
+    // pairwise sum
     std::vector<double> watts;
     for (std::size_t k = 0; k < st.i_port.size(); k++) {
         const double mag = std::hypot(st.i_port[k].real(), st.i_port[k].imag());
