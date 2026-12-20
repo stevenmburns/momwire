@@ -20,6 +20,7 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <tuple>
 #include <string>
 #include <utility>
 #include <vector>
@@ -194,6 +195,7 @@ struct Span {
     bool has_material = false;
     WireMaterial material;
     ll wire = 0, edge = 0;
+    bool at_edge_start = false;
 };
 
 Point3 point(const Point3 &a, const Point3 &b, ll k, ll n) {
@@ -254,6 +256,7 @@ std::vector<Span> spans_of(const std::vector<MWire> &wires, const std::vector<st
                 s.material = w.material;
                 s.wire = static_cast<ll>(wi);
                 s.edge = static_cast<ll>(edge);
+                s.at_edge_start = first == 0;
                 spans.push_back(s);
             };
             if (on_edge.empty()) {
@@ -455,34 +458,46 @@ Mesh to_polylines(const Model &model, const std::vector<std::pair<ll, double>> &
                         stack.push_back(ne.second);
                     }
         }
+        // momwire#2444: cut at ONE node chosen from the geometry alone, the
+        // start of the lowest (wire, edge, span) model edge whose span starts
+        // that edge; the loop is one polyline whose two ends meet there.
+        // Two spans on two nodes are one wire listed twice: each stays its
+        // own polyline, the lower edge first, so the solver sees both.
+        if (component.size() == 2) {
+            ll first = std::min(component[0], component[1]), second = std::max(component[0], component[1]);
+            ll node_a = edges[static_cast<std::size_t>(first)].a, node_b = edges[static_cast<std::size_t>(first)].b;
+            ll first_index = record({node_a, node_b}, {first});
+            ll second_index = record({node_b, node_a}, {second});
+            boundary[static_cast<std::size_t>(node_a)] = true;
+            boundary[static_cast<std::size_t>(node_b)] = true;
+            ends_of(node_a).push_back({first_index, true});
+            ends_of(node_a).push_back({second_index, false});
+            ends_of(node_b).push_back({first_index, false});
+            ends_of(node_b).push_back({second_index, true});
+            continue;
+        }
         ll cut = -1;
-        for (ll e : component)
-            if (spans[static_cast<std::size_t>(edges[static_cast<std::size_t>(e)].span)].port >= 0) {
+        for (ll e : component) {
+            const Span &s = spans[static_cast<std::size_t>(edges[static_cast<std::size_t>(e)].span)];
+            if (!s.at_edge_start) continue;
+            if (cut < 0) {
                 cut = e;
-                break;
+                continue;
             }
-        if (cut < 0) cut = *std::min_element(component.begin(), component.end());
-        ll cut_a = edges[static_cast<std::size_t>(cut)].a, cut_b = edges[static_cast<std::size_t>(cut)].b;
-        ll cut_index = record({cut_a, cut_b}, {cut});
-        boundary[static_cast<std::size_t>(cut_a)] = true;
-        boundary[static_cast<std::size_t>(cut_b)] = true;
-        ends_of(cut_a);
-        ends_of(cut_b);
-        for (ll e : component)
-            if (e != cut) walked[static_cast<std::size_t>(e)] = false;
-        ll first = -1;
-        for (const auto &ne : adjacency[static_cast<std::size_t>(cut_b)])
-            if (ne.second != cut && !walked[static_cast<std::size_t>(ne.second)]) {
-                first = ne.second;
-                break;
-            }
-        if (first < 0) decline("a cycle with no edge left to walk");
-        walk(cut_b, first, pn, pe);
+            const Span &c = spans[static_cast<std::size_t>(edges[static_cast<std::size_t>(cut)].span)];
+            if (std::make_tuple(s.wire, s.edge, edges[static_cast<std::size_t>(e)].span) <
+                std::make_tuple(c.wire, c.edge, edges[static_cast<std::size_t>(cut)].span))
+                cut = e;
+        }
+        if (cut < 0) decline("a cycle with no edge start to cut at");
+        ll cut_node = edges[static_cast<std::size_t>(cut)].a;
+        boundary[static_cast<std::size_t>(cut_node)] = true;
+        ends_of(cut_node);
+        for (ll e : component) walked[static_cast<std::size_t>(e)] = false;
+        walk(cut_node, cut, pn, pe);
         ll loop_index = record(pn, pe);
-        ends_of(cut_a).push_back({cut_index, true});
-        ends_of(cut_a).push_back({loop_index, false});
-        ends_of(cut_b).push_back({cut_index, false});
-        ends_of(cut_b).push_back({loop_index, true});
+        ends_of(cut_node).push_back({loop_index, true});
+        ends_of(cut_node).push_back({loop_index, false});
     }
 
     for (const auto &path : paths) {

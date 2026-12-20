@@ -135,6 +135,13 @@ CASES: list[tuple[str, str, str]] = [
         "built",
     ),
     ("square_loop", deck(SQUARE, body=FR + "EX 0 1 2 0 1\nXQ\n"), "built"),
+    # momwire#2444: a loop is cut at one node from the geometry alone, so a
+    # card at a corner where two wires start leaves the mesh as it was
+    (
+        "loop_two_corner_ports",
+        deck(SQUARE, body=FR + "EX 0 2 4 0 1\nEX 0 1 1 0 .5\nXQ\n"),
+        "built",
+    ),
     (
         "parasitic_loop",
         deck(GW + SQUARE.replace("GW 1", "GW 5").replace(" 0 0 0 .2", " .5 0 0 .7")),

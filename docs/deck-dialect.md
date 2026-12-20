@@ -112,12 +112,19 @@ from the model alone:
   half of one edge length instead of a running sum over the mesh. The
   exception is a port already sitting at its edge's midpoint — the only port
   on an odd-element edge — where the split would move nothing and add two
-  knots. This also has to happen before a closed loop is cut, because the cut
-  goes through the port's edge.
-* **Cycles are cut at a port edge.** A loop has no node of degree other than
-  2, so nothing ends a polyline; the cut opens it, and the two cut nodes
-  become two-member junctions so KCL still carries the current round. A
-  parasitic loop has no port edge and is cut at its lowest-numbered one.
+  knots.
+* **Cycles are cut at one node, chosen from the geometry alone.** A loop has
+  no node of degree other than 2, so nothing ends a polyline; the cut opens
+  it at the start of its lowest-numbered model edge, and the loop becomes one
+  polyline whose two ends there are a two-member junction, so KCL still
+  carries the current round. Until momwire#2444 the cut went through the
+  loop's first port edge, which made the port's element a polyline of its own
+  between two junctions: bs2 answers a gap there about 3 % off the same gap
+  in a run of the loop, and the cut moved with the port set, so an extra `EX`
+  card on another segment moved the first port's admittance. The cut no
+  longer depends on the ports. A loop of two spans on the same two nodes is
+  one wire listed twice, and stays two polylines so the solver refuses it by
+  name.
 
 One scoping difference from the reference is known and deliberate. The
 midpoint exception above is tested per EDGE here; antennaknobs tests it per
@@ -127,3 +134,10 @@ in the corpus — and the model has no way to say "NEC wire", which is the
 vocabulary the reference's version needs. Should a deck ever exercise both at
 once, the two meshes differ by two knots on one edge and by float noise in
 the answer, not by physics.
+
+A second difference, since momwire#2444: antennaknobs'
+`flat_wires_to_polylines` still cuts a loop through its first port edge, so
+on a fed loop the two meshes differ in where the loop is opened, and under
+bs2 the driving-point answer by up to a few percent (about 3 % on the
+invented loop in `tests/test_cycle_cut_2444.py`). No deck in the NEC-2
+corpus is a pure cycle, so the corpus measurement does not reach it.

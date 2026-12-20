@@ -223,47 +223,47 @@ def test_a_tee_junctions_at_the_shared_node():
         assert np.allclose(node, tee_node)
 
 
-def test_a_pure_cycle_is_cut_at_the_fed_edge():
+def test_a_pure_cycle_is_cut_at_one_node():
+    """momwire#2444: a loop is opened at ONE node, the start of its lowest
+    model edge, into one polyline whose two ends are a two-member junction."""
     _model, mesh = mesh_of(LOOP)
-    # Two polylines: the fed side, and the long way round.  The feed is at
-    # the middle element of an odd count, so the midpoint exception keeps the
-    # side whole and the whole side IS the cut edge.
-    assert len(mesh.polylines) == 2
-    assert mesh.edge_elements == ((5,), (5, 5, 5))
-    assert sum(sum(counts) for counts in mesh.edge_elements) == 20
-    # Both cut nodes carry one end of each polyline, so KCL closes the loop.
-    assert len(mesh.junctions) == 2
-    for members in mesh.junctions:
-        assert sorted(wire for wire, _end in members) == [0, 1]
+    # The feed is at the middle element of an odd count, so the midpoint
+    # exception keeps every side whole.
+    assert len(mesh.polylines) == 1
+    assert mesh.edge_elements == ((5, 5, 5, 5),)
+    assert np.allclose(mesh.polylines[0][0], [0.0, 0.0, 0.0])
+    assert np.allclose(mesh.polylines[0][-1], [0.0, 0.0, 0.0])
+    assert mesh.junctions == (((0, "start"), (0, "end")),)
     polyline, arclength = mesh.ports[0]
     assert polyline == 0
     assert arclength == pytest.approx(0.5)
 
 
-def test_an_off_centre_feed_cuts_a_cycle_at_its_element():
-    """The split runs BEFORE the cut, so the cut edge is the port's element
-    and the loop opens exactly where the deck drives it."""
-    _model, mesh = mesh_of(LOOP.replace("EX 0 1 3", "EX 0 1 2"))
-    assert len(mesh.polylines) == 2
-    assert mesh.edge_elements[0] == (1,)
-    assert sum(sum(counts) for counts in mesh.edge_elements) == 20
-    assert len(mesh.junctions) == 2
+def test_the_cut_does_not_follow_the_feed():
+    """The port split runs, but the cut stays where the geometry puts it: an
+    off-centre feed is an element of its own INSIDE the loop's polyline,
+    never a polyline of its own between two junctions (momwire#2444)."""
+    _model, mesh = mesh_of(LOOP.replace("EX 0 1 3", "EX 0 3 2"))
+    assert len(mesh.polylines) == 1
+    assert mesh.edge_elements == ((5, 5, 1, 1, 3, 5),)
+    assert np.allclose(mesh.polylines[0][0], [0.0, 0.0, 0.0])
+    assert mesh.junctions == (((0, "start"), (0, "end")),)
     polyline, arclength = mesh.ports[0]
     assert polyline == 0
-    assert arclength == pytest.approx(0.1)
+    assert arclength == pytest.approx(2.3)
 
 
 def test_a_parasitic_cycle_is_cut_at_its_lowest_numbered_edge():
     """A loop with no port of its own still has to be opened."""
-    text = LOOP.replace("EX 0 1 3 0 1. 0.", "EX 0 1 3 0 1. 0.").replace(
-        "GE 0", "GW 5 3 0. 0. 1. 1. 0. 1. 1.E-3\nGE 0"
-    )
+    text = LOOP.replace("GE 0", "GW 5 3 0. 0. 1. 1. 0. 1. 1.E-3\nGE 0")
     # Drive the added straight wire instead, leaving the square parasitic.
     text = text.replace("EX 0 1 3", "EX 0 5 2")
     _model, mesh = mesh_of(text)
-    # The straight wire, plus the square opened into two polylines.
-    assert len(mesh.polylines) == 3
-    assert len(mesh.junctions) == 2
+    # The straight wire, plus the square opened into one polyline at the
+    # start of its lowest-numbered wire.
+    assert len(mesh.polylines) == 2
+    assert np.allclose(mesh.polylines[1][0], [0.0, 0.0, 0.0])
+    assert mesh.junctions == (((1, "start"), (1, "end")),)
 
 
 def test_a_radius_change_ends_a_polyline():

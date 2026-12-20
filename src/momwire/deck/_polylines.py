@@ -31,9 +31,9 @@ Four things happen here, in this order:
      START there, and the node becomes a two-member junction exactly like a
      cycle cut.  Chained through, the same two cards would be one polyline
      with points on both sides, which the solver refuses.  Pure cycles have
-     no node of any other degree, so they are cut — at a port edge when the
-     loop has one, since that edge has to be its own polyline anyway, and at
-     the lowest-numbered edge when it does not.
+     no node of any other degree, so they are cut at one node, the start of
+     the loop's lowest-numbered model edge, whatever ports the loop carries
+     (momwire#2444): the loop is one polyline whose two ends meet there.
   0. **The plane split**, before any of that (momwire#667).  A straight
      card wire that crosses the ground plane mid-span is split where its
      line meets the plane — for a straight wire that point is exact, not a
@@ -49,6 +49,9 @@ polylines``, which is the reference this arc measures against: the two must
 build the same mesh out of the same deck, down to the polyline ORDER and the
 float arithmetic, or the impedance a deck reports would move when the portal
 changes hands.  ``tests/test_deck_nec2_corpus.py`` is that measurement.
+The one step that no longer matches is the cycle cut (momwire#2444): the
+reference still opens a loop through its first port edge. No corpus deck is
+a pure cycle; ``docs/deck-dialect.md`` has the difference.
 """
 
 from __future__ import annotations
@@ -481,37 +484,59 @@ def to_polylines(
                         seen.add(other)
                         stack.append(other)
 
-        # Cut at a port edge when the loop has one: that edge becomes its own
-        # polyline either way, so cutting there costs the loop nothing.  A
-        # parasitic loop — one that radiates only through coupling — has no
-        # port edge, and then any edge breaks the cycle equally well.
-        with_ports = [e for e in component if spans[edges[e][2]].port is not None]
-        cut = with_ports[0] if with_ports else min(component)
-        cut_a, cut_b, cut_span = edges[cut]
-
-        cut_index = record([cut_a, cut_b], [cut])
-        boundary[cut_a] = True
-        boundary[cut_b] = True
-        junction_ends.setdefault(cut_a, [])
-        junction_ends.setdefault(cut_b, [])
+        # Cut at ONE NODE chosen from the geometry alone (momwire#2444): the
+        # start vertex of the lowest-numbered model edge in the loop. The
+        # loop becomes one polyline that starts and ends there, its two ends
+        # a two-member junction.
+        #
+        # Where the cut lands must not depend on the ports. Until #2444 the
+        # loop was cut at its first PORT edge, which made that one element a
+        # polyline of its own between two junctions. Under bs2 a gap with a
+        # junction at its element's end answers about 1 % off the same gap
+        # in a run of the loop, 3 % with a junction at both ends (a junction
+        # away from the gap moves nothing), so the cut walked with the port
+        # set: an EX card earlier in the wire order took the cut from the
+        # first port, and that port's admittance moved. Every model edge
+        # starts at a model vertex whether or not a port split it, so this
+        # node is the same for every port set the deck can carry.
+        if len(component) == 2:
+            # Two straight spans on the same two nodes are ONE wire listed
+            # twice. Each stays a polyline of its own, joined at both
+            # nodes, so the solver sees the two copies and refuses them by
+            # name; walked through one node they would fold back into a
+            # single A-B-A polyline the solver cannot tell from a wire. The
+            # lower edge is the first polyline whatever the ports, as the
+            # parasitic cut was before #2444.
+            first, second = sorted(component)
+            node_a, node_b, _span = edges[first]
+            first_index = record([node_a, node_b], [first])
+            second_index = record([node_b, node_a], [second])
+            boundary[node_a] = boundary[node_b] = True
+            junction_ends.setdefault(node_a, []).extend(
+                [(first_index, "start"), (second_index, "end")]
+            )
+            junction_ends.setdefault(node_b, []).extend(
+                [(first_index, "end"), (second_index, "start")]
+            )
+            continue
+        cut_span = min(
+            (spans[edges[e][2]].wire, spans[edges[e][2]].edge, edges[e][2])
+            for e in component
+            if spans[edges[e][2]].at_edge_start
+        )[2]
+        cut = next(e for e in component if edges[e][2] == cut_span)
+        cut_node = edges[cut][0]
+        boundary[cut_node] = True
+        junction_ends.setdefault(cut_node, [])
         for edge in component:
-            if edge != cut:
-                walked[edge] = False
+            walked[edge] = False
 
-        first = next(
-            edge for _n, edge in adjacency[cut_b] if edge != cut and not walked[edge]
-        )
-        path_nodes, path_edges = walk(cut_b, first)
+        # Walked from the cut along the cut span, so that span keeps its
+        # authored direction.
+        path_nodes, path_edges = walk(cut_node, cut)
         loop_index = record(path_nodes, path_edges)
-
-        # The cut polyline was recorded as [A, B] and the long way walked
-        # B -> A, so each cut node carries one end of each.
-        junction_ends[cut_a].append((cut_index, "start"))
-        junction_ends[cut_a].append((loop_index, "end"))
-        junction_ends[cut_b].append((cut_index, "end"))
-        junction_ends[cut_b].append((loop_index, "start"))
-        # A one-edge polyline is walked in its own authored direction.
-        span_direction[cut_span] = 1
+        junction_ends[cut_node].append((loop_index, "start"))
+        junction_ends[cut_node].append((loop_index, "end"))
 
     # -- the result --------------------------------------------------------
     arrays = tuple(
