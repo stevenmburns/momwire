@@ -72,3 +72,40 @@ def test_real_tree_has_an_identity():
     ident = mech.build_identity()
     assert ident == [] or ident[0].startswith("build=")
     pytest.importorskip("momwire")
+
+
+def _py(pkg, rel="mod.py", text="a = 1\n", ns=1_000_000_000):
+    f = pkg / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+    os.utime(f, ns=(ns, ns))
+    return f
+
+
+def test_editable_tree_follows_py_edits(tmp_path):
+    pkg, _ = _tree(tmp_path)
+    f = _py(pkg, "sub/mod.py")
+    before = mech.build_identity(str(pkg))
+    os.utime(f, ns=(5_000_000_000, 5_000_000_000))
+    assert mech.build_identity(str(pkg)) != before
+    _py(pkg, "sub/new.py")  # a new file, too
+    assert mech.build_identity(str(pkg)) != before
+
+
+def test_installed_tree_ignores_py(tmp_path):
+    site = tmp_path / "lib" / "python3.12" / "site-packages"
+    site.mkdir(parents=True)
+    pkg, _ = _tree(site)
+    f = _py(pkg)
+    before = mech.build_identity(str(pkg))
+    os.utime(f, ns=(5_000_000_000, 5_000_000_000))
+    _py(pkg, "other.py")
+    assert mech.build_identity(str(pkg)) == before
+
+
+def test_pycache_is_not_identity(tmp_path):
+    pkg, _ = _tree(tmp_path)
+    _py(pkg)
+    before = mech.build_identity(str(pkg))
+    _py(pkg, "__pycache__/mod.py", ns=9_000_000_000)
+    assert mech.build_identity(str(pkg)) == before
