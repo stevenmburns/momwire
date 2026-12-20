@@ -36,6 +36,8 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from ._load_power import lumped_load_power
+
 
 def basis_derivative_rows(x, t, k, first):
     """dΦ/ds of the k+1 bases nonzero at each sample, on the spans `first`.
@@ -90,23 +92,65 @@ def terminate_ports(y, z_loads: Mapping[int, complex]) -> np.ndarray:
     the feed's input impedance with the configured port 0 kept is
     ``1 / terminate_ports(y, loads)[0, 0]``.
     """
+    y, loaded, kept, zl, x = _terminated(y, z_loads, "terminate_ports")
+    if not loaded:
+        return y.copy()
+    y_kk = y[np.ix_(kept, kept)]
+    y_kl = y[np.ix_(kept, loaded)]
+    return y_kk - (y_kl * zl[None, :]) @ x
+
+
+def terminated_load_power(
+    y, z_loads: Mapping[int, complex], v_kept
+) -> tuple[float, np.ndarray]:
+    """``(total_watts, per_load_watts)`` in the loads `terminate_ports` places.
+
+    The lumped-load readout for every family that serves a load as a
+    terminated port (momwire#1340): bs2, bs1, sg, sinusoidal, pulse and
+    hmatrix take a load no other way, and razor's port solution answers it
+    too. ``v_kept`` drives the ports NOT in ``z_loads`` (peak volts, in their
+    original relative order, the order `terminate_ports` keeps them in); each
+    loaded port then carries
+
+        I_L = (I + Y_LL Z)⁻¹ Y_LK V_K,
+
+    `terminate_ports`'s own solve, and dissipates ½·Re(Z_L)·|I_L|² through
+    `momwire._load_power.lumped_load_power` — the one definition razor's
+    native `RazorSolver.lumped_load_power` reads at a load knot, so a load's
+    watts are the same number on either route. ``per_load_watts`` is in
+    ascending load-port order; no loads gives ``(0.0, empty array)``.
+    """
+    y, loaded, kept, zl, x = _terminated(y, z_loads, "terminated_load_power")
+    v = np.asarray(v_kept, dtype=np.complex128)
+    if v.ndim != 1 or v.shape[0] != len(kept):
+        raise ValueError(
+            "terminated_load_power: v_kept must be 1-D, one voltage per "
+            f"unloaded port ({len(kept)}), got shape {v.shape}"
+        )
+    if not loaded:
+        return lumped_load_power(np.zeros(0), np.zeros(0))
+    return lumped_load_power(zl, x @ v)
+
+
+def _terminated(y, z_loads, who):
+    """``(y, loaded, kept, Z_L, (I + Y_LL Z)⁻¹ Y_LK)`` — the one solve both
+    `terminate_ports` and `terminated_load_power` read (``None`` for the
+    last two when nothing is loaded)."""
     y = np.asarray(y, dtype=np.complex128)
     n = y.shape[0]
     loaded = sorted(int(i) for i in z_loads)
     if any(not 0 <= i < n for i in loaded):
-        raise ValueError(f"terminate_ports: load index outside 0..{n - 1}: {loaded}")
+        raise ValueError(f"{who}: load index outside 0..{n - 1}: {loaded}")
     kept = [i for i in range(n) if i not in set(loaded)]
     if not kept:
-        raise ValueError("terminate_ports: every port is loaded; keep at least one")
+        raise ValueError(f"{who}: every port is loaded; keep at least one")
     if not loaded:
-        return y.copy()
+        return y, loaded, kept, None, None
     zl = np.array([complex(z_loads[i]) for i in loaded], dtype=np.complex128)
-    y_kk = y[np.ix_(kept, kept)]
-    y_kl = y[np.ix_(kept, loaded)]
     y_lk = y[np.ix_(loaded, kept)]
     y_ll = y[np.ix_(loaded, loaded)]
     a = np.eye(len(loaded), dtype=np.complex128) + y_ll * zl[None, :]
-    return y_kk - (y_kl * zl[None, :]) @ np.linalg.solve(a, y_lk)
+    return y, loaded, kept, zl, np.linalg.solve(a, y_lk)
 
 
 class PortSites:
