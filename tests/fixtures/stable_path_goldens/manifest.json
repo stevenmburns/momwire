@@ -1,5 +1,5 @@
 {
- "commit": "0328f4c847095db64789d444eb603fed54742892",
+ "commit": "96eb8aa40db2d82f9085f476e25cf1e6c1bdfa77",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
@@ -774,6 +774,30 @@
    "golden": "nec4-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
    "printout_sha256": "b223b4c04b6b95ade815a6b8b64aae0fc8d1691860a3171705f5549a5c4cc07b"
+  },
+  {
+   "deck": "stable_path_loops_2444/rect_corner_fed.nec",
+   "dialect": "nec4",
+   "basis": "bs2",
+   "golden": "nec4-bs2/stable_path_loops_2444__rect_corner_fed.out",
+   "deck_sha256": "08e8a3fe77e2e809021d3b058def752ec1b29a349aaa855cc7c0cde44d797383",
+   "printout_sha256": "d271dfa05c902621ab61b97098dbe6f7ee7526a75c6d1d1151e43469b53763e7"
+  },
+  {
+   "deck": "stable_path_loops_2444/rect_loaded_earlier_2444.nec",
+   "dialect": "nec4",
+   "basis": "bs2",
+   "golden": "nec4-bs2/stable_path_loops_2444__rect_loaded_earlier_2444.out",
+   "deck_sha256": "2920f43db0e26ac9a5d3c38e21f5e33f4fe1e65fbdfaac81e753b8049d6663e0",
+   "printout_sha256": "bf318910c7a4dda2c14cc6fc83ce21dae77950a7d790ce374225b1bfe77a76ef"
+  },
+  {
+   "deck": "stable_path_loops_2444/hexagon_fed_seg1.nec",
+   "dialect": "nec4",
+   "basis": "bs2",
+   "golden": "nec4-bs2/stable_path_loops_2444__hexagon_fed_seg1.out",
+   "deck_sha256": "79e3e18ea86981d4790a0d60e4342aa1aeee40aeb4e5c4391f3773a5594a8e1b",
+   "printout_sha256": "22fe9cb6edf4fe157d7493e4a711cda5267e12f2273a496bf2fab92a9b858977"
   }
  ]
 }

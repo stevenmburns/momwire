@@ -249,6 +249,18 @@ _NEC5_EXTRA_DECKS = (
 # that floor, so without this deck the tripwire never saw the route.
 _B1_DECKS = ("stable_path_b1_2298/rf8_crossing.nec",)
 
+# Closed loops, which no other deck in either corpus is: the one place the
+# ``to_polylines`` pure-cycles block (where a loop is cut open, and so
+# which polyline each fed segment lands on) runs at all (momwire#2444).
+# Invented decks; the NEC-5 seam builds its own mesh and never reaches it.
+# bs2 only: the sinusoidal basis answers the same to the bit whichever edge
+# the loop is cut at, so a golden for it would watch nothing.
+_LOOP_DECKS = (
+    "stable_path_loops_2444/rect_corner_fed.nec",
+    "stable_path_loops_2444/rect_loaded_earlier_2444.nec",
+    "stable_path_loops_2444/hexagon_fed_seg1.nec",
+)
+
 STABLE_CASES = (
     *((d, "nec4", "sinusoidal") for d in _NEC42_DECKS),
     *((d, "nec4", "bs2") for d in _NEC42_DECKS),
@@ -256,6 +268,7 @@ STABLE_CASES = (
     *((d, "nec4", "sg") for d in _SG_NEC42_DECKS),
     *((d, "nec5", b) for d in _NEC5_EXTRA_DECKS for b in BASES),
     *((d, dialect, "bs2") for d in _B1_DECKS for dialect in ("nec5", "nec4")),
+    *((d, "nec4", "bs2") for d in _LOOP_DECKS),
 )
 
 

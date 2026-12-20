@@ -1,0 +1,16 @@
+CM momwire#2444 invented: regular hexagon of 3.5 m radius (21 m round), two
+CM segments a side, a 12-segment full loop in the XY plane fed at segment 1
+CM of wire 1; free space
+CE
+GW 1,2,3.5,0,5,1.75,3.031089,5,0.001
+GW 2,2,1.75,3.031089,5,-1.75,3.031089,5,0.001
+GW 3,2,-1.75,3.031089,5,-3.5,0,5,0.001
+GW 4,2,-3.5,0,5,-1.75,-3.031089,5,0.001
+GW 5,2,-1.75,-3.031089,5,1.75,-3.031089,5,0.001
+GW 6,2,1.75,-3.031089,5,3.5,0,5,0.001
+GE 0
+FR 0,1,0,0,14.2,0
+EX 0,1,1,0,1,0
+GN -1
+RP 0,19,2,1000,0,0,10,90
+EN

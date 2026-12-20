@@ -1,0 +1,13 @@
+CM momwire#2444 invented: rectangular full-wave loop, 6 x 4.7 m in the XZ plane
+CM fed at the corner segment (wire 1, segment 1); free space
+CE
+GW 1,6,0,0,2,6,0,2,0.001
+GW 2,5,6,0,2,6,0,6.7,0.001
+GW 3,6,6,0,6.7,0,0,6.7,0.001
+GW 4,5,0,0,6.7,0,0,2,0.001
+GE 0
+FR 0,1,0,0,14.2,0
+EX 0,1,1,0,1,0
+GN -1
+RP 0,37,2,1000,0,0,10,90
+EN
