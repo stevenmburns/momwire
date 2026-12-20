@@ -40,6 +40,17 @@ then the one-variant build's (`differing_lines`), so an intermittent
 difference names its cell in the log of the run that saw it (momwire#2456:
 the job ran again green and the bytes were gone).
 
+Before the bytes are compared, both sides read `<x>` in the two round-off
+cells of an EZNEC probe row (`mask_probe_cells`, momwire#2456): an ANTENNA
+INPUT PARAMETERS row whose impedance prints a real part of exactly
+1.0000E+10 and whose admittance prints a real part of exactly 1.0000E-10.
+Its current is ~1e-9 A, so the printed reactance and susceptance are
+round-off whose sign and size follow summation order, and they flipped
+between the fat and one-variant builds on one deck in ~2100 (twice in two
+runs). Every other cell of the row, the voltage, current, R, G and power,
+is still compared. The counts line says how many printouts were equal only
+after the mask, and each one is named on a MASKED line.
+
 The Linux fat programs (momwire#2228, scripts/linux_fat/) are gated with this
 script too: it names no platform, only the two executables.
 """
@@ -103,6 +114,20 @@ TIME_LINES = re.compile(
 
 def mask_times(body: bytes) -> bytes:
     return TIME_LINES.sub(rb"\g<k><t>", body)
+
+
+# an ANTENNA INPUT PARAMETERS row at a 1e10-ohm probe: ... R=1.0000E+10 X
+# G=1.0000E-10 B ...; X and B are round-off (module docstring). The blanks
+# before X and B go with them: a minus sign takes one of them, so a sign
+# flip moves the column.
+PROBE_ROW = re.compile(
+    rb"(?P<r> 1\.0000E\+10) +-?\d\.\d{4}E[+-]\d\d"
+    rb"(?P<g> +1\.0000E-10) +-?\d\.\d{4}E[+-]\d\d"
+)
+
+
+def mask_probe_cells(body: bytes) -> bytes:
+    return PROBE_ROW.sub(rb"\g<r> <x>\g<g> <x>", body)
 
 
 # the most differing lines a printout difference prints
@@ -250,11 +275,18 @@ def main(argv: list[str]) -> int:
         if a.by_name and x[0] >= 0:
             body, noted = strip_rename(x[2], notes)
             x = (x[0], x[1], body, *x[3:])
-        return deck, copy, x, y, noted
+        # the raw bytes ride along: a difference the mask does not cover
+        # still prints its cells as they were written
+        raw = (x[2], y[2])
+        x = (x[0], x[1], mask_probe_cells(x[2]), *x[3:])
+        y = (y[0], y[1], mask_probe_cells(y[2]), *y[3:])
+        masked = raw[0] != raw[1] and x[2] == y[2]
+        return deck, copy, x, y, noted, masked, raw
 
     same = differ = refused = faulted = nonzero = unnoted = n_arrays = 0
+    n_masked = 0
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
-        for deck, copy, x, y, noted in pool.map(one, jobs):
+        for deck, copy, x, y, noted, masked, raw in pool.map(one, jobs):
             if -998 in (x[0], y[0]):
                 faulted += 1
                 continue
@@ -268,6 +300,9 @@ def main(argv: list[str]) -> int:
                 nonzero += 1
             if x == y:
                 same += 1
+                if masked:
+                    n_masked += 1
+                    print(f"MASKED probe cells {copy} {deck}", flush=True)
                 if a.arrays:
                     n_arrays += len(x[3])
                 if b"not served by this build" in x[2]:
@@ -293,7 +328,7 @@ def main(argv: list[str]) -> int:
                     flush=True,
                 )
                 if what == "printout":
-                    print("\n".join(differing_lines(x[2], y[2])), flush=True)
+                    print("\n".join(differing_lines(*raw)), flush=True)
     how = f"under SDE -{a.cpu}" if a.sde else "native"
     pick = (
         f"picked by the name {Path(a.fat).name}"
@@ -309,6 +344,7 @@ def main(argv: list[str]) -> int:
         + (f", {unnoted} without the rename note" if a.by_name else "")
         + (f", {n_arrays} array files identical" if a.arrays else "")
         + (", time lines masked" if a.mask_times else "")
+        + f", {n_masked} equal only after the probe-cell mask"
     )
     return 1 if differ or faulted or unnoted or not same else 0
 
