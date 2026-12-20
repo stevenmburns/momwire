@@ -3,8 +3,8 @@
 `scripts/golden_printouts.py` froze, at one commit, the printouts the EZNEC
 entry writes for a set of fixture decks on both bases. Each case here renders
 its deck again in the same regime (one BLAS/OpenMP thread, Sommerfeld disk
-store off) and compares. Two claims, and which one is asserted depends on
-where the test runs:
+store off, the below table's anchors off, momwire#2198) and compares. Two
+claims, and which one is asserted depends on where the test runs:
 
 **On the machine and stack that wrote the corpus** (CPU model, lane, numpy,
 scipy and the BLAS kernel all as the manifest records them) the printout must

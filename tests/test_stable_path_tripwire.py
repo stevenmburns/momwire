@@ -15,7 +15,9 @@ writes, through the entry EZNEC launches (`momwire.dropin.nec5._shell.render`):
   finite grounds and a buried-radial hub for bspline and razor2p).
 
 Regime, as the generator pins it: one BLAS/OpenMP thread, the Sommerfeld disk
-store off (tests/conftest.py), AVX-512 off (the same), and the accelerator
+store off (tests/conftest.py), AVX-512 off (the same), the below table's sweep
+anchors off for each render (`G._anchors_off`; at `auto` a buried render
+depends on what the worker already holds, momwire#2198), and the accelerator
 variant the Linux default lane loads, avx2.
 
 What is compared follows `tests/test_golden_printouts.py`, the existing rule,
