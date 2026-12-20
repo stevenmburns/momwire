@@ -378,6 +378,7 @@ def config_key(engine: list[str], idle_timeout: float) -> str:
         [
             probe_version(),
             *_mech.interpreter_identity(),
+            *_mech.build_identity(),
             f"{idle_timeout!r}",
             # momwire#1831: the framed wire. A framing client must never
             # reach a resident server of the same version that reads to EOF.
