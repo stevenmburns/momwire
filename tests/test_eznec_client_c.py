@@ -203,16 +203,20 @@ def _run(
     stdin: bytes | None = None,
     cwd: Path | None = None,
     identity: dict[str, str] | None = None,
+    extra_env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
     """The launcher as a host runs it. ``stdin`` is what arrives there --
     nothing (``/dev/null``) unless a test is speaking 4nec2's form, so a
     test runner's own stdin never reaches the launcher (momwire#1488).
     ``identity``, when given, replaces every server-identity variable of
-    this environment (`_is_identity_var`) with exactly these."""
+    this environment (`_is_identity_var`) with exactly these.  ``extra_env`` is
+    added last, for a test's own seam (never a server-identity variable)."""
     env = {**os.environ, "MOMWIRE_PORTAL_RUNTIME_DIR": str(room)}
     if identity is not None:
         env = {k: v for k, v in env.items() if not _is_identity_var(k)}
         env.update(identity)
+    if extra_env:
+        env.update(extra_env)
     if transport is None:
         env.pop(mech.TRANSPORT_ENV, None)
     else:
@@ -1900,3 +1904,91 @@ def test_a_socket_path_over_sun_path_never_spawns_a_daemon_2406(
     finally:
         shutil.rmtree(bundle, ignore_errors=True)
         shutil.rmtree(room, ignore_errors=True)
+
+
+# macOS refuses setsockopt on a socket whose peer has closed: XNU's
+# sosetoptlock returns EINVAL ("the socket has been shutdown, no more
+# sockopt's") once both SS_CANTRCVMORE and SS_CANTSENDMORE are set, and a
+# unix-domain peer's close (unp_disconnect -> soisdisconnected) sets both.
+# Linux has no such check, so this interposer gives Linux the same rule: a
+# SO_RCVTIMEO set after the peer has hung up fails EINVAL, and it waits
+# first so a fast stand-in daemon has certainly answered and closed.
+_DARWIN_SETSOCKOPT = r"""
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+int setsockopt(int fd, int level, int name, const void *value, socklen_t len)
+{
+    static int (*real)(int, int, int, const void *, socklen_t);
+    if (real == NULL) {
+        real = (int (*)(int, int, int, const void *, socklen_t))dlsym(RTLD_NEXT,
+                                                                        "setsockopt");
+    }
+    if (level == SOL_SOCKET && name == SO_RCVTIMEO) {
+        struct pollfd probe = {fd, POLLRDHUP, 0};
+        usleep(300000);
+        if (poll(&probe, 1, 0) > 0 && (probe.revents & (POLLRDHUP | POLLHUP))) {
+            errno = EINVAL;
+            return -1;
+        }
+    }
+    return real(fd, level, name, value, len);
+}
+"""
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux") or shutil.which("cc") is None,
+    reason="the Darwin setsockopt rule is emulated with an LD_PRELOAD "
+    "interposer; macOS itself runs the real rule in the tests above",
+)
+def test_the_recv_bound_is_set_before_the_deck_is_sent_2406(client_exe, tmp_path):
+    """A fast daemon answers and closes before the client's next statement.
+    On macOS a setsockopt after that close fails EINVAL, and the launcher read
+    it as a dead resident path and fell back to the one-shot (momwire#2406,
+    the flake of `test_the_c_and_python_launchers_send_and_write_the_same_bytes`
+    on macOS CI).  The bound on the wait therefore has to be set before the
+    deck goes out, as the Python launcher does."""
+    source = tmp_path / "darwin_setsockopt.c"
+    source.write_text(_DARWIN_SETSOCKOPT)
+    interposer = tmp_path / "darwin_setsockopt.so"
+    built = subprocess.run(
+        ["cc", "-shared", "-fPIC", "-O1", str(source), "-o", str(interposer), "-ldl"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert built.returncode == 0, built.stderr
+
+    record = tmp_path / "c-requests.bin"
+    daemon = tmp_path / "recording_daemon.py"
+    daemon.write_text(_RECORDING_DAEMON.format(record=str(record), frame=b""))
+    shim = f'#!/bin/sh\nexec "{sys.executable}" "{daemon}" "$@"\n'
+    bundle = _bundle(client_exe, shim, names=(NEC5_NAME,))
+    room = _room()
+    deck = tmp_path / "d.nec"
+    deck.write_bytes(_DUP_DECK.read_bytes())
+    out = tmp_path / "c.out"
+    try:
+        proc = _run(
+            bundle,
+            NEC5_NAME,
+            [str(deck), str(out)],
+            room,
+            extra_env={"LD_PRELOAD": str(interposer)},
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert out.read_bytes() == b" canned printout\r\n", (
+            proc.stderr,
+            _daemon_logs(room),
+        )
+        assert len(_recorded(record)) == 1, "the resident path never answered"
+        assert len(_listening(room)) == 1
+    finally:
+        _stop(room)
+        shutil.rmtree(bundle, ignore_errors=True)
