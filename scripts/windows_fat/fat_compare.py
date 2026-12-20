@@ -35,6 +35,11 @@ compared, as standalone.yml's linux-nec42 jobs mask them.
 finished runs) to a directory of its own, and the two directories must hold
 the same files, byte for byte.
 
+A printout that differs is followed by its first differing lines, fat's
+then the one-variant build's (`differing_lines`), so an intermittent
+difference names its cell in the log of the run that saw it (momwire#2456:
+the job ran again green and the bytes were gone).
+
 The Linux fat programs (momwire#2228, scripts/linux_fat/) are gated with this
 script too: it names no platform, only the two executables.
 """
@@ -98,6 +103,33 @@ TIME_LINES = re.compile(
 
 def mask_times(body: bytes) -> bytes:
     return TIME_LINES.sub(rb"\g<k><t>", body)
+
+
+# the most differing lines a printout difference prints
+DIFF_LINES = 6
+
+
+def differing_lines(fat: bytes, one: bytes, limit: int = DIFF_LINES) -> list[str]:
+    """The first `limit` lines where `fat` and `one` differ, each as
+    `  line N fat: ...` then `  line N one: ...` (CR dropped, a missing line
+    read as `<none>`), then a count of the rest."""
+    a, b = fat.split(b"\n"), one.split(b"\n")
+    out: list[str] = []
+    rest = 0
+    for k in range(max(len(a), len(b))):
+        x = a[k].rstrip(b"\r") if k < len(a) else None
+        y = b[k].rstrip(b"\r") if k < len(b) else None
+        if x == y:
+            continue
+        if len(out) >= 2 * limit:
+            rest += 1
+            continue
+        for who, line in (("fat", x), ("one", y)):
+            text = "<none>" if line is None else line.decode(errors="replace")
+            out.append(f"  line {k + 1} {who}: {text}")
+    if rest:
+        out.append(f"  ... {rest} more differing lines")
+    return out
 
 
 def arrays_of(d: Path) -> dict[str, bytes]:
@@ -260,6 +292,8 @@ def main(argv: list[str]) -> int:
                     f" one {y[0] & 0xFFFFFFFF:#x})",
                     flush=True,
                 )
+                if what == "printout":
+                    print("\n".join(differing_lines(x[2], y[2])), flush=True)
     how = f"under SDE -{a.cpu}" if a.sde else "native"
     pick = (
         f"picked by the name {Path(a.fat).name}"
