@@ -151,7 +151,11 @@ def test_decks_without_a_sliver_read_what_they_did(name):
     # (the reduced kernel still reads 4.732208e-05 and 4.761358e-05 exactly).
     # Re-pinned at momwire#2298: the above grid's 2 % eps ladder moved them by
     # 5.5e-6 and 5.5e-6 relative (4.732296e-05 and 4.761522e-05 before it).
-    want = {"thr_n21": 4.732270e-05, "hs_n204": 4.761496e-05}[name]
+    # Re-pinned at momwire#1783: both decks list a buried class after an
+    # above wire, so remainder_Q_field had dropped or misplaced its raised
+    # pairs; the fix puts them back and moved the loss by 4.2e-6 and 1.07e-4
+    # relative (4.732270e-05 and 4.761496e-05 before it).
+    want = {"thr_n21": 4.732290e-05, "hs_n204": 4.760985e-05}[name]
     assert _budget(name, "sg").wire_loss == pytest.approx(want, rel=2e-6)
 
 
