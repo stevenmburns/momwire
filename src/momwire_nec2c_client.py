@@ -120,6 +120,11 @@ def _unknown(name: str, named: str) -> str:
             f"basis {name!r} was renamed and is no longer accepted; "
             f"use 'razor2p' (momwire#2091) ({named})"
         )
+    if name == "razor":
+        return (
+            f"basis {name!r} was retired and is no longer accepted; "
+            f"use 'bs1' (momwire#2429) ({named})"
+        )
     return f"unknown {named}; choices: {_CHOICES}"
 
 

@@ -11,8 +11,10 @@ razor2p is built on, and it stays silent (the brief: the shared core stays).
 So stage 1 pins what is true rather than inventing a route to warn on:
 
 * `razor` is refused by name, with no DeprecationWarning and no silent
-  re-meaning, through `basis_entry`, `build_solver` and the NEC-5 serve entry,
-  and is in no roster or alias table;
+  re-meaning, through `basis_entry`, `build_solver`, the NEC-5 serve entry,
+  the nec2 portal and the nec2 thin client, in the words of
+  `_basis_names.RETIRED_BASES` (it names `bs1`), and is in no roster or alias
+  table;
 * razor2p raises nothing, by name or through a solve;
 * a direct `RazorSolver` is silent in both lanes, and razor2p's roster entry
   answers bit-for-bit what the same class built by hand with its kwargs does.
@@ -23,16 +25,20 @@ docs/razor-solver.md ("Retiring plain razor") lists where.
 
 from __future__ import annotations
 
+import io
+import re
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+import momwire_nec2c_client as nec2c_client
 from momwire import RazorSolver, _basis_names
 from momwire.deck import BASES, NEC2_BASES, build_solver
 from momwire.deck._nec5 import parse_nec5
 from momwire.deck._solver import basis_entry
+from momwire.dropin.nec2c import _portal, engine_scope
 from momwire.dropin.nec5 import _serve
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +46,12 @@ NEC5_DECK = (
     ROOT / "tests" / "fixtures" / "eznec" / "decks" / "0036_dipole-in-free-space.nec"
 )
 
-PLAIN_NAMES = ("razor", "nec5-razor", "nec42-razor")
+RETIRED = (
+    "basis 'razor' was retired and is no longer accepted; use 'bs1' (momwire#2429)"
+)
+# Long (dialect-first) spellings are not basis names for ANY basis; the
+# launcher-name route strips the dialect marker and reads plain `razor`.
+LONG_NAMES = ("nec5-razor", "nec42-razor")
 
 
 def _no_deprecation():
@@ -65,25 +76,42 @@ def test_plain_razor_is_not_in_any_roster_or_alias_table():
     assert "razor" not in BASES
     assert "razor" not in NEC2_BASES
     assert "razor" not in _basis_names.BASIS_ALIASES
-    assert "razor" not in _basis_names.RETIRED_BASES
+    assert _basis_names.RETIRED_BASES["razor"] == "bs1"
     assert "razor2p" in BASES
 
 
-@pytest.mark.parametrize("name", PLAIN_NAMES)
-def test_plain_razor_is_refused_by_name_never_warned_never_remeant(name):
+def test_plain_razor_is_refused_by_name_never_warned_never_remeant():
     with warnings.catch_warnings():
         _no_deprecation()
-        with pytest.raises(ValueError, match="unknown basis"):
-            basis_entry(name)
+        with pytest.raises(ValueError, match=re.escape(RETIRED)):
+            basis_entry("razor")
         model = parse_nec5(NEC5_DECK.read_text())
-        with pytest.raises(ValueError, match="unknown basis"):
-            build_solver(model, basis=name)
+        with pytest.raises(ValueError, match=re.escape(RETIRED)):
+            build_solver(model, basis="razor")
+    assert _basis_names.retired_refusal("razor") == RETIRED
+
+
+@pytest.mark.parametrize("name", LONG_NAMES)
+def test_long_spellings_are_unknown_as_for_every_basis(name):
+    with pytest.raises(ValueError, match="unknown basis"):
+        basis_entry(name)
+
+
+@pytest.mark.parametrize("argv", [["--basis", "razor"], []])
+def test_nec2_probe_and_thin_client_refuse_razor_with_the_replacement(argv):
+    out = io.StringIO()
+    with engine_scope():
+        _rest, code = _portal.configure_engine(argv, out, prog="momwire-nec2c-razor")
+    assert code == 3
+    assert RETIRED in out.getvalue()
+    _engine, error = nec2c_client.resolve_engine(argv, prog="momwire-nec2c-razor")
+    assert error is not None and RETIRED in error
 
 
 def test_the_nec5_serve_entry_refuses_plain_razor_by_name():
     with warnings.catch_warnings():
         _no_deprecation()
-        with pytest.raises(_serve.ServeRefusal, match="unknown basis"):
+        with pytest.raises(_serve.ServeRefusal, match=re.escape(RETIRED)):
             _serve.serve(parse_nec5(NEC5_DECK.read_text()), basis="razor")
 
 

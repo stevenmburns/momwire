@@ -268,7 +268,10 @@ RETIRED = "basis 'razor-nec5' was renamed and is no longer accepted; use 'razor2
 
 def test_razor_nec5_is_not_an_alias():
     assert "razor-nec5" not in ALIASES and "razor-nec5" not in BASES
-    assert _basis_names.RETIRED_BASES == {"razor-nec5": "razor2p"}
+    assert _basis_names.RETIRED_BASES == {
+        "razor-nec5": "razor2p",
+        "razor": "bs1",
+    }  # razor: momwire#2429
 
 
 def test_razor_nec5_refuses_on_the_python_api():
