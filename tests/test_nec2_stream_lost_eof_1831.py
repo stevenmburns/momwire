@@ -237,4 +237,4 @@ def test_the_wire_is_in_the_nec2_key(monkeypatch):
         client._mech, "digest", lambda parts: hashed.append(parts) or real(parts)
     )
     client.config_key([], 900.0)
-    assert mech.WIRE in hashed[0]
+    assert mech.WIRE in hashed[-1]  # the key digest; build_identity digests first
