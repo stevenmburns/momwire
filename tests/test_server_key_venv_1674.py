@@ -73,6 +73,7 @@ def test_outside_a_venv_the_key_is_the_one_it_was(interpreter):
         [
             f"eznec.{major}.{minor}",
             BASE,
+            *mech.build_identity(),
             repr(600.0),
             mech.WIRE,
             mech.ADVISORIES_WIRE,

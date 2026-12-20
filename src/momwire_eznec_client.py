@@ -105,6 +105,7 @@ def config_key(basis: str | None, idle_timeout: float, dialect: str = "nec5") ->
     elements = [
         f"eznec.{major}.{minor}",
         *_mech.interpreter_identity(),
+        *_mech.build_identity(),
         f"{idle_timeout!r}",
         _mech.WIRE,
         # The advisories frame (momwire#1673 reversed, momwire#2119's modes):

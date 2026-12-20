@@ -420,6 +420,45 @@ def interpreter_identity() -> list[str]:
     return elements
 
 
+def build_identity(package_dir: str | None = None) -> list[str]:
+    """``["build=<digest>"]`` naming THIS build's compiled accelerators, else
+    nothing (momwire#2443).
+
+    A server keeps the code it imported, and ``dist_version`` is only
+    (major, minor), so a tree rebuilt within one minor version (a bisect, a
+    builder, a nightly probe) used to reach the server of the build before it
+    and get that build's answers. The accelerator ``.so``/``.pyd`` files in
+    the package directory are what ``make build`` rewrites, so their names,
+    sizes and mtimes are the identity: rebuilt means a fresh key and a fresh
+    server; an untouched install keeps one key for its whole life (an
+    installed wheel's files do not change). Stat only, no import and no
+    hashing of file contents, so a warm client launch stays cheap.
+
+    Nothing in a frozen bundle: its files are fixed with its baked version,
+    and the native C launcher spells that key itself without this element.
+    Nothing, too, when the directory has no accelerators (pure Python).
+    """
+    if _frozen():
+        return []
+    base = package_dir or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "momwire"
+    )
+    try:
+        names = sorted(
+            n for n in os.listdir(base) if n.endswith((".so", ".pyd", ".dylib"))
+        )
+    except OSError:
+        return []
+    parts = []
+    for name in names:
+        try:
+            st = os.stat(os.path.join(base, name))
+        except OSError:
+            continue
+        parts.append(f"{name}:{st.st_size}:{st.st_mtime_ns}")
+    return [f"build={digest(parts)}"] if parts else []
+
+
 def junction_rule_identity() -> list[str]:
     """``["junction_rule=<value>"]`` when ``MOMWIRE_JUNCTION_RULE`` is set,
     else nothing -- so every key without the override is the key it was."""
