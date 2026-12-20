@@ -234,11 +234,18 @@ Web UI / server: registered under the `hmatrix` model key.
 > a single-source solve, `HMatrixSolver.resistance_floor` estimates that
 > floor from the solve already paid for (the GMRES residual projected on the
 > served currents, plus each far block's last ACA term projected the same
-> way). When the floor is at least |R| the answer is still served, with an
-> `HMatrixUnresolvedResistance` advisory that names the way out: the dense
-> `bs2` basis, or `aca_tol` and `solve_tol` tightened together. The
-> derivation and the measurements are the comment above the class in
-> `hmatrix.py`.
+> way). When the floor is at least |R| an `HMatrixUnresolvedResistance`
+> advisory fires, and the dense route answers instead if its matrix fits
+> `_FRAG_DENSE_MAX_GB`, the fragmentation fallback's budget above (Steve,
+> 2026-12-19); the advisory then says the answer is `BSplineSolver`'s. Over
+> the budget the H-matrix answer is served, with the advisory naming the
+> dense matrix's size. `r_dense_fallback=False`, or
+> `MOMWIRE_HMATRIX_R_DENSE_FALLBACK=0` for the drop-ins, keeps the H-matrix
+> answer and the advisory's first sentence: use the dense `bs2` basis, or
+> tighten `aca_tol` and `solve_tol` together. Dense rather than tightened,
+> because #1101 measured the decks that fire to be electrically small, where
+> the tolerances that resolve R cost 3.6x dense. The derivation and the
+> measurements are the comment above the class in `hmatrix.py`.
 
 Knobs: `aca_eta` (admissibility looseness), `aca_leaf_size` (cluster leaf
 size), `aca_tol` (per-block ACA truncation tolerance, default **1e-6** since

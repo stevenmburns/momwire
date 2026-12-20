@@ -1675,21 +1675,36 @@ def _loading_cell(value: float | None) -> str:
 # --------------------------------------------------------------------------
 
 
-def _advise_r_resolution(entry, port, v_gap, v_applied, i_source):
+def _advise_r_resolution(entry, port, v_gap, v_applied, i_source) -> bool:
     """momwire#1101: hand an H-matrix solve its served drive, so it can say
     when its own error estimate is as large as the R it served
     (`HMatrixSolver.advise_r_resolution`). One source only, where the served
-    drive is its own adjoint; the answer is not touched."""
+    drive is its own adjoint. True when the solver asks for the dense
+    fallback, which the caller then answers from."""
     advise = getattr(entry["solver"], "advise_r_resolution", None)
     current = complex(i_source[port])
     if advise is None or current == 0:
-        return
+        return False
     advise(
         entry["signs"] * v_gap,
         current,
         complex(v_applied[port]) / current,
         coeffs=entry["X"],
     )
+    return entry["solver"].r_dense_fallback_due
+
+
+def _timed(solve):
+    """``(y, coeffs, fill_ms, factor_ms)`` of ``solve()``, which returns
+    ``(y, coeffs)``. FILL is the O(N^2) fill and FACTOR the O(N^3) LU, apart:
+    one clock over the port solution hid which a large deck spends its time
+    in."""
+    started = time.perf_counter()
+    factor_before = _lapack.factor_seconds()
+    y, coeffs = solve()
+    factor_s = _lapack.factor_seconds() - factor_before
+    fill_ms = int(round((time.perf_counter() - started - factor_s) * 1000.0))
+    return y, coeffs, fill_ms, int(round(factor_s * 1000.0))
 
 
 def _y_and_port_coeffs(solver):
@@ -2194,14 +2209,9 @@ class DeckSolver:
             # miss because the deck's first operating point is filled during
             # construction, and a fill is a fill wherever it is asked for.
             _cache_stats["fills"] += 1
-        # FILL is the O(N^2) fill and FACTOR the O(N^3) LU, apart: one clock
-        # over the port solution hid which a large deck spends its time in.
-        started = time.perf_counter()
-        factor_before = _lapack.factor_seconds()
-        y_solver, coeffs = _y_and_port_coeffs(built.solver)
-        factor_s = _lapack.factor_seconds() - factor_before
-        fill_ms = int(round((time.perf_counter() - started - factor_s) * 1000.0))
-        factor_ms = int(round(factor_s * 1000.0))
+        y_solver, coeffs, fill_ms, factor_ms = _timed(
+            lambda: _y_and_port_coeffs(built.solver)
+        )
         signs = _port_signs(built, self.model)
         if signs.shape[0] != y_solver.shape[0]:
             # The congruence below is `y * signs[:, None] * signs[None, :]`,
@@ -2227,6 +2237,26 @@ class DeckSolver:
             "fill_ms": fill_ms,
             "factor_ms": factor_ms,
         }
+
+    def _refill_dense(self, entry: dict) -> None:
+        """Replace ``entry``'s port solution, in place, with its solver's
+        dense one (momwire#1101: the H-matrix route's R-resolution estimate
+        fired and the dense matrix fits). In place, so every holder of the
+        cached entry, later groups at this operating point included, answers
+        from the dense solution; the clocks add, since both solves ran."""
+        if _cache_serving or _cache_stats_path is not None:
+            _cache_stats["fills"] += 1
+
+        def dense():
+            sol = entry["solver"].dense_port_solution()
+            return sol.y, sol.coeffs
+
+        sol_y, coeffs, fill_ms, factor_ms = _timed(dense)
+        signs = entry["signs"]
+        entry["Y"] = sol_y * signs[:, None] * signs[None, :]
+        entry["X"] = coeffs
+        entry["fill_ms"] += fill_ms
+        entry["factor_ms"] += factor_ms
 
     def segment_columns(self):
         """``(numbers, tags, centres, lengths)`` of every NEC segment, as
@@ -2662,8 +2692,15 @@ class DeckSolver:
             driven = [(port, segment, complex(v_applied[port]))]
 
         coeffs = entry["X"] @ (entry["signs"] * v_gap)
-        if not phased and len(driven) == 1:
-            _advise_r_resolution(entry, driven[0][0], v_gap, v_applied, i_source)
+        if (
+            not phased
+            and len(driven) == 1
+            and _advise_r_resolution(entry, driven[0][0], v_gap, v_applied, i_source)
+        ):
+            # momwire#1101: the whole group again, from the dense solution;
+            # judged once, since a dense solve leaves nothing to judge.
+            self._refill_dense(entry)
+            return self.solve_group(group, freq_mhz, group_index)
         seg_currents = self._segment_currents(entry["solver"], coeffs)
         # omega from the operator's own wavelength, not from the deck's MHz
         # field: the two agree, and this is the one the solve ran at.

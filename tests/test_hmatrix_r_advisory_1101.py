@@ -99,7 +99,14 @@ def floors(monkeypatch):
     return seen
 
 
-def test_it_fires_on_the_invented_loop_with_its_sentence(floors):
+@pytest.fixture
+def fallback_off(monkeypatch):
+    """The advisory as #2446 shipped it: the dense fallback that now answers
+    when it fires (tests/test_hmatrix_r_dense_fallback_1101.py) opted out."""
+    monkeypatch.setenv("MOMWIRE_HMATRIX_R_DENSE_FALLBACK", "0")
+
+
+def test_it_fires_on_the_invented_loop_with_its_sentence(floors, fallback_off):
     z, said = _serve_hm(SMALL_LOOP)
     assert len(said) == 1, said
     assert "cannot resolve R" in said[0]
@@ -124,8 +131,9 @@ def test_it_is_silent_on_ordinary_decks_and_the_check_ran(floors):
     assert floor < 0.2 * abs(z.real)
 
 
-def test_the_answer_is_served_unchanged(monkeypatch):
-    """Advisory in fact: with the check stubbed out the bytes are the same."""
+def test_the_answer_is_served_unchanged(monkeypatch, fallback_off):
+    """Advisory in fact, with the fallback off: with the check stubbed out
+    the bytes are the same."""
     z, said = _serve_hm(SMALL_LOOP)
     assert said
     monkeypatch.setattr(HMatrixSolver, "advise_r_resolution", lambda *a, **k: None)
