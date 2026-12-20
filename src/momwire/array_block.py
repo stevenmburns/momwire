@@ -1300,6 +1300,24 @@ class ArrayBlockSolver(HMatrixSolver):
             # alias a reduced-kernel operator here (momwire#249).
             self.extended_kernel,
         )
+        # momwire#2407: `feed_break` halves each fed segment centre and raises
+        # each break knot, so the same wires solve on a different mesh and
+        # basis -- and which elements are broken follows the FEEDS, which the
+        # geometry key does not hold. Unkeyed, a flag-on solve was served the
+        # flag-off operator (or another feed set's), and the GMRES failed on
+        # its shape. Both halves are keyed: the halved segments (the mesh) and
+        # the break knots on it (a knot feed halves nothing), since one knot
+        # index can name either. Keyed only when there are breaks, so the
+        # flag-off key is the one it always was.
+        feed_breaks = self._feed_break_sites(self._build_geometry())
+        if feed_breaks:
+            key = key + (
+                (
+                    "feed_break",
+                    tuple(self._feed_refine_sites().items()),
+                    tuple(feed_breaks.items()),
+                ),
+            )
         op = _ARRAY_OP_CACHE.get(key)
         if op is None:
             op = self.build_array_blocks()

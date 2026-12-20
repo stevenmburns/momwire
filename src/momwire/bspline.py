@@ -3989,10 +3989,19 @@ class BSplineSolver(
             tuple(sorted(self._node_gap_crossing_junctions())),
         )
         # momwire#2407: the feed breaks shape the basis. Keyed only when
-        # there are some, so the flag-off key is the one it always was.
+        # there are some, so the flag-off key is the one it always was. The
+        # halved segments join the key beside the break knots: the geometry
+        # key above is the CALLER's mesh, and one solved knot index can name
+        # a knot feed on it (nothing halved) or a halved segment's new knot,
+        # so a 10-segment wire fed at knot 5 and the same wire fed at segment
+        # 4's centre aliased, and whichever solved second read the other's
+        # polynomials.
         feed_breaks = self._feed_break_sites(geom)
         if feed_breaks:
-            basis_key = basis_key + (tuple(feed_breaks.items()),)
+            basis_key = basis_key + (
+                tuple(self._feed_refine_sites().items()),
+                tuple(feed_breaks.items()),
+            )
         cached_entry = _BASIS_POLY_CACHE.get(basis_key)
         if cached_entry is not None:
             cached_basis, cached_advisory = cached_entry
