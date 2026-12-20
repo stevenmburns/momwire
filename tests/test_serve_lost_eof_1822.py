@@ -193,7 +193,7 @@ def test_the_wire_is_in_the_key(monkeypatch):
         eznec_client._mech, "digest", lambda parts: hashed.append(parts) or real(parts)
     )
     eznec_client.config_key(None, 900.0)
-    assert mech.WIRE in hashed[0]
+    assert mech.WIRE in hashed[-1]  # the key digest; build_identity digests first
 
 
 def test_the_frame_is_the_length_then_the_bytes():
