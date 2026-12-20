@@ -330,8 +330,10 @@ def test_the_guard_declines_a_break_between_short_segments():
 def test_on_by_default_a_decline_is_silent(recwarn, monkeypatch):
     """Were the feature on by default (its promotion, which waits on the
     routes that refuse it), a guarded or misplaced port would be the rule,
-    not news: only an explicit request warns. The registry's default is
-    patched here to hold that path before the promotion."""
+    not news: only an explicit request warns. The registry is patched here
+    to hold that path before the promotion: default on AND reach at the
+    deepest level, since a default-on feature is off outside its reach
+    (macOS is level 5, Linux sse2 level 2, both past today's reach 1)."""
     import dataclasses
 
     from momwire import _features
@@ -340,7 +342,9 @@ def test_on_by_default_a_decline_is_silent(recwarn, monkeypatch):
     monkeypatch.delenv("MOMWIRE_X_FEED_BREAK", raising=False)
     fb = _features.FEATURES["feed_break"]
     monkeypatch.setitem(
-        _features.FEATURES, "feed_break", dataclasses.replace(fb, default=True)
+        _features.FEATURES,
+        "feed_break",
+        dataclasses.replace(fb, default=True, reach=_features.DEEPEST),
     )
     assert _dipole(99, 5e-4)._feed_refine_sites() == {0: (49,)}, "default not on"
     _dipole(297, 5e-4).compute_y_matrix()
