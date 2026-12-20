@@ -232,6 +232,36 @@ def test_sweep_z_bar(tmp_path):
         assert (f[0]["severity"] if f else None) == want, z
 
 
+def test_a_change_of_the_sweeps_anchors_rebaselines_it(tmp_path):
+    """momwire#2198: the first night with the sweep's anchors pinned off reads
+    exact tables where its base read blended ones on some buried cases, so a
+    differing `sweep_anchors` skips the comparison, as an `ak_sha` move does."""
+
+    def night(d, anchors, z):
+        _night(d, [])
+        meta = json.loads((d / "night.json").read_text())
+        if anchors is not None:
+            meta["sweep_anchors"] = anchors
+        (d / "night.json").write_text(json.dumps(meta))
+        row = dict(id="c", outcome="ok", z=[[z, 0.0]], mode="par1")
+        (d / "sweep.jsonl").write_text(
+            json.dumps(dict(row, ru_maxrss_mb=1, wall_s=1)) + "\n"
+        )
+        return d
+
+    base = night(tmp_path / "b", None, 50.0)
+    moved = 50.0 * (1 + 1e-11)
+    first = night(tmp_path / "n1", nightly.SWEEP_ANCHORS, moved)
+    assert triage.triage(first, base, tmp_path / "none.json")["findings"] == []
+    # Once both nights carry the same value, a move is a finding again.
+    second = night(tmp_path / "n2", nightly.SWEEP_ANCHORS, 50.0)
+    kinds = [
+        f["kind"]
+        for f in triage.triage(second, first, tmp_path / "none.json")["findings"]
+    ]
+    assert kinds == ["sweep-z"]
+
+
 def _printout(night: Path, key: str, text: str) -> None:
     d = night / "py-avx2-T1"
     d.mkdir(exist_ok=True)
@@ -327,6 +357,7 @@ def test_the_sweep_times_a_cold_sommerfeld_cache_of_its_own(tmp_path, monkeypatc
     cache = Path(seen["env"]["MOMWIRE_SOMM_CACHE_DIR"])
     assert cache == night.resolve() / "somm-cache"
     assert seen["empty"]  # the sweep ran on an empty cache
+    assert seen["env"]["MOMWIRE_BELOW_ANCHORS"] == "off"  # momwire#2198
     assert not cache.exists()  # and it is gone after the sweep
 
 

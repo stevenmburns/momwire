@@ -298,6 +298,8 @@ def triage_sweep(night: Path, base: Path | None, meta: dict, bmeta: dict) -> lis
         return []
     if meta.get("ak_sha") != bmeta.get("ak_sha"):
         return []  # a new antennaknobs pin re-baselines the sweep (night.json says so)
+    if meta.get("sweep_anchors") != bmeta.get("sweep_anchors"):
+        return []  # so does a change of the sweep's anchors (momwire#2198)
     old = sweep_rows(base)
     out = []
     for cid in sorted(set(old) & set(cand)):

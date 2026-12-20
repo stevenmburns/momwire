@@ -85,6 +85,14 @@ It is not `.github/workflows/nightly.yml`. That one is the GitHub-hosted
    in place and its commit is recorded in every row (`ak_sha`). Moving
    `AK_SHA` is a deliberate PR, and it re-baselines the sweep: triage skips
    the sweep comparison on the night the pin moves.
+   The sweep runs with `MOMWIRE_BELOW_ANCHORS=off` (`SWEEP_ANCHORS`,
+   momwire#2198). Its eight jobs share the night's cache directory, and with
+   the shipped `auto` a buried case reads an exact or an anchor-blended table
+   depending on which cases on its soil ran first; the two differ by 1e-12 to
+   1e-11 in Z, which `sweep-z` reports. Steve, 2026-12-18: that dependence is
+   accepted in production and pinned off in the byte gates. `night.json`
+   records the value, and a night whose value differs from its base's
+   re-baselines the sweep, as an `AK_SHA` move does.
 5. **Triage** (`triage.py`) compares the night with the previous green night
    on this box. It does not compare with the release baseline.
 6. **Bisect** runs on a red night. It searches the first-parent commits since
