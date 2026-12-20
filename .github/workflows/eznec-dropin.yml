@@ -92,6 +92,14 @@ jobs:
         target: [standard, win7]
     env:
       MOMWIRE_BUNDLE_TARGET: ${{ matrix.target }}
+      # momwire#2198: smoke.py holds the bundle == the module byte for byte,
+      # gate 12 on a buried NX chain, with both sides on the runner's one
+      # Sommerfeld cache directory; at `auto` the anchors' seen list is shared
+      # through it, so the second side's tables depend on the first's run.
+      # Job-wide rather than per gate: the resident server's key does not
+      # carry this variable, so a server spawned by an earlier gate would
+      # serve a later one with whatever value it inherited.
+      MOMWIRE_BELOW_ANCHORS: "off"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

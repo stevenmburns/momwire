@@ -400,8 +400,20 @@ def run_sweep(night: Path, harness: Path, order_by: Path | None, case_ids=None) 
         shutil.rmtree(env["MOMWIRE_SOMM_CACHE_DIR"], ignore_errors=True)
 
 
+# The below table's sweep anchors in the sweep (momwire#2198). sweep-z reads
+# any move in Z as a finding, and at the default, `auto`, a buried case's Z
+# depends on what the night's cache holds: the eight sweep jobs share one
+# cache directory and with it the seen list, so a case reads an exact table or
+# a blended one (1e-12 to 1e-11 apart) depending on which cases on its soil
+# ran first. Off, every table is the exact fill. Recorded in night.json, so the
+# first night with it re-baselines the sweep. `anchors-auto` is where `auto`
+# itself is held.
+SWEEP_ANCHORS = "off"
+
+
 def sweep_env(night: Path) -> dict:
-    """The sweep's environment: an empty Sommerfeld disk cache of its own.
+    """The sweep's environment: an empty Sommerfeld disk cache of its own, and
+    the below table's anchors pinned (`SWEEP_ANCHORS`).
 
     The cache is keyed on the fill modules' bytes, the compiled extension
     included, so the first night on a new commit rebuilds every Sommerfeld
@@ -415,6 +427,7 @@ def sweep_env(night: Path) -> dict:
     shutil.rmtree(cache, ignore_errors=True)
     cache.mkdir(parents=True)
     env["MOMWIRE_SOMM_CACHE_DIR"] = str(cache)
+    env["MOMWIRE_BELOW_ANCHORS"] = SWEEP_ANCHORS
     return env
 
 
@@ -486,6 +499,7 @@ def do_night(a) -> int:
         cells=cells,
         rotation=f"{ROTATION.index(cells[-1]) + 1} of {len(ROTATION)}" if len(cells) > 1 and cells[-1] in ROTATION else None,
         ak_sha=AK_SHA,
+        sweep_anchors=SWEEP_ANCHORS,
         harness=file_hash(HERE / "nightly.py"),
         local_corpus=sum(1 for ln in LOCAL_CORPUS.read_text().splitlines() if ln.strip() and not ln.startswith("#")) if LOCAL_CORPUS.is_file() else 0,
         phases={},
@@ -663,7 +677,7 @@ def probe(sha: str, targets: list[dict], base: Path, work: Path) -> str:
             ["git", "-C", MW, "merge-base", "--is-ancestor", FAKE_BAD, sha], check=False
         )
         return "bad" if bad.returncode == 0 else "good"
-    write_meta(d, dict(sha=sha, ak_sha=AK_SHA, errors={}))
+    write_meta(d, dict(sha=sha, ak_sha=AK_SHA, sweep_anchors=SWEEP_ANCHORS, errors={}))
     by_cell = {}
     for f in audit_t:
         by_cell.setdefault(f["cell"], set()).add((f["exe"], f["deck"]))
