@@ -456,7 +456,42 @@ def build_identity(package_dir: str | None = None) -> list[str]:
         except OSError:
             continue
         parts.append(f"{name}:{st.st_size}:{st.st_mtime_ns}")
+    if not _installed_tree(base):
+        # An editable dev checkout: a .py edit is the common change, and a
+        # server holds the Python it imported, so the sources join the key.
+        parts += _source_stats(base)
     return [f"build={digest(parts)}"] if parts else []
+
+
+def _installed_tree(base: str) -> bool:
+    """True when ``base`` sits inside a site-packages / dist-packages tree
+    (a wheel install), whose files only change with a reinstall."""
+    real = os.path.realpath(base).replace(os.sep, "/").split("/")
+    return "site-packages" in real or "dist-packages" in real
+
+
+def _source_stats(base: str) -> list[str]:
+    """``rel:size:mtime_ns`` for every ``.py`` under ``base``, sorted."""
+    out: list[str] = []
+    stack = [base]
+    while stack:
+        top = stack.pop()
+        try:
+            entries = list(os.scandir(top))
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    if entry.name != "__pycache__":
+                        stack.append(entry.path)
+                elif entry.name.endswith(".py"):
+                    st = entry.stat()
+                    rel = os.path.relpath(entry.path, base)
+                    out.append(f"{rel}:{st.st_size}:{st.st_mtime_ns}")
+            except OSError:
+                continue
+    return sorted(out)
 
 
 def junction_rule_identity() -> list[str]:
