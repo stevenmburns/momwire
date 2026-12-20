@@ -56,7 +56,13 @@ BASIS_ALIASES = MappingProxyType(
 # deprecated at momwire#785/#794 (it names another vendor's product rather
 # than the quadrature rule) and left the launcher names at momwire#1583;
 # momwire#2091 retires it rather than carry it forward as an alias.
-RETIRED_BASES = MappingProxyType({"razor-nec5": "razor2p"})
+RETIRED_BASES = MappingProxyType({"razor-nec5": "razor2p", "razor": "bs1"})
+
+# How a retired name is refused when it was not a RENAME: plain `razor` is the
+# Gauss-Legendre lane of razor2p's class, retired at momwire#2429 (it left the
+# roster at momwire#753, so it was refused as "unknown basis" until then). The
+# verb and the issue; a name absent here reads "was renamed ... (momwire#2091)".
+_RETIRED_WORDS = MappingProxyType({"razor": ("was retired", "momwire#2429")})
 
 # The dialect prefixes of a long name, longest first so `nec42-` is not read
 # as `nec4` + `2-...`.
@@ -105,9 +111,10 @@ def retired_refusal(name: str | None) -> str | None:
     replacement = RETIRED_BASES.get(name or "")
     if replacement is None:
         return None
+    verb, issue = _RETIRED_WORDS.get(name or "", ("was renamed", "momwire#2091"))
     return (
-        f"basis {name!r} was renamed and is no longer accepted; "
-        f"use {replacement!r} (momwire#2091)"
+        f"basis {name!r} {verb} and is no longer accepted; "
+        f"use {replacement!r} ({issue})"
     )
 
 

@@ -1081,20 +1081,25 @@ lumped load at the knot, where the tent's share is the whole load.
 
 Stage 1 (this notice) removes nothing and warns nowhere. The issue expected
 by-name routes to deprecate; the census found none, because plain `razor`
-left `deck.BASES` at momwire#753. Every name route already refuses it as an
-unknown basis (`tests/test_razor_deprecation_2429.py` pins that, with no
-warning and no re-meaning), so there is no old saved slot or request to
-redirect inside momwire. `RazorSolver(...)` itself stays silent, because it
-is the shared core razor2p is built on. Stage 2 removes the plain LANE:
-`nec5_quadrature=False` and `n_qp_path`, keeping the class.
+left `deck.BASES` at momwire#753. Every name route refused it as an unknown
+basis; stage 1 gives it the earlier retired name's treatment, `RETIRED_BASES["razor"] =
+"bs1"`: still refused, never re-meant, and the refusal now reads "basis
+'razor' was retired and is no longer accepted; use 'bs1' (momwire#2429)" on
+the Python API, the NEC-5 and NEC-4.2 launchers (the launcher name's dialect
+marker is stripped, so `momwire-nec5-razor` reads plain `razor`), the nec2
+portal and the nec2 thin client (`tests/test_razor_deprecation_2429.py`).
+`RazorSolver(...)` itself stays silent, because it is the shared core razor2p
+is built on. Stage 2 removes the plain LANE: `nec5_quadrature=False` and
+`n_qp_path`, keeping the class, and the `razor` entry stays in
+`RETIRED_BASES`.
 
 Where plain razor is still present (line numbers at the stage-1 commit):
 
 - Roster and names: `src/momwire/deck/_solver.py:107-121` and `:150-161`
   (comments recording that plain razor left the roster); no entry in
-  `BASES`, `NEC2_BASES`, `BASIS_ALIASES` or `RETIRED_BASES`. Stage 2 may
-  add `razor` to `RETIRED_BASES` pointing at `bs1`, which refuses it by name
-  with the replacement instead of "unknown basis".
+  `BASES`, `NEC2_BASES` or `BASIS_ALIASES`. `src/momwire/_basis_names.py`
+  holds the retired refusal (`RETIRED_BASES`, `_RETIRED_WORDS`), restated in
+  `src/momwire_nec2c_client.py` (`_unknown`).
 - Launchers and clients: none carries a `razor` name; stale mentions are
   `src/momwire_nec2c_client.py:89-91` and `src/momwire_serve_client.py:616`
   (prose, a marker example).
