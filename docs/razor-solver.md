@@ -5,6 +5,15 @@ rule is transcribed from the NEC-5 Users Manual rather than chosen for
 numerical convenience, so that its convergence behaviour is NEC-5's own —
 reproducible without the (licensed, non-redistributable) NEC-5 binary.
 
+> **Deprecated: the plain `razor` lane (momwire#2429, stage 1).** Plain razor
+> (`nec5_quadrature=False`, Gauss-Legendre testing path) is not NEC-5's twin;
+> razor2p is, and `bs1` covers the linear-basis role. It has had no name in
+> any roster since momwire#753, so it is reachable only by constructing
+> `RazorSolver(...)` directly, which is deprecated for new work and goes in
+> stage 2, no earlier than two minor releases after this notice. See
+> "Retiring plain razor" at the end of this file. Prose below that says
+> "plain razor" or "razor" for the Gauss-Legendre lane records that lane.
+
 ## Why it exists
 
 antennaknobs#890 asked whether the O(1/N) reactance walk visible in NEC-5
@@ -1067,3 +1076,53 @@ Dropping only the crossing tent's own distributed entries is not a red
 control for the convergence bar. It removes `O(h_node)` of path and converges
 too (0.042 → 0.0068 Ω on crossing_deck), so the gate that catches it is the
 lumped load at the knot, where the tent's share is the whole load.
+
+## Retiring plain razor (momwire#2429)
+
+Stage 1 (this notice) removes nothing and warns nowhere. The issue expected
+by-name routes to deprecate; the census found none, because plain `razor`
+left `deck.BASES` at momwire#753. Every name route already refuses it as an
+unknown basis (`tests/test_razor_deprecation_2429.py` pins that, with no
+warning and no re-meaning), so there is no old saved slot or request to
+redirect inside momwire. `RazorSolver(...)` itself stays silent, because it
+is the shared core razor2p is built on. Stage 2 removes the plain LANE:
+`nec5_quadrature=False` and `n_qp_path`, keeping the class.
+
+Where plain razor is still present (line numbers at the stage-1 commit):
+
+- Roster and names: `src/momwire/deck/_solver.py:107-121` and `:150-161`
+  (comments recording that plain razor left the roster); no entry in
+  `BASES`, `NEC2_BASES`, `BASIS_ALIASES` or `RETIRED_BASES`. Stage 2 may
+  add `razor` to `RETIRED_BASES` pointing at `bs1`, which refuses it by name
+  with the replacement instead of "unknown basis".
+- Launchers and clients: none carries a `razor` name; stale mentions are
+  `src/momwire_nec2c_client.py:89-91` and `src/momwire_serve_client.py:616`
+  (prose, a marker example).
+- `support/hierarchy.toml`: no plain-razor row (the `razor2p` rows are the
+  executables).
+- Feature registry: `src/momwire/_features.py` names the FAMILY `razor`
+  (`:223`, `:391`, `:526`, `:626`, `:651`, `:683`, `:775`, `:953`, `:988`,
+  `:1034`, `:1119`, `:1356`, `:1451`, `:1510`), set by
+  `RazorSolver.FEATURE_SOLVER` at `src/momwire/razor.py:2012`. It is razor2p's
+  family too and STAYS.
+- The lane in code, `src/momwire/razor.py`: the `n_qp_path` kwarg
+  (`:1923-1930`, default `:2160`, `derive_n_qp_path` `:815`), the
+  `nec5_quadrature` kwarg (`:1959`, default `:2163`, stored `:2399`) and the
+  branches on it (`:2876`, `:3917`, `:4223`, `:4570`, `:4588`, `:5084`,
+  `:5607`, `:6734-6738`, `:8221`). Only the `False` arms go.
+- Docs advertising it: this file (the banner above; the body records the
+  lane), `README.md:14-20`, `CLAUDE.md:222` (family names), and any `site/`
+  page naming "plain razor".
+- Tests that build the plain lane directly (`RazorSolver(` without
+  `nec5_quadrature=True`) and must move to razor2p or `bs1`, or go, in stage
+  2: about 60 files under `tests/`, the largest `test_razor_junctions.py`
+  (23 sites), `test_razor_extended_kernel.py` (19), `test_razor.py` (18),
+  `test_razor_sommerfeld_ground.py` (17), `test_razor_refl_coef_ground.py`
+  (16), `test_razor_port_solution.py` (16), `test_razor_ground_contact.py`
+  (16), `test_razor_pec_ground.py` (13), `test_razor_one_segment_wire.py`
+  (13), `test_capabilities.py` (12). Regenerate with
+  `grep -rn "RazorSolver(" tests scripts | grep -v nec5_quadrature=True`.
+- Scripts: `scripts/probe_convergence_three_engines.py`,
+  `scripts/capture_razor_pec_nec5_lane.py`.
+- Goldens: razor2p's (`scripts/golden_printouts.py`) must stay bit-identical
+  through stage 2; none of them runs the plain lane.
