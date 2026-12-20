@@ -38,6 +38,7 @@ instead of the full m·n.
 """
 
 import math
+import os
 import warnings
 
 import numpy as np
@@ -470,7 +471,8 @@ _FRAG_MIN_FAR_BLOCKS = 2000
 # matrix is sized first (16 bytes a complex entry) and the route only changes
 # when it fits. elt_whip is 12,405 bases = 2.46 GB and fits; a fragmented deck
 # twice that would not, and keeps the slow-but-bounded H-matrix path with a
-# different sentence.
+# different sentence. The R-resolution fallback (momwire#1101) sizes its
+# dense solve against the same budget.
 _FRAG_DENSE_MAX_GB = 6.0
 
 
@@ -569,15 +571,34 @@ class HMatrixFragmented(UserWarning):
 # whatever its LD loads and networks (they are the served drive's own port
 # weights); `compute_impedance` judges a solver with exactly one port, so the
 # 18 catalog cells driven through junction ports are not judged there.
+#
+# WHAT HAPPENS WHEN IT FIRES (Steve, 2026-12-19): the dense route answers
+# instead, if its matrix fits the budget the fragmentation fallback already
+# enforces (`_dense_matrix_gb(n) <= _FRAG_DENSE_MAX_GB`); otherwise the
+# H-matrix answer is served with the advisory, as before. #1101 measured why
+# dense, not a tightened H-matrix: the decks that fire are electrically small,
+# so few unknowns, and the tolerances that resolve R (1e-9 on both knobs)
+# cost 3.6x dense on the issue's deck, where the default was already 1.7x
+# dense and 19 % wrong. The judgement needs the served drive, which only the
+# caller holds, so the re-solve is the caller's: `compute_impedance` returns
+# `BSplineSolver.compute_impedance`, and the drop-ins replace the port
+# solution with `dense_port_solution()` and answer again from it. Either way
+# it is the same dense route the fragmentation fallback takes. A deck that
+# does not fire takes no new branch. `r_dense_fallback=False`, or
+# MOMWIRE_HMATRIX_R_DENSE_FALLBACK=0, keeps the H-matrix answer and the
+# advisory's earlier sentence.
+_R_DENSE_FALLBACK_ENV = "MOMWIRE_HMATRIX_R_DENSE_FALLBACK"
 
 
 class HMatrixUnresolvedResistance(UserWarning):
     """The H-matrix route's own error estimate is as large as the R it served
     (momwire#1101).
 
-    Advisory only — the answer is served unchanged. Raised once per solver;
-    `HMatrixSolver.resistance_floor` computes the estimate, and the comment
-    above this class derives it.
+    Raised once per solver; `HMatrixSolver.resistance_floor` computes the
+    estimate, and the comment above this class derives it. The text names
+    which answer is served: the dense route's when its matrix fits
+    `_FRAG_DENSE_MAX_GB` and the fallback is on, the H-matrix route's
+    otherwise.
     """
 
 
@@ -2642,25 +2663,66 @@ class HMatrixSolver(BSplineSolver):
         )
 
     def advise_r_resolution(self, weights, current, impedance, coeffs=None):
-        """Raise `HMatrixUnresolvedResistance` once per solver when the last
-        solve's `resistance_floor` is at least |Re(impedance)|. Returns the
-        floor (None when not judged). Never changes an answer."""
+        """Judge the last solve: when its `resistance_floor` is at least
+        |Re(impedance)|, raise `HMatrixUnresolvedResistance` (once per
+        solver) and set `r_dense_fallback_due` when the dense route should
+        answer instead (`r_dense_fallback` on and the dense matrix within
+        `_FRAG_DENSE_MAX_GB`). Returns the floor (None when not judged).
+
+        The answer itself is the caller's to replace: this solve's drive is
+        known only there (the comment above `HMatrixUnresolvedResistance`)."""
+        self.r_dense_fallback_due = False
         floor = self.resistance_floor(weights, current, coeffs)
         if floor is None:
             return None
         r = abs(complex(impedance).real)
-        if floor >= r and not getattr(self, "_r_resolution_warned", False):
-            self._r_resolution_warned = True
-            warnings.warn(
-                f"the H-matrix route cannot resolve R here: its own error "
-                f"estimate, {floor:.3g} ohm, is as large as the R it served "
-                f"({complex(impedance).real:.4g} ohm), as on a small or "
-                "heavily reactive loop. Use the dense bs2 basis instead, or "
-                "tighten aca_tol and solve_tol together.",
-                HMatrixUnresolvedResistance,
-                stacklevel=3,
+        if floor < r:
+            return floor
+        head = (
+            f"the H-matrix route cannot resolve R here: its own error "
+            f"estimate, {floor:.3g} ohm, is as large as the R it served "
+            f"({complex(impedance).real:.4g} ohm), as on a small or "
+            "heavily reactive loop."
+        )
+        # The H-matrix solve being judged sizes the dense one. With none (the
+        # dense answer is already in hand) there is nothing to replace, which
+        # is also what keeps a caller's re-run from asking again.
+        solve = getattr(self, "_r_floor_solve", None)
+        if self.r_dense_fallback and solve is not None:
+            n_basis = solve[0].n
+            dense_gb = _dense_matrix_gb(n_basis)
+            if dense_gb <= _FRAG_DENSE_MAX_GB:
+                self.r_dense_fallback_due = True
+                tail = (
+                    f" The dense matrix fits ({dense_gb:.2g} GB), so this "
+                    "answer is the DENSE route's, BSplineSolver's. "
+                    f"r_dense_fallback=False or {_R_DENSE_FALLBACK_ENV}=0 "
+                    "keeps the H-matrix answer."
+                )
+            else:
+                tail = (
+                    f" The dense matrix would need {dense_gb:.1f} GB, over "
+                    f"the {_FRAG_DENSE_MAX_GB:.0f} GB the dense fallback "
+                    "allows, so the H-matrix answer is served. Tighten "
+                    "aca_tol and solve_tol together."
+                )
+        else:
+            tail = (
+                " Use the dense bs2 basis instead, or tighten aca_tol and "
+                "solve_tol together."
             )
+        if not getattr(self, "_r_resolution_warned", False):
+            self._r_resolution_warned = True
+            warnings.warn(head + tail, HMatrixUnresolvedResistance, stacklevel=3)
         return floor
+
+    def dense_port_solution(self):
+        """`compute_port_solution` on the dense route, BSplineSolver's: what
+        a drop-in answers from once `advise_r_resolution` has set
+        `r_dense_fallback_due` (momwire#1101). The same route the
+        fragmentation fallback takes."""
+        self._r_floor_solve = None
+        return super().compute_port_solution()
 
     def compute_port_solution(self, same_edge_prep=None):
         """Solve every port from ONE operator fill and ONE block-GMRES group.
@@ -2757,6 +2819,9 @@ class HMatrixSolver(BSplineSolver):
             # weight is 1 (momwire#1101).
             u = port_vectors[0]
             self.advise_r_resolution([1.0], u @ coeffs[: u.shape[0]], z)
+            if self.r_dense_fallback_due:
+                self._r_floor_solve = None
+                return super().compute_impedance(same_edge_prep=same_edge_prep)
         return z, coeffs
 
     # ------------------------------------------------------------------
@@ -2967,9 +3032,18 @@ class HMatrixSolver(BSplineSolver):
         hmatrix_use_accel=True,
         precond_eta=None,
         swept_dense_max_bases=None,
+        r_dense_fallback=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+        # momwire#1101: answer dense when the R-resolution estimate fires and
+        # the dense matrix fits (the comment above
+        # `HMatrixUnresolvedResistance`). None reads the environment, so a
+        # drop-in, which takes no keyword from the user, can still be told no.
+        if r_dense_fallback is None:
+            r_dense_fallback = os.environ.get(_R_DENSE_FALLBACK_ENV, "1") != "0"
+        self.r_dense_fallback = bool(r_dense_fallback)
+        self.r_dense_fallback_due = False
         self.aca_eta = float(aca_eta)
         self.aca_leaf_size = int(aca_leaf_size)
         self.aca_tol = float(aca_tol)

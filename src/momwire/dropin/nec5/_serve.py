@@ -5827,23 +5827,25 @@ def _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrato
     """momwire#1101: hand an H-matrix solve its served drive, so it can say
     when its own error estimate is as large as the R it served
     (`HMatrixSolver.advise_r_resolution`). One voltage source only, where the
-    served drive is its own adjoint; the answer is not touched."""
+    served drive is its own adjoint. True when the solver asks for the dense
+    fallback, which the caller then answers from."""
     advise = getattr(solver, "advise_r_resolution", None)
     if advise is None or len(deck.sources) != 1:
-        return
+        return False
     (source,) = deck.sources
     if source.at in gyrators:
-        return
+        return False
     index = by_address[source.at].index
     current = complex(state.i_source[index])
     if current == 0:
-        return
+        return False
     advise(
         _lapack.matmul(_transform(mesh), state.v_gap),
         current,
         complex(state.v_applied[index]) / current,
         coeffs=solution.coeffs,
     )
+    return solver.r_dense_fallback_due
 
 
 def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
@@ -5883,7 +5885,12 @@ def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
         for source in deck.sources
     )
     p_in = float(sum(row.power for row in source_rows))
-    _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrators)
+    if _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrators):
+        # momwire#1101: the run again, from the dense solution, which the
+        # preparation keeps for every later run on it. Judged once, since a
+        # dense solve leaves nothing to judge.
+        prepared.solution = solver.dense_port_solution()
+        return _finish_run(deck, prepared)
     # Every wire was a perfect conductor at this seam through momwire#1082
     # (the dialect had no LD 5 and no IS), so the budget's WIRE LOSS line
     # used to carry the LD loads' watts and nothing else — which is where
