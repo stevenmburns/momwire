@@ -116,7 +116,9 @@ class RotationalSymmetryDeclined(UserWarning):
     """MOMWIRE_X_ROTATIONAL_SYMMETRY asked for the sector route on a deck or
     a solver it does not serve, so the deck was solved densely. The message
     is the reason, also kept on the solver as `rotational_symmetry_declined`
-    and in its fill report's `sector.declined` (momwire#1338)."""
+    and in its fill report's `sector.declined` (momwire#1338). Also raised
+    when the keyword asked and the route stepped aside for a basis it cannot
+    carry (`resolve`'s `step_aside`, momwire#2407)."""
 
 
 # The refusal's way out, which a decline does not need: the dense solve has
@@ -131,6 +133,7 @@ def resolve(
     check,
     extra_refusal=None,
     *,
+    step_aside=None,
     partial=None,
     partial_bound=False,
     readings=None,
@@ -171,7 +174,18 @@ def resolve(
     First, because a declined deck then pays no reading: the readings
     `partial_rotational_symmetry` compares cost up to 0.3 s a construction
     at 64 radials, a tenth of that deck's solve. The keyword is not asked: it
-    insists on the route, which is exact either way."""
+    insists on the route, which is exact either way.
+
+    `step_aside` (momwire#2407) is a sentence the caller computed that
+    declines the route whoever asked, the keyword included: the deck is
+    solved densely and the reason kept and warned as for the variable. The
+    keyword's refusals come first (`check` still raises for a deck or a
+    solver the route does not serve), so it only declines a route that
+    would otherwise have run. It is
+    for a basis the sector route cannot carry (`feed_break`'s, broken at a
+    feed on one sector's wire only), where the dense answer IS the answer
+    and a refusal would only make a caller choose between the route and the
+    basis."""
     solver.rotational_symmetry_declined = None
     solver.rotational_symmetry_idealised = None
     on_partial = bool(partial_bound) and readings is not None
@@ -188,7 +202,19 @@ def resolve(
     if kwarg_value is not None:
         if not kwarg_value:
             return False, None
-        return True, _adopt(solver, check())
+        # The deck and the solver are checked first, so what the keyword
+        # refuses (an unserved deck, a solver with no sector solve) is still
+        # refused; only a route that WOULD serve steps aside.
+        smap = check()
+        if step_aside is None:
+            return True, _adopt(solver, smap)
+        reason = step_aside
+        variable = (
+            "partial_rotational_symmetry=True"
+            if partial is True
+            else "rotational_symmetry=True"
+        )
+        return _declined(solver, variable, reason)
     if not bound:
         return False, None
     strategies = solver.capabilities.axes.get("solve_strategy", ())
@@ -199,6 +225,8 @@ def resolve(
         )
     elif extra_refusal is not None:
         reason = extra_refusal
+    elif step_aside is not None:
+        reason = step_aside
     else:
         reason = None if slower is None else slower()
         if reason is None:
@@ -208,13 +236,20 @@ def resolve(
                 reason = str(exc)
             else:
                 return True, _adopt(solver, smap)
+    return _declined(solver, variable, reason)
+
+
+def _declined(solver, variable, reason):
+    """`(False, None)`, with `reason` kept on the solver and warned as
+    :class:`RotationalSymmetryDeclined` under `variable`, the name of what
+    asked for the route."""
     if reason.endswith(_DECLINED_TAIL):
         reason = reason[: -len(_DECLINED_TAIL)]
     solver.rotational_symmetry_declined = reason
     warnings.warn(
         f"{variable}: solved densely; {reason}",
         RotationalSymmetryDeclined,
-        stacklevel=3,
+        stacklevel=4,
     )
     return False, None
 

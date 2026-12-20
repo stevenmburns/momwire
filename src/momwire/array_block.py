@@ -1612,6 +1612,16 @@ class ArrayBlockSolver(HMatrixSolver):
                     f"{len(shape_blocks)} distinct element shapes; the FFT path needs 1"
                 )
                 fft_hint = "Make every element geometrically identical"
+                if self._feed_break_sites(self._build_geometry()):
+                    # momwire#2407: a fed element's halved segment (and its
+                    # break knot) makes it a shape of its own, so an array
+                    # fed at some elements and not others has two.
+                    fft_hint = (
+                        "Make every element geometrically identical (feed_break "
+                        "halves each fed segment centre, so a fed element is a "
+                        "shape of its own: feed every element alike, or build "
+                        "the solver with feed_break=False)"
+                    )
         elif self.lattice_fft is not True and P < 16:
             fft_reason = f"only {P} elements; the FFT path engages at 16+"
             fft_hint = "Pass lattice_fft=True to engage below 16 elements"
