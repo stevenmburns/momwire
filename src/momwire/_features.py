@@ -1554,7 +1554,14 @@ FEATURES: dict[str, Feature] = {
         # is the flag-off route, bit for bit. A feed neither on a knot nor on a
         # centre is solved as off with a FeedBreakDeclined warning; the break
         # never acts on the segment or smoothed feed models, or at degree 1
-        # (already C0), and a deck it acts on declines the sector route.
+        # (already C0). Step 2 of the promotion path (every route gives the
+        # dense broken answer): a deck it acts on steps the sector route aside
+        # to the dense solve, whether the keyword or the variable asked for
+        # it; the H-matrix and array-block routes carry the break (they fill
+        # the same basis; the array-block operator cache keys it, and a partly
+        # fed array's two element shapes leave the lattice FFT); `port_sites`
+        # serves the broken basis with a moving port that carries no break of
+        # its own (tests/test_feed_break_routes_2407.py).
         #
         # It CORRECTS an unconverged term rather than approximating one. On a
         # 10 m dipole at 14 MHz against licensed NEC-5's limit in R, the off
@@ -1615,6 +1622,7 @@ FEATURES: dict[str, Feature] = {
                 "tests/test_feed_break_2407.py",
                 "tests/test_feed_break_cxx_2407.py",
                 "tests/test_feed_break_sites_2407.py",
+                "tests/test_feed_break_routes_2407.py",
                 "tests/data/feed_break_2407/*",
             ),
             label="bs2: C0 basis at feeds, loads and ports",

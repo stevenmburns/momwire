@@ -2645,6 +2645,10 @@ class BSplineSolver(
         # which asks for the route where it serves and otherwise declines,
         # naming why (`rotational_symmetry_declined`). exact_kernel=True is
         # one such reason: with the keyword it is refused above.
+        # A `feed_break` break is not a refusal but a step aside (momwire#2407
+        # step 2): the sector route cannot carry a basis broken at a feed on
+        # one sector's wire only, so the deck is solved densely, which does,
+        # whether the keyword or the variable asked for the route.
         self.rotational_symmetry, self._rotational_map = _rotational_symmetry.resolve(
             self,
             rotational_symmetry,
@@ -2654,7 +2658,10 @@ class BSplineSolver(
                 "rotational symmetry: exact_kernel=True does not serve the sector"
                 " route's restricted rows (momwire#1408)."
                 if self.exact_kernel_requested is True
-                else "rotational symmetry: feed_break (momwire#2407) breaks the "
+                else None
+            ),
+            step_aside=(
+                "rotational symmetry: feed_break (momwire#2407) breaks the "
                 "basis at a feed on one sector's wire only."
                 if self._feed_break_acts()
                 else None
@@ -2667,13 +2674,6 @@ class BSplineSolver(
             partial_bound=bound["partial_rotational_symmetry"],
             readings=_rotational_symmetry.READINGS,
         )
-        if self._rotational_map is not None and self._feed_break_acts():
-            raise ValueError(
-                "feed_break (momwire#2407) does not serve the rotational "
-                "symmetry sector route: the break is on one sector's wire only. "
-                "Build the solver with feed_break=False or rotational_symmetry="
-                "False"
-            )
         if self.exact_kernel_requested == "auto":
             self.exact_kernel = self._resolve_exact_kernel_auto()
         # The advisories below read the RESOLVED kernel (momwire#1412), so they
@@ -3795,6 +3795,15 @@ class BSplineSolver(
         if cached is not None:
             return cached
         if not self._feed_break_active() or getattr(self, "feeds", None) is None:
+            return {}
+        # A mesh with a count that is not a positive integer is refused later,
+        # by the constructor's own checks and in their words; read here first,
+        # it would be refused in this method's instead (a division by zero).
+        if any(
+            isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n <= 0
+            for npe in self.n_per_edge_per_wire
+            for n in npe
+        ):
             return {}
         self._feed_on_knot = False
         # Per feed: (wire, half-segment position u, caller segment lengths),
@@ -11687,6 +11696,14 @@ class BSplineSolver(
         drives, so the operator would depend on x), and a deck whose
         duplicated wire was dropped (the caller's wire numbering would not
         be the solve's). `port_sites_swept` is the multi-frequency twin.
+
+        With `feed_break` (momwire#2407) acting, the sites are served on the
+        solver's broken basis: the configured ports keep their breaks, and the
+        moving port carries none of its own, so `y([x])` is the dense solve
+        with a feed added at x wherever that feed would not be broken itself
+        (off every knot and segment centre), and differs by the break's size
+        on one (a `FeedBreakDeclined` note says so when the feature was asked
+        for).
         """
         plan = self._port_sites_plan(wire, span, "port_sites")
         sol = self._port_solution_dense(extra_columns=plan["extra_columns"])
@@ -11756,11 +11773,25 @@ class BSplineSolver(
                 f"{who}: this deck lists a wire twice and the copy was "
                 "dropped before the solve (momwire#1042); remove the duplicate"
             )
-        if self._feed_break_sites(self._build_geometry()):
-            raise ValueError(
-                f"{who}: not supported with feed_break (momwire#2407): a "
-                "moving point port would need its own break; build the solver "
-                "with feed_break=False"
+        # momwire#2407 step 2: a `feed_break` basis is served, not refused.
+        # The sites are point ports on the SOLVED basis -- the configured
+        # ports broken as the dense solve breaks them, the wire's knot vector
+        # with each break knot at multiplicity d -- so `y([x])` at a
+        # configured port's position is `compute_y_matrix()` itself, and at
+        # any other x it is the dense solve with a point feed added there
+        # that carries no break of its own (a feed off every knot and centre,
+        # which `feed_break` declines anyway). What the sites cannot be is a
+        # port that brings its own break wherever x goes: that would be a new
+        # basis per position. Said once, when the feature was asked for.
+        if self._feed_break_sites(self._build_geometry()) and getattr(
+            self, "_feed_break_asked", False
+        ):
+            warnings.warn(
+                f"{who}: feed_break: the moving port is solved on this "
+                "solver's broken basis and carries no break of its own; the "
+                "configured ports keep theirs (momwire#2407)",
+                FeedBreakDeclined,
+                stacklevel=3,
             )
         wire = int(wire)
         n_w = len(self.wires_polylines)

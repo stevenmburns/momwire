@@ -237,8 +237,11 @@ def test_with_pair_reuse():
     assert _rel(_z(_one(40, feed_break=True, pair_reuse=True)), z_on) <= 1e-9
 
 
-def test_port_sites_refuses_by_name():
-    with pytest.raises(ValueError, match="feed_break"):
+def test_port_sites_is_served_on_the_broken_basis_and_says_so():
+    """momwire#2407 step 2: no longer refused; the moving port carries no
+    break of its own (tests/test_feed_break_routes_2407.py holds the
+    answers)."""
+    with pytest.warns(FeedBreakDeclined, match="no break of its own"):
         _one(20, feed_break=True).port_sites(0)
 
 
