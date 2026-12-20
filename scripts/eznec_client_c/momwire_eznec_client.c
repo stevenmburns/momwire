@@ -2702,6 +2702,21 @@ static int served(const setup_t *setup, const char *deck_path,
         buf_free(&deck);
         return -1;
     }
+    /* The bound on the wait is set BEFORE the deck goes out, as the Python
+     * launcher does (`conn.settimeout`): macOS refuses setsockopt (EINVAL,
+     * XNU's "the socket has been shutdown, no more sockopt's") on a socket
+     * whose peer has already closed, and a fast server has answered and
+     * closed by the time a setsockopt after the send runs.  That read as a
+     * dead resident path and dropped the deck to the one-shot (momwire#2406). */
+    {
+        double bound = recv_timeout();
+        if (set_recv_timeout(sock, bound) != 0) {
+            note("cannot bound the wait for the resident engine: %s", os_error());
+            close_sock(sock);
+            buf_free(&deck);
+            return -1;
+        }
+    }
     /* One buffer and one send: three small writes on the loopback-TCP path
      * would meet Nagle and a delayed ACK. */
     snprintf(frame_line, sizeof frame_line, " %lu\n", (unsigned long)deck.len);
@@ -2717,19 +2732,13 @@ static int served(const setup_t *setup, const char *deck_path,
     if (send_all(sock, wire.data, wire.len) == 0) {
         /* The length is the frame, so nothing is half-closed: the server
          * answers once and closes, and its close is the answer's frame.
-         * The wait for it is bounded (momwire#1822). */
-        double bound = recv_timeout();
-        if (set_recv_timeout(sock, bound) != 0) {
-            note("cannot bound the wait for the resident engine: %s", os_error());
-            status = -1;
-        } else {
-            status = recv_to_eof(sock, &answer);
-            if (status == -2) {
-                note("the resident engine sent no answer in %gs (%s)", bound,
-                     RECV_TIMEOUT_ENV);
-            } else if (status != 0) {
-                note("the resident engine closed mid-answer");
-            }
+         * The wait for it is bounded (momwire#1822), by the bound set above. */
+        status = recv_to_eof(sock, &answer);
+        if (status == -2) {
+            note("the resident engine sent no answer in %gs (%s)", recv_timeout(),
+                 RECV_TIMEOUT_ENV);
+        } else if (status != 0) {
+            note("the resident engine closed mid-answer");
         }
     } else {
         note("the resident engine closed while the deck was being sent");
