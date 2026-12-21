@@ -1602,9 +1602,14 @@ FEATURES: dict[str, Feature] = {
         # 0.7 bounds them. The NEC-5 corpus moves 0 of 108: its seam already
         # cuts a wire at a knot feed into a node gap (this feature's basis).
         #
-        # Reach 1, the hosted app, the lowest a new feature takes. Python-kind:
-        # a basis built from the shipped kernels, so a drop-in runs it stamped
-        # uncertified, and so does Python on any platform below its reach.
+        # Reach history. Reach 1 (2026-12-17), the hosted app, the lowest a
+        # new feature takes. Reach 9 (2026-12-21, Steve: promote everywhere;
+        # momwire#2407): every level bs2 runs on, the Python routes and
+        # drop-ins (levels 1 to 5) and the nec5-bs2 and nec42-bs2
+        # executables (6 to 9), as kcl_nullspace's reach 9. Not 10 or 11:
+        # those executables have no bs2 route. Still off by default;
+        # default-on is its own, later PR. Python-kind: a basis built from the
+        # shipped kernels.
         #
         # The executables' C++ route carries it (momwire#2407 follow-up): bs2's
         # front (`BSplineSeamEngine::build`, `_bspline_front_core.cpp`, both
@@ -1615,16 +1620,19 @@ FEATURES: dict[str, Feature] = {
         # feed_break`), and the in-process hook `bspline_nec4_printout(features=
         # ["feed_break"])` holds that route to the Python slot byte for byte,
         # arrays to the bit, in every lane (tests/test_feed_break_cxx_2407.py).
-        # At reach 1 it has no EXE_FEATURES row, so a release executable still
-        # refuses the variable (exit 2, its one sentence); a certification
-        # build (CMake MW_EXE_CERTIFY=feed_break on bspline_nec5 or
-        # bspline_nec42) runs it and stamps it uncertified on line 2, as the
-        # drop-in does, which is how its bytes are held to the launcher's
-        # before the reach is raised. On the NEC-5 dialect it never acts: the
-        # seam already cuts a knot feed into a node gap, so only line 2 moves.
+        # Its EXE_FEATURES row (reach 9, off by default) lets nec5-bs2 and
+        # nec42-bs2 run MOMWIRE_X_FEED_BREAK=1 as their launchers do, line 2
+        # naming `+feed_break` with no "uncertified" note; nec5-razor2p
+        # takes the variable and ignores it (EXE_IGNORED), as Python's razor2p
+        # does; nec42-sinusoidal and nec2c-sinusoidal (levels 10, 11) refuse
+        # it on. tests/test_standalone_nopython.py (nec5-bs2 and nec5-razor2p,
+        # Linux, Windows, macOS) and tests/test_standalone_nec42.py
+        # (nec42-bs2) hold each executable to its launcher. On the NEC-5
+        # dialect it never acts: the seam already cuts a knot feed into a node
+        # gap, so only line 2 moves.
         Feature(
             name="feed_break",
-            reach=1,
+            reach=9,
             env="MOMWIRE_X_FEED_BREAK",
             solvers=("bspline",),
             kind="python",

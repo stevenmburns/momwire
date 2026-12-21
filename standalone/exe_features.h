@@ -36,6 +36,7 @@ const ExeFeature EXE_FEATURES[] = {
     {"kcl_nullspace", 9, true},
     {"crossing_anchors", 8, false},
     {"crossing_cheb", 8, true},
+    {"feed_break", 9, false},
 };
 
 // {feature, the one basis whose route runs it}: `_features.EXE_FEATURE_BASES`.
@@ -48,6 +49,7 @@ const char *const EXE_FEATURE_BASES[][2] = {
 const char *const EXE_IGNORED[][2] = {
     {"razor2p", "crossing_above_rule"},
     {"razor2p", "kcl_nullspace"},
+    {"razor2p", "feed_break"},
 };
 
 // `Feature.pragma`: what a deck's `CM momwire:` card may ask for.
