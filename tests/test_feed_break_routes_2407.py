@@ -1,5 +1,6 @@
-"""momwire#2407 step 2: the routes that cannot carry `feed_break`'s broken
-basis hand the request to one that can, and the routes that can, carry it.
+"""momwire#2407 steps 2 and 3a: every route gives the dense broken answer of
+`feed_break`, by carrying the broken basis or by handing the deck to a route
+that does.
 
 `feed_break` (an opt-in feature of the B-spline family, `momwire._features`)
 halves a fed segment centre and raises the break knot to multiplicity d. The
@@ -17,17 +18,25 @@ route by route, each with the flag off unchanged:
   so the lattice FFT steps aside to the per-pair blocks, as for any two
   shapes;
 * the H-matrix route carries it: it fills the same basis;
-* the rotational-symmetry sector route steps aside to the dense solve with
-  a `RotationalSymmetryDeclined` note, the keyword included; a deck or a
-  solver the keyword refuses is still refused.
+* the rotational-symmetry sector route carries it where every break's image
+  under the deck's symmetry is a break (a feed on the mast, a load repeated
+  on every radial, either way round), since each reading fills the broken
+  basis as built and pairs each wire's bases with its image's in order. It
+  steps aside to the dense solve, with a `RotationalSymmetryDeclined` note
+  and the keyword included, where that pairing would be wrong: a break
+  whose images are not breaks (a lone loaded radial under the split, a lone
+  loaded head wire under a mirror group), and a break the symmetric
+  idealisation moves off its knot or centre. A deck or a solver the keyword
+  refuses is still refused.
 
 Tolerances. The iterative routes answer to their own tolerance, not to
 rounding: GMRES stops at `solve_tol` (1e-6 here, the class default) and the
 far blocks are ACA factorisations at `aca_tol` (1e-6), so their Y lands on
 the dense Y to ~1e-6 relative with the flag off as with it on (measured
 4e-8 to 1e-6 on these decks; `ARRAY_BLOCK_VS_DENSE`, 1e-5, is the class
-docstring's "~1e-5"). The sector route's step aside IS the dense solve, so
-it is compared bit for bit.
+docstring's "~1e-5"). The sector route is exact algebra on the same fill, so
+it lands on the dense Y to rounding, flag on as flag off (`SECTOR_VS_DENSE`).
+Its step aside IS the dense solve, so that is compared bit for bit.
 
 The decks are invented.
 """
@@ -50,6 +59,10 @@ WL = 299.792458 / 14.0
 A = 5e-4
 # The iterative routes' agreement with the dense fill (module docstring).
 ARRAY_BLOCK_VS_DENSE = 1e-5
+# The sector route's against the dense fill, max |dY| / max |Y|: measured
+# 1.5e-13 to 7.1e-13 flag off and 8.6e-14 to 4.2e-13 flag on on these decks
+# (Rocketlake, avx2), so one bar holds both.
+SECTOR_VS_DENSE = 1e-11
 
 
 @pytest.fixture(autouse=True)
@@ -171,44 +184,190 @@ def test_the_h_matrix_route_carries_the_break(feed_break):
 # -- the rotational-symmetry sector route -------------------------------------
 
 
-def _screen(**kw):
-    """A vertical over four elevated radials in free space, fed at the
-    centre of the vertical's third segment."""
-    wires = [
-        np.array([(0.0, 0.0, 3.0), (0.0, 0.0, 13.0)]),
-        *(
-            np.array([(0.0, 0.0, 3.0), (10 * math.cos(p), 10 * math.sin(p), 3.0)])
-            for p in (0.0, math.pi / 2, math.pi, 3 * math.pi / 2)
-        ),
+def _screen(n_rad=4, mast=10.0, nmast=11, fseg=2, loads=False, back=False, **kw):
+    """A vertical over `n_rad` elevated radials in free space, fed at the
+    centre of the vertical's segment `fseg`. `loads`: a 0 V port (a lumped
+    load's spelling) at the centre of every radial's segment 2 from the hub.
+    `back`: every other radial drawn from its tip to the hub."""
+    wires = [np.array([(0.0, 0.0, 3.0), (0.0, 0.0, 3.0 + mast)])]
+    for i in range(n_rad):
+        p = 2 * math.pi * i / n_rad
+        r = np.array([(0.0, 0.0, 3.0), (10 * math.cos(p), 10 * math.sin(p), 3.0)])
+        wires.append(r[::-1].copy() if back and i % 2 else r)
+    feeds = [(0, (fseg + 0.5) * mast / nmast, 1 + 0j)]
+    if loads:
+        feeds += [
+            (1 + i, (4.5 if back and i % 2 else 2.5) * 10.0 / 7, 0j)
+            for i in range(n_rad)
+        ]
+    ends = [(0, "start")] + [
+        (1 + i, "end" if back and i % 2 else "start") for i in range(n_rad)
     ]
     return dict(
         wires=wires,
-        n_per_edge_per_wire=[[11]] + [[7]] * 4,
+        n_per_edge_per_wire=[[nmast]] + [[7]] * n_rad,
         wire_radius=1e-3,
         wavelength=40.0,
         degree=2,
-        feeds=[(0, 2.5 * 10.0 / 11, 1 + 0j)],
-        junctions=[tuple((w, "start") for w in range(5))],
+        feeds=feeds,
+        junctions=[tuple(ends)],
         **kw,
     )
 
 
+def _lone(**kw):
+    """`_screen` at eight radials with a 0 V port on radial 0 alone. The
+    harmonic route refuses it (condition 4); the split serves it, the fed
+    radial inside R."""
+    d = _screen(n_rad=8, **kw)
+    d["feeds"] = d["feeds"] + [(1, 3.5 * 10.0 / 7, 0j)]
+    return d
+
+
+def _tee(loaded=(), **kw):
+    """A T-top vertical over four radials: two head wires from the mast top
+    along +x and -x, a 0 V port at the centre of each `loaded` head wire's
+    segment 2. Its group is C2v, and the mirror reading is the cheapest."""
+    wires = [
+        np.array([(0.0, 0.0, 3.0), (0.0, 0.0, 13.0)]),
+        np.array([(0.0, 0.0, 13.0), (5.0, 0.0, 13.0)]),
+        np.array([(0.0, 0.0, 13.0), (-5.0, 0.0, 13.0)]),
+    ]
+    for i in range(4):
+        p = 2 * math.pi * (i + 0.5) / 4
+        wires.append(
+            np.array([(0.0, 0.0, 3.0), (10 * math.cos(p), 10 * math.sin(p), 3.0)])
+        )
+    return dict(
+        wires=wires,
+        n_per_edge_per_wire=[[11], [5], [5]] + [[7]] * 4,
+        wire_radius=1e-3,
+        wavelength=40.0,
+        degree=2,
+        feeds=[(0, 2.5 * 10.0 / 11, 1 + 0j)] + [(w, 2.5, 0j) for w in loaded],
+        junctions=[
+            ((0, "start"), *((w, "start") for w in range(3, 7))),
+            ((0, "end"), (1, "start"), (2, "start")),
+        ],
+        **kw,
+    )
+
+
+def _jittered(**kw):
+    """`_screen` at eight radials whose tips miss the exact 8-fold positions
+    by up to 2e-6 m (2e-7 of the deck), so the route solves its symmetric
+    idealisation, with a 0 V port at each radial's own segment-3 centre: the
+    arclength a deck front end hands over for a tag and segment."""
+    rng = np.random.default_rng(7)
+    jit = rng.uniform(-1, 1, size=(8, 2)) * 2e-6
+    d = _screen(n_rad=8, **kw)
+    for i in range(8):
+        tip = d["wires"][1 + i][1]
+        tip[0] += jit[i, 0]
+        tip[1] += jit[i, 1]
+        length = float(np.linalg.norm(tip - d["wires"][1 + i][0]))
+        d["feeds"].append((1 + i, 3.5 * length / 7, 0j))
+    return d
+
+
+def _built(kw, **more):
+    """The solver, with the sector notes the route raises on a served deck
+    let through and any decline turned into an error."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RotationalSymmetryDeclined)
+        return BSplineSolver(**kw, **more)
+
+
+CARRIED = {
+    "mast": {},
+    "every radial loaded": {"loads": True},
+    "loaded, half drawn backwards": {"loads": True, "back": True},
+    "eight radials loaded": {"n_rad": 8, "loads": True},
+}
+
+
 @pytest.mark.parametrize("kw", ["rotational_symmetry", "partial_rotational_symmetry"])
-def test_the_sector_keyword_steps_aside_to_the_dense_broken_solve(kw):
-    with pytest.warns(RotationalSymmetryDeclined, match="feed_break") as rec:
-        s = BSplineSolver(**_screen(feed_break=True, **{kw: True}))
-    assert f"{kw}=True: solved densely" in str(rec[0].message)
+@pytest.mark.parametrize("deck", list(CARRIED))
+def test_the_sector_route_carries_a_break_that_maps_onto_itself(deck, kw):
+    """Served flag off and flag on, each at the dense answer of its own
+    basis to rounding: the bar is the flag-off route's."""
+    for fb in (False, True):
+        s = _built(_screen(feed_break=fb, **CARRIED[deck]), **{kw: True})
+        assert s._rotational_map is not None
+        assert s.rotational_symmetry_declined is None
+        dense = BSplineSolver(**_screen(feed_break=fb, **CARRIED[deck]))
+        assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
+
+
+def test_the_sector_route_does_not_drop_the_break():
+    """A half-wave vertical fed one segment off its base is fed near a
+    current minimum, where the break moves Y by 12 %. The route must land
+    on the dense broken answer and NOT on the unbroken one, so a route that
+    built its fill on the flag-off basis fails here by four orders."""
+    kw = dict(mast=20.0, nmast=21, fseg=1)
+    s = _built(_screen(feed_break=True, **kw), rotational_symmetry=True)
+    assert s._rotational_map is not None
+    on = _y(BSplineSolver(**_screen(feed_break=True, **kw)))
+    off = _y(BSplineSolver(**_screen(**kw)))
+    move = _rel(on, off)
+    assert move > 0.1  # measured 0.118
+    assert _rel(_y(s), on) <= SECTOR_VS_DENSE
+    assert _rel(_y(s), off) > 0.5 * move
+
+
+def test_the_sector_variable_carries_the_break(monkeypatch):
+    monkeypatch.setenv("MOMWIRE_X_ROTATIONAL_SYMMETRY", "1")
+    s = _built(_screen(feed_break=True))
+    assert s._rotational_map is not None
+    assert _rel(_y(s), _y(BSplineSolver(**_screen(feed_break=True)))) <= (
+        SECTOR_VS_DENSE
+    )
+
+
+STEPS_ASIDE = {
+    # the split, R holding the loaded radial and its seven unloaded images
+    "a lone loaded radial": (_lone, {}, "not broken alike"),
+    # C2v: the mirror x -> -x carries head wire 1 onto unloaded head wire 2
+    "a lone loaded head wire": (_tee, {"loaded": (1,)}, "not broken alike"),
+    # each radial's own centre, 1e-7 m from the idealised radial's
+    "a break the idealisation moves": (_jittered, {}, "idealisation moves"),
+}
+
+
+@pytest.mark.parametrize("deck", list(STEPS_ASIDE))
+def test_the_sector_route_steps_aside_where_the_break_does_not_map(deck):
+    """Served flag off; flag on, solved densely, bit for bit, with the note.
+    Carrying any of these would pair a broken wire's bases with an unbroken
+    image's: the lone radial's sectors then differ in size, and the
+    idealised deck's do not and solve 1.5e-3 off the dense answer."""
+    make, kw, why = STEPS_ASIDE[deck]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # the idealisation's note
+        served = BSplineSolver(**make(**kw), partial_rotational_symmetry=True)
+    assert served._rotational_map is not None
+    with pytest.warns(RotationalSymmetryDeclined, match=why) as rec:
+        s = BSplineSolver(
+            **make(feed_break=True, **kw), partial_rotational_symmetry=True
+        )
+    assert "partial_rotational_symmetry=True: solved densely" in str(rec[0].message)
     assert s._rotational_map is None
     assert "feed_break" in s.rotational_symmetry_declined
-    dense = BSplineSolver(**_screen(feed_break=True))
+    dense = BSplineSolver(**make(feed_break=True, **kw))
     assert np.array_equal(_y(s), _y(dense))
 
 
-def test_the_sector_variable_steps_aside_as_before(monkeypatch):
-    monkeypatch.setenv("MOMWIRE_X_ROTATIONAL_SYMMETRY", "1")
-    with pytest.warns(RotationalSymmetryDeclined, match="feed_break"):
-        s = BSplineSolver(**_screen(feed_break=True))
-    assert s._rotational_map is None
+def test_the_split_carries_a_lone_break_outside_r(monkeypatch):
+    """The lone loaded head wire that the mirror group cannot carry, read
+    by the split alone: the head is in T, which the rotation never moves, so
+    the break is carried there. (Offered every reading, the mirror group is
+    the cheaper and steps aside: the route is judged on the reading taken.)"""
+    import momwire._rotational_symmetry as RS
+
+    monkeypatch.setattr(RS, "READINGS", ("split",))
+    s = _built(_tee(loaded=(1,), feed_break=True), partial_rotational_symmetry=True)
+    assert s._rotational_map.split is not None
+    dense = BSplineSolver(**_tee(loaded=(1,), feed_break=True))
+    assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
 
 
 def test_the_sector_keyword_off_still_takes_the_route():
@@ -221,9 +380,12 @@ def test_the_sector_keyword_off_still_takes_the_route():
 
 def test_what_the_keyword_refuses_is_still_refused():
     """The step aside is for a route that would serve; a solver with no
-    sector solve is refused before it is asked."""
+    sector solve, and a deck the reading refuses, are refused before it is
+    asked."""
     with pytest.raises(RotationalSymmetryRefused, match="no sector solve"):
         HMatrixSolver(**_screen(feed_break=True, rotational_symmetry=True))
+    with pytest.raises(RotationalSymmetryRefused, match="a load"):
+        BSplineSolver(**_lone(feed_break=True, rotational_symmetry=True))
 
 
 # -- port_sites ----------------------------------------------------------------

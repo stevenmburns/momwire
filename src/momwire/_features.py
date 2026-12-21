@@ -1554,14 +1554,21 @@ FEATURES: dict[str, Feature] = {
         # is the flag-off route, bit for bit. A feed neither on a knot nor on a
         # centre is solved as off with a FeedBreakDeclined warning; the break
         # never acts on the segment or smoothed feed models, or at degree 1
-        # (already C0). Step 2 of the promotion path (every route gives the
-        # dense broken answer): a deck it acts on steps the sector route aside
-        # to the dense solve, whether the keyword or the variable asked for
-        # it; the H-matrix and array-block routes carry the break (they fill
-        # the same basis; the array-block operator cache keys it, and a partly
-        # fed array's two element shapes leave the lattice FFT); `port_sites`
-        # serves the broken basis with a moving port that carries no break of
-        # its own (tests/test_feed_break_routes_2407.py).
+        # (already C0).
+        # Steps 2 and 3a of the promotion path (every route gives the dense
+        # broken answer): the H-matrix and array-block routes carry the break
+        # (they fill the same basis; the array-block operator cache keys it,
+        # and a partly fed array's two element shapes leave the lattice FFT);
+        # the sector route carries it where each break's image under the
+        # reading taken is a break (a feed on the mast; a load on every
+        # radial, which the harmonic reading's port rule already demands),
+        # since every reading pairs a wire's bases with its image's in order,
+        # and steps aside to the dense solve, keyword or variable, where one
+        # is not (a lone loaded radial under the split, a lone loaded head
+        # wire under a mirror group) or where the symmetric idealisation
+        # moves a break off its knot or centre; `port_sites` serves the broken
+        # basis with a moving port that carries no break of its own
+        # (tests/test_feed_break_routes_2407.py).
         #
         # It CORRECTS an unconverged term rather than approximating one. On a
         # 10 m dipole at 14 MHz against licensed NEC-5's limit in R, the off

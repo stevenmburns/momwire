@@ -683,6 +683,32 @@ def _halved_wire_geometry(pl, npe_list, halve, w_idx):
     }
 
 
+def _feed_half_position(pl, npe, arc_i):
+    """`(u, h, s)` for a point port at arclength `arc_i` (None: the wire's
+    middle) on one wire of the CALLER's mesh: `u` its position in half
+    segments, 2k on interior knot k or 2s + 1 on segment s's centre, or None
+    when it sits on neither (a wire end included); `h` the segment lengths;
+    `s` the arclength read. On or off a site is judged to 1e-9 of the wire,
+    so a model that moves the wire by more (the sector route's symmetric
+    idealisation, up to 1e-6 of the deck) can move a port off it."""
+    h = []
+    for e_idx, n_e in enumerate(npe):
+        edge_len = float(norm3(pl[e_idx + 1] - pl[e_idx]))
+        h.append(np.full(n_e, edge_len / n_e))
+    h = np.concatenate(h)
+    arc = np.concatenate([[0.0], np.cumsum(h)])
+    wire_arc = float(arc[-1])
+    s_f = float(arc_i) if arc_i is not None else wire_arc / 2.0
+    slack = 1e-9 * max(wire_arc, 1.0)
+    k = int(np.argmin(np.abs(arc - s_f)))
+    if abs(float(arc[k]) - s_f) <= slack:
+        return (2 * k if 0 < k < arc.shape[0] - 1 else None), h, s_f
+    seg = int(np.clip(np.searchsorted(arc, s_f, side="right") - 1, 0, h.size - 1))
+    if abs(0.5 * (arc[seg] + arc[seg + 1]) - s_f) <= slack:
+        return 2 * seg + 1, h, s_f
+    return None, h, s_f
+
+
 class FeedBreakDeclined(UserWarning):
     """`feed_break` is on, but a point port does not sit on one of its
     wire's interior knots or segment centres (the middle of a segment off
@@ -2645,10 +2671,11 @@ class BSplineSolver(
         # which asks for the route where it serves and otherwise declines,
         # naming why (`rotational_symmetry_declined`). exact_kernel=True is
         # one such reason: with the keyword it is refused above.
-        # A `feed_break` break is not a refusal but a step aside (momwire#2407
-        # step 2): the sector route cannot carry a basis broken at a feed on
-        # one sector's wire only, so the deck is solved densely, which does,
-        # whether the keyword or the variable asked for the route.
+        # A `feed_break` break the map cannot carry is not a refusal but a step
+        # aside (momwire#2407): the deck is solved densely, which does carry
+        # it, whether the keyword or the variable asked for the route. A break
+        # whose images are breaks (a feed on the mast, a load on every radial)
+        # is carried (`_feed_break_step_aside`).
         self.rotational_symmetry, self._rotational_map = _rotational_symmetry.resolve(
             self,
             rotational_symmetry,
@@ -2660,12 +2687,7 @@ class BSplineSolver(
                 if self.exact_kernel_requested is True
                 else None
             ),
-            step_aside=(
-                "rotational symmetry: feed_break (momwire#2407) breaks the "
-                "basis at a feed on one sector's wire only."
-                if self._feed_break_acts()
-                else None
-            ),
+            step_aside=self._feed_break_step_aside,
             partial=(
                 None
                 if partial_rotational_symmetry is None
@@ -3812,32 +3834,14 @@ class BSplineSolver(
         placed: list = []
         declined = []
         for w_i, arc_i, _v in self.feeds:
-            pl = self.wires_polylines[w_i]
-            h = []
-            for e_idx, n_e in enumerate(self.n_per_edge_per_wire[w_i]):
-                edge_len = float(norm3(pl[e_idx + 1] - pl[e_idx]))
-                h.append(np.full(n_e, edge_len / n_e))
-            h = np.concatenate(h)
-            arc = np.concatenate([[0.0], np.cumsum(h)])
-            wire_arc = float(arc[-1])
-            s_f = float(arc_i) if arc_i is not None else wire_arc / 2.0
-            slack = 1e-9 * max(wire_arc, 1.0)
-            k = int(np.argmin(np.abs(arc - s_f)))
-            if abs(float(arc[k]) - s_f) <= slack:
-                if not 0 < k < arc.shape[0] - 1:
-                    declined.append((int(w_i), s_f))
-                    placed.append(None)
-                else:
-                    placed.append((int(w_i), 2 * k, h))
-                continue
-            seg = int(
-                np.clip(np.searchsorted(arc, s_f, side="right") - 1, 0, h.size - 1)
+            u, h, s_f = _feed_half_position(
+                self.wires_polylines[w_i], self.n_per_edge_per_wire[w_i], arc_i
             )
-            if abs(0.5 * (arc[seg] + arc[seg + 1]) - s_f) <= slack:
-                placed.append((int(w_i), 2 * seg + 1, h))
-            else:
+            if u is None:
                 declined.append((int(w_i), s_f))
                 placed.append(None)
+            else:
+                placed.append((int(w_i), u, h))
         asked = getattr(self, "_feed_break_asked", True)
         if declined and asked:
             warnings.warn(
@@ -3849,6 +3853,7 @@ class BSplineSolver(
                 stacklevel=4,
             )
         ports = set()
+        kept: dict[int, int] = {}
         sites: dict[int, set] = {}
         short = []
         for i, p in enumerate(placed):
@@ -3871,6 +3876,7 @@ class BSplineSolver(
                 short.append((w, h_s / a))
                 continue
             ports.add(i)
+            kept[i] = u
             if u % 2:
                 sites.setdefault(w, set()).add((u - 1) // 2)
             else:
@@ -3889,6 +3895,9 @@ class BSplineSolver(
                 stacklevel=4,
             )
         self._feed_break_ports = frozenset(ports)
+        # Each kept port's half-segment position, for the sector route's
+        # check that the breaks map onto themselves (`_feed_break_step_aside`).
+        self._feed_break_at = kept
         out = {w: tuple(sorted(v)) for w, v in sorted(sites.items())}
         self._feed_refine_cache = out
         return out
@@ -3900,6 +3909,58 @@ class BSplineSolver(
         return bool(self._feed_refine_sites()) or bool(
             getattr(self, "_feed_on_knot", False)
         )
+
+    def _feed_break_step_aside(self, smap):
+        """`_rotational_symmetry.resolve`'s `step_aside` (momwire#2407): the
+        sentence that solves the deck densely when `smap` cannot carry the
+        `feed_break` basis, None when it can (or the break acts nowhere).
+
+        Every reading fills and solves the broken basis as it is built
+        (`_build_geometry` halves the fed segments, `_build_basis_polynomials`
+        raises the break knots); what it adds is a pairing of each wire's
+        bases with its image's, in order. That pairing is the right one
+        exactly when each break's image is a break
+        (`_rotational_symmetry.unlike_images`): a break on the axis (a feed on
+        the mast) always is, and so is a load repeated on every radial, which
+        the harmonic route's condition 4 already demands of the port set; a
+        lone fed radial under the split or a mirror group is not, so it steps
+        aside.
+
+        The breaks were placed on the deck's own wires, before the map was
+        read. A map that solves a symmetric idealisation moves each wire by up
+        to `TOL_REL` of the deck, past the 1e-9 to which a port is judged on
+        its knot or centre (`_feed_half_position`), so each kept port is
+        placed again on the model and must land where it did."""
+        if not self._feed_break_acts():
+            return None
+        at = getattr(self, "_feed_break_at", {})
+        sites: dict[int, set] = {}
+        for i, u in at.items():
+            sites.setdefault(int(self.feeds[i][0]), set()).add(int(u))
+        n_seg = [int(sum(npe)) for npe in self.n_per_edge_per_wire]
+        pair = _rotational_symmetry.unlike_images(smap, sites, n_seg)
+        if pair is not None:
+            w = pair[0] if sites.get(pair[0]) else pair[1]
+            return (
+                "rotational symmetry: feed_break (momwire#2407) breaks the "
+                f"basis at a port on {_wire_spec.wire_name(self._wire_labels, w)} "
+                "whose images under the deck's symmetry are not broken alike."
+            )
+        if smap.symmetric is not None:
+            for i, u in at.items():
+                w_i, arc_i, _v = self.feeds[i]
+                got, _h, _s = _feed_half_position(
+                    smap.symmetric[w_i], self.n_per_edge_per_wire[w_i], arc_i
+                )
+                if got != u:
+                    return (
+                        "rotational symmetry: feed_break (momwire#2407) breaks "
+                        "the basis at a port on "
+                        f"{_wire_spec.wire_name(self._wire_labels, w_i)} that "
+                        "the deck's symmetric idealisation moves off its knot "
+                        "or segment centre."
+                    )
+        return None
 
     def _inserted_knots(self, geom, w_idx):
         """The knots of wire `w_idx` that `feed_break` added to the solved
