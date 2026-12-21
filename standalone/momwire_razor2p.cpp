@@ -576,15 +576,11 @@ std::vector<std::string> features_requested() {
 // raised. No release build defines these: shipped, a feature without an
 // EXE_FEATURES row is refused. crossing_cheb's table route is bs2's on both
 // dialects, so nec42-bs2 (level 9, past its reach 8) certifies it here.
-// feed_break (momwire#2407, reach 1) is bs2's front on both dialects
-// (`BSplineSeamEngine::build`): it has no EXE_FEATURES row, so only a
-// certification build runs it.
+// feed_break (momwire#2407) was certified here at reach 1, and is carried
+// since its reach went to 9 (2026-12-21): its EXE_FEATURES row runs it.
 const char *const EXE_CERTIFYING[][2] = {
 #ifdef MW_EXE_CERTIFY_CROSSING_CHEB
     {"crossing_cheb", "bs2"},
-#endif
-#ifdef MW_EXE_CERTIFY_FEED_BREAK
-    {"feed_break", "bs2"},
 #endif
     {nullptr, nullptr},
 };
@@ -741,8 +737,7 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
         rt_threads::withdraw_features(withdrawn);
     }
     // registry order, `_features.stamp`'s: the carried features in theirs,
-    // then a certifying feature with no EXE_FEATURES row (feed_break, the
-    // registry's last entry), each named once
+    // then a certifying feature with no EXE_FEATURES row, each named once
     bool uncertified = false;
     for (const auto &c : EXE_CERTIFYING)
         if (c[0] != nullptr && std::find(stamped.begin(), stamped.end(), c[0]) != stamped.end())
