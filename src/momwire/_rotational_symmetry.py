@@ -176,16 +176,19 @@ def resolve(
     at 64 radials, a tenth of that deck's solve. The keyword is not asked: it
     insists on the route, which is exact either way.
 
-    `step_aside` (momwire#2407) is a sentence the caller computed that
-    declines the route whoever asked, the keyword included: the deck is
-    solved densely and the reason kept and warned as for the variable. The
-    keyword's refusals come first (`check` still raises for a deck or a
-    solver the route does not serve), so it only declines a route that
-    would otherwise have run. It is
-    for a basis the sector route cannot carry (`feed_break`'s, broken at a
-    feed on one sector's wire only), where the dense answer IS the answer
-    and a refusal would only make a caller choose between the route and the
-    basis."""
+    `step_aside` (momwire#2407) is `f(smap)`, asked of the map `check`
+    read: a sentence declines the route whoever asked, the keyword
+    included, and the deck is solved densely with the reason kept and
+    warned as for the variable; None takes the route. The keyword's
+    refusals come first (`check` still raises for a deck or a solver the
+    route does not serve), so it only declines a route that would otherwise
+    have run. It is for a basis the map cannot carry (`feed_break`'s, broken
+    at a port whose images under the map are not broken alike), where the
+    dense answer IS the answer and a refusal would only make a caller
+    choose between the route and the basis. It is judged on the map because
+    the same break is carried by one reading and not by another: a break on
+    the axis is its own image under every reading, one on a lone fed radial
+    is under none."""
     solver.rotational_symmetry_declined = None
     solver.rotational_symmetry_idealised = None
     on_partial = bool(partial_bound) and readings is not None
@@ -206,9 +209,9 @@ def resolve(
         # refuses (an unserved deck, a solver with no sector solve) is still
         # refused; only a route that WOULD serve steps aside.
         smap = check()
-        if step_aside is None:
+        reason = None if step_aside is None else step_aside(smap)
+        if reason is None:
             return True, _adopt(solver, smap)
-        reason = step_aside
         variable = (
             "partial_rotational_symmetry=True"
             if partial is True
@@ -225,8 +228,6 @@ def resolve(
         )
     elif extra_refusal is not None:
         reason = extra_refusal
-    elif step_aside is not None:
-        reason = step_aside
     else:
         reason = None if slower is None else slower()
         if reason is None:
@@ -235,8 +236,52 @@ def resolve(
             except RotationalSymmetryRefused as exc:
                 reason = str(exc)
             else:
-                return True, _adopt(solver, smap)
+                reason = None if step_aside is None else step_aside(smap)
+                if reason is None:
+                    return True, _adopt(solver, smap)
     return _declined(solver, variable, reason)
+
+
+def unlike_images(smap, sites, n_seg):
+    """`(w, image)`, the first wire and its image under `smap` that are not
+    marked alike, or None.
+
+    `sites[w]` is a set of positions on wire w's own mesh in half segments
+    (2k on knot k, 2s + 1 on segment s's centre), `n_seg[w]` its segment
+    count; a wire drawn the other way reads position u as 2 n - u. Every
+    reading's unknowns are matched wire by wire and dof by dof in each
+    wire's own order (`run_image`), with no check of WHERE a wire's bases
+    sit, so a per-wire mark that breaks the basis (`feed_break`'s, momwire
+    #2407) is carried exactly when each wire's image carries it at the
+    image position:
+
+    * the harmonic route and the split: member c of every sector is marked
+      as sector 0's member c is. The axial wires (T, for the split) are
+      each their own image under the rotation, or not rotated at all, so
+      they may carry anything;
+    * a mirror group: every element carries each wire's marks onto its
+      image's, which also holds a wire a mirror maps onto itself reversed
+      to marks symmetric about its middle."""
+
+    def on(w, back):
+        u = sites.get(w, frozenset())
+        return frozenset(2 * int(n_seg[w]) - x for x in u) if back else frozenset(u)
+
+    if smap.group is not None:
+        g = smap.group
+        for perm, flip in zip(g.wire_perm, g.wire_flip):
+            for w, img in enumerate(perm):
+                if on(w, bool(flip[w])) != on(int(img), False):
+                    return w, int(img)
+        return None
+    rev = smap.reversed
+    for c, w0 in enumerate(smap.sectors[0]):
+        want = on(w0, False)
+        for s in range(1, smap.n_sectors):
+            w = smap.sectors[s][c]
+            if on(w, bool(rev and rev[s][c])) != want:
+                return w0, w
+    return None
 
 
 def _declined(solver, variable, reason):
