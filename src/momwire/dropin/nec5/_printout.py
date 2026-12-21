@@ -268,7 +268,7 @@ def engine_stamp(basis: str) -> str:
     # not named), and whether this platform is outside any one's reach.
     # Nothing when none is on, so a flags-off line 2 is the line it always
     # was.
-    features = _features.stamp(solver=_features.basis_solver(basis))
+    features = _features.stamp(solver=_features.basis_solver(basis), basis=basis)
     fixed = " ".join(part for part in (marker, features) if part)
     # A deck's pragma card this route ignores (`_features.pragma_note`):
     # after the features, before the rename note.
@@ -284,7 +284,7 @@ def served_notes(basis: str) -> list[str]:
     since the last header (`momwire._served`), for the blank lines under
     line 2. None when line 2 names no such feature, so a printout that tries
     none is byte-identical to one from before the notes."""
-    names = _features.stamped(solver=_features.basis_solver(basis))
+    names = _features.stamped(solver=_features.basis_solver(basis), basis=basis)
     if not names:
         _served.take()  # what these solves recorded is no header's to say
         return []
