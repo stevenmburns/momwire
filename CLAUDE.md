@@ -150,8 +150,8 @@ retirement writes the `RETIRED` registry shape, both described below.
 - A CERTIFICATION build (CMake `MW_EXE_CERTIFY=<name>`, `EXE_CERTIFYING` in
   the same file, momwire#1911) also runs a carried feature past its reach, so
   the exe's own bytes can be gated against Python's before the reach is
-  raised. No release build sets it, and today no feature uses it
-  (`EXE_CERTIFYING` is empty).
+  raised. No release build sets it; today only crossing_cheb uses it, on
+  bs2's route (feed_break did until its reach went to 9, momwire#2407).
 - The word Python in that sentence is printed through `P%cthon`, because the
   no-Python test greps the binary for "python". Do not "fix" the spelling.
 

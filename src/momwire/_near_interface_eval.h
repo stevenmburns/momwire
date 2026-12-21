@@ -294,9 +294,9 @@ struct Features {
     // a near-interface lever either: bs2's front reads it from the REQUESTED
     // set when it builds the geometry and the basis
     // (`BSplineSeamEngine::build`), as `BSplineSolver` reads its flag at
-    // construction. Its reach is level 1, so it has no EXE_FEATURES row: a
-    // certification build (MW_EXE_CERTIFY=feed_break) requests it on the two
-    // bs2 executables, and the in-process hooks' `features=` do.
+    // construction. Its reach is level 9 (2026-12-21), so its EXE_FEATURES
+    // row requests it on the two bs2 executables under MOMWIRE_X_FEED_BREAK,
+    // and the in-process hooks' `features=` do.
     bool feed_break = false;
 };
 Features &requested_features();
