@@ -18,6 +18,7 @@ flag-off route, bit for bit.
 
 import re
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -327,3 +328,101 @@ def test_a_nec4_printout_keeps_the_decks_segments_and_its_fed_row(monkeypatch):
     i_in = complex(float(i_on[0]), float(i_on[1]))
     assert abs(fed - i_in) <= 1e-4 * abs(i_in)  # the row prints five figures
     assert abs(i_in - complex(float(i_off[0]), float(i_off[1]))) > 1e-3 * abs(i_in)
+
+
+# ---- reach 9 (2026-12-21, Steve: promote everywhere) ---------------------------
+#
+# Line 2 names `+feed_break` with no "uncertified on this platform" at every
+# level bs2 runs on: the Python routes and drop-ins (levels 1 to 5, each
+# configuration below as `current_level` places it) and the nec5-bs2 and
+# nec42-bs2 executables (6 to 9). The executables' own line 2 is held where
+# the standalone jobs build them (tests/test_standalone_nopython.py,
+# tests/test_standalone_nec42.py).
+
+_PY_LEVELS = [
+    ("python", "linux", "avx2", "ak-linux-avx2"),
+    ("python", "linux", "sse2", "ak-linux-sse2"),
+    ("python", "linux", None, "ak-linux-sse2"),
+    ("python", "win32", "avx2", "ak-windows"),
+    ("python", "win32", "sse2", "ak-windows"),
+    ("dropin", "linux", "avx2", "dropin-linux-windows"),
+    ("dropin", "win32", "sse2", "dropin-linux-windows"),
+    ("python", "darwin", "neon", "macos"),
+    ("dropin", "darwin", "neon", "macos"),
+]
+
+
+def _only_feed_break(monkeypatch):
+    from momwire import _features as F
+
+    for f in F.FEATURES.values():
+        monkeypatch.delenv(f.env, raising=False)
+        for alias in f.aliases:
+            monkeypatch.delenv(alias, raising=False)
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "1")
+    return F
+
+
+@pytest.mark.parametrize(
+    ("context", "platform", "variant", "level_id"),
+    _PY_LEVELS,
+    ids=[f"{c}-{p}-{v}" for c, p, v, _ in _PY_LEVELS],
+)
+def test_line_2_is_certified_on_every_python_and_dropin_level(
+    context, platform, variant, level_id, monkeypatch
+):
+    F = _only_feed_break(monkeypatch)
+    monkeypatch.setattr(F.sys, "platform", platform)
+    monkeypatch.setattr(F, "_loaded_variant", lambda: variant)
+    level = F.current_level(context)
+    assert level == F._level(level_id) <= F.FEATURES["feed_break"].reach
+    assert F.stamp(context, solver=F.basis_solver("bs2")) == "+feed_break"
+    # razor2p does not honour it: line 2 names nothing there
+    assert F.stamp(context, solver=F.basis_solver("razor2p")) == ""
+
+
+_EXE_LEVELS = [
+    ("nec5-bs2", "win32", None, "exe-nec5-bs2-razor2p-windows"),
+    ("nec5-bs2", "win32", "mingw", "exe-nec5-bs2-razor2p-windows-mingw"),
+    ("nec5-bs2", "linux", None, "exe-nec5-bs2-razor2p-linux-macos"),
+    ("nec5-bs2", "darwin", None, "exe-nec5-bs2-razor2p-linux-macos"),
+    ("nec42-bs2", "linux", None, "exe-nec42-bs2"),
+]
+
+
+@pytest.mark.parametrize(
+    ("basis", "platform", "toolchain", "level_id"),
+    _EXE_LEVELS,
+    ids=[f"{b}-{p}-{t or 'default'}" for b, p, t, _ in _EXE_LEVELS],
+)
+def test_the_bs2_executables_levels_are_certified(basis, platform, toolchain, level_id):
+    from momwire import _features as F
+
+    kw = dict(basis=basis, platform=platform, toolchain=toolchain)
+    assert F.current_level("exe", **kw) == F._level(level_id)
+    assert F.certified("feed_break", "exe", **kw)
+
+
+def test_the_reach_stops_short_of_the_sinusoidal_executables():
+    from momwire import _features as F
+
+    assert F.FEATURES["feed_break"].reach == F._level("exe-nec42-bs2")
+    for basis in ("nec42-sinusoidal", "nec2c-sinusoidal"):
+        assert not F.certified("feed_break", "exe", basis=basis, platform="linux")
+
+
+def test_the_dropin_entry_names_it_certified(monkeypatch):
+    """The real drop-in route (context "dropin", level 4 on Linux): line 2
+    ends `+feed_break`, with no "uncertified" note."""
+    from momwire.dropin.nec5 import _shell
+
+    _only_feed_break(monkeypatch)
+    monkeypatch.setenv("MOMWIRE_BELOW_ANCHORS", "off")
+    deck = (
+        Path(__file__).resolve().parent
+        / "data"
+        / "feed_break_2407"
+        / "dipole_odd21.nec"
+    ).read_text(encoding="latin-1")
+    line2 = _shell.render(deck, basis="bs2").split("\n")[1]
+    assert line2.endswith(" +feed_break"), line2

@@ -38,7 +38,7 @@ from momwire import BSplineSolver
 C0 = 299792458.0
 A = 1e-3
 
-pytestmark = pytest.mark.reach(1)
+pytestmark = pytest.mark.reach(9)
 
 
 @pytest.fixture(autouse=True)
