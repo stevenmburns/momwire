@@ -19,25 +19,18 @@ end and a run of loads):
   the bit. The basis grows by two per halved feed on both sides, so the break
   ran (a gate whose route never broke the basis would see the off answer);
 - the same hook with the feature off prints what the slot prints off;
-- the executables themselves, when MOMWIRE_NEC42_STANDALONE_EXE (nec42-bs2)
-  or MOMWIRE_RAZOR2P_STANDALONE_EXE with MOMWIRE_STANDALONE_BASIS=bs2
-  (nec5-bs2) names one. The feature's reach is 1, so a release build refuses
-  the variable with its one sentence (exit 2) and that is checked; a
-  certification build (CMake MW_EXE_CERTIFY=feed_break) answers every deck
-  as its launcher does, byte for byte under the time mask, line 2 naming
-  `+feed_break uncertified on this platform` on both. Each executable test
-  skips with the build kind it did not find.
+- the executables themselves are held to their launchers where the
+  standalone jobs build them: nec5-bs2 and nec5-razor2p in
+  tests/test_standalone_nopython.py, nec42-bs2 (and nec42-sinusoidal's
+  refusal) in tests/test_standalone_nec42.py. The feature's reach is 9
+  since 2026-12-21, so a release build runs it; the certification build
+  that held those bytes at reach 1 (MW_EXE_CERTIFY=feed_break) is gone.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import os
-import re
-import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -70,7 +63,7 @@ GROWTH = {
 
 acc = _accel.acc
 pytestmark = [
-    pytest.mark.reach(1),
+    pytest.mark.reach(9),
     pytest.mark.skipif(
         sys.version_info < (3, 12),
         reason="the reader copies CPython 3.12's float rules",
@@ -163,110 +156,3 @@ def test_the_cxx_slot_printout_off_is_pythons(deck, monkeypatch):
     assert "feed_break" not in cxx.split("\n")[1]
     _equal(py, cxx)
     assert rc.arrays_difference(py_solves, cxx_solves) is None
-
-
-# ---- the executables -----------------------------------------------------------
-
-FILL = re.compile(rb"^( {24}FILL=)[ 0-9.]{9}( SEC\.,  FACTOR=)[ 0-9.]{9}( SEC\.)$")
-RUN_TIME = re.compile(rb"^( RUN TIME =)[ 0-9.]{10}$")
-REFUSAL = (
-    b"feed_break is not certified for this executable; it runs only in the "
-    b"Python route\n"
-)
-
-
-def _mask(printout: bytes) -> bytes:
-    out = []
-    for line in re.split(rb"(\r\n|\n)", printout):
-        m = FILL.match(line)
-        if m:
-            line = m.group(1) + b"<t>" + m.group(2) + b"<t>" + m.group(3)
-        else:
-            m = RUN_TIME.match(line)
-            if m:
-                line = m.group(1) + b"<t>"
-        out.append(line)
-    return b"".join(out)
-
-
-def _exes():
-    out = []
-    nec42 = os.environ.get("MOMWIRE_NEC42_STANDALONE_EXE")
-    if nec42:
-        out.append(pytest.param(nec42, "momwire-nec42", id="nec42-bs2"))
-    nec5 = os.environ.get("MOMWIRE_RAZOR2P_STANDALONE_EXE")
-    if nec5 and os.environ.get("MOMWIRE_STANDALONE_BASIS") == "bs2":
-        out.append(pytest.param(nec5, "momwire-nec5-bs2", id="nec5-bs2"))
-    return out or [
-        pytest.param(
-            None,
-            None,
-            marks=pytest.mark.skip(reason="no bs2 standalone executable named"),
-            id="none",
-        )
-    ]
-
-
-# A private resident server per module (one started by another environment
-# would answer with that environment's features).
-_RUNTIME = tempfile.mkdtemp(prefix="mw-feed-break-exe-")
-
-
-def _env(on: bool) -> dict:
-    env = dict(
-        os.environ,
-        MOMWIRE_THREADS="1",
-        MOMWIRE_PORTAL_RUNTIME_DIR=_RUNTIME,
-        MOMWIRE_BELOW_ANCHORS="off",
-    )
-    env.pop(ENV, None)
-    if on:
-        env[ENV] = "1"
-    return env
-
-
-def _run(prog, deck, out, on):
-    return subprocess.run(
-        [prog, str(deck), str(out)], env=_env(on), capture_output=True, check=False
-    )
-
-
-def _launcher(name):
-    found = shutil.which(name) or str(Path(sys.executable).parent / name)
-    assert Path(found).exists(), found
-    return found
-
-
-def _certification_build(exe, tmp_path) -> bool:
-    r = _run(exe, DECKS[0], tmp_path / "probe.out", True)
-    if r.returncode == 2:
-        assert r.stderr == REFUSAL, r.stderr
-        assert not (tmp_path / "probe.out").exists()
-        return False
-    assert r.returncode == 0, r
-    return True
-
-
-@pytest.mark.parametrize(("exe", "launcher"), _exes())
-def test_a_release_executable_refuses_the_variable(exe, launcher, tmp_path):
-    if _certification_build(exe, tmp_path):
-        pytest.skip("a certification build (MW_EXE_CERTIFY=feed_break) runs it")
-
-
-@pytest.mark.parametrize("deck", DECKS, ids=lambda p: p.stem)
-@pytest.mark.parametrize(("exe", "launcher"), _exes())
-def test_a_certification_executable_answers_as_its_launcher(
-    exe, launcher, deck, tmp_path
-):
-    if not _certification_build(exe, tmp_path):
-        pytest.skip("a release build: feed_break's reach (1) leaves it refused")
-    got, want = tmp_path / "exe.out", tmp_path / "launcher.out"
-    r = _run(exe, deck, got, True)
-    assert (r.returncode, r.stdout) == (0, b""), r
-    q = _run(_launcher(launcher), deck, want, True)
-    assert (q.returncode, q.stdout) == (0, b""), q
-    a, b = got.read_bytes(), want.read_bytes()
-    assert b"not served by this build" not in a
-    line2 = a.splitlines()[1]
-    assert b"+feed_break uncertified on this platform" in line2, line2
-    assert _mask(a) == _mask(b)

@@ -693,6 +693,58 @@ def test_kcl_nullspace_answers_as_the_launcher(state, tmp_path):
         assert _mask(exe)[0] == _mask(off_out.read_bytes())[0]
 
 
+# --- momwire#2407: feed_break (reach 9 since 2026-12-21, off by default) --------
+#
+# nec42-bs2 runs MOMWIRE_X_FEED_BREAK=1 as its launcher does (EXE_FEATURES):
+# every point feed and lumped load at a segment centre is solved on two
+# halves with a C0 knot between them, so the printout moves (toward the
+# converged answer) and is the launcher's bytes under the time mask, line 2
+# naming `+feed_break` and never "uncertified". nec42-sinusoidal (level 10,
+# past its reach, and no bs2 basis) refuses it on by name. The decks are the
+# invented ones of tests/data/feed_break_2407.
+_FEED_BREAK = "MOMWIRE_X_FEED_BREAK"
+_FEED_BREAK_DECKS = sorted((ROOT / "tests" / "data" / "feed_break_2407").glob("*.nec"))
+
+
+@pytest.mark.reach(9)
+@pytest.mark.parametrize("deck", _FEED_BREAK_DECKS, ids=lambda p: p.stem)
+def test_feed_break_answers_as_the_launcher(deck, tmp_path):
+    from momwire import _features
+
+    env = _no_feature_env(**{_FEED_BREAK: "1"})
+    exe_out = tmp_path / "exe.out"
+    r = subprocess.run([EXE, str(deck), str(exe_out)], env=env, capture_output=True)
+    if BASIS != "bs2":
+        assert r.returncode == 2, r
+        assert (
+            r.stderr
+            == (_features.EXE_REFUSAL.format(name="feed_break") + "\n").encode()
+        ), r.stderr
+        assert not exe_out.exists()
+        return
+    assert r.returncode == 0 and r.stdout == b"", r
+    exe = exe_out.read_bytes()
+    ref_out = tmp_path / "launcher.out"
+    r2 = subprocess.run(
+        [_launcher(), str(deck), str(ref_out)], env=env, capture_output=True
+    )
+    assert r2.returncode == 0 and r2.stdout == b"", r2
+    assert _mask(exe) == _mask(ref_out.read_bytes())
+    line2 = exe.split(b"\n")[1].rstrip(b"\r")
+    assert line2.endswith(b" +feed_break"), line2
+    # the break ran: off, the executable prints another answer
+    off_out = tmp_path / "off.out"
+    r3 = subprocess.run(
+        [EXE, str(deck), str(off_out)],
+        env=_no_feature_env(**{_FEED_BREAK: "0"}),
+        capture_output=True,
+    )
+    assert r3.returncode == 0, r3
+    on_body = _mask(exe)[0].split(b"\n")[2:]
+    off_body = _mask(off_out.read_bytes())[0].split(b"\n")[2:]
+    assert on_body != off_body
+
+
 # --- the transmitted grid's store (momwire#1752 T1) ----------------------------
 # Moved from test_standalone_nopython.py at momwire#2354, when bs2's detached
 # decks left the transmitted grid for the crossing serve: the sinusoidal
