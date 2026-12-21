@@ -184,6 +184,28 @@ def test_degree_one_is_unchanged():
     assert _z(_one(20, degree=1, feed_break=True)) == _z(_one(20, degree=1))
 
 
+@pytest.mark.parametrize("context", ["python", "dropin"])
+def test_degree_one_does_not_stamp_line_2(monkeypatch, context):
+    """bs1 honours the variable (its family is bspline's) and its answer is
+    the off answer bit for bit, so line 2 names nothing tried there: the
+    feature is inert on it (`Feature.inert`). bs2 still names it, and sg
+    never did: `feed_break` is the bspline family's alone (`solvers`), and
+    sg is the sinusoidal-Galerkin family."""
+    from momwire import _features
+    from momwire.dropin.nec5 import _printout
+
+    with _features.context_scope(context):
+        bare = {b: _printout.engine_stamp(b) for b in ("bs1", "bs2", "sg")}
+        monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "1")
+        assert _printout.engine_stamp("bs1") == bare["bs1"]
+        assert _features.stamped(solver="bspline", basis="bs1") == []
+        assert "+feed_break" in _printout.engine_stamp("bs2")
+        assert _printout.engine_stamp("sg") == bare["sg"]
+    assert _features.FEATURES["feed_break"].solvers == ("bspline",)
+    assert _features.basis_solver("sg") == "sinusoidal_galerkin"
+    assert _features.basis_solver("bs1") == "bspline"
+
+
 def test_an_off_centre_knot_feed():
     """A feed at L/4 on a knot: the break follows the feed, not the middle."""
     arc = 2.0 * L / 4.0

@@ -307,6 +307,12 @@ class Feature:
     # "faster" switch to a front end: it moves the printed answer, toward
     # the converged one, and a front end labels it "more accurate".
     corrects: int = 0
+    # The basis names (canonical, `_basis_names`) of a family in `solvers`
+    # on which the feature can never act, so line 2 does not name it there
+    # (`stamp`): the family honours it, but nothing it changes exists on that
+    # basis, and the answer is the off answer bit for bit. feed_break on bs1:
+    # a degree-1 spline is C0 at every knot already.
+    inert: tuple[str, ...] = ()
 
     @property
     def stable(self) -> bool:
@@ -1554,7 +1560,7 @@ FEATURES: dict[str, Feature] = {
         # is the flag-off route, bit for bit. A feed neither on a knot nor on a
         # centre is solved as off with a FeedBreakDeclined warning; the break
         # never acts on the segment or smoothed feed models, or at degree 1
-        # (already C0).
+        # (already C0, so bs1 is `inert` and line 2 does not name it there).
         # Steps 2 and 3a of the promotion path (every route gives the dense
         # broken answer): the H-matrix and array-block routes carry the break
         # (they fill the same basis; the array-block operator cache keys it,
@@ -1647,6 +1653,7 @@ FEATURES: dict[str, Feature] = {
             drift=0.7,
             offer=True,
             corrects=2407,
+            inert=("bs1",),
         ),
     )
 }
@@ -2241,21 +2248,33 @@ def _runs_on(name: str, solver: str, context: str) -> bool:
     return honours(name, solver) and not _withheld_here(name, solver, context)
 
 
-def stamped(context: str | None = None, solver: str | None = None) -> list[str]:
+def stamped(
+    context: str | None = None,
+    solver: str | None = None,
+    basis: str | None = None,
+) -> list[str]:
     """The names :func:`stamp` puts on line 2, in its order: the features the
     environment turns on where their default is off and that run on `solver`
-    (None: every one on). Line 2 names a feature TRIED, never one served;
-    the printout's served notes (`momwire._served`) say which served."""
+    (None: every one on), less those inert on `basis` (`Feature.inert`;
+    None: none is). Line 2 names a feature TRIED, never one served; the
+    printout's served notes (`momwire._served`) say which served. A feature
+    that cannot act on the basis is not tried there."""
     context = _CONTEXT.get() if context is None else context
+    canon = None if basis is None else canonical_engine(basis, warn=False)
     return [
         n
         for n in active()
         if not default_on(n, context)
         and (solver is None or _runs_on(n, solver, context))
+        and canon not in FEATURES[n].inert
     ]
 
 
-def stamp(context: str | None = None, solver: str | None = None) -> str:
+def stamp(
+    context: str | None = None,
+    solver: str | None = None,
+    basis: str | None = None,
+) -> str:
     """What a printout's line 2 adds for the features the environment turns
     on where their default is off: ``""`` when there are none (the line is
     then byte-identical to one without features), else ``"+a+b"``, followed
@@ -2269,9 +2288,10 @@ def stamp(context: str | None = None, solver: str | None = None) -> str:
     one that honours none; :func:`basis_solver`): only the features that run
     on it are named (:func:`_runs_on`), so a variable that solver ignores
     never reaches line 2 (momwire#1980). None, a caller that does not know
-    the solver, names every feature on."""
+    the solver, names every feature on. `basis`, the running basis's name,
+    leaves out a feature inert on it (`Feature.inert`)."""
     context = _CONTEXT.get() if context is None else context
-    names = stamped(context, solver)
+    names = stamped(context, solver, basis)
     if not names:
         return ""
     text = "".join(f"+{n}" for n in names)
