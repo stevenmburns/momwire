@@ -1126,8 +1126,9 @@ jobs:
   # its ~30-35, and windows-single's legs did it after waiting ~35 min for
   # windows-single. This job has no `needs:`, so the compile runs beside the
   # executables' builds; the legs download the .pyd files into src/momwire and
-  # `pip install -e` finds them up to date. Same commit, image, Python and
-  # commands, so the reference is what each leg built before.
+  # `pip install -e` under MOMWIRE_PREBUILT_ACCEL=1 compiles nothing. Same
+  # commit, image, Python and flags, so the reference is what each leg built
+  # before.
   windows-reference:
     if: ${{ inputs.linux_arm64 != 'only' }}
     runs-on: windows-latest
@@ -1700,20 +1701,17 @@ jobs:
       # The Python reference the gates compare with: the user's own momwire,
       # built by whatever toolset setuptools finds, as a pip install is.
       #
-      # windows-reference's extensions. Touched, so that setuptools sees them
-      # as newer than the sources checked out above and compiles nothing.
+      # windows-reference's extensions, in place; MOMWIRE_PREBUILT_ACCEL
+      # (setup.py) installs momwire on top of them and compiles nothing.
       - uses: actions/download-artifact@v8
         with:
           name: windows-reference-ext
           path: src/momwire
-      - name: date the reference's extensions after the checkout
-        shell: pwsh
-        run: |
-          Get-ChildItem src\momwire -Recurse -Filter *.pyd | ForEach-Object { $_.LastWriteTime = Get-Date; $_.FullName }
       - name: momwire environment
         shell: pwsh
         env:
           MOMWIRE_REQUIRE_ACCEL: "1"
+          MOMWIRE_PREBUILT_ACCEL: "1"
         run: |
           python -m venv venv
           venv\Scripts\python -m pip install -q -U pip setuptools wheel pybind11
@@ -2144,20 +2142,17 @@ jobs:
           path: .
       # The Python reference the gates compare with, as in windows-nopython
       #
-      # windows-reference's extensions. Touched, so that setuptools sees them
-      # as newer than the sources checked out above and compiles nothing.
+      # windows-reference's extensions, in place; MOMWIRE_PREBUILT_ACCEL
+      # (setup.py) installs momwire on top of them and compiles nothing.
       - uses: actions/download-artifact@v8
         with:
           name: windows-reference-ext
           path: src/momwire
-      - name: date the reference's extensions after the checkout
-        shell: pwsh
-        run: |
-          Get-ChildItem src\momwire -Recurse -Filter *.pyd | ForEach-Object { $_.LastWriteTime = Get-Date; $_.FullName }
       - name: momwire environment
         shell: pwsh
         env:
           MOMWIRE_REQUIRE_ACCEL: "1"
+          MOMWIRE_PREBUILT_ACCEL: "1"
         run: |
           python -m venv venv
           venv\Scripts\python -m pip install -q -U pip setuptools wheel pybind11

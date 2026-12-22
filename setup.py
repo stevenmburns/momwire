@@ -990,6 +990,24 @@ for _suffix, _accel_args, _near_args in _VARIANTS:
         )
     )
 
+# CI only (momwire#2227): install on top of extensions already built from this
+# commit and copied into src/momwire, compiling nothing. An editable install
+# always rebuilds its extensions (it builds into a temporary directory), so
+# leaving them out is the only way to reuse them. standalone.yml's two Windows
+# launcher jobs set this; nothing else should. A missing one is an error here,
+# not a silent pure-Python install.
+if os.environ.get("MOMWIRE_PREBUILT_ACCEL") == "1":
+    _pkg = Path(__file__).resolve().parent / "src" / "momwire"
+    _ext = sysconfig.get_config_var("EXT_SUFFIX")
+    _missing = [
+        e.name
+        for e in ext_modules
+        if not (_pkg / (e.name.rsplit(".", 1)[-1] + _ext)).is_file()
+    ]
+    if _missing:
+        raise SystemExit(f"MOMWIRE_PREBUILT_ACCEL=1, but not built: {_missing}")
+    ext_modules = []
+
 setup(
     ext_modules=ext_modules,
     cmdclass={"build_ext": OptionalBuildExt},
