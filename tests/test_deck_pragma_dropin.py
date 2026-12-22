@@ -245,6 +245,11 @@ def _rot(dialect, **kw):
 def test_rotational_symmetry_pragma_alone_turns_it_on(
     no_features, route, basis, dialect
 ):
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); on the NEC-2
+    # deck's reduced kernel its break engages exact_kernel="auto" and the
+    # sector route steps aside, so the pragma's plumbing is held on the
+    # flag-off basis.
+    no_features.setenv("MOMWIRE_X_FEED_BREAK", "0")
     deck = _rot(dialect)
     text, probe, declined = _rot_run(no_features, route, basis, deck)
     assert probe.sector_solves > 0 and any(probe.mapped)
