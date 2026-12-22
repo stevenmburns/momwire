@@ -124,6 +124,11 @@ def _verticals(specs):
         wavelength=22.0,
         wire_radius=0.001,
         feeds=[(0, None, 1.0)],
+        # momwire#2407: feed_break is opt-in (Steve, 12-22) and splits
+        # the fed vertical's centre segment, which makes it a shape of its
+        # own. Every test here is about the junction-layout signature, so
+        # it is pinned on the flag-off basis.
+        feed_break=False,
     )
 
 
@@ -774,12 +779,22 @@ def test_sommerfeld_array_matches_dense():
     # z-centre 6.0: the vertical dipoles (half ~5.29) must sit strictly
     # above the plane for sommerfeld (min z ~0.71).
     offsets = [(-9.0, 6.0), (-3.0, 6.0), (3.0, 6.0), (9.0, 6.0)]
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the rank bound
+    # was calibrated on the flag-off basis. Under the break the ACA still
+    # stops at rank 18, but the sampled-residual probe reads 4.24e-3 against
+    # the 4e-3 gate and the dense-Q fallback reports rank n (68).
     sim = _ground_array(
-        offsets, [half] * 4, ArrayBlockSolver, nsegs=16, aca_tol=1e-4, **_SOMM
+        offsets,
+        [half] * 4,
+        ArrayBlockSolver,
+        nsegs=16,
+        aca_tol=1e-4,
+        feed_break=False,
+        **_SOMM,
     )
     ya = sim.compute_y_matrix()
     yd = _ground_array(
-        offsets, [half] * 4, BSplineSolver, nsegs=16, **_SOMM
+        offsets, [half] * 4, BSplineSolver, nsegs=16, feed_break=False, **_SOMM
     ).compute_y_matrix()
     assert np.abs(ya - yd).max() / np.abs(yd).max() < 1e-3
     assert sim._last_somm_rank < 50
@@ -1070,6 +1085,11 @@ def _lattice_sim(
     ]
     if jitter is not None:
         wires[jitter[0]] = wires[jitter[0]] + np.asarray(jitter[1])
+    # momwire#2407: feed_break is opt-in (Steve, 12-22). It halves the
+    # one fed element's centre segment, so the grid stops being one shape and
+    # the lattice FFT never engages. Every caller is about the lattice-FFT /
+    # shared-shape machinery, so the helper pins the flag-off basis.
+    extra.setdefault("feed_break", False)
     return solver(
         wires=wires,
         degree=degree,
@@ -1425,6 +1445,9 @@ def test_require_lattice_fft_distinct_shapes_free_space():
         feeds=[(0, None, 1.0 + 0.0j)],
         lattice_fft=True,
         require_lattice_fft=True,
+        # momwire#2407: feed_break, when on, would make
+        # the fed element a third shape; this pins the two-length message.
+        feed_break=False,
     )
     with pytest.raises(LatticeFFTUnavailable, match=r"2 distinct element shapes"):
         sim.compute_impedance()

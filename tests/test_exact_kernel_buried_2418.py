@@ -301,7 +301,9 @@ def test_feed_break_halves_are_what_the_estimate_measures():
     `feed_break` the feed is C1 and no gap is estimated; with it the segment
     is solved as two halves and the estimate is the halves'."""
     nseg = 21
-    off = _one_wire(nseg, wire_radius=A)
+    # momwire#2407: "without" is spelled feed_break=False, so this holds
+    # whatever the feature's default.
+    off = _one_wire(nseg, wire_radius=A, feed_break=False)
     assert off._exact_kernel_gap_estimate() == 0.0
     on = _one_wire(nseg, wire_radius=A, feed_break=True)
     k_m = abs(complex(on._buried_medium()[3]))

@@ -115,6 +115,14 @@ def test_the_nec5_serve_answers_dense_and_says_so(hmatrix_answer):
 
 
 def test_the_nec2_portal_answers_dense_and_says_so(monkeypatch):
+    # momwire#2407: feed_break is opt-in (Steve, 12-22). On this NEC-2
+    # deck (reduced kernel) its break halves engage bs2's exact_kernel="auto",
+    # which the H-matrix class never serves (`_serves_exact_kernel` False), so
+    # its dense fallback is BSplineSolver's flag-for-flag answer with the
+    # kernel off, 1.1e-4 in X from the bs2 engine's. That gap is the
+    # fallback's, not the break's (any deck where "auto" engages shows it):
+    # a follow-up. This pins the fallback's identity on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     tables, said = _portal_tables(SMALL_LOOP)
     dense_tables, said_dense = _portal_tables(SMALL_LOOP, "momwire-nec2c-bs2")
     assert said_dense == []
