@@ -23,6 +23,7 @@ where their neighbours are.
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -67,6 +68,7 @@ def unset(monkeypatch):
             monkeypatch.delenv(var, raising=False)
     monkeypatch.delenv(RETIRED.env, raising=False)
     monkeypatch.setattr(F, "_removed_env_warned", False)
+    monkeypatch.setattr(F, "_retired_env_noted", False)
     return monkeypatch
 
 
@@ -93,6 +95,7 @@ def _render(basis, monkeypatch, *, env=None, kwarg=None):
         if env is not None:
             m.setenv(RETIRED.env, env)
             m.setattr(F, "_removed_env_warned", False)
+            m.setattr(F, "_retired_env_noted", False)
         if kwarg is not None:
             cls = CLASSES[basis]
             real_init = cls.__init__
@@ -156,7 +159,9 @@ def test_bind_accepts_the_keyword_and_binds_nothing(unset):
 def test_a_caller_naming_it_gets_the_default(unset):
     with warnings.catch_warnings():
         warnings.simplefilter("error", FutureWarning)
-        assert F.requested(NAME) is False
+        # Nothing asked: None, the default decides (the docstring's contract).
+        assert F.requested(NAME) is None
+        assert F.requested(NAME, False) is False
         assert F.enabled(NAME) is False
         assert F.enabled(NAME, False) is False
         assert F.default_on(NAME) is False
@@ -165,6 +170,94 @@ def test_a_caller_naming_it_gets_the_default(unset):
         assert F.enabled(NAME, True) is False
     unset.setenv(RETIRED.env, "on")
     unset.setattr(F, "_removed_env_warned", False)
+    unset.setattr(F, "_retired_env_noted", False)
     with pytest.warns(FutureWarning, match="option is ignored"):
         assert F.active() == []
     assert F.stamp() == "" and NAME not in F.stamped()
+
+
+def test_requested_answers_only_when_something_asked(unset):
+    assert F.requested(NAME) is None
+    unset.setenv(RETIRED.env, "0")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        assert F.requested(NAME) is False  # asked off: quiet
+    unset.setenv(RETIRED.env, "1")
+    unset.setattr(F, "_removed_env_warned", False)
+    unset.setattr(F, "_retired_env_noted", False)
+    with pytest.warns(FutureWarning, match="option is ignored"):
+        assert F.requested(NAME) is False
+    unset.delenv(RETIRED.env)
+    with pytest.warns(FutureWarning, match="option is ignored"):
+        assert F.requested(NAME, True) is False
+
+
+def test_every_registry_query_has_a_retired_answer(unset):
+    """A retired name never raises KeyError: no family honours it or has a
+    row for it, it is never withheld, and it is "certified" everywhere,
+    because what every caller gets is the default path, which runs
+    everywhere. It is never active, so never stamped; deferring it to `bind`
+    is a TypeError that names it retired."""
+    for solver in F.SOLVERS:
+        assert F.honours(NAME, solver) is False
+        assert F.family(NAME, solver) is None
+        assert F.withheld(NAME, True, solver=solver) is False
+        assert F.certified(NAME, solver=solver) is True
+    assert F.certified(NAME, "exe", basis="nec42-sinusoidal") is True
+    assert F._certified_as_run(NAME, None, "python") is True
+    unset.setenv(RETIRED.env, "1")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        assert NAME not in F.stamped() and NAME not in F.active()
+    with pytest.raises(TypeError, match="crossing_table is retired"):
+        F.bind(object(), "bspline", deferred=(NAME,))
+
+
+DECK = (
+    Path(__file__).parent
+    / "fixtures"
+    / "razor_printout_3a"
+    / "node_gap_two_sources.nec"
+)
+
+
+@pytest.mark.parametrize(
+    ("value", "noted"), [("1", True), (" On ", True), ("0", False), (None, False)]
+)
+def test_the_routed_launcher_prints_the_note_on_stderr(
+    unset, capfd, tmp_path, value, noted
+):
+    """Through the launcher entry as a process runs it (`_shell.main`,
+    advisories routed, MOMWIRE_ADVISORIES unset so they go to a sink): the
+    note is the shell's own line on the real stderr, once, as the
+    executables print it; "0" and unset print nothing."""
+    from momwire.dropin.nec5 import _shell
+
+    unset.delenv(_shell.ADVISORIES_ENV, raising=False)
+    if value is not None:
+        unset.setenv(RETIRED.env, value)
+    out = tmp_path / "out.txt"
+    assert _shell.main([str(DECK), str(out)]) == 0
+    assert "ANTENNA INPUT PARAMETERS" in out.read_text(encoding="latin-1")
+    err = capfd.readouterr().err
+    assert err.count(NOTE) == (1 if noted else 0), err
+    if noted:
+        assert f"{NOTE}\n" in err
+    # Once a process: a second deck in it prints nothing more.
+    assert _shell.main([str(DECK), str(out)]) == 0
+    assert NOTE not in capfd.readouterr().err
+
+
+def test_the_thin_client_reads_the_note_as_the_registry_does(unset):
+    import momwire_serve_client as mech
+
+    assert set(mech.RETIRED_NOTES) == set(F.RETIRED) == mech.FEATURE_RETIRED
+    for name, (var, answer, note) in mech.RETIRED_NOTES.items():
+        r = F.RETIRED[name]
+        assert (var, answer, note) == (r.env, r.answer, F.retired_note(name))
+    for value in ("1", " On ", "TRUE", "0", "", "maybe", None):
+        env = {} if value is None else {RETIRED.env: value}
+        with unset.context() as m:
+            if value is not None:
+                m.setenv(RETIRED.env, value)
+            assert mech.retired_env_notes(env) == F.retired_env_notes()
