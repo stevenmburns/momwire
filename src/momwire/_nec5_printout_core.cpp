@@ -1528,8 +1528,9 @@ std::vector<cd> cliff_image_moments(const Grid &g, double k, const std::vector<d
             const cd arg = np_cmul(jk, cd(e, 0.0));
             const double ex = std::exp(arg.real());
             const cd carrier(ex * std::cos(arg.imag()), ex * std::sin(arg.imag()));
-            // `along >= edge_distance` at the element's own specular point
-            const double *o = &mid[3 * m];
+            // `along >= edge_distance` at the element's own specular point:
+            // its segment's, when the sources are Gauss points (`cliff_mid`)
+            const double *o = cl.seg_mid != nullptr ? &(*cl.seg_mid)[3 * m] : &mid[3 * m];
             const double dr = tan_t[it] * (o[2] - 0.0);
             const double along = dr * g.cos_p[ip] + o[0];
             const double across = o[1] + dr * g.sin_p[ip];
@@ -1589,8 +1590,18 @@ void far_moments(const Grid &g, double k, const std::vector<double> &mid_all,
     const std::vector<cd> direct = moments_of(g, k, mid, moment);
     std::vector<cd> total = direct;
     if (ground != FarGround::free && cliff != nullptr) {
-        // `m_direct + _cliff_image_moments(...)`
-        const std::vector<cd> refl = cliff_image_moments(g, k, mid, moment, ground, eps_r, sigma, freq_hz, *cliff);
+        // `m_direct + _cliff_image_moments(...)`; the segments' midpoints
+        // (`cliff_mid[~below]`) split as the sources are
+        replay::FarCliff cl = *cliff;
+        std::vector<double> seg_mid_a;
+        if (cliff->seg_mid != nullptr) {
+            const std::vector<double> &sm = *cliff->seg_mid;
+            if (sm.size() != mid_all.size()) throw std::logic_error("cliff midpoints and far sources disagree");
+            for (std::size_t m = 0; m < mid_all.size() / 3; m++)
+                if (!(mid_all[3 * m + 2] < 0.0 - 1e-9)) seg_mid_a.insert(seg_mid_a.end(), &sm[3 * m], &sm[3 * m] + 3);
+            cl.seg_mid = &seg_mid_a;
+        }
+        const std::vector<cd> refl = cliff_image_moments(g, k, mid, moment, ground, eps_r, sigma, freq_hz, cl);
         for (std::size_t q = 0; q < total.size(); q++) total[q] = c_add(direct[q], refl[q]);
     } else if (ground != FarGround::free) {
         std::vector<double> mid_img = mid;
@@ -2105,13 +2116,18 @@ ElementCurrents element_currents_sub(const std::vector<WireWalk> &walk, const Cu
 
 // `_ElementCurrents.far_elements` (momwire#1664) for a basis whose current
 // curves inside a segment (bs2, sinusoidal): per wire its knots (subdiv 1),
-// their chord arcs as `element_currents_sub` sums them, and on each segment
-// FAR_GAUSS_POINTS sources at `arcs[q] + L * t_g` (`L` the segment's arc),
-// each the basis' sampled current times its weight times the chord. Python's
-// arithmetic, operation for operation: the point `k0 + chord * t`, the
-// moment `(I * w) * chord`.
+// their chord arcs as `element_currents_sub` sums them, and on each piece of
+// each segment FAR_GAUSS_POINTS sources. A piece is the whole segment, or
+// one half of a segment the sampler names `halved` (feed_break's fed
+// segment, where the basis breaks at the centre). On a piece starting at
+// fraction `t0` of width `dt`, the source is at `t = t0 + dt * t_g`, the arc
+// `arcs[q] + L * t` (`L` the segment's arc), carrying the basis' sampled
+// current times `dt * w_g` times the chord. Python's arithmetic, operation
+// for operation: the point `k0 + chord * t`, the moment `(I * w) * chord`.
+// `seg_mid`, when given, gets per source its segment's midpoint
+// `0.5 * (k1 + k0)` (a cliff's medium is picked per segment).
 void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
-                        std::vector<double> &mid, std::vector<cd> &moment) {
+                        std::vector<double> &mid, std::vector<cd> &moment, std::vector<double> *seg_mid = nullptr) {
     for (std::size_t w = 0; w < walk.size(); w++) {
         std::vector<double> knots;
         const std::vector<double> &poly = walk[w].polyline;
@@ -2132,24 +2148,56 @@ void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler 
             run = q == 1 ? step : run + step;
             arcs[q] = run;
         }
-        std::vector<double> s;
-        s.reserve((nk - 1) * FAR_GAUSS_POINTS);
+        // the pieces: (segment, t0, dt), segment-major (a dropped copy, no
+        // current, is never halved)
+        std::vector<bool> halve(nk - 1, false);
+        if (walk[w].solved >= 0)
+            for (int64_t q : sampler.halved(w, walk[w])) {
+                if (q < 0 || static_cast<std::size_t>(q) + 1 >= nk)
+                    throw std::logic_error("a halved far segment off its wire");
+                halve[static_cast<std::size_t>(q)] = true;
+            }
+        std::vector<std::size_t> piece_seg;
+        std::vector<double> piece_t0, piece_dt;
         for (std::size_t q = 0; q + 1 < nk; q++) {
+            if (halve[q]) {
+                piece_seg.push_back(q);
+                piece_t0.push_back(0.0);
+                piece_dt.push_back(0.5);
+                piece_seg.push_back(q);
+                piece_t0.push_back(0.5);
+                piece_dt.push_back(0.5);
+            } else {
+                piece_seg.push_back(q);
+                piece_t0.push_back(0.0);
+                piece_dt.push_back(1.0);
+            }
+        }
+        const std::size_t n_piece = piece_seg.size();
+        std::vector<double> s;
+        s.reserve(n_piece * FAR_GAUSS_POINTS);
+        for (std::size_t i = 0; i < n_piece; i++) {
+            const std::size_t q = piece_seg[i];
             const double len = arcs[q + 1] - arcs[q];
-            for (int g = 0; g < FAR_GAUSS_POINTS; g++) s.push_back(arcs[q] + len * FAR_GAUSS_T[g]);
+            for (int g = 0; g < FAR_GAUSS_POINTS; g++)
+                s.push_back(arcs[q] + len * (piece_t0[i] + piece_dt[i] * FAR_GAUSS_T[g]));
         }
         // a dropped copy: zeros (momwire#1042); else the basis' own samples
         const std::vector<cd> cur =
             walk[w].solved < 0 ? std::vector<cd>(s.size(), cd(0.0, 0.0)) : sampler.at(w, walk[w], s);
         if (cur.size() != s.size()) throw std::logic_error("far samples and Gauss points disagree");
-        for (std::size_t q = 0; q + 1 < nk; q++) {
+        for (std::size_t i = 0; i < n_piece; i++) {
+            const std::size_t q = piece_seg[i];
             const double *k0 = &knots[3 * q], *k1 = &knots[3 * q + 3];
             for (int g = 0; g < FAR_GAUSS_POINTS; g++) {
-                const cd iw = c_mul_real(cur[q * FAR_GAUSS_POINTS + static_cast<std::size_t>(g)], FAR_GAUSS_W[g]);
+                const double t = piece_t0[i] + piece_dt[i] * FAR_GAUSS_T[g];
+                const double wt = piece_dt[i] * FAR_GAUSS_W[g];
+                const cd iw = c_mul_real(cur[i * FAR_GAUSS_POINTS + static_cast<std::size_t>(g)], wt);
                 for (int c = 0; c < 3; c++) {
                     const double chord = k1[c] - k0[c];
-                    mid.push_back(k0[c] + chord * FAR_GAUSS_T[g]);
+                    mid.push_back(k0[c] + chord * t);
                     moment.push_back(c_mul_real(iw, chord));
+                    if (seg_mid != nullptr) seg_mid->push_back(0.5 * (k1[c] + k0[c]));
                 }
             }
         }
@@ -4211,8 +4259,8 @@ ElementCurrents element_currents_sub(const std::vector<WireWalk> &walk, const Cu
     return nec5::element_currents_sub(walk, sampler, subdiv);
 }
 void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
-                        std::vector<double> &mid, std::vector<cd> &moment) {
-    nec5::far_gauss_elements(walk, sampler, mid, moment);
+                        std::vector<double> &mid, std::vector<cd> &moment, std::vector<double> *seg_mid) {
+    nec5::far_gauss_elements(walk, sampler, mid, moment, seg_mid);
 }
 NearBlock near_field(const Request &rq, const std::vector<double> &points, const ElementCurrents &el,
                      double k, double radius, int ground, double eps_r, double sigma, double omega,

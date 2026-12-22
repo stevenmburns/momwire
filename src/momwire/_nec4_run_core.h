@@ -182,7 +182,10 @@ class PortalSolve {
     // `DeckSolver.solve_group(group, freq, group_index)`
     PortalRun solve_group(const PortalGroup &group, double freq, long long group_index);
     // `DeckSolver.current_elements(result)`: midpoints and moments, (n, 3)
-    void far_elements(const PortalRun &r, std::vector<double> &mid, std::vector<std::complex<double>> &moment);
+    // `seg_mid`, when given: per source its mesh segment's midpoint (empty
+    // when the sources are the segments themselves), which a cliff reads.
+    void far_elements(const PortalRun &r, std::vector<double> &mid, std::vector<std::complex<double>> &moment,
+                      std::vector<double> *seg_mid = nullptr);
     // `_near_field_lines`' readout: one NE / NH grid's rows
     PrintNearBlock near_field(const nec5::Card &card, const PortalRun &r);
     bool loaded_twice(long long group_index, const std::vector<nec5::Card> &cards) const;

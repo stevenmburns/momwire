@@ -631,9 +631,9 @@ std::vector<std::string> pattern_lines(const Card &card, nec4::PortalSolve &ps, 
     const double k = 2.0 * kPi / wavelength;
     const bool cliff_mode = mode == 2 || mode == 3;
     const nec4::Environment &env = group.environment;
-    std::vector<double> mid;
+    std::vector<double> mid, seg_mid;
     std::vector<cd> moment;
-    ps.far_elements(r, mid, moment);
+    ps.far_elements(r, mid, moment, &seg_mid);
     // `prop = np.exp(-1j * k * rng) / rng if at_range else complex(1.0)`
     cd prop(1.0, 0.0);
     if (at_range) {
@@ -657,6 +657,8 @@ std::vector<std::string> pattern_lines(const Card &card, nec4::PortalSolve &ps, 
         cliff.height = env.second_medium.height;
         cliff.eps_r2 = env.second_medium.eps_r;
         cliff.sigma2 = env.second_medium.sigma;
+        // a cliff's medium per SEGMENT (`cliff_mid`, momwire#1664)
+        if (!seg_mid.empty()) cliff.seg_mid = &seg_mid;
         cliff_p = &cliff;
     }
     std::vector<cd> e_theta, e_phi;

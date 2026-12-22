@@ -3965,6 +3965,22 @@ class BSplineSolver(
                     )
         return None
 
+    def _far_halved(self):
+        """Per solved wire, the caller's mesh segments `feed_break` halved
+        (momwire#2407), as indices along the wire: the far field integrates
+        each as its two halves, because the basis breaks at the centre
+        (`_ElementCurrents.far_elements`, momwire#1664). The i-th inserted
+        knot, at solved index k, is the centre of caller segment k - i - 1.
+        Empty lists with the feature off."""
+        geom = self._build_geometry()
+        return [
+            tuple(
+                int(k) - i - 1
+                for i, k in enumerate(sorted(pw.get("inserted_knots", ())))
+            )
+            for pw in geom["per_wire"]
+        ]
+
     def _inserted_knots(self, geom, w_idx):
         """The knots of wire `w_idx` that `feed_break` added to the solved
         mesh (each fed segment centre, momwire#2407), as indices into its

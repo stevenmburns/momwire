@@ -277,6 +277,15 @@ class CurrentSampler {
     virtual ~CurrentSampler() = default;
     virtual std::vector<cd> at(std::size_t w, const WireWalk &ww,
                                const std::vector<double> &arcs) const = 0;
+    // The far field's halved segments of walk wire `w` (momwire#1664,
+    // `_far_halved`): its mesh segments, by index along the wire, that the
+    // basis breaks at the centre (feed_break's fed segment), so
+    // `far_gauss_elements` integrates each half on its own. None by default.
+    virtual std::vector<int64_t> halved(std::size_t w, const WireWalk &ww) const {
+        (void)w;
+        (void)ww;
+        return {};
+    }
 };
 
 // The run half's questions of one basis' constructed solver
@@ -396,6 +405,10 @@ struct PatternBlock {
 struct FarCliff {
     int mode = 3;
     double edge_distance = 0, height = 0, eps_r2 = 0, sigma2 = 0;
+    // `cliff_mid` (momwire#1664): per far source, its mesh segment's
+    // midpoint, which the medium is picked by (NEC's rule is per segment);
+    // null when the sources are the segments' own midpoints.
+    const std::vector<double> *seg_mid = nullptr;
 };
 // `ground`: 0 free space, 1 a perfect ground, 2 a finite one (the Fresnel
 // image, `eps_r` / `sigma`). `cliff`, when given over a ground, reflects the
@@ -432,10 +445,12 @@ std::vector<double> near_grid(const Request &rq);
 // `element_currents(coeffs, subdiv)` over a walk and a basis' sampler.
 ElementCurrents element_currents_sub(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
                                      int64_t subdiv);
-// `far_elements(coeffs)` for a basis that integrates (momwire#1664): the
-// Gauss sources' (n, 3) midpoints and moments over a walk and a sampler.
+// `far_elements(coeffs, segment_mids=...)` for a basis that integrates
+// (momwire#1664): the Gauss sources' (n, 3) points and moments over a walk
+// and a sampler, and (`seg_mid`, when given) per source its segment's
+// midpoint.
 void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
-                        std::vector<double> &mid, std::vector<cd> &moment);
+                        std::vector<double> &mid, std::vector<cd> &moment, std::vector<double> *seg_mid = nullptr);
 // `near_field_at` + `near_field_block` at `points` (`near_grid(rq)`) over
 // `element_currents(coeffs, subdiv=8)`: `ground` 0 free space, 1 a perfect
 // ground's image, 2 the composing (Sommerfeld) ground, whose eps~ is
