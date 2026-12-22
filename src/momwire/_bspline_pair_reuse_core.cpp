@@ -5,6 +5,7 @@
 // representatives with the shipped off-edge fill); the core's census and
 // gather templates are instantiated here, beside the key.
 #include "_bspline_pair_reuse_core.h"
+#include "_py_text.h"
 
 #include <atomic>
 #include <cmath>
@@ -754,12 +755,9 @@ std::string remainder_fingerprint(const RemainderPlanGeometry &g) {
 int64_t remainder_cap_pairs(int64_t n) { return n * (n + 1) / 2; }
 std::string remainder_cap_reason(int64_t n) {
     // `pair_reuse::cap_reason`'s sentence, of unordered pairs.
-    char buf[176];
     const int64_t pairs = remainder_cap_pairs(n);
-    std::snprintf(buf, sizeof buf, "more than %lld classes for %lld unordered pairs (the cap is %.4gx compression)",
-                  static_cast<long long>(pair_reuse::class_cap(pairs)), static_cast<long long>(pairs),
-                  pair_reuse::cap_compression());
-    return buf;
+    return "more than " + std::to_string(pair_reuse::class_cap(pairs)) + " classes for " + std::to_string(pairs) +
+           " unordered pairs (the cap is " + ::mw::pytext::py_format_g(pair_reuse::cap_compression(), 4) + "x compression)";
 }
 
 // THE SAMPLE (momwire#2159, B20; `remainder_plan_for`'s block comment): the

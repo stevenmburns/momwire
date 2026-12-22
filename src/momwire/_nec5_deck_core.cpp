@@ -3,6 +3,7 @@
 // byte, and the ORDER in which fields are read is too, because an integer
 // field is converted when it is read and an infinite or NaN one raises there.
 #include "_nec5_deck_core.h"
+#include "_py_text.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -401,10 +402,8 @@ Int py_round(double x) { return Int::from_integral_double(std::nearbyint(x)); }
 
 // format(x, "g") / format(x, "+g")
 std::string py_g(double x, bool plus = false) {
-    if (std::isnan(x)) return plus ? "+nan" : "nan";
-    if (std::isinf(x)) return x > 0 ? (plus ? "+inf" : "inf") : "-inf";
-    std::string s = format_c("%g", x);
-    if (plus && !std::signbit(x)) s = "+" + s;
+    std::string s = ::mw::pytext::py_format_g(x, 6);
+    if (plus && (std::isnan(x) || !std::signbit(x))) s = "+" + s;
     return s;
 }
 

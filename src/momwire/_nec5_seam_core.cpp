@@ -4,6 +4,7 @@
 // the order in which it asks its questions. What a basis decides is its
 // `SeamEngine`'s (razor2p: `_nec5_razor_seam_core.cpp`).
 #include "_nec5_seam_core.h"
+#include "_py_text.h"
 
 // MSVC builds every TU /fp:fast (setup.py); this one replays numpy's and
 // Python's elementwise arithmetic one IEEE operation at a time (the node
@@ -606,12 +607,10 @@ const char *const REFUSE_BURIED_WITH_CONTACT_TAIL =
 std::string wire_shape_refusal(const Deck &d) {
     for (const Wire &w : d.wires) {
         if (!(w.radius > 0.0)) {
-            char buf[64];
-            std::snprintf(buf, sizeof buf, "%g", w.radius);
             return "wire " + w.tag.str() +
                    " has no radius to speak of: a wire's radius (GW field 8) must be greater than "
                    "zero, and this deck writes " +
-                   (w.radius == 0.0 ? std::string("0") : std::string(buf));
+                   (w.radius == 0.0 ? std::string("0") : ::mw::pytext::py_format_g(w.radius, 6));
         }
         std::vector<std::array<double, 3>> pts;
         if (w.path.empty()) {

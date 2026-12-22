@@ -8,6 +8,7 @@
 #endif
 
 #include "_libm_complex_inline.h"
+#include "_py_text.h"
 #include "_sinusoidal_front_core.h"
 
 #include "_sinusoidal_nec4_core.h"
@@ -654,11 +655,7 @@ const double kCrossingTiltSumMaxDeg = 30.0;   // sinusoidal._CROSSING_TILT_SUM_M
 // The crossing-node floor: `_crossing_node_floor.h` (momwire#2209, momwire#2314).
 
 // Python's `format(x, ".Ng")` (and `"g"`, six digits) for a double
-std::string py_g(double x, int prec = 6) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", prec, x);
-    return buf;
-}
+std::string py_g(double x, int prec = 6) { return ::mw::pytext::py_format_g(x, prec); }
 
 // `str.format` over `{name}` / `{name:spec}` fields, each value already
 // formatted by its caller

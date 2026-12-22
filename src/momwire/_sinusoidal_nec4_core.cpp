@@ -25,6 +25,7 @@
 #endif
 
 #include "_leggauss_table.h"
+#include "_py_text.h"
 #include "_mw_core.h"
 #include "_mw_nd.h"
 #include "_sinusoidal_nec4_core.h"
@@ -386,11 +387,7 @@ double semi_infinite(double k, double b, double z) {
     return out;
 }
 
-std::string fmt3g(double v) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.3g", v);
-    return buf;
-}
+std::string fmt3g(double v) { return ::mw::pytext::py_format_g(v, 3); }
 
 }  // namespace
 

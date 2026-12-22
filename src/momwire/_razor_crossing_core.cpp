@@ -1,6 +1,7 @@
 // razor2p's crossing blocks in C++: see `_razor_crossing_core.h`. Every
 // step names the `_crossing_fill.py` / razor.py function it replays.
 #include "_razor_crossing_core.h"
+#include "_py_text.h"
 #include "_cpu_count.h"
 #include "_crossing_shared_inline.h"
 #include "_fma_inline.h"
@@ -3074,9 +3075,10 @@ void anchor_trace(const char *what, const AnchorState &s) {
     if (!anchor_trace_on()) return;
     std::fprintf(stderr,
                  "crossing_anchors: %s plan=%s n_a=%d built=%lld interpolated=%lld copied=%lld declined=%lld "
-                 "x=%.6g rho=%.6g est=%.3g\n",
+                 "x=%s rho=%s est=%s\n",
                  what, s.plan.why.empty() ? "none" : s.plan.why.c_str(), s.plan.n_a, s.counters.anchors_built,
-                 s.counters.interpolated, s.counters.copied, s.counters.declined, s.plan.x, s.plan.rho, s.plan.est);
+                 s.counters.interpolated, s.counters.copied, s.counters.declined, ::mw::pytext::py_format_g(s.plan.x, 6).c_str(),
+                 ::mw::pytext::py_format_g(s.plan.rho, 6).c_str(), ::mw::pytext::py_format_g(s.plan.est, 3).c_str());
 }
 
 bool same_vectors(const Front &a, const Front &b) {

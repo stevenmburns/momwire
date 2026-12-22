@@ -1,6 +1,7 @@
 // momwire#1517 step 1: the B-spline basis' answers to the seam --
 // see `_nec5_bspline_seam_core.h`.
 #include "_nec5_bspline_seam_core.h"
+#include "_py_text.h"
 #include "_near_interface_eval.h"  // `py_repr`
 
 #if defined(_MSC_VER)
@@ -364,13 +365,11 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         }
         const double zmin = std::min(zl, zr) - fr->ground_z;
         if (zmin < -1e-12) {
-            char buf[64];
-            std::snprintf(buf, sizeof buf, "%.3g", zmin);
             b.kind = Built::raised;
             b.error_kind = "ValueError";
             b.message = std::string("ground_model='sommerfeld' requires every wire at or above ground_z (min "
                                     "height above plane: ") +
-                        buf + ")";
+                        ::mw::pytext::py_format_g(zmin, 3) + ")";
             return b;
         }
     }

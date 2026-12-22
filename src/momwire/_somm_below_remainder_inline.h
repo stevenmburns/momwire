@@ -23,11 +23,7 @@
 namespace somm_below {
 
 // `%.6g`, Python's `:.6g`
-inline std::string remainder_g6(double x) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", x);
-    return buf;
-}
+inline std::string remainder_g6(double x) { return ::mw::pytext::py_format_g(x, 6); }
 
 // `remainder_field_proj_below`'s depth refusal (ground_z by `!r`).
 inline std::string remainder_depth_message(double gz, double dmin_o, double dmin_s) {
@@ -128,9 +124,8 @@ struct Remainder {
         }
         if (rmin < 0.0) Raise::value("query R1 must be non-negative");
         if (rmax > grid->r1_max * (1.0 + 1e-9)) {
-            char buf[128];
-            std::snprintf(buf, sizeof buf, "%.3g", grid->r1_max / grid->lam_m);
-            Raise::value("below/below grid tabulated to r1_max = " + remainder_g6(grid->r1_max) + " (" + buf +
+            const std::string wl = ::mw::pytext::py_format_g(grid->r1_max / grid->lam_m, 3);
+            Raise::value("below/below grid tabulated to r1_max = " + remainder_g6(grid->r1_max) + " (" + wl +
                         " in-medium wavelengths) but was queried at R1 = " + remainder_g6(rmax) +
                         ": past the tabulation the below/below remainder is NOT a negligible "
                         "tail (it grows relative to the direct term with range), so "
@@ -142,9 +137,8 @@ struct Remainder {
                         "past pi/2 means the geometry is not two points below the "
                         "interface");
         if (tmin < grid->th_min * (1.0 - 1e-9)) {
-            char a[64], b[64];
-            std::snprintf(a, sizeof a, "%.4g", grid->th_min * (180.0 / M_PI));
-            std::snprintf(b, sizeof b, "%.4g", tmin * (180.0 / M_PI));
+            const std::string a = ::mw::pytext::py_format_g(grid->th_min * (180.0 / M_PI), 4);
+            const std::string b = ::mw::pytext::py_format_g(tmin * (180.0 / M_PI), 4);
             Raise::value(std::string("below/below grid tabulated from theta = ") + a +
                         " deg but was queried at " + b +
                         " deg: below the grazing floor the surfaces carry the lateral wave's "

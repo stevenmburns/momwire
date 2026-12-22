@@ -1,6 +1,7 @@
 // momwire#1517 step 1: see `_bspline_front_core.h`. Each step is
 // numpy's operation as `bspline.py` spells it, one IEEE operation at a time.
 #include "_bspline_front_core.h"
+#include "_py_text.h"
 #include "_nec5_seam_core.h"
 #include "_crossing_refusal_text.h"
 #include "_crossing_node_floor.h"
@@ -475,11 +476,7 @@ std::vector<uint8_t> wire_media(const std::vector<std::vector<double>> &polyline
                 // sentence (`_refuse_if_ends_in_plane`); a polyline that
                 // really crosses still declines
                 if (!(zmax[w] > gz + t) && (ts || te)) {
-                    const auto g = [](double x) {  // Python's `f"{x:.6g}"` / `:g`
-                        char buf[64];
-                        std::snprintf(buf, sizeof buf, "%.6g", x);
-                        return std::string(buf);
-                    };
+                    const auto g = [](double x) { return ::mw::pytext::py_format_g(x, 6); };  // `:.6g` / `:g`
                     throw FrontNotPorted("wire " + std::to_string(w) +
                                              " ends in the ground plane with no crossing junction there "
                                              "(polyline z runs " + g(zmin[w]) + " to " + g(zmax[w]) +

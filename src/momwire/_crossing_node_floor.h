@@ -28,11 +28,7 @@ inline double crossing_node_floor(double radius) {
 }
 
 namespace crossing_floor_detail {
-inline std::string g(double x) {  // Python's f"{x:.6g}" (and f"{x:g}")
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", x);
-    return std::string(buf);
-}
+inline std::string g(double x) { return ::mw::pytext::py_format_g(x, 6); }  // Python's f"{x:.6g}" (and f"{x:g}")
 }  // namespace crossing_floor_detail
 
 // `crossing_node_floor_refusal(j_a, j_b, p_a, p_b, sep, radius)`
