@@ -48,6 +48,15 @@
 #include "_cdiv_inline.h"
 #include "_fma_inline.h"
 
+// D2's numerator 2 k2^2 (k1^2 - k2^2) (momwire#2309), one spelling for every
+// evaluator copy -- the scalar and lanes above-ground walks and the below
+// family's scalar and lanes walks -- so the copies stay bit for bit.
+static inline std::complex<double> d2_numerator(const std::complex<double> &k1s,
+                                                const std::complex<double> &k2s) {
+    const std::complex<double> n = mw_fma::mul(k2s, k1s - k2s);
+    return n + n;
+}
+
 #if defined(MW_SL_FORCE_PORTABLE)
 #define MW_SL_PORTABLE 1
 #elif (defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER)))

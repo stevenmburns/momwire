@@ -262,9 +262,13 @@ static inline void integrand_six(double rho, double h, const cd &k1, const cd &k
     const C g1 = gamma_cut(lam, k1);
     const C g2 = gamma_cut(lam, k2);
     const C g2ks = cmul(g2, cset1(k1s + k2s));
-    const C d1 = csub(cdiv(2.0, cadd(g1, g2)), cdiv(cset1(2.0 * k2s), g2ks));
-    const C d2 = csub(cdiv(2.0, cmul_add(cset1(k1s), g2, cmul(cset1(k2s), g1))),
-                      cdiv(2.0, g2ks));
+    // D1, D2 over one denominator each (momwire#2309): the scalar walk's
+    // products in its order (_somm_kernel_core.cpp has the derivation).
+    const C den1 = cmul(cadd(g1, g2), g2ks);
+    const C num1 = csub(cmul(cset1(k1s), g2), cmul(cset1(k2s), g1));
+    const C d1 = cdiv(cadd(num1, num1), den1);
+    const C d2 = cdiv(cset1(d2_numerator(k1s, k2s)),
+                      cmul(den1, cmul_add(cset1(k1s), g2, cmul(cset1(k2s), g1))));
     const C e = cexp(cscale(h, cneg(g2)));
     const C x = cscale(rho, lam);
     C b0, b1x;

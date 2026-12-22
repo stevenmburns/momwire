@@ -282,11 +282,23 @@ static inline void integrand_six(const SommCtx &c, cd lam, cd out[6]) {
     const cd k1s = mul(c.k1, c.k1);
     const cd k2s = mul(c.k2, c.k2);
     const cd g2ks = mul(g2, k1s + k2s);
-    // The four divides are mw_cdiv::div, libgcc's own rounding without the
-    // call (momwire#1441).
-    const cd d1 = mw_cdiv::div(2.0, g1 + g2) - mw_cdiv::div(2.0 * k2s, g2ks);
-    const cd d2 = mw_cdiv::div(2.0, mw_fma::mul_add(k1s, g2, mul(k2s, g1))) -
-                  mw_cdiv::div(2.0, g2ks);
+    // D1, D2 over one denominator each (momwire#2309); the divides are
+    // mw_cdiv::div, libgcc's own rounding without the call (momwire#1441).
+    // The two-term spelling, 2/(g1+g2) - 2 k2^2/(g2(k1^2+k2^2)) and
+    // 2/(k1^2 g2 + k2^2 g1) - 2/(g2(k1^2+k2^2)), subtracts two ~1/lam terms
+    // whose difference is O(1/lam^3) and so loses (lam/k)^2 digits: at small
+    // R1 the contour reaches lam ~ 1/R1 and D2 came out as noise, which also
+    // kept the adaptive bisection at full depth. With g_i^2 = lam^2 - k_i^2
+    // (any branch), g2 - g1 = (k1^2 - k2^2)/(g1 + g2), so
+    //   D1 = 2 (k1^2 g2 - k2^2 g1) / ((g1 + g2) g2 (k1^2 + k2^2))
+    //   D2 = 2 k2^2 (k1^2 - k2^2) / ((g1 + g2) (k1^2 g2 + k2^2 g1) g2 (k1^2 + k2^2))
+    // and nothing cancels. The lanes twin (_somm_six_lanes_inline.h) spells
+    // the same products in the same order.
+    const cd den1 = mul(g1 + g2, g2ks);
+    const cd num1 = mul(k1s, g2) - mul(k2s, g1);
+    const cd d1 = mw_cdiv::div(num1 + num1, den1);
+    const cd d2 = mw_cdiv::div(d2_numerator(k1s, k2s),
+                               mul(den1, mw_fma::mul_add(k1s, g2, mul(k2s, g1))));
     const cd e = std::exp(-g2 * c.h);
     const cd x = lam * c.rho;
     cd b0, b1x;
@@ -376,6 +388,12 @@ static Six tail(const SommCtx &c, cd z0, cd direction, double panel,
     return total;
 }
 
+// = _sommerfeld._tail_first_step: min(p0, the distance from z to the
+// nearest of k1, k2 and 0).
+static inline double first_step(double p0, cd z, cd k1, cd k2) {
+    return std::min({p0, std::abs(z - k1), std::abs(z - k2), std::abs(z)});
+}
+
 // = _six_integrals for one (rho, h); form: 0 auto (rho < 2h -> Bessel),
 // 1 force Bessel, 2 force Hankel. eps_t == 1 is short-circuited by the
 // caller (and again here for safety).
@@ -436,9 +454,14 @@ static void six_integrals(cd eps_t, double k2d, double rho, double h,
         total += adaptive_segment(c, b, cc, qtol, ADAPT_DEPTH, nullptr);
         total += adaptive_segment(c, cc, d, qtol, ADAPT_DEPTH, nullptr);
         const double ref = absmax(total);
+        // Each tail's first step is graded to its start's distance from the
+        // nearest singular point, {k1, k2, 0} (momwire#2309): d sits ~1.6 %
+        // of |k1| from the k1 branch point, and one 24-point rule 0.5 kmax
+        // long beside it was the Hankel form's 1/R1 error floor (integrands
+        // 0 and 3 carry H1(2)(x)/x ~ 1/x^2). The doubling ramp follows.
         const double p0 = 0.5 * kmax;
-        total += tail(c, d, dir_right, panel, rtol, ref, p0);
-        total -= tail(c, a, dir_left, panel, rtol, ref, p0);
+        total += tail(c, d, dir_right, panel, rtol, ref, first_step(p0, d, k1, k2));
+        total -= tail(c, a, dir_left, panel, rtol, ref, first_step(p0, a, k1, k2));
     }
     for (int i = 0; i < 6; ++i) out[i] = total.v[i];
 }
