@@ -40,11 +40,16 @@ static inline void d12(const cd &lam, const cd &k1, const cd &k2, cd &d1,
     const cd k1s = mw_fma::mul(k1, k1);
     const cd k2s = mw_fma::mul(k2, k2);
     const cd g2ks = mw_fma::mul(g2, k1s + k2s);
-    // The four divides are mw_cdiv::div, libgcc's own rounding without the
-    // call (momwire#1441).
-    d1 = mw_cdiv::div(2.0, g1 + g2) - mw_cdiv::div(2.0 * k2s, g2ks);
-    d2 = mw_cdiv::div(2.0, mw_fma::mul_add(k1s, g2, mw_fma::mul(k2s, g1))) -
-         mw_cdiv::div(2.0, g2ks);
+    // Over one denominator each, as the above-ground twin (momwire#2309,
+    // the derivation is in _somm_kernel_core.cpp); the identity needs only
+    // g_i^2 = lam^2 - k_i^2, so it holds for the swapped call too. The
+    // divides are mw_cdiv::div, libgcc's own rounding without the call
+    // (momwire#1441).
+    const cd den1 = mw_fma::mul(g1 + g2, g2ks);
+    const cd num1 = mw_fma::mul(k1s, g2) - mw_fma::mul(k2s, g1);
+    d1 = mw_cdiv::div(num1 + num1, den1);
+    d2 = mw_cdiv::div(d2_numerator(k1s, k2s),
+                      mw_fma::mul(den1, mw_fma::mul_add(k1s, g2, mw_fma::mul(k2s, g1))));
 }
 
 // `_integrand_six_below`, term for term and in its order:

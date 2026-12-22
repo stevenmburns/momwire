@@ -328,8 +328,16 @@ def _d12(lam, k1, k2):
     g2 = _gamma(lam, k2)
     k1s = k1 * k1
     k2s = k2 * k2
-    d1 = 2.0 / (g1 + g2) - 2.0 * k2s / (g2 * (k1s + k2s))
-    d2 = 2.0 / (k1s * g2 + k2s * g1) - 2.0 / (g2 * (k1s + k2s))
+    # Over one denominator each (momwire#2309). The two-term spelling,
+    # 2/(γ₁+γ₂) − 2k₂²/(γ₂(k₁²+k₂²)) and 2/(k₁²γ₂+k₂²γ₁) − 2/(γ₂(k₁²+k₂²)),
+    # subtracts two ~1/λ terms whose difference is O(1/λ³), losing (λ/k)²
+    # digits where the contour reaches λ ~ 1/R₁. γᵢ² = λ² − kᵢ² on any branch
+    # gives γ₂ − γ₁ = (k₁² − k₂²)/(γ₁ + γ₂), and then nothing cancels.
+    den1 = (g1 + g2) * (g2 * (k1s + k2s))
+    num1 = k1s * g2 - k2s * g1
+    d1 = (num1 + num1) / den1
+    n2 = k2s * (k1s - k2s)
+    d2 = (n2 + n2) / (den1 * (k1s * g2 + k2s * g1))
     return d1, d2, g2
 
 
@@ -472,6 +480,16 @@ def _tail(f, z0, direction, panel, rtol, ref_scale, panel0=None, max_panels=800)
     return total
 
 
+def _tail_first_step(p0, z, k1, k2):
+    """A Hankel tail's first step: `p0`, cut to the distance from its start
+    `z` to the nearest singular point of the integrand, {k₁, k₂, 0}
+    (momwire#2309). Waypoint d sits ~1.6 % of |k₁| from the k₁ branch point,
+    and one 24-point rule 0.5·kmax long beside it was the Hankel form's 1/R₁
+    error floor (integrands 0 and 3 carry H₁⁽²⁾(x)/x ~ 1/x²). The doubling
+    ramp in `_tail` takes it from there."""
+    return min(p0, abs(z - k1), abs(z - k2), abs(z))
+
+
 def _six_integrals(eps_t, k2, rho, h, rtol=1e-9, form=None):
     """Evaluate the six integrals at one (ρ, h) pair; returns (6,) complex.
 
@@ -591,10 +609,14 @@ def _six_integrals(eps_t, k2, rho, h, rtol=1e-9, form=None):
     total = total + _adaptive_segment(f, c, d, qtol)
     ref = np.max(np.abs(total))
     p0 = 0.5 * kmax
-    total = total + _tail(f, d, dir_right, panel, rtol, ref, panel0=p0)
+    total = total + _tail(
+        f, d, dir_right, panel, rtol, ref, panel0=_tail_first_step(p0, d, k1, k2)
+    )
     # The left tail runs −∞ → a on the contour; _tail integrates outward
     # from a, so its contribution enters with a minus sign.
-    total = total - _tail(f, a, dir_left, panel, rtol, ref, panel0=p0)
+    total = total - _tail(
+        f, a, dir_left, panel, rtol, ref, panel0=_tail_first_step(p0, a, k1, k2)
+    )
     return total
 
 
