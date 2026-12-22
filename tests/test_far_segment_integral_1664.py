@@ -267,8 +267,11 @@ def test_the_sources_are_gauss_points_and_sum_to_the_segment_moment(cls):
 
 def test_the_constants_are_legendres():
     x, w = np.polynomial.legendre.leggauss(FAR_GAUSS_POINTS)
-    assert np.array_equal(np.array(FAR_GAUSS_T), 0.5 * (1.0 + x))
-    assert np.array_equal(np.array(FAR_GAUSS_W), 0.5 * w)
+    # To the ulp, not the bit: numpy's leggauss differs in the last bit across
+    # platforms (macOS); the constants are fixed literals.
+    eps = np.finfo(float).eps
+    np.testing.assert_allclose(FAR_GAUSS_T, 0.5 * (1.0 + x), rtol=0, atol=eps)
+    np.testing.assert_allclose(FAR_GAUSS_W, 0.5 * w, rtol=0, atol=eps)
 
 
 @pytest.mark.parametrize(

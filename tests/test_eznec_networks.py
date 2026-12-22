@@ -263,9 +263,15 @@ GAP_BAR = 8.2
 
 # Peak total gain: |d| plus 25 % or 0.05 dB, whichever is larger, the printed
 # cell being quantized at 0.01 dB.
+#
+# 2026-12-22, momwire#1664: the segment-integral far field raises every peak
+# here by a near-uniform 0.05-0.09 dB, toward the capture on most ids.  The two
+# cardioids already sat ABOVE their captures (the feed-network Z gap in the
+# table above), so the same shift carries them further past: 0001 0.14 -> 0.20
+# and 0027 0.26 -> 0.32, re-barred at the same plus 25 %.
 PEAK_BAR = {
     "0000": 0.075,
-    "0001": 0.163,
+    "0001": 0.25,
     "0011": 0.05,
     "0012": 0.08,
     "0016": 0.08,
@@ -273,7 +279,7 @@ PEAK_BAR = {
     "0024": 0.05,
     "0025": 0.05,
     "0026": 0.05,
-    "0027": 0.32,
+    "0027": 0.40,
     "0028": 0.05,
     "0029": 0.05,
     "0030": 0.05,
@@ -1141,7 +1147,12 @@ PHASED_NETWORK_Z_BAR = {
 #
 # Measured plus 25 %.  0117's whole-cut worst is 0031's own 0.58 family and
 # lands, as 0031's does, in the deep rear null.
-PHASED_NETWORK_AZIMUTH_BAR = {"0117": 0.95, "0121": 0.63}
+#
+# 2026-12-22, momwire#1664: the segment-integral far field moves 0117's
+# whole-cut worst to 1.00 dB (-19.05 captured, -18.05 served at phi 176),
+# again in the rear null; its peak lands on the capture.  Re-barred at plus
+# 25 %; the lobe bar is untouched and still holds.
+PHASED_NETWORK_AZIMUTH_BAR = {"0117": 1.25, "0121": 0.63}
 PHASED_NETWORK_LOBE_BAR = {"0117": 0.25, "0121": 0.34}
 _LOBE_FLOOR = 10.0
 
