@@ -860,10 +860,11 @@ def test_a_retired_feature_runs_as_unset(value, tmp_path):
     assert got == (tmp_path / "plain" / "efhw_lo.out").read_bytes()
     assert b"+" not in got.split(b"\n")[1]
     note = _features.retired_note("crossing_table") + "\n"
-    assert exe.stderr.decode() == ("" if value == "0" else note)
+    # Windows writes stderr in text mode, so the line ends in CRLF there.
+    assert exe.stderr.decode().replace("\r\n", "\n") == ("" if value == "0" else note)
     # The launcher (the thin client: a warm server's answer, or its one-shot
     # child) prints the same one line, and nothing for "0".
-    assert ref.stderr.decode() == ("" if value == "0" else note)
+    assert ref.stderr.decode().replace("\r\n", "\n") == ("" if value == "0" else note)
 
 
 def _prepared(d, prepare):
