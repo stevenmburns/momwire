@@ -1,6 +1,12 @@
 """momwire#1664 corpus deltas: render each RP deck with far_segment_integral
 off and on; report max gain off/on and the largest |Δ| over every printed
-pattern row (TOTAL dB), and any non-pattern line that moved."""
+pattern row (TOTAL dB), and any non-pattern line that moved.
+
+Run at 185c0f8d, where the integral was the opt-in switch named below; the
+switch is gone (the integral is the default since 0d78b542), so this script
+no longer runs as written. corpus.jsonl is its output and stays the record.
+The default-path record is golden_deltas.py over the regenerated goldens.
+"""
 
 import os
 import sys

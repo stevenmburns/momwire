@@ -1,0 +1,649 @@
+{
+ "kinds": {
+  "pattern row": 28844,
+  "average gain": 15,
+  "radiated power": 15
+ },
+ "files": [
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0000_cardioid-l-network-feed.out",
+   "max_row_db": 0.03,
+   "gmax_old": -1.29,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0023_4-square-array-l-ntwk-feed.out",
+   "max_row_db": 0.02,
+   "gmax_old": 3.52,
+   "gmax_new": 3.53,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0025_4-sq-l-ntwrk-z-match.out",
+   "max_row_db": 0.02,
+   "gmax_old": 3.41,
+   "gmax_new": 3.42,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0026_cardioid-with-feed-system.out",
+   "max_row_db": 0.03,
+   "gmax_old": -1.28,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0027_cardioid-with-feed-system.out",
+   "max_row_db": 0.35,
+   "gmax_old": 8.15,
+   "gmax_new": 8.21,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0028_17-10m-log-per-arrl-ant-book.out",
+   "max_row_db": 0.05,
+   "gmax_old": 4.66,
+   "gmax_new": 4.7,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0031_40-meter-four-square-array.out",
+   "max_row_db": 0.23,
+   "gmax_old": 5.32,
+   "gmax_new": 5.39,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0032_cardioid.out",
+   "max_row_db": 0.31,
+   "gmax_old": 8.18,
+   "gmax_new": 8.24,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0064_15m-quad-ant-book-p-12-2.out",
+   "max_row_db": 0.07,
+   "gmax_old": 7.57,
+   "gmax_new": 7.6,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0068_nbs-yagi-ant-book-p-18-7.out",
+   "max_row_db": 0.12,
+   "gmax_old": 9.61,
+   "gmax_new": 9.69,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec__decks__0070_w8jk-with-0-1-wavelength-sp.out",
+   "max_row_db": 0.08,
+   "gmax_old": 7.67,
+   "gmax_new": 7.74,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_gyrator_1134__Cardioidmodnec2.out",
+   "max_row_db": 0.6,
+   "gmax_old": 6.72,
+   "gmax_new": 6.78,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_ld01_1085__synthetic_ld01.out",
+   "max_row_db": 0.1,
+   "gmax_old": -0.2,
+   "gmax_new": -0.11,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_ld23_1088__synthetic_ld23.out",
+   "max_row_db": 0.04,
+   "gmax_old": 0.85,
+   "gmax_new": 0.81,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_ld5_1082__synthetic_ld5.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.69,
+   "gmax_new": 1.61,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_load_probes_1110__0183.out",
+   "max_row_db": 0.11,
+   "gmax_old": 2.09,
+   "gmax_new": 2.17,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_load_probes_1110__0202.out",
+   "max_row_db": 0.32,
+   "gmax_old": 6.75,
+   "gmax_new": 6.81,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_multi_run_1237__two-port-ground.out",
+   "max_row_db": 0.03,
+   "gmax_old": 10.88,
+   "gmax_new": 10.9,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_multi_run_1237__two-port.out",
+   "max_row_db": 0.03,
+   "gmax_old": 6.69,
+   "gmax_new": 6.71,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_multi_voltage_network_1105__0187.out",
+   "max_row_db": 0.01,
+   "gmax_old": 2.48,
+   "gmax_new": 2.49,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_one_field_ge_1116__WA7ARK-OCF-Load-Xfmr-TL.out",
+   "max_row_db": 0.01,
+   "gmax_old": -0.85,
+   "gmax_new": -0.85,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_one_field_ge_1116__WA7ARK-OCF-LoadOnly.out",
+   "max_row_db": 0.01,
+   "gmax_old": 2.01,
+   "gmax_new": 2.01,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_simnec_1230__dipole-rp-norange.out",
+   "max_row_db": 0.02,
+   "gmax_old": 2.13,
+   "gmax_new": 2.15,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/golden_printouts/bs2/eznec_simnec_1230__dipole-rp-range.out",
+   "max_row_db": 0.02,
+   "gmax_old": 2.13,
+   "gmax_new": 2.15,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0223_dipole-ex6.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.1,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0224_dipole-ex0.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.1,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0225_dipole-ld4.out",
+   "max_row_db": 0.1,
+   "gmax_old": 0.93,
+   "gmax_new": 1.01,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0227_dipole-ld5-copper.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.07,
+   "gmax_new": 2.15,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0228_dipole-10m-free.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.1,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0229_dipole-10m-gn1.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.54,
+   "gmax_new": 2.62,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0230_dipole-10m-gn1-gd.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.99,
+   "gmax_new": 2.07,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0231_dipole-10m-gn2.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.99,
+   "gmax_new": 2.07,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0232_dipole-10m-gn3.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.99,
+   "gmax_new": 2.07,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0234_cardioid-l-network.out",
+   "max_row_db": 0.01,
+   "gmax_old": -1.28,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0235_foursquare-tl.out",
+   "max_row_db": 0.1,
+   "gmax_old": 5.22,
+   "gmax_new": 5.29,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0237_dipole-ex6-elevation.out",
+   "max_row_db": 0.08,
+   "gmax_old": 2.1,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__0238_dipole-ex6-3d.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.1,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p10_fat_dipole.out",
+   "max_row_db": 0.05,
+   "gmax_old": 2.13,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p16_rp_range_gn3.out",
+   "max_row_db": 0.02,
+   "gmax_old": -0.63,
+   "gmax_new": -0.61,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p1_junction.out",
+   "max_row_db": 0.15,
+   "gmax_old": 1.55,
+   "gmax_new": 1.68,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p29_rp_range_gn1.out",
+   "max_row_db": 0.02,
+   "gmax_old": 5.49,
+   "gmax_new": 5.5,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p2_three_frequencies.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.13,
+   "gmax_new": 2.21,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p31_rp_below_horizon_gn3.out",
+   "max_row_db": 0.02,
+   "gmax_old": -2.83,
+   "gmax_new": -2.82,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p6_voltage_source_on_network.out",
+   "max_row_db": 0.01,
+   "gmax_old": -1.28,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/eznec_nec42__probes__p7_gn2_7mhz.out",
+   "max_row_db": 0.09,
+   "gmax_old": -0.79,
+   "gmax_new": -0.72,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/stable_path_loops_2444__hexagon_fed_seg1.out",
+   "max_row_db": 0.22,
+   "gmax_old": 3.08,
+   "gmax_new": 3.3,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/stable_path_loops_2444__rect_corner_fed.out",
+   "max_row_db": 0.12,
+   "gmax_old": 3.1,
+   "gmax_new": 3.16,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-bs2/stable_path_loops_2444__rect_loaded_earlier_2444.out",
+   "max_row_db": 0.08,
+   "gmax_old": 5.0,
+   "gmax_new": 5.06,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sg/eznec_nec42__0229_dipole-10m-gn1.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.54,
+   "gmax_new": 2.62,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sg/eznec_nec42__0230_dipole-10m-gn1-gd.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.99,
+   "gmax_new": 2.07,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sg/eznec_nec42__0231_dipole-10m-gn2.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.99,
+   "gmax_new": 2.07,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sg/eznec_nec42__0232_dipole-10m-gn3.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.99,
+   "gmax_new": 2.07,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0223_dipole-ex6.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.09,
+   "gmax_new": 2.16,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0224_dipole-ex0.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.09,
+   "gmax_new": 2.16,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0225_dipole-ld4.out",
+   "max_row_db": 0.1,
+   "gmax_old": 0.92,
+   "gmax_new": 1.0,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0227_dipole-ld5-copper.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.06,
+   "gmax_new": 2.14,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0228_dipole-10m-free.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.09,
+   "gmax_new": 2.16,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0229_dipole-10m-gn1.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.53,
+   "gmax_new": 2.6,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0230_dipole-10m-gn1-gd.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.98,
+   "gmax_new": 2.06,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0231_dipole-10m-gn2.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.98,
+   "gmax_new": 2.06,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0232_dipole-10m-gn3.out",
+   "max_row_db": 0.09,
+   "gmax_old": 1.98,
+   "gmax_new": 2.06,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0234_cardioid-l-network.out",
+   "max_row_db": 0.01,
+   "gmax_old": -1.28,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0235_foursquare-tl.out",
+   "max_row_db": 0.08,
+   "gmax_old": 5.2,
+   "gmax_new": 5.27,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0237_dipole-ex6-elevation.out",
+   "max_row_db": 0.07,
+   "gmax_old": 2.09,
+   "gmax_new": 2.16,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__0238_dipole-ex6-3d.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.09,
+   "gmax_new": 2.16,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p10_fat_dipole.out",
+   "max_row_db": 0.05,
+   "gmax_old": 2.13,
+   "gmax_new": 2.18,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p16_rp_range_gn3.out",
+   "max_row_db": 0.02,
+   "gmax_old": -0.63,
+   "gmax_new": -0.61,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p1_junction.out",
+   "max_row_db": 0.13,
+   "gmax_old": 1.44,
+   "gmax_new": 1.56,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p29_rp_range_gn1.out",
+   "max_row_db": 0.02,
+   "gmax_old": 5.48,
+   "gmax_new": 5.5,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p2_three_frequencies.out",
+   "max_row_db": 0.09,
+   "gmax_old": 2.12,
+   "gmax_new": 2.19,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p31_rp_below_horizon_gn3.out",
+   "max_row_db": 0.02,
+   "gmax_old": -2.84,
+   "gmax_new": -2.82,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p6_voltage_source_on_network.out",
+   "max_row_db": 0.01,
+   "gmax_old": -1.28,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec4-sinusoidal/eznec_nec42__probes__p7_gn2_7mhz.out",
+   "max_row_db": 0.09,
+   "gmax_old": -0.8,
+   "gmax_new": -0.73,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-bs2/eznec__decks__0020_vertical-over-real-ground.out",
+   "max_row_db": 0.03,
+   "gmax_old": -0.05,
+   "gmax_new": -0.02,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-bs2/eznec__decks__0080_k5rp.out",
+   "max_row_db": 0.23,
+   "gmax_old": 1.49,
+   "gmax_new": 1.5,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-bs2/eznec__decks__0084_n4pc-loop-cq-dec-1990.out",
+   "max_row_db": 0.15,
+   "gmax_old": 7.38,
+   "gmax_new": 7.5,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-sg/eznec__decks__0000_cardioid-l-network-feed.out",
+   "max_row_db": 0.01,
+   "gmax_old": -1.28,
+   "gmax_new": -1.28,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-sg/eznec__decks__0020_vertical-over-real-ground.out",
+   "max_row_db": 0.03,
+   "gmax_old": -0.05,
+   "gmax_new": -0.02,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-sg/eznec__decks__0032_cardioid.out",
+   "max_row_db": 0.15,
+   "gmax_old": 8.16,
+   "gmax_new": 8.22,
+   "other": [],
+   "n_other": 0
+  },
+  {
+   "file": "tests/fixtures/stable_path_goldens/nec5-sg/eznec__decks__0084_n4pc-loop-cq-dec-1990.out",
+   "max_row_db": 0.12,
+   "gmax_old": 9.94,
+   "gmax_new": 10.02,
+   "other": [],
+   "n_other": 0
+  }
+ ]
+}
