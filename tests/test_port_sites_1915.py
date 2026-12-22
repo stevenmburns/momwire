@@ -4,6 +4,12 @@ The oracle throughout is a FRESH solver built with an ordinary extra point
 feed at x, read through `compute_y_matrix()`: it never touches the site path,
 so agreement is the claim "a cached-column combination is the solve with the
 port there", not the site path agreeing with itself.
+
+Both sides are built with `feed_break=False` (momwire#2407, opt-in): with
+the break on, a fresh solve breaks the basis at a point port on a knot or
+a segment centre, and a moving port carries no break of its own, so with the
+break on the identity holds only off every knot and centre
+(tests/test_feed_break_routes_2407.py holds that half).
 """
 
 from __future__ import annotations
@@ -89,11 +95,13 @@ def _feed(deck):
 def _fresh_y(deck, degree, wire, xs):
     """compute_y_matrix of an ordinary solver with a 0 V point feed at each x."""
     feeds = _feed(deck) + [(wire, float(x), 0j) for x in xs]
-    return BSplineSolver(degree=degree, feeds=feeds, **deck).compute_y_matrix()
+    return BSplineSolver(
+        degree=degree, feeds=feeds, feed_break=False, **deck
+    ).compute_y_matrix()
 
 
 def _sites(deck, degree, wire, span=None):
-    s = BSplineSolver(degree=degree, feeds=_feed(deck), **deck)
+    s = BSplineSolver(degree=degree, feeds=_feed(deck), feed_break=False, **deck)
     return s, s.port_sites(wire, span)
 
 
@@ -158,7 +166,7 @@ def test_skipping_the_constraint_machinery_would_fail():
     junction KCL rows. If the site path skipped them it would equal this,
     and this is far from the fresh solve."""
     deck = _bent()
-    solver = BSplineSolver(degree=2, feeds=_feed(deck), **deck)
+    solver = BSplineSolver(degree=2, feeds=_feed(deck), feed_break=False, **deck)
     x = 0.3  # inside the junction-end cell, where the directional basis lives
     geom = solver._build_geometry()
     supp, polys, kcl_A, wk, wbg = solver._build_basis_polynomials(geom)
@@ -192,7 +200,9 @@ def test_shorted_site_is_the_bare_wire():
     terminates back to it."""
     deck = _dipole()
     solver, ps = _sites(deck, 2, 0)
-    z_bare, _ = BSplineSolver(degree=2, feeds=_feed(deck), **deck).compute_impedance()
+    z_bare, _ = BSplineSolver(
+        degree=2, feeds=_feed(deck), feed_break=False, **deck
+    ).compute_impedance()
     y2 = ps.y([2.0])
     assert abs(1 / y2[0, 0] - z_bare) <= REL_TOL * abs(z_bare)
     assert terminate_ports(y2, {1: 0.0})[0, 0] == y2[0, 0]
@@ -325,7 +335,7 @@ def test_span_bounds_the_cache_and_still_agrees():
 )
 def test_refusals(kw, match):
     deck = _dipole(**kw)
-    s = BSplineSolver(degree=2, feeds=_feed(deck), **deck)
+    s = BSplineSolver(degree=2, feeds=_feed(deck), feed_break=False, **deck)
     with pytest.raises(ValueError, match=match):
         s.port_sites(0)
 

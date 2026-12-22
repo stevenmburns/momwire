@@ -5,7 +5,9 @@ that does.
 `feed_break` (an opt-in feature of the B-spline family, `momwire._features`)
 halves a fed segment centre and raises the break knot to multiplicity d. The
 promotion path (momwire#2407) asks every route to give the dense broken
-answer before the feature can be turned on by default. What this file holds,
+answer before the feature can be turned on by default; the flag-off cases
+here pass `feed_break=False`, so they hold whatever its default. What this
+file holds,
 route by route, each with the flag off unchanged:
 
 * the dense basis itself: a knot feed and a halved segment's new knot can
@@ -166,7 +168,7 @@ def test_require_lattice_fft_names_the_break_that_split_the_shapes():
 def test_the_array_block_route_off_is_unchanged_after_a_flag_on_solve():
     kw = _array(2, 4)
     array_block._ARRAY_OP_CACHE.clear()
-    off_fresh = _y(ArrayBlockSolver(**kw))
+    off_fresh = _y(ArrayBlockSolver(feed_break=False, **kw))
     _y(ArrayBlockSolver(feed_break=True, **kw))
     assert np.array_equal(_y(ArrayBlockSolver(feed_break=False, **kw)), off_fresh)
 
@@ -308,7 +310,7 @@ def test_the_sector_route_does_not_drop_the_break():
     s = _built(_screen(feed_break=True, **kw), rotational_symmetry=True)
     assert s._rotational_map is not None
     on = _y(BSplineSolver(**_screen(feed_break=True, **kw)))
-    off = _y(BSplineSolver(**_screen(**kw)))
+    off = _y(BSplineSolver(**_screen(feed_break=False, **kw)))
     move = _rel(on, off)
     assert move > 0.1  # measured 0.118
     assert _rel(_y(s), on) <= SECTOR_VS_DENSE
@@ -343,7 +345,9 @@ def test_the_sector_route_steps_aside_where_the_break_does_not_map(deck):
     make, kw, why = STEPS_ASIDE[deck]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # the idealisation's note
-        served = BSplineSolver(**make(**kw), partial_rotational_symmetry=True)
+        served = BSplineSolver(
+            **make(feed_break=False, **kw), partial_rotational_symmetry=True
+        )
     assert served._rotational_map is not None
     with pytest.warns(RotationalSymmetryDeclined, match=why) as rec:
         s = BSplineSolver(
@@ -354,6 +358,29 @@ def test_the_sector_route_steps_aside_where_the_break_does_not_map(deck):
     assert "feed_break" in s.rotational_symmetry_declined
     dense = BSplineSolver(**make(feed_break=True, **kw))
     assert np.array_equal(_y(s), _y(dense))
+
+
+@pytest.mark.parametrize("kw", ["rotational_symmetry", "partial_rotational_symmetry"])
+def test_the_sector_route_steps_aside_where_the_break_engages_the_exact_kernel(kw):
+    """exact_kernel="auto" asks each break's segments (momwire#2418), so on
+    the reduced kernel a break engages the exact ring kernel on the dense
+    solve; the sector route's restricted rows never take it ("auto" is False
+    there), so carrying the break would answer ~1e-3 off the dense solve. It
+    steps aside: the dense answer bit for bit, with the note. Flag off,
+    nothing engages and the route is taken as before."""
+    dense = BSplineSolver(**_screen(exact_kernel="auto", feed_break=True))
+    assert dense.exact_kernel is True  # the break's halves engaged it
+    with pytest.warns(RotationalSymmetryDeclined, match="exact ring kernel") as rec:
+        s = BSplineSolver(**_screen(exact_kernel="auto", feed_break=True), **{kw: True})
+    assert f"{kw}=True: solved densely" in str(rec[0].message)
+    assert s._rotational_map is None and s.exact_kernel is True
+    assert np.array_equal(_y(s), _y(dense))
+    off = _built(_screen(exact_kernel="auto", feed_break=False), **{kw: True})
+    assert off._rotational_map is not None and off.exact_kernel is False
+    assert (
+        BSplineSolver(**_screen(exact_kernel="auto", feed_break=False)).exact_kernel
+        is False
+    )
 
 
 def test_the_split_carries_a_lone_break_outside_r(monkeypatch):
@@ -373,7 +400,7 @@ def test_the_split_carries_a_lone_break_outside_r(monkeypatch):
 def test_the_sector_keyword_off_still_takes_the_route():
     with warnings.catch_warnings():
         warnings.simplefilter("error", RotationalSymmetryDeclined)
-        s = BSplineSolver(**_screen(rotational_symmetry=True))
+        s = BSplineSolver(**_screen(feed_break=False, rotational_symmetry=True))
     assert s._rotational_map is not None
     assert s.rotational_symmetry_declined is None
 
@@ -439,11 +466,14 @@ def test_port_sites_moving_port_carries_no_break_of_its_own():
     fresh = _y(_fed((ON_KNOT,), feed_break=True))
     assert _rel(np.asarray(sites.y([ON_KNOT])), fresh) > 1e-3
     off = _fed(feed_break=False).port_sites(0)
-    assert _rel(np.asarray(off.y([ON_KNOT])), _y(_fed((ON_KNOT,)))) <= 1e-10
+    off_fresh = _y(_fed((ON_KNOT,), feed_break=False))
+    assert _rel(np.asarray(off.y([ON_KNOT])), off_fresh) <= 1e-10
 
 
-def test_port_sites_off_is_silent(recwarn):
-    _fed().port_sites(0)
+@pytest.mark.parametrize("feed_break", [False, None])
+def test_port_sites_off_and_by_default_is_silent(recwarn, feed_break):
+    # only an explicit ask says the moving port carries no break of its own
+    _fed(feed_break=feed_break).port_sites(0)
     assert not [w for w in recwarn if issubclass(w.category, bspline.FeedBreakDeclined)]
 
 
