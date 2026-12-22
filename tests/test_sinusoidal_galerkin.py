@@ -844,7 +844,9 @@ _MATCHED_FEED = {"feed_model": "segment"}
 _SCHEMES = {
     "gal": lambda kw: _direct_sg(**kw, **_MATCHED_FEED),
     "coll": lambda kw: SinusoidalSolver(**kw),
-    "bspl": lambda kw: BSplineSolver(**kw, degree=2),
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+    # the flag-off bs2 that `M3_REFS` / `M4_REFS` were measured against.
+    "bspl": lambda kw: BSplineSolver(**kw, degree=2, feed_break=False),
 }
 
 
@@ -1661,10 +1663,10 @@ def _fixture_z(cls, name, frac, ground, **over):
     ]
 
 
-def _fixture_free_z(cls, name, frac):
+def _fixture_free_z(cls, name, frac, **over):
     kw = dict(GEOMS[(name, frac)])
     extra = {"degree": 2} if cls is BSplineSolver else {}
-    return cls(**kw, **extra).compute_impedance()[0]
+    return cls(**kw, **extra, **over).compute_impedance()[0]
 
 
 @pytest.mark.parametrize("name,frac", M4_FIXTURES)
@@ -1692,9 +1694,11 @@ def test_g4_ground_increment_matches_dense_bspline(name, frac, ground):
     d_gal = _fixture_z(_direct_sg, name, frac, ground) - _fixture_free_z(
         _direct_sg, name, frac
     )
-    d_bs = _fixture_z(BSplineSolver, name, frac, ground) - _fixture_free_z(
-        BSplineSolver, name, frac
-    )
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+    # the flag-off bs2 this agreement was measured against.
+    d_bs = _fixture_z(
+        BSplineSolver, name, frac, ground, feed_break=False
+    ) - _fixture_free_z(BSplineSolver, name, frac, feed_break=False)
     rel = abs(d_gal - d_bs) / abs(d_bs)
     assert rel < 1.5e-3, (
         f"{name} h={frac} {ground}: ground increment differs from dense bspline "

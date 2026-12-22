@@ -83,7 +83,9 @@ def test_the_fan_reads_its_impedance_not_the_issues():
 def test_it_agrees_with_the_other_families(n_radials):
     deck = _free(n_radials)
     sg = _z(SinusoidalGalerkinSolver, deck)
-    bs = _z(BSplineSolver, deck)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+    # the flag-off bs2 this agreement was measured against.
+    bs = _z(BSplineSolver, {**deck, "feed_break": False})
     pm = _z(SinusoidalSolver, deck)
     assert abs(sg - bs) < 0.02 * abs(bs)
     assert abs(sg - pm) < 0.03 * abs(pm)

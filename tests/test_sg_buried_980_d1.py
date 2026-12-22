@@ -178,7 +178,7 @@ def test_deep_burial_approaches_the_infinite_medium_solve():
 
 
 @pytest.mark.parametrize(("deck", "depth"), sorted(NEC5))
-def test_depth_ladder_against_bspline_and_nec5(deck, depth):
+def test_depth_ladder_against_bspline_and_nec5(deck, depth, monkeypatch):
     """SG vs bspline at the cross-basis floor, and the SAME offset band
     against NEC-5 that bspline sits in.
 
@@ -189,6 +189,11 @@ def test_depth_ladder_against_bspline_and_nec5(deck, depth):
     does not reproduce at this N.
     """
     from test_buried_serve_553 import buried_dipole
+
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+    # the flag-off bs2 this agreement was measured against (`buried_dipole`
+    # takes no keyword, so the variable says it).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
 
     vertical = deck == "bvd1"
     z_sg = z_of(sg_dipole(n=11, depth=depth, vertical=vertical))
@@ -208,7 +213,7 @@ def test_depth_ladder_against_bspline_and_nec5(deck, depth):
     )
 
 
-def test_the_shallow_horizontal_row_is_its_own_row():
+def test_the_shallow_horizontal_row_is_its_own_row(monkeypatch):
     """`bhd1` at 0.15 m sits 1.94 % off NEC-5 where every other row sits at
     1.746 +- 0.005 %, and that is the row with by far the largest interface
     term (-4.1 % from 0.15 m to 1 m, against -0.75 % vertical).
@@ -219,6 +224,10 @@ def test_the_shallow_horizontal_row_is_its_own_row():
     """
     from test_buried_serve_553 import buried_dipole
 
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+    # the flag-off bs2 this agreement was measured against (`buried_dipole`
+    # takes no keyword, so the variable says it).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     z_sg = z_of(sg_dipole(n=11, depth=0.15, vertical=False))
     b, _fed = buried_dipole(n=11, depth=0.15, vertical=False)
     off_sg = (abs(z_sg) - abs(NEC5[("bhd1", 0.15)])) / abs(NEC5[("bhd1", 0.15)])
