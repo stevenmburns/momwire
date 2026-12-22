@@ -160,7 +160,13 @@ def test_the_gate_jobs_run_the_staged_tree_for_both_bases():
     assert "dist/one" in handoff["with"]["path"]
     for gate in ("windows-nopython-fat", "windows-nopython-launcher"):
         job = jobs[gate]
-        assert job["needs"] == "windows-nopython"
+        # The launcher job also takes windows-reference's built extensions
+        # (momwire#2227: it installs them instead of compiling its own).
+        assert job["needs"] == (
+            ["windows-nopython", "windows-reference"]
+            if gate.endswith("-launcher")
+            else "windows-nopython"
+        )
         assert job["strategy"]["matrix"]["basis"] == ["razor2p", "bs2"]
         assert job["strategy"]["fail-fast"] is False
         fetched = [
@@ -168,7 +174,10 @@ def test_the_gate_jobs_run_the_staged_tree_for_both_bases():
             for s in job["steps"]
             if s.get("uses", "").startswith("actions/download-artifact")
         ]
-        assert [s["with"] for s in fetched] == [{"name": name, "path": "dist"}]
+        reference = [{"name": "windows-reference-ext", "path": "src/momwire"}]
+        assert [s["with"] for s in fetched] == [{"name": name, "path": "dist"}] + (
+            reference if gate.endswith("-launcher") else []
+        )
         assert not [s for s in job["steps"] if "cmake" in s.get("run", "")]
         runs = "\n".join(s.get("run", "") for s in job["steps"])
         assert "foreach ($v in 'avx2', 'sse2')" in runs
