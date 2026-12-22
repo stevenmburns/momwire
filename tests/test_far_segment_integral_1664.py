@@ -1,9 +1,10 @@
 """The far field integrates the solved current along each segment
 (momwire#1664) instead of summing one trapezoid moment per segment.
 
-The ANALYTIC ORACLE. Inside one segment bs2's solved current is a quadratic
-in arc and sinusoidal's is ``A + B sin ku + C cos ku`` (u from the segment's
-centre). Each is fitted EXACTLY from three samples of ``currents_at_knots``
+The ANALYTIC ORACLE. Inside one span of the SOLVED mesh bs2's current is a
+quadratic in arc and sinusoidal's is ``A + B sin ku + C cos ku`` (u from the
+span's centre). `feed_break` solves a fed segment as two spans, so there the
+oracle integrates each half. Each is fitted EXACTLY from three samples of ``currents_at_knots``
 (a fourth sample checks the shape), and its far-field moment
 
     M = Σ_seg t̂ e^{jk r̂·r_c} ∫_{-H}^{H} I(u) e^{jαu} du,    α = k r̂·t̂
@@ -22,7 +23,6 @@ import numpy as np
 import pytest
 
 from momwire import BSplineSolver, SinusoidalSolver
-from momwire import RazorSolver
 from momwire._element_currents import FAR_GAUSS_POINTS, FAR_GAUSS_T, FAR_GAUSS_W
 from momwire._far_readout import Ground, pattern_fields
 
@@ -34,7 +34,7 @@ THETAS = np.array([10.0, 30.0, 50.0, 70.0, 90.0])
 PHIS = np.array([0.0, 40.0])
 
 
-def dipole(n, feed_frac=0.5, tilt=False):
+def dipole(n, feed_frac=0.5, tilt=False, radius=1e-3):
     top = (0.3 * L, 0.2 * L, 0.5 * L) if tilt else (0.0, 0.0, 0.5 * L)
     a = np.array(top)
     a = a * (0.5 * L / np.linalg.norm(a))
@@ -42,7 +42,7 @@ def dipole(n, feed_frac=0.5, tilt=False):
         wires=[np.array([-a, a])],
         n_per_edge_per_wire=[[n]],
         wavelength=WL,
-        wire_radius=1e-3,
+        wire_radius=radius,
         feeds=[(0, feed_frac * L, 1.0 + 0j)],
     )
 
@@ -92,21 +92,33 @@ def _poly_moments(alpha, H, n_max=2, terms=40):
     return out
 
 
+def _solved_spans(s, family, c):
+    """The arcs of the SOLVED mesh's knots on the one wire: bspline's own
+    `arc_at_knot` (feed_break's halving knots included), sinusoidal's the
+    chords' running sum. Read from the solver, not from `far_elements`."""
+    if family == "bspline":
+        return np.asarray(s._build_geometry()["per_wire"][0]["arc_at_knot"])
+    _mid, _m, nodes, _d = s.element_currents(c)  # the knots only
+    return np.concatenate(
+        [[0.0], np.cumsum(np.linalg.norm(np.diff(nodes, axis=0), axis=1))]
+    )
+
+
 def analytic_moment(s, c, family):
     """Closed-form M over the (theta, phi) grid of the solver's own current."""
     assert len(s.wires_polylines) == 1  # one straight wire per oracle deck
     _mid, _m, nodes, _d = s.element_currents(c)
-    lo, hi = nodes[:-1], nodes[1:]
-    chord = hi - lo
-    h = np.linalg.norm(chord, axis=1)
-    arc0 = np.concatenate([[0.0], np.cumsum(h)])[:-1]
+    p0 = nodes[0]
+    t_hat = (nodes[-1] - nodes[0]) / np.linalg.norm(nodes[-1] - nodes[0])
+    arcs = _solved_spans(s, family, c)
     rhat = _rhat()
     M = np.zeros((*rhat.shape[:2], 3), dtype=complex)
     u_fit = np.array([-0.3, 0.05, 0.35])
-    for i in range(h.size):
-        H = 0.5 * h[i]
-        u = np.concatenate([u_fit, [0.2]]) * h[i]
-        cur = s.currents_at_knots(c, [arc0[i] + H + u])[0]
+    for i in range(arcs.size - 1):
+        h_i = arcs[i + 1] - arcs[i]
+        H = 0.5 * h_i
+        u = np.concatenate([u_fit, [0.2]]) * h_i
+        cur = s.currents_at_knots(c, [arcs[i] + H + u])[0]
         if family == "bspline":
             basis = np.stack([u**0, u, u**2], 1)
         else:
@@ -114,8 +126,7 @@ def analytic_moment(s, c, family):
         coef = np.linalg.solve(basis[:3], cur[:3])
         # the fourth sample: the current IS this shape inside the segment
         assert abs(basis[3] @ coef - cur[3]) <= 1e-9 * np.max(np.abs(cur)), i
-        t_hat = chord[i] / h[i]
-        rc = 0.5 * (lo[i] + hi[i])
+        rc = p0 + t_hat * (arcs[i] + H)
         alpha = K * (rhat @ t_hat)
         if family == "bspline":
             integral = _poly_moments(alpha, H) @ coef
@@ -163,17 +174,81 @@ def test_the_pattern_is_the_closed_form_integral_of_the_solved_current(
     assert err_off > 3e-3, err_off
 
 
-def test_a_linear_current_keeps_the_trapezoid_bit_for_bit():
-    # razor2p and bs1 carry a current linear between knots: the trapezoid IS
-    # its integral, and their far field is the one before momwire#1664.
-    for s in (
-        solve(RazorSolver, bent(9))[0:2],
-        solve(BSplineSolver, dict(bent(9), degree=1))[0:2],
-    ):
-        solver, c = s
-        mid, mom = solver.far_elements(c)
-        mid0, mom0, _n, _d = solver.element_currents(c)
-        assert np.array_equal(mid, mid0) and np.array_equal(mom, mom0)
+def _oracle_error(s, c, p_in, family):
+    et_ref, ep_ref = _e_from_moment(analytic_moment(s, c, family), p_in)
+    scale = np.max(np.hypot(np.abs(et_ref), np.abs(ep_ref)))
+    et, ep, _gv, _gh = fields(s, c, p_in)
+    return max(np.max(np.abs(et - et_ref)), np.max(np.abs(ep - ep_ref))) / scale
+
+
+@pytest.mark.parametrize("tilt", [False, True])
+def test_feed_breaks_fed_segment_is_integrated_half_by_half(tilt):
+    # feed_break (momwire#2407) solves the fed segment as two spans and breaks
+    # the basis at its centre: the current is C0 with a slope kink there, so
+    # one rule across the caller's segment is not exact. far_elements
+    # integrates each half; the oracle (each SOLVED span in closed form)
+    # holds it to round-off. The single rule across the kink misses.
+    s, c, p_in = solve(BSplineSolver, dict(dipole(11, tilt=tilt), feed_break=True))
+    arcs = _solved_spans(s, "bspline", c)
+    assert arcs.size == 13, arcs.size  # 11 caller segments, the fed one halved
+    assert s._far_halved() == [(5,)]
+    err = _oracle_error(s, c, p_in, "bspline")
+    assert err < 1e-12, err
+    mid, _mom = s.far_elements(c)
+    assert mid.shape[0] == 12 * FAR_GAUSS_POINTS
+    s._far_halved = lambda: [()]  # one 4-point rule across the kink
+    err_one_rule = _oracle_error(s, c, p_in, "bspline")
+    assert err_one_rule > 1e3 * max(err, 1e-15), (err_one_rule, err)
+
+
+@pytest.mark.parametrize("tilt", [False, True])
+def test_without_feed_break_no_segment_is_halved(tilt):
+    s, c, p_in = solve(BSplineSolver, dict(dipole(11, tilt=tilt), feed_break=False))
+    assert s._far_halved() == [()]
+    assert s.far_elements(c)[0].shape[0] == 11 * FAR_GAUSS_POINTS
+    assert _oracle_error(s, c, p_in, "bspline") < 1e-12
+
+
+def _twin_deck(n):
+    """Three wires: a fed multi-edge wire with unequal per-edge counts, a
+    parasite joined to its far end, and a second parasite listed twice, the
+    copy reversed (solved once, momwire#1042: the copy reads zero current)."""
+    par = np.array([(1.5, 0.0, -4.0), (1.5, 0.0, 4.0)])
+    return dict(
+        wires=[
+            np.array([(0.0, 0.0, -5.0), (0.0, 0.0, 3.0), (2.5, 0.0, 4.5)]),
+            np.array([(2.5, 0.0, 4.5), (4.0, 1.0, 4.5)]),
+            par,
+            par[::-1].copy(),
+        ],
+        n_per_edge_per_wire=[[n, max(n // 3, 2)], [3], [n - 2], [n - 2]],
+        wavelength=WL,
+        wire_radius=1e-3,
+        feeds=[(0, 4.0, 1.0 + 0j)],
+        junctions=[[(0, "end"), (1, "start")]],
+    )
+
+
+def _e_of(mid, mom, p_in):
+    et, ep, _gv, _gh = pattern_fields(mid, mom, K, THETAS, PHIS, FREE, 0.0, 7e6, p_in)
+    return np.concatenate([et.ravel(), ep.ravel()])
+
+
+@pytest.mark.filterwarnings("ignore:.*listed twice")
+@pytest.mark.parametrize("cls", [BSplineSolver, SinusoidalSolver])
+def test_a_multi_wire_deck_matches_a_brute_force_resample(cls):
+    # A second walk: `element_currents(subdiv=64)` samples the same current
+    # at 64 points a segment through `wire_knots` / `wire_arcs` (the midpoint
+    # rule, error ~ (kh/64)^2), with none of far_elements' own index
+    # algebra (the per-wire split, the pieces, the dedup's zero copy).
+    s, c, p_in = solve(cls, _twin_deck(9))
+    assert getattr(s, "_wire_dedup", None) is not None  # the twin was dropped
+    ref = _e_of(*s.element_currents(c, subdiv=64)[:2], p_in)
+    scale = np.max(np.abs(ref))
+    err = np.max(np.abs(_e_of(*s.far_elements(c), p_in) - ref)) / scale
+    trap = np.max(np.abs(_e_of(*s.element_currents(c)[:2], p_in) - ref)) / scale
+    assert err < 1e-5, err
+    assert trap > 1e-3, trap
 
 
 @pytest.mark.parametrize("cls", [BSplineSolver, SinusoidalSolver])
@@ -254,21 +329,58 @@ def test_the_nec42_sinusoidal_slot_prints_nec2cs_row():
     assert _totals(_nec4.render(DIPOLE_DECK, basis="sinusoidal")) == NEC2C_ROW
 
 
+# The NEC-5 seam's row: its knot feed is a node gap, one digit off the
+# converged row at 10 degrees. The trapezoid printed -13.77 / -4.50 / -0.65 /
+# +1.25 there, so this row too separates the integral from it.
+NEC5_ROW = [-13.77, -4.49, -0.64, 1.25]
+
+
 def test_every_bs2_door_prints_the_converged_row():
     # bs2's integral at N = 11 sits at nec2c's own N = 81 pattern, the
     # converged one: to the printed digit on the NEC-2 portal and the NEC-4.2
-    # slot, and within one digit on the NEC-5 seam, whose knot feed is a node
-    # gap (-13.77 at 10 degrees).
+    # slot, and NEC5_ROW on the NEC-5 seam.
     from momwire.dropin.nec2c import _nec2d
     from momwire.dropin.nec5 import _nec4, _shell
 
-    for render in (
-        _nec2d.render,
-        lambda t: _shell.render(t, basis="bs2"),
-        lambda t: _nec4.render(t, basis="bs2"),
-    ):
-        got = _totals(render(DIPOLE_DECK))
-        assert np.max(np.abs(np.subtract(got, NEC2C_CONVERGED_ROW))) <= 0.0101, got
+    assert _totals(_nec2d.render(DIPOLE_DECK)) == NEC2C_CONVERGED_ROW
+    assert _totals(_nec4.render(DIPOLE_DECK, basis="bs2")) == NEC2C_CONVERGED_ROW
+    assert _totals(_shell.render(DIPOLE_DECK, basis="bs2")) == NEC5_ROW
+
+
+_TIMING = ("RUN TIME", "SEC.", "momwire 0.")
+
+
+def _masked(printout):
+    return [ln for ln in printout.splitlines() if not any(t in ln for t in _TIMING)]
+
+
+def test_bs1_keeps_the_trapezoid_at_the_seam(monkeypatch):
+    # bs1's current is linear between knots, so the trapezoid is its
+    # integral and its printout is the one before momwire#1664. Held at the
+    # seam, through the production readout: the served printout is the one
+    # the trapezoid prints, and NOT the one the Gauss sources would (so the
+    # comparison can see the gate). The C++ seams build degree 2 only (the
+    # literal in `_nec5_bspline_seam_core.cpp`'s `build_basis` call), so bs1
+    # never reaches a C++ far field to gate.
+    from momwire import _element_currents as EC
+    from momwire.dropin.nec5 import _nec4
+
+    served = _masked(_nec4.render(DIPOLE_DECK, basis="bs1"))
+    orig = EC._ElementCurrents.far_elements
+
+    def forced(on):
+        def far(self, coeffs, **kw):
+            self._far_integrates = on
+            return orig(self, coeffs, **kw)
+
+        return far
+
+    monkeypatch.setattr(EC._ElementCurrents, "far_elements", forced(False))
+    trapezoid = _masked(_nec4.render(DIPOLE_DECK, basis="bs1"))
+    monkeypatch.setattr(EC._ElementCurrents, "far_elements", forced(True))
+    integrated = _masked(_nec4.render(DIPOLE_DECK, basis="bs1"))
+    assert served == trapezoid
+    assert served != integrated
 
 
 def _average_gain(s, c, p_in, mid, mom):
@@ -285,11 +397,65 @@ def _average_gain(s, c, p_in, mid, mom):
 @pytest.mark.parametrize("deck", [dipole, bent])
 def test_bs2s_pattern_carries_the_input_power(deck):
     # A PHYSICAL oracle. bs2 is Galerkin: the input power Re(V I*)/2 is the
-    # power its current radiates, exactly, so the pattern of THAT current
-    # must average to unit gain. The integral does (5e-9 measured, the
-    # constants' rounding); the trapezoid drops 1.4 % at N = 11.
+    # power its current radiates, so the pattern of THAT current must average
+    # to unit gain. The integral does, to 5.0e-9 at a = 1 mm; the trapezoid
+    # drops 1.4 % at N = 11.
     s, c, p_in = solve(BSplineSolver, deck(11))
     on = _average_gain(s, c, p_in, *s.far_elements(c))
     off = _average_gain(s, c, p_in, *s.element_currents(c)[:2])
     assert abs(on - 1.0) < 1e-7, on
     assert abs(off - 1.0) > 5e-3, off
+
+
+def test_the_power_residual_is_the_thin_wire_radius_term():
+    # What the 5.0e-9 above is. It is the same at N = 11 and 41 and on a 24,
+    # 48 or 96-point sphere, so it is neither mesh nor quadrature; the Gauss
+    # constants are exact to 1e-16. It is the thin-wire kernel's radius: it
+    # scales as a², about 0.8 (ka)²/4 (4.3e-9 at a = 1 mm, 4.3e-11 at
+    # 0.1 mm), over a floor of 6.8e-10 that does not move with a (the same
+    # at 0.1 mm and 0.01 mm; where it comes from is not established here).
+    def residual(a):
+        s, c, p_in = solve(BSplineSolver, dipole(11, radius=a))
+        return _average_gain(s, c, p_in, *s.far_elements(c)) - 1.0
+
+    r1, r01, r001 = residual(1e-3), residual(1e-4), residual(1e-5)
+    floor = r001
+    assert 5e-10 < floor < 9e-10, floor
+    assert abs(r01 - floor) < 1e-10, (r01, floor)
+    ka = K * 1e-3
+    assert 0.7 < (r1 - floor) / (ka * ka / 4.0) < 0.9, (r1, floor)
+
+
+@pytest.mark.parametrize(
+    "ground,z0",
+    [
+        (Ground("free"), 2.0),
+        (Ground("pec"), 2.0),
+        (Ground("refl", 13.0, 0.005), 2.0),
+        (Ground("sommerfeld", 13.0, 0.005), -1.0),  # a buried wire: transmitted
+    ],
+)
+def test_a_chunked_readout_is_the_whole_one(monkeypatch, ground, z0):
+    # 4x the sources makes a fine sphere on a large deck 4x the memory, so a
+    # grid past _FAR_CHUNK_ELEMENTS pairs is read out in direction chunks.
+    # Each direction's sum reads only its own row of each array: the chunked
+    # answer is the whole grid's to the bit.
+    from momwire import _far_readout as FR
+
+    s, c, _p = solve(
+        BSplineSolver,
+        dict(dipole(21), wires=[np.array([(0.0, 0.0, z0), (3.0, 1.0, z0 + 0.9 * L)])]),
+    )
+    mid, mom = s.far_elements(c)
+    k, th, ph = (
+        K,
+        np.radians(np.linspace(0.0, 90.0, 23)),
+        np.radians(np.arange(0, 360, 10.0)),
+    )
+    whole = FR._far_moments(mid, mom, k, th, ph, ground, 0.0, 7e6)
+    for chunk in (mid.shape[0] * ph.size * 5, mid.shape[0] * 7, mid.shape[0]):
+        monkeypatch.setattr(FR, "_FAR_CHUNK_ELEMENTS", chunk)
+        part = FR._far_moments(mid, mom, k, th, ph, ground, 0.0, 7e6)
+        assert np.array_equal(part[0], whole[0]) and np.array_equal(
+            part[1], whole[1]
+        ), chunk
