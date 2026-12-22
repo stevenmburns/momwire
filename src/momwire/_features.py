@@ -241,9 +241,11 @@ class Retired:
 
 
 # The retired features: {name: Retired}. Read by `bind` (the keyword), by
-# `requested` / `enabled` / `check` / `default_on` (a caller naming one),
-# and by `_warn_removed_env` (the variable); never by `active` or `stamp`,
-# so a retired name is never on line 2. The executables read this table as
+# every query naming one (`requested`, `enabled`, `check`, `default_on`,
+# `certified`, `honours`, `family`, `withheld`: each has a retired answer),
+# and by `_warn_removed_env` / `take_retired_env_notes` (the variable; the
+# drop-in shell prints the latter on its real stderr); never by `active` or
+# `stamp`, so line 2 never names one as a feature. The executables read this table as
 # RETIRED_FEATURES in standalone/exe_features.h (scripts/gen_exe_features_
 # header.py) and restate the notice; the warm-server clients'
 # FEATURE_RETIRED (`momwire_serve_client`, the C client) leave a retired
@@ -286,6 +288,33 @@ def retired_note(name: str) -> str:
     return RETIRED_NOTE.format(
         name=r.name, release=r.release, issue=r.issue, path=r.path
     )
+
+
+def retired_env_notes() -> list[str]:
+    """The notes the environment asks for: one :func:`retired_note` for each
+    retired feature whose variable is set to its deleted path (a value whose
+    on-ness is not `answer`), in registry order."""
+    notes = []
+    for r in RETIRED.values():
+        value = _set(r.env)
+        if value is not None and (value.lower() in _ON) != r.answer:
+            notes.append(retired_note(r.name))
+    return notes
+
+
+_retired_env_noted = False
+
+
+def take_retired_env_notes() -> list[str]:
+    """The environment's retired notes (:func:`retired_env_notes`) for a
+    launcher to print on its own stderr, once a process: the first call
+    returns them and the later calls, and the library's own
+    ``FutureWarning`` for them (:func:`_warn_removed_env`), say nothing."""
+    global _retired_env_noted
+    if _retired_env_noted:
+        return []
+    _retired_env_noted = True
+    return retired_env_notes()
 
 
 def _note_retired(name: str, value: object, stacklevel: int = 3) -> bool:
@@ -1934,10 +1963,8 @@ def _warn_removed_env() -> None:
     for var in REMOVED_ENV:
         if _set(var) is not None:
             warnings.warn(removed_env_note(var), FutureWarning, stacklevel=4)
-    for r in RETIRED.values():
-        value = _set(r.env)
-        if value is not None and (value.lower() in _ON) != r.answer:
-            warnings.warn(retired_note(r.name), FutureWarning, stacklevel=4)
+    for note in take_retired_env_notes():
+        warnings.warn(note, FutureWarning, stacklevel=4)
 
 
 def _env_value(feature: Feature) -> bool | None:
@@ -1962,9 +1989,12 @@ def requested(name: str, kwarg_value: object = None) -> bool | None:
     None), else its variable's (:func:`_env_value`), else None, when nothing
     asked and the default decides. A route with a default of its own (the
     NEC-2 launcher's `nec2_end_cap`) reads this to apply it only then. A
-    retired feature (:data:`RETIRED`) answers what every caller gets."""
+    retired feature (:data:`RETIRED`) answers None the same way when nothing
+    asked (keyword None, variable unset), else what every caller gets."""
     if name in RETIRED:
         _warn_removed_env()
+        if kwarg_value is None and _set(RETIRED[name].env) is None:
+            return None
         return _note_retired(name, kwarg_value)
     if kwarg_value is not None:
         return bool(kwarg_value)
@@ -1989,7 +2019,10 @@ def default_on(name: str, context: str | None = None) -> bool:
 
 def family(name: str, solver: str | None) -> FamilyReach | None:
     """Feature `name`'s row for solver family `solver` (``families``), or
-    None when it has none (the feature's own reach, kind and drift apply)."""
+    None when it has none (the feature's own reach, kind and drift apply).
+    A retired feature has none."""
+    if name in RETIRED:
+        return None
     for fam in FEATURES[name].families:
         if fam.solver == solver:
             return fam
@@ -2005,7 +2038,10 @@ def _decide(
     """(asked on, withheld): what :func:`enabled` decides before refusing.
 
     The order: the keyword, then the variable, then a pragma, then the
-    default. On, a native family row outside its reach is withheld."""
+    default. On, a native family row outside its reach is withheld. A
+    retired feature: what every caller gets, never withheld."""
+    if name in RETIRED:
+        return RETIRED[name].answer, False
     if kwarg_value is not None:
         on = bool(kwarg_value)
     else:
@@ -2042,6 +2078,8 @@ def enabled(
 
 
 def _withheld_here(name: str, solver: str | None, context: str | None) -> bool:
+    if name in RETIRED:
+        return False
     fam = family(name, solver)
     if fam is None or fam.kind != "native":
         return False
@@ -2058,13 +2096,17 @@ def withheld(
 ) -> bool:
     """Whether `name` was asked for on family `solver` and stayed off because
     that family's row is native and outside its reach here (:func:`enabled`'s
-    soft refusal), so a solver can say why it did not reuse."""
+    soft refusal), so a solver can say why it did not reuse. A retired
+    feature never is: nothing of it is left to withhold."""
     return _decide(name, kwarg_value, solver, context)[1]
 
 
 def honours(name: str, solver: str) -> bool:
     """Whether the solver family `solver` (a :data:`SOLVERS` name, a solver
-    class's ``FEATURE_SOLVER``) honours feature `name`."""
+    class's ``FEATURE_SOLVER``) honours feature `name`. No family honours
+    a retired one (:data:`RETIRED`): no solver reads it."""
+    if name in RETIRED:
+        return False
     return solver in FEATURES[name].solvers
 
 
@@ -2109,6 +2151,12 @@ def bind(
         raise ValueError(f"no solver family {kind!r} in the feature registry")
     for name in [n for n in kwargs if n in RETIRED]:
         _note_retired(name, kwargs.pop(name), stacklevel=4)
+    retired = sorted(set(deferred) & set(RETIRED))
+    if retired:
+        raise TypeError(
+            f"bind: {', '.join(retired)} is retired (momwire._features.RETIRED) and "
+            "cannot be deferred: there is nothing left to resolve"
+        )
     unknown = sorted((set(kwargs) | set(deferred)) - set(FEATURES))
     if unknown:
         raise TypeError(f"bind: no feature named {', '.join(unknown)}")
@@ -2301,7 +2349,10 @@ def certified(
 ) -> bool:
     """Whether `name` is certified where it is running: on solver family
     `solver`, as far as that family's row reaches (:func:`family`), else as
-    far as the feature does."""
+    far as the feature does. A retired feature (:data:`RETIRED`) is: what
+    every caller now gets is the default path, which runs everywhere."""
+    if name in RETIRED:
+        return True
     level = current_level(
         context, basis=basis, platform=platform, variant=variant, toolchain=toolchain
     )
@@ -2392,7 +2443,10 @@ def _certified_as_run(name: str, solver: str | None, context: str) -> bool:
     certified, and so is its row for family `solver` when it has one (with
     `solver` None, every family's row the environment turns it on for that
     is not withheld). A feature reaches as far as its widest family; what
-    runs on a family is that family's row."""
+    runs on a family is that family's row. A retired one: True, as
+    :func:`certified` (it is never on in the environment, :func:`active`)."""
+    if name in RETIRED:
+        return True
     if not certified(name, context):
         return False
     feature = FEATURES[name]

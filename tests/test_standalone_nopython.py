@@ -835,7 +835,8 @@ def test_a_retired_feature_runs_as_unset(value, tmp_path):
     whose on path was deleted) set: the executable no longer refuses it with
     exit 2; it answers the EFHW byte for byte as with it unset, which is the
     launcher's answer too, with nothing on line 2, and an on value draws the
-    registry's one-line notice on stderr while "0" is accepted quietly."""
+    registry's one-line notice on stderr, from the executable and from the
+    launcher alike, while "0" is accepted quietly."""
     from momwire import _features
 
     var = _features.RETIRED["crossing_table"].env
@@ -860,6 +861,9 @@ def test_a_retired_feature_runs_as_unset(value, tmp_path):
     assert b"+" not in got.split(b"\n")[1]
     note = _features.retired_note("crossing_table") + "\n"
     assert exe.stderr.decode() == ("" if value == "0" else note)
+    # The launcher (the thin client: a warm server's answer, or its one-shot
+    # child) prints the same one line, and nothing for "0".
+    assert ref.stderr.decode() == ("" if value == "0" else note)
 
 
 def _prepared(d, prepare):

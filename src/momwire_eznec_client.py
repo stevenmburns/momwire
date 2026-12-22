@@ -443,6 +443,12 @@ def main(argv: list[str] | None = None) -> int:
         if shown:
             # Already within one process's cap: the server capped it.
             _write_advisories(shown, deck_path)
+        # A retired feature's variable (momwire#1878): the server keys
+        # nothing for it and warns from its own environment, so the note
+        # is this process's to print. The one-shot and stream children print
+        # their own (`_shell._advisories_routed`).
+        for note in _mech.retired_env_notes():
+            print(note, file=sys.stderr, flush=True)
         if timed:
             _report_times(line, started, wrote)
         return 0

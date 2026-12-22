@@ -93,17 +93,33 @@ an opt-in; see the opt-in rule at the end of this section); the
 - `RETIRED` (`_features.py`) is a read-only mapping, name -> `Retired`:
   the release and issue that retired it, `answer` (what every caller now
   gets: False for an opt-in, True for a default-on), `path` (the notice's
-  words for what is used instead), `env` and `kwarg`. `bind` accepts the
-  kwarg and binds nothing; `requested` / `enabled` / `default_on` return
-  `answer`; `check` has nothing to refuse; `active` and `stamp` never see
-  it, so it is never on line 2. A request for the deleted path (a value
-  other than `answer`) prints `RETIRED_NOTE` once as a `FutureWarning`
-  (the variable once a process, with the removed variables); a request
-  for `answer` is quiet. The exes read it as `RETIRED_FEATURES`
-  (generated into `standalone/exe_features.h`), skip the variable instead
-  of exiting 2, and print the same sentence on stderr. Both warm-server
-  clients list it in `FEATURE_RETIRED` and leave it out of the server key,
-  so the call reaches the server every other call does.
+  words for what is used instead), `env` and `kwarg`.
+  - Every registry query answers it without a KeyError. `bind` accepts the
+    kwarg and binds nothing (deferring it is a TypeError naming it
+    retired). `enabled` / `default_on` return `answer`; `requested` returns
+    None when nothing asked, else `answer`. `check` has nothing to refuse.
+    `certified` / `_certified_as_run` are True (the default path runs
+    everywhere); `honours` / `withheld` False; `family` None. `active` and
+    `stamp` never see it, so line 2 never names it as a feature (a deck's
+    `CM momwire: <name>` card still reads "(pragma ignored: ...)", as any
+    name that is not a pragma feature does).
+  - A request for the deleted path (a value other than `answer`) gets
+    `RETIRED_NOTE`, one line; a request for `answer` is quiet. Where:
+    - library callers: a `FutureWarning` (the kwarg each time; the
+      variable once a process, `take_retired_env_notes`);
+    - the Python drop-in launchers: the shell's own line on the real
+      stderr, whatever `MOMWIRE_ADVISORIES` says (`_shell._advisories_routed`,
+      once a process; it takes the FutureWarning's place);
+    - the exes: skip the variable instead of exiting 2 (`RETIRED_FEATURES`,
+      generated into `standalone/exe_features.h`) and print the line;
+    - the warm server: both clients list it in `FEATURE_RETIRED` and leave
+      it out of the key, so the call reaches the server every other call
+      does. The server warns only from the environment it was spawned
+      with, so the Python thin client (`momwire_eznec_client`) prints the
+      note itself after a served answer (`RETIRED_NOTES`, restated). The
+      C client (the Windows EZNEC drop-in) does not print it: EZNEC reads
+      neither stderr nor the exit code there. Mixed-case spellings on
+      Linux are not read at all, by either side.
 - What it costs, and why it has its own bar:
   - The off path is a built-in check: with it explicitly off, the printout
     is the pre-promotion one. That is how a drift claim is re-measured and

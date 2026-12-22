@@ -1093,13 +1093,20 @@ def _deck_advisories(mode: str | None = None, *, record: bool = False):
 def _advisories_routed(entry: Callable[..., int]) -> Callable[..., int]:
     """Run a launcher entry point with its advisories on stderr in the
     ``MOMWIRE_ADVISORIES`` mode within the per-process cap, or on a sink when
-    off (the default)."""
+    off (the default).
+
+    A retired feature's variable set to its deleted path is not an advisory
+    but the shell's own line, as the executables print it: its note
+    (`_features.take_retired_env_notes`, once a process) goes to the real
+    stderr in every mode, before the entry runs (momwire#1878)."""
 
     @functools.wraps(entry)
     def routed(*args: object, **kwargs: object) -> int:
         real = sys.stderr
         _REAL_STDERR.append(real)
         try:
+            for note in _features.take_retired_env_notes():
+                print(note, file=real, flush=True)
             mode = _mech.advisories_mode()
             if mode != "off":
                 # A budget per call: each launcher process makes exactly one.
