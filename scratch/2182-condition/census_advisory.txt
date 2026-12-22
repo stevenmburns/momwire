@@ -1,0 +1,8 @@
+renders=203 estimates=207 renders_without_estimate=0
+warned=0
+lowest rcond per render (5 lowest):
+  2.34e-06 eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec nec5 bs2
+  2.34e-06 eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec nec5 bs2
+  2.54e-06 eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec nec5 razor2p
+  2.54e-06 eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec nec5 razor2p
+  1.98e-05 eznec/decks/0079_k5rp.nec nec5 sg

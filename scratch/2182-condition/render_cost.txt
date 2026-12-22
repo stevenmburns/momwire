@@ -1,0 +1,4 @@
+segs=1000 threads=8 bs2: off=1.613s on=1.539s on/off=0.954 gecon_in_on=0.016s (2 freqs)
+segs=1000 threads=8 razor2p: off=1.065s on=0.758s on/off=0.712 gecon_in_on=0.015s (2 freqs)
+segs=3000 threads=8 bs2: off=4.834s on=6.093s on/off=1.261 gecon_in_on=0.198s (2 freqs)
+segs=3000 threads=8 razor2p: off=11.788s on=11.837s on/off=1.004 gecon_in_on=0.277s (2 freqs)

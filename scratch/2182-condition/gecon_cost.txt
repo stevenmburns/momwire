@@ -1,0 +1,11 @@
+threads=1 n=  100 getrf=0.0001 getrs=0.00001 lange=0.00010 gecon=0.00003 (lange+gecon)/getrf=1.151
+threads=1 n=  300 getrf=0.0017 getrs=0.00008 lange=0.00096 gecon=0.00025 (lange+gecon)/getrf=0.711
+threads=1 n= 1000 getrf=0.0444 getrs=0.00116 lange=0.01136 gecon=0.00416 (lange+gecon)/getrf=0.349
+threads=1 n= 2000 getrf=0.3424 getrs=0.00546 lange=0.04259 gecon=0.02454 (lange+gecon)/getrf=0.196
+threads=1 n= 4392 getrf=3.3683 getrs=0.04255 lange=0.20408 gecon=0.14299 (lange+gecon)/getrf=0.103
+threads=8 n=  100 getrf=0.0001 getrs=0.00001 lange=0.00010 gecon=0.00003 (lange+gecon)/getrf=1.096
+threads=8 n=  300 getrf=0.0007 getrs=0.00004 lange=0.00095 gecon=0.00024 (lange+gecon)/getrf=1.683
+threads=8 n= 1000 getrf=0.0128 getrs=0.00102 lange=0.01378 gecon=0.00654 (lange+gecon)/getrf=1.587
+threads=8 n= 2000 getrf=0.0904 getrs=0.00353 lange=0.04391 gecon=0.03595 (lange+gecon)/getrf=0.883
+threads=8 n= 4392 getrf=0.9004 getrs=0.01340 lange=0.20608 gecon=0.16797 (lange+gecon)/getrf=0.415
+rc=0

@@ -1,0 +1,7 @@
+razor api ek=False exact=False rconds=['5.59e-13'] Z=(237.86703252684148+191.93313711101493j) warned=['IllConditioned', 'RazorFarMeshClass', 'ShortSegments']
+razor api ek=False exact=True rconds=['6.52e-06'] Z=(238.14459208498798+191.04637835817567j) warned=['RazorFarMeshClass', 'RuntimeWarning']
+razor api ek=True exact=False rconds=['7.43e-11'] Z=(244.72086129388748+190.0123051344905j) warned=['IllConditioned', 'RazorFarMeshClass', 'ShortSegments']
+razor api ek=True exact=True rconds=['7.10e-06'] Z=(244.84003124118917+189.53799715375214j) warned=['RazorFarMeshClass', 'RuntimeWarning']
+deck nec4 sinusoidal rconds=[] warned=[] err=True
+deck nec4 bs2 rconds=[] warned=[] err=True
+deck nec5 sg rconds=['1.67e-24'] warned=['LinAlgWarning', 'ShortSegments'] err=False
