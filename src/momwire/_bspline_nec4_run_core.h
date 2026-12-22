@@ -71,6 +71,8 @@ class Engine : public nec4::RunEngine {
     double solver_omega(std::size_t index) override;
     double solver_eps0(std::size_t index) override;
     const nec4::WireDedup *dedup(std::size_t index) override;
+    // `BSplineSolver._far_integrates` (momwire#1664): degree 2 and up.
+    bool far_integrates(std::size_t index) override { return front_at(index).basis.degree >= 2; }
 
   private:
     const nec5::BSplineFront &front_at(std::size_t index);

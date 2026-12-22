@@ -56,6 +56,11 @@ class Engine : public nec4::RunEngine {
     double solver_omega(std::size_t index) override;
     double solver_eps0(std::size_t index) override;
     const nec4::WireDedup *dedup(std::size_t index) override;
+    // `SinusoidalSolver._far_integrates` (momwire#1664), Galerkin's too.
+    bool far_integrates(std::size_t index) override {
+        (void)index;
+        return true;
+    }
     std::string nec2_end_cap_withdrawn(std::size_t index) override;
 
   protected:

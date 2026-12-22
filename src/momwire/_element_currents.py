@@ -22,6 +22,28 @@ from __future__ import annotations
 import numpy as np
 from . import _mesh_walk
 
+# The far field's sources on each mesh segment (`far_elements`, momwire#1664):
+# the 4-point Gauss-Legendre rule on [0, 1], its points as fractions of the
+# segment and its weights, written out so the executables' copy
+# (`_nec5_printout_core.cpp`, FAR_GAUSS_T / FAR_GAUSS_W) is the same numbers
+# (numpy's `leggauss(4)` mapped by t = (1 + x) / 2, w / 2). Exact for bs2's
+# quadratic current without the phase factor; with it, the closed-form
+# integral of the solved current to 1e-15 on the oracle decks
+# (tests/test_far_segment_integral_1664.py).
+FAR_GAUSS_T = (
+    0.06943184420297371,
+    0.33000947820757187,
+    0.6699905217924281,
+    0.9305681557970262,
+)
+FAR_GAUSS_W = (
+    0.17392742256872679,
+    0.3260725774312732,
+    0.3260725774312732,
+    0.17392742256872679,
+)
+FAR_GAUSS_POINTS = len(FAR_GAUSS_T)
+
 
 class _ElementCurrents:
     """Mixin adding `element_currents()` to a solver family.
@@ -30,6 +52,95 @@ class _ElementCurrents:
     `n_per_edge_per_wire` (already normalised to one int per edge per wire),
     and a `currents_at_knots(coeffs, s_array=None)`.
     """
+
+    def _caller_walk(self):
+        """`(polylines, per_edge)` in the CALLER's wires, as every readout
+        here walks them."""
+        polylines, per_edge = self.wires_polylines, self.n_per_edge_per_wire
+        dedup = getattr(self, "_wire_dedup", None)
+        if dedup is not None:
+            # A wire listed twice was solved once (momwire#1042): walk the
+            # CALLER's wires, the dropped copy over its twin's knots (reversed
+            # when it runs the other way), so `currents_at_knots` — which
+            # answers in the caller's numbering, the copy at zero current —
+            # lines up wire for wire.
+            polylines = dedup.to_input(
+                list(polylines), lambda r, v, rev: v[::-1] if rev else v
+            )
+            per_edge = dedup.to_input(
+                list(per_edge), lambda r, v, rev: list(v)[::-1] if rev else v
+            )
+        return polylines, per_edge
+
+    def far_elements(self, coeffs):
+        """`(mid, moment)`: the far-field sum's point sources (momwire#1664).
+
+        A family whose current curves inside a segment (bs2 and the other
+        degree >= 2 splines, sinusoidal and Sinusoidal-Galerkin: the host sets
+        `_far_integrates`) carries `FAR_GAUSS_POINTS` sources per segment, at
+        its Gauss-Legendre points, each the solved current there times its
+        weight times the chord. Summed through the far-field phase factor that
+        is the segment integral `∫ I(s) e^{jk r̂·r(s)} ds` of the current the
+        solve found, read as the basis defines it. bs2's current is a
+        quadratic inside each segment and sinusoidal's A + B sin ks + C cos
+        ks, so the trapezoid moment (the mean of the two end-knot currents
+        times the chord, which is the integral only of a LINEAR current)
+        missed part of it at a coarse mesh, by ≈ N⁻²: 0.06 dB on an
+        11-segment dipole.
+
+        Every other family (razor2p, bs1, pulse), whose current is linear
+        between knots, keeps the trapezoid: `element_currents(coeffs)`'s first
+        two arrays, bit for bit.
+
+        Only the far field reads these. The ground image and a buried
+        element's transmitted factors act per source as before; the near
+        fields keep `element_currents(subdiv=...)`.
+        """
+        if not getattr(self, "_far_integrates", False):
+            mid, moment, _nodes, _delta = self.element_currents(coeffs)
+            return mid, moment
+        coeffs = np.asarray(coeffs)
+        if coeffs.ndim != 1:
+            raise ValueError(
+                "far_elements takes ONE solution vector; got coeffs with "
+                f"shape {coeffs.shape}"
+            )
+        polylines, per_edge = self._caller_walk()
+        knots, offs = _mesh_walk.wire_knots(polylines, per_edge, 1)
+        arc = _mesh_walk.wire_arcs(knots, offs)
+        lo, hi = _mesh_walk.interior_pairs(offs)
+        t, w = np.array(FAR_GAUSS_T), np.array(FAR_GAUSS_W)
+        chord = knots[hi] - knots[lo]  # (n_seg, 3)
+        seg_len = arc[hi] - arc[lo]  # (n_seg,)
+        # Each wire's Gauss points, in arc order: segment-major, point-minor.
+        s = (arc[lo][:, None] + seg_len[:, None] * t[None, :]).ravel()
+        n_wires = offs.size - 1
+        seg_off = np.zeros(n_wires + 1, dtype=np.int64)
+        np.cumsum(np.maximum(np.diff(offs) - 1, 0), out=seg_off[1:])
+        p = FAR_GAUSS_POINTS
+        currents = self.currents_at_knots(
+            coeffs,
+            [s[p * a : p * b] for a, b in zip(seg_off[:-1], seg_off[1:])],
+        )
+        if len(currents) != n_wires:
+            raise ValueError(
+                f"currents_at_knots answered {len(currents)} wires for {n_wires} walked"
+            )
+        cur = (
+            np.concatenate([np.asarray(c) for c in currents])
+            if currents
+            else np.zeros(0, dtype=np.complex128)
+        ).reshape(-1, p)
+        if cur.shape[0] != chord.shape[0]:
+            raise ValueError(
+                f"currents_at_knots answered {cur.shape[0]} segments for "
+                f"{chord.shape[0]} walked"
+            )
+        mids = (knots[lo][:, None, :] + chord[:, None, :] * t[None, :, None]).reshape(
+            -1, 3
+        )
+        moments = ((cur * w[None, :])[:, :, None] * chord[:, None, :]).reshape(-1, 3)
+        return mids, moments
 
     def element_currents(self, coeffs, subdiv: int = 1):
         """`(mid, moment, nodes, delta)` — the field evaluator's source terms.
@@ -84,20 +195,7 @@ class _ElementCurrents:
                 "column, e.g. compute_port_solution().coeffs[:, j]."
             )
 
-        polylines, per_edge = self.wires_polylines, self.n_per_edge_per_wire
-        dedup = getattr(self, "_wire_dedup", None)
-        if dedup is not None:
-            # A wire listed twice was solved once (momwire#1042): walk the
-            # CALLER's wires, the dropped copy over its twin's knots (reversed
-            # when it runs the other way), so `currents_at_knots` — which
-            # answers in the caller's numbering, the copy at zero current —
-            # lines up wire for wire.
-            polylines = dedup.to_input(
-                list(polylines), lambda r, v, rev: v[::-1] if rev else v
-            )
-            per_edge = dedup.to_input(
-                list(per_edge), lambda r, v, rev: list(v)[::-1] if rev else v
-            )
+        polylines, per_edge = self._caller_walk()
 
         # The knot walk over every edge of every wire at once
         # (`_mesh_walk.wire_knots`, bit for bit the per-edge linspace walk).
