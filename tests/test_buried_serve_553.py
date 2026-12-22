@@ -502,11 +502,19 @@ def test_gu5_3_a_ground_contact_breaks_that_collapse_by_o_one(record_property):
 
 
 @pytest.mark.slow
-def test_gu5_3_a_fully_buried_deck_collapses_to_free_space(record_property):
+def test_gu5_3_a_fully_buried_deck_collapses_to_free_space(
+    record_property, monkeypatch
+):
     """No above wires at all: the medium machinery must vanish EXACTLY.
     A_m = 0 kills the image, D₁ = D₂ = 0 kills the remainder, k_m = k₀
     leaves the direct block, and there is no cross block to interpolate —
     so this one is machine precision, not an envelope."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22). Its two halves
+    # of the fed segment take the exact ring kernel through the buried and
+    # the free-space fills, 4.3e-12 apart (over this identity's 1e-12), so
+    # the collapse is held on the flag-off basis (`buried_dipole` takes no
+    # keyword).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     s_free, _ = buried_dipole(free=True)
     s_one, _ = buried_dipole(eps=(1.0, 0.0))
     zf, _ = s_free.compute_impedance()
@@ -588,13 +596,18 @@ def test_gu5_5_the_served_deck_converges_with_refinement(record_property):
     ids=["bvd1", "bhd10"],
 )
 def test_gu5_5_a_fully_buried_ladder_converges(
-    vertical, length, counts, record_property
+    vertical, length, counts, record_property, monkeypatch
 ):
     """The in-medium mesh ladder, on the decks with no interface crossing at
     all. What this rules out is the failure mode a wrong in-medium kernel
     would show: an answer that DIVERGES with refinement rather than
     settling. Convergence here is slow (a thin wire in a lossy medium) and
     that is fine — what is gated is monotone and shrinking."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22). The
+    # four-radius guard declines the break at the finer rungs, so the ladder
+    # would step between two discretisations; it is held on the flag-off
+    # basis (`buried_dipole` takes no keyword).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     zs = []
     for n in counts:
         s, _ = buried_dipole(n=n, length=length, vertical=vertical)
@@ -836,9 +849,14 @@ def test_gu5_7_wire_loading_passes_through_a_buried_wire(record_property):
 
 
 @pytest.mark.slow
-def test_gu5_7_a_fed_buried_wire_is_legal():
+def test_gu5_7_a_fed_buried_wire_is_legal(monkeypatch):
     """bhd1/bvd1 are FED buried dipoles; a detached buried radial is not
     fed. Both are served, and the port algebra is basis-level."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and solves the
+    # fed segment as two halves; the port algebra here reads the caller's 11
+    # segments against the solver's geometry, so it is held on the flag-off
+    # basis (`buried_dipole` takes no keyword).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     s, fed = buried_dipole()
     z, coeffs = s.compute_impedance()
     cur = element_currents(s, coeffs)
@@ -955,7 +973,9 @@ def test_gu5_8_a_deep_buried_dipole_is_the_infinite_medium_dipole(record_propert
 
 
 @pytest.mark.slow
-def test_gu5_8_the_engine_and_momwire_agree_on_the_buried_dipole(record_property):
+def test_gu5_8_the_engine_and_momwire_agree_on_the_buried_dipole(
+    record_property, monkeypatch
+):
     """**The finding this gate recorded is CLOSED, and it was ours.**
 
     It used to assert that momwire and the engine DISAGREE on the buried
@@ -990,6 +1010,11 @@ def test_gu5_8_the_engine_and_momwire_agree_on_the_buried_dipole(record_property
     are untouched and stay — they never depended on the engine, and they are
     what made the original finding safe to record rather than a coin toss.
     """
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and solves the
+    # fed segment as two halves; the agreement is per segment on the
+    # engine's 11-segment mesh, so it is held on the flag-off basis
+    # (`buried_dipole` takes no keyword).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     from golden_buried_currents_nec5 import DECKS
 
     d = DECKS["ne-bvd1-d0.15-A-7MHz"]
