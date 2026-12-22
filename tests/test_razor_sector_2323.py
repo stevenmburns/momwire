@@ -397,7 +397,7 @@ def test_the_cost_rule_declines_a_small_table_deck(no_features, name, var):
     _s, z_ref, _routes, out_ref = _solve(no_features, _deck(name))
     no_features.setenv(var, "1")
     solver, z, routes, out = _solve(no_features, _deck(name))
-    assert solver._crossing_table_serves()
+    assert solver._crossing_cheb_serves()
     assert solver._rotational_map is None
     assert "faster whole than one sector" in solver.rotational_symmetry_declined
     assert routes == {"table": 1}
@@ -417,7 +417,7 @@ def test_the_cost_rule_takes_the_route(no_features, reuse):
         no_features.setenv(REUSE, "1")
     no_features.setenv(ROT, "1")
     solver, _z, routes, _out = _solve(no_features, _deck("r16"))
-    assert solver._crossing_table_serves()
+    assert solver._crossing_cheb_serves()
     assert solver._sector_route_slower() is None
     assert solver._rotational_map is not None
     assert routes == {"table_rows": 1}
@@ -426,7 +426,7 @@ def test_the_cost_rule_takes_the_route(no_features, reuse):
 def test_under_the_scope_the_cost_rule_is_not_asked(no_features):
     no_features.setenv(ROT, "1")
     solver, _z, _routes, _out = _solve(no_features, _deck("r2"))
-    assert not solver._crossing_table_serves()
+    assert not solver._crossing_cheb_serves()
     assert solver._sector_route_slower() is None
 
 

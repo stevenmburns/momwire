@@ -2,7 +2,7 @@
 
 The standalone executables (`standalone/momwire_razor2p.cpp`) decide which
 `MOMWIRE_X_<NAME>` variables they run, refuse, ignore or name on line 2 from
-six tables that are the registry's (`momwire._features`) data, restated in
+seven tables that are the registry's (`momwire._features`) data, restated in
 C++. The header is GENERATED from the registry, never edited, so a promotion
 (a reach, a default) or a new alias edits `_features.py` alone and is carried
 to the executables by re-running this script. `tests/test_exe_features_header.py`
@@ -13,6 +13,8 @@ The tables, each in the registry's order (EXE_FEATURES's is line 2's order):
 
 - FEATURE_ALIASES   every feature's older variable spellings (`Feature.aliases`);
 - REMOVED_ENV       `_features.REMOVED_ENV`, the variables folded into others;
+- RETIRED_FEATURES  `_features.RETIRED`, the features whose flag is gone: the
+                    variable accepted, the deleted path's request noted;
 - EXE_FEATURES      every feature whose reach covers an executable's level,
                     with that reach and its `default`;
 - EXE_FEATURE_BASES `_features.EXE_FEATURE_BASES`: a carried feature only one
@@ -99,6 +101,12 @@ def _c(s: str) -> str:
     return f'"{s}"'
 
 
+def _text(s: str) -> str:
+    """A C string of prose (a retired feature's `path`)."""
+    assert re.fullmatch(r"[A-Za-z0-9_.,;() -]*", s), s
+    return f'"{s}"'
+
+
 def _table(decl: str, rows: list[str], what: str) -> list[str]:
     # A C++ array has at least one element, and the main's loops read every
     # row as a real one: an emptied table needs a sentinel there first.
@@ -116,6 +124,11 @@ def render() -> str:
     removed = [
         f"{{{_c(var)}, {_c(new)}, {_c(since)}}}"
         for var, (new, since) in F.REMOVED_ENV.items()
+    ]
+    retired = [
+        f"{{{_c(r.name)}, {_c(r.env)}, {_c(r.release)}, {r.issue}, "
+        f"{'true' if r.answer else 'false'}, {_text(r.path)}}}"
+        for r in F.RETIRED.values()
     ]
     features = []
     for n in carried():
@@ -147,6 +160,18 @@ def render() -> str:
         '// {variable, the one that replaces it, the release that removed it or ""\n',
         "// if none had it}: `_features.REMOVED_ENV`.\n",
         *_table("const char *const REMOVED_ENV[][3]", removed, "REMOVED_ENV"),
+        "\n",
+        "struct RetiredFeature {\n",
+        "    const char *name;\n",
+        "    const char *env;\n",
+        "    const char *release;  // the release that retired it\n",
+        "    int issue;\n",
+        "    bool answer;       // what every caller now gets\n",
+        "    const char *path;  // what the notice says is used instead\n",
+        "};\n",
+        "// `_features.RETIRED`: accepted, never run; asking for the deleted path\n",
+        "// (the variable's value is not `answer`) prints `_features.RETIRED_NOTE`.\n",
+        *_table("const RetiredFeature RETIRED_FEATURES[]", retired, "RETIRED_FEATURES"),
         "\n",
         "struct ExeFeature {\n",
         "    const char *name;\n",

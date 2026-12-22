@@ -9303,8 +9303,7 @@ def _cxx_serves(memo, keys):
     (`ProductMemo`), the extension's routes and numpy's BLAS found, and every
     near-interface switch the C++ twin does not follow at its default -- the
     column route and its twin, lanes, steepest descent, the cone and sheet
-    switches and constants (`_twin_constants_shipped`) -- with the crossing
-    table (L5) off."""
+    switches and constants (`_twin_constants_shipped`)."""
     ni = _near_interface
     if (
         keys is not None
@@ -9313,7 +9312,6 @@ def _cxx_serves(memo, keys):
         or getattr(memo, "product", None) is not None
         or not (ni._use_column_route() and ni._use_column_accel())
         or not (ni._SIX_COLUMNS_LANES and ni._SDP)
-        or ni._CROSSING_TABLE.get() is not None
         or ni._COLUMN_P != 0
         or not ni._twin_constants_shipped()
     ):

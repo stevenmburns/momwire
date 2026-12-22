@@ -1020,8 +1020,10 @@ def _gate_stream(exe: Path, work: Path, env: dict[str, str]) -> int:
 # its variable names are case-blind (Python's os.environ uppercases them), so
 # the C launcher's walk of the environment block must fold case there too.
 _IDENTITY_CASES: tuple[dict[str, str], ...] = (
-    {"MOMWIRE_X_CROSSING_TABLE": " On "},
-    {"momwire_x_crossing_table": "1"},
+    {"MOMWIRE_X_CROSSING_SHEET_RETUNE": " On "},
+    {"momwire_x_crossing_sheet_retune": "1"},
+    # A retired feature keys nothing (`_features.RETIRED`, momwire#1878).
+    {"MOMWIRE_X_CROSSING_TABLE": "1"},
     {"momwire_razor_cxx": "yes"},
     {"MOMWIRE_X_FACTORED_COLUMNS": "0"},
     {"MOMWIRE_X_FACTORED_COLUMNS": "1"},
@@ -1031,7 +1033,7 @@ _IDENTITY_CASES: tuple[dict[str, str], ...] = (
     {
         "MOMWIRE_JUNCTION_RULE": "kcl",
         "MOMWIRE_X_ZZ_LAST": "1",
-        "MOMWIRE_X_CROSSING_TABLE": "true",
+        "MOMWIRE_X_CROSSING_SHEET_RETUNE": "true",
         "MOMWIRE_X_HEIGHT_SHEET_RECAL": "off",
         "MOMWIRE_THREADS": "4",
         "OPENBLAS_NUM_THREADS": "1",

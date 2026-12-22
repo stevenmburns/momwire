@@ -325,7 +325,6 @@ set(MW_CORE_SOURCES
   ${MW_SRC}/_somm_below_fill_core.cpp
   ${MW_SRC}/_near_interface_core.cpp
   ${MW_SRC}/_near_interface_eval.cpp
-  ${MW_SRC}/_crossing_table_core.cpp  # momwire#1860 L5's table (`crossing_table`)
   ${MW_SRC}/_near_interface_point_core.cpp
   ${MW_SRC}/_near_buried_core.cpp
   ${MW_SRC}/_razor_crossing_core.cpp
@@ -460,8 +459,7 @@ target_compile_definitions(mw_core_serial PRIVATE NDEBUG MW_BLAS_PREFIX=${MW_BLA
   somm_trans=mws_somm_trans  # the transmitted table's (momwire#1718 S12)
   ni_point=mws_ni_point near_buried=mws_near_buried  # the buried near-field readout (momwire#1653)
   offedge_lanes=mws_offedge_lanes somm_sym=mws_somm_sym  # bs2's (momwire#1517)
-  mw_fg=mws_fg  # the field-form assembler's inline text: one copy per runtime
-  mw1860=mws_mw1860)  # the crossing table's inline text (momwire#1860 L5): likewise
+  mw_fg=mws_fg)  # the field-form assembler's inline text: one copy per runtime
 
 # The fat build's avx2 copies (MW_EXE_VARIANT=fat, above): the same sources
 # and flags plus /arch:AVX2 (setup.py's avx2 variant), every namespace the
@@ -479,7 +477,7 @@ if(MW_EXE_FAT AND MINGW)
         somm_below=${_mw_copy}_somm_below ni_core=${_mw_copy}_ni_core ni_eval=${_mw_copy}_ni_eval
         somm_trans=${_mw_copy}_somm_trans ni_point=${_mw_copy}_ni_point
         near_buried=${_mw_copy}_near_buried offedge_lanes=${_mw_copy}_offedge_lanes
-        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg mw1860=${_mw_copy}_mw1860)
+        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg)
     add_library(mw_core_${_mw_copy} OBJECT ${MW_CORE_SOURCES} ${MW_ROUTE})
     target_include_directories(mw_core_${_mw_copy} PUBLIC ${MW_SRC} ${CMAKE_CURRENT_SOURCE_DIR} ${MW_ROOT}/extern/xsf/include)
     target_compile_options(mw_core_${_mw_copy} PRIVATE ${MW_CORE_FLAGS} -mavx2 -mfma)
@@ -502,7 +500,7 @@ elseif(MW_EXE_FAT AND NOT MSVC)
         somm_below=${_mw_copy}_somm_below ni_core=${_mw_copy}_ni_core ni_eval=${_mw_copy}_ni_eval
         somm_trans=${_mw_copy}_somm_trans ni_point=${_mw_copy}_ni_point
         near_buried=${_mw_copy}_near_buried offedge_lanes=${_mw_copy}_offedge_lanes
-        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg mw1860=${_mw_copy}_mw1860)
+        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg)
     add_library(mw_core_${_mw_copy} OBJECT ${MW_CORE_SOURCES} ${MW_ROUTE})
     target_include_directories(mw_core_${_mw_copy} PUBLIC ${MW_SRC} ${CMAKE_CURRENT_SOURCE_DIR} ${MW_ROOT}/extern/xsf/include)
     target_compile_options(mw_core_${_mw_copy} PRIVATE ${MW_CORE_FLAGS} -mavx2 -mfma)
@@ -523,7 +521,7 @@ elseif(MW_EXE_FAT)
         somm_below=${_mw_copy}_somm_below ni_core=${_mw_copy}_ni_core ni_eval=${_mw_copy}_ni_eval
         somm_trans=${_mw_copy}_somm_trans ni_point=${_mw_copy}_ni_point
         near_buried=${_mw_copy}_near_buried offedge_lanes=${_mw_copy}_offedge_lanes
-        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg mw1860=${_mw_copy}_mw1860)
+        somm_sym=${_mw_copy}_somm_sym mw_fg=${_mw_copy}_fg)
     add_library(mw_core_${_mw_copy} OBJECT ${MW_CORE_SOURCES} ${MW_ROUTE})
     target_include_directories(mw_core_${_mw_copy} PUBLIC ${MW_SRC} ${CMAKE_CURRENT_SOURCE_DIR} ${MW_ROOT}/extern/xsf/include)
     target_compile_options(mw_core_${_mw_copy} PRIVATE ${MW_CORE_FLAGS} /arch:AVX2

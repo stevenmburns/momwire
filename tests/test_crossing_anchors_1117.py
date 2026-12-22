@@ -26,7 +26,7 @@ The gates, and why each is not green by construction:
   a-priori bound under a third of the declared drift, more on a larger
   deck, a decline past the most;
 * the executable and the launcher agree byte for byte with it on and off,
-  and composed with `crossing_table` and with `crossing_sheet_retune`.
+  and composed with `crossing_sheet_retune`.
 """
 
 from __future__ import annotations
@@ -428,8 +428,6 @@ def test_exe_declines_fill_as_off(case, tmp_path):
 COMPOSED = {
     "on": {ENV: "1"},
     "off": {ENV: "0"},
-    "with-table": {ENV: "1", "MOMWIRE_X_CROSSING_TABLE": "1"},
-    "table-alone": {ENV: "0", "MOMWIRE_X_CROSSING_TABLE": "1"},
     "with-retune": {ENV: "1", "MOMWIRE_X_CROSSING_SHEET_RETUNE": "1"},
 }
 

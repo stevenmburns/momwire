@@ -2055,6 +2055,8 @@ class BSplineSolver(
         feed_break=None,
         factored_columns=None,
         height_sheet_recal=None,
+        # Retired in 0.110.0 (momwire#1878): accepted and ignored, an
+        # explicit True noted (`_features.RETIRED`, through `bind`).
         crossing_table=None,
         crossing_sheet_retune=None,
         crossing_above_rule=None,
@@ -2194,10 +2196,6 @@ class BSplineSolver(
         # None defers to MOMWIRE_X_HEIGHT_SHEET_RECAL (`_features`, reach 1,
         # python); off is the shipped census, bit for bit.
         self._height_sheet_recal = bound["height_sheet_recal"]
-        # momwire#1860 L5: the crossing table. None defers to
-        # MOMWIRE_X_CROSSING_TABLE (`_features`, reach 1, native); off is the
-        # column twin, bit for bit.
-        self._crossing_table = bound["crossing_table"]
         # momwire#1956: the near-interface sheets' build weights retuned. None
         # defers to MOMWIRE_X_CROSSING_SHEET_RETUNE (`_features`, reach 1,
         # python); off is the shipped census, bit for bit.

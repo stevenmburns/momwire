@@ -19,6 +19,20 @@ const char *const REMOVED_ENV[][3] = {
     {"MOMWIRE_X_CROSS_TRIPLE_REUSE", "MOMWIRE_X_PAIR_REUSE", ""},
 };
 
+struct RetiredFeature {
+    const char *name;
+    const char *env;
+    const char *release;  // the release that retired it
+    int issue;
+    bool answer;       // what every caller now gets
+    const char *path;  // what the notice says is used instead
+};
+// `_features.RETIRED`: accepted, never run; asking for the deleted path
+// (the variable's value is not `answer`) prints `_features.RETIRED_NOTE`.
+const RetiredFeature RETIRED_FEATURES[] = {
+    {"crossing_table", "MOMWIRE_X_CROSSING_TABLE", "0.110.0", 1878, false, "the default crossing evaluation"},
+};
+
 struct ExeFeature {
     const char *name;
     int reach;
@@ -30,7 +44,6 @@ const ExeFeature EXE_FEATURES[] = {
     {"pair_reuse", 11, false},
     {"factored_columns", 9, true},
     {"height_sheet_recal", 9, true},
-    {"crossing_table", 9, false},
     {"crossing_above_rule", 9, true},
     {"crossing_sheet_retune", 8, false},
     {"kcl_nullspace", 9, true},

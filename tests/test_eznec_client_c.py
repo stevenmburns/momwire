@@ -1147,6 +1147,10 @@ def test_the_c_identity_tables_are_the_python_ones():
     assert set(pragma) == mech.FEATURE_PRAGMA and len(pragma) == len(
         mech.FEATURE_PRAGMA
     )
+    retired = _c_list("FEATURE_RETIRED")
+    assert set(retired) == mech.FEATURE_RETIRED and len(retired) == len(
+        mech.FEATURE_RETIRED
+    )
     on = _c_list("FEATURE_ON")
     assert set(on) == mech._FEATURE_ON and len(on) == len(mech._FEATURE_ON)
     # The C compare lowercases the value only, so the table must be lower.
@@ -1158,7 +1162,7 @@ def test_the_c_identity_tables_are_the_python_ones():
 
 
 def _identity_cases() -> list:
-    feature = "MOMWIRE_X_CROSSING_TABLE"
+    feature = "MOMWIRE_X_CROSSING_SHEET_RETUNE"
     cases = [
         ("nothing", {}),
         ("junction", {mech.JUNCTION_RULE_ENV: "kcl"}),
@@ -1173,7 +1177,7 @@ def _identity_cases() -> list:
         ("feature-0", {feature: "0"}),
         ("feature-empty", {feature: ""}),
         ("feature-maybe", {feature: "maybe"}),
-        ("feature-name-case", {"MOMWIRE_X_Crossing_Table": "1"}),
+        ("feature-name-case", {"MOMWIRE_X_Crossing_Sheet_Retune": "1"}),
         ("feature-unregistered", {"MOMWIRE_X_NOT_YET_REGISTERED": "on"}),
         ("feature-bare-prefix", {mech.FEATURE_ENV_PREFIX: "1"}),
         (
@@ -1211,6 +1215,12 @@ def _identity_cases() -> list:
         var = f"MOMWIRE_X_{name.upper()}"
         for value in ("0", "off", "1", "", " "):
             cases.append((f"pragma-{name}-{value!r}", {var: value}))
+    # A retired feature keys nothing, either way (momwire#1878).
+    for name in sorted(mech.FEATURE_RETIRED):
+        var = f"MOMWIRE_X_{name.upper()}"
+        for value in ("0", "1", " On ", ""):
+            cases.append((f"retired-{name}-{value!r}", {var: value}))
+        cases.append((f"retired-name-case-{name}", {f"MOMWIRE_X_{name.title()}": "1"}))
     for var in mech.THREAD_ENVS:
         cases.append((f"threads-{var}", {var: "3"}))
     # The AVX-512 pin (momwire#1536): verbatim, an empty opt-out included.
@@ -1319,7 +1329,9 @@ def test_a_warm_server_never_answers_a_call_under_another_feature(client_exe, tm
     room = _room()
     deck = _deck(BASIS_DECK)
     plain: dict[str, str] = {}
-    featured = {"MOMWIRE_X_CROSSING_TABLE": "1"}
+    featured = {"MOMWIRE_X_CROSSING_SHEET_RETUNE": "1"}
+    # A retired feature (momwire#1878) is answered by the plain server.
+    retired = {"MOMWIRE_X_CROSSING_TABLE": "1"}
     threaded = {"OMP_NUM_THREADS": "1"}
     pinned = {mech.OPENBLAS_CORETYPE_ENV: "Haswell"}
     suffix = mech.address_suffix(mech.TCP if os.name == "nt" else mech.UNIX)
@@ -1334,6 +1346,8 @@ def test_a_warm_server_never_answers_a_call_under_another_feature(client_exe, tm
         call(0, plain)
         assert len(_listening(room)) == 1, _listening(room)
         call(1, plain)
+        assert len(_listening(room)) == 1, _listening(room)
+        call(7, retired)
         assert len(_listening(room)) == 1, _listening(room)
         call(2, featured)
         assert len(_listening(room)) == 2, _listening(room)

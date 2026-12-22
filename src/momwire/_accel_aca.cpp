@@ -225,8 +225,7 @@ void block_factors(Tables &s, const mw::nec5::NumpyLinalg &np, const double *pa,
 }
 
 // The fill's levers as the evaluator reads them: (factored_columns,
-// height_sheet_recal, crossing_sheet_retune), the crossing table off (the
-// caller declines a fill that took it).
+// height_sheet_recal, crossing_sheet_retune).
 ni_eval::Features levers_of(py::tuple levers) {
     if (levers.size() != 3)
         throw py::value_error("levers: (factored_columns, height_sheet_recal, crossing_sheet_retune)");
@@ -234,7 +233,6 @@ ni_eval::Features levers_of(py::tuple levers) {
     want.factored_columns = py::cast<bool>(levers[0]);
     want.height_sheet_recal = py::cast<bool>(levers[1]);
     want.crossing_sheet_retune = py::cast<bool>(levers[2]);
-    want.crossing_table = false;
     return want;
 }
 
@@ -422,7 +420,6 @@ py::dict features_dict(const ni_eval::Features &f) {
     d["point_cplx_staged"] = f.point_cplx_staged;
     d["factored_columns"] = f.factored_columns;
     d["height_sheet_recal"] = f.height_sheet_recal;
-    d["crossing_table"] = f.crossing_table;
     d["crossing_above_rule"] = f.crossing_above_rule;
     d["crossing_sheet_retune"] = f.crossing_sheet_retune;
     d["kcl_nullspace"] = f.kcl_nullspace;
