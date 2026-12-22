@@ -1,0 +1,28 @@
+host Rocketlake  runs 5  python /home/smburns/sh-19/.venv/bin/python
+engine     deck               thr    exe s     py s  py/exe  equal
+nec5-bs2   longwire1601         1    0.529    0.565    1.07  True
+nec5-bs2   trapdipole401        1    0.156    0.187    1.20  True
+nec5-bs2   yagi12               1    0.326    0.423    1.30  True
+nec5-bs2   yagi3                1    0.004    0.024    6.84  True
+nec5-bs2   sites_trap_tl_run    1    0.003    0.024    7.01  True
+nec42-bs2  longwire1601         1    0.546    0.633    1.16  True
+nec42-bs2  trapdipole401        1    0.159    0.215    1.35  True
+nec42-bs2  yagi12               1    0.331    0.461    1.39  True
+nec42-bs2  yagi3                1    0.004    0.026    6.24  True
+nec42-bs2  sites_trap_tl_run    1    0.005    0.028    5.67  True
+nec5-bs2   longwire1601         4    0.197    0.204    1.03  True
+nec5-bs2   trapdipole401        4    0.072    0.100    1.38  True
+nec5-bs2   yagi12               4    0.138    0.237    1.72  True
+nec5-bs2   yagi3                4    0.003    0.023    6.86  True
+nec5-bs2   sites_trap_tl_run    4    0.004    0.022    6.03  True
+nec42-bs2  longwire1601         4    0.223    0.281    1.26  True
+nec42-bs2  trapdipole401        4    0.076    0.125    1.64  True
+nec42-bs2  yagi12               4    0.144    0.285    1.98  True
+nec42-bs2  yagi3                4    0.004    0.024    6.47  True
+nec42-bs2  sites_trap_tl_run    4    0.005    0.027    5.70  True
+host Rocketlake  runs 5  python /home/smburns/sh-19/.venv/bin/python
+engine     deck               thr    exe s     py s  py/exe  equal
+nec5-bs2   longwire3201         1    2.487    2.556    1.03  True
+nec42-bs2  longwire3201         1    2.593    2.737    1.06  True
+nec5-bs2   longwire3201         4    0.796    0.814    1.02  True
+nec42-bs2  longwire3201         4    0.957    0.991    1.04  True

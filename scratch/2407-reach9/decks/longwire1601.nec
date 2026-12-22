@@ -1,0 +1,9 @@
+CM momwire#2407 perf: invented 40 m wire, 1601 segments, fed at its centre segment
+CE
+GW 1,1601,0.,-20.,10.,0.,20.,10.,.001
+GE 0
+GN -1
+FR 0,1,0,0,7.1
+EX 0,1,801,0,1.,0.
+XQ 0
+EN
