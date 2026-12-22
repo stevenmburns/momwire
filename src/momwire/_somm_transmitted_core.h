@@ -66,6 +66,13 @@ struct Grid {
     std::vector<uint64_t> served;
 };
 
+// The constants `_sommerfeld_transmitted` sizes the lattice with
+// (momwire#2215), by name; `tests/test_cxx_constant_twins.py` holds each to
+// Python's.
+std::vector<std::pair<const char *, double>> lattice_constants();
+// `r_subdivision` / `theta_subdivision` (momwire#2215).
+int64_t r_subdivision(cd eps_t, double k2, double r_max);
+int64_t theta_subdivision(cd eps_t, double k2, double r_max);
 // `r_min_bucket(r_min, lam_p)`; `has_r_min` false is `r_min=None`.
 double r_min_bucket(bool has_r_min, double r_min, double lam_p);
 // `grazing_floor(r_max, zp_min)`, radians.

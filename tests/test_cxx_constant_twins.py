@@ -1,0 +1,255 @@
+"""Two sets of constants that live once in Python and once in C++, held equal.
+
+1. `exact_kernel="auto"` (momwire#2418): the node-gap excess table, the 10.0
+   of the estimate, the 5e-6 threshold and the 3-radii rule
+   (`_exact_kernel_seam` / `_bspline_fill_core`).
+2. The transmitted table's lattice rule (momwire#2215)
+   (`_sommerfeld_transmitted` / `_somm_transmitted_core`).
+
+Each is checked two ways: the C++ constants, read back through a test hook,
+against Python's; and the two DECISIONS against each other over the range of
+their inputs, on both sides of every breakpoint.
+"""
+
+import math
+import warnings
+
+import numpy as np
+import pytest
+
+from momwire import BSplineSolver
+from momwire import _exact_kernel_seam as SEAM
+from momwire import _sommerfeld_transmitted as trans
+from momwire._accel import acc
+
+pytestmark = pytest.mark.skipif(acc is None, reason="no accelerator")
+
+C0 = 299792458.0
+EPS0 = 8.8541878128e-12
+# libm's last bit; a drifted constant is off by far more
+ULPS = 1e-14
+
+
+# -- exact_kernel="auto" ------------------------------------------------------
+
+
+def test_the_gate_constants_are_pythons():
+    c = acc.bspline_exact_kernel_constants()
+    assert c["exact_kernel_auto_h_over_a"] == SEAM.EXACT_KERNEL_AUTO_H_OVER_A
+    assert c["gap_estimate_z_over_eta"] == SEAM.GAP_ESTIMATE_Z_OVER_ETA
+    assert c["exact_kernel_auto_gap_error"] == SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    assert c["gap_excess_reduced"] == [tuple(r) for r in SEAM.GAP_EXCESS_REDUCED]
+
+
+def _ratios():
+    knots = [x for x, _f in SEAM.GAP_EXCESS_REDUCED]
+    near = [x * (1.0 + d) for x in knots for d in (-1e-12, 0.0, 1e-12)]
+    return sorted([*np.geomspace(1e-2, 1e5, 2000).tolist(), *near])
+
+
+def test_the_gap_excess_and_estimate_agree_over_every_ratio():
+    for x in _ratios():
+        assert math.isclose(
+            acc.bspline_gap_excess(x), SEAM.gap_excess(x), rel_tol=ULPS
+        ), x
+        k, a = 3.7, 1.3e-3
+        assert math.isclose(
+            acc.bspline_gap_error_estimate(k, a, x * a),
+            SEAM.gap_error_estimate(k, a, x * a),
+            rel_tol=ULPS,
+        ), x
+
+
+def test_the_gap_threshold_is_crossed_at_the_same_double():
+    t = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    for est in (0.0, t / 2, math.nextafter(t, 0.0), t, math.nextafter(t, 1.0), 2 * t):
+        assert acc.bspline_exact_kernel_gap_engages(est) == (est > t), est
+
+
+SOIL = dict(ground_z=0.0, ground_eps=(13.0, 0.005), ground_model="sommerfeld")
+
+
+def _solver(
+    h_over_a,
+    k,
+    *,
+    a=(1e-3, 1e-3),
+    nseg=(8, 8),
+    buried=False,
+    extended=False,
+    skip=(),
+):
+    """Two collinear wires meeting at a node gap, every segment `h_over_a`
+    radii of the FIRST wire long."""
+    h = h_over_a * a[0]
+    z = -1.0 if buried else 5.0
+    la, lb = nseg[0] * h, nseg[1] * h
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return BSplineSolver(
+            wires=[
+                np.array([(-la, 0.0, z), (0.0, 0.0, z)]),
+                np.array([(0.0, 0.0, z), (lb, 0.0, z)]),
+            ],
+            n_per_edge_per_wire=[[nseg[0]], [nseg[1]]],
+            feeds=[],
+            junctions=[[(0, "end"), (1, "start")]],
+            node_gaps=[(0, "end", 1.0 + 0j)],
+            wavelength=2.0 * math.pi / k,
+            wire_radius=list(a),
+            extended_kernel=extended,
+            exact_kernel="auto",
+            exact_kernel_auto_skip=skip,
+            **(SOIL if buried else {}),
+        )
+
+
+def _cxx_parts(s):
+    geom = s._build_geometry()
+    off = [int(v) for v in geom["seg_offsets"]]
+    below_wire = []
+    if s._exact_kernel_buried():
+        below = np.asarray(s._below_segments(geom), dtype=bool)
+        below_wire = [int(below[off[w]]) for w in range(len(off) - 1)]
+    k_below = abs(complex(s._buried_medium()[3])) if below_wire else 0.0
+    return acc.bspline_exact_kernel_auto_parts(
+        np.ravel(geom["seg_l"]).tolist(),
+        np.ravel(geom["seg_r"]).tolist(),
+        off,
+        [float(v) for v in s._radius_per_wire],
+        [(int(w), end == "start") for w, end, _v in s.node_gaps],
+        [[(int(w), end == "start") for w, end in j] for j in s.junctions],
+        below_wire,
+        [int(w in s.exact_kernel_auto_skip) for w in range(len(off) - 1)],
+        bool(s.extended_kernel),
+        abs(complex(s.k)),
+        k_below,
+    )
+
+
+def _assert_same_decision(s, what):
+    short, est = _cxx_parts(s)
+    assert math.isclose(est, s._exact_kernel_gap_estimate(), rel_tol=ULPS), what
+    cxx = short or acc.bspline_exact_kernel_gap_engages(est)
+    assert cxx == s.exact_kernel, (what, short, est)
+    return s.exact_kernel
+
+
+_SHAPES = [
+    {},
+    {"a": (1e-3, 4e-3)},  # the junction's other member sets the estimate
+    {"a": (4e-3, 1e-3), "nseg": (8, 5)},
+    {"extended": True},  # above ground: no estimate
+    {"skip": (0,)},
+    {"skip": (1,)},
+    {"skip": (0, 1)},
+    {"buried": True},
+    {"buried": True, "extended": True},
+]
+
+
+@pytest.mark.parametrize("shape", _SHAPES, ids=str)
+def test_the_two_gates_decide_alike_over_ratio_and_frequency(shape):
+    ratios = [0.8, 2.0, 3.0 * (1 - 1e-9), 3.0 * (1 + 1e-9), 3.125, 6.25, 12.5]
+    ratios += [20.0, 25.0, 50.0, 100.0, 400.0]
+    seen = set()
+    for x in ratios:
+        # the low end reaches under the threshold in soil too (|k_m| >> k)
+        for k in (1e-8, 1e-4, 1e-2, 0.1, 1.0, 6.0):
+            seen.add(_assert_same_decision(_solver(x, k, **shape), (x, k)))
+    # the sweep is on both sides of the gate (every segment skipped: never on)
+    assert seen == ({False} if shape.get("skip") == (0, 1) else {False, True})
+
+
+@pytest.mark.parametrize("x", [3.125, 5.0, 12.5, 31.0, 100.0, 250.0])
+def test_the_two_gates_switch_at_the_same_frequency(x):
+    """k placed so the estimate is the threshold times 1 -+ 1e-9."""
+    a = 1e-3
+    k0 = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR / SEAM.gap_error_estimate(1.0, a, x * a)
+    for f, want in ((1 - 1e-9, False), (1 + 1e-9, True)):
+        s = _solver(x, k0 * f)
+        assert _assert_same_decision(s, (x, f)) is want
+
+
+# -- the momwire#2215 lattice rule --------------------------------------------
+
+
+def test_the_lattice_constants_are_pythons():
+    c = acc.transmitted_lattice_constants()
+    assert len(c) == 13
+    assert c == {name: getattr(trans, name) for name in c}
+
+
+# (eps_r, sigma): dry to wet soils, fresh and sea water, the lossless branch
+# (alpha = 0), and grounds with no slow wave (Re k_m <= k_p)
+_GROUNDS = [
+    (13.0, 0.005),
+    (5.0, 0.001),
+    (20.0, 0.03),
+    (3.0, 0.0001),
+    (80.0, 0.01),
+    (80.0, 5.0),
+    (4.0, 0.0),
+    (80.0, 0.0),
+    (1.0, 0.0),
+    (0.5, 0.0),
+]
+_FREQS = [0.1, 1.8, 7.0, 14.2, 28.4, 54.0, 144.0]
+
+
+def _medium(eps_r, sigma, f_mhz):
+    om = 2.0 * math.pi * f_mhz * 1e6
+    return complex(eps_r, -sigma / (om * EPS0)), om / C0
+
+
+def _both(et, kp, r_max):
+    py = (
+        trans.r_subdivision(et, kp, r_max),
+        trans.theta_subdivision(et, kp, r_max),
+    )
+    assert acc.transmitted_subdivisions(et, kp, r_max) == py, (et, kp, r_max)
+    return py
+
+
+def _step_points(f, lo, hi):
+    """Every r in (lo, hi] where the step function `f` changes, by bisection
+    of a fine log scan (to adjacent doubles, or as near as the scan's
+    monotone pieces allow)."""
+    out = []
+    xs = np.geomspace(lo, hi, 400).tolist()
+    for a, b in zip(xs, xs[1:]):
+        stack = [(a, b)]
+        while stack:
+            a_, b_ = stack.pop()
+            fa, fb = f(a_), f(b_)
+            if fa == fb:
+                continue
+            m = 0.5 * (a_ + b_)
+            if m <= a_ or m >= b_:
+                out.append(b_)
+                continue
+            stack += [(a_, m), (m, b_)]
+    return out
+
+
+@pytest.mark.parametrize("eps_r, sigma", _GROUNDS)
+def test_the_two_lattice_rules_agree_everywhere(eps_r, sigma):
+    for f_mhz in _FREQS:
+        et, kp = _medium(eps_r, sigma, f_mhz)
+        lam = 2.0 * math.pi / kp
+        # both sides of the 2 λ_p switch of the θ step
+        edge = trans._R_EDGE_LAMBDA_P * lam
+        rs = np.geomspace(1e-3 * lam, trans._R_CAP_LAMBDA_P * lam, 120).tolist()
+        rs += [edge * (1.0 + d) for d in (-1e-8, 0.0, 9e-10, 1.1e-9, 1e-8)]
+        for r in rs:
+            _both(et, kp, r)
+        # both sides of every step of either integer
+        for i, fn in enumerate((trans.r_subdivision, trans.theta_subdivision)):
+            for r in _step_points(
+                lambda r, fn=fn, et=et, kp=kp: fn(et, kp, r),
+                1e-3 * lam,
+                trans._R_CAP_LAMBDA_P * lam,
+            ):
+                below = _both(et, kp, r * (1.0 - 1e-12))[i]
+                above = _both(et, kp, r * (1.0 + 1e-12))[i]
+                assert below != above, (et, kp, r)

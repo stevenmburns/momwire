@@ -227,8 +227,16 @@ bool exact_kernel_auto(const Geometry &g, const std::vector<double> &radius_per_
 // `gap_error_estimate` (10 |k| a f(h/a)), in Python's arithmetic order.
 double gap_excess(double h_over_a);
 double gap_error_estimate(double k_abs, double a, double h);
+// The constants of `_exact_kernel_seam` that "auto" decides with, one twin
+// each; `tests/test_cxx_constant_twins.py` holds them equal to Python's.
+constexpr double EXACT_KERNEL_AUTO_H_OVER_A = 3.0;
+constexpr double GAP_ESTIMATE_Z_OVER_ETA = 10.0;
+constexpr double GAP_EXCESS_REDUCED[8][2] = {{0.78125, 185.4}, {1.5625, 20.92}, {3.125, 4.96},
+                                             {6.25, 1.62},     {12.5, 0.754},   {25.0, 0.377},
+                                             {50.0, 0.231},    {100.0, 0.151}};
 // "auto"'s second engagement test, above `EXACT_KERNEL_AUTO_GAP_ERROR`.
 constexpr double EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6;
+bool exact_kernel_gap_engages(double estimate);
 
 // `BSplineSolver._exact_kernel_gap_estimate`, the node-gap half the seams
 // spell: for each node gap, every member end segment of its junction (its own

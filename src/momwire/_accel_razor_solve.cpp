@@ -2682,6 +2682,48 @@ void register_razor_solve(py::module_ &m) {
         d["epsc_conductivity_factor"] = mw::nec5::EPSC_CONDUCTIVITY_FACTOR;
         return d;
     }, "TEST HOOK: the constants the C++ seam carries in place of Python's.");
+    m.def("bspline_exact_kernel_constants", []() {
+        namespace bs = mw::bspline;
+        py::dict d;
+        d["exact_kernel_auto_h_over_a"] = bs::EXACT_KERNEL_AUTO_H_OVER_A;
+        d["gap_estimate_z_over_eta"] = bs::GAP_ESTIMATE_Z_OVER_ETA;
+        d["exact_kernel_auto_gap_error"] = bs::EXACT_KERNEL_AUTO_GAP_ERROR;
+        py::list t;
+        for (const auto &row : bs::GAP_EXCESS_REDUCED) t.append(py::make_tuple(row[0], row[1]));
+        d["gap_excess_reduced"] = t;
+        return d;
+    }, "TEST HOOK: the constants of the C++ \"auto\" gate (`_exact_kernel_seam`'s twins).");
+    m.def("bspline_gap_excess", &mw::bspline::gap_excess, py::arg("h_over_a"), "TEST HOOK.");
+    m.def("bspline_gap_error_estimate", &mw::bspline::gap_error_estimate, py::arg("k_abs"), py::arg("a"),
+          py::arg("h"), "TEST HOOK.");
+    m.def("bspline_exact_kernel_gap_engages", &mw::bspline::exact_kernel_gap_engages, py::arg("estimate"),
+          "TEST HOOK.");
+    m.def("bspline_exact_kernel_auto_parts",
+          [](const std::vector<double> &seg_l, const std::vector<double> &seg_r,
+             const std::vector<int64_t> &seg_offsets, const std::vector<double> &radius_per_wire,
+             const std::vector<std::pair<int64_t, bool>> &node_gaps,
+             const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
+             const std::vector<uint8_t> &below_wire, const std::vector<uint8_t> &skip, bool extended_kernel,
+             double k, double k_below_abs) {
+              mw::bspline::Geometry g;
+              g.seg_l = seg_l;
+              g.seg_r = seg_r;
+              g.seg_offsets = seg_offsets;
+              g.n_segs_total = seg_offsets.back();
+              g.per_wire.resize(seg_offsets.size() - 1);
+              for (size_t w = 0; w + 1 < seg_offsets.size(); w++)
+                  g.per_wire[w].n_total = seg_offsets[w + 1] - seg_offsets[w];
+              const bool shorter = mw::bspline::exact_kernel_auto(g, radius_per_wire, nullptr, &skip);
+              const double est = mw::bspline::exact_kernel_gap_estimate(
+                  g, radius_per_wire, node_gaps, junctions, below_wire.empty() ? nullptr : &below_wire, &skip,
+                  extended_kernel, k, k_below_abs);
+              return py::make_tuple(shorter, est);
+          },
+          py::arg("seg_l"), py::arg("seg_r"), py::arg("seg_offsets"), py::arg("radius_per_wire"),
+          py::arg("node_gaps"), py::arg("junctions"), py::arg("below_wire"), py::arg("skip"),
+          py::arg("extended_kernel"), py::arg("k"), py::arg("k_below_abs"),
+          "TEST HOOK: `_resolve_exact_kernel_auto`'s two tests as the C++ seam runs them, on a mesh given "
+          "by its segment end points (flat, 3 per segment): (some segment is short, the gap estimate).");
     m.def("razor_front_constants", []() {
         py::dict d;
         d["eps"] = mw::razor::EPS;

@@ -159,6 +159,22 @@ static void r_bucket(double r_max, double lam_p, double &key_wl, double &top_wl)
     top_wl = std::min(key_wl, edge);
 }
 
+std::vector<std::pair<const char *, double>> lattice_constants() {
+    return {{"_R_STEP_LOG", R_STEP_LOG},
+            {"_DTH_DEG", DTH_DEG},
+            {"_DTH_FAR_DEG", DTH_FAR_DEG},
+            {"_R_EDGE_LAMBDA_P", R_EDGE_LAMBDA_P},
+            {"_R_CAP_LAMBDA_P", R_CAP_LAMBDA_P},
+            {"_ROW0_R_ENVELOPE", ROW0_R_ENVELOPE},
+            {"_ROW0_R_KNEE", ROW0_R_KNEE},
+            {"_ROW0_R_GAIN", ROW0_R_GAIN},
+            {"_ROW0_R_POW", ROW0_R_POW},
+            {"_ROW0_T_ENVELOPE", ROW0_T_ENVELOPE},
+            {"_ROW0_T_KNEE", ROW0_T_KNEE},
+            {"_ROW0_T_GAIN", ROW0_T_GAIN},
+            {"_ROW0_T_POW", ROW0_T_POW}};
+}
+
 // `_row0_wave(eps_t, k2, r_max, envelope)` (momwire#2215): the lower
 // medium's lateral wave on the theta = 0 row, each line the Python line it
 // copies.
@@ -172,7 +188,7 @@ static double row0_wave(cd eps_t, double k2, double r_max, double envelope) {
 }
 
 // `r_subdivision(eps_t, k2, r_max)`: the ln R steps per `R_STEP_LOG`.
-static int64_t r_subdivision(cd eps_t, double k2, double r_max) {
+int64_t r_subdivision(cd eps_t, double k2, double r_max) {
     const double w = std::max(row0_wave(eps_t, k2, r_max, ROW0_R_ENVELOPE) - ROW0_R_KNEE, 0.0);
     return std::max<int64_t>(1,
                              static_cast<int64_t>(std::ceil(1.0 + ROW0_R_GAIN * std::pow(w, ROW0_R_POW) - 1e-9)));
@@ -185,7 +201,7 @@ static double theta_step_deg(double r_max, double lam_p) {
 
 // `theta_subdivision(eps_t, k2, r_max)`: the theta steps per
 // `theta_step_deg`, scaled by that step over `DTH_DEG`.
-static int64_t theta_subdivision(cd eps_t, double k2, double r_max) {
+int64_t theta_subdivision(cd eps_t, double k2, double r_max) {
     const double w = std::max(row0_wave(eps_t, k2, r_max, ROW0_T_ENVELOPE) - ROW0_T_KNEE, 0.0);
     const double lam_p = (2.0 * PI) / k2;
     const double scale = theta_step_deg(r_max, lam_p) / DTH_DEG;

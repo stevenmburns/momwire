@@ -341,7 +341,7 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
             const double est = bspline::exact_kernel_gap_estimate(fr->geom, fr->radii, gaps, fr->args.junctions,
                                                                   fr->buried ? &fr->basis.below_wire : nullptr,
                                                                   &skip, in.extended_kernel, k, k_below);
-            fr->exact_kernel = est > bspline::EXACT_KERNEL_AUTO_GAP_ERROR;
+            fr->exact_kernel = bspline::exact_kernel_gap_engages(est);
         }
     }
     // `self.c = 1 / np.sqrt(self.eps * self.mu)`, `freq = c / wavelength`,

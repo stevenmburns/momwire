@@ -3231,24 +3231,28 @@ bool exact_kernel_auto(const Geometry &g, const std::vector<double> &radius_per_
             const size_t s = static_cast<size_t>(g.seg_offsets[w] + q);
             double d[3];
             for (int c = 0; c < 3; c++) d[c] = g.seg_r[3 * s + c] - g.seg_l[3 * s + c];
-            if (nnorm3(d) < 3.0 * radius_per_wire[w]) return true;
+            if (nnorm3(d) < EXACT_KERNEL_AUTO_H_OVER_A * radius_per_wire[w]) return true;
         }
     }
     return false;
 }
 
 double gap_excess(double h_over_a) {
-    static const double t[8][2] = {{0.78125, 185.4}, {1.5625, 20.92}, {3.125, 4.96}, {6.25, 1.62},
-                                   {12.5, 0.754},    {25.0, 0.377},   {50.0, 0.231}, {100.0, 0.151}};
+    const auto &t = GAP_EXCESS_REDUCED;
+    constexpr int n = static_cast<int>(sizeof(GAP_EXCESS_REDUCED) / sizeof(GAP_EXCESS_REDUCED[0]));
     const double x = h_over_a;
     int i = 0;
-    while (i < 8 - 2 && x > t[i + 1][0]) i++;
+    while (i < n - 2 && x > t[i + 1][0]) i++;
     const double x0 = t[i][0], y0 = t[i][1], x1 = t[i + 1][0], y1 = t[i + 1][1];
     const double slope = std::log(y1 / y0) / std::log(x1 / x0);
     return y0 * std::exp(slope * std::log(x / x0));
 }
 
-double gap_error_estimate(double k_abs, double a, double h) { return 10.0 * k_abs * a * gap_excess(h / a); }
+double gap_error_estimate(double k_abs, double a, double h) {
+    return GAP_ESTIMATE_Z_OVER_ETA * k_abs * a * gap_excess(h / a);
+}
+
+bool exact_kernel_gap_engages(double estimate) { return estimate > EXACT_KERNEL_AUTO_GAP_ERROR; }
 
 double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
                                  const std::vector<std::pair<int64_t, bool>> &node_gaps,
