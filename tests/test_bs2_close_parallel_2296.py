@@ -280,7 +280,11 @@ def test_the_screen_lands_near_its_converged_answer_at_the_default_order():
     order the screen sits 2.3e-4 from its 128-point answer, where the
     product rule alone sat 9.9e-4 (and 5.1e-3 with only the images
     corrected, which is why touching pairs are the rule's too)."""
-    z = complex(np.ravel(BSplineSolver(**_uniform_screen()).compute_impedance()[0])[0])
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the 128-point
+    # answer is the flag-off deck's, so the pair order is held on the
+    # flag-off basis.
+    s = BSplineSolver(**_uniform_screen(), feed_break=False)
+    z = complex(np.ravel(s.compute_impedance()[0])[0])
     assert abs(z - UNIFORM_SCREEN_128) / abs(UNIFORM_SCREEN_128) <= 3e-4, z
 
 

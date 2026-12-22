@@ -330,9 +330,12 @@ TRUNK_DECKS = {
 @pytest.mark.parametrize("name", sorted(TRUNK_DECKS))
 def test_the_jacket_shift_converges_bspline_onto_razor(name):
     mk, b, er = TRUNK_DECKS[name]
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the rate is the
+    # flag-off bspline's closing on razor's, so it is held on the flag-off
+    # basis.
     g = [
         abs(
-            _jacket_shift(BSplineSolver, mk(m), b, er)
+            _jacket_shift(BSplineSolver, dict(mk(m), feed_break=False), b, er)
             - _jacket_shift(RazorSolver, mk(m), b, er)
         )
         for m in (1, 2, 4)

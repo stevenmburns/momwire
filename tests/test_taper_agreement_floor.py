@@ -117,7 +117,7 @@ def _wires_of(sections):
     return wires, radii, junctions
 
 
-def _build(sections, fed_tag, n_per_sec, kind, ek):
+def _build(sections, fed_tag, n_per_sec, kind, ek, **bs2_kw):
     wires, radii, junctions = _wires_of(sections)
     fed = fed_tag - 1
     sec_len = float(np.linalg.norm(wires[fed][1] - wires[fed][0]))
@@ -135,7 +135,7 @@ def _build(sections, fed_tag, n_per_sec, kind, ek):
         )
     if kind == "bs2":
         return BSplineSolver(
-            degree=2, extended_kernel=ek, junctions=junctions, **common
+            degree=2, extended_kernel=ek, junctions=junctions, **common, **bs2_kw
         )
     if kind == "razor":
         return RazorSolver(**common)
@@ -144,9 +144,10 @@ def _build(sections, fed_tag, n_per_sec, kind, ek):
     raise ValueError(kind)
 
 
-def _z(name, n_per_sec, kind, ek=False):
+def _z(name, n_per_sec, kind, ek=False, **bs2_kw):
     g = GEOMS[name]
-    z, _ = _build(g["sections"], g["fed"], n_per_sec, kind, ek).compute_impedance()
+    s = _build(g["sections"], g["fed"], n_per_sec, kind, ek, **bs2_kw)
+    z, _ = s.compute_impedance()
     return complex(z)
 
 
@@ -190,7 +191,10 @@ def ek_decay_lane():
             npersec = _n_per_sec(name, n)
             rows[n] = {
                 "bs1-ek": _z(name, npersec, "bs1", ek=True),
-                "bs2-ek": _z(name, npersec, "bs2", ek=True),
+                # momwire#2407: feed_break is opt-in (Steve, 12-22);
+                # the golden column and the decay bars are the flag-off
+                # bs2-ek's, so it is held on the flag-off basis.
+                "bs2-ek": _z(name, npersec, "bs2", ek=True, feed_break=False),
             }
         out[name] = rows
     return out

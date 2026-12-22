@@ -338,7 +338,16 @@ def test_the_radius_response_matches_bsplines_at_x4(radii):
 def test_the_radius_response_converges_onto_bsplines(radii):
     """The differential halves per doubling (x2 -> x4 -> x8) and is within
     0.1 ohm from x4."""
-    gaps = [abs(_response(m, radii, zr) - _response(m, radii, zb)) for m in (2, 4, 8)]
+
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the rate is
+    # razor's response closing on the flag-off bspline's, so the bspline side
+    # is held on the flag-off basis.
+    def zb_off(d):
+        return zb(dict(d, feed_break=False))
+
+    gaps = [
+        abs(_response(m, radii, zr) - _response(m, radii, zb_off)) for m in (2, 4, 8)
+    ]
     assert all(r >= 1.5 for r in ratios(gaps)), gaps
     assert gaps[1] < 0.1 and gaps[2] < 0.1, gaps
 

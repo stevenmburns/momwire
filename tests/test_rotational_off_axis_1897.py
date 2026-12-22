@@ -373,6 +373,12 @@ def test_sym4_solves_on_the_route_and_matches_the_dense_answer():
             ground_z=None,
             exact_kernel="auto",
             rotational_symmetry=True,
+            # momwire#2407: feed_break is opt-in (Steve, 12-22); its
+            # break on the posts engages exact_kernel="auto" on the dense
+            # solve, so the sector route steps aside. This test's subject is
+            # the route and its flag-off dense answer, so it is held on the
+            # flag-off basis.
+            feed_break=False,
         )
     m = s._rotational_map
     assert m.n_sectors == 4
