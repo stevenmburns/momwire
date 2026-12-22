@@ -951,9 +951,12 @@ def test_the_loaded_impedance_converges_toward_the_references():
             [[n // 2, n // 2]],
             lumped_loads=[(0, _IV_ARM * 0.5, IV_TRAP)],
         )
+        # momwire#2407: feed_break is opt-in (Steve, 12-22); the gap
+        # ladder was measured against the flag-off BSpline, so the reference
+        # is held on the flag-off basis.
         z_b = _ref_terminated(
             BSplineSolver,
-            {"degree": 2},
+            {"degree": 2, "feed_break": False},
             INVVEE,
             [[n // 2, n // 2]],
             _IV_ARM * 0.5,

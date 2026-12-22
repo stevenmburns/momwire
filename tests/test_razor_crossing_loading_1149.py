@@ -365,8 +365,18 @@ def test_the_loading_shift_converges_onto_bsplines(name):
     """|shift_razor - shift_bspline| shrinking per doubling: measured ratios
     0.55-0.59 on all three decks to x8."""
     mk = DECKS[name]
+
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the rate is
+    # razor's shift closing on the flag-off bspline's, so the bspline side is
+    # held on the flag-off basis.
+    def mk_off(m, **load):
+        return dict(mk(m, **load), feed_break=False)
+
     g = [
-        abs(_shift(RazorSolver, mk, m, **SIGMA) - _shift(BSplineSolver, mk, m, **SIGMA))
+        abs(
+            _shift(RazorSolver, mk, m, **SIGMA)
+            - _shift(BSplineSolver, mk_off, m, **SIGMA)
+        )
         for m in (1, 2, 4)
     ]
     assert all(r <= 0.65 for r in ratios(g)), g

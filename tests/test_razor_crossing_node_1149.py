@@ -312,8 +312,8 @@ def test_the_node_term_is_linear_in_the_tent_pairing():
 # ----------------------------------------------------------------------
 
 
-def _gap(deck):
-    zb = complex(BSplineSolver(**deck).compute_impedance()[0])
+def _gap(deck, **bs_kw):
+    zb = complex(BSplineSolver(**deck, **bs_kw).compute_impedance()[0])
     zr = complex(razor(deck).compute_impedance()[0])
     return zr - zb
 
@@ -369,6 +369,9 @@ def test_the_node_resistance_no_longer_grows_with_the_screen(n_radials):
         d["feeds"] = [(len(d["wires"]) - 1, 4.0, 1 + 0j)]
         return refined(d, m)
 
-    g1, g2 = _gap(deck(1)), _gap(deck(2))
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the R gap's sign
+    # and size were measured against the flag-off bspline, so the bspline
+    # side is held on the flag-off basis.
+    g1, g2 = _gap(deck(1), feed_break=False), _gap(deck(2), feed_break=False)
     assert abs(g1) / abs(g2) >= 1.5, (g1, g2)
     assert -2.5 < g2.real < 0.0, g2

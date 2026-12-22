@@ -116,7 +116,11 @@ GROUNDS = {
     "somm": SOMM,
 }
 REFERENCES = {
-    "bs2": (BSplineSolver, {"degree": 2}),
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the bars
+    # and ladders here were measured against the flag-off bs2, the one
+    # that converges with SinusoidalGalerkinSolver, so it is held on the
+    # flag-off basis.
+    "bs2": (BSplineSolver, {"degree": 2, "feed_break": False}),
     "sinusoidal": (SinusoidalSolver, {}),
     "sin-galerkin": (SinusoidalGalerkinSolver, {}),
 }

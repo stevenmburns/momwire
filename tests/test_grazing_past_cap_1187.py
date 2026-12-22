@@ -292,6 +292,11 @@ BAND_REL = 0.004
 )
 def test_the_beverage_is_served_and_agrees_with_razor_2p(cls, soil):
     d = beverage_deck(AVERAGE if soil == "average" else POOR)
+    if cls is BSplineSolver:
+        # momwire#2407: feed_break is opt-in (Steve, 12-22); MEASURED
+        # and the band were read off the flag-off bs2, so it is held on the
+        # flag-off basis.
+        d["feed_break"] = False
     z = _quiet(feed_z, cls(**d))
     lane = "bs2" if cls is BSplineSolver else "sg"
     assert abs(z - MEASURED[(lane, soil)]) < 0.05, z

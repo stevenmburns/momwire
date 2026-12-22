@@ -304,7 +304,10 @@ def test_z_converges_onto_bsplines_transmitted_grid_route(
     gaps = {"z11": [], "z22": [], "z12": []}
     for m in (1, 2, 4, 8):
         Zr, _ = razor2(detached(m))
-        Zb, _ = two_port(BSplineSolver, detached(m))
+        # momwire#2407: feed_break is opt-in (Steve, 12-22); the rate is
+        # razor's walk onto the flag-off bspline, so the bspline side is held
+        # on the flag-off basis.
+        Zb, _ = two_port(BSplineSolver, detached(m), feed_break=False)
         for key, (i, j) in (("z11", (0, 0)), ("z22", (1, 1)), ("z12", (0, 1))):
             gaps[key].append(abs(Zr[i, j] - Zb[i, j]))
         record_property(f"x{m}", f"razor Z12 {Zr[0, 1]:.4f} bspline {Zb[0, 1]:.4f}")

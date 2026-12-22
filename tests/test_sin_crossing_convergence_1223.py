@@ -91,7 +91,7 @@ class _Unscoped(SinusoidalSolver):
         pass
 
 
-def _z(cls, deck, n, soil):
+def _z(cls, deck, n, soil, **kw):
     wires, junctions, (fw, fp) = deck
     lens = [float(np.linalg.norm(np.subtract(w[1], w[0]))) for w in wires]
     longest = max(lens)
@@ -106,6 +106,7 @@ def _z(cls, deck, n, soil):
         ground_z=0.0,
         ground_eps=_eps(*soil),
         ground_model="sommerfeld",
+        **kw,
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -116,7 +117,10 @@ def _z(cls, deck, n, soil):
 @pytest.mark.parametrize("deck", sorted(DECKS))
 def test_the_point_matched_node_closes_on_the_galerkin_lanes(deck, soil):
     d, s = DECKS[deck], SOILS[soil]
-    ref = _z(BSplineSolver, d, N_REF, s)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference
+    # is the flag-off B-spline that SG confirms and the bars were measured
+    # against, so it is held on the flag-off basis.
+    ref = _z(BSplineSolver, d, N_REF, s, feed_break=False)
     if soil == "soilA":
         # The reference is two independent lanes agreeing, not one lane's
         # word (measured <= 0.004 % in R on all three decks). Checked on one

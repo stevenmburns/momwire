@@ -1007,9 +1007,11 @@ def test_a_grazing_wire_converges_under_mesh_refinement():
     must move the answer less, not more.
     """
     somm = dict(ground_eps=(13.0, 0.005), ground_model="sommerfeld")
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); #631's ladder is
+    # the flag-off delta gap's walk, so it is held on the flag-off basis.
     zs = [
         BSplineSolver(
-            **_grazing_wire(1.09e-4 * _GRAZE_WL, n_seg=n), **somm
+            **_grazing_wire(1.09e-4 * _GRAZE_WL, n_seg=n), **somm, feed_break=False
         ).compute_impedance()[0]
         for n in (8, 16, 32)
     ]

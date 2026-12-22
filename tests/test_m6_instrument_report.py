@@ -66,6 +66,15 @@ def _direct_sg(*args, **kw):
     return _cls(*args, **kw)
 
 
+@pytest.fixture
+def flag_off(monkeypatch):
+    """momwire#2407: feed_break is opt-in (Steve, 12-22); the report's
+    point-gap bs2 column (sections 5, 6, 13, 18, 19) was measured on the
+    flag-off basis, and `scripts/m6_residue_cluster.solve` takes no keyword,
+    so it is held on the flag-off basis."""
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
+
+
 def _rel(a, b):
     """|a − b| / |b| — with b the NAMED reference. momwire#182 M3's rule:
     the delta-gap dipole has no mesh limit, so "the converged value" is not a
@@ -87,7 +96,7 @@ def _dipole_kwargs(n):
 
 
 @pytest.mark.slow
-def test_matched_feed_model_closes_the_dipole_basis_gap():
+def test_matched_feed_model_closes_the_dipole_basis_gap(flag_off):
     """REPORT CLAIM 1 — the sin-Galerkin ↔ bspline gap is a feed model, not a
     basis.
 
@@ -135,7 +144,7 @@ def test_matched_feed_model_closes_the_dipole_basis_gap():
 
 
 @pytest.mark.slow
-def test_feed_model_option_reproduces_section_6():
+def test_feed_model_option_reproduces_section_6(flag_off):
     """§12 follow-up 5, landed: the `ptgap` column is now a solver OPTION
     (`feed_model="point"`, momwire#192), and it has to keep reading §6's table.
 
@@ -184,7 +193,7 @@ def test_feed_model_option_reproduces_section_6():
 
 
 @pytest.mark.slow
-def test_section_6_mirrors_with_the_oracle_on_the_segment_gap():
+def test_section_6_mirrors_with_the_oracle_on_the_segment_gap(flag_off):
     """§19 (momwire#216) — §6 run the other way round: instead of moving the
     sinusoidal solvers onto `BSplineSolver`'s point gap, move the ORACLE onto
     NEC's segment gap (`BSplineSolver(feed_model="segment")`).
@@ -455,7 +464,9 @@ def test_m3_payoff_is_unmoved_by_a_fully_feed_matched_reference_family():
     "design,gal_bs2,ptgap_bs2",
     [("wire.lazy_h", 8.100e-3, 2.747e-7), ("wire.vbeam", 5.951e-3, 3.634e-7)],
 )
-def test_near_open_collapse_survives_at_the_fine_rung(design, gal_bs2, ptgap_bs2):
+def test_near_open_collapse_survives_at_the_fine_rung(
+    flag_off, design, gal_bs2, ptgap_bs2
+):
     """§18 (momwire#213) — antennaknobs#478's class through the shipped option.
 
     §5 measured the near-open feed-model collapse at N=161 (55× / 74×) off a

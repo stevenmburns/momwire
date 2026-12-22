@@ -307,13 +307,19 @@ def test_g3_the_readout_converges_under_resampling(record_property):
 
 
 @pytest.mark.slow
-def test_g3_the_buried_near_field_converges_under_mesh_refinement(record_property):
+def test_g3_the_buried_near_field_converges_under_mesh_refinement(
+    monkeypatch, record_property
+):
     """bs2's buried dipole re-meshed: the near field moves by LESS than the
     driving-point impedance does at every doubling, and both fall. The
     impedance's own convergence is the delta-gap's (logarithmic, X moves
     1.3, 0.8, 0.5 ohm per doubling), so it sets the pace and the readout
     adds nothing slower. Measured field / Z steps: 8.3e-4 / 1.3e-2,
     5.1e-4 / 7.8e-3 over n = 21 -> 41 -> 81."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the pace this
+    # test reads is the flag-off delta gap's, and `_buried_dipole` takes no
+    # keyword, so it is held on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     pts = [(1.0, 0.5, 0.2), (3.0, 1.0, -0.1), (0.5, 0.3, -0.6), (8.0, 2.0, 0.5)]
     pts += [(1.0, 0.0, 0.0)]
     prev, steps = None, []

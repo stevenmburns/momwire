@@ -123,7 +123,7 @@ def _razor(deck, n, h, radii=None, *, ground=None, **kw):
     )
 
 
-def _reference(cls, deck, n, h, radii=None, *, ground=None):
+def _reference(cls, deck, n, h, radii=None, *, ground=None, **kw):
     wires, default_radii, feed = DECKS[deck]
     extra = dict(junctions=STEP_JUNCTION) if deck == "stepped" else {}
     z, _ = cls(
@@ -134,6 +134,7 @@ def _reference(cls, deck, n, h, radii=None, *, ground=None):
         **feed,
         **extra,
         **dict(ground or {}),
+        **kw,
     ).compute_impedance()
     return complex(z)
 
@@ -283,8 +284,17 @@ def test_a_mixed_radius_costs_no_more_gap_than_a_single_one():
             z_r, _ = _razor(
                 "parasitic", N_CROSS, H_REFL, radii, ground=ground
             ).compute_impedance()
+            # momwire#2407: feed_break is opt-in (Steve, 12-22); the
+            # class bar was measured against the flag-off BSpline, so the
+            # reference is held on the flag-off basis.
             z_b = _reference(
-                BSplineSolver, "parasitic", N_CROSS, H_REFL, radii, ground=ground
+                BSplineSolver,
+                "parasitic",
+                N_CROSS,
+                H_REFL,
+                radii,
+                ground=ground,
+                feed_break=False,
             )
             gaps.append(complex(z_r) - z_b)
         return abs(gaps[1] - gaps[0])
