@@ -2797,9 +2797,9 @@ class BSplineSolver(
         `feed_break` break (its two segments on the SOLVED mesh, so a fed
         segment centre is measured on its halves). k is the segment's
         medium's: |k_m| below. The wires "auto" skips are skipped here too.
-        The executables' C++ mirrors the node-gap half
+        The executables' C++ mirrors the node-gap and `feed_break` halves
         (`bspline::exact_kernel_gap_estimate`): their seams spell no junction
-        port and carry no `feed_break`."""
+        port."""
         geom = self._build_geometry()
         # `_exact_kernel_h_and_a`'s lengths, which the C++ twin reproduces
         h_all = norm3(geom["seg_r"] - geom["seg_l"])

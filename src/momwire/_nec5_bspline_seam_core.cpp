@@ -221,6 +221,7 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
                                            refine.sites.empty() ? nullptr : &refine.sites);
         const bspline::WireSites breaks =
             feed_break ? bspline::feed_break_sites(fr->args, fr->geom, refine) : bspline::WireSites();
+        fr->feed_breaks = breaks;
         fr->radii = fr->args.radius;
         if (!fr->args.radius_per_wire) fr->radii.assign(fr->args.polylines.size(), fr->args.radius[0]);
         std::vector<std::pair<int64_t, bool>> gap_members;
@@ -341,7 +342,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
             for (const auto &gp : fr->args.node_gaps) gaps.emplace_back(gp.wire, gp.at_start);
             const double est = bspline::exact_kernel_gap_estimate(fr->geom, fr->radii, gaps, fr->args.junctions,
                                                                   fr->buried ? &fr->basis.below_wire : nullptr,
-                                                                  &skip, in.extended_kernel, k, k_below);
+                                                                  &skip, in.extended_kernel, k, k_below,
+                                                                  fr->feed_breaks.empty() ? nullptr : &fr->feed_breaks);
             fr->exact_kernel = bspline::exact_kernel_gap_engages(est);
         }
     }

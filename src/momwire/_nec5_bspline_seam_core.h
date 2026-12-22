@@ -94,6 +94,9 @@ struct BSplineFront {
     double c = 0, omega = 0, k = 0;
     bool extended_kernel = false;
     bool exact_kernel = false;  // "auto", resolved
+    // `feed_break`'s break knots per solved wire (momwire#2407), empty off:
+    // "auto"'s gap estimate asks their segments
+    bspline::WireSites feed_breaks;
     // the ground (`ground_z` given): PEC, or the Sommerfeld composition
     bool has_ground = false;
     double ground_z = 0;

@@ -3259,8 +3259,19 @@ double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &r
                                  const std::vector<std::pair<int64_t, bool>> &node_gaps,
                                  const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
                                  const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
-                                 bool extended_kernel, double k, double k_below_abs) {
+                                 bool extended_kernel, double k, double k_below_abs, const WireSites *breaks) {
     double est = 0.0;
+    // one segment `s` of wire `w`, as `BSplineSolver._exact_kernel_gap_estimate`
+    // asks each
+    auto ask = [&](size_t w, size_t s) {
+        if (skip != nullptr && w < skip->size() && (*skip)[w]) return;
+        const bool below = below_wire != nullptr && (*below_wire)[w];
+        if (!below && extended_kernel) return;
+        double d[3];
+        for (int c = 0; c < 3; c++) d[c] = g.seg_r[3 * s + c] - g.seg_l[3 * s + c];
+        const double k_abs = below ? k_below_abs : std::fabs(k);
+        est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[w], nnorm3(d)));
+    };
     for (const auto &gap : node_gaps) {
         std::vector<std::pair<int64_t, bool>> group{gap};
         for (const auto &j : junctions) {
@@ -3273,17 +3284,18 @@ double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &r
         }
         for (const auto &m : group) {
             const size_t w = static_cast<size_t>(m.first);
-            if (skip != nullptr && w < skip->size() && (*skip)[w]) continue;
-            const bool below = below_wire != nullptr && (*below_wire)[w];
-            if (!below && extended_kernel) continue;
-            const size_t s = static_cast<size_t>(m.second ? g.seg_offsets[w]
-                                                          : g.seg_offsets[w] + g.per_wire[w].n_total - 1);
-            double d[3];
-            for (int c = 0; c < 3; c++) d[c] = g.seg_r[3 * s + c] - g.seg_l[3 * s + c];
-            const double k_abs = below ? k_below_abs : std::fabs(k);
-            est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[w], nnorm3(d)));
+            ask(w, static_cast<size_t>(m.second ? g.seg_offsets[w] : g.seg_offsets[w] + g.per_wire[w].n_total - 1));
         }
     }
+    // momwire#2407: each break knot kk's segments kk - 1 and kk
+    if (breaks != nullptr)
+        for (const auto &wb : *breaks) {
+            const size_t w = static_cast<size_t>(wb.first);
+            for (int64_t kk : wb.second) {
+                ask(w, static_cast<size_t>(g.seg_offsets[w] + kk - 1));
+                ask(w, static_cast<size_t>(g.seg_offsets[w] + kk));
+            }
+        }
     return est;
 }
 
