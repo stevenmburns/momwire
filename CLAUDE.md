@@ -69,7 +69,8 @@ byte-identical.**
   with `--corpus stable` and give each moved one's lever and measured |dZ|/|Z|.
 - Today: #1860's `factored_columns` and `height_sheet_recal` (2026-11-15),
   and bs2's `kcl_nullspace` (#1898, 2026-11-28, momwire#2187; reach 9).
-  `crossing_table` (drift 5e-3 since #1957) stays opt-in.
+  `crossing_table` (drift 5e-3 since #1957) stayed opt-in and was retired
+  in 0.110.0 (#1878, below).
   `crossing_above_rule` (#1860 B1) since 2026-12-08 (momwire#2298), the one
   `corrects` promotion: bs2's q = 6 crossing route was 5e-3 to 5e-2 off on
   radial fields, and B1 is converged. Held back on 11-15 when it was
@@ -85,9 +86,24 @@ byte-identical.**
 
 **Retirement is a third, separate step: the flag itself goes.**
 A default-on feature still carries its off path, its `MOMWIRE_X_<NAME>`
-variable, its kwarg and its registry entry. Retiring deletes them. Not yet
-exercised: the first deprecation adds the `retiring` field, and the first
-retirement writes the `RETIRED` registry shape, both described below.
+variable, its kwarg and its registry entry. Retiring deletes them. The
+`RETIRED` registry shape exists (first exercised: `crossing_table`, 0.110.0,
+an opt-in; see the opt-in rule at the end of this section); the
+`retiring` field is not yet written: the first deprecation adds it.
+- `RETIRED` (`_features.py`) is a read-only mapping, name -> `Retired`:
+  the release and issue that retired it, `answer` (what every caller now
+  gets: False for an opt-in, True for a default-on), `path` (the notice's
+  words for what is used instead), `env` and `kwarg`. `bind` accepts the
+  kwarg and binds nothing; `requested` / `enabled` / `default_on` return
+  `answer`; `check` has nothing to refuse; `active` and `stamp` never see
+  it, so it is never on line 2. A request for the deleted path (a value
+  other than `answer`) prints `RETIRED_NOTE` once as a `FutureWarning`
+  (the variable once a process, with the removed variables); a request
+  for `answer` is quiet. The exes read it as `RETIRED_FEATURES`
+  (generated into `standalone/exe_features.h`), skip the variable instead
+  of exiting 2, and print the same sentence on stderr. Both warm-server
+  clients list it in `FEATURE_RETIRED` and leave it out of the server key,
+  so the call reaches the server every other call does.
 - What it costs, and why it has its own bar:
   - The off path is a built-in check: with it explicitly off, the printout
     is the pre-promotion one. That is how a drift claim is re-measured and
@@ -130,6 +146,30 @@ retirement writes the `RETIRED` registry shape, both described below.
   fallback tables (`_FALLBACK_SWITCHES`, `_FALLBACK_FEATURE_SPECS`).
 - First candidates: `factored_columns` and `height_sheet_recal`, default-on
   since 0.94.0. Eligible after 0.95.0; deprecate in 0.96, retire in 0.97.
+- **Retiring an OPT-IN feature is the mirror image.** The retired path is
+  the ON path, and every caller gets the default (off) answer.
+  - Delete the on path (its code, its C++ and its build entries), the
+    entry, its `EXE_FEATURES` row and its tests of the path's behaviour.
+  - Add it to `RETIRED` with `answer=False`. The kwarg,
+    `MOMWIRE_X_<NAME>` and the warm server's key are still accepted. An
+    explicit ON is not silent: one line, "<name> was retired in <release>
+    (momwire#<issue>); the option is ignored and <path> is used". An
+    explicit off is quiet.
+  - No deprecation release first: nobody gets the on path by default, so
+    no default answer changes. Steve's call, in the entry's comment or the
+    issue, as for any retirement. Retire in the next minor.
+  - Measure on against the default in the last build that has both, and
+    record the worst in the retirement PR: that is the last time it can
+    be taken.
+  - The goldens must not move: they are generated at the default, which
+    is off. A moved golden means the on path leaked into the default:
+    stop and explain.
+  - antennaknobs follows at its pin bump: the checkbox disappears with the
+    entry, and its optionSpec fixtures move.
+  - First exercised: `crossing_table`, 0.110.0 (momwire#1878, Steve
+    2026-12-18). The last measurement against exact: a ~1e-3 floor that
+    mesh refinement does not lower (d4_slant / bs2 at mesh x9: 1.1e-3 at
+    lambda/100, 7.0e-4 at lambda/800), against `crossing_cheb`'s 6.3e-10.
 
 **Outside its reach, a feature acts by its kind.**
 - `kind="python"` (a route over kernels that already shipped) runs, and
