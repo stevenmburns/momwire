@@ -64,6 +64,9 @@ def bspline_infinite_medium(wires, n_per_edge, feeds):
         feeds=feeds,
         wavelength=WL7,
         wire_radius=0.001,
+        # momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+        # the flag-off bs2 this agreement was measured against.
+        feed_break=False,
     )
     eps_t, k_m = _medium(ref)
     geom = ref._build_geometry()

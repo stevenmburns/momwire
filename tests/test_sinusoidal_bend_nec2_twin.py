@@ -50,6 +50,9 @@ from momwire import (
 WL = 299792458.0 / 14.0e6
 ARM = 0.19 * WL  # each arm, so 0.38 λ of wire in total
 RADIUS = 1.0e-3
+# momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+# the flag-off bs2 this agreement was measured against.
+BS2_OFF = dict(degree=2, feed_break=False)
 
 
 def _invvee(included_deg):
@@ -89,7 +92,7 @@ def _z(cls, included_deg, n, **extra):
 def _siblings(included_deg, n):
     """The three formulations that agree with each other."""
     return {
-        "bs2": _z(BSplineSolver, included_deg, n, degree=2),
+        "bs2": _z(BSplineSolver, included_deg, n, **BS2_OFF),
         "sin-galerkin": _z(SinusoidalGalerkinSolver, included_deg, n),
         "razor": _z(RazorSolver, included_deg, n),
     }
@@ -170,7 +173,7 @@ def test_the_same_basis_under_galerkin_testing_is_clean():
     """
     n = 96
     sg = _z(SinusoidalGalerkinSolver, 90.0, n)
-    bs = _z(BSplineSolver, 90.0, n, degree=2)
+    bs = _z(BSplineSolver, 90.0, n, **BS2_OFF)
     sin = _z(SinusoidalSolver, 90.0, n)
     assert abs(sg - bs) < 1.0, (sg, bs)
     assert abs(sg - sin) > 8.0, (sg, sin)
@@ -242,7 +245,7 @@ def test_the_gap_survives_feeding_every_solver_at_the_same_point():
 
     sin = _z(SinusoidalSolver, 90.0, n, feed_arclength=arc)
     sg = _z(SinusoidalGalerkinSolver, 90.0, n, feed_arclength=arc)
-    bs = _z(BSplineSolver, 90.0, n, degree=2, feed_arclength=arc)
+    bs = _z(BSplineSolver, 90.0, n, feed_arclength=arc, **BS2_OFF)
 
     assert abs(sg - bs) < 1.5, (sg, bs)  # siblings still agree
     assert abs(sin - sg) > 8.0, (sin, sg)  # and the gap is still there

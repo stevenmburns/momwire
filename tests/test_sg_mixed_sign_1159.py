@@ -125,6 +125,14 @@ def buried(m=1, eps=SOIL_A):
     )
 
 
+def bs2_off(d):
+    """The bspline second opinion on deck `d`, flag-off.
+
+    momwire#2407: feed_break is opt-in (Steve, 12-22); the reference is
+    the flag-off bs2 every agreement number above was measured against."""
+    return {**d, "feed_break": False}
+
+
 def free_space(d):
     return {k: v for k, v in d.items() if k not in GROUND_KEYS}
 
@@ -286,9 +294,9 @@ def mixed_ladder():
         out.append(
             (
                 solve(SinusoidalGalerkinSolver, d),
-                solve(BSplineSolver, d),
+                solve(BSplineSolver, bs2_off(d)),
                 solve(SinusoidalGalerkinSolver, d, drive=[0.0, 1.0]),
-                solve(BSplineSolver, d, drive=[0.0, 1.0]),
+                solve(BSplineSolver, bs2_off(d), drive=[0.0, 1.0]),
             )
         )
     return out
@@ -324,7 +332,7 @@ def test_red_controls_in_soil(monkeypatch):
     inverts it, the air readout reads a different function, the air drive
     moves Y11 by the percent-level gap the D2 gates had been living with."""
     d = mixed(2)
-    y_bs, c_bs = solve(BSplineSolver, d, drive=[0.0, 1.0])
+    y_bs, c_bs = solve(BSplineSolver, bs2_off(d), drive=[0.0, 1.0])
     with monkeypatch.context() as mp:
         _negate_transmitted(mp)
         _, c = solve(SinusoidalGalerkinSolver, d, drive=[0.0, 1.0])
@@ -348,7 +356,7 @@ def test_detached_1149_deck_converges_on_bspline():
     rows = [
         (
             solve(SinusoidalGalerkinSolver, detached(m)),
-            solve(BSplineSolver, detached(m)),
+            solve(BSplineSolver, bs2_off(detached(m))),
         )
         for m in (1, 2)
     ]
@@ -367,7 +375,9 @@ def test_detached_hub_one_radius_converges_on_bspline():
     rows = []
     for m in (1, 2, 4):
         d = detached_hub(m, radii=(0.001,) * 4)
-        rows.append((solve(SinusoidalGalerkinSolver, d), solve(BSplineSolver, d)))
+        rows.append(
+            (solve(SinusoidalGalerkinSolver, d), solve(BSplineSolver, bs2_off(d)))
+        )
     _decays([abs(sg[0][0, 1] - bs[0][0, 1]) / abs(bs[0][0, 1]) for sg, bs in rows], 1.7)
     for w in range(4):
         _decays([rel(sg[1][w], bs[1][w]) for sg, bs in rows], 1.7)
@@ -383,7 +393,7 @@ def test_far_field_of_the_elevated_wire_over_a_buried_one(monkeypatch):
     current's sign is the whole defect. After the fix SG's pattern sits at
     bspline's to 1.4e-6; the sign alone moved it by 20 %."""
     d = mixed(2)
-    bs = far_pattern(BSplineSolver, d, drive=[0.0, 1.0])
+    bs = far_pattern(BSplineSolver, bs2_off(d), drive=[0.0, 1.0])
     sg = far_pattern(SinusoidalGalerkinSolver, d, drive=[0.0, 1.0])
     assert rel(sg, bs) < 1e-4
     _negate_transmitted(monkeypatch)
@@ -398,7 +408,7 @@ def test_far_field_converges_within_the_y_agreement(mixed_ladder):
     for m, (sg, bs, _, _) in zip((1, 2, 4), mixed_ladder):
         g = rel(
             far_pattern(SinusoidalGalerkinSolver, mixed(m)),
-            far_pattern(BSplineSolver, mixed(m)),
+            far_pattern(BSplineSolver, bs2_off(mixed(m))),
         )
         y_gap = (np.abs(sg[0] - bs[0]) / np.abs(bs[0])).max()
         assert g <= 2.0 * y_gap, (m, g, y_gap)
@@ -428,7 +438,10 @@ def test_wholly_buried_port_solution_runs_and_inverts_to_compute_impedance():
 
 def test_wholly_buried_converges_on_bspline():
     rows = [
-        (solve(SinusoidalGalerkinSolver, buried(m)), solve(BSplineSolver, buried(m)))
+        (
+            solve(SinusoidalGalerkinSolver, buried(m)),
+            solve(BSplineSolver, bs2_off(buried(m))),
+        )
         for m in (1, 2)
     ]
     for i, j in ((0, 1), (0, 0)):
@@ -440,7 +453,7 @@ def test_wholly_buried_converges_on_bspline():
 
 
 def test_red_control_the_air_readout_on_a_wholly_buried_deck(monkeypatch):
-    _, c_bs = solve(BSplineSolver, buried(1))
+    _, c_bs = solve(BSplineSolver, bs2_off(buried(1)))
     _air_readout(monkeypatch)
     _, c = solve(SinusoidalGalerkinSolver, buried(1))
     assert min(rel(a, b) for a, b in zip(c, c_bs)) > 0.5
