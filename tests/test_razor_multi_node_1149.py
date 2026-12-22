@@ -280,10 +280,13 @@ def test_reciprocity_decays_where_bspline_refuses(monkeypatch):
 def test_z_converges_onto_bsplines_u9_route(name, mk):
     """Every entry of the 2-port Z, gap shrinking per doubling: measured
     0.48-0.58."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the rate was
+    # measured on the flag-off bs2 (with the break the gaps are smaller and
+    # shrink slower), so the bs2 side is pinned off, as the 5 cm twin below.
     gaps = []
     for m in (1, 2, 4):
         Yr = np.asarray(razor(mk(m)).compute_y_matrix())
-        Yb = np.asarray(BSplineSolver(**mk(m)).compute_y_matrix())
+        Yb = np.asarray(BSplineSolver(**mk(m), feed_break=False).compute_y_matrix())
         gaps.append(np.abs(np.linalg.inv(Yr) - np.linalg.inv(Yb)))
     for i, j in ((0, 0), (1, 1), (0, 1)):
         g = [x[i, j] for x in gaps]
