@@ -1296,6 +1296,9 @@ class EngineSampler : public nec5::CurrentSampler {
     std::vector<cd> at(std::size_t, const nec5::WireWalk &ww, const std::vector<double> &arcs) const override {
         return e_->currents_at_arcs(point_, coeffs_, static_cast<std::size_t>(ww.solved), arcs);
     }
+    std::vector<int64_t> halved(std::size_t, const nec5::WireWalk &ww) const override {
+        return e_->far_halved(point_, static_cast<std::size_t>(ww.solved));
+    }
 
   private:
     RunEngine *e_;

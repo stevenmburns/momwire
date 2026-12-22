@@ -40,15 +40,10 @@ class SplineSampler final : public CurrentSampler {
         return bspline::spline_eval_wire(fr_.basis, fr_.geom, coeffs_, static_cast<std::size_t>(ww.solved),
                                          arcs, false);
     }
-    // `BSplineSolver._far_halved`: the i-th knot feed_break inserted, at
-    // solved index k, is the centre of the caller's segment k - i - 1.
+    // `BSplineSolver._far_halved` (momwire#1664)
     std::vector<int64_t> halved(std::size_t w, const WireWalk &ww) const override {
         (void)w;
-        std::vector<int64_t> ins = fr_.geom.per_wire.at(static_cast<std::size_t>(ww.solved)).inserted_knots;
-        std::sort(ins.begin(), ins.end());
-        std::vector<int64_t> out;
-        for (std::size_t i = 0; i < ins.size(); i++) out.push_back(ins[i] - static_cast<int64_t>(i) - 1);
-        return out;
+        return far_halved_of(fr_.geom.per_wire.at(static_cast<std::size_t>(ww.solved)).inserted_knots);
     }
 
   private:

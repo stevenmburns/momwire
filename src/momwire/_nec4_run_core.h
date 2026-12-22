@@ -48,6 +48,7 @@
 #include "_nec4_printout_core.h"
 
 #include <complex>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -114,6 +115,14 @@ class RunEngine {
     virtual bool far_integrates(std::size_t index) {
         (void)index;
         return false;
+    }
+    // The caller's segments of solved wire `wire` the far field integrates as
+    // two halves (`_far_halved`, momwire#1664: feed_break's fed segments).
+    // None by default.
+    virtual std::vector<int64_t> far_halved(std::size_t index, std::size_t wire) {
+        (void)index;
+        (void)wire;
+        return {};
     }
     // `solver.nec2_end_cap_withdrawn` (momwire#2033): the refusal an explicit
     // `nec2_end_cap` would raise on this operating point's deck, when the
