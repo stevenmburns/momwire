@@ -161,7 +161,7 @@
   - - ANGLES - -          - POWER GAINS -        - - - POLARIZATION - - -    - - - E(THETA) - - -    - - - E(PHI) - - -
   THETA     PHI        VERT.   HOR.    TOTAL      AXIAL     TILT   SENSE     MAGNITUDE    PHASE      MAGNITUDE    PHASE 
  DEGREES  DEGREES       DB      DB      DB        RATIO     DEG.               VOLTS     DEGREES       VOLTS     DEGREES
-   90.00     0.00       2.13 -999.99    2.13    0.00000     0.00  LINEAR    7.48527E-01    69.84    0.00000E+00     0.00
+   90.00     0.00       2.18 -999.99    2.18    0.00000     0.00  LINEAR    7.52848E-01    69.79    0.00000E+00     0.00
 
 
 
