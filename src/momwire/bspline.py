@@ -3933,7 +3933,15 @@ class BSplineSolver(
         read. A map that solves a symmetric idealisation moves each wire by up
         to `TOL_REL` of the deck, past the 1e-9 to which a port is judged on
         its knot or centre (`_feed_half_position`), so each kept port is
-        placed again on the model and must land where it did."""
+        placed again on the model and must land where it did.
+
+        Last, `exact_kernel="auto"`: the sector route fills restricted rows,
+        which the exact ring kernel does not serve, so "auto" resolves False
+        on it. A break on a segment the fill gives the reduced kernel engages
+        "auto" on the dense solve (`_exact_kernel_gap_estimate` asks the
+        break's segments, momwire#2418), so there the route would answer
+        without the kernel the dense solve takes, 1e-3 off it on a NEC-2
+        radial screen fed on the mast: it steps aside instead."""
         if not self._feed_break_acts():
             return None
         at = getattr(self, "_feed_break_at", {})
@@ -3963,6 +3971,13 @@ class BSplineSolver(
                         "the deck's symmetric idealisation moves off its knot "
                         "or segment centre."
                     )
+        if self._feed_break_engages_exact_kernel():
+            return (
+                "rotational symmetry: feed_break (momwire#2407) breaks the "
+                "basis where exact_kernel='auto' gives the dense solve the "
+                "exact ring kernel, which the sector route's restricted rows "
+                "do not serve."
+            )
         return None
 
     def _far_halved(self):
@@ -3980,6 +3995,21 @@ class BSplineSolver(
             )
             for pw in geom["per_wire"]
         ]
+
+    def _feed_break_engages_exact_kernel(self):
+        """Whether `exact_kernel="auto"` would take the exact kernel on the
+        dense solve of this deck while a `feed_break` break acts on it: the
+        route-independent half of `_resolve_exact_kernel_auto` (servable with
+        no sector route asked) and its engagement test."""
+        if self.exact_kernel_requested != "auto" or not self._feed_break_acts():
+            return False
+        if not self._serves_exact_kernel or self.use_singular_enrichment:
+            return False
+        if self._exact_kernel_buried() and not self._exact_kernel_buried_served():
+            return False
+        if self._exact_kernel_lossy():
+            return False
+        return bool(self._exact_kernel_auto_engages())
 
     def _inserted_knots(self, geom, w_idx):
         """The knots of wire `w_idx` that `feed_break` added to the solved

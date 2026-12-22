@@ -392,6 +392,13 @@ class ExactKernelOption:
         self.exact_kernel_gap_estimate = 0.0
         if not self._exact_kernel_servable():
             return False
+        return self._exact_kernel_auto_engages()
+
+    def _exact_kernel_auto_engages(self):
+        """`_resolve_exact_kernel_auto`'s condition (ii) alone: whether the
+        segment lengths or the node-gap estimate engage the kernel, on a
+        route that serves it. Keeps the estimate as
+        `exact_kernel_gap_estimate`."""
         h, a, wire = self._exact_kernel_h_and_a()
         short = h < self.EXACT_KERNEL_AUTO_H_OVER_A * a
         if self.exact_kernel_auto_skip:

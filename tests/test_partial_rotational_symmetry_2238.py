@@ -442,6 +442,12 @@ def test_threads_each_get_their_own_setting():
 def _deck_y(text, monkeypatch, *, on, basis="bs2"):
     """A deck's port admittance through the deck importer, the variable on
     or off, and whether the route took it."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22), and where its
+    # break engages exact_kernel="auto" on the dense solve the sector route
+    # steps aside (`BSplineSolver._feed_break_engages_exact_kernel`); the
+    # route's own machinery is pinned here on the flag-off basis
+    # (tests/test_feed_break_routes_2407.py holds the step aside).
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     if on:
         monkeypatch.setenv(ENV, "1")
     else:
