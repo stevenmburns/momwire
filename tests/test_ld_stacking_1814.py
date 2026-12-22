@@ -153,10 +153,13 @@ def test_a_material_beside_another_load_tracks_nec42(name):
     assert abs(drive_z(ours42(deck(f"N42_{name}"))) - theirs) <= GAP * abs(theirs)
 
 
-def test_ld2_beside_ld0_tracks_nec2c():
+def test_ld2_beside_ld0_tracks_nec2c(monkeypatch):
     """The nec2 dialect's LD 5 is not held to nec2c here: its skin-effect
     reading differs from nec2c's at these conductivities on its own (the
     single card already does), which is not this issue."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # stacked LD against nec2c (same mesh) on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     theirs = drive_z(oracle("N2_ld2_and_ld0"))
     assert abs(drive_z(ours2(deck("N2_ld2_and_ld0"))) - theirs) <= GAP * abs(theirs)
 

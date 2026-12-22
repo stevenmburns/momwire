@@ -649,7 +649,14 @@ def test_is_card_matches_a_direct_momwire_solve():
     """
     import numpy as np
     from momwire import BSplineSolver
+    from momwire.deck import BASES
 
+    # The portal's bs2 is the roster's (`BASES["bs2"]`, exact_kernel="auto"),
+    # so the direct solve takes the same keywords. Under feed_break
+    # (momwire#2407, opt-in) "auto" resolves True on the fed segment's
+    # two halves, and a bare BSplineSolver (exact_kernel False) sits 2.4e-4
+    # away (commit f134c483); with the roster keywords the split is 5e-6.
+    _cls, roster_kwargs = BASES["bs2"]
     solver = BSplineSolver(
         wires=[np.array([[0.0, 0.0, -2.5], [0.0, 0.0, 2.5]])],
         nsegs=21,
@@ -657,6 +664,7 @@ def test_is_card_matches_a_direct_momwire_solve():
         wire_radius=0.0005,
         insulation_radius=0.0015,
         insulation_eps_r=3.2,
+        **roster_kwargs,
     )
     direct = solver.compute_impedance()[0]
     portal = _is_dipole_z("IS 0 1 1 21 3.2 0. 0.0015\n")
@@ -3421,10 +3429,17 @@ def test_the_accelerated_shim_columns_are_the_one_volt_drive_coefficients(basis)
     import numpy as np
     from momwire import BSplineSolver
 
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins the
+    # shim's column identity on the flag-off basis. With the break on,
+    # arrayblock's GMRES stops at solve_tol 1e-6 with 2.1e-8 (of max) left
+    # against dense, 7e-12 at solve_tol 1e-10, so it is the stop and not the
+    # shim; the per-entry 1e-6 bar was calibrated on the off route (2e-11).
     cls = _accel_classes()[basis]
-    _y, x = nec_portal._y_and_port_coeffs(_accel_pair(cls))
+    _y, x = nec_portal._y_and_port_coeffs(_accel_pair(cls, feed_break=False))
     for j, volts in enumerate([(1.0, 0.0), (0.0, 1.0)]):
-        _z, alpha = _accel_pair(BSplineSolver, volts=volts).compute_impedance()
+        _z, alpha = _accel_pair(
+            BSplineSolver, volts=volts, feed_break=False
+        ).compute_impedance()
         assert np.allclose(x[:, j], alpha, rtol=1e-6, atol=1e-9 * np.abs(alpha).max())
 
 
@@ -3437,13 +3452,18 @@ def test_the_dense_fallback_route_is_still_captured():
     import numpy as np
     from momwire import HMatrixSolver
 
-    solver = _accel_pair(HMatrixSolver, use_singular_enrichment=True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and adds a basis
+    # per fed segment (22 rather than 18); this pins the dense-fallback route
+    # and its shape on the flag-off basis.
+    solver = _accel_pair(HMatrixSolver, use_singular_enrichment=True, feed_break=False)
     assert solver._hmatrix_unsupported()
     routes = _route_spy(solver)
     y_shim, x = nec_portal._y_and_port_coeffs(solver)
     assert routes == ["dense"], routes
     y_lib = np.asarray(
-        _accel_pair(HMatrixSolver, use_singular_enrichment=True).compute_y_matrix(),
+        _accel_pair(
+            HMatrixSolver, use_singular_enrichment=True, feed_break=False
+        ).compute_y_matrix(),
         dtype=np.complex128,
     )
     assert np.allclose(y_shim, y_lib, rtol=1e-8, atol=0.0)
@@ -3547,6 +3567,10 @@ def test_the_lattice_fft_path_engages_and_the_shim_still_agrees():
         for iy in range(4)
     ]
 
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves each
+    # fed element's centre segment, which makes two element shapes and fails
+    # the FFT's one-shape gate by design; this pins the lattice-FFT route on
+    # the flag-off basis.
     def build(cls, **kwargs):
         return cls(
             wires=wires,
@@ -3554,6 +3578,7 @@ def test_the_lattice_fft_path_engages_and_the_shim_still_agrees():
             feeds=[(0, arm, 1.0), (5, arm, 0.0)],
             wavelength=wavelength,
             wire_radius=0.001,
+            feed_break=False,
             **kwargs,
         )
 

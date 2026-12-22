@@ -107,7 +107,10 @@ def _build(cls, **deck):
 
 @pytest.mark.parametrize("cls", list(PRE_1042), ids=lambda c: c.__name__)
 def test_rises_joined_to_their_own_radials_solve_as_written(cls):
-    s, found = _build(cls, **fan())
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the pre-#1042 digit on the flag-off basis (break-on answers
+    # 32.1496-337.5539j against the pin's 32.8059-340.9503j).
+    s, found = _build(cls, **fan(), feed_break=False)
     assert found == [] and s._wire_dedup is None
     assert len(s.wires_polylines) == 2 * N + 1
     z, _coeffs = s.compute_impedance()

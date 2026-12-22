@@ -192,7 +192,12 @@ def test_g912_4_the_restricted_end_updates_are_the_full_outer_products():
 
 
 def test_g912_5_the_decks_z_are_unchanged(solved, record_property):
-    name, (z, _) = solved
+    name, _solved = solved
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the decks' digits on the flag-off basis; the glue identities above run
+    # on the default route (break on, hub: 148.3630-31.0896j).
+    build = hub_deck() if name == "hub" else crossing_deck(1)
+    z, _ = BSplineSolver(**build, feed_break=False).compute_impedance()
     record_property(f"z_{name}", f"{z:.9f}")
     pinned = {
         # Printed by these decks on main 624897f, before the edit; re-pinned

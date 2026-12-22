@@ -71,10 +71,13 @@ def test_sinusoidal_reproduces_nec2c(n, c, kind, r):
 
 
 @pytest.mark.parametrize("n", [5, 9, 17])
-def test_bspline_carries_the_cards_effect(n):
+def test_bspline_carries_the_cards_effect(n, monkeypatch):
     """bspline is a different basis, so its gate is the card's own effect:
     the change in X the card makes agrees with nec2c's to 2 % (measured
     0.9 %, 0.4 %, 0.1 % at 5, 9, 17 segments)."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the card's effect against nec2c (same mesh) on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     loaded = _z(_deck(n, 1e-9), "bs2")
     bare = _z(_deck(n, 0.0), "bs2")
     oracle = (NEC2C[n, 1e-9, 2, 0.0] - NEC2C_BARE[n]).imag

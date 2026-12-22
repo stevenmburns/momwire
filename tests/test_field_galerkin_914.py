@@ -252,7 +252,12 @@ def test_g914_2c_the_deck_z_is_the_pinned_digit(captured):
     """The seam comparison above cannot see a change that moves BOTH paths;
     this can. Runs on either path, so a build without the accelerator still
     gates the number."""
-    name, z, _calls = captured
+    name, _z, _calls = captured
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the decks' digits on the flag-off basis; the seam gates above compare
+    # the default route with itself (break on: hub 148.3630-31.0896j,
+    # screen12 104.7311-54.4903j).
+    z, _ = BSplineSolver(**DECKS[name](), feed_break=False).compute_impedance()
     assert abs(z - Z_PINNED[name]) < 5e-7, (name, z, Z_PINNED[name])
 
 
@@ -271,7 +276,9 @@ def test_g914_2d_the_dispatch_flags_exist_under_these_names():
 
 def test_g914_2d_the_numpy_path_still_answers(monkeypatch):
     monkeypatch.setattr(_bs, "_HAVE_FIELD_GALERKIN_ACCEL", False)
-    z, _ = BSplineSolver(**hub_deck(n_radials=4)).compute_impedance()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the hub's digit on the flag-off basis.
+    z, _ = BSplineSolver(**hub_deck(n_radials=4), feed_break=False).compute_impedance()
     assert abs(z - Z_PINNED["hub"]) < 5e-7, z
 
 

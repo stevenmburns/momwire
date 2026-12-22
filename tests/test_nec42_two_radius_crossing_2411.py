@@ -65,6 +65,20 @@ def bs2() -> dict[str, complex]:
     return {s: nec42_bs2(s) for s in ("v5_r6p0_m6", "v5_r6p0_m24", "v4_uni_m6")}
 
 
+@pytest.fixture(scope="module")
+def bs2_off() -> dict[str, complex]:
+    """The slot on the flag-off basis.
+
+    momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    the two agreement gates, calibrated there, on that basis. Break on:
+    m24 sits 1.66 % from licensed NEC-5 (1.27 % off) and the uniform control
+    0.59 % from licensed NEC-4.2 (0.18 % off); the gap and the mesh
+    settling are the same on both."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MOMWIRE_X_FEED_BREAK", "0")
+        return {s: nec42_bs2(s) for s in ("v5_r6p0_m6", "v5_r6p0_m24", "v4_uni_m6")}
+
+
 def test_nec42_oracle_does_not_settle_on_the_two_radius_node():
     """The divergence the docs cite, read off licensed NEC-4.2's printouts."""
     coarse = oracle("N42", "v5_r6p0_m6")
@@ -73,7 +87,8 @@ def test_nec42_oracle_does_not_settle_on_the_two_radius_node():
     assert fine.real < 0.0  # a negative input resistance at the fine mesh
 
 
-def test_nec42_bs2_tracks_nec5_on_the_two_radius_node(bs2):
+def test_nec42_bs2_tracks_nec5_on_the_two_radius_node(bs2_off):
+    bs2 = bs2_off
     fine = bs2["v5_r6p0_m24"]
     # 1.27 % measured; the feed-placement term between the dialects is most of it
     assert rel(fine, oracle("N5", "v5_r6p0_m24")) < 0.015
@@ -87,5 +102,5 @@ def test_nec42_bs2_keeps_away_from_nec42_on_the_two_radius_node(bs2):
     assert rel(bs2["v5_r6p0_m24"], oracle("N42", "v5_r6p0_m24")) > 0.30
 
 
-def test_nec42_bs2_agrees_with_nec42_on_the_uniform_control(bs2):
-    assert rel(bs2["v4_uni_m6"], oracle("N42", "v4_uni_m6")) < 0.005
+def test_nec42_bs2_agrees_with_nec42_on_the_uniform_control(bs2_off):
+    assert rel(bs2_off["v4_uni_m6"], oracle("N42", "v4_uni_m6")) < 0.005

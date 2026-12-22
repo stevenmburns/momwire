@@ -219,17 +219,28 @@ def test_the_cut_and_the_whole_wire_are_one_source_in_one_basis():
         node_gaps=[(1, "start", 1.0 + 0j)],
         **common,
     )
-    whole = BSplineSolver(
-        wires=[np.array([[0.0, -half, 0.0], [0.0, half, 0.0]])],
-        n_per_edge_per_wire=[[10]],
-        feeds=[(0, half, 1.0 + 0j)],
-        **common,
-    )
+
+    # momwire#2407: feed_break is opt-in (Steve, 12-22), and on a whole
+    # wire it puts a C0 break at the knot feed, which IS the clamp the cut
+    # spells: the two answers then agree to 8e-10. The 1.54 % expansion split
+    # this test records is the flag-off basis, so the whole wire pins it off.
+    def whole_wire(**kwargs):
+        return BSplineSolver(
+            wires=[np.array([[0.0, -half, 0.0], [0.0, half, 0.0]])],
+            n_per_edge_per_wire=[[10]],
+            feeds=[(0, half, 1.0 + 0j)],
+            **common,
+            **kwargs,
+        )
+
     z_cut = 1.0 / cut.compute_port_solution().y[0, 0]
-    z_whole = 1.0 / whole.compute_port_solution().y[0, 0]
+    z_whole = 1.0 / whole_wire(feed_break=False).compute_port_solution().y[0, 0]
     assert z_cut == pytest.approx(80.338 + 45.612j, abs=1e-3)
     assert z_whole == pytest.approx(79.117 + 46.321j, abs=1e-3)
     assert abs(z_cut - z_whole) / abs(z_whole) == pytest.approx(0.0154, abs=5e-4)
+    # The break-on whole wire is the cut, digit for digit.
+    z_whole_on = 1.0 / whole_wire(feed_break=True).compute_port_solution().y[0, 0]
+    assert abs(z_whole_on - z_cut) / abs(z_cut) < 1e-8, (z_whole_on, z_cut)
 
 
 def test_razor_reads_a_k2_junction_knot_and_an_interior_knot_alike():
