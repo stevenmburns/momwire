@@ -56,6 +56,7 @@
 // byte.
 #pragma once
 
+#include <algorithm>
 #include "_mw_core.h"
 #include "_nec5_seam_core.h"
 
@@ -287,6 +288,17 @@ class CurrentSampler {
         return {};
     }
 };
+
+// `BSplineSolver._far_halved` for one solved wire (momwire#1664): the knots
+// feed_break inserted (`inserted_knots`, indices into its `arc_at_knot`) as
+// the caller's segments they halve. The i-th inserted knot, at solved index
+// k, is the centre of caller segment k - i - 1.
+inline std::vector<int64_t> far_halved_of(std::vector<int64_t> inserted) {
+    std::sort(inserted.begin(), inserted.end());
+    std::vector<int64_t> out;
+    for (std::size_t i = 0; i < inserted.size(); i++) out.push_back(inserted[i] - static_cast<int64_t>(i) - 1);
+    return out;
+}
 
 // The run half's questions of one basis' constructed solver
 // (`compute_port_solution` and the readouts `_finish`, `_pattern` and
