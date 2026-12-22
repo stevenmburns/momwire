@@ -601,15 +601,13 @@ constexpr size_t EVAL_BATCH_ROWS = size_t(1) << 18;
 // column's own members' smallest z - z') and its members' own sums, so the
 // column moves no bit wherever its members sit, as long as they arrive
 // together and in their order. Batches take the columns in the one call's
-// first-seen order, each column's members in claim order. With
-// momwire#1860 L5 (`crossing_table`) on, a call decides from its own row
-// count whether it takes the table, so the rows stay ONE call.
+// first-seen order, each column's members in claim order.
 void claim_finish(BlockEval &be, std::vector<double> &rows, size_t room) {
     const size_t m = rows.size() / 3;
     if (m == 0) return;
     Six *vals = be.memo.grow_values(m, room);
     const ni_eval::SheetPlan *plan = be.memo.have_plan ? &be.memo.plan : nullptr;
-    if (m <= EVAL_BATCH_ROWS || ni_eval::active_features().crossing_table) {
+    if (m <= EVAL_BATCH_ROWS) {
         ni_eval::evaluate_fresh(be.ev, rows.data(), m, nullptr, plan, be.memo.cache.get(), vals);
         std::vector<double>().swap(rows);
         return;
@@ -2672,25 +2670,13 @@ bool crossing_blocks_exact(const Front &f, cd *z, const std::vector<std::pair<in
             t.shape(n, rows, cols);
             if (src_below) {
                 // `cross_complete_block(ctx_r, A, ax)`: above test rows x below
-                // source columns.
-                //
-                // Ordering (momwire#1860 L5, `crossing_table`): Python's fused
-                // streamed route asks for this block's slow end terms in a
-                // prepass BEFORE its main tiles (`_FusedEnds._slow_prepass`),
-                // while this route forms them after `main_sandwich`. Whether a
-                // twin call reads the crossing table depends on whether an
-                // earlier call in the fill already took it, so the end terms
-                // must decide on the state the main tiles started from, not
-                // the one they left: `CrossingEndsFirst` restores it around
-                // them. In the fill's first such block that state is "not
-                // taken", so the end terms weigh their own rows, as Python's
-                // prepass does. With the feature off nothing reads it.
-                const bool taken_before = ni_eval::crossing_table_taken();
+                // source columns. Python's fused streamed route asks for this
+                // block's slow end terms in a prepass BEFORE its main tiles
+                // (`_FusedEnds._slow_prepass`), while this route forms them
+                // after `main_sandwich`; every entry is its own, so the order
+                // moves no bit.
                 main_sandwich(c, be, r, A, ax, t, false, end_pairs(A, ax));
-                {
-                    const ni_eval::CrossingEndsFirst ends_first(taken_before);
-                    add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t);
-                }
+                add_end_terms_kept<RazorPolicy>(c, be, r, A, ax, true, t);
             } else {
                 // `cross_complete_block_reversed(ctx_r, P, ax)`: the main
                 // sandwich over (above source Q = ax, below test P),
@@ -3036,18 +3022,12 @@ bool build_anchors(AnchorState &s, const Front &f, const std::vector<std::pair<i
         return false;
     }
     std::vector<cd> raw(na * idx.size());
-    // Each anchor decides on the crossing table's state this fill reached
-    // the cross blocks with, as the exact route at that k would.
-    const bool taken_entry = ni_eval::crossing_table_taken();
     std::vector<cd> scratch;
     for (size_t j = 0; j < na; j++) {
         Front fa;
         crossing_front_at(f, s.plan.anchor_k[j], fa);
         scratch.assign(static_cast<size_t>(n * n), cd(0.0, 0.0));
-        {
-            const ni_eval::CrossingEndsFirst state(taken_entry);
-            crossing_blocks_exact(fa, scratch.data(), tents, cancel_flag);
-        }
+        crossing_blocks_exact(fa, scratch.data(), tents, cancel_flag);
         cd *out = raw.data() + j * idx.size();
         for (size_t e = 0; e < idx.size(); e++) out[e] = scratch[static_cast<size_t>(idx[e])];
         s.counters.anchors_built++;

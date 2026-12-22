@@ -303,7 +303,7 @@ def test_python_places_each_deck_by_the_scope(name, tmp_path):
 
 # The near-interface levers a Python fill holds while the table declines: its
 # own cross terms run under them, so the fill is theirs bit for bit.
-LEVERS = {"MOMWIRE_X_CROSSING_TABLE": "1", "MOMWIRE_X_CROSSING_SHEET_RETUNE": "1"}
+LEVERS = {"MOMWIRE_X_CROSSING_SHEET_RETUNE": "1"}
 
 
 @pytest.mark.slow

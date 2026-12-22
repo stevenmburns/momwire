@@ -449,8 +449,6 @@ _ACCEL_HEADERS = [
     "src/momwire/_somm_below_remainder_inline.h",
     "src/momwire/_near_interface_core.h",
     "src/momwire/_near_interface_eval.h",
-    "src/momwire/_crossing_table_core.h",
-    "src/momwire/_crossing_table_inline.h",
     # `crossing_cheb`'s table, included into `_near_interface_eval.cpp`.
     "src/momwire/_crossing_cheb_inline.h",
     "src/momwire/_near_interface_point_core.h",
@@ -727,9 +725,6 @@ _ACCEL_SOURCES = [
     "src/momwire/_razor_crossing_core.cpp",
     "src/momwire/_near_interface_eval.cpp",
     "src/momwire/_near_interface_core.cpp",
-    # momwire#1860 L5's table, which the evaluator above reads when a fill
-    # has `crossing_table` on (its own TU, as in `_near_interface_accel`).
-    "src/momwire/_crossing_table_core.cpp",
     # The point-observer column twin, Python-free (momwire#1653), for the
     # buried near-field readout; its own TU (its own renamed xsf copy).
     "src/momwire/_near_interface_point_core.cpp",
@@ -852,9 +847,6 @@ _NEAR_HEADERS = [
     "src/momwire/_near_interface_point_core.h",
     # The SIMD lane layer (momwire#1372): the sheet's fixed-width cell sum.
     "src/momwire/_lanes.h",
-    # The crossing table (momwire#1860 L5), which this extension binds.
-    "src/momwire/_crossing_table_core.h",
-    "src/momwire/_crossing_table_inline.h",
 ] + sorted(glob.glob("extern/xsf/include/xsf/**/*.h", recursive=True))
 
 
@@ -964,9 +956,6 @@ for _suffix, _accel_args, _near_args in _VARIANTS:
             [
                 "src/momwire/_near_interface_accel.cpp",
                 "src/momwire/_near_interface_core.cpp",
-                # The crossing table (momwire#1860 L5): its own TU, so the
-                # twin's does not change.
-                "src/momwire/_crossing_table_core.cpp",
             ],
             depends=_NEAR_HEADERS,
             compile_args=_near_args,

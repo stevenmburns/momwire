@@ -463,6 +463,10 @@ std::string env(const char *name) {
 // (FEATURE_ALIASES); on is "1", "true", "yes" or "on" in any case, as there.
 // A removed variable (REMOVED_ENV) is never read as a feature; one set
 // non-blank is named on stderr before the deck is read (`removed_env_note`).
+// A retired feature (RETIRED_FEATURES, `_features.RETIRED`) is accepted and
+// never run, whatever its variable says, so an old caller's environment
+// never exits 2; a value asking for its deleted path is named on stderr the
+// same way (`retired_note`).
 //
 // The one fill-reuse switch, `pair_reuse`, is read by each formulation's C++
 // route from `ni_eval::requested_features` as its own reuse: bs2's census and
@@ -544,8 +548,24 @@ void removed_env_note() {
     }
 }
 
+bool is_retired_feature(const std::string &name) {
+    for (const auto &r : RETIRED_FEATURES)
+        if (name == r.name) return true;
+    return false;
+}
+
+// One stderr line for each retired feature whose variable asks for its
+// deleted path, the sentence of `_features.RETIRED_NOTE`.
+void retired_note() {
+    for (const auto &r : RETIRED_FEATURES) {
+        if (!env_set(r.env) || feature_value_on(env(r.env)) == r.answer) continue;
+        std::fprintf(stderr, "%s was retired in %s (momwire#%d); the option is ignored and %s is used\n", r.name,
+                     r.release, r.issue, r.path);
+    }
+}
+
 // The features the environment turns on, by registry name, in the
-// environment's order, then the aliases'.
+// environment's order, then the aliases'. A retired one is not among them.
 std::vector<std::string> features_requested() {
 #if defined(_WIN32)
     char **envp = _environ;
@@ -562,6 +582,7 @@ std::vector<std::string> features_requested() {
         if (is_removed_env(kv.substr(0, eq))) continue;
         std::string name = kv.substr(prefix.size(), eq - prefix.size());
         for (char &c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (is_retired_feature(name)) continue;
         names.push_back(name);
     }
     for (const auto &alias : FEATURE_ALIASES)
@@ -685,6 +706,7 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
 // of the C++ route (`configure_asked`).
 int feature_refusal() {
     removed_env_note();
+    retired_note();
     const std::vector<std::string> asked = features_requested();
     for (const std::string &name : asked) {
         if (feature_runs_here(name)) continue;

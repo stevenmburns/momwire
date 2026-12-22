@@ -1372,7 +1372,6 @@ _CXX_FRONT_BURIED = {}
 _BURIED_FRONT_LEVERS = (
     ("factored_columns", "_factored_columns"),
     ("height_sheet_recal", "_height_sheet_recal"),
-    ("crossing_table", "_crossing_table"),
     ("crossing_sheet_retune", "_crossing_sheet_retune"),
     ("crossing_cheb", "_crossing_cheb"),
 )
@@ -2163,6 +2162,8 @@ class RazorSolver(
         nec5_quadrature=False,
         factored_columns=None,
         height_sheet_recal=None,
+        # Retired in 0.110.0 (momwire#1878): accepted and ignored, an
+        # explicit True noted (`_features.RETIRED`, through `bind`).
         crossing_table=None,
         crossing_sheet_retune=None,
         exact_kernel_series=None,
@@ -2300,10 +2301,6 @@ class RazorSolver(
         # None defers to MOMWIRE_X_HEIGHT_SHEET_RECAL (`_features`, reach 1,
         # python); off is the shipped census, bit for bit.
         self._height_sheet_recal = bound["height_sheet_recal"]
-        # momwire#1860 L5: the crossing table. None defers to
-        # MOMWIRE_X_CROSSING_TABLE (`_features`, reach 1, native); off is the
-        # column twin, bit for bit.
-        self._crossing_table = bound["crossing_table"]
         # momwire#1956: the near-interface sheets' build weights retuned. None
         # defers to MOMWIRE_X_CROSSING_SHEET_RETUNE (`_features`, reach 1,
         # python); off is the shipped census, bit for bit.
@@ -2831,7 +2828,7 @@ class RazorSolver(
         this sentence.
 
         The one such deck: a small crossing deck whose fill the crossing
-        table serves (`_crossing_table_serves`). A sector's rows read the
+        table serves (`_crossing_cheb_serves`). A sector's rows read the
         same boxes of the table as the whole deck's (by the symmetry), so
         building them does not shrink with the rows, and under ~160 segments
         what the rows save does not pay for that and the route's own work.
@@ -2846,7 +2843,7 @@ class RazorSolver(
         table's size scope (2 radials, 60 segments: 1.03x) or with no
         crossing (16 elevated radials, 248 segments: 1.14x) keeps the
         route."""
-        if not self._crossing_table_serves():
+        if not self._crossing_cheb_serves():
             return None
         if self._total_segments() >= _SECTOR_MIN_TABLE_SEGMENTS:
             return None
@@ -2864,7 +2861,7 @@ class RazorSolver(
         finally:
             self._cached_geometry = held
 
-    def _crossing_table_serves(self):
+    def _crossing_cheb_serves(self):
         """Whether the dense fill's cross terms would come from the
         `crossing_cheb` table (`_crossing_cheb_terms`): the feature on, the
         NEC-5 path rule, the kernel built, no jacket, a deck with a tent
@@ -6866,25 +6863,14 @@ class RazorSolver(
                 _crossing_anchor_trace("declined", sweep)
                 return False
             raw = np.empty((len(plan["anchor_k"]), idx.size), dtype=complex)
-            # Each anchor on the crossing table's state this fill reached the
-            # cross terms with, as the exact route at that k would.
-            fill = _near_interface._CROSSING_TABLE.get()
-            taken = fill.taken if fill is not None else False
-            any_taken = taken
             for j, kj in enumerate(plan["anchor_k"]):
-                if fill is not None:
-                    fill.taken = taken
                 scratch = np.zeros((n, n), dtype=complex, order="F")
                 self._crossing_cross_terms(
                     geom, tents, kj, self.c * kj, scratch, None, None, rows_a, rows_b
                 )
-                if fill is not None:
-                    any_taken = any_taken or fill.taken
                 raw[j] = scratch.ravel(order="F")[idx]
                 del scratch
                 sweep["built"] = sweep.get("built", 0) + 1
-            if fill is not None:
-                fill.taken = any_taken
             built = cache[key] = (idx, raw)
         idx, raw = built
         how = _acc.crossing_anchor_apply(

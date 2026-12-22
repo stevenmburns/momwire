@@ -13,9 +13,23 @@
 // the Sommerfeld interpolation grid of the NEC-2 theory manual (Burke and
 // Poggio, 1981). Everything else is momwire's own.
 //
-// What is subtracted is `mw1860::crossing_singular` (the first two orders of
-// the large-lambda expansion of the six spectral factors), so f - S is
-// bounded as R -> 0 and smooth elsewhere; it is stored times e^{+j k_p R}.
+// What is subtracted, S (`singular`), is the first two orders of the
+// large-lambda expansion of the six spectral factors
+// (`_near_interface._core`), with gamma ~ lambda - k^2 / (2 lambda):
+//
+//   leading:  U 1/R, V A/R, W C L, dzW -C/R, dzpV -A (2 s^2 - rho^2)/R^5,
+//             dzpW C/R;
+//   next:     U, V (times A), dzW (times -C) and dzpW (times C) gain tau L;
+//             dzpV gains -A (tau s/R^3 + c3/R),
+//
+// where s = z - z', R = hypot(rho, s), L = -ln(s + R) (the 1/lambda moment,
+// up to a constant that cancels between build and read), A = 2/(km^2+kp^2),
+// C = (km^2-kp^2)/(km^2+kp^2), tau = (kp^2 z - km^2 z')/2 (the exponent's
+// 1/lambda term) and c3 = tau^2/2 + kp^2 km^2/(kp^2+km^2) - (kp^2+km^2)/2
+// (dzpV's lambda^0 bracket). These forms are momwire's own expansion (they
+// were first written for the retired `crossing_table`, momwire#1860 L5 and
+// #1878). So f - S is bounded as R -> 0 and smooth elsewhere; it is stored
+// times e^{+j k_p R}.
 //
 // Layout, with M = max(rho_eff, z, d) and d = -z': shell l >= 1 holds
 // M in (R0 2^(l-1), R0 2^l], over [0, min(R0 2^l, extent)] on each axis, cut
@@ -310,7 +324,7 @@ class Table {
         }
         ok_ = first <= MAX_BOXES;
         if (ok_) slot_.assign(first, -1);
-        // `crossing_singular`'s per-frequency constants, formed once.
+        // `singular`'s per-frequency constants, formed once.
         s_al_ = k_p * k_p;
         const cd be = k_m * k_m, sum = s_al_ + be;
         s_be_ = be;
@@ -540,8 +554,8 @@ class Table {
         ix[0] = static_cast<int>(r / static_cast<size_t>(L.n[1]));
     }
 
-    // `mw1860::crossing_singular` with its per-frequency constants formed
-    // once: the same expansion, one rounding pattern for build and read.
+    // S, the expansion above, with its per-frequency constants formed once:
+    // one rounding pattern for build and read.
     void singular(double rho, double z, double zp, cd S[N_KEYS]) const {
         const double s = z - zp;
         const double R = std::hypot(rho, s);

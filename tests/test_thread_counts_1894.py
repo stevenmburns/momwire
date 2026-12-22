@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import collections
-
 import numpy as np
 import pytest
 
@@ -42,22 +40,30 @@ def test_the_table_thread_count_is_held_to_the_request(
     assert ni._table_threads() == want
 
 
-def test_the_crossing_table_build_asks_for_the_requested_workers(monkeypatch, physical):
+def test_the_column_twin_asks_for_the_requested_workers(monkeypatch, physical):
+    """The crossing fill's column twin (`_twin_columns`) is handed the
+    requested count. (It held the retired crossing table's build to it until
+    0.110.0, momwire#1878.)"""
     seen = []
 
     def spy(*args, **kw):
-        seen.append(args[7])  # the n_threads slot of crossing_table_build
-        return np.zeros(1)
+        seen.append(args[9])  # the n_threads slot of near_interface_six_columns
+        return np.zeros((1, ni.N_KEYS), dtype=complex)
 
-    monkeypatch.setattr(ni._nia, "crossing_table_build", spy, raising=False)
-    monkeypatch.setattr(ni, "_CROSSING_TABLE_CACHE", collections.OrderedDict())
-    stats = dict(ni._CROSSING_TABLE_STATS)
-    monkeypatch.setattr(ni, "_CROSSING_TABLE_STATS", stats)
+    monkeypatch.setattr(ni._nia, "near_interface_six_columns", spy, raising=False)
     k_p = 2.0 * np.pi * 3.6e6 / 299792458.0
+    offsets = np.array([0, 1], dtype=np.intp)
     for env, want in (("2", 2), ("1", 1)):
         monkeypatch.setenv("OMP_NUM_THREADS", env)
-        ni._CROSSING_TABLE_CACHE.clear()
-        ni._crossing_table_vals(k_p, complex(0.5, -0.1), ni._LAM_MULT)
+        ni._twin_columns(
+            k_p,
+            complex(0.5, -0.1),
+            np.array([0.5]),
+            offsets,
+            np.array([0.1]),
+            np.array([-0.1]),
+            ni._LAM_MULT,
+        )
         assert seen[-1] == want
     assert len(seen) == 2
 

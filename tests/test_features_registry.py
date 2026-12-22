@@ -47,6 +47,8 @@ def no_features(monkeypatch):
     for f in F.FEATURES.values():
         for var in (f.env, *f.aliases):
             monkeypatch.delenv(var, raising=False)
+    for r in F.RETIRED.values():
+        monkeypatch.delenv(r.env, raising=False)
     return monkeypatch
 
 
@@ -691,6 +693,26 @@ def test_the_exe_refusal_sentence_and_aliases_match_the_registry():
         == "{var} was never released and is ignored; use {new}"
     )
     assert '"%s was never released and is ignored; use %s\\n", r[0], r[1]' in src
+    # The retired features (`RETIRED`): the exe's copy, and the one sentence.
+    assert (
+        F.RETIRED_NOTE == "{name} was retired in {release} (momwire#{issue}); "
+        "the option is ignored and {path} is used"
+    )
+    assert (
+        '"%s was retired in %s (momwire#%d); the option is ignored and %s is used'
+        '\\n", r.name,' in src
+    )
+    retired = re.search(r"RETIRED_FEATURES\[\] = \{(.*?)\n\};", tables, re.S)
+    assert retired is not None
+    rows = re.findall(
+        r'\{"([a-z0-9_]+)", "(MOMWIRE_X_[A-Z0-9_]+)", "([0-9.]+)", (\d+), '
+        r'(true|false), "([^"]*)"\}',
+        retired[1],
+    )
+    assert rows == [
+        (r.name, r.env, r.release, str(r.issue), str(r.answer).lower(), r.path)
+        for r in F.RETIRED.values()
+    ]
     # Both entry points refuse before anything else runs.
     assert src.count("if (const int refused = feature_refusal()) return refused;") == 2
 
@@ -759,7 +781,7 @@ def test_the_exe_runs_the_features_it_carries(tmp_path):
     assert r.returncode == 0, r.stderr
     bare = out.read_bytes().decode("latin-1").splitlines()[1]
     assert "+" not in bare
-    for name in ("crossing_table", "factored_columns"):
+    for name in ("crossing_sheet_retune", "factored_columns"):
         env[F.FEATURES[name].env] = "1"
     out.unlink()
     r = subprocess.run(
@@ -769,11 +791,11 @@ def test_the_exe_runs_the_features_it_carries(tmp_path):
     line2 = out.read_bytes().decode("latin-1").splitlines()[1]
     # The basis field gives way to the tail as Python's does (79 columns).
     # factored_columns is on by default, so it is not named (`stamp`).
-    tail = " +crossing_table"
+    tail = " +crossing_sheet_retune"
     assert line2.endswith(tail) and "+factored_columns" not in line2
     assert bare.split()[:2] == line2.split()[:2]
     # A default-on feature turned off is accepted, and not named either.
-    for name in ("crossing_table", "factored_columns"):
+    for name in ("crossing_sheet_retune", "factored_columns"):
         env[F.FEATURES[name].env] = "0"
     out.unlink()
     r = subprocess.run(
@@ -794,18 +816,39 @@ def test_the_warm_server_keys_carry_the_features_on(no_features):
     import momwire_serve_client as mech
 
     k_ez, k_n2 = ez.config_key(None, 900.0), n2.config_key([], 900.0)
-    no_features.setenv("MOMWIRE_X_CROSSING_TABLE", "0")
+    no_features.setenv("MOMWIRE_X_CROSSING_SHEET_RETUNE", "0")
     assert (ez.config_key(None, 900.0), n2.config_key([], 900.0)) == (k_ez, k_n2)
-    no_features.setenv("MOMWIRE_X_CROSSING_TABLE", " On ")
+    no_features.setenv("MOMWIRE_X_CROSSING_SHEET_RETUNE", " On ")
     on_ez = ez.config_key(None, 900.0)
     assert on_ez != k_ez and n2.config_key([], 900.0) != k_n2
     no_features.setenv("MOMWIRE_RAZOR_CXX", "1")
     assert ez.config_key(None, 900.0) not in (k_ez, on_ez)
-    assert mech.feature_identity() == ["feature=crossing_table", "feature=razor_cxx"]
+    assert mech.feature_identity() == [
+        "feature=crossing_sheet_retune",
+        "feature=razor_cxx",
+    ]
     # The clients' alias list is the registry's.
     assert mech.FEATURE_ALIASES == {
         a: f.name for f in F.FEATURES.values() for a in f.aliases
     }
+
+
+def test_the_warm_server_keys_carry_no_retired_feature(no_features):
+    # A retired feature's variable is accepted and answers as unset
+    # (`_features.RETIRED`), so a call setting it, either way, reaches the
+    # server every other call does. The clients' list is the registry's.
+    import momwire_eznec_client as ez
+    import momwire_nec2c_client as n2
+    import momwire_serve_client as mech
+
+    assert mech.FEATURE_RETIRED == set(F.RETIRED)
+    base = (ez.config_key(None, 900.0), n2.config_key([], 900.0))
+    for r in F.RETIRED.values():
+        for value in ("1", " On ", "0", "maybe"):
+            no_features.setenv(r.env, value)
+            assert (ez.config_key(None, 900.0), n2.config_key([], 900.0)) == base
+            assert mech.feature_identity() == []
+        no_features.delenv(r.env)
 
 
 def test_the_warm_server_keys_carry_no_removed_reuse_variable(no_features):

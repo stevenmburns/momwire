@@ -531,7 +531,7 @@ def test_the_levers_are_set_in_one_place():
     for path in ("bspline.py", "razor.py", "sinusoidal.py", "sinusoidal_galerkin.py"):
         text = (SRC / path).read_text(encoding="utf-8")
         assert "_near_interface.factored_columns_scope(" not in text, path
-        assert "_near_interface.crossing_table_scope(" not in text, path
+        assert "_near_interface.crossing_sheet_retune_scope(" not in text, path
 
 
 @pytest.mark.parametrize("kind", sorted(CLASSES))
