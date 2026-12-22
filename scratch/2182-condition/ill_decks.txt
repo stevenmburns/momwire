@@ -1,0 +1,12 @@
+hairpin              bs2      rconds=['6.75e-06'] warned=[] err=False
+hairpin              razor2p  rconds=['7.10e-06'] warned=['RazorFarMeshClass'] err=False
+dipole_halfwave      bs2      rconds=['3.20e-03'] warned=[] err=False
+dipole_halfwave      razor2p  rconds=['3.47e-03'] warned=['RazorFarMeshClass'] err=False
+dipole_1m_1MHz       bs2      rconds=['1.70e-02'] warned=[] err=False
+dipole_1m_1MHz       razor2p  rconds=['2.21e-02'] warned=['RazorFarMeshClass'] err=False
+dipole_1m_100kHz     bs2      rconds=['1.70e-02'] warned=[] err=False
+dipole_1m_100kHz     razor2p  rconds=['2.21e-02'] warned=['RazorFarMeshClass'] err=False
+dipole_1m_10kHz      bs2      rconds=['1.70e-02'] warned=[] err=False
+dipole_1m_10kHz      razor2p  rconds=['2.21e-02'] warned=['RazorFarMeshClass'] err=False
+dipole_0p1m_10kHz    bs2      rconds=['2.49e-02'] warned=[] err=False
+dipole_0p1m_10kHz    razor2p  rconds=['2.73e-02'] warned=['RazorFarMeshClass'] err=False

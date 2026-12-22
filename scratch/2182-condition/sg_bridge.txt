@@ -1,0 +1,15 @@
+sg gap=0.002 nb=1 h/a=2 rconds=['9.74e-07'] warned=[] err=False
+sg gap=0.002 nb=2 h/a=1 rconds=['7.56e-10'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.002 nb=3 h/a=0.667 rconds=['2.56e-11'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.002 nb=5 h/a=0.4 rconds=['4.65e-13'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.002 nb=9 h/a=0.222 rconds=['4.27e-16'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.005 nb=1 h/a=5 rconds=['4.93e-06'] warned=[] err=False
+sg gap=0.005 nb=2 h/a=2.5 rconds=['2.03e-08'] warned=[] err=False
+sg gap=0.005 nb=3 h/a=1.67 rconds=['1.07e-09'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.005 nb=5 h/a=1 rconds=['9.09e-11'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.005 nb=9 h/a=0.556 rconds=['2.15e-12'] warned=['IllConditioned', 'ShortSegments'] err=False
+sg gap=0.02 nb=1 h/a=20 rconds=['4.31e-05'] warned=[] err=False
+sg gap=0.02 nb=2 h/a=10 rconds=['1.27e-06'] warned=[] err=False
+sg gap=0.02 nb=3 h/a=6.67 rconds=['1.40e-07'] warned=[] err=False
+sg gap=0.02 nb=5 h/a=4 rconds=['1.63e-08'] warned=[] err=False
+sg gap=0.02 nb=9 h/a=2.22 rconds=['9.11e-10'] warned=['IllConditioned'] err=False
