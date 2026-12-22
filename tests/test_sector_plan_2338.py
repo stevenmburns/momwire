@@ -85,6 +85,11 @@ def no_features(monkeypatch):
     for f in _features.FEATURES.values():
         for var in (f.env, *f.aliases):
             monkeypatch.delenv(var, raising=False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22), and where its
+    # break engages exact_kernel="auto" on the dense solve the sector route
+    # steps aside; this module's subject is the route's own machinery, so
+    # it runs on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     monkeypatch.setenv(ROT, "1")
     return monkeypatch
 
