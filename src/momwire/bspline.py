@@ -3664,12 +3664,19 @@ class BSplineSolver(
         so a crossing deck's serve is the shipped one bit for bit."""
         if self.ground_z is None or self._crossing_junctions():
             return None
+        # feed_break's halved segments read as their parent (momwire#2407)
+        halves = [
+            (off + k - 1, off + k)
+            for off, pw in zip(geom["seg_offsets"], geom["per_wire"], strict=False)
+            for k in pw.get("inserted_knots", ())
+        ]
         return _crossing_fill.near_plane_factor(
             geom["seg_l"],
             geom["seg_r"],
             geom["h_per_seg"],
             self._below_segments(geom),
             float(self.ground_z),
+            halves=halves,
         )
 
     def _grounded_junctions(self):

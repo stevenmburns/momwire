@@ -1618,7 +1618,12 @@ ni_eval::ChebSize cheb_size(const Geometry &g, const std::vector<int64_t> &a_idx
 
 std::vector<int64_t> near_plane_factor(const Geometry &g, const std::vector<char> &below, double ground_z) {
     if (below.size() != g.h_per_seg.size()) throw std::invalid_argument("near_plane_factor: one flag per segment");
-    return cx::near_plane_factor(g.seg_l.data(), g.seg_r.data(), g.h_per_seg.data(), below, ground_z);
+    // feed_break's halved segments read as their parent (momwire#2407)
+    std::vector<std::pair<int64_t, int64_t>> halves;
+    for (size_t w = 0; w < g.per_wire.size() && w < g.seg_offsets.size(); w++)
+        for (int64_t k : g.per_wire[w].inserted_knots)
+            halves.emplace_back(g.seg_offsets[w] + k - 1, g.seg_offsets[w] + k);
+    return cx::near_plane_factor(g.seg_l.data(), g.seg_r.data(), g.h_per_seg.data(), below, ground_z, &halves);
 }
 
 bool crossing_serve_cheb(cdouble *Z, int64_t ds0, int64_t ds1, const Geometry &g, const Basis &b, double a_wire,
