@@ -11,6 +11,7 @@
 //   np.add.reduce(x) over a 1-D run -> numpy's pairwise sum (`pairwise_sum`);
 //   np.round(x, 9)                  -> rint(x * 1e9) / 1e9.
 #include "_razor_front_core.h"
+#include "_py_text.h"
 #include "_fma_inline.h"
 #include "_crossing_refusal_text.h"
 #include "_crossing_node_floor.h"
@@ -308,27 +309,7 @@ double ground_touch_tol(const double *p, ptrdiff_t m) {
 
 namespace {
 
-std::string format_12g(double x) {
-    if (std::isnan(x)) return "nan";
-    if (std::isinf(x)) return x > 0 ? "inf" : "-inf";
-    char buf[64];
-#if defined(_MSC_VER)
-    static _locale_t c = _create_locale(LC_NUMERIC, "C");
-    _snprintf_l(buf, sizeof buf, "%.12g", c, x);
-#elif defined(__MINGW32__)
-    // MinGW-w64 (the static Windows executables, windows-static.yml): no POSIX
-    // locale API, and msvcrt.dll's _snprintf_l prints three-digit exponents
-    // (1e+010). The executable never calls setlocale, so the process is in the
-    // C locale throughout, and libstdc++'s __USE_MINGW_ANSI_STDIO printf is C99's.
-    std::snprintf(buf, sizeof buf, "%.12g", x);
-#else
-    static locale_t c = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
-    locale_t old = uselocale(c);
-    std::snprintf(buf, sizeof buf, "%.12g", x);
-    uselocale(old);
-#endif
-    return buf;
-}
+std::string format_12g(double x) { return ::mw::pytext::py_format_g(x, 12); }
 
 }  // namespace
 
@@ -508,26 +489,8 @@ const char *const CONTACT_WITH_BURIED_REFUSAL_TEXT =
     "the interface (an elevated feed over a buried counterpoise is "
     "served), or solve the buried structure on its own";
 
-// Python's `format(x, ".<p>g")` / `"{:g}"` (p = 6): printf's %g in the C
-// locale, with Python's spellings of the non-finite values.
-std::string py_g(double x, int p = 6) {
-    if (std::isnan(x)) return "nan";
-    if (std::isinf(x)) return x > 0 ? "inf" : "-inf";
-    char fmt[16], buf[64];
-    std::snprintf(fmt, sizeof fmt, "%%.%dg", p);
-#if defined(_MSC_VER)
-    static _locale_t c = _create_locale(LC_NUMERIC, "C");
-    _snprintf_l(buf, sizeof buf, fmt, c, x);
-#elif defined(__MINGW32__)
-    std::snprintf(buf, sizeof buf, fmt, x);  // the C locale throughout (format_12g)
-#else
-    static locale_t c = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
-    locale_t old = uselocale(c);
-    std::snprintf(buf, sizeof buf, fmt, x);
-    uselocale(old);
-#endif
-    return buf;
-}
+// Python's `format(x, ".<p>g")` / `"{:g}"` (p = 6)
+std::string py_g(double x, int p = 6) { return ::mw::pytext::py_format_g(x, p); }
 
 }  // namespace
 

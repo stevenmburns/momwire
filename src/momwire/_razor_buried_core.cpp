@@ -1,5 +1,6 @@
 // razor2p's buried fill in C++: see `_razor_buried_core.h`.
 #include "_razor_buried_core.h"
+#include "_py_text.h"
 
 #include "_razor_crossing_core.h"
 #include "_near_interface_eval.h"  // FeatureFill (momwire#1860)
@@ -57,11 +58,7 @@ cd py_prod(cd a, cd b) {
     throw FrontError(FrontErrorKind::value_error, m, true);
 }
 
-std::string py_g6(double x) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", x);
-    return buf;
-}
+std::string py_g6(double x) { return ::mw::pytext::py_format_g(x, 6); }
 
 // The below medium's numbers (`BelowMediumGround` at the fill's omega).
 struct BelowMedium {
@@ -390,9 +387,8 @@ std::string grazing_refusal(const Front &s, const std::vector<double> &plan_skip
     if (std::fabs(th_min - floor) <= 1e-12 * floor || near <= 1e-12 * floor)
         throw std::runtime_error("grazing-edge");
     if (!(th_min < floor)) return "";
-    char th_s[64], depth_s[64];
-    std::snprintf(th_s, sizeof th_s, "%.4g", th_min * (180.0 / M_PI));
-    std::snprintf(depth_s, sizeof depth_s, "%.4g", depth);
+    const std::string th_s = ::mw::pytext::py_format_g(th_min * (180.0 / M_PI), 4);
+    const std::string depth_s = ::mw::pytext::py_format_g(depth, 4);
     return std::string("this deck's buried wires reach a below/below pair elevation of theta = ") + th_s +
            " deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the "
            "below/below surfaces are tabulated from (the pair's two depths add to " + depth_s +

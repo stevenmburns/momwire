@@ -8,6 +8,7 @@
 #pragma once
 
 #include "_fma_inline.h"
+#include "_py_text.h"
 #include "_libm_complex_inline.h"  // `MW_NUMPY_CONTRACTS`
 #include "_near_interface_eval.h"
 #include "_triple_keys_core.h"  // momwire#2237 step 6: bs2 `pair_reuse`, keyed cross family
@@ -66,11 +67,7 @@ inline cd py_prod(cd a, cd b) {
 }
 
 // `%.6g`, Python's `:.6g`
-std::string crossing_g6(double x) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", x);
-    return buf;
-}
+std::string crossing_g6(double x) { return ::mw::pytext::py_format_g(x, 6); }
 
 // `_on_plane_side(zrel, side, what)` on one value.
 template <class P>

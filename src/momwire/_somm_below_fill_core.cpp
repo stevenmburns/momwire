@@ -168,11 +168,7 @@ const Machines &machines() {
 }
 
 // Python's `f"{x:.<p>g}"`.
-std::string fmt_g(double x, int p) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", p, x);
-    return buf;
-}
+std::string fmt_g(double x, int p) { return ::mw::pytext::py_format_g(x, p); }
 
 using ::mw::pytext::py_repr;
 

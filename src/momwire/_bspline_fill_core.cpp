@@ -2,6 +2,7 @@
 // `_bspline_kernels.py` / `bspline.py` as written; the kernels are the
 // extension's own (`mw::bspline::*`, the default host).
 #include "_bspline_fill_core.h"
+#include "_py_text.h"
 #include "_bspline_crossing_core.h"
 
 #include "_bspline_core.h"
@@ -5421,9 +5422,8 @@ static void plan_extents(const std::vector<double> &plan_b, const std::vector<do
 [[gnu::noinline, gnu::cold, noreturn]] static void refuse_below_grazing(double th_min, const std::vector<double> &d_b) {
     double dmin = d_b.empty() ? 0.0 : d_b[0];
     for (double v : d_b) dmin = (v != v || dmin != dmin) ? std::numeric_limits<double>::quiet_NaN() : std::min(dmin, v);
-    char th_s[64], depth_s[64];
-    std::snprintf(th_s, sizeof th_s, "%.4g", th_min * (180.0 / PI_));
-    std::snprintf(depth_s, sizeof depth_s, "%.4g", dmin + dmin);
+    const std::string th_s = ::mw::pytext::py_format_g(th_min * (180.0 / PI_), 4);
+    const std::string depth_s = ::mw::pytext::py_format_g(dmin + dmin, 4);
     throw FrontValueError(
         std::string("this deck's buried wires reach a below/below pair elevation of theta = ") + th_s +
         " deg among the pairs inside the cap, below the 0.0166667 deg grazing floor the "

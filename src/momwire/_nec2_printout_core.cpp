@@ -11,6 +11,7 @@
 #endif
 
 #include "_nec2_printout_core.h"
+#include "_py_text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,14 +61,8 @@ std::string d(const Int &v, int w) { return rjust(v.str(), static_cast<std::size
 // `{x:W.DE}` / `{x:W.Df}` (NaN as Python spells it)
 std::string e(double x, int w, int p) { return nec5::py_format_e(x, w, p); }
 std::string f(double x, int w, int p) { return nec5::py_format_f(x, w, p); }
-// `{x:W.Dg}`: printf's %g in the C locale, Python's NaN and infinities
-std::string g(double x, int w, int p) {
-    if (std::isnan(x)) return rjust("nan", static_cast<std::size_t>(w));
-    if (std::isinf(x)) return rjust(x > 0 ? "inf" : "-inf", static_cast<std::size_t>(w));
-    char spec[16];
-    std::snprintf(spec, sizeof spec, "%%%d.%dg", w, p);
-    return nec5::format_c_locale(spec, x);
-}
+// `{x:W.Dg}`
+std::string g(double x, int w, int p) { return rjust(::mw::pytext::py_format_g(x, p), static_cast<std::size_t>(w)); }
 // `{x:+W.Df}`
 std::string f_signed(double x, int w, int p) {
     if (std::isnan(x)) return rjust(std::signbit(x) ? "-nan" : "+nan", static_cast<std::size_t>(w));

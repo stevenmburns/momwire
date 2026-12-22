@@ -3,6 +3,7 @@
 // the byte accounting, the declines, the cache and the wire map. No value a
 // fill computes passes through it (momwire#1187).
 #include "_pair_reuse_core.h"
+#include "_py_text.h"
 #include "_plan_cache.h"
 
 #include <cstring>
@@ -269,17 +270,13 @@ int64_t cap_key() {
 
 std::string cap_reason(int64_t pairs) {
     // %.4g, as Python's `cap_reason` writes it: "1.333x", "1x".
-    char buf[160];
-    std::snprintf(buf, sizeof buf, "more than %lld classes for %lld pairs (the cap is %.4gx compression)",
-                  static_cast<long long>(class_cap(pairs)), static_cast<long long>(pairs), cap_compression());
-    return buf;
+    return "more than " + std::to_string(class_cap(pairs)) + " classes for " + std::to_string(pairs) +
+           " pairs (the cap is " + ::mw::pytext::py_format_g(cap_compression(), 4) + "x compression)";
 }
 
 std::string allowance_reason(int64_t allowance_bytes) {
-    char buf[96];
-    std::snprintf(buf, sizeof buf, "the kept plan would exceed its allowance of %.6g MB",
-                  static_cast<double>(allowance_bytes) / double(1 << 20));
-    return buf;
+    return "the kept plan would exceed its allowance of " +
+           ::mw::pytext::py_format_g(static_cast<double>(allowance_bytes) / double(1 << 20), 6) + " MB";
 }
 
 void decline(Plan &p, const std::string &why) {
