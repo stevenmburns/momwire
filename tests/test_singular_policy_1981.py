@@ -10,8 +10,9 @@ What is held:
 
 - the factors are `lu_factor`'s to the bit, in place or copied, and
   `factor_and_solve` is `scipy.linalg.solve`'s answer to the bit;
-- with `MOMWIRE_CONDITION_CHECK` off no lange or gecon runs (momwire#1290's
-  saving); on, an ill-conditioned matrix warns as `solve` does;
+- with `MOMWIRE_CONDITION_CHECK=0` no lange or gecon runs (momwire#1290's
+  saving); on (the default since momwire#2182), an ill-conditioned matrix
+  warns as `solve` does;
 - every route raises the same type with the same message on a singular
   matrix: bspline / razor (`_lu_solve`), SG, the point-matched solve, the
   sector route's impedance and port solves, the array preconditioner.
@@ -39,7 +40,9 @@ SINGULAR = "singular matrix"
 
 @pytest.fixture(autouse=True)
 def _condition_off(monkeypatch):
-    monkeypatch.delenv(_lapack.CONDITION_CHECK_ENV, raising=False)
+    """The routes below are held with the estimate off; the tests that want
+    it set the variable (unset, it is on: momwire#2182)."""
+    monkeypatch.setenv(_lapack.CONDITION_CHECK_ENV, "0")
 
 
 def _rand(rng, n):
@@ -87,7 +90,7 @@ def test_factor_and_solve_is_scipy_solve_to_the_bit():
     )
 
 
-def test_no_condition_estimate_unless_asked(monkeypatch):
+def test_no_condition_estimate_when_turned_off(monkeypatch):
     seen = []
     real = scipy.linalg.get_lapack_funcs
 
@@ -102,11 +105,16 @@ def test_no_condition_estimate_unless_asked(monkeypatch):
     assert not any(n in ("lange", "gecon") for n in seen)
     monkeypatch.setenv(_lapack.CONDITION_CHECK_ENV, "1")
     lu_on, _ = _lapack.lu_factor_strict(A)
-    assert "lange" in seen and "gecon" in seen
+    assert "gecon" in seen
     assert np.array_equal(lu_on, _lapack.lu_factor(A)[0])
+    monkeypatch.delenv(_lapack.CONDITION_CHECK_ENV)
+    seen.clear()
+    lu_default, _ = _lapack.lu_factor_strict(A)
+    assert "gecon" in seen
+    assert np.array_equal(lu_default, lu_on)
 
 
-def test_the_condition_warning_is_opt_in(monkeypatch):
+def test_the_condition_warning_follows_the_switch(monkeypatch):
     rng = np.random.default_rng(19)
     q1, _ = np.linalg.qr(_rand(rng, 30))
     q2, _ = np.linalg.qr(_rand(rng, 30))

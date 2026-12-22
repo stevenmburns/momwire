@@ -105,18 +105,20 @@ contract:
 - ``lu_factor_strict``/``factor_and_solve``: ``lu_factor`` under the one
   singular-matrix policy every dense route shares (momwire#1981): an
   exactly singular matrix raises ``LinAlgError("singular matrix")``, as
-  ``solve`` does, and the condition estimate runs only under
-  :func:`condition_check`.
+  ``solve`` does, and the condition estimate runs as `solve`'s does.
 - ``solve``: ``check_finite``, ``LinAlgError`` on an exactly singular
   matrix, and the ill-conditioning ``LinAlgWarning`` when the reciprocal
   condition estimate (a 1-norm and gecon, scipy's LAPACK reading the
-  factors) falls below machine epsilon. The estimate only decides the
-  warning, never a value, and it costs about five single-threaded passes
-  over the factors (0.09 s a frequency on the whip at n = 4392, against
-  0.01-0.025 s for getrs), so it runs only when asked
-  (``MOMWIRE_CONDITION_CHECK=1``, :func:`condition_check`) or when the
-  free pivot screen (:func:`_pivots_suspect`) says the factors look
-  near-singular. A call this route hands to ``scipy.linalg.solve`` itself
+  factors) falls below machine epsilon, or the named `IllConditioned`
+  advisory when it is above epsilon but low enough to cost printed digits
+  (`ROUNDING_BAR`, momwire#2182). The estimate only decides the warning,
+  never a value. It costs about five single-threaded passes over the
+  factors (0.09 s a frequency on the whip at n = 4392, against 0.56 s for
+  getrf), and since momwire#2182 it runs on every solve by default:
+  ``MOMWIRE_CONDITION_CHECK=0`` (:func:`condition_check`) turns it off, and
+  then it runs only when the free pivot screen (:func:`_pivots_suspect`)
+  says the factors look near-singular. A call this route hands to
+  ``scipy.linalg.solve`` itself
   (a 1 x 1, a rectangular matrix, a structure scipy would not solve as
   general) warns as scipy does.
 - ``solve_transposed``: ``solve``'s errors, warning, pivot screen and
@@ -536,34 +538,46 @@ def lu_factor_strict(a, overwrite_a=False, check_finite=True):
 
     The factor is `lu_factor`'s getrf on the same matrix, so the factors are
     its bits; `lu_factor`'s ``LinAlgWarning`` on the zero pivot still comes
-    first. The 1-norm and gecon `solve` takes are NOT taken unless
-    :func:`condition_check` is on (momwire#1290 dropped them from the
-    factor-and-solve routes: memory-bound O(N^2) passes that drove only a
-    warning). On, the norm is taken before getrf can overwrite ``a`` and an
-    rcond below machine epsilon warns as `solve` does.
+    first. Under :func:`condition_check` (on by default since momwire#2182)
+    the matrix norm is taken before getrf can overwrite ``a``, gecon reads
+    the factors, and the estimate warns as `solve`'s does (`_warn_ill`).
+    Off (``MOMWIRE_CONDITION_CHECK=0``), neither is taken: momwire#1290's
+    saving, memory-bound O(N^2) passes that drive only a warning.
+
+    The norm is the threaded in-place pass `solve_transposed` reads
+    (`_finite_1norm_c`): ``‖a‖∞`` of an F-ordered ``a`` (the dense fills'
+    layout), whose transpose is C-ordered, and gecon then estimates
+    rcond∞; ``‖a‖₁`` of a C-ordered one, and rcond₁. scipy's single-threaded
+    lange("1") on the F-ordered matrix costs about as much as gecon itself
+    (0.16 s at n = 4096). Its finiteness verdict stands in for
+    `lu_factor`'s own check, so the matrix is read once, not twice.
     """
     import scipy.linalg
-    from scipy.linalg import LinAlgWarning
 
     _thread_policy.hold()
     anorm = None
     if condition_check():
         a1 = np.asarray(a)
-        if _square(a1) and a1.dtype.kind in "fc":
-            lange = scipy.linalg.get_lapack_funcs("lange", (a1,))
-            anorm = lange("1", a1)
+        if _square(a1) and a1.dtype.kind in "fc" and a1.size:
+            if a1.flags.f_contiguous or a1.flags.c_contiguous:
+                f_order = a1.flags.f_contiguous
+                finite, anorm = _finite_1norm_c(a1.T if f_order else a1)
+                norm = "I" if f_order else "1"
+                if not finite:
+                    # `lu_factor`'s own check raises its error below.
+                    anorm = None
+                elif check_finite:
+                    check_finite = False
+            else:
+                lange = scipy.linalg.get_lapack_funcs("lange", (a1,))
+                anorm, norm = lange("1", a1), "1"
     lu, piv = lu_factor(a, overwrite_a=overwrite_a, check_finite=check_finite)
     if not np.all(np.diagonal(lu)):
         raise np.linalg.LinAlgError(SINGULAR)
     if anorm is not None:
         gecon = scipy.linalg.get_lapack_funcs("gecon", (lu,))
-        rcond, _info = gecon(lu, anorm, norm="1")
-        if rcond < np.finfo(lu.dtype).eps:
-            warnings.warn(
-                f"An ill-conditioned matrix detected: rcond = {rcond:.6g}.",
-                LinAlgWarning,
-                stacklevel=2,
-            )
+        rcond, _info = gecon(lu, anorm, norm=norm)
+        _warn_ill(rcond, lu.dtype, None, stacklevel=3)
     return lu, piv
 
 
@@ -702,18 +716,70 @@ CONDITION_CHECK_ENV = "MOMWIRE_CONDITION_CHECK"
 
 
 def condition_check() -> bool:
-    """Whether `solve` estimates the reciprocal condition (gecon) on every
-    matrix, not only on the ones the pivot screen flags:
-    ``MOMWIRE_CONDITION_CHECK`` set to anything but empty or ``0``. Read per
-    call, so a process can turn it on mid-run."""
-    return os.environ.get(CONDITION_CHECK_ENV, "") not in ("", "0")
+    """Whether the dense routes estimate the reciprocal condition (gecon) on
+    every matrix, not only on the ones the pivot screen flags. On unless
+    ``MOMWIRE_CONDITION_CHECK`` is ``0`` (momwire#2182: before it the check
+    was opt-in). Read per call, so a process can turn it off mid-run.
+
+    On is the default because nothing cheaper can stand in for it: over the
+    golden corpora (momwire#2182, ``scratch/2182-condition``) the pivot
+    ratio the screen reads sat between 5 and 1.5e5 times gecon's rcond, so
+    no screen bar both catches an rcond at `ROUNDING_BAR`'s level and lets
+    ordinary decks (the whip's ratio is 7e-4) skip the estimate."""
+    return os.environ.get(CONDITION_CHECK_ENV, "") != "0"
+
+
+class IllConditioned(UserWarning):
+    """The solved matrix is ill-conditioned enough that rounding alone may
+    move the printed answer (momwire#2182): gecon's condition estimate kappa
+    has kappa * eps above `ROUNDING_BAR`, while rcond is still above machine
+    epsilon (below it, scipy's ``LinAlgWarning`` says the matrix is
+    numerically singular). An advisory: the answer is the same bits with or
+    without it, and nothing is remeshed or refused."""
+
+
+#: The bar on kappa * eps (eps = machine epsilon) above which a solve warns
+#: `IllConditioned`: 1e-7, so rcond < eps / 1e-7 = 2.2e-9 (kappa > 4.5e8) in
+#: double precision. Derived, not tuned (momwire#2182):
+#:
+#: - LU with partial pivoting is backward stable, so rounding moves the
+#:   solution by about kappa * eps relative (normwise; the growth factor and
+#:   the n-dependent constant are modest on these matrices).
+#: - A five-figure printout reads the same under a relative move of 1e-6:
+#:   the house bar for "the printout cannot see it" (`_features`'
+#:   DEFAULT_DRIFT_MAX, antennaknobs' LAST_DIGITS_DRIFT).
+#: - gecon's estimate is a LOWER bound on kappa (Hager/Higham), within a
+#:   factor of a few in practice and rarely more than 10, and the driving
+#:   point is one component of the solution, whose relative error can exceed
+#:   the normwise one. One more decade covers both: 1e-6 / 10.
+#:
+#: Over the golden corpora (203 renders, every dense Z the NEC-5 corpus and
+#: the stable-path corpus factor) the smallest rcond was 2.3e-6, three
+#: decades above the bar, so no corpus deck warns. The #1971 hairpin (a
+#: 95 um bridge on a 1 mm radius wire, kappa ~ 7e9) warns.
+ROUNDING_BAR = 1e-7
+
+
+def _ill_conditioned_text(rcond: float, eps: float) -> str:
+    kappa = 1.0 / rcond
+    lost = kappa * eps
+    return (
+        f"the matrix is ill-conditioned (condition number about {kappa:.0e}): "
+        f"rounding alone may move the answer by about {lost:.0e} of itself, "
+        "so the last printed digits may be numerical noise (a five-figure "
+        f"printout is safe below about {ROUNDING_BAR:.0e}; momwire#2182). "
+        "The usual cause is a segment much shorter than its wire radius, or "
+        "a deck much smaller than the wavelength (near-static). Advisory: "
+        "nothing is remeshed or refused."
+    )
 
 
 #: The pivot screen's bar: `solve` runs gecon when the smallest pivot of the
 #: factors is below this fraction of the largest. The warning itself still
-#: takes gecon's rcond below machine epsilon, so the bar only decides when
-#: the estimate is paid for. min|u_ii| / max|u_ii| is not a bound on rcond
-#: (row growth in L can hide ill-conditioning from U's diagonal), so the bar
+#: reads gecon's rcond (`_warn_ill`), so the bar only decides when the
+#: estimate is paid for, and only with `condition_check` turned off.
+#: min|u_ii| / max|u_ii| is not a bound on rcond (row growth in L can hide
+#: ill-conditioning from U's diagonal), so the bar
 #: sits six orders above epsilon: the ELT whip, well conditioned, reads
 #: 7.4e-4 to 7.7e-4 across its 13 frequencies (n = 4392).
 PIVOT_SCREEN = 1e-10
@@ -1599,16 +1665,27 @@ def _gecon_beside(gecon, lu, anorm, norm="1"):
     return join
 
 
-def _warn_ill(rcond, dtype, x):
-    """`solve`'s ill-conditioning warning, as scipy.linalg.solve raises it
-    (named at `solve`'s caller); returns `x`."""
+def _warn_ill(rcond, dtype, x, stacklevel=4):
+    """What one condition estimate warns, named at the dense route's caller
+    (``stacklevel`` as `warnings.warn` counts it from here); returns `x`.
+
+    rcond below machine epsilon: the ill-conditioning ``LinAlgWarning``, as
+    scipy.linalg.solve raises it. Above epsilon but with kappa * eps over
+    `ROUNDING_BAR`: the named `IllConditioned` advisory (momwire#2182). A
+    NaN rcond warns neither, as before."""
     from scipy.linalg import LinAlgWarning
 
-    if rcond < np.finfo(dtype).eps:
+    eps = np.finfo(dtype).eps
+    if rcond < eps:
         warnings.warn(
             f"An ill-conditioned matrix detected: rcond = {rcond:.6g}.",
             LinAlgWarning,
-            stacklevel=4,
+            stacklevel=stacklevel,
+        )
+    elif rcond * ROUNDING_BAR < eps:
+        warnings.warn(
+            IllConditioned(_ill_conditioned_text(rcond, eps)),
+            stacklevel=stacklevel,
         )
     return x
 
