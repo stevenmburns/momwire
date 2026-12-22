@@ -385,9 +385,12 @@ def test_the_graded_rule_lands_on_the_converged_wire_and_the_keyed_rule_misses()
     `_REMAINDER_GRADED` off — the keyed order, as shipped — over 1e-3 away.
     That miss is NOT the cap (this wire's keyed order is 70): at c = 1 the
     keyed order is len/R_min itself, one point per spike width."""
-    _lands_and_misses(_grazing_wire(
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, a different discretisation from the one REF_GRAZE was
+    # converged on; this pins the graded rule's landing on the flag-off basis.
+    _lands_and_misses(dict(_grazing_wire(
         1.09e-4 * _GRAZE_WL, ground_eps=(13.0, 0.005), ground_model="sommerfeld"
-    ), REF_GRAZE, 1e3 * GRADED_BAR)  # fmt: skip
+    ), feed_break=False), REF_GRAZE, 1e3 * GRADED_BAR)  # fmt: skip
 
 
 @pytest.mark.slow
@@ -395,14 +398,24 @@ def test_the_graded_rule_lands_on_the_converged_screen_and_the_keyed_rule_misses
     """The same on the 12-radial surface screen, where the radial self pairs
     hit the cap of 192 and the hub pairs cross at every angle: 3.1e-2 keyed,
     inside 1e-6 graded."""
-    _lands_and_misses(surface_screen_deck(12), REF_12, 1e4 * GRADED_BAR)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, a different discretisation from the one REF_12 was
+    # converged on; this pins the graded rule's landing on the flag-off basis.
+    _lands_and_misses(
+        dict(surface_screen_deck(12), feed_break=False), REF_12, 1e4 * GRADED_BAR
+    )
 
 
 @pytest.mark.slow
 def test_the_graded_rule_lands_on_the_converged_48_radial_screen():
     """The issue's own deck and bar: 1.1e-2 keyed (the cap of 192 on ~9k
     pairs), inside 1e-6 graded."""
-    _lands_and_misses(surface_screen_deck(48), REF_48, 1e4 * GRADED_BAR)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, a different discretisation from the one REF_48 was
+    # converged on; this pins the graded rule's landing on the flag-off basis.
+    _lands_and_misses(
+        dict(surface_screen_deck(48), feed_break=False), REF_48, 1e4 * GRADED_BAR
+    )
 
 
 @pytest.mark.slow

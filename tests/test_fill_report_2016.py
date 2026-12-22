@@ -562,7 +562,11 @@ def test_reading_the_report_moves_no_later_solve(make):
 )
 def test_the_sector_route_reports_the_map(cls):
     deck = radial_screen(n_radials=8)
-    s = cls(**deck, rotational_symmetry=True)
+    # momwire#2407: feed_break is opt-in for bs2 (Steve, 12-22) and
+    # halves the fed segment, so the deck's segment counts below would move;
+    # this pins the sector map's counts on the flag-off basis.
+    off = {"feed_break": False} if cls is BSplineSolver else {}
+    s = cls(**deck, rotational_symmetry=True, **off)
     s.compute_impedance()
     report = s.fill_report()
     json.dumps(report)

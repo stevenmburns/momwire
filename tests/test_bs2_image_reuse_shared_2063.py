@@ -282,11 +282,15 @@ def test_a_key_that_drops_the_mirror_moves_z():
     congruent to the direct pairs (A, S2): the image pairs then take the
     direct pairs' moments, and Z moves at O(1) relative to the drift."""
     deck = key_bait()
-    _s, z_off = z_of(deck, PEC, pair_reuse=False)
-    _s, z_on = z_of(deck, PEC, pair_reuse=True, toeplitz=False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts the segment ranges below; this pins the key
+    # probe's merge on the flag-off basis.
+    off = {"feed_break": False}
+    _s, z_off = z_of(deck, PEC, pair_reuse=False, **off)
+    _s, z_on = z_of(deck, PEC, pair_reuse=True, toeplitz=False, **off)
     assert rel(z_on, z_off) <= 1e-10
     acc.bspline_reuse_set_image_key_probe(1)
-    s, z_bad = z_of(deck, PEC, pair_reuse=True, toeplitz=False)
+    s, z_bad = z_of(deck, PEC, pair_reuse=True, toeplitz=False, **off)
     plan = s._reuse_plan(s._build_geometry())
     a, w_s, w_s2 = (np.arange(21), np.arange(21, 30), np.arange(30, 39))
     # The probe's merge: the image pairs (A, M(S)) are the direct (A, S2)'s.
@@ -303,7 +307,11 @@ def test_refl_tilted_and_horizontal_share_classes_not_weights():
     that much, and the class values (moments) copied with each pair's own
     weights agree with the fill without reuse."""
     deck = tilted_twin()
-    s, z_on = z_of(deck, REFL, pair_reuse=True, toeplitz=False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts the segment ranges below; this pins the class
+    # sharing and the per-pair weights on the flag-off basis.
+    off = {"feed_break": False}
+    s, z_on = z_of(deck, REFL, pair_reuse=True, toeplitz=False, **off)
     geom = s._build_geometry()
     plan = s._reuse_plan(geom)
     a, b, b2 = (np.arange(21), np.arange(21, 30), np.arange(30, 39))
@@ -315,10 +323,10 @@ def test_refl_tilted_and_horizontal_share_classes_not_weights():
     # the default phi mode, does not).
     d = np.abs(w_A[:, b] - w_A[:, b2])[same]
     assert np.min(d / np.abs(w_A[:, b][same])) > 1e-2
-    _s, z_off = z_of(deck, REFL, pair_reuse=False)
+    _s, z_off = z_of(deck, REFL, pair_reuse=False, **off)
     assert rel(z_on, z_off) <= 1e-10
-    _s, za = zin(deck, REFL, pair_reuse=True, toeplitz=False)
-    _s, zb = zin(deck, REFL, pair_reuse=False)
+    _s, za = zin(deck, REFL, pair_reuse=True, toeplitz=False, **off)
+    _s, zb = zin(deck, REFL, pair_reuse=False, **off)
     assert abs(za - zb) / abs(zb) <= DRIFT
 
 
@@ -362,8 +370,10 @@ def test_a_fill_of_chosen_rows_declines_as_before():
 
     def restricted(reuse):
         # The Toeplitz form (which follows the switch) is a route of its own
-        # here.
-        s = bs2(**deck, **PEC, pair_reuse=reuse, toeplitz=False)
+        # here. momwire#2407: feed_break is opt-in (Steve, 12-22) and
+        # halves the fed segment, so 42 segments no longer end on a whole
+        # basis; this pins the restricted fill's decline on the flag-off basis.
+        s = bs2(**deck, **PEC, pair_reuse=reuse, toeplitz=False, feed_break=False)
         geom = s._build_geometry()
         supp, polys, *_ = s._build_basis_polynomials(geom)
         return s, np.array(s._compute_Z_operator(geom, supp, polys, rows=rows))

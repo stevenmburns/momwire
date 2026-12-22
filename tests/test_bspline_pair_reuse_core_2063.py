@@ -52,6 +52,11 @@ def _yagi(D=8, h=0.0, radius=0.006):
         wavelength=LAM,
         wire_radius=radius,
         extended_kernel=True,
+        # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves
+        # the driver's fed centre segment. Every test here is about the reuse
+        # core's census and classes, whose counts and segment ranges are
+        # written for whole elements: this pins them on the flag-off basis.
+        feed_break=False,
     )
 
 

@@ -226,13 +226,19 @@ def test_bspline_pair_reuse_runs_the_toeplitz_form_below_the_census(no_features)
     # One 21-segment wire, under the census's small-deck threshold: the plan
     # declines by name, and the switch still fills the wire's own block in
     # its Toeplitz form, which sums in another order, a few ulp from off.
-    whole = _bspline(pair_reuse=True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and cuts the fed
+    # wire into short sub-edges at its halved centre segment, where the
+    # Toeplitz form moves no bit; this pins the form on the flag-off basis.
+    fb = {"feed_break": False}
+    whole = _bspline(pair_reuse=True, **fb)
     z_whole = np.atleast_1d(np.asarray(whole.compute_impedance()[0], dtype=complex))
     assert whole.pair_reuse_declined.startswith("too few segments to repay the plan")
-    off = np.atleast_1d(np.asarray(_bspline().compute_impedance()[0], dtype=complex))
+    off = np.atleast_1d(
+        np.asarray(_bspline(**fb).compute_impedance()[0], dtype=complex)
+    )
     assert not np.array_equal(z_whole.view(np.uint64), off.view(np.uint64))
     # the Toeplitz form is what moved it: held off, the declined plan is off
-    held = _bspline(pair_reuse=True)
+    held = _bspline(pair_reuse=True, **fb)
     held._offset_reuse = False
     z_held = np.atleast_1d(np.asarray(held.compute_impedance()[0], dtype=complex))
     assert np.array_equal(z_held.view(np.uint64), off.view(np.uint64))

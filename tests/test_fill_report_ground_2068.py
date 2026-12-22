@@ -97,7 +97,10 @@ def n_segs(deck):
 
 def test_sommerfeld_reports_three_families_and_nothing_uncounted():
     deck = row()
-    s = solve(deck, SOMMERFELD, toeplitz=False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the deck's segment count below would move; this pins
+    # the families' pair counts on the flag-off basis.
+    s = solve(deck, SOMMERFELD, toeplitz=False, feed_break=False)
     reuse = s.fill_report()["reuse"]
     json.dumps(reuse)
     assert set(reuse["families"]) == {"direct", "image", "remainder"}
@@ -155,7 +158,10 @@ def test_the_remainder_reuse_matches_the_kernels_own_counter_and_the_physics():
     member has its representative's horizontal distances and height sums,
     end point for end point (transposed where its code says so)."""
     deck = row(n_el=3, n_seg=13)
-    s = bs2(**deck, pair_reuse=True, **SOMMERFELD, toeplitz=False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the deck's segment count below would move; this pins
+    # the remainder's counts on the flag-off basis.
+    s = bs2(**deck, pair_reuse=True, **SOMMERFELD, toeplitz=False, feed_break=False)
     before = acc.remainder_q_reused_pairs()
     s.compute_impedance()
     copied = acc.remainder_q_reused_pairs() - before
