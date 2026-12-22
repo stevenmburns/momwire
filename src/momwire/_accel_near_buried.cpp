@@ -303,6 +303,20 @@ void register_near_buried(py::module_ &m) {
           py::arg("above"), py::arg("t_above"), py::arg("below"), py::arg("t_below"), py::arg("ground_z"),
           py::arg("k_p"), py::arg("k_m"), py::arg("transposed"),
           "momwire#1718 S12: the executables' get_grid + projection (role-order table, eval refusal name).");
+    m.def("transmitted_lattice_constants",
+          []() {
+              py::dict d;
+              for (const auto &c : somm_trans::lattice_constants()) d[c.first] = c.second;
+              return d;
+          },
+          "TEST HOOK: the momwire#2215 lattice rule's constants as the executables carry them.");
+    m.def("transmitted_subdivisions",
+          [](cd eps_t, double k2, double r_max) {
+              return py::make_tuple(somm_trans::r_subdivision(eps_t, k2, r_max),
+                                    somm_trans::theta_subdivision(eps_t, k2, r_max));
+          },
+          py::arg("eps_t"), py::arg("k2"), py::arg("r_max"),
+          "TEST HOOK: the executables' (r_subdivision, theta_subdivision).");
     m.def("transmitted_anchors_grid_core", &transmitted_anchors_grid_core, py::arg("eps_t"), py::arg("k2"),
           py::arg("r_max"), py::arg("zp_min"), py::arg("zp_max"), py::arg("omega"), py::arg("mu"),
           py::arg("r_min") = py::none(), py::arg("parts") = false,
