@@ -227,6 +227,12 @@ def test_readouts_agree_with_scipy_to_the_measured_tolerance(degree, case):
         wavelength=20.0,
         wire_radius=1e-3,
         feeds=[(0, None, 1 + 0j)],
+        # momwire#2407: feed_break is opt-in (Steve, 12-22). It adds a
+        # C0 break knot at the feed: the default readout stays on the user
+        # mesh while the geometry's knots gain the break, and at the break the
+        # slope is two-sided, so the two evaluators read opposite sides. This
+        # pins the evaluator comparison on the flag-off basis.
+        feed_break=False,
         **kw,
     )
     _z, coeffs = solver.compute_impedance()

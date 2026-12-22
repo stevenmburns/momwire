@@ -832,7 +832,17 @@ def _g6_pair(name):
     kw = dict(_G6_DECKS[name])
     kw.setdefault("wire_radius", 0.01)
     sin = SinusoidalSolver(wavelength=LAM, nsegs=6, **kw)
-    bsp = BSplineSolver(wavelength=LAM, nsegs=6, degree=2, extended_kernel=True, **kw)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves bs2's
+    # fed segment; sin has no break, and the comparison is per segment on one
+    # mesh, so bs2 is pinned on the flag-off basis.
+    bsp = BSplineSolver(
+        wavelength=LAM,
+        nsegs=6,
+        degree=2,
+        extended_kernel=True,
+        feed_break=False,
+        **kw,
+    )
     gs = sin._build_geometry()
     gb = bsp._build_geometry()
     # The comparison is per-SEGMENT, so the two meshes must be the same one.
@@ -1238,6 +1248,10 @@ def test_g8_lattice_dense_matches_the_per_pair_path_with_ek_on(name):
         feeds=[(0, None, 1.0 + 0j)],
         extended_kernel=True,
         aca_tol=1e-9,
+        # momwire#2407: feed_break, when on, makes the one
+        # fed element a shape of its own, so the lattice FFT cannot engage;
+        # this gate is about lattice structure, pinned on the flag-off basis.
+        feed_break=False,
     )
     reset_array_caches()
     lat = ArrayBlockSolver(

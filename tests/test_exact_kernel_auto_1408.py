@@ -65,7 +65,11 @@ def test_other_strings_refuse():
     ],
 )
 def test_threshold(a, engaged):
-    s = _build(a=a, exact_kernel="auto")
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); where its break
+    # acts, "auto" also asks the break's two halves, and on the thin row
+    # (a=0.0005) that estimate alone engages (1.2e-2 against 5e-6). This
+    # pins the h/a threshold on the flag-off basis.
+    s = _build(a=a, exact_kernel="auto", feed_break=False)
     assert s.exact_kernel_requested == "auto"
     assert s.exact_kernel is engaged
 
@@ -183,10 +187,14 @@ def test_buried_riser_resolves_on():
 
 
 def test_rotational_symmetry_resolves_off():
-    s = _screen(exact_kernel="auto", rotational_symmetry=True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22), and a deck it
+    # breaks declines the sector route, so "auto" then has a dense route that
+    # serves the kernel and resolves True. This pins the sector route's
+    # refusal on the flag-off basis.
+    s = _screen(exact_kernel="auto", rotational_symmetry=True, feed_break=False)
     assert s.exact_kernel is False
     with pytest.raises(NotImplementedError, match="1408"):
-        _screen(exact_kernel=True, rotational_symmetry=True)
+        _screen(exact_kernel=True, rotational_symmetry=True, feed_break=False)
 
 
 def test_an_unserved_fill_route_skips_under_auto(monkeypatch):

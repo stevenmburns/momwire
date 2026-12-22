@@ -178,9 +178,11 @@ def test_the_table_covers_every_degree_the_solver_admits():
 MESHES = (10, 20, 40, 80, 160)
 
 
-def _refinement_steps(degree, cls=BSplineSolver, feed_model="point"):
+def _refinement_steps(degree, cls=BSplineSolver, feed_model="point", **kw):
     zs = [
-        complex(_dipole(n, degree, cls, feed_model=feed_model).compute_impedance()[0])
+        complex(
+            _dipole(n, degree, cls, feed_model=feed_model, **kw).compute_impedance()[0]
+        )
         for n in MESHES
     ]
     return [abs(zs[i + 1] - zs[i]) for i in range(len(zs) - 1)]
@@ -225,9 +227,14 @@ def test_degree_three_is_not_worse_than_degree_two():
     5-25 %; the tolerance is generous because the point is the sign of the
     difference, not its size.
     """
+    # momwire#2407: feed_break is opt-in (Steve, 12-22), and on this
+    # ladder it declines at N=160 (segments under 4 radii), so the 80→160 rung
+    # would compare the break route against the flag-off one (degree 2 X
+    # jumps 2.425 → 3.996). The step comparison is pinned on the flag-off
+    # basis it was measured on.
     for feed_model in ("point", "segment"):
-        d2 = _refinement_steps(2, feed_model=feed_model)
-        d3 = _refinement_steps(3, feed_model=feed_model)
+        d2 = _refinement_steps(2, feed_model=feed_model, feed_break=False)
+        d3 = _refinement_steps(3, feed_model=feed_model, feed_break=False)
         for n_from, n_to, a, b in zip(MESHES[:-1], MESHES[1:], d2, d3, strict=True):
             assert b <= a * 1.05, (
                 f"{feed_model} feed, N {n_from}→{n_to}: degree 3 step {b:.4g} "

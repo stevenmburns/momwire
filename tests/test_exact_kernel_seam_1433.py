@@ -47,6 +47,10 @@ def test_coaxial_groups_partition_the_segments():
         ],
         n_per_edge_per_wire=[[5], [5], [4]],
         wire_radius=0.005,
+        # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves
+        # the default feed's segment (5 -> 6 on wire 0); the segment counts
+        # below are the grouping's on the flag-off mesh.
+        feed_break=False,
     )
     geom = s._build_geometry()
     _labels, groups = _exact_kernel_seam.coaxial_groups(

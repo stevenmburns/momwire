@@ -367,7 +367,12 @@ def test_the_ledger_is_the_sampled_slope_integral_on_a_buried_jacket(family):
     integral of `current_slopes` sampled at 20001 points — on a BURIED
     jacket, so the sinusoidal ledger runs its complex-k form. Measured
     ≤ 7e-9 relative (razor 3.7e-6: its slope jumps at every knot)."""
-    s, _z, c = solve(family, buried_dipole(insulation_loss_tangent=TAN_D))
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and puts a slope
+    # jump at bs2's feed, where the trapezoid is first order (-4.3e-5 at
+    # 20001 points; the ledger still equals a per-segment Gauss integral to
+    # 4e-16). The sampled bound is pinned on the flag-off basis.
+    extra = {"feed_break": False} if family == "bs2" else {}
+    s, _z, c = solve(family, buried_dipole(insulation_loss_tangent=TAN_D, **extra))
     arcs = [np.linspace(0.0, 5.0, 20001)]
     zq = _wire_loading.jacket_loss_charge(s, s.omega)[0]
     di_l = s.current_slopes(c, arcs)[0]

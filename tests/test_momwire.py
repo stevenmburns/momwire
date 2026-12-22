@@ -1148,6 +1148,10 @@ def test_bspline_d2_hentenna_singular_enrichment():
             nsegs=n,
             junctions=junctions,
             use_singular_enrichment=True,
+            # momwire#2407: feed_break is opt-in (Steve, 12-22) and
+            # moves this deck's R by ~0.043 Ω at n=81; the pins below are
+            # the enrichment's values on the flag-off basis.
+            feed_break=False,
         ).compute_impedance()
         Rs.append(z.real)
         Xs.append(z.imag)
@@ -1234,6 +1238,10 @@ def test_bspline_d2_hentenna_enrichment_stable_variant():
         nsegs=n,
         junctions=junctions,
         use_singular_enrichment=True,
+        # momwire#2407: feed_break is opt-in (Steve, 12-22) and moves R
+        # by ~0.043 Ω here (raw-stable gap unchanged: 3.44e-3 on and off);
+        # the pins below are the flag-off basis's values.
+        feed_break=False,
     )
     z_raw, _ = BSplineSolver(
         degree=2, enrichment_variant="raw", **common
@@ -1910,7 +1918,12 @@ def test_sinusoidal_hentenna_left_right_symmetry():
     [
         (SinusoidalSolver, {}),
         (BSplineSolver, {"degree": 1}),
-        (BSplineSolver, {"degree": 2}),
+        # momwire#2407: feed_break is opt-in (Steve, 12-22). At d=2 it
+        # adds a break knot at the feed, so the geometry's `arc_at_knot` (23)
+        # is no longer the user mesh the default readout reports at (22);
+        # the readouts still agree on the user mesh (measured 1.7e-18). This
+        # pins the s_array path on the flag-off basis.
+        (BSplineSolver, {"degree": 2, "feed_break": False}),
     ],
 )
 def test_currents_at_knots_s_array_matches_default_at_knots(model_cls, kwargs):
@@ -3365,7 +3378,10 @@ def test_bspline_swept_fallback_hoist_chunked_under_budget(monkeypatch):
     # never reaches the per-k route this test is about.
     monkeypatch.setattr(bmod, "_HAVE_BSPLINE_SWEPT_ASSEMBLE_ACCEL", False)
 
-    kw = _swept_fallback_kw()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); it splits the
+    # one edge at the centre feed, which shrinks ΣN_e² below the one-chunk
+    # line this probe is sized on. Pins the chunking on the flag-off basis.
+    kw = {**_swept_fallback_kw(), "feed_break": False}
     n_k = 32
     k0 = 2 * np.pi / 22.0
     k_array = np.linspace(0.94 * k0, 1.06 * k0, n_k)
@@ -3948,7 +3964,9 @@ def test_swept_dense_dispatch_escape_hatch_and_array_block_opt_out():
     from momwire.array_block import ArrayBlockSolver
     from momwire.hmatrix import HMatrixSolver
 
-    kw = _dispatch_kw()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and adds a basis
+    # per fed centre (42 -> 44); the thresholds below are written against 42.
+    kw = _dispatch_kw(feed_break=False)
     assert HMatrixSolver(**kw).swept_dense_max_bases == (
         HMatrixSolver.SWEPT_DENSE_MAX_BASES
     )
@@ -4937,7 +4955,10 @@ def test_bspline_banded_basis_build_is_bit_exact(degree, case):
     import momwire.bspline as bmod
 
     kwargs = _basis_case_kwargs(case)
-    sim = BSplineSolver(degree=degree, wavelength=8.0, **kwargs)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22). The verbatim
+    # pre-#329 oracle builds a simple knot vector and cannot carry the feed's
+    # repeated break knot, so the banding is pinned on the flag-off basis.
+    sim = BSplineSolver(degree=degree, wavelength=8.0, feed_break=False, **kwargs)
     geom = sim._build_geometry()
     ref_supp, ref_polys, ref_kcl = _reference_basis_polynomials_dense(sim, geom)
 
