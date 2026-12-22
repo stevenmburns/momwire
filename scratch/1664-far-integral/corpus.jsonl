@@ -1,0 +1,696 @@
+{"slot": "nec5", "basis": "bs2", "deck": "scripts/core_split/bs2_stream_decks/bs2_stream_beam_free.nec", "rows": 280, "gmax_off": 8.67, "gmax_on": 8.69, "dmax": 0.0800000000000054, "nlines": [1794, 1794], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "scripts/core_split/bs2_stream_decks/bs2_stream_beam_free.nec", "rows": 280, "gmax_off": 8.67, "gmax_on": 8.69, "dmax": 0.030000000000001137, "nlines": [2410, 2410], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "scripts/core_split/bs2_stream_decks/bs2_stream_beam_free.nec", "rows": 280, "gmax_off": 8.67, "gmax_on": 8.69, "dmax": 0.030000000000001137, "nlines": [2410, 2410], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "scripts/core_split/bspline_chunked_decks/bent_wire_ne_1500.nec", "rows": 37, "gmax_off": 3.06, "gmax_on": 3.06, "dmax": 0.0, "nlines": [3182, 3182], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "scripts/core_split/bspline_chunked_decks/bent_wire_ne_1500.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "scripts/core_split/bspline_chunked_decks/bent_wire_ne_1500.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "scripts/core_split/bspline_chunked_decks/two_dipoles_1402.nec", "rows": 35, "gmax_off": 5.41, "gmax_on": 5.41, "dmax": 0.0, "nlines": [2972, 2972], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "scripts/core_split/bspline_chunked_decks/two_dipoles_1402.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "scripts/core_split/bspline_chunked_decks/two_dipoles_1402.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "scripts/core_split/nx_decks/simnec_stream_2281440.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "scripts/core_split/nx_decks/simnec_stream_2281440.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "scripts/core_split/nx_decks/simnec_stream_2281440.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_buried/ab_bent_pair.nec", "rows": 24, "gmax_off": -22.23, "gmax_on": -22.2, "dmax": 0.07000000000000028, "nlines": [182, 182], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_buried/ab_bent_pair.nec", "rows": 24, "gmax_off": -24.01, "gmax_on": -23.96, "dmax": 0.259999999999998, "nlines": [224, 224], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_buried/ab_bent_pair.nec", "rows": 24, "gmax_off": -23.55, "gmax_on": -23.5, "dmax": 0.21000000000000085, "nlines": [224, 224], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_buried/ab_hub16.nec", "rows": 9, "gmax_off": -29.88, "gmax_on": -29.75, "dmax": 0.16000000000000014, "nlines": [473, 473], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_buried/ab_hub16.nec", "rows": 9, "gmax_off": -30.18, "gmax_on": -30.18, "dmax": 0.05000000000000071, "nlines": [806, 806], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_buried/ab_hub16.nec", "rows": 9, "gmax_off": -29.41, "gmax_on": -29.41, "dmax": 0.030000000000001137, "nlines": [806, 806], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_crossing/aca_vertical_screen.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_crossing/aca_vertical_screen.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_crossing/aca_vertical_screen.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/fat_collinear_pair.nec", "rows": 18, "gmax_off": 2.3, "gmax_on": 2.3, "dmax": 0.010000000000000231, "nlines": [439, 439], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/fat_collinear_pair.nec", "rows": 18, "gmax_off": 2.3, "gmax_on": 2.3, "dmax": 0.0, "nlines": [752, 752], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_ek/fat_collinear_pair.nec", "rows": 18, "gmax_off": 2.3, "gmax_on": 2.3, "dmax": 0.0, "nlines": [752, 752], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/fat_dipole_301.nec", "rows": 18, "gmax_off": 2.12, "gmax_on": 2.12, "dmax": 0.0, "nlines": [437, 437], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/fat_dipole_301.nec", "rows": 18, "gmax_off": 2.12, "gmax_on": 2.12, "dmax": 0.0, "nlines": [751, 751], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_ek/fat_dipole_301.nec", "rows": 18, "gmax_off": 2.12, "gmax_on": 2.12, "dmax": 0.0, "nlines": [751, 751], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/fat_loop_ek.nec", "rows": 19, "gmax_off": -0.56, "gmax_on": -0.56, "dmax": 0.0, "nlines": [504, 504], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/fat_loop_ek.nec", "rows": 19, "gmax_off": -0.56, "gmax_on": -0.56, "dmax": 0.0, "nlines": [877, 877], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_ek/fat_loop_ek.nec", "rows": 19, "gmax_off": -0.56, "gmax_on": -0.56, "dmax": 0.0, "nlines": [877, 877], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/nx_free_chain.nec", "rows": 12, "gmax_off": 2.11, "gmax_on": 2.13, "dmax": 0.020000000000000018, "nlines": [616, 616], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/bspline_printout_ek/nx_free_chain.nec", "rows": 12, "gmax_off": 2.11, "gmax_on": 2.13, "dmax": 0.020000000000000462, "nlines": [828, 828], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/bspline_printout_ek/nx_free_chain.nec", "rows": 12, "gmax_off": 2.11, "gmax_on": 2.12, "dmax": 0.020000000000000462, "nlines": [828, 828], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_end1.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_end1.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_end1.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_end1_via6.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_end1_via6.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_end1_via6.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_seg1end2.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_seg1end2.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_crossing_source_1282/dan_seg1end2.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0000_cardioid-l-network-feed.nec", "rows": 361, "gmax_off": -1.29, "gmax_on": -1.28, "dmax": 0.030000000000001137, "nlines": [671, 671], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0000_cardioid-l-network-feed.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0000_cardioid-l-network-feed.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0001_4-square-array-w-feed-system.nec", "rows": 361, "gmax_off": 5.26, "gmax_on": 5.32, "dmax": 0.08999999999999986, "nlines": [606, 606], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0001_4-square-array-w-feed-system.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0001_4-square-array-w-feed-system.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0010_dipole-in-free-space.nec", "rows": 359, "gmax_off": 2.09, "gmax_on": 2.17, "dmax": 0.10999999999999943, "nlines": [515, 515], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0010_dipole-in-free-space.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0010_dipole-in-free-space.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0011_dipole-with-coax-feedline.nec", "rows": 179, "gmax_off": 7.03, "gmax_on": 7.05, "dmax": 0.03000000000000025, "nlines": [428, 428], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0011_dipole-with-coax-feedline.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0011_dipole-with-coax-feedline.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0012_network-connection-test.nec", "rows": 359, "gmax_off": 0.44, "gmax_on": 0.51, "dmax": 0.08999999999999986, "nlines": [558, 558], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0012_network-connection-test.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0012_network-connection-test.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0013_vhf-ground-plane.nec", "rows": 2555, "gmax_off": 1.8, "gmax_on": 1.89, "dmax": 0.10000000000000009, "nlines": [2900, 2900], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.78908E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99687E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 5.76500E+01 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 5.88737E+01 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0013_vhf-ground-plane.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0013_vhf-ground-plane.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0015_vertical-over-real-ground.nec", "rows": 178, "gmax_off": -0.05, "gmax_on": -0.02, "dmax": 0.030000000000001137, "nlines": [341, 341], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0015_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0015_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0016_network-connection-test.nec", "rows": 359, "gmax_off": 0.44, "gmax_on": 0.51, "dmax": 0.08999999999999986, "nlines": [558, 558], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0016_network-connection-test.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0016_network-connection-test.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0020_vertical-over-real-ground.nec", "rows": 178, "gmax_off": -0.05, "gmax_on": -0.02, "dmax": 0.030000000000001137, "nlines": [341, 341], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0020_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0020_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0021_vertical-over-real-ground.nec", "rows": 178, "gmax_off": -1.33, "gmax_on": -1.31, "dmax": 0.030000000000001137, "nlines": [341, 341], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0021_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0021_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0023_4-square-array-l-ntwk-feed.nec", "rows": 361, "gmax_off": 3.52, "gmax_on": 3.53, "dmax": 0.019999999999999574, "nlines": [723, 723], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0023_4-square-array-l-ntwk-feed.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0023_4-square-array-l-ntwk-feed.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0024_4-square-array-w-feed-system.nec", "rows": 361, "gmax_off": 3.52, "gmax_on": 3.53, "dmax": 0.020000000000003126, "nlines": [726, 726], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0024_4-square-array-w-feed-system.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0024_4-square-array-w-feed-system.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0025_4-sq-l-ntwrk-z-match.nec", "rows": 361, "gmax_off": 3.41, "gmax_on": 3.42, "dmax": 0.019999999999999574, "nlines": [737, 737], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0025_4-sq-l-ntwrk-z-match.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0025_4-sq-l-ntwrk-z-match.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0026_cardioid-with-feed-system.nec", "rows": 361, "gmax_off": -1.28, "gmax_on": -1.28, "dmax": 0.030000000000001137, "nlines": [660, 660], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0026_cardioid-with-feed-system.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0026_cardioid-with-feed-system.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0027_cardioid-with-feed-system.nec", "rows": 361, "gmax_off": 8.15, "gmax_on": 8.21, "dmax": 0.3500000000000014, "nlines": [557, 557], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0027_cardioid-with-feed-system.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0027_cardioid-with-feed-system.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0028_17-10m-log-per-arrl-ant-book.nec", "rows": 359, "gmax_off": 4.66, "gmax_on": 4.7, "dmax": 0.050000000000000266, "nlines": [710, 710], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0028_17-10m-log-per-arrl-ant-book.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0028_17-10m-log-per-arrl-ant-book.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0029_dipole-with-coax-feedline.nec", "rows": 179, "gmax_off": 6.76, "gmax_on": 6.78, "dmax": 0.030000000000001137, "nlines": [428, 428], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0029_dipole-with-coax-feedline.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0029_dipole-with-coax-feedline.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0030_dipole-with-coax-feedline.nec", "rows": 179, "gmax_off": 7.03, "gmax_on": 7.05, "dmax": 0.03000000000000025, "nlines": [428, 428], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0030_dipole-with-coax-feedline.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0030_dipole-with-coax-feedline.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0031_40-meter-four-square-array.nec", "rows": 361, "gmax_off": 5.32, "gmax_on": 5.39, "dmax": 0.23000000000000043, "nlines": [558, 558], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0031_40-meter-four-square-array.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0031_40-meter-four-square-array.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0032_cardioid.nec", "rows": 361, "gmax_off": 8.18, "gmax_on": 8.24, "dmax": 0.3100000000000023, "nlines": [525, 525], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0032_cardioid.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0032_cardioid.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0033_elevated-radial-system.nec", "rows": 178, "gmax_off": -1.02, "gmax_on": -0.95, "dmax": 0.09000000000000075, "nlines": [375, 375], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0033_elevated-radial-system.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0033_elevated-radial-system.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0034_elevated-radial-system.nec", "rows": 178, "gmax_off": -0.97, "gmax_on": -0.95, "dmax": 0.03999999999999915, "nlines": [524, 524], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0034_elevated-radial-system.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0034_elevated-radial-system.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0035_five-element-yagi.nec", "rows": 2699, "gmax_off": 9.84, "gmax_on": 9.88, "dmax": 0.25, "nlines": [3082, 3082], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.90055E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99763E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 2.38205E+01 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 2.40540E+01 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0035_five-element-yagi.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0035_five-element-yagi.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0044_vertical-over-real-ground.nec", "rows": 180, "gmax_off": 5.13, "gmax_on": 5.15, "dmax": 0.030000000000001137, "nlines": [338, 338], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0044_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0044_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0045_vertical-over-real-ground.nec", "rows": 178, "gmax_off": -0.05, "gmax_on": -0.02, "dmax": 0.030000000000001137, "nlines": [341, 341], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0045_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0045_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0047_vertical-over-real-ground.nec", "rows": 178, "gmax_off": -1.33, "gmax_on": -1.31, "dmax": 0.030000000000001137, "nlines": [341, 341], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0047_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0047_vertical-over-real-ground.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0060_back-yard-inverted-vee.nec", "rows": 179, "gmax_off": 6.49, "gmax_on": 6.57, "dmax": 0.09000000000000075, "nlines": [342, 342], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0060_back-yard-inverted-vee.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0060_back-yard-inverted-vee.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0064_15m-quad-ant-book-p-12-2.nec", "rows": 361, "gmax_off": 7.57, "gmax_on": 7.6, "dmax": 0.07000000000000028, "nlines": [612, 612], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0064_15m-quad-ant-book-p-12-2.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0064_15m-quad-ant-book-p-12-2.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec", "rows": 359, "gmax_off": 9.61, "gmax_on": 9.69, "dmax": 0.120000000000001, "nlines": [561, 561], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0068_nbs-yagi-ant-book-p-18-7.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0070_w8jk-with-0-1-wavelength-sp.nec", "rows": 178, "gmax_off": 7.67, "gmax_on": 7.74, "dmax": 0.08000000000000185, "nlines": [368, 368], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0070_w8jk-with-0-1-wavelength-sp.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0070_w8jk-with-0-1-wavelength-sp.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0076_field-day-special-jun-84-qst.nec", "rows": 179, "gmax_off": 11.27, "gmax_on": 11.33, "dmax": 0.09000000000000163, "nlines": [368, 368], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0076_field-day-special-jun-84-qst.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0076_field-day-special-jun-84-qst.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0078_field-day-special-jun-84-qst.nec", "rows": 179, "gmax_off": 11.57, "gmax_on": 11.63, "dmax": 0.0800000000000054, "nlines": [368, 368], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0078_field-day-special-jun-84-qst.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0078_field-day-special-jun-84-qst.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0080_k5rp.nec", "rows": 1314, "gmax_off": 1.49, "gmax_on": 1.5, "dmax": 0.23000000000000043, "nlines": [1669, 1669], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 4.38554E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 4.38379E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 8.24798E-04 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 8.24469E-04 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0080_k5rp.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0080_k5rp.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0082_n4pc-loop-cq-dec-1990.nec", "rows": 539, "gmax_off": 7.06, "gmax_on": 7.18, "dmax": 0.14999999999999858, "nlines": [915, 915], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.40279E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.43924E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 2.52173E+04 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 2.58725E+04 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0082_n4pc-loop-cq-dec-1990.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0082_n4pc-loop-cq-dec-1990.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0084_n4pc-loop-cq-dec-1990.nec", "rows": 539, "gmax_off": 7.38, "gmax_on": 7.5, "dmax": 0.14999999999999858, "nlines": [915, 915], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.50913E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.54841E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 2.92624E+04 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 3.00240E+04 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0084_n4pc-loop-cq-dec-1990.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0084_n4pc-loop-cq-dec-1990.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0114_back-yard-dipole.nec", "rows": 361, "gmax_off": 2.06, "gmax_on": 2.12, "dmax": 0.06000000000000005, "nlines": [515, 515], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0114_back-yard-dipole.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0114_back-yard-dipole.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0117_40-meter-four-square-array.nec", "rows": 361, "gmax_off": 5.39, "gmax_on": 5.45, "dmax": 0.21000000000000085, "nlines": [577, 577], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0117_40-meter-four-square-array.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0117_40-meter-four-square-array.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0121_cardioid-l-network-feed.nec", "rows": 361, "gmax_off": -0.91, "gmax_on": -0.91, "dmax": 0.010000000000001563, "nlines": [673, 673], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec/decks/0121_cardioid-l-network-feed.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec/decks/0121_cardioid-l-network-feed.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/b02_buried_rp.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/b02_buried_rp.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_fr_step_1508/b02_buried_rp.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p08_rp.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p08_rp.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_fr_step_1508/p08_rp.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p09_rp_xq.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p09_rp_xq.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_fr_step_1508/p09_rp_xq.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p10e_nh_rp.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p10e_nh_rp.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_fr_step_1508/p10e_nh_rp.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p14_xnda1003.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p14_xnda1003.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_fr_step_1508/p14_xnda1003.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p18_two_rp.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_fr_step_1508/p18_two_rp.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_fr_step_1508/p18_two_rp.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec2.nec", "rows": 361, "gmax_off": 6.72, "gmax_on": 6.78, "dmax": 0.6000000000000014, "nlines": [539, 539], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec2.nec", "rows": 361, "gmax_off": 6.58, "gmax_on": 6.64, "dmax": 0.120000000000001, "nlines": [570, 570], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec2.nec", "rows": 361, "gmax_off": 6.57, "gmax_on": 6.62, "dmax": 0.1700000000000017, "nlines": [570, 570], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec4.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec4.nec", "rows": 361, "gmax_off": 6.58, "gmax_on": 6.64, "dmax": 0.120000000000001, "nlines": [534, 534], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec4.nec", "rows": 361, "gmax_off": 6.57, "gmax_on": 6.62, "dmax": 0.1700000000000017, "nlines": [534, 534], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec5.nec", "rows": 361, "gmax_off": 6.75, "gmax_on": 6.81, "dmax": 0.3200000000000003, "nlines": [508, 508], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec5.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_gyrator_1134/Cardioidmodnec5.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_ld01_1085/synthetic_ld01.nec", "rows": 359, "gmax_off": -0.2, "gmax_on": -0.11, "dmax": 0.1, "nlines": [522, 522], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_ld01_1085/synthetic_ld01.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_ld01_1085/synthetic_ld01.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_ld23_1088/synthetic_ld23.nec", "rows": 359, "gmax_off": 0.85, "gmax_on": 0.81, "dmax": 0.040000000000000924, "nlines": [513, 513], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_ld23_1088/synthetic_ld23.nec", "rows": 359, "gmax_off": 0.39, "gmax_on": 0.81, "dmax": 0.4300000000000015, "nlines": [540, 540], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_ld23_1088/synthetic_ld23.nec", "rows": 359, "gmax_off": 0.3, "gmax_on": 0.73, "dmax": 0.4499999999999993, "nlines": [540, 540], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_ld5_1082/synthetic_ld5.nec", "rows": 359, "gmax_off": 1.69, "gmax_on": 1.61, "dmax": 0.09000000000000008, "nlines": [502, 502], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_ld5_1082/synthetic_ld5.nec", "rows": 359, "gmax_off": 1.2, "gmax_on": 1.61, "dmax": 0.43000000000000327, "nlines": [522, 522], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_ld5_1082/synthetic_ld5.nec", "rows": 359, "gmax_off": 1.09, "gmax_on": 1.52, "dmax": 0.4400000000000013, "nlines": [522, 522], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0183.nec", "rows": 359, "gmax_off": 2.09, "gmax_on": 2.17, "dmax": 0.10999999999999943, "nlines": [515, 515], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0183.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0183.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0192.nec", "rows": 179, "gmax_off": -6.48, "gmax_on": -6.48, "dmax": 0.010000000000001563, "nlines": [642, 642], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0192.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0192.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0193.nec", "rows": 359, "gmax_off": 1.52, "gmax_on": 1.61, "dmax": 0.10000000000000142, "nlines": [523, 523], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0193.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0193.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0194.nec", "rows": 359, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.10999999999999943, "nlines": [523, 523], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0194.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0194.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0195.nec", "rows": 359, "gmax_off": 2.06, "gmax_on": 2.15, "dmax": 0.10000000000000142, "nlines": [523, 523], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0195.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0195.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0196.nec", "rows": 359, "gmax_off": 2.06, "gmax_on": 2.15, "dmax": 0.10000000000000142, "nlines": [523, 523], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0196.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0196.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0202.nec", "rows": 361, "gmax_off": 6.75, "gmax_on": 6.81, "dmax": 0.3200000000000003, "nlines": [537, 537], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/0202.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/0202.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/M_0195_two_loads_one_node.nec", "rows": 359, "gmax_off": 2.04, "gmax_on": 2.13, "dmax": 0.10000000000000142, "nlines": [527, 527], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/M_0195_two_loads_one_node.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/M_0195_two_loads_one_node.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N2_mixed_three.nec", "rows": 1, "gmax_off": -5.43, "gmax_on": -5.33, "dmax": 0.09999999999999964, "nlines": [139, 139], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N2_mixed_three.nec", "rows": 1, "gmax_off": -7.89, "gmax_on": -7.83, "dmax": 0.05999999999999961, "nlines": [167, 167], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N2_mixed_three.nec", "rows": 1, "gmax_off": -8.01, "gmax_on": -7.95, "dmax": 0.05999999999999961, "nlines": [167, 167], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N2_series_r_pair.nec", "rows": 1, "gmax_off": 1.18, "gmax_on": 1.27, "dmax": 0.09000000000000008, "nlines": [137, 137], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N2_series_r_pair.nec", "rows": 1, "gmax_off": 1.01, "gmax_on": 1.09, "dmax": 0.08000000000000007, "nlines": [164, 164], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N2_series_r_pair.nec", "rows": 1, "gmax_off": 1.0, "gmax_on": 1.07, "dmax": 0.07000000000000006, "nlines": [164, 164], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N2_series_r_single.nec", "rows": 1, "gmax_off": 1.18, "gmax_on": 1.27, "dmax": 0.09000000000000008, "nlines": [135, 135], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N2_series_r_single.nec", "rows": 1, "gmax_off": 1.01, "gmax_on": 1.09, "dmax": 0.08000000000000007, "nlines": [159, 159], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N2_series_r_single.nec", "rows": 1, "gmax_off": 1.0, "gmax_on": 1.07, "dmax": 0.07000000000000006, "nlines": [159, 159], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_0195_two_loads_one_segment.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_0195_two_loads_one_segment.nec", "rows": 359, "gmax_off": 2.05, "gmax_on": 2.13, "dmax": 0.10000000000000142, "nlines": [548, 548], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_0195_two_loads_one_segment.nec", "rows": 359, "gmax_off": 2.04, "gmax_on": 2.11, "dmax": 0.10000000000000142, "nlines": [548, 548], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_par500.nec", "rows": 1, "gmax_off": -0.29, "gmax_on": -0.21, "dmax": 0.07999999999999999, "nlines": [156, 156], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_par500.nec", "rows": 1, "gmax_off": -0.35, "gmax_on": -0.27, "dmax": 0.07999999999999996, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_par500.nec", "rows": 1, "gmax_off": -0.37, "gmax_on": -0.3, "dmax": 0.07, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_r30.nec", "rows": 1, "gmax_off": 0.78, "gmax_on": 0.86, "dmax": 0.07999999999999996, "nlines": [156, 156], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_r30.nec", "rows": 1, "gmax_off": 0.74, "gmax_on": 0.82, "dmax": 0.07999999999999996, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_r30.nec", "rows": 1, "gmax_off": 0.72, "gmax_on": 0.8, "dmax": 0.08000000000000007, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_zx.nec", "rows": 1, "gmax_off": 0.78, "gmax_on": 0.86, "dmax": 0.07999999999999996, "nlines": [156, 156], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_zx.nec", "rows": 1, "gmax_off": 0.74, "gmax_on": 0.82, "dmax": 0.07999999999999996, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex0_fed_load_zx.nec", "rows": 1, "gmax_off": 0.72, "gmax_on": 0.8, "dmax": 0.08000000000000007, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_par500.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_par500.nec", "rows": 1, "gmax_off": -0.35, "gmax_on": -0.27, "dmax": 0.07999999999999996, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_par500.nec", "rows": 1, "gmax_off": -0.37, "gmax_on": -0.3, "dmax": 0.07, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_r30.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_r30.nec", "rows": 1, "gmax_off": 0.74, "gmax_on": 0.82, "dmax": 0.07999999999999996, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_r30.nec", "rows": 1, "gmax_off": 0.72, "gmax_on": 0.8, "dmax": 0.08000000000000007, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_zx.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_zx.nec", "rows": 1, "gmax_off": 0.74, "gmax_on": 0.82, "dmax": 0.07999999999999996, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_fed_load_zx.nec", "rows": 1, "gmax_off": 0.72, "gmax_on": 0.8, "dmax": 0.08000000000000007, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_phased_fed_load.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_phased_fed_load.nec", "rows": 1, "gmax_off": 0.74, "gmax_on": 0.82, "dmax": 0.07999999999999996, "nlines": [185, 185], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_phased_fed_load.nec", "rows": 1, "gmax_off": 0.72, "gmax_on": 0.8, "dmax": 0.08000000000000007, "nlines": [185, 185], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_phased_unloaded.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_phased_unloaded.nec", "rows": 1, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.08000000000000007, "nlines": [180, 180], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_ex6_phased_unloaded.nec", "rows": 1, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.07000000000000028, "nlines": [180, 180], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_mixed_three.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_mixed_three.nec", "rows": 1, "gmax_off": -7.89, "gmax_on": -7.83, "dmax": 0.05999999999999961, "nlines": [191, 191], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_mixed_three.nec", "rows": 1, "gmax_off": -8.01, "gmax_on": -7.95, "dmax": 0.05999999999999961, "nlines": [191, 191], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_bare.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_bare.nec", "rows": 1, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.08000000000000007, "nlines": [178, 178], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_bare.nec", "rows": 1, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.07000000000000028, "nlines": [178, 178], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_cm_keeps.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_cm_keeps.nec", "rows": 1, "gmax_off": 1.01, "gmax_on": 1.09, "dmax": 0.08000000000000007, "nlines": [189, 189], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_cm_keeps.nec", "rows": 1, "gmax_off": 1.0, "gmax_on": 1.07, "dmax": 0.07000000000000006, "nlines": [189, 189], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_ek_keeps.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_ek_keeps.nec", "rows": 1, "gmax_off": 1.01, "gmax_on": 1.09, "dmax": 0.08000000000000007, "nlines": [192, 192], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_ek_keeps.nec", "rows": 1, "gmax_off": 1.0, "gmax_on": 1.07, "dmax": 0.07000000000000006, "nlines": [192, 192], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_fr_other_segment.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_fr_other_segment.nec", "rows": 1, "gmax_off": 1.59, "gmax_on": 1.67, "dmax": 0.07999999999999985, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_fr_other_segment.nec", "rows": 1, "gmax_off": 1.58, "gmax_on": 1.66, "dmax": 0.07999999999999985, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_ld5_dropped.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_ld5_dropped.nec", "rows": 1, "gmax_off": 1.59, "gmax_on": 1.67, "dmax": 0.07999999999999985, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_ld5_dropped.nec", "rows": 1, "gmax_off": 1.58, "gmax_on": 1.66, "dmax": 0.07999999999999985, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_pq_keeps.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_pq_keeps.nec", "rows": 1, "gmax_off": 1.24, "gmax_on": 1.32, "dmax": 0.08000000000000007, "nlines": [187, 187], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_pq_keeps.nec", "rows": 1, "gmax_off": 1.23, "gmax_on": 1.3, "dmax": 0.07000000000000006, "nlines": [187, 187], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_single_segment3.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_single_segment3.nec", "rows": 1, "gmax_off": 1.59, "gmax_on": 1.67, "dmax": 0.07999999999999985, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_single_segment3.nec", "rows": 1, "gmax_off": 1.58, "gmax_on": 1.66, "dmax": 0.07999999999999985, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_zero_drops.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_zero_drops.nec", "rows": 1, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.08000000000000007, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_run_zero_drops.nec", "rows": 1, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.07000000000000028, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_separated_by_ex.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_separated_by_ex.nec", "rows": 1, "gmax_off": 1.34, "gmax_on": 1.42, "dmax": 0.07999999999999985, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_separated_by_ex.nec", "rows": 1, "gmax_off": 1.33, "gmax_on": 1.4, "dmax": 0.06999999999999984, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_separated_single.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_separated_single.nec", "rows": 1, "gmax_off": 1.34, "gmax_on": 1.42, "dmax": 0.07999999999999985, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_separated_single.nec", "rows": 1, "gmax_off": 1.33, "gmax_on": 1.4, "dmax": 0.06999999999999984, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_series_r_pair.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_series_r_pair.nec", "rows": 1, "gmax_off": 1.01, "gmax_on": 1.09, "dmax": 0.08000000000000007, "nlines": [188, 188], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_series_r_pair.nec", "rows": 1, "gmax_off": 1.0, "gmax_on": 1.07, "dmax": 0.07000000000000006, "nlines": [188, 188], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_series_r_single.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_load_probes_1110/N42_series_r_single.nec", "rows": 1, "gmax_off": 1.01, "gmax_on": 1.09, "dmax": 0.08000000000000007, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_load_probes_1110/N42_series_r_single.nec", "rows": 1, "gmax_off": 1.0, "gmax_on": 1.07, "dmax": 0.07000000000000006, "nlines": [183, 183], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_multi_run_1237/two-port-ground.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_multi_run_1237/two-port-ground.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_multi_run_1237/two-port-ground.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_multi_run_1237/two-port.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_multi_run_1237/two-port.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_multi_run_1237/two-port.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_multi_voltage_network_1105/0187.nec", "rows": 361, "gmax_off": 2.48, "gmax_on": 2.49, "dmax": 0.010000000000001563, "nlines": [681, 681], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_multi_voltage_network_1105/0187.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_multi_voltage_network_1105/0187.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0223_dipole-ex6.nec", "rows": 359, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0223_dipole-ex6.nec", "rows": 359, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0224_dipole-ex0.nec", "rows": 359, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0224_dipole-ex0.nec", "rows": 359, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0225_dipole-ld4.nec", "rows": 359, "gmax_off": 0.93, "gmax_on": 1.01, "dmax": 0.10000000000000142, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0225_dipole-ld4.nec", "rows": 359, "gmax_off": 0.92, "gmax_on": 1.0, "dmax": 0.10000000000000142, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0226_dipole-ld4-repeat.nec", "rows": 359, "gmax_off": 0.93, "gmax_on": 1.01, "dmax": 0.10000000000000142, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0226_dipole-ld4-repeat.nec", "rows": 359, "gmax_off": 0.92, "gmax_on": 1.0, "dmax": 0.10000000000000142, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0227_dipole-ld5-copper.nec", "rows": 359, "gmax_off": 2.07, "gmax_on": 2.15, "dmax": 0.09000000000000341, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0227_dipole-ld5-copper.nec", "rows": 359, "gmax_off": 2.06, "gmax_on": 2.14, "dmax": 0.09000000000000341, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0228_dipole-10m-free.nec", "rows": 359, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0228_dipole-10m-free.nec", "rows": 359, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0229_dipole-10m-gn1.nec", "rows": 361, "gmax_off": 2.54, "gmax_on": 2.62, "dmax": 0.09000000000000163, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0229_dipole-10m-gn1.nec", "rows": 361, "gmax_off": 2.53, "gmax_on": 2.6, "dmax": 0.09000000000000163, "nlines": [547, 547], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0230_dipole-10m-gn1-gd.nec", "rows": 361, "gmax_off": 1.99, "gmax_on": 2.07, "dmax": 0.09000000000000075, "nlines": [563, 563], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0230_dipole-10m-gn1-gd.nec", "rows": 361, "gmax_off": 1.98, "gmax_on": 2.06, "dmax": 0.09000000000000163, "nlines": [563, 563], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0231_dipole-10m-gn2.nec", "rows": 361, "gmax_off": 1.99, "gmax_on": 2.07, "dmax": 0.09000000000000075, "nlines": [550, 550], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0231_dipole-10m-gn2.nec", "rows": 361, "gmax_off": 1.98, "gmax_on": 2.06, "dmax": 0.09000000000000163, "nlines": [550, 550], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0232_dipole-10m-gn3.nec", "rows": 361, "gmax_off": 1.99, "gmax_on": 2.07, "dmax": 0.09000000000000075, "nlines": [550, 550], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0232_dipole-10m-gn3.nec", "rows": 361, "gmax_off": 1.98, "gmax_on": 2.06, "dmax": 0.09000000000000163, "nlines": [550, 550], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0234_cardioid-l-network.nec", "rows": 361, "gmax_off": -1.28, "gmax_on": -1.28, "dmax": 0.010000000000005116, "nlines": [763, 763], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0234_cardioid-l-network.nec", "rows": 361, "gmax_off": -1.28, "gmax_on": -1.28, "dmax": 0.010000000000005116, "nlines": [763, 763], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0235_foursquare-tl.nec", "rows": 361, "gmax_off": 5.22, "gmax_on": 5.29, "dmax": 0.10000000000000142, "nlines": [660, 660], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0235_foursquare-tl.nec", "rows": 361, "gmax_off": 5.2, "gmax_on": 5.27, "dmax": 0.08000000000000185, "nlines": [660, 660], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0236_dipole-ex6-repeat.nec", "rows": 359, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0236_dipole-ex6-repeat.nec", "rows": 359, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.09000000000000341, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0237_dipole-ex6-elevation.nec", "rows": 361, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.08000000000000007, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0237_dipole-ex6-elevation.nec", "rows": 361, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.07000000000000028, "nlines": [542, 542], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/0238_dipole-ex6-3d.nec", "rows": 2699, "gmax_off": 2.1, "gmax_on": 2.18, "dmax": 0.09000000000000075, "nlines": [2887, 2887], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.81683E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.00021E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 8.05947E+01 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 8.21157E+01 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/0238_dipole-ex6-3d.nec", "rows": 2699, "gmax_off": 2.09, "gmax_on": 2.16, "dmax": 0.09000000000000163, "nlines": [2887, 2887], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.79681E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.97261E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.98893E+01 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 8.13228E+01 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p10_fat_dipole.nec", "rows": 1, "gmax_off": 2.13, "gmax_on": 2.18, "dmax": 0.050000000000000266, "nlines": [173, 173], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p10_fat_dipole.nec", "rows": 1, "gmax_off": 2.13, "gmax_on": 2.18, "dmax": 0.050000000000000266, "nlines": [173, 173], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p16_rp_range_gn3.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p16_rp_range_gn3.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p17_rp_norange_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [229, 229], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 5.08365E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10455E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.19854E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22401E-06 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p17_rp_norange_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [229, 229], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 5.08007E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10018E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.18156E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.20603E-06 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p18_rp_range_free.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p18_rp_range_free.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p19_rp_norange_free.nec", "rows": 70, "gmax_off": 1.83, "gmax_on": 1.84, "dmax": 0.02000000000000135, "nlines": [253, 253], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.95662E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99683E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.24504E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.27026E-06 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p19_rp_norange_free.nec", "rows": 70, "gmax_off": 1.82, "gmax_on": 1.84, "dmax": 0.02000000000000135, "nlines": [253, 253], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.95037E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.98904E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22788E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.25209E-06 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p1_junction.nec", "rows": 361, "gmax_off": 1.55, "gmax_on": 1.68, "dmax": 0.15000000000000013, "nlines": [558, 558], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p1_junction.nec", "rows": 361, "gmax_off": 1.44, "gmax_on": 1.56, "dmax": 0.13000000000000012, "nlines": [558, 558], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p20_rp_ne_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [252, 252], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 5.08365E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10455E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.19854E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22401E-06 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p20_rp_ne_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [252, 252], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 5.08007E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10018E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.18156E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.20603E-06 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p21_ne_rp_range_gn3.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p21_ne_rp_range_gn3.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p22_xq_rp_ne_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [257, 257], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 5.08365E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10455E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.19854E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22401E-06 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p22_xq_rp_ne_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [257, 257], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 5.08007E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10018E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.18156E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.20603E-06 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p23_rp_ne_free.nec", "rows": 70, "gmax_off": 1.83, "gmax_on": 1.84, "dmax": 0.02000000000000135, "nlines": [276, 276], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.95662E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99683E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.24504E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.27026E-06 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p23_rp_ne_free.nec", "rows": 70, "gmax_off": 1.82, "gmax_on": 1.84, "dmax": 0.02000000000000135, "nlines": [276, 276], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.95037E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.98904E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22788E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.25209E-06 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p24_ne_rp_range_free.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p24_ne_rp_range_free.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p25_xq_rp_ne_free.nec", "rows": 70, "gmax_off": 1.83, "gmax_on": 1.84, "dmax": 0.02000000000000135, "nlines": [281, 281], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.95662E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99683E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.24504E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.27026E-06 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p25_xq_rp_ne_free.nec", "rows": 70, "gmax_off": 1.82, "gmax_on": 1.84, "dmax": 0.02000000000000135, "nlines": [281, 281], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.95037E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.98904E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22788E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.25209E-06 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p26_simnec_rp_ne_gn3.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p26_simnec_rp_ne_gn3.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p27_rp_rp_nh_xq_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [267, 267], "other": 5, "other_txt": [["AVERAGE POWER GAIN= 5.08365E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10455E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.19854E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.22401E-06 W"], ["80.00     0.00      -2.83 -999.99   -2.83    0.00000    -0.00  LINEAR ", "80.00     0.00      -2.82 -999.99   -2.82    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p27_rp_rp_nh_xq_gn3.nec", "rows": 34, "gmax_off": -0.63, "gmax_on": -0.61, "dmax": 0.020000000000000462, "nlines": [267, 267], "other": 5, "other_txt": [["AVERAGE POWER GAIN= 5.08007E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 5.10018E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.18156E-06 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.20603E-06 W"], ["80.00     0.00      -2.84 -999.99   -2.84    0.00000    -0.00  LINEAR ", "80.00     0.00      -2.82 -999.99   -2.82    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p28_gd_rp_range_rp_ne.nec", "rows": 3, "gmax_off": -2.44, "gmax_on": -2.42, "dmax": 0.020000000000000018, "nlines": [292, 292], "other": 36, "other_txt": [["5.00     0.00     -22.50 -999.99  -22.50    0.00000    -0.00  LINEAR  ", "5.00     0.00     -22.48 -999.99  -22.48    0.00000    -0.00  LINEAR  "], ["10.00     0.00     -16.41 -999.99  -16.41    0.00000    -0.00  LINEAR ", "10.00     0.00     -16.39 -999.99  -16.39    0.00000    -0.00  LINEAR "], ["15.00     0.00     -12.77 -999.99  -12.77    0.00000    -0.00  LINEAR ", "15.00     0.00     -12.76 -999.99  -12.76    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p28_gd_rp_range_rp_ne.nec", "rows": 3, "gmax_off": -2.44, "gmax_on": -2.42, "dmax": 0.020000000000000018, "nlines": [292, 292], "other": 36, "other_txt": [["5.00     0.00     -22.50 -999.99  -22.50    0.00000    -0.00  LINEAR  ", "5.00     0.00     -22.48 -999.99  -22.48    0.00000    -0.00  LINEAR  "], ["10.00     0.00     -16.41 -999.99  -16.41    0.00000    -0.00  LINEAR ", "10.00     0.00     -16.39 -999.99  -16.39    0.00000    -0.00  LINEAR "], ["15.00     0.00     -12.78 -999.99  -12.78    0.00000    -0.00  LINEAR ", "15.00     0.00     -12.76 -999.99  -12.76    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p29_rp_range_gn1.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p29_rp_range_gn1.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p2_three_frequencies.nec", "rows": 105, "gmax_off": 2.13, "gmax_on": 2.21, "dmax": 0.09000000000000163, "nlines": [482, 482], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p2_three_frequencies.nec", "rows": 105, "gmax_off": 2.12, "gmax_on": 2.19, "dmax": 0.09000000000000163, "nlines": [482, 482], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p30_rp_range_gn2.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p30_rp_range_gn2.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p31_rp_below_horizon_gn3.nec", "rows": 2, "gmax_off": -2.83, "gmax_on": -2.82, "dmax": 0.019999999999999574, "nlines": [215, 215], "other": 2, "other_txt": [["80.00     0.00      -2.83 -999.99   -2.83    0.00000    -0.00  LINEAR ", "80.00     0.00      -2.82 -999.99   -2.82    0.00000    -0.00  LINEAR "], ["85.00     0.00      -6.56 -999.99   -6.56    0.00000    -0.00  LINEAR ", "85.00     0.00      -6.54 -999.99   -6.54    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p31_rp_below_horizon_gn3.nec", "rows": 2, "gmax_off": -2.84, "gmax_on": -2.82, "dmax": 0.020000000000000018, "nlines": [215, 215], "other": 2, "other_txt": [["80.00     0.00      -2.84 -999.99   -2.84    0.00000    -0.00  LINEAR ", "80.00     0.00      -2.82 -999.99   -2.82    0.00000    -0.00  LINEAR "], ["85.00     0.00      -6.56 -999.99   -6.56    0.00000    -0.00  LINEAR ", "85.00     0.00      -6.55 -999.99   -6.55    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p32_rp_below_horizon_gn1.nec", "rows": 3, "gmax_off": 5.49, "gmax_on": 5.5, "dmax": 0.020000000000000462, "nlines": [208, 208], "other": 3, "other_txt": [["80.00     0.00       5.24 -999.99    5.24    0.00000    -0.00  LINEAR ", "80.00     0.00       5.25 -999.99    5.25    0.00000    -0.00  LINEAR "], ["85.00     0.00       5.42 -999.99    5.42    0.00000    -0.00  LINEAR ", "85.00     0.00       5.44 -999.99    5.44    0.00000    -0.00  LINEAR "], ["90.00     0.00       5.49 -999.99    5.49    0.00000    -0.00  LINEAR ", "90.00     0.00       5.50 -999.99    5.50    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p32_rp_below_horizon_gn1.nec", "rows": 3, "gmax_off": 5.48, "gmax_on": 5.5, "dmax": 0.020000000000000462, "nlines": [208, 208], "other": 3, "other_txt": [["80.00     0.00       5.23 -999.99    5.23    0.00000    -0.00  LINEAR ", "80.00     0.00       5.25 -999.99    5.25    0.00000    -0.00  LINEAR "], ["85.00     0.00       5.42 -999.99    5.42    0.00000    -0.00  LINEAR ", "85.00     0.00       5.44 -999.99    5.44    0.00000    -0.00  LINEAR "], ["90.00     0.00       5.48 -999.99    5.48    0.00000    -0.00  LINEAR ", "90.00     0.00       5.50 -999.99    5.50    0.00000    -0.00  LINEAR "]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p33_rp_xnda_1002.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p33_rp_xnda_1002.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p34_rp_xnda_1003.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.020000000000000018, "nlines": [189, 189], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14980E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.15539E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.95632E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.99504E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p34_rp_xnda_1003.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.029999999999999805, "nlines": [189, 189], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14905E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.15444E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.95700E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.99436E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p35_rp_xnda_1010.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.020000000000000018, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p35_rp_xnda_1010.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.029999999999999805, "nlines": [184, 184], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p36_rp_xnda_1011.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.020000000000000018, "nlines": [189, 189], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14980E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.15539E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.95632E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.99504E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p36_rp_xnda_1011.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.029999999999999805, "nlines": [189, 189], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14905E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.15444E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.95700E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.99436E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p37_fr_xq_fr_rp.nec", "rows": 438, "gmax_off": 2.23, "gmax_on": 2.25, "dmax": 0.03000000000000025, "nlines": [1104, 1104], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p37_fr_xq_fr_rp.nec", "rows": 438, "gmax_off": 2.22, "gmax_on": 2.24, "dmax": 0.020000000000000018, "nlines": [1104, 1104], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p44_rp_xnda_1012.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p44_rp_xnda_1012.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p45_rp_xnda_1013.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.020000000000000018, "nlines": [189, 189], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14980E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.15539E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.95632E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.99504E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p45_rp_xnda_1013.nec", "rows": 11, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.029999999999999805, "nlines": [189, 189], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14905E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.15444E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.95700E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.99436E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p46_ga_arc.nec", "rows": 12, "gmax_off": -0.96, "gmax_on": 2.85, "dmax": 6.390000000000001, "nlines": [160, 160], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p46_ga_arc.nec", "rows": 12, "gmax_off": -0.45, "gmax_on": 2.59, "dmax": 5.260000000000002, "nlines": [160, 160], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p64_gx_rp.nec", "rows": 12, "gmax_off": 5.75, "gmax_on": 6.1, "dmax": 0.4200000000000004, "nlines": [165, 165], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p64_gx_rp.nec", "rows": 12, "gmax_off": 5.76, "gmax_on": 6.09, "dmax": 0.41000000000000014, "nlines": [165, 165], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p6_voltage_source_on_network.nec", "rows": 361, "gmax_off": -1.28, "gmax_on": -1.28, "dmax": 0.010000000000005116, "nlines": [756, 756], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p6_voltage_source_on_network.nec", "rows": 361, "gmax_off": -1.28, "gmax_on": -1.28, "dmax": 0.010000000000005116, "nlines": [756, 756], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p7_gn2_7mhz.nec", "rows": 361, "gmax_off": -0.79, "gmax_on": -0.72, "dmax": 0.09000000000000163, "nlines": [548, 548], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p7_gn2_7mhz.nec", "rows": 361, "gmax_off": -0.8, "gmax_on": -0.73, "dmax": 0.09000000000000163, "nlines": [548, 548], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p86_pt_minus1_pq_minus1.nec", "rows": 57, "gmax_off": 2.18, "gmax_on": 2.2, "dmax": 0.020000000000000018, "nlines": [356, 356], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p86_pt_minus1_pq_minus1.nec", "rows": 57, "gmax_off": 2.18, "gmax_on": 2.2, "dmax": 0.020000000000000018, "nlines": [356, 356], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p87_pt_baseline_pq_minus1.nec", "rows": 57, "gmax_off": 2.18, "gmax_on": 2.2, "dmax": 0.020000000000000018, "nlines": [475, 475], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p87_pt_baseline_pq_minus1.nec", "rows": 57, "gmax_off": 2.18, "gmax_on": 2.2, "dmax": 0.020000000000000018, "nlines": [475, 475], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p90_pt_minus1_gn2_rp_ne.nec", "rows": 19, "gmax_off": -5.1, "gmax_on": -5.07, "dmax": 0.02999999999999936, "nlines": [182, 182], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p90_pt_minus1_gn2_rp_ne.nec", "rows": 19, "gmax_off": -5.1, "gmax_on": -5.08, "dmax": 0.019999999999999574, "nlines": [182, 182], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/probes/p91_pt_minus1_runs_new_fr.nec", "rows": 9, "gmax_off": -2.43, "gmax_on": -2.42, "dmax": 0.010000000000000231, "nlines": [338, 338], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/probes/p91_pt_minus1_runs_new_fr.nec", "rows": 9, "gmax_off": -1.92, "gmax_on": -1.92, "dmax": 0.0, "nlines": [338, 338], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_nec42/refused/r1_gd_after_a_run.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_nec42/refused/r1_gd_after_a_run.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec", "rows": 361, "gmax_off": 2.01, "gmax_on": 2.01, "dmax": 0.010000000000000675, "nlines": [891, 891], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec", "rows": 361, "gmax_off": 2.01, "gmax_on": 2.01, "dmax": 0.010000000000000009, "nlines": [1309, 1309], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-LoadOnly.nec", "rows": 361, "gmax_off": 1.98, "gmax_on": 1.98, "dmax": 0.010000000000000009, "nlines": [1309, 1309], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec", "rows": 361, "gmax_off": -0.85, "gmax_on": -0.85, "dmax": 0.009999999999999787, "nlines": [922, 922], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec", "rows": 361, "gmax_off": -0.83, "gmax_on": -0.83, "dmax": 0.010000000000000675, "nlines": [1343, 1343], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec", "rows": 361, "gmax_off": -0.9, "gmax_on": -0.9, "dmax": 0.009999999999999787, "nlines": [1343, 1343], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_phantom_1139/ground_rod_efhw_wa7ark.nec", "rows": 179, "gmax_off": 6.2, "gmax_on": 6.2, "dmax": 0.010000000000000009, "nlines": [775, 775], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_phantom_1139/ground_rod_efhw_wa7ark.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_phantom_1139/ground_rod_efhw_wa7ark.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_simnec_1230/dipole-rp-norange.nec", "rows": 32, "gmax_off": 2.13, "gmax_on": 2.15, "dmax": 0.020000000000000462, "nlines": [180, 180], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.04848E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.05343E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.07714E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.11052E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_simnec_1230/dipole-rp-norange.nec", "rows": 32, "gmax_off": 2.13, "gmax_on": 2.15, "dmax": 0.03000000000000025, "nlines": [214, 214], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.04854E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.05343E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.11384E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.14704E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_simnec_1230/dipole-rp-norange.nec", "rows": 32, "gmax_off": 2.12, "gmax_on": 2.14, "dmax": 0.03000000000000025, "nlines": [214, 214], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.04781E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.05254E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.11792E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 7.15008E-03 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_simnec_1230/dipole-rp-range.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_simnec_1230/dipole-rp-range.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_simnec_1230/dipole-rp-range.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/dan_through.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/dan_through.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_split_1281/dan_through.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/hs_n204.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/hs_n204.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_split_1281/hs_n204.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/hs_n21.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/hs_n21.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_split_1281/hs_n21.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/thr_n204.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/thr_n204.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_split_1281/thr_n204.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/thr_n21.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_split_1281/thr_n21.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_split_1281/thr_n21.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1000.nec", "rows": 20, "gmax_off": 0.97, "gmax_on": 0.99, "dmax": 0.030000000000000027, "nlines": [171, 171], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1000.nec", "rows": 20, "gmax_off": 1.11, "gmax_on": 1.13, "dmax": 0.03000000000000025, "nlines": [204, 204], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/lossy1000.nec", "rows": 20, "gmax_off": 1.11, "gmax_on": 1.13, "dmax": 0.03000000000000025, "nlines": [204, 204], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1001.nec", "rows": 20, "gmax_off": 0.97, "gmax_on": 0.99, "dmax": 0.030000000000000027, "nlines": [176, 176], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 7.57328E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 7.61338E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 3.93396E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 3.95480E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1001.nec", "rows": 20, "gmax_off": 1.11, "gmax_on": 1.13, "dmax": 0.03000000000000025, "nlines": [209, 209], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 7.83057E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 7.87346E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.17456E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.19743E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/lossy1001.nec", "rows": 20, "gmax_off": 1.11, "gmax_on": 1.13, "dmax": 0.03000000000000025, "nlines": [209, 209], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 7.82626E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 7.86748E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.16170E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.18362E-03 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1010.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.03000000000000025, "nlines": [171, 171], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1010.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.03000000000000025, "nlines": [204, 204], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/lossy1010.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.12, "dmax": 0.03000000000000025, "nlines": [204, 204], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1011.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.03000000000000025, "nlines": [176, 176], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 7.57328E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 7.61338E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 3.93396E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 3.95480E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/lossy1011.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.03000000000000025, "nlines": [209, 209], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 7.83057E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 7.87346E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.17456E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.19743E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/lossy1011.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.12, "dmax": 0.03000000000000025, "nlines": [209, 209], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 7.82626E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 7.86748E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.16170E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 4.18362E-03 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1000.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.029999999999999805, "nlines": [166, 166], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1000.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.029999999999999805, "nlines": [199, 199], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/rp1000.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.12, "dmax": 0.02999999999999936, "nlines": [199, 199], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1001.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.029999999999999805, "nlines": [171, 171], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.84048E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.89259E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.45918E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.49338E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1001.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.029999999999999805, "nlines": [204, 204], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.83868E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.89259E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.42279E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.45798E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/rp1001.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.12, "dmax": 0.02999999999999936, "nlines": [204, 204], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.83207E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.88388E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.39188E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.42556E-03 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1002.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1002.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/rp1002.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1003.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.029999999999999805, "nlines": [171, 171], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.84048E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.89259E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.45918E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.49338E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/eznec_xnda_1503/rp1003.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.13, "dmax": 0.029999999999999805, "nlines": [204, 204], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.83868E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.89259E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.42279E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.45798E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/eznec_xnda_1503/rp1003.nec", "rows": 20, "gmax_off": 2.1, "gmax_on": 2.12, "dmax": 0.02999999999999936, "nlines": [204, 204], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.83207E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.88388E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.39188E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 6.42556E-03 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/momwire_times/buried_radials.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/momwire_times/buried_radials.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/momwire_times/buried_radials.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec5_sequence/fr_after_xq.nec", "rows": 1086, "gmax_off": -8.38, "gmax_on": -8.36, "dmax": 0.040000000000000924, "nlines": [1740, 1740], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec5_sequence/fr_after_xq.nec", "rows": 1086, "gmax_off": -8.38, "gmax_on": -8.36, "dmax": 0.030000000000001137, "nlines": [1774, 1774], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec5_sequence/fr_after_xq.nec", "rows": 1086, "gmax_off": -8.38, "gmax_on": -8.36, "dmax": 0.030000000000001137, "nlines": [1774, 1774], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec5_sequence/rp_ne_one_xq.nec", "rows": 4, "gmax_off": 2.86, "gmax_on": 2.88, "dmax": 0.020000000000000018, "nlines": [186, 186], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec5_sequence/rp_ne_one_xq.nec", "rows": 4, "gmax_off": 2.86, "gmax_on": 2.88, "dmax": 0.03000000000000025, "nlines": [241, 241], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec5_sequence/rp_ne_one_xq.nec", "rows": 4, "gmax_off": 2.89, "gmax_on": 2.91, "dmax": 0.020000000000000462, "nlines": [241, 241], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec5_sequence/rp_ne_two_runs.nec", "rows": 8, "gmax_off": 5.93, "gmax_on": 5.95, "dmax": 0.020000000000000462, "nlines": [295, 295], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec5_sequence/rp_ne_two_runs.nec", "rows": 8, "gmax_off": 5.93, "gmax_on": 5.95, "dmax": 0.03000000000000025, "nlines": [350, 350], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec5_sequence/rp_ne_two_runs.nec", "rows": 8, "gmax_off": 5.91, "gmax_on": 5.93, "dmax": 0.020000000000000462, "nlines": [350, 350], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec5_short_cards/rp_seven_fields.nec", "rows": 89, "gmax_off": 7.6, "gmax_on": 7.62, "dmax": 0.020000000000000462, "nlines": [233, 233], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec5_short_cards/rp_seven_fields.nec", "rows": 89, "gmax_off": 7.6, "gmax_on": 7.62, "dmax": 0.03000000000000025, "nlines": [267, 267], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec5_short_cards/rp_seven_fields.nec", "rows": 89, "gmax_off": 7.6, "gmax_on": 7.62, "dmax": 0.020000000000000462, "nlines": [267, 267], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_ne_rp.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_ne_rp.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_further_ne_rp.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_rp_ne.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_rp_ne.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_further_rp_ne.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_rp_rp.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_rp_rp.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_further_rp_rp.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_xq_rp_ne.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_further_xq_rp_ne.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_further_xq_rp_ne.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp2_cliff_on_the_gn_card.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp2_cliff_on_the_gn_card.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp2_cliff_on_the_gn_card.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp2_linear_cliff.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp2_linear_cliff.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp2_linear_cliff.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp3_circular_cliff.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp3_circular_cliff.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp3_circular_cliff.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp3_cliff_sommerfeld.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp3_cliff_sommerfeld.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp3_cliff_sommerfeld.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_crossed_quadrature.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_crossed_quadrature.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp_crossed_quadrature.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_gain_only.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_gain_only.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp_gain_only.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_pattern.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_pattern.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp_pattern.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1000.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1000.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1000.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1002.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1002.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1002.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1005.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1005.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/dipole_rp_xnda_1005.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_gd_reset_by_gn_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_gd_reset_by_gn_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_gd_reset_by_gn_rp0.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_gd_without_gn_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_gd_without_gn_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_gd_without_gn_rp0.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_gd2_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_gd2_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_vertical_gd2_rp0.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp0.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp0.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_ch.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_ch.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_ch.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_cliff_at_zero.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_cliff_at_zero.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_cliff_at_zero.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_clt.deck", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_clt.deck", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/nec_portal/mininec_vertical_rp3_clt.deck", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_3a/two_current_sources_cancel_1563.nec", "rows": 73, "gmax_off": 1.18, "gmax_on": 2.4, "dmax": 3.51, "nlines": [226, 226], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_3a/two_current_sources_cancel_1563.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_3a/two_current_sources_cancel_1563.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_ek/ek_monopole_gn1.nec", "rows": 4, "gmax_off": 3.38, "gmax_on": 3.39, "dmax": 0.010000000000000231, "nlines": [160, 160], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_ek/ek_monopole_gn1.nec", "rows": 4, "gmax_off": 3.38, "gmax_on": 3.39, "dmax": 0.010000000000000231, "nlines": [203, 203], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_ek/ek_monopole_gn1.nec", "rows": 4, "gmax_off": 3.38, "gmax_on": 3.39, "dmax": 0.010000000000000231, "nlines": [203, 203], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_ne/ne_loaded_vee_and_rp.nec", "rows": 7, "gmax_off": 0.62, "gmax_on": 0.64, "dmax": 0.030000000000000027, "nlines": [176, 176], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_ne/ne_loaded_vee_and_rp.nec", "rows": 7, "gmax_off": 0.61, "gmax_on": 0.62, "dmax": 0.020000000000000018, "nlines": [223, 223], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_ne/ne_loaded_vee_and_rp.nec", "rows": 7, "gmax_off": 0.51, "gmax_on": 0.53, "dmax": 0.020000000000000462, "nlines": [223, 223], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_net/net_one_port_nts_on_parked_wire.nec", "rows": 7, "gmax_off": -1.71, "gmax_on": -1.67, "dmax": 0.040000000000000036, "nlines": [172, 172], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_net/net_one_port_nts_on_parked_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_net/net_one_port_nts_on_parked_wire.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_free_sphere_two_cards.nec", "rows": 512, "gmax_off": 2.06, "gmax_on": 2.06, "dmax": 0.010000000000001563, "nlines": [681, 681], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.97244E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99060E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.48191E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.48460E-03 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_free_sphere_two_cards.nec", "rows": 512, "gmax_off": 2.05, "gmax_on": 2.06, "dmax": 0.020000000000000462, "nlines": [725, 725], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.96692E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.99060E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.48514E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.48867E-03 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_rp/rp_free_sphere_two_cards.nec", "rows": 512, "gmax_off": 2.05, "gmax_on": 2.06, "dmax": 0.020000000000000462, "nlines": [725, 725], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.96434E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.98690E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.47669E-03 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.48004E-03 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_gd_range_average.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_gd_range_average.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_rp/rp_gd_range_average.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_gn1_below_horizon.nec", "rows": 18, "gmax_off": 5.16, "gmax_on": 5.17, "dmax": 0.010000000000000675, "nlines": [187, 187], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14016E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.14209E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.24820E-02 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.25032E-02 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_gn1_below_horizon.nec", "rows": 18, "gmax_off": 5.16, "gmax_on": 5.17, "dmax": 0.010000000000000675, "nlines": [220, 220], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14034E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.14209E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.25337E-02 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.25530E-02 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_rp/rp_gn1_below_horizon.nec", "rows": 18, "gmax_off": 5.16, "gmax_on": 5.17, "dmax": 0.009999999999999787, "nlines": [220, 220], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 1.14013E+00       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 1.14182E+00       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.25702E-02 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.25888E-02 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_loaded_vee_range_free.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_rp/rp_loaded_vee_range_free.nec", "error": "no rows"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_rp/rp_loaded_vee_range_free.nec", "error": "no rows"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/dup_reversed_rp_ne_pq.nec", "rows": 7, "gmax_off": 6.59, "gmax_on": 6.69, "dmax": 0.10000000000000053, "nlines": [208, 208], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/dup_reversed_rp_ne_pq.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_small/dup_reversed_rp_ne_pq.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/dup_twin_fed_raises_h1705.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/dup_twin_fed_raises_h1705.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_small/dup_twin_fed_raises_h1705.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/ld5_nan_conductivity_h1851.nec", "rows": 359, "gmax_off": 4.31, "gmax_on": 4.46, "dmax": 0.19000000000000128, "nlines": [527, 527], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/ld5_nan_conductivity_h1851.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_small/ld5_nan_conductivity_h1851.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/nonfinite_geometry_refused_h1782.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/nonfinite_geometry_refused_h1782.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_small/nonfinite_geometry_refused_h1782.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/segment_count_refused_h1833.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_small/segment_count_refused_h1833.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_small/segment_count_refused_h1833.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn0_buried_radial.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn0_buried_radial.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_somm/gn0_buried_radial.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn0_inverted_vee_junction.nec", "rows": 9, "gmax_off": 0.07, "gmax_on": 0.08, "dmax": 0.010000000000000675, "nlines": [215, 215], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn0_inverted_vee_junction.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_somm/gn0_inverted_vee_junction.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn0_served_dipole.nec", "rows": 9, "gmax_off": 8.16, "gmax_on": 8.18, "dmax": 0.020000000000000462, "nlines": [153, 153], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn0_served_dipole.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_somm/gn0_served_dipole.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn2_in_plane_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn2_in_plane_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_somm/gn2_in_plane_wire.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn2_low_dipole_grazing.nec", "rows": 3, "gmax_off": -4.72, "gmax_on": -4.69, "dmax": 0.02999999999999936, "nlines": [152, 152], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn2_low_dipole_grazing.nec", "rows": 3, "gmax_off": -4.71, "gmax_on": -4.69, "dmax": 0.020000000000000462, "nlines": [186, 186], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_somm/gn2_low_dipole_grazing.nec", "rows": 3, "gmax_off": -4.73, "gmax_on": -4.72, "dmax": 0.019999999999999574, "nlines": [186, 186], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn2_vertical_contact.nec", "rows": 5, "gmax_off": -1.46, "gmax_on": -1.44, "dmax": 0.02000000000000135, "nlines": [146, 146], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_somm/gn2_vertical_contact.nec", "rows": 5, "gmax_off": -1.46, "gmax_on": -1.44, "dmax": 0.02000000000000135, "nlines": [171, 171], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_somm/gn2_vertical_contact.nec", "rows": 5, "gmax_off": -1.5, "gmax_on": -1.49, "dmax": 0.020000000000000018, "nlines": [171, 171], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_all_two_sources_rp.nec", "rows": 35, "gmax_off": 6.62, "gmax_on": 6.66, "dmax": 0.0600000000000005, "nlines": [210, 210], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.42596E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.51226E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.86503E-02 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.88211E-02 W"]]}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_all_two_sources_rp.nec", "rows": 35, "gmax_off": 6.62, "gmax_on": 6.66, "dmax": 0.05000000000000071, "nlines": [253, 253], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.42363E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.51224E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.88833E-02 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.90608E-02 W"]]}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_all_two_sources_rp.nec", "rows": 35, "gmax_off": 6.6, "gmax_on": 6.64, "dmax": 0.04999999999999982, "nlines": [253, 253], "other": 2, "other_txt": [["AVERAGE POWER GAIN= 9.41270E-01       SOLID ANGLE USED IN AVERAGING=( ", "AVERAGE POWER GAIN= 9.49779E-01       SOLID ANGLE USED IN AVERAGING=( "], ["POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.79341E-02 W", "POWER RADIATED ASSUMING RADIATION INTO 4*PI STERADIANS = 1.80962E-02 W"]]}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_gyrator_free_0185.nec", "rows": 181, "gmax_off": 1.96, "gmax_on": 1.96, "dmax": 0.010000000000000009, "nlines": [894, 894], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_gyrator_free_0185.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_gyrator_free_0185.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_pins_free_0215.nec", "rows": 361, "gmax_off": 14.79, "gmax_on": 14.91, "dmax": 0.3299999999999983, "nlines": [981, 981], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_pins_free_0215.nec", "rows": 361, "gmax_off": 14.79, "gmax_on": 14.91, "dmax": 0.6300000000000026, "nlines": [1248, 1248], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_pins_free_0215.nec", "rows": 361, "gmax_off": 14.77, "gmax_on": 14.87, "dmax": 0.5200000000000031, "nlines": [1248, 1248], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_three_tls_free_0208.nec", "rows": 181, "gmax_off": 1.99, "gmax_on": 1.99, "dmax": 0.010000000000000009, "nlines": [1354, 1354], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_three_tls_free_0208.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/razor_printout_wl/wl_ld5_tag0_three_tls_free_0208.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/comment_ff_infinite.nec", "rows": 1, "gmax_off": 2.09, "gmax_on": 2.17, "dmax": 0.08000000000000007, "nlines": [130, 130], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/comment_ff_infinite.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/comment_ff_infinite.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/crossing_fan.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/crossing_fan.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/crossing_fan.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/cw_non_finite_radius.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/cw_non_finite_radius.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/cw_non_finite_radius.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/duplicate_ex.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/duplicate_ex.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/duplicate_ex.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/ends_in_plane_no_junction.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/ends_in_plane_no_junction.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/ends_in_plane_no_junction.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/free_end.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/free_end.nec", "rows": 1, "gmax_off": 2.09, "gmax_on": 2.13, "dmax": 0.040000000000000036, "nlines": [153, 153], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/free_end.nec", "rows": 1, "gmax_off": 2.06, "gmax_on": 2.1, "dmax": 0.040000000000000036, "nlines": [153, 153], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/ga_non_finite_radius.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/ga_non_finite_radius.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/ga_non_finite_radius.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gh_infinite_turns.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gh_infinite_turns.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gh_infinite_turns.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gm_infinite_rotation.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gm_infinite_rotation.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gm_infinite_rotation.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gm_moves_past_1e299.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gm_moves_past_1e299.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gm_moves_past_1e299.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/grounded_junction.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/grounded_junction.nec", "rows": 1, "gmax_off": 5.41, "gmax_on": 5.47, "dmax": 0.05999999999999961, "nlines": [166, 166], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/grounded_junction.nec", "rows": 1, "gmax_off": 5.12, "gmax_on": 5.16, "dmax": 0.040000000000000036, "nlines": [166, 166], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gs_scales_past_the_doubles.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gs_scales_past_the_doubles.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gs_scales_past_the_doubles.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gw_non_finite_field.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gw_non_finite_field.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gw_non_finite_field.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gw_past_1e299.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gw_past_1e299.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gw_past_1e299.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gw_too_many_segments.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gw_too_many_segments.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gw_too_many_segments.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gx_non_finite_code.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/gx_non_finite_code.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/gx_non_finite_code.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/interior_node_on_overlapping_wires.nec", "rows": 1, "gmax_off": 2.05, "gmax_on": 2.17, "dmax": 0.1200000000000001, "nlines": [133, 133], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/interior_node_on_overlapping_wires.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/interior_node_on_overlapping_wires.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/mixed_drive_generator.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/mixed_drive_generator.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/mixed_drive_generator.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/node_past_the_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/node_past_the_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/node_past_the_wire.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/no_ex.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/no_ex.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/no_ex.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/no_wire_declares_tag.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/no_wire_declares_tag.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/no_wire_declares_tag.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/nt_before_tl.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/nt_before_tl.nec", "rows": 1, "gmax_off": 4.56, "gmax_on": 4.63, "dmax": 0.07000000000000028, "nlines": [204, 204], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/nt_before_tl.nec", "rows": 1, "gmax_off": 4.67, "gmax_on": 4.74, "dmax": 0.07000000000000028, "nlines": [204, 204], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/pq_infinite_field.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/pq_infinite_field.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/pq_infinite_field.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/rp_negative_range.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/rp_negative_range.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/rp_negative_range.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/two_drives_one_cut.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/two_drives_one_cut.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/two_drives_one_cut.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/two_drives_one_cut_network.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/two_drives_one_cut_network.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/two_drives_one_cut_network.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/zero_length_line.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/zero_length_line.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/zero_length_line.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/zero_length_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/zero_length_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/zero_length_wire.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/zero_radius_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/refusal_coverage_0800/zero_radius_wire.nec", "error": "refused"}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/refusal_coverage_0800/zero_radius_wire.nec", "error": "refused"}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/transmitted_mixed/m10_pattern_only.nec", "rows": 20, "gmax_off": -1.67, "gmax_on": -1.68, "dmax": 0.12000000000000455, "nlines": [166, 166], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/transmitted_mixed/m10_pattern_only.nec", "rows": 20, "gmax_off": -2.31, "gmax_on": -1.93, "dmax": 0.45000000000000107, "nlines": [199, 199], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/transmitted_mixed/m10_pattern_only.nec", "rows": 16, "gmax_off": -2.32, "gmax_on": -2.0, "dmax": 0.3800000000000008, "nlines": [199, 199], "other": 0, "other_txt": []}
+{"slot": "nec5", "basis": "bs2", "deck": "tests/fixtures/transmitted_mixed/m8_pattern.nec", "rows": 20, "gmax_off": -1.67, "gmax_on": -1.68, "dmax": 0.12000000000000455, "nlines": [182, 182], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "bs2", "deck": "tests/fixtures/transmitted_mixed/m8_pattern.nec", "rows": 20, "gmax_off": -2.31, "gmax_on": -1.93, "dmax": 0.45000000000000107, "nlines": [215, 215], "other": 0, "other_txt": []}
+{"slot": "nec42", "basis": "sinusoidal", "deck": "tests/fixtures/transmitted_mixed/m8_pattern.nec", "rows": 16, "gmax_off": -2.32, "gmax_on": -2.0, "dmax": 0.3800000000000008, "nlines": [215, 215], "other": 0, "other_txt": []}

@@ -109,6 +109,12 @@ class RunEngine {
         (void)index;
         return nullptr;
     }
+    // Whether `solver.far_elements` integrates the current along each
+    // segment (`_far_integrates`, momwire#1664): bs2 and sinusoidal do.
+    virtual bool far_integrates(std::size_t index) {
+        (void)index;
+        return false;
+    }
     // `solver.nec2_end_cap_withdrawn` (momwire#2033): the refusal an explicit
     // `nec2_end_cap` would raise on this operating point's deck, when the
     // NEC-2 launcher's default ran it without the cap; "" otherwise (and on

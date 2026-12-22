@@ -2239,6 +2239,11 @@ class BSplineSolver(
         # only then is a decline worth a warning (`FeedBreakDeclined`).
         self._feed_break_asked = _features.requested("feed_break", feed_break) is True
         self._feed_break_cache = None
+        # momwire#1664: the far field integrates the solved current along
+        # each segment (`_ElementCurrents.far_elements`). Not on bs1: a
+        # degree-1 current is linear inside a segment, so the trapezoid
+        # moment is already its integral.
+        self._far_integrates = int(degree) >= 2
         if degree < 1:
             raise ValueError(f"degree must be >= 1, got {degree}")
         if degree > _BSPLINE_MAX_DEGREE:

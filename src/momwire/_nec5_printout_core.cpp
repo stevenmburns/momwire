@@ -2103,6 +2103,59 @@ ElementCurrents element_currents_sub(const std::vector<WireWalk> &walk, const Cu
     return el;
 }
 
+// `_ElementCurrents.far_elements` (momwire#1664) for a basis whose current
+// curves inside a segment (bs2, sinusoidal): per wire its knots (subdiv 1),
+// their chord arcs as `element_currents_sub` sums them, and on each segment
+// FAR_GAUSS_POINTS sources at `arcs[q] + L * t_g` (`L` the segment's arc),
+// each the basis' sampled current times its weight times the chord. Python's
+// arithmetic, operation for operation: the point `k0 + chord * t`, the
+// moment `(I * w) * chord`.
+void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
+                        std::vector<double> &mid, std::vector<cd> &moment) {
+    for (std::size_t w = 0; w < walk.size(); w++) {
+        std::vector<double> knots;
+        const std::vector<double> &poly = walk[w].polyline;
+        const std::vector<int64_t> &npe = walk[w].npe;
+        for (std::size_t e = 0; e < npe.size(); e++) {
+            std::vector<double> seg;
+            linspace3(&poly[3 * e], &poly[3 * (e + 1)], npe[e] + 1, seg);
+            knots.insert(knots.end(), seg.begin() + (e == 0 ? 0 : 3), seg.end());
+        }
+        const std::size_t nk = knots.size() / 3;
+        if (nk < 2) continue;
+        std::vector<double> arcs(nk, 0.0);
+        double run = 0.0;
+        for (std::size_t q = 1; q < nk; q++) {
+            const double dx = knots[3 * q] - knots[3 * q - 3], dy = knots[3 * q + 1] - knots[3 * q - 2],
+                         dz = knots[3 * q + 2] - knots[3 * q - 1];
+            const double step = std::sqrt((dx * dx + dy * dy) + dz * dz);
+            run = q == 1 ? step : run + step;
+            arcs[q] = run;
+        }
+        std::vector<double> s;
+        s.reserve((nk - 1) * FAR_GAUSS_POINTS);
+        for (std::size_t q = 0; q + 1 < nk; q++) {
+            const double len = arcs[q + 1] - arcs[q];
+            for (int g = 0; g < FAR_GAUSS_POINTS; g++) s.push_back(arcs[q] + len * FAR_GAUSS_T[g]);
+        }
+        // a dropped copy: zeros (momwire#1042); else the basis' own samples
+        const std::vector<cd> cur =
+            walk[w].solved < 0 ? std::vector<cd>(s.size(), cd(0.0, 0.0)) : sampler.at(w, walk[w], s);
+        if (cur.size() != s.size()) throw std::logic_error("far samples and Gauss points disagree");
+        for (std::size_t q = 0; q + 1 < nk; q++) {
+            const double *k0 = &knots[3 * q], *k1 = &knots[3 * q + 3];
+            for (int g = 0; g < FAR_GAUSS_POINTS; g++) {
+                const cd iw = c_mul_real(cur[q * FAR_GAUSS_POINTS + static_cast<std::size_t>(g)], FAR_GAUSS_W[g]);
+                for (int c = 0; c < 3; c++) {
+                    const double chord = k1[c] - k0[c];
+                    mid.push_back(k0[c] + chord * FAR_GAUSS_T[g]);
+                    moment.push_back(c_mul_real(iw, chord));
+                }
+            }
+        }
+    }
+}
+
 // `_element_fields(points, elements, k, radius, magnetic)`: the mixed-potential
 // E (or H), every element sum over axis 1 in numpy's order (from the first
 // term, in sequence).
@@ -2840,7 +2893,15 @@ RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const Nump
             fg = FarGround::refl;
         std::vector<double> mid;
         std::vector<cd> moment;
-        element_moments(engine.wire_walk(p), knots, mid, moment);
+        // `solver.far_elements(coeffs)` (momwire#1664): the segment integral
+        // for a basis whose current curves inside a segment, the trapezoid
+        // moment otherwise (razor2p)
+        if (engine.far_integrates(p)) {
+            const std::unique_ptr<CurrentSampler> sampler = engine.sampler(p, coeffs, knots);
+            far_gauss_elements(engine.wire_walk(p), *sampler, mid, moment);
+        } else {
+            element_moments(engine.wire_walk(p), knots, mid, moment);
+        }
         for (const Request &rq : deck.requests)
             if (rq.kind == Request::far_field)
                 data.patterns.push_back(pattern_block(
@@ -4148,6 +4209,10 @@ std::vector<double> near_grid(const Request &rq) { return nec5::near_points(rq);
 ElementCurrents element_currents_sub(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
                                      int64_t subdiv) {
     return nec5::element_currents_sub(walk, sampler, subdiv);
+}
+void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
+                        std::vector<double> &mid, std::vector<cd> &moment) {
+    nec5::far_gauss_elements(walk, sampler, mid, moment);
 }
 NearBlock near_field(const Request &rq, const std::vector<double> &points, const ElementCurrents &el,
                      double k, double radius, int ground, double eps_r, double sigma, double omega,

@@ -61,6 +61,7 @@ class BSplinePrintoutEngine final : public PrintoutEngine {
     std::vector<WireWalk> wire_walk(const Prepared &p) const override;
     std::unique_ptr<CurrentSampler> sampler(const Prepared &p, const std::vector<cd> &coeffs,
                                             const std::vector<std::vector<cd>> &knots) const override;
+    bool far_integrates(const Prepared &p) const override;
     double wire_loss_power(const Prepared &p, const std::vector<cd> &coeffs,
                            double omega) const override;
     double solver_omega(const Prepared &p) const override;

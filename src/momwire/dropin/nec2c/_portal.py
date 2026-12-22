@@ -2791,6 +2791,12 @@ class DeckSolver:
         """
         return result.solver.element_currents(result.coeffs, subdiv=subdiv)
 
+    def far_elements(self, result: GroupResult):
+        """``(mid, moment)``: the far-field sum's sources, momwire's own
+        ``far_elements`` (the solved current integrated along each
+        segment, momwire#1664)."""
+        return result.solver.far_elements(result.coeffs)
+
     def _element_match(self, solver):
         """``(nearest, dirs)`` — which momwire ELEMENT answers each NEC segment.
 
@@ -3737,7 +3743,7 @@ def pattern_grid(
     wavelength = result.wavelength
     k = 2.0 * math.pi / wavelength
     second = result.second_medium
-    mid, moment, _nodes, _delta = solver.current_elements(result)
+    mid, moment = solver.far_elements(result)
     # E = -j·ηk/(4π)·e^(-jkr)/r·M_perp, through the one pattern path both
     # seams print (`_far_readout.pattern_fields`, momwire#1336).
     prop = np.exp(-1j * k * rng) / rng if at_range else complex(1.0)

@@ -414,6 +414,9 @@ std::unique_ptr<CurrentSampler> BSplinePrintoutEngine::sampler(const Prepared &p
     return std::unique_ptr<CurrentSampler>(new SplineSampler(front_of(p), coeffs));
 }
 
+// `BSplineSolver._far_integrates` (momwire#1664): degree 2 and up.
+bool BSplinePrintoutEngine::far_integrates(const Prepared &p) const { return front_of(p).basis.degree >= 2; }
+
 // `wire_loss_power(coeffs, omega)[0]`: 0.0 when unloaded; no jacket term
 // (the NEC-5 seam never jackets a wire).
 double BSplinePrintoutEngine::wire_loss_power(const Prepared &p, const std::vector<cd> &coeffs,

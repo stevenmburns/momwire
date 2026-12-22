@@ -1287,6 +1287,45 @@ std::vector<ValueRow> charge_rows(Ctx &c, const RunResult &r, double freq, doubl
     return rows;
 }
 
+// The run's current at subdivided arcs, asked of the basis
+// (`currents_at_knots(coeffs, s_array)`)
+class EngineSampler : public nec5::CurrentSampler {
+  public:
+    EngineSampler(RunEngine &e, std::size_t point, const std::vector<cd> &coeffs)
+        : e_(&e), point_(point), coeffs_(coeffs) {}
+    std::vector<cd> at(std::size_t, const nec5::WireWalk &ww, const std::vector<double> &arcs) const override {
+        return e_->currents_at_arcs(point_, coeffs_, static_cast<std::size_t>(ww.solved), arcs);
+    }
+
+  private:
+    RunEngine *e_;
+    std::size_t point_;
+    const std::vector<cd> &coeffs_;
+};
+
+// `solver.far_elements(coeffs)` (momwire#1664) for a basis that integrates:
+// the Gauss sources over the caller's wires (a dropped copy at zero current),
+// sampled by the basis at their arcs.
+void far_gauss_of(Ctx &c, std::size_t point, const std::vector<cd> &coeffs, std::vector<double> &mid,
+                  std::vector<cd> &moment) {
+    std::vector<std::vector<Point3>> polys;
+    std::vector<std::vector<ll>> npes;
+    std::vector<ll> solved;
+    input_walk(c.sb->points[point].args, c.engine->dedup(point), polys, npes, solved);
+    std::vector<nec5::WireWalk> walk;
+    for (std::size_t p = 0; p < polys.size(); p++) {
+        nec5::WireWalk ww;
+        for (const Point3 &v : polys[p]) ww.polyline.insert(ww.polyline.end(), v.begin(), v.end());
+        for (ll n : npes[p]) ww.npe.push_back(n);
+        ww.solved = static_cast<int64_t>(solved[p]);  // -1: a dropped copy, no current
+        walk.push_back(ww);
+    }
+    const EngineSampler sampler(*c.engine, point, coeffs);
+    mid.clear();
+    moment.clear();
+    rp::far_gauss_elements(walk, sampler, mid, moment);
+}
+
 // `_pattern(card, result, freq, gd, medium)` in free space
 PrintPatternBlock pattern(Ctx &c, const nec5::Card &card, const RunResult &r, double freq) {
     // `solver.element_currents(coeffs)` (subdiv 1: the knot currents), in
@@ -1323,6 +1362,9 @@ PrintPatternBlock pattern(Ctx &c, const nec5::Card &card, const RunResult &r, do
             }
         }
     }
+    // `solver.far_elements(coeffs)` (momwire#1664): a basis that integrates
+    // replaces the trapezoid moments above with its Gauss sources
+    if (c.engine->far_integrates(r.point)) far_gauss_of(c, r.point, r.coeffs, mid, moment);
     nec5::Request rq;
     rq.kind = nec5::Request::far_field;
     const nec5::Int one(1);
@@ -1402,22 +1444,6 @@ PrintPatternBlock pattern(Ctx &c, const nec5::Card &card, const RunResult &r, do
     out.range_phase_deg = shift;
     return out;
 }
-
-// The run's current at subdivided arcs, asked of the basis
-// (`currents_at_knots(coeffs, s_array)`)
-class EngineSampler : public nec5::CurrentSampler {
-  public:
-    EngineSampler(RunEngine &e, std::size_t point, const std::vector<cd> &coeffs)
-        : e_(&e), point_(point), coeffs_(coeffs) {}
-    std::vector<cd> at(std::size_t, const nec5::WireWalk &ww, const std::vector<double> &arcs) const override {
-        return e_->currents_at_arcs(point_, coeffs_, static_cast<std::size_t>(ww.solved), arcs);
-    }
-
-  private:
-    RunEngine *e_;
-    std::size_t point_;
-    const std::vector<cd> &coeffs_;
-};
 
 // `_near_field(card, result, deck_solver)`: one NE / NH table over free
 // space, a perfect ground or the Sommerfeld one, by the NEC-5 seam's readout
@@ -1950,6 +1976,8 @@ void PortalSolve::far_elements(const PortalRun &r, std::vector<double> &mid, std
             }
         }
     }
+    // `far_elements` (momwire#1664), as the slot's `pattern`
+    if (c.engine->far_integrates(r.point)) far_gauss_of(c, r.point, r.coeffs, mid, moment);
 }
 
 PrintNearBlock PortalSolve::near_field(const nec5::Card &card, const PortalRun &r) {

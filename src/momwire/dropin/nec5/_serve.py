@@ -4894,7 +4894,9 @@ def _pattern(
     thetas = request.theta0_deg + request.d_theta_deg * np.arange(request.n_theta)
     phis = request.phi0_deg + request.d_phi_deg * np.arange(request.n_phi)
     k = 2.0 * math.pi / wavelength
-    mid, moment, _nodes, _delta = solver.element_currents(coeffs)
+    # The far-field sources: the solved current integrated along each
+    # segment (`_ElementCurrents.far_elements`, momwire#1664).
+    mid, moment = solver.far_elements(coeffs)
     e_theta, e_phi, g_v, g_h = pattern_fields(
         mid,
         moment,

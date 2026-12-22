@@ -252,6 +252,14 @@ struct ElementCurrents {
     std::vector<cd> moment, delta;
 };
 
+// `_element_currents.FAR_GAUSS_T` / `FAR_GAUSS_W` (momwire#1664): the far
+// field's 4-point Gauss-Legendre rule on [0, 1], the same numbers.
+constexpr int FAR_GAUSS_POINTS = 4;
+constexpr double FAR_GAUSS_T[FAR_GAUSS_POINTS] = {0.06943184420297371, 0.33000947820757187,
+                                                  0.6699905217924281, 0.9305681557970262};
+constexpr double FAR_GAUSS_W[FAR_GAUSS_POINTS] = {0.17392742256872679, 0.3260725774312732,
+                                                  0.3260725774312732, 0.17392742256872679};
+
 // One caller's wire as `element_currents` walks it (momwire#1042): its
 // polyline (n_points, 3) and per-edge counts -- a dropped copy's are its
 // twin's, reversed when it runs the other way -- and its solved index (-1:
@@ -305,6 +313,13 @@ class PrintoutEngine {
     // its expansion. `knots` is `currents_at_knots(coeffs)`.
     virtual std::unique_ptr<CurrentSampler> sampler(const Prepared &p, const std::vector<cd> &coeffs,
                                                     const std::vector<std::vector<cd>> &knots) const = 0;
+    // Whether `solver.far_elements` integrates the current along each
+    // segment (`_far_integrates`, momwire#1664): a basis whose current
+    // curves inside one. razor2p's is linear, and keeps the trapezoid.
+    virtual bool far_integrates(const Prepared &p) const {
+        (void)p;
+        return false;
+    }
     // `solver.wire_loss_power(coeffs, omega)[0]`.
     virtual double wire_loss_power(const Prepared &p, const std::vector<cd> &coeffs,
                                    double omega) const = 0;
@@ -417,6 +432,10 @@ std::vector<double> near_grid(const Request &rq);
 // `element_currents(coeffs, subdiv)` over a walk and a basis' sampler.
 ElementCurrents element_currents_sub(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
                                      int64_t subdiv);
+// `far_elements(coeffs)` for a basis that integrates (momwire#1664): the
+// Gauss sources' (n, 3) midpoints and moments over a walk and a sampler.
+void far_gauss_elements(const std::vector<WireWalk> &walk, const CurrentSampler &sampler,
+                        std::vector<double> &mid, std::vector<cd> &moment);
 // `near_field_at` + `near_field_block` at `points` (`near_grid(rq)`) over
 // `element_currents(coeffs, subdiv=8)`: `ground` 0 free space, 1 a perfect
 // ground's image, 2 the composing (Sommerfeld) ground, whose eps~ is
