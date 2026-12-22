@@ -2792,10 +2792,11 @@ class DeckSolver:
         return result.solver.element_currents(result.coeffs, subdiv=subdiv)
 
     def far_elements(self, result: GroupResult):
-        """``(mid, moment)``: the far-field sum's sources, momwire's own
-        ``far_elements`` (the solved current integrated along each
-        segment, momwire#1664)."""
-        return result.solver.far_elements(result.coeffs)
+        """``(mid, moment, seg_mid)``: the far-field sum's sources, momwire's
+        own ``far_elements`` (the solved current integrated along each
+        segment, momwire#1664), and per source its segment's midpoint, which
+        an RP 2 / RP 3 cliff picks its medium by."""
+        return result.solver.far_elements(result.coeffs, segment_mids=True)
 
     def _element_match(self, solver):
         """``(nearest, dirs)`` — which momwire ELEMENT answers each NEC segment.
@@ -3743,7 +3744,7 @@ def pattern_grid(
     wavelength = result.wavelength
     k = 2.0 * math.pi / wavelength
     second = result.second_medium
-    mid, moment = solver.far_elements(result)
+    mid, moment, seg_mid = solver.far_elements(result)
     # E = -j·ηk/(4π)·e^(-jkr)/r·M_perp, through the one pattern path both
     # seams print (`_far_readout.pattern_fields`, momwire#1336).
     prop = np.exp(-1j * k * rng) / rng if at_range else complex(1.0)
@@ -3759,6 +3760,7 @@ def pattern_grid(
         result.p_in,
         cliff=(mode, second) if mode in _CLIFF_KIND and second is not None else None,
         prop=prop,
+        cliff_mid=seg_mid,
     )
     # The printed field over the amplitude FFLD returns, which is the basis
     # NEC's blank-SENSE threshold is written in.

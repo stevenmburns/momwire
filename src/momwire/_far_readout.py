@@ -32,6 +32,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._element_currents import FAR_GAUSS_POINTS
 from ._sommerfeld_below import k_medium
 
 # Free-space impedance and permittivity. This module is ``EPS0``'s one
@@ -392,7 +393,18 @@ def _cliff_medium_2(mid, theta, phi, ground_z, mode, edge_distance):
 
 
 def _cliff_image_moments(
-    mid, moment, k, theta, phi, basis, ground, ground_z, freq_hz, mode, cliff
+    mid,
+    moment,
+    k,
+    theta,
+    phi,
+    basis,
+    ground,
+    ground_z,
+    freq_hz,
+    mode,
+    cliff,
+    cliff_mid=None,
 ):
     """The reflected far-field moment under ``RP 2`` / ``RP 3``.
 
@@ -411,13 +423,25 @@ def _cliff_image_moments(
     ``FFLD`` spells that ``DARG=-TP*2.*CH*ROZ`` (``TP`` = 2π, ``CH`` = ``CHT``
     in wavelengths, ``ROZ`` = cos θ) and adds it to the image phase, which is
     the same ``exp(-2jk·CHT·cosθ)`` applied here.
+
+    ``cliff_mid``, when given, is per source the midpoint of the mesh segment
+    it lies on (`far_elements(segment_mids=True)`, momwire#1664): the medium
+    is picked per SEGMENT, so every Gauss source of one segment reflects off
+    the medium its segment's specular point lands on.
     """
     rhat, h_hat, v_hat = basis
     rx, ry, rz = rhat[..., 0], rhat[..., 1], rhat[..., 2]
     mid_img, moment_img = _image_moments(mid, moment, ground_z)
     carrier = np.exp(1j * k * np.einsum("ijc,nc->ijn", rhat, mid_img))
 
-    beyond = _cliff_medium_2(mid, theta, phi, ground_z, mode, cliff.edge_distance)
+    beyond = _cliff_medium_2(
+        mid if cliff_mid is None else cliff_mid,
+        theta,
+        phi,
+        ground_z,
+        mode,
+        cliff.edge_distance,
+    )
     step = np.exp(-2j * k * cliff.height * np.cos(theta))
     far = np.einsum(
         "ijn,nc->ijc", carrier * np.where(beyond, step[:, None, None], 0.0), moment_img
@@ -450,9 +474,13 @@ def _cliff_image_moments(
 # port, so the factor is kept for the next run. A hit returns the very array
 # a fresh build would, so no number moves. Small (a few entries) and capped
 # by size, so a fine grid on a large deck is built as before, not stored.
+# The cap counts SEGMENTS (momwire#1664): a family that integrates along each
+# segment carries FAR_GAUSS_POINTS sources on it, and a deck the cache kept
+# before is kept still, at that many times the bytes.
 _PHASE_CACHE: OrderedDict = OrderedDict()
 _PHASE_CACHE_ENTRIES = 4
-_PHASE_CACHE_MAX_ELEMENTS = 4_000_000  # complex128 entries: 64 MB per array
+# complex128 entries: 64 MB per array per source a segment carries
+_PHASE_CACHE_MAX_ELEMENTS = 4_000_000 * FAR_GAUSS_POINTS
 _PHASE_CACHE_LOCK = threading.Lock()  # the resident server solves concurrently
 
 
@@ -463,7 +491,17 @@ _PHASE_CACHE_LOCK = threading.Lock()  # the resident server solves concurrently
 # them once. A hit returns the very array a fresh einsum would, and the
 # factor is still ``exp(1j * (k * dots))``, so no number moves. Same bounds.
 _DOT_CACHE: OrderedDict = OrderedDict()
-_DOT_CACHE_MAX_ELEMENTS = 2_000_000  # float64 entries: 16 MB per array
+# float64 entries: 16 MB per array per source a segment carries
+_DOT_CACHE_MAX_ELEMENTS = 2_000_000 * FAR_GAUSS_POINTS
+
+# The most (direction, source) pairs `_far_moments` forms at once
+# (momwire#1664): a larger grid is read out in direction chunks, each one's
+# arrays this size at most (256 MB a complex array), so a fine sphere on a
+# large deck does not hold every pair at once. Every direction's sums are
+# formed from its own row of each array, so a chunk's answer is the full
+# grid's to the bit (`test_a_chunked_readout_is_the_whole_one`); not under a
+# cliff mode, whose mask product does not keep that (it moves 1e-17).
+_FAR_CHUNK_ELEMENTS = 16_000_000
 
 
 def _direction_dots(rhat, centres, grid_key):
@@ -504,7 +542,9 @@ def _phase_factor(rhat, centres, k, grid_key):
     return factor
 
 
-def _far_moments(mid, moment, k, theta, phi, ground, ground_z, freq_hz, cliff=None):
+def _far_moments(
+    mid, moment, k, theta, phi, ground, ground_z, freq_hz, cliff=None, cliff_mid=None
+):
     """Complex ``(M_theta, M_phi)`` on the ``theta`` x ``phi`` grids (radians).
 
     ``M = Σ I_n dl_n exp(+j k r̂·r_n)`` is the far-field current moment; the
@@ -538,12 +578,40 @@ def _far_moments(mid, moment, k, theta, phi, ground, ground_z, freq_hz, cliff=No
     exists only for a ray that reflects. A buried element's ray does not
     reflect, it crosses — under the medium it is actually in, which is medium
     one, the only one the deck's wires are buried in.
+
+    ``cliff_mid`` is :func:`_cliff_image_moments`' (per source, its
+    segment's midpoint), or ``None`` for the sources' own points.
+
+    A grid of more than ``_FAR_CHUNK_ELEMENTS`` (direction, source) pairs is
+    read out in theta-row chunks (phi-column chunks within a row that is
+    still too large), bit for bit the whole grid's answer.
     """
+    n_pairs = theta.size * phi.size * mid.shape[0]
+    if cliff is None and n_pairs > _FAR_CHUNK_ELEMENTS and theta.size * phi.size > 1:
+        per_row = phi.size * mid.shape[0]
+        if theta.size > 1:
+            rows = max(1, _FAR_CHUNK_ELEMENTS // per_row)
+            parts = [
+                _far_moments(
+                    mid, moment, k, theta[a : a + rows], phi, ground, ground_z, freq_hz
+                )
+                for a in range(0, theta.size, rows)
+            ]
+            return tuple(np.concatenate(m, axis=0) for m in zip(*parts))
+        cols = max(1, _FAR_CHUNK_ELEMENTS // mid.shape[0])
+        parts = [
+            _far_moments(
+                mid, moment, k, theta, phi[b : b + cols], ground, ground_z, freq_hz
+            )
+            for b in range(0, phi.size, cols)
+        ]
+        return tuple(np.concatenate(m, axis=1) for m in zip(*parts))
     below = _below_elements(mid, ground, ground_z)
     if below is None:
-        mid_a, moment_a = mid, moment
+        mid_a, moment_a, cliff_mid_a = mid, moment, cliff_mid
     else:
         mid_a, moment_a = mid[~below], moment[~below]
+        cliff_mid_a = None if cliff_mid is None else cliff_mid[~below]
     sin_t, cos_t = np.sin(theta), np.cos(theta)
     cos_p, sin_p = np.cos(phi), np.sin(phi)
     rx = sin_t[:, None] * cos_p[None, :]
@@ -591,6 +659,7 @@ def _far_moments(mid, moment, k, theta, phi, ground, ground_z, freq_hz, cliff=No
             freq_hz,
             mode,
             second,
+            cliff_mid=cliff_mid_a,
         )
     else:
         mid_img, moment_img = _image_moments(mid_a, moment_a, ground_z)
@@ -896,6 +965,7 @@ def pattern_fields(
     *,
     cliff=None,
     prop=None,
+    cliff_mid=None,
 ):
     """``(e_theta, e_phi, g_v, g_h)`` over a ``(theta, phi)`` grid — the one
     pattern path both seams print (momwire#1336).
@@ -924,6 +994,7 @@ def pattern_fields(
         ground_z,
         freq_hz,
         cliff=cliff,
+        cliff_mid=cliff_mid,
     )
     scale = -1j * ETA0 * k / (4.0 * math.pi)
     if prop is not None:

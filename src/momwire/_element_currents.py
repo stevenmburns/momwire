@@ -72,7 +72,23 @@ class _ElementCurrents:
             )
         return polylines, per_edge
 
-    def far_elements(self, coeffs):
+    def _far_halved_caller(self):
+        """Per CALLER wire, the indices of its mesh segments the far field
+        integrates as two halves (momwire#1664): the segments the host's
+        `_far_halved()` names on its solved wires (bspline's `feed_break`
+        halves a fed segment and breaks the basis at its centre, so the
+        current there has a slope kink), a dropped copy none (it carries no
+        current). Empty everywhere for a host without the hook."""
+        halved = getattr(self, "_far_halved", None)
+        per_solved = halved() if halved is not None else None
+        if not per_solved or not any(per_solved):
+            return None
+        dedup = getattr(self, "_wire_dedup", None)
+        if dedup is not None:
+            per_solved = dedup.to_input(list(per_solved), lambda r, v, rev: ())
+        return per_solved
+
+    def far_elements(self, coeffs, *, segment_mids=False):
         """`(mid, moment)`: the far-field sum's point sources (momwire#1664).
 
         A family whose current curves inside a segment (bs2 and the other
@@ -88,9 +104,21 @@ class _ElementCurrents:
         missed part of it at a coarse mesh, by ≈ N⁻²: 0.06 dB on an
         11-segment dipole.
 
-        Every other family (razor2p, bs1, pulse), whose current is linear
-        between knots, keeps the trapezoid: `element_currents(coeffs)`'s first
-        two arrays, bit for bit.
+        A segment the basis breaks inside (`feed_break`'s fed segment: a knot
+        of multiplicity d at its centre, so the current is C0 with a slope
+        kink there) is integrated as its two halves, the rule on each, so the
+        sum stays the exact integral of a current smooth on each half.
+
+        Every other family keeps the trapezoid: `element_currents(coeffs)`'s
+        first two arrays, bit for bit. For razor2p and bs1 the current is
+        linear between knots, so that IS its integral; pulse's expansion is
+        piecewise constant, and the trapezoid is kept as its established
+        readout.
+
+        `segment_mids=True` adds a third array: per source, the midpoint of
+        the mesh segment it lies on. NEC picks a cliff's medium per SEGMENT
+        (`_far_readout._cliff_medium_2`), so the cliff mask reads that, not
+        the source's own point.
 
         Only the far field reads these. The ground image and a buried
         element's transmitted factors act per source as before; the near
@@ -98,7 +126,7 @@ class _ElementCurrents:
         """
         if not getattr(self, "_far_integrates", False):
             mid, moment, _nodes, _delta = self.element_currents(coeffs)
-            return mid, moment
+            return (mid, moment, mid) if segment_mids else (mid, moment)
         coeffs = np.asarray(coeffs)
         if coeffs.ndim != 1:
             raise ValueError(
@@ -110,17 +138,40 @@ class _ElementCurrents:
         arc = _mesh_walk.wire_arcs(knots, offs)
         lo, hi = _mesh_walk.interior_pairs(offs)
         t, w = np.array(FAR_GAUSS_T), np.array(FAR_GAUSS_W)
-        chord = knots[hi] - knots[lo]  # (n_seg, 3)
-        seg_len = arc[hi] - arc[lo]  # (n_seg,)
-        # Each wire's Gauss points, in arc order: segment-major, point-minor.
-        s = (arc[lo][:, None] + seg_len[:, None] * t[None, :]).ravel()
         n_wires = offs.size - 1
         seg_off = np.zeros(n_wires + 1, dtype=np.int64)
         np.cumsum(np.maximum(np.diff(offs) - 1, 0), out=seg_off[1:])
+        # The pieces each segment is integrated over, as (segment, start,
+        # width) in fractions of its chord: the whole segment, or its two
+        # halves where the basis breaks at its centre. Segment-major, so
+        # each wire's pieces stay contiguous and in arc order.
+        n_seg = lo.size
+        piece_seg = np.arange(n_seg)
+        t0 = np.zeros(n_seg)
+        dt = np.ones(n_seg)
+        halved = self._far_halved_caller()
+        if halved is not None:
+            mark = np.zeros(n_seg, dtype=bool)
+            for wi, segs in enumerate(halved):
+                for q in segs:
+                    mark[seg_off[wi] + int(q)] = True
+            reps = np.where(mark, 2, 1)
+            piece_seg = np.repeat(np.arange(n_seg), reps)
+            first = np.r_[True, piece_seg[1:] != piece_seg[:-1]]
+            t0 = np.where(first, 0.0, 0.5)
+            dt = np.where(mark[piece_seg], 0.5, 1.0)
+        tp = t0[:, None] + dt[:, None] * t[None, :]  # (n_piece, p)
+        wp = dt[:, None] * w[None, :]
+        k_lo = knots[lo][piece_seg]
+        chord = (knots[hi] - knots[lo])[piece_seg]  # (n_piece, 3)
+        seg_len = (arc[hi] - arc[lo])[piece_seg]
+        # Each wire's Gauss points, in arc order: piece-major, point-minor.
+        s = (arc[lo][piece_seg][:, None] + seg_len[:, None] * tp).ravel()
         p = FAR_GAUSS_POINTS
+        piece_off = np.searchsorted(piece_seg, seg_off)
         currents = self.currents_at_knots(
             coeffs,
-            [s[p * a : p * b] for a, b in zip(seg_off[:-1], seg_off[1:])],
+            [s[p * a : p * b] for a, b in zip(piece_off[:-1], piece_off[1:])],
         )
         if len(currents) != n_wires:
             raise ValueError(
@@ -133,14 +184,15 @@ class _ElementCurrents:
         ).reshape(-1, p)
         if cur.shape[0] != chord.shape[0]:
             raise ValueError(
-                f"currents_at_knots answered {cur.shape[0]} segments for "
+                f"currents_at_knots answered {cur.shape[0]} pieces for "
                 f"{chord.shape[0]} walked"
             )
-        mids = (knots[lo][:, None, :] + chord[:, None, :] * t[None, :, None]).reshape(
-            -1, 3
-        )
-        moments = ((cur * w[None, :])[:, :, None] * chord[:, None, :]).reshape(-1, 3)
-        return mids, moments
+        mids = (k_lo[:, None, :] + chord[:, None, :] * tp[:, :, None]).reshape(-1, 3)
+        moments = ((cur * wp)[:, :, None] * chord[:, None, :]).reshape(-1, 3)
+        if not segment_mids:
+            return mids, moments
+        seg_mid = np.repeat((0.5 * (knots[hi] + knots[lo]))[piece_seg], p, axis=0)
+        return mids, moments, seg_mid
 
     def element_currents(self, coeffs, subdiv: int = 1):
         """`(mid, moment, nodes, delta)` — the field evaluator's source terms.
