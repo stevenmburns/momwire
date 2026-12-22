@@ -231,10 +231,37 @@ std::array<double, 3> cheb_extents(double gz, double a_max, const Visit &visit) 
 // plane -- or empty when no segment needs more than its axis's order (and
 // on a deck with one medium only). `below`: per segment. Python's
 // arithmetic: centres 0.5 * (l + r), distances sqrt((x x + y y) + z z).
-inline std::vector<int64_t> near_plane_factor(const double *seg_l, const double *seg_r, const double *h,
-                                              const std::vector<char> &below, double gz) {
+// `halves` (momwire#2407): pairs (left, right) of solved segments that halve
+// one caller segment (`feed_break`); each reads as its PARENT -- l of left,
+// r of right, h[left] + h[right] -- as Python's `halves` does.
+inline std::vector<int64_t> near_plane_factor(const double *seg_l_in, const double *seg_r_in, const double *h_in,
+                                              const std::vector<char> &below, double gz,
+                                              const std::vector<std::pair<int64_t, int64_t>> *halves = nullptr) {
     constexpr int64_t MAX_FACTOR = 16;  // `_below_interface._MAX_NEAR_Q_FACTOR`
     const size_t n = below.size();
+    const double *seg_l = seg_l_in, *seg_r = seg_r_in, *h = h_in;
+    std::vector<double> pl_v, pr_v, ph_v;
+    if (halves != nullptr && !halves->empty()) {
+        pl_v.assign(seg_l_in, seg_l_in + 3 * n);
+        pr_v.assign(seg_r_in, seg_r_in + 3 * n);
+        ph_v.assign(h_in, h_in + n);
+        for (const auto &ab : *halves) {
+            const size_t a = static_cast<size_t>(ab.first), b = static_cast<size_t>(ab.second);
+            const double ph = h_in[a] + h_in[b];
+            for (int k = 0; k < 3; k++) {
+                const double l = seg_l_in[3 * a + k], r = seg_r_in[3 * b + k];
+                pl_v[3 * a + k] = l;
+                pl_v[3 * b + k] = l;
+                pr_v[3 * a + k] = r;
+                pr_v[3 * b + k] = r;
+            }
+            ph_v[a] = ph;
+            ph_v[b] = ph;
+        }
+        seg_l = pl_v.data();
+        seg_r = pr_v.data();
+        h = ph_v.data();
+    }
     std::vector<int64_t> side[2];
     for (size_t g = 0; g < n; g++) side[below[g] ? 1 : 0].push_back(static_cast<int64_t>(g));
     if (side[0].empty() || side[1].empty()) return {};

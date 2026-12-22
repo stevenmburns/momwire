@@ -699,7 +699,7 @@ _NEAR_GROWTH = 4.0
 _NEAR_GX, _NEAR_GW = leggauss(4)
 
 
-def near_plane_factor(seg_l, seg_r, h, below, ground_z):
+def near_plane_factor(seg_l, seg_r, h, below, ground_z, halves=()):
     """Per-segment factors on the crossing axes' plain Gauss order for a
     deck with NO crossing node (momwire#2354 follow-up), or None when every
     segment keeps its axis's own order.
@@ -718,6 +718,15 @@ def near_plane_factor(seg_l, seg_r, h, below, ground_z):
     graded panels (1 here), and a segment a length or more from the other
     medium keeps its order, so every deck whose media stay a segment apart
     is the shipped fill bit for bit.
+
+    ``halves``: pairs ``(left, right)`` of solved segments that are the two
+    halves of one caller segment (`feed_break`'s halved centre, momwire#2407).
+    The rule reads each half as its PARENT: the parent's centre and length,
+    from ``seg_l[left]``, ``seg_r[right]`` and ``h[left] + h[right]``, both as
+    the segment measured and as the one measured to. A half's own centre sits
+    a quarter-segment off the other wire's, which read the pair a segment
+    apart and dropped its order (10 -> 2 and 4 on test_detached_crossing_2354's
+    2 mm pair, 6.7e-5 off the converged fill). Empty: the shipped rule.
     """
     from ._below_interface import near_q_factor
 
@@ -727,6 +736,11 @@ def near_plane_factor(seg_l, seg_r, h, below, ground_z):
     sl = np.asarray(seg_l, dtype=float)
     sr = np.asarray(seg_r, dtype=float)
     hh = np.asarray(h, dtype=float)
+    if len(halves):
+        sl, sr, hh = sl.copy(), sr.copy(), hh.copy()
+        for a, b in halves:
+            pl, pr, ph = sl[a].copy(), sr[b].copy(), hh[a] + hh[b]
+            sl[a], sl[b], sr[a], sr[b], hh[a], hh[b] = pl, pl, pr, pr, ph, ph
     c = 0.5 * (sl + sr)
     out = np.ones(len(hh), dtype=np.int64)
     idx_a, idx_b = np.flatnonzero(~below), np.flatnonzero(below)
