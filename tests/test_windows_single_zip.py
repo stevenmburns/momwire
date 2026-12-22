@@ -134,7 +134,13 @@ def test_the_gate_passes_are_sharded_not_dropped():
     jobs = _jobs()
     for name in SINGLE_JOBS[1:]:
         job = jobs[name]
-        assert job["needs"] == "windows-single"
+        # The launcher job also takes windows-reference's built extensions
+        # (momwire#2227: it installs them instead of compiling its own).
+        assert job["needs"] == (
+            ["windows-single", "windows-reference"]
+            if name.endswith("-launcher")
+            else "windows-single"
+        )
         assert job["if"] == jobs["windows-single"]["if"]
         assert job["strategy"]["matrix"]["basis"] == ["razor2p", "bs2"]
         assert job["strategy"]["fail-fast"] is False
@@ -143,7 +149,9 @@ def test_the_gate_passes_are_sharded_not_dropped():
             for s in job["steps"]
             if s.get("uses", "").startswith("actions/download-artifact")
         ]
-        assert names == ["windows-single-dist"]
+        assert names == ["windows-single-dist"] + (
+            ["windows-reference-ext"] if name.endswith("-launcher") else []
+        )
     build = jobs["windows-single"]["steps"]
     hand = [s for s in build if s.get("with", {}).get("name") == "windows-single-dist"]
     assert len(hand) == 1
