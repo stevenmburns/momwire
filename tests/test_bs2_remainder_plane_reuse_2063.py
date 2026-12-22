@@ -167,7 +167,10 @@ def test_a_vertical_stack_shares_classes_through_the_height_sum():
     between elements is then served, and the report names no remainder term
     left out."""
     deck = row(n_el=6, step=(0.0, 0.0, 2.0))
-    s = bs2(**deck, **SOMMERFELD, pair_reuse=True, toeplitz=False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts element 0's segment range below; this pins
+    # the height-sum classes on the flag-off basis.
+    s = bs2(**deck, **SOMMERFELD, pair_reuse=True, toeplitz=False, feed_break=False)
     s.compute_impedance()
     plan = plan_of(s)
     n = 21
@@ -201,11 +204,15 @@ def test_a_wrong_key_in_the_new_route_moves_z(probe, layout):
     # heights 9, 12.1, 15.2: the elements' own height sums share D's binade,
     # so a key blind to them merges the elements' pairs with themselves
     deck = tee() if layout == "tee" else row(n_el=3, height=9.0, step=(0.0, 0.0, 3.1))
-    s_good, z_on = z_of(deck, True)
-    _s, z_off = z_of(deck, False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts element 0's segment range below; this pins
+    # the wrong keys' merges on the flag-off basis.
+    off = {"feed_break": False}
+    s_good, z_on = z_of(deck, True, **off)
+    _s, z_off = z_of(deck, False, **off)
     assert rel(z_on, z_off) <= 1e-10
     acc.bspline_reuse_set_remainder_key_probe(probe)
-    (s_bad, z_bad), served = ran(lambda: z_of(deck, True))
+    (s_bad, z_bad), served = ran(lambda: z_of(deck, True, **off))
     assert served > 0
     if probe != 2:
         # elements 0 and 1 against themselves, at different heights, merged
@@ -221,7 +228,7 @@ def test_a_wrong_key_in_the_new_route_moves_z(probe, layout):
             == plan_of(s_good).classes_of(0, e1, e1)[far]
         )
     assert rel(z_bad, z_on) > 1e-8
-    _s, z_off_probed = z_of(deck, False)
+    _s, z_off_probed = z_of(deck, False, **off)
     assert np.array_equal(z_off_probed, z_off)
 
 
@@ -264,8 +271,12 @@ def tie_deck(delta):
 
 def test_the_tie_rule_leaves_a_class_at_a_region_break_to_the_walk():
     deck = tie_deck(1e-14)
-    _s, z_off = z_of(deck, False)
-    (s_on, z_on), served = ran(lambda: z_of(deck, True))
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts wire 0's segment range below; this pins the
+    # tie rule's class on the flag-off basis.
+    off = {"feed_break": False}
+    _s, z_off = z_of(deck, False, **off)
+    (s_on, z_on), served = ran(lambda: z_of(deck, True, **off))
     plan = plan_of(s_on)
     n = 21
     w0, w1, w2 = (np.arange(i * n, (i + 1) * n) for i in range(3))
@@ -280,7 +291,7 @@ def test_the_tie_rule_leaves_a_class_at_a_region_break_to_the_walk():
     # The rule off: the members across the split take the representative's
     # table's interpolant (measured 4.7e-10 here, against 8.8e-17 with it).
     acc.remainder_set_tie_rel(0.0)
-    (s_bad, z_bad), _served = ran(lambda: z_of(deck, True))
+    (s_bad, z_bad), _served = ran(lambda: z_of(deck, True, **off))
     assert note_of(s_bad)["maps"][0]["tied"].sum() == 0
     assert rel(z_bad, z_off) > 1e-11
 

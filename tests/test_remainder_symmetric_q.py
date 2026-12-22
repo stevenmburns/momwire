@@ -119,7 +119,11 @@ def test_rectangular_calls_keep_the_banded_kernel():
     (`_ObserverRows`, momwire#1131), not only through `reference=`."""
     _need_kernel()
     kw = dict(GEOMS[("yagi", 0.2)], ground_z=0.0, **SOMM)
-    s = BSplineSolver(**kw)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the per-wire segment ranges read from the deck below
+    # would not end on whole bases; this pins the banded rows on the
+    # flag-off basis.
+    s = BSplineSolver(**kw, feed_break=False)
     geom = s._build_geometry()
     supp_seg, polys, *_rest = s._build_basis_polynomials(geom)
     eps_t = _ground_refl.eps_tilde(s.ground_eps, s.omega, s.eps)

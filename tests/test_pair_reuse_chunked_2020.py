@@ -152,7 +152,10 @@ def test_the_chunked_route_gathers_from_the_plan(kernel_pairs):
 
 
 def test_the_counts_reconcile_with_the_matrix():
-    s = _solver()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the deck is no longer 8 x 21 segments; this pins the
+    # counts on the flag-off basis.
+    s = _solver(feed_break=False)
     _fill(s)
     c = s.pair_reuse_served
     assert c["copied_pairs"] + c["classes"] + c["near_pairs"] == c["pairs"]
@@ -163,7 +166,10 @@ def test_congruent_edges_share_their_same_edge_classes():
     """Eight identical dipoles (h > a): each pair under four segment
     lengths apart, |j - i| <= 3, is a near single of the same-edge routine,
     and every offset past it is one class for all eight, with reciprocity."""
-    s = _solver()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the fed dipole is no longer congruent to the others;
+    # this pins the same-edge classes on the flag-off basis.
+    s = _solver(feed_break=False)
     _fill(s)
     c = s.pair_reuse_served
     assert c["near_pairs"] == 8 * (7 * 21 - 12)
@@ -236,7 +242,10 @@ def test_a_swept_fill_is_served_from_its_own_prep(swept_mem_mb):
 
 
 def test_a_fill_of_chosen_rows_says_it_read_no_plan(plan_reads):
-    s = _solver()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so 21 segments no longer end on a whole basis; this pins
+    # the restricted fill's decline on the flag-off basis.
+    s = _solver(feed_break=False)
     _fill(s, rows=np.arange(21))
     assert (
         s.pair_reuse_declined
@@ -300,22 +309,30 @@ def test_the_buried_fill_says_nothing_with_reuse_off():
 def test_a_sweep_with_a_served_plan_leaves_the_batched_route(plan_reads):
     """The batched sweep reads no plan, so with one served the sweep runs per
     k and reads it (momwire#2172, `tests/test_bs2_sweep_reuse_2172.py`)."""
-    s = _three(True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the fed wire breaks the congruence and the free-space
+    # plan declines on cost; this pins the sweep's plan read on the flag-off
+    # basis.
+    s = _three(True, feed_break=False)
     assert s._swept_batched_available()
     z = s.compute_impedance_swept(_sweep_k())
     assert s.pair_reuse_declined is None
     assert s.pair_reuse_served["copied_pairs"] > 0
     assert len(plan_reads) == 1
-    ref = _three(False).compute_impedance_swept(_sweep_k())
+    ref = _three(False, feed_break=False).compute_impedance_swept(_sweep_k())
     assert np.max(np.abs(z - ref) / np.abs(ref)) <= DRIFT
 
 
 def test_the_port_sweep_leaves_it_too():
-    s = _three(True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, so the fed wire breaks the congruence and the free-space
+    # plan declines on cost; this pins the port sweep's plan read on the
+    # flag-off basis.
+    s = _three(True, feed_break=False)
     y = [np.asarray(p.y) for p in s.compute_port_solution_swept(_sweep_k())]
     assert s.pair_reuse_declined is None
     assert s.pair_reuse_served["copied_pairs"] > 0
-    ref = _three(False).compute_port_solution_swept(_sweep_k())
+    ref = _three(False, feed_break=False).compute_port_solution_swept(_sweep_k())
     for a, b in zip(y, ref, strict=True):
         assert np.max(np.abs(a - np.asarray(b.y))) <= DRIFT * np.max(np.abs(b.y))
 

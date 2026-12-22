@@ -100,7 +100,10 @@ def _port_sweep(s):
 
 @pytest.mark.parametrize("ground", sorted(GROUNDS))
 def test_a_sweep_reads_the_plan_at_every_frequency(ground, small_decks, routes):
-    s = _three(True, **GROUNDS[ground])
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); its halved fed
+    # segment breaks the dipoles' congruence and the free-space plan declines
+    # on cost. This pins the sweep's plan read on the flag-off basis.
+    s = _three(True, feed_break=False, **GROUNDS[ground])
     assert s._swept_batched_available()
     s.compute_impedance_swept(K)
     assert routes == {"batched": 0, "values": K.size, "census": 1}
@@ -109,7 +112,9 @@ def test_a_sweep_reads_the_plan_at_every_frequency(ground, small_decks, routes):
 
 
 def test_the_port_sweep_reads_it_too(small_decks, routes):
-    s = _three(True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins the
+    # port sweep's plan read on the flag-off basis (see the test above).
+    s = _three(True, feed_break=False)
     _port_sweep(s)
     assert routes == {"batched": 0, "values": K.size, "census": 1}
     assert s.pair_reuse_declined is None

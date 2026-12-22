@@ -36,6 +36,12 @@ def _dipole(length, h, n_seg, soil=(13.0, 0.005)):
         ground_z=0.0,
         ground_eps=soil,
         ground_model="sommerfeld",
+        # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves
+        # the fed centre segment. Every gate here is about the remainder's
+        # fill order and its census of segment pairs: this pins them on the
+        # flag-off basis (measured with the break on: the same orders, the
+        # census one segment larger, drift 3.9e-13 high and 0.0 low).
+        feed_break=False,
     )
 
 

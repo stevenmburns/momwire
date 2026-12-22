@@ -134,7 +134,10 @@ def test_the_deck_wide_order_is_the_maximum_of_the_pair_orders():
 def test_gnd_screen_raises_only_its_near_plane_pairs():
     """The deck #1189 was filed on: the radial self pairs still get the cap,
     and the vertical and the top wire, far from the plane, get the base."""
-    s, g, (I, J, Q) = _pairs(gnd_screen_deck())
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts the segment ranges below; this pins the
+    # raised pairs on the flag-off basis.
+    s, g, (I, J, Q) = _pairs(dict(gnd_screen_deck(), feed_break=False))
     n = g["seg_l"].shape[0]
     assert n == 20 + 30 + 16 * 25
     vert = np.arange(0, 20)

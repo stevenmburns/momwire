@@ -171,13 +171,17 @@ def test_each_class_is_evaluated_once(monkeypatch):
         return real(seg_l_i, seg_r_i, seg_l_j, seg_r_j, *a, **kw)
 
     monkeypatch.setattr(bs, "_seg_seg_full_moments_offedge", spy)
-    s = _solver(8, True)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # driver's fed segment, so the element sizes below would move; this pins
+    # the kernel's call count on the flag-off basis.
+    off = {"feed_break": False}
+    s = _solver(8, True, **off)
     _z(s)
     n = int(s._build_geometry()["n_segs_total"])
     assert sum(asked) + s._reuse_same_edge_formed == s.pair_reuse_served["kernel_evals"]
     assert s.pair_reuse_served["kernel_evals"] < (n * n) // 2
     asked.clear()
-    _z(_solver(8, False))
+    _z(_solver(8, False, **off))
     same = sum(k * k for k in (22, 21) + (20,) * 8)
     assert sum(asked) == n * n - same
 
@@ -254,7 +258,11 @@ def test_reciprocity_needs_equal_radii():
     same = 12 * 11 * 11
     singles, shared = 12 * (7 * 11 - 12), 12 * (11 - 4)
     copied_same = same - singles - shared
-    s = _solver(0, True, deck=deck, feeds=None, feed_wire_index=0)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves wire
+    # 0's fed segment, so the per-wire counts below would move; this pins the
+    # reciprocity census on the flag-off basis.
+    off = {"feed_break": False}
+    s = _solver(0, True, deck=deck, feeds=None, feed_wire_index=0, **off)
     z1 = _z(s)
     served = s.pair_reuse_served
     assert served["copied_pairs"] - copied_same == served["classes"] - shared
@@ -263,11 +271,11 @@ def test_reciprocity_needs_equal_radii():
         == N * N - same
     )
     assert (
-        _rel(z1, _z(_solver(0, False, deck=deck, feeds=None, feed_wire_index=0)))
+        _rel(z1, _z(_solver(0, False, deck=deck, feeds=None, feed_wire_index=0, **off)))
         <= DRIFT
     )
     radii = [0.004 + 1e-4 * i for i in range(12)]
-    kw = dict(deck=deck, feeds=None, feed_wire_index=0, wire_radius=radii)
+    kw = dict(deck=deck, feeds=None, feed_wire_index=0, wire_radius=radii, **off)
     s = _solver(0, True, **kw)
     z1 = _z(s)
     assert s.pair_reuse_declined == (
@@ -308,7 +316,7 @@ def _acc_or_skip():
     return acc
 
 
-def _z_somm(wires, n, reuse):
+def _z_somm(wires, n, reuse, **kw):
     s = bs2(
         wires=wires,
         n_per_edge_per_wire=n,
@@ -318,6 +326,7 @@ def _z_somm(wires, n, reuse):
         pair_reuse=reuse,
         toeplitz=False,
         **SOMM,
+        **kw,
     )
     return s, _z(s)
 
@@ -355,10 +364,14 @@ def test_sommerfeld_shares_across_heights_through_the_height_sum():
     L = 0.47 * LAM
     wires = [np.array([[0.0, -L / 2, h], [0.0, L / 2, h]]) for h in (8.0, 16.0, 24.0)]
     n = [[21]] * 3
-    _, z0 = _z_somm(wires, n, False)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22) and halves the
+    # fed segment, which shifts the element ranges below; this pins the
+    # height-sum classes on the flag-off basis.
+    off = {"feed_break": False}
+    _, z0 = _z_somm(wires, n, False, **off)
     c0 = acc.remainder_q_reused_pairs()
     k0 = acc.remainder_q_symmetric_calls()
-    s, z1 = _z_somm(wires, n, True)
+    s, z1 = _z_somm(wires, n, True, **off)
     assert acc.remainder_q_symmetric_calls() > k0  # the route ran
     assert acc.remainder_q_reused_pairs() > c0
     plan = s._remainder_reuse_cache[3]
