@@ -140,6 +140,7 @@ jobs = [
 "eznec-dropin.yml:release" = "attaches the drop-in to a release"
 "standalone.yml:linux-artifact" = "builds every Linux executable (all four bases); the exe levels' jobs test what it builds"
 "standalone.yml:linux-reference" = "builds the one-variant Linux references (all four bases) that linux-fat compares the fat programs with; never released"
+"standalone.yml:windows-reference" = "compiles the Python reference's extensions once for the two Windows launcher jobs, which test against them"
 "standalone.yml:release-linux" = "attaches the Linux executables to a release"
 "standalone.yml:release-windows" = "attaches the Windows executables to a release"
 "standalone.yml:release-windows-single" = "attaches the single-file MinGW-w64 Windows preview to a release"
