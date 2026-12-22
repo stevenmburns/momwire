@@ -22,6 +22,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from _lane_gate import assert_lanes_match
+
 from momwire import _features, razor
 from momwire._accel import acc
 from momwire.razor import RazorSolver
@@ -149,7 +151,14 @@ def test_the_cxx_route_takes_the_rows_and_agrees_to_the_bit(ground, monkeypatch)
     """The solve core (the executables' fill) assembles its reused windows
     by the same function: on and `verify` agree to the bit, on takes the
     rows (`reuse_row_windows`) and `verify` the planes, and both are the
-    Python route's answer bit for bit."""
+    Python route's answer: bit for bit on Linux, the derived lane tolerance
+    on macOS and Windows (`_lane_gate.TOLERANT`). The two routes fill their
+    Sommerfeld grids in different code -- `_somm_grid_core.cpp` here,
+    `_sommerfeld.get_grid` through numpy there -- and Apple clang's libm and
+    libc++ are not the ones numpy calls, so on macOS the grids can differ by
+    an ulp with nothing wrong in either (momwire#2307's precedent, and this
+    test on momwire#2309: 1.6e-17 relative in the one entry). `on` against
+    `verify` is one route, so it stays to the bit everywhere."""
     wires = _junction()
     py = _solve(wires, True, ground)
     monkeypatch.setattr(razor, "_RAZOR_CXX", True)
@@ -167,7 +176,7 @@ def test_the_cxx_route_takes_the_rows_and_agrees_to_the_bit(ground, monkeypatch)
     assert c2["reuse_row_windows"] == c1["reuse_row_windows"]
     assert c2["reuse_windows"] > c1["reuse_windows"]
     np.testing.assert_array_equal(on, checked)
-    np.testing.assert_array_equal(on, py)
+    assert_lanes_match(on, py, "C++ solve core vs Python route")
 
 
 @pytest.fixture(autouse=True)
