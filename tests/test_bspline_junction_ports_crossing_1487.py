@@ -94,7 +94,7 @@ def _deck(config, feed, drive):
     )
 
 
-def _z(config, feed, drive):
+def _z(config, feed, drive, **kw):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         s = BSplineSolver(
@@ -103,6 +103,7 @@ def _z(config, feed, drive):
             **GROUND,
             **_deck(config, feed, drive),
             **KW,
+            **kw,
         )
         y = np.asarray(s.compute_port_solution().y)
     if drive == "gap":
@@ -119,7 +120,15 @@ def _feed_model_y(config, feed):
 @pytest.mark.parametrize("feed", [9.80, 0.25], ids=["centre", "split-0.25m"])
 def test_a_distant_crossing_rod_moves_the_end_drive_by_coupling_only(feed):
     z_end, z_end_rod = _z("raised", feed, "end"), _z("raised_crossing", feed, "end")
-    z_gap, z_gap_rod = _z("raised", feed, "gap"), _z("raised_crossing", feed, "gap")
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the gap-feed ORACLE on the flag-off basis it was calibrated on. The
+    # point gap sits on a knot, which the break moves (0.25 m: 2752-9065j off,
+    # 1840-7605j on, the end drive's 1891-7749j being unchanged), and the
+    # rod's pull on it drops from 0.358 to 0.240 ohm, under the end drive's
+    # 0.246; the end drive carries no point port and does not move.
+    off = dict(feed_break=False)
+    z_gap = _z("raised", feed, "gap", **off)
+    z_gap_rod = _z("raised_crossing", feed, "gap", **off)
     # The defect's signature, named so a regression reads as itself.
     assert abs(z_end_rod.imag) < 1e4, z_end_rod
     assert abs(z_end_rod - z_end) <= abs(z_gap_rod - z_gap), (

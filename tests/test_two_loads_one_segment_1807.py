@@ -132,11 +132,14 @@ def test_nec2_loading_table_matches_nec2c_byte_for_byte(name):
     assert loading(ours2(deck(name)), "ANTENNA ENVIRONMENT") == theirs
 
 
-def test_nec2_drive_impedance_tracks_nec2c():
+def test_nec2_drive_impedance_tracks_nec2c(monkeypatch):
     """The series pair only: on ``N2_mixed_three`` the portal's B-spline
     basis sits 5 % from nec2c, which is that basis's gap under 500 ohm
     parallel loads on three adjacent segments (one such load alone, no
     stacking, sits 4.0 % away), not anything this fix decides."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the two-load stamp against nec2c (same mesh) on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     name = "N2_series_r_pair"
     theirs = drive_z(oracle(name))
     assert abs(drive_z(ours2(deck(name))) - theirs) <= 0.012 * abs(theirs)

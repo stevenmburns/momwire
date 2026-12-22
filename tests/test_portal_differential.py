@@ -302,6 +302,7 @@ from pathlib import Path
 
 import pytest
 
+from momwire.dropin.nec2c import _portal as nec_portal
 from momwire.dropin.nec2c import main, run_deck
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "nec_portal"
@@ -483,6 +484,18 @@ def our_printout(name: str) -> str:
 
 def oracle_printout(name: str) -> str:
     return (FIXTURE_DIR / f"{name}.out").read_text()
+
+
+@pytest.fixture(autouse=True)
+def _flag_off_basis(monkeypatch):
+    """momwire#2407: feed_break is opt-in (Steve, 12-22); this file pins
+    agreement with nec2c, a pulse-basis oracle captured at the SAME mesh, and
+    every bar and score above was calibrated on the flag-off basis, so the
+    portal answers here on that basis. Each test runs in its own engine scope
+    so no cached solver crosses the variable's setting."""
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
+    with nec_portal.engine_scope():
+        yield
 
 
 @pytest.fixture(scope="module")

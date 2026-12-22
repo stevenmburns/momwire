@@ -50,6 +50,12 @@ def _solve(cls, **kw):
         return s, s.compute_port_solution()
 
 
+def _flag_off(cls):
+    """`feed_break=False` for the B-spline family, which carries the
+    feature, and nothing for sin-Galerkin, which does not."""
+    return {"feed_break": False} if issubclass(cls, BSplineSolver) else {}
+
+
 def _ell(cls, **ports):
     return _solve(
         cls,
@@ -166,9 +172,18 @@ def test_the_wire_currents_are_the_port_currents(cls):
 def test_the_two_families_agree_on_a_feed_and_a_junction_port():
     """The mutual admittance carries the orientation. Sin-Galerkin read
     -6.85e-5 + 9.44e-4j S where bspline reads +6.85e-5 - 9.44e-4j."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the cross-family agreement (calibrated there) on the flag-off basis:
+    # the feed sits on a knot, which the break moves (break-on bspline Y
+    # sits up to 3.9e-2 entrywise from sin-Galerkin's; flag-off, 1e-5).
     ys = [
         np.asarray(
-            _ell(cls, feeds=[(0, 2.5, 1 + 0j)], junction_ports=[(0, 1 + 0j)])[1].y
+            _ell(
+                cls,
+                feeds=[(0, 2.5, 1 + 0j)],
+                junction_ports=[(0, 1 + 0j)],
+                **_flag_off(cls),
+            )[1].y
         )
         for cls in FAMILIES
     ]
@@ -201,12 +216,16 @@ def test_a_pair_across_a_gap_is_passive_and_balances_power(cls):
         p_rad = _radiated(s, sol.coeffs @ v, wires, k)
         assert p_in > 0.0
         assert p_in == pytest.approx(p_rad, rel=tol)
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the delta gap's pinned 70.41 - 9.59j on the flag-off basis (break-on
+    # bspline: 70.335 - 9.867j); the pair above carries no point feed.
     _s, sol = _solve(
         cls,
         wires=[np.array([(0.0, 0.0, -2.4), (0.0, 0.0, 2.4)])],
         n_per_edge_per_wire=[[40]],
         wavelength=10.0,
         feeds=[(0, 2.4, 1 + 0j)],
+        **_flag_off(cls),
     )
     z_gap = 1.0 / sol.y[0, 0]
     assert z_gap == pytest.approx(70.41 - 9.59j, abs=0.02)

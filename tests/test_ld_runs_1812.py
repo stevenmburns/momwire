@@ -158,7 +158,15 @@ N2_RUNS = [
 
 
 @pytest.mark.parametrize("name, same_as, stacked", N2_RUNS)
-def test_nec2c_answers_a_broken_run_as_its_last_run(name, same_as, stacked):
+def test_nec2c_answers_a_broken_run_as_its_last_run(
+    name,
+    same_as,
+    stacked,
+    monkeypatch,
+):
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # LD runs against nec2c (same mesh) on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     theirs, ours = oracle(name), ours2(deck(name))
     assert drive_rows(theirs) == drive_rows(oracle(same_as))
     assert drive_rows(ours) == drive_rows(ours2(deck(same_as)))

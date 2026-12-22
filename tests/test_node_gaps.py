@@ -279,6 +279,11 @@ BSPLINE_SINGLE_ANCHOR_GATE = 0.1
 
 
 def test_sg_apex_lands_on_the_zero_width_anchor():
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the anchor on the flag-off basis it was measured on: the knot feed
+    # runs the expansion through the node there. With the break the anchor
+    # is bspline's own cut (0.79 ohm from the SG apex at N=64, 0.52 at 128,
+    # 0.37 at 256, where flag-off sits 1e-4 from it at every N).
     zs = BSplineSolver(
         wires=[np.array([(0.0, 0.0, 0.0), (0.0, 0.0, L)])],
         n_per_edge_per_wire=[[N]],
@@ -286,6 +291,7 @@ def test_sg_apex_lands_on_the_zero_width_anchor():
         wavelength=WAVELENGTH,
         wire_radius=1e-3,
         degree=2,
+        feed_break=False,
     )
     z_anchor = _z(zs)
     sg = SinusoidalGalerkinSolver(

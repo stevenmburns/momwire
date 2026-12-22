@@ -116,7 +116,10 @@ def test_the_oracles_drive_zero_volts_at_one():
 
 @pytest.mark.parametrize("zero", ZERO)
 @pytest.mark.parametrize("slot", SLOTS)
-def test_a_zero_volt_source_prints_the_oracles_rows(slot, zero):
+def test_a_zero_volt_source_prints_the_oracles_rows(slot, zero, monkeypatch):
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # EX 0 against nec2c / NEC-4.2 (same mesh) on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     render_slot, engine = SLOTS[slot]
     rows = aip_rows(render_slot(zero))
     assert all(r[0:2] != [0.0, 0.0] for r in rows)

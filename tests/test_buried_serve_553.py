@@ -217,7 +217,10 @@ def element_currents(solver, coeffs):
 
 
 def test_gu5_1_a_strictly_buried_wire_is_labelled_below():
-    s = served_deck()
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the per-segment medium labels at fixed indices on the flag-off basis
+    # (the break solves the fed segment as two, so wire 0 has 16 there).
+    s = served_deck(feed_break=False)
     assert s._wire_media() == (_medium_spec.ABOVE, _medium_spec.BELOW)
     assert s._has_buried_wires()
     geom = s._build_geometry()

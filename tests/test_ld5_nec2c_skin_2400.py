@@ -93,9 +93,12 @@ def test_ld5_tracks_nec2c_on_nec2s_basis(name):
 
 
 @pytest.mark.parametrize("name", ["ld5_s1e4", "ld5_cu", "ld5_ld2", "ld5_5m"])
-def test_ld5_tracks_nec2c_on_the_default_basis(name):
+def test_ld5_tracks_nec2c_on_the_default_basis(name, monkeypatch):
     """The issue's own route (bs2): within the basis's usual 1 %.  Red before
     the fix (125.5 against 114.9 on ``ld5_s1e4``)."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # LD 5 against nec2c (an oracle at the SAME mesh) on the flag-off basis.
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     z, ref = drive_z(ours(name, "bs2")), drive_z(oracle(name))
     assert abs(z - ref) / abs(ref) < 0.012, (z, ref)
 

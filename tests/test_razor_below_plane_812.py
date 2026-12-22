@@ -224,7 +224,12 @@ def test_razor_and_bspline_converge_together_at_soil(
     gaps = []
     for n in ladder:
         zr = _zin(RazorSolver, **deck(n, vertical=vertical))
-        zb = _zin(BSplineSolver, **deck(n, vertical=vertical))
+        # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+        # the ladder on the flag-off basis it was calibrated on. Break on,
+        # the gap stalls (20.6, 14.2, 11.5, 11.3 ohm against 8.8, 6.1, 3.9,
+        # 2.6), and every rung of it is the break route: the guard declines
+        # the break only from N = 161 (half-segment under 4 radii).
+        zb = _zin(BSplineSolver, **deck(n, vertical=vertical), feed_break=False)
         gaps.append(abs(zr - zb))
         record_property(f"{'v' if vertical else 'h'}_N{n}", f"{zr:.4f} vs {zb:.4f}")
     # Monotone down the ladder, and by more than a third over 8x in N

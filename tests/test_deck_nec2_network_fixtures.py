@@ -134,6 +134,16 @@ def networks(name: str):
 _SOLVED: dict[str, complex] = {}
 
 
+@pytest.fixture(autouse=True)
+def _flag_off_basis(monkeypatch):
+    """momwire#2407: feed_break is opt-in (Steve, 12-22); every answer
+    here is held to nec2c at the SAME mesh (0.5 %, calibrated on the flag-off
+    basis), so the module answers on that basis. Module-wide rather than per
+    test because `_SOLVED` caches by deck text: a per-test setting would let
+    one test's answer be served to another under the other setting."""
+    monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
+
+
 def driving_point(text: str) -> complex:
     """``V / I`` at the deck's one source — the ``ANTENNA INPUT PARAMETERS``
     impedance at full precision instead of the printout's five figures.

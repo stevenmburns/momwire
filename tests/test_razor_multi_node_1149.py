@@ -299,10 +299,16 @@ def test_z_converges_onto_bs2_with_the_nodes_five_centimetres_apart():
     """Every entry of the bs2-vs-razor2p 2-port Z gap shrinks per doubling:
     measured 0.486-0.537 at 0.05 m (0.48-0.58 at 2 m above), and the finest
     rung's gap is under 3.5 ohm (3.40 measured, on Z22; 1.95 on Z12)."""
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); this pins
+    # the convergence rate on the flag-off basis it was measured on. The
+    # break makes every rung's gap SMALLER (Z22: 3.75, 2.30, 1.63 ohm
+    # against 12.9, 6.48, 3.40), so the per-doubling ratio slows (0.71).
     gaps = []
     for m in (1, 2, 4):
         Yr = np.asarray(razor(two(m, 0.05)).compute_y_matrix())
-        Yb = np.asarray(BSplineSolver(**two(m, 0.05)).compute_y_matrix())
+        Yb = np.asarray(
+            BSplineSolver(**two(m, 0.05), feed_break=False).compute_y_matrix()
+        )
         gaps.append(np.abs(np.linalg.inv(Yr) - np.linalg.inv(Yb)))
     for i, j in ((0, 0), (1, 1), (0, 1)):
         g = [x[i, j] for x in gaps]
