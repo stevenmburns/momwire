@@ -142,6 +142,9 @@ void register_nec5_deck(py::module_ &m) {
         "The reader's copies of Python's float repr and math.dist, for the "
         "tests that pin them against Python.");
     m.def(
+        "py_format_g_probe", [](double x, int n) { return py::str(mw::pytext::py_format_g(x, n)); }, py::arg("x"),
+        py::arg("n"), "`_py_text.h`'s `format(x, \".{n}g\")`, for the test that pins it against Python.");
+    m.def(
         "py_str_repr_probe",
         [](const py::bytes &b) { return py::str(mw::pytext::py_repr(std::string(b))); },
         py::arg("raw"),
