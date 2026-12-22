@@ -81,17 +81,23 @@ Ratio = x13 time ÷ momwire time. Above 1 means momwire was faster.
 
 ## The crossing: opt-in features
 
-Two opt-in features change how momwire evaluates the rows where a wire
-crosses the ground. Both are off by default.
+Two opt-in features changed how momwire evaluates the rows where a wire
+crosses the ground when this was measured. Both were off by default, and
+one has since been retired.
 
 - **`crossing_sheet_retune`** (`MOMWIRE_X_CROSSING_SHEET_RETUNE=1`) serves
   the crossing from precomputed sheets. Its declared drift is 6e-11, and
   on this deck its impedances print identically to flag-off at every
   frequency. The executables carry it.
-- **`crossing_table`** (`MOMWIRE_X_CROSSING_TABLE=1`) reads the crossing
-  rows from one table per frequency. It is faster than the exact path but
-  approximate: on this deck its impedance moves by up to 9.0e-4 relative,
-  about 0.07 Ω. The executables carry it.
+- **`crossing_table`** (`MOMWIRE_X_CROSSING_TABLE=1`) read the crossing
+  rows from one table per frequency. It was faster than the exact path but
+  approximate: on this deck its impedance moved by up to 9.0e-4 relative,
+  about 0.07 Ω. **It was retired in 0.110.0** (momwire#1878): its error
+  did not shrink when the mesh was refined. The variable is still
+  accepted, but it is ignored with a one-line notice. The crossing
+  evaluation that is now on by default, `crossing_cheb`, has a declared
+  bound of 1e-8 against the exact path, and measured under 1e-9 on the
+  decks the retirement was checked on. Its row below is kept as measured.
 
 Buried-radial vertical, same machine and placement, a main-branch
 executable after 0.93.0, warm runs:
@@ -101,7 +107,7 @@ executable after 0.93.0, warm runs:
 | x13 | 1.82 s | — |
 | razor2p, both off | 11.2 s (0.16×) | 4.81 s (0.38×) |
 | razor2p, `crossing_sheet_retune` | 2.94 s (0.62×) | 2.07 s (0.88×) |
-| razor2p, `crossing_table` | 4.12 s (0.44×) | 2.56 s (0.71×) |
+| razor2p, `crossing_table` (retired) | 4.12 s (0.44×) | 2.56 s (0.71×) |
 
 - **x13 still wins this deck,** by 1.6× at one thread and 1.1× at default
   threads, even with the sheets.
