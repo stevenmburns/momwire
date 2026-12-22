@@ -1,5 +1,5 @@
 {
- "commit": "941434516defe687968d55d4d1f6165b1f12e68d",
+ "commit": "277f7984b216c71d5bb654717e6c3c54c8321514",
  "generator": "scripts/golden_printouts.py",
  "bases": [
   "bs2",
@@ -17,14 +17,6 @@
   "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
    {
-    "user_api": "blas",
-    "internal_api": "openblas",
-    "num_threads": 1,
-    "filepath": "libscipy_openblas64_-4b78795a.so",
-    "version": "0.3.34.237.2",
-    "architecture": "Haswell"
-   },
-   {
     "user_api": "openmp",
     "internal_api": "openmp",
     "num_threads": 1,
@@ -37,6 +29,14 @@
     "num_threads": 1,
     "filepath": "libscipy_openblas-5f890258.so",
     "version": "0.3.31.dev",
+    "architecture": "Haswell"
+   },
+   {
+    "user_api": "blas",
+    "internal_api": "openblas",
+    "num_threads": 1,
+    "filepath": "libscipy_openblas64_-4b78795a.so",
+    "version": "0.3.34.237.2",
     "architecture": "Haswell"
    }
   ],
@@ -384,7 +384,7 @@
    "basis": "bs2",
    "golden": "bs2/eznec__decks__0079_k5rp.out",
    "deck_sha256": "a2ff201e8bd20d64cfd95a28ae98ba6b417eece0fd93f779c8fb970f8c81b2d8",
-   "printout_sha256": "c49f4c3763d1dd05ba761fabe819bb6e1c8011a3689545964005843ca3d93cd9"
+   "printout_sha256": "e54102fb2bae5a18263c0f828c9fa8a227c20e59704d66cd6cfd51af3bd279b4"
   },
   {
    "deck": "eznec/decks/0079_k5rp.nec",

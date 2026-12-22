@@ -1,5 +1,5 @@
 {
- "commit": "96eb8aa40db2d82f9085f476e25cf1e6c1bdfa77",
+ "commit": "277f7984b216c71d5bb654717e6c3c54c8321514",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
@@ -12,13 +12,6 @@
   "system": "Linux",
   "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
-   {
-    "user_api": "openmp",
-    "internal_api": "openmp",
-    "num_threads": 1,
-    "filepath": "libgomp.so.1.0.0",
-    "version": null
-   },
    {
     "user_api": "blas",
     "internal_api": "openblas",
@@ -34,6 +27,13 @@
     "filepath": "libscipy_openblas64_-4b78795a.so",
     "version": "0.3.34.237.2",
     "architecture": "Haswell"
+   },
+   {
+    "user_api": "openmp",
+    "internal_api": "openmp",
+    "num_threads": 1,
+    "filepath": "libgomp.so.1.0.0",
+    "version": null
    }
   ],
   "somm_disk_cache": "0"
@@ -629,7 +629,7 @@
    "basis": "sg",
    "golden": "nec5-sg/eznec__decks__0079_k5rp.out",
    "deck_sha256": "a2ff201e8bd20d64cfd95a28ae98ba6b417eece0fd93f779c8fb970f8c81b2d8",
-   "printout_sha256": "85f03b281d193cb82353b40383a90aebac6312176087f8c8c0515be6c990d1ed"
+   "printout_sha256": "2c4617722870b0efd826181079bd6cb3d3ca337d31fe1f86288262c5fcafb4b5"
   },
   {
    "deck": "eznec/decks/0113_back-yard-dipole.nec",
@@ -733,7 +733,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/eznec__decks__0080_k5rp.out",
    "deck_sha256": "60a0cd028acd9d57ec758d5c30dee05761d3ace4ef79185de8860d1cb58bba27",
-   "printout_sha256": "8cfbfc05965ee0e28fffd9cd902d1b50a684f70d2990993d3c1d40de61b3797f"
+   "printout_sha256": "4a3c6347d99a58fa521af511ba5d8fa78e0579c0393452faf49cbeb0a435bff8"
   },
   {
    "deck": "eznec/decks/0080_k5rp.nec",
@@ -741,7 +741,7 @@
    "basis": "razor2p",
    "golden": "nec5-razor2p/eznec__decks__0080_k5rp.out",
    "deck_sha256": "60a0cd028acd9d57ec758d5c30dee05761d3ace4ef79185de8860d1cb58bba27",
-   "printout_sha256": "bcb649e6bb55117b9bcc64b9bfd490b4cca643a07cc07e9e80c4447e07ee9cf4"
+   "printout_sha256": "96187ab9c8070a48fe7f4707c22058e7961c529b9dc43841d0039432b5c557f7"
   },
   {
    "deck": "bspline_printout_buried/ab_hub8.nec",
@@ -765,7 +765,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/stable_path_b1_2298__rf8_crossing.out",
    "deck_sha256": "d3cd51249f446a47a25429d53c6a75c8bfc740a34c8284303a0d8bec620bb3ca",
-   "printout_sha256": "e2767d0788ba35fd9963f102d9a5d8d04548972b397153e6e17781ea6bfd7605"
+   "printout_sha256": "8fbe746f15f3d76c488bebc6c5e638d9237f76016ad40f5d82e0a077ff074fdd"
   },
   {
    "deck": "stable_path_b1_2298/rf8_crossing.nec",
