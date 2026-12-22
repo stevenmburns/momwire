@@ -1,3 +1,11 @@
+"""momwire#1664: resample-64 check of one outlier deck.
+
+Run at 185c0f8d, where the integral was the opt-in switch named below; the
+switch is gone (the integral is the default since 0d78b542), so this script
+no longer runs as written. corpus.jsonl is its output and stays the record.
+The default-path record is golden_deltas.py over the regenerated goldens.
+"""
+
 import os
 import sys
 from momwire import _element_currents as EC

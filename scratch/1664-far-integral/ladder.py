@@ -39,7 +39,8 @@ def loop(circ, wl, n, radius=1e-4):
 
 
 def gains(cls, kw, thetas, phis, on):
-    s = cls(**kw, far_segment_integral=on)
+    s = cls(**kw)
+    s._far_integrates = on  # off: the trapezoid moment the readout had before
     sol = s.compute_port_solution()
     c = sol.coeffs[:, 0]
     p_in = 0.5 * float(np.real(sol.y[0, 0]))

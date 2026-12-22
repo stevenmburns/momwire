@@ -22,9 +22,7 @@ def avg_gain(s, c, p_in, on):
 for cls in (T.BSplineSolver, T.SinusoidalSolver):
     for n in (11, 21, 41):
         for kw, name in ((T.dipole(n), "dipole"), (T.bent(n), "bent")):
-            s, c, p = T.solve(
-                cls, dict(kw, wire_radius=1e-3), far_segment_integral=True
-            )
+            s, c, p = T.solve(cls, dict(kw, wire_radius=1e-3))
             print(
                 cls.__name__,
                 name,

@@ -1,34 +1,38 @@
-# Far field: the segment integral of the solved current, `far_segment_integral` (momwire#1664), 2026-12-22
+# Far field: the segment integral of the solved current (momwire#1664), 2026-12-22
 
 ## Summary
 
-Every far field momwire prints (RP on the NEC-2 portal, the NEC-5 and NEC-4.2
-slots' patterns, the buried transmitted pattern) sums one source per mesh
-segment. That source is the TRAPEZOID moment: the mean of the segment's two
+Every far field momwire printed (RP on the NEC-2 portal, the NEC-5 and NEC-4.2
+slots' patterns, the buried transmitted pattern) summed one source per mesh
+segment. That source was the TRAPEZOID moment: the mean of the segment's two
 end-knot currents times its chord. It is the integral only of a current that
 is linear inside the segment. bs2's current is a quadratic there, and
 sinusoidal's is A + B sin ks + C cos ks, so at a coarse mesh the pattern
-sits low, by about N⁻².
+sat low, by about N⁻².
 
-`far_segment_integral` (opt-in, reach 1, python-kind, `corrects=1664`) puts
-four Gauss–Legendre sources on each segment instead
-(`_ElementCurrents.far_elements`). Each one is the solved current at its
-point, as the basis defines it, times its weight and the chord. Summed
-through the far-field phase factor, that is the segment integral
-∫ I(s) e^{jk r̂·r(s)} ds. Off, `far_elements` returns `element_currents`'
-`(mid, moment)` bit for bit.
+The far field now puts four Gauss–Legendre sources on each segment
+(`_ElementCurrents.far_elements` in Python, `far_gauss_elements` in C++).
+Each one is the solved current at its point, as the basis defines it, times
+its weight and the chord. Summed through the far-field phase factor, that is
+the segment integral ∫ I(s) e^{jk r̂·r(s)} ds. This is the default path, not
+a feature: Steve's decision on the issue (12-18) was "go ahead: integrate the
+solved current along each segment for the far field, with evidence that it
+moves toward the converged answer. The pattern goldens move."
+
+Where it applies:
+
+- **bs2** (degree ≥ 2) and **sinusoidal** (and sinusoidal-Galerkin, which
+  inherits it): the integral.
+- **razor2p, bs1, pulse**: unchanged, bit for bit. Their current is linear
+  inside a segment, so the trapezoid already is the integral;
+  `far_elements` returns `element_currents`' `(mid, moment)` for them
+  (`test_a_linear_current_keeps_the_trapezoid_bit_for_bit`).
 
 Nothing else moves: impedance, currents, near fields (which already
 resample, `NEAR_FIELD_SUBDIV = 8`), and the ground image and transmitted
-factors, which act per source as before. razor2p is not a family of the
-feature, because its current is linear and the trapezoid is already its
-integral. bs1 is `inert` for the same reason.
-
-Steve's decision on the issue (12-18): "go ahead: integrate the solved
-current along each segment for the far field, with evidence that it moves
-toward the converged answer. The pattern goldens move." This PR lands the
-route opt-in, following the house contract. The flip to default-on is the
-PR that moves the goldens.
+factors, which act per source as before. In the regenerated goldens the only
+lines that changed are pattern rows, AVERAGE POWER GAIN and the radiated
+power read from the pattern.
 
 ## Oracles
 
@@ -42,7 +46,7 @@ for the sinusoidal terms and a converged power series for uⁿ. No quadrature
 reads the current. The deck is the 10 m dipole at 7 MHz with N = 11, both
 upright and tilted.
 
-| | integral (on) vs closed form | trapezoid (off) vs closed form |
+| | integral vs closed form | trapezoid vs closed form |
 |---|---|---|
 | bs2 | 1.4e-15 / 1.9e-15 | 6.7e-3 / 6.5e-3 |
 | sinusoidal | 7.1e-15 / 8.0e-15 | 6.5e-3 / 6.3e-3 |
@@ -69,9 +73,9 @@ is point-matched and has no such identity, but its error still shrinks about
 5×, from −1.6e-2 to −2.8e-3 at N = 11.
 
 The corpus shows the same thing. Free-space RP decks' printed AVERAGE POWER
-GAIN moves to 1 with the feature on. On the NEC-5 seam:
+GAIN moves to 1 with the integral. On the NEC-5 seam:
 
-| deck | off | on |
+| deck | trapezoid | integral |
 |---|---|---|
 | 0013 VHF ground plane | 0.979 | 0.9997 |
 | 0035 five-element Yagi | 0.990 | 0.9998 |
@@ -116,25 +120,30 @@ against the same basis with the integral at the finest N. The script is
   value. The trapezoid's error shrinks toward that plateau too. It is the
   basis's end-feed convergence, not the readout.
 
-### 4. Public NEC-2 black box (`test_the_nec42_sinusoidal_slot_reads_nec2cs_pattern`)
+### 4. Public NEC-2 black box (`test_the_nec42_sinusoidal_slot_prints_nec2cs_row`, `test_every_bs2_door_prints_the_converged_row`)
 
 This is the issue's 10 m dipole with N = 11: total gain at θ = 10/30/50/70°.
 nec2c 1.3.1's values are the ones recorded on the issue (2026-10-23).
 
 | route | gain |
 |---|---|
-| NEC-4.2 slot, sinusoidal, off | −13.84 / −4.56 / −0.71 / +1.18 |
-| NEC-4.2 slot, sinusoidal, **on** | **−13.78 / −4.50 / −0.65 / +1.24** |
+| NEC-4.2 slot, sinusoidal, before | −13.84 / −4.56 / −0.71 / +1.18 |
+| NEC-4.2 slot, sinusoidal, **now** | **−13.78 / −4.50 / −0.65 / +1.24** |
 | nec2c 1.3.1 | −13.78 / −4.50 / −0.65 / +1.24 |
-| NEC-4.2 slot, bs2, on | −13.76 / −4.49 / −0.64 / +1.25 |
+| NEC-4.2 slot bs2 and the NEC-2 portal (bs2), now | −13.76 / −4.49 / −0.64 / +1.25 |
+| NEC-5 slot bs2, before → now | −13.77 / −4.50 / −0.65 / +1.25 → −13.77 / −4.49 / −0.64 / +1.25 |
+| nec2c 1.3.1 at N = 81 (converged) | −13.76 / −4.49 / −0.64 / +1.25 |
 
-With the feature on, the sinusoidal lane prints nec2c's row to the digit.
-nec2c solves the same basis, so the 0.06 dB was momwire's readout.
+The sinusoidal lane now prints nec2c's row to the digit. nec2c solves the
+same basis, so the 0.06 dB was momwire's readout. Every bs2 door prints
+nec2c's converged row at N = 11. The nec2c rows are the witness recorded on
+the issue on 2026-10-23; nec2c is a public NEC-2 code.
 
-## What moves on the corpus
+### 5. The whole RP corpus, before and after (Python slots)
 
 Every deck with an RP card in `scripts/nightly/corpus.txt` (249 decks) was
-rendered off and on, through the Python slots. 310 runs printed a pattern.
+rendered with the trapezoid and with the integral, through the Python slots,
+at 185c0f8d (the same arithmetic, then behind a switch). 310 runs printed a pattern.
 The others were refused by the slot (as today) or carry no pattern row. The
 scripts are `scratch/1664-far-integral/corpus.py` and `summ.py`.
 
@@ -147,7 +156,7 @@ scripts are `scratch/1664-far-integral/corpus.py` and `summ.py`.
 The NEC-5 seam moves less: it already cuts a knot feed into a node gap, so
 its fed segments are already split. The largest moves are on these decks:
 
-| deck | slot | max gain off → on | on vs 64-way resample |
+| deck | slot | max gain before → after | after vs 64-way resample |
 |---|---|---|---|
 | eznec_nec42/probes/p46_ga_arc (GA, 9 seg over 270°) | 4.2 bs2 | −0.96 → 2.85 | ≤ 0.01 dB |
 | same | 4.2 sinusoidal | −0.45 → 2.59 | 0.00 |
@@ -158,36 +167,88 @@ its fed segments are already split. The largest moves are on these decks:
 
 The resample column replaces `far_elements` with
 `element_currents(subdiv=64)`: the same current, integrated by brute force.
-Every outlier's "on" pattern is that integral to the printed digit. The
+Every outlier's new pattern is that integral to the printed digit. The
 trapezoid is what was wrong on coarse decks, cancelling sources and buried
 wires. Outside the pattern rows, only AVERAGE POWER GAIN and the radiated
 power (read from the pattern) moved, on 13 + 22 + 22 runs.
 
-## Decision for Steve, at default-on
+## Pattern goldens: what moved
 
-The issue flagged the end-fed bs2 deck. It measured that resampling moves
-bs2 about 0.2 dB away from NEC-5 at 15 segments. The ladder above shows that
-move is toward bs2's own limit: the trapezoid is 0.24 dB from it and the
+Regenerated with `scripts/golden_printouts.py` (both corpora). Before
+regenerating, `--check` reported **24 of 108** NEC-5 goldens and **56 of 95**
+stable-path goldens moved. Census by `scratch/1664-far-integral/golden_deltas.py`
+over the 80 printouts: 28,844 pattern-row lines, 15 AVERAGE POWER GAIN lines,
+15 radiated-power lines, and **no other line** (no stamp, no impedance, no
+current). Per lane:
+
+| lane | goldens | moved |
+|---|---|---|
+| golden_printouts/bs2 (NEC-5 seam) | 54 | 24 |
+| golden_printouts/razor2p | 54 | **0** |
+| stable nec4-bs2 | 36 | 24 |
+| stable nec4-sinusoidal | 32 | 21 |
+| stable nec4-sg | 4 | 4 |
+| stable nec5-bs2 | 6 | 3 |
+| stable nec5-sg | 12 | 4 |
+| stable nec5-razor2p | 5 | **0** |
+
+razor2p moves nowhere, as its linear current says it must. The largest moves (max |ΔTOTAL| on any row, and the pattern
+maximum before → after, dB):
+
+| golden | max row Δ | max gain |
+|---|---|---|
+| golden_printouts/bs2 eznec_gyrator_1134 Cardioidmodnec2 | 0.60 | 6.72 → 6.78 |
+| golden_printouts/bs2 0027 cardioid with feed system | 0.35 | 8.15 → 8.21 |
+| golden_printouts/bs2 eznec_load_probes_1110 0202 | 0.32 | 6.75 → 6.81 |
+| golden_printouts/bs2 0032 cardioid | 0.31 | 8.18 → 8.24 |
+| golden_printouts/bs2 0031 40 m four-square | 0.23 | 5.32 → 5.39 |
+| stable nec5-bs2 0080 k5rp | 0.23 | 1.49 → 1.50 |
+| stable nec4-bs2 stable_path_loops_2444 hexagon_fed_seg1 | 0.22 | 3.08 → 3.30 |
+| stable nec4-bs2 / nec4-sinusoidal probes p1_junction | 0.15 / 0.13 | 1.55 → 1.68 / 1.44 → 1.56 |
+| stable nec5-bs2 0084 n4pc loop | 0.15 | 7.38 → 7.50 |
+| stable nec4-bs2 and nec4-sinusoidal 10 m dipole family (0223–0238, p2, p7) | 0.09 | +0.07 to +0.08 at max |
+
+The 10 m dipole family moving +0.08 dB at its maximum on both NEC-4.2
+lanes is the black box in oracle 4, deck by deck. The cardioid and
+four-square arrays move most because their pattern is a near-cancellation
+of several coarse elements, where a per-source error of 1e-2 is a row error
+of tenths of a dB. The census lists every one of the 80.
+
+## The end-fed bs2 deck the issue flagged
+
+The issue measured that resampling moves bs2 about 0.2 dB away from NEC-5
+at 15 segments on an end-fed vertical. The ladder shows that move is toward
+bs2's own converged limit: the trapezoid is 0.24 dB from it and the
 integral 0.013 dB. Under the working rule (bs2 is compared against its own
-converged limit), this is expected, and the default-on PR should say so.
+converged limit), that is the expected direction.
 
-## Executables
+## Executables: parity
 
-The executables carry their own C++ far-field sum (`_nec5_printout_core.cpp`,
-`far_moments` / `element_currents_sub`), which this PR does not touch. The
-feature is reach 1 and python-kind, so it has no `EXE_FEATURES` row. An
-executable started with `MOMWIRE_X_FAR_SEGMENT_INTEGRAL=1` refuses before it
-reads a deck (`EXE_REFUSAL`), as with every uncarried variable. Exe == Python
-holds at the default because nothing changes there. Raising the reach past
-level 5, or default-on, needs the C++ port: Gauss sources from each basis'
-`CurrentSampler`, in both the bs2 and sinusoidal routes.
+The C++ far-field readout does the same arithmetic. `far_gauss_elements`
+(`_nec5_printout_core.cpp`) samples each basis' `CurrentSampler` at the same
+four points with the same constants, and three call sites use it when the
+engine reports `far_integrates`:
+
+- the NEC-5 printout (nec5-bs2; nec5-razor2p reports false);
+- the NEC-4.2 slot `pattern()` (nec42-bs2, nec42-sinusoidal);
+- the NEC-2 portal's `PortalSolve::far_elements` (nec2c-sinusoidal).
+
+Measured on Rocketlake (avx2), with the four no-Python executables built
+from this branch:
+
+| gate | result |
+|---|---|
+| `nec4_run_compare.py`, in-process C++ vs Python, sinusoidal, 64 corpus dirs | 841 printed, 0 mismatches |
+| the same, bs2 | 839 printed, 0 mismatches |
+| `test_standalone_nopython.py`, nec5-bs2 exe vs launcher | 123 passed, 8 skipped (razor2p-only) |
+| `test_standalone_nec42.py`, nec42-sinusoidal exe vs launcher | 1282 passed, 6 skipped |
+| `test_standalone_nec42.py`, nec42-bs2 exe vs launcher | 1277 passed, 11 skipped |
+| `test_standalone_nec2c.py`, nec2c-sinusoidal exe vs launcher | 191 passed |
+| nec5-bs2 exe vs launcher, every RP deck of the nightly corpus (line 2 and timing masked) | 198 of 198 byte-equal |
 
 ## Front ends
 
-`offer=False` for now. antennaknobs' own pattern
-(`MomwireEngine._segment_dipoles`) builds its own trapezoid from
-`currents_at_knots` and never reads `far_elements`, so a checkbox there
-would move nothing. The AK follow-up is to read `sim.far_elements(coeffs)`
-and then offer the feature. `drift=1.1` is the corpus's largest relative
-|E| move (a correction's drift is the off route's error), so no front end
-reads it as a last-digits switch.
+antennaknobs' own pattern (`MomwireEngine._segment_dipoles`) builds its own
+trapezoid from `currents_at_knots` and never reads `far_elements`, so the
+hosted app's pattern does not move with this change. The AK follow-up is to
+read `sim.far_elements(coeffs)`.
