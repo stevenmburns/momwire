@@ -1,0 +1,11 @@
+CM momwire#2407 perf: invented 20 m trap dipole, 401 segments, two traps, perfect ground
+CE
+GW 1,401,0.,-10.,10.,0.,10.,10.,.001
+GE 1
+GN 1
+FR 0,3,0,0,7.0,0.1
+EX 0,1,201,0,1.,0.
+LD 1,1,101,101,0.,2.e-6,0.
+LD 1,1,301,301,0.,2.e-6,0.
+XQ 0
+EN
