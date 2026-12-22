@@ -1,8 +1,9 @@
-// Python's `repr()` of a float and of a str, for C++ text that must read as
+// Python's `repr()` of a float and of a str, and its `format(x, ".Ng")` of a
+// float, for C++ text that must read as
 // the Python route's does (refusals, argument errors). One copy: the
 // accelerator extensions and the standalone executables include it.
 //
-// Both are header-only and locale-free: the float digits are read out of
+// All are header-only and locale-free: the float digits are read out of
 // `%e` by character class, and read back with no decimal point in the
 // string, so neither the process's LC_NUMERIC nor a C-locale API is needed.
 #pragma once
@@ -22,10 +23,10 @@ namespace repr_detail {
 // `a` (finite, > 0) to p significant digits, correctly rounded (printf's
 // `%.*e`): the digit string and the decimal exponent of its first digit.
 inline void round_digits(double a, int p, std::string &digits, int &exp10) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*e", p - 1, a);
+    std::vector<char> buf(static_cast<std::size_t>(p) + 32);
+    std::snprintf(buf.data(), buf.size(), "%.*e", p - 1, a);
     digits.clear();
-    const char *c = buf;
+    const char *c = buf.data();
     for (; *c != 'e' && *c != 'E' && *c != '\0'; c++)
         if (*c >= '0' && *c <= '9') digits += *c;
     exp10 = *c != '\0' ? std::atoi(c + 1) : 0;
@@ -155,6 +156,39 @@ inline std::string py_repr(double x) {
               digits.substr(static_cast<std::size_t>(decpt));
     }
     return std::signbit(x) ? "-" + out : out;
+}
+
+// `format(x, f".{n}g")` of a Python float (`"g"` itself is n = 6): C's `%g`
+// of the correctly rounded n digits, trailing zeros dropped, `d.ddde+XX`
+// when the rounded decimal exponent is below -4 or not below n. n = 0 is 1,
+// as in Python. Python's spellings of the non-finite values (no `-nan`).
+inline std::string py_format_g(double x, int n = 6) {
+    using namespace repr_detail;
+    if (std::isnan(x)) return "nan";
+    if (std::isinf(x)) return x > 0 ? "inf" : "-inf";
+    if (x == 0.0) return std::signbit(x) ? "-0" : "0";
+    const int p = n > 0 ? n : 1;
+    std::string digits;
+    int exp10 = 0;
+    round_digits(std::fabs(x), p, digits, exp10);
+    while (digits.size() > 1 && digits.back() == '0') digits.pop_back();
+    const int nd = static_cast<int>(digits.size());
+    std::string out = std::signbit(x) ? "-" : "";
+    if (exp10 < -4 || exp10 >= p) {
+        out += digits[0];
+        if (nd > 1) out += "." + digits.substr(1);
+        char buf[16];
+        std::snprintf(buf, sizeof buf, "e%c%02d", exp10 < 0 ? '-' : '+', std::abs(exp10));
+        out += buf;
+    } else if (exp10 < 0) {
+        out += "0." + std::string(static_cast<std::size_t>(-exp10 - 1), '0') + digits;
+    } else if (exp10 + 1 >= nd) {
+        out += digits + std::string(static_cast<std::size_t>(exp10 + 1 - nd), '0');
+    } else {
+        out += digits.substr(0, static_cast<std::size_t>(exp10) + 1) + "." +
+               digits.substr(static_cast<std::size_t>(exp10) + 1);
+    }
+    return out;
 }
 
 // `repr(s)` of a Python str decoded from these bytes with surrogateescape
