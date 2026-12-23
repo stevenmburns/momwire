@@ -125,9 +125,14 @@ Lines comment_texts(const std::string &latin1) {
 }
 
 std::string header(const std::string *deck_text, const std::string &basis, const nec5::EngineStamp &stamp) {
-    Lines lines = {"1", nec5::latin1_to_utf8(nec5::engine_stamp(basis, stamp)), "", ""};
+    // line 2's features as shown (`served::line2_marker`: feed_break only
+    // where a solve broke the basis, momwire#2407), read before `place`
+    // consumes the solves' record
+    nec5::EngineStamp shown = stamp;
+    shown.marker = served::line2_marker(stamp.marker);
+    Lines lines = {"1", nec5::latin1_to_utf8(nec5::engine_stamp(basis, shown)), "", ""};
     // the served notes under line 2 (`_printout.served_notes`, momwire#2186)
-    served::place(lines, 2, stamp.marker);
+    served::place(lines, 2, shown.marker);
     add(lines, banner());
     if (deck_text != nullptr) {
         const std::string rule = sp(22) + std::string(58, '*');
