@@ -869,6 +869,243 @@ std::vector<SiblingSite> sibling_sites(const WireArgs &args, const std::vector<s
     return result;
 }
 
+// `_congruent_elements.symmetry_actions` (momwire#2407): every element but
+// the identity of the deck's largest group of rotations about a vertical
+// axis and reflections in vertical planes through it
+// (`_mirror_symmetry.find_group`, read at `_rotational_symmetry.TOL_REL` =
+// 1e-6 of the deck's extent), as (perm, flip) over the wires, kept where
+// every wire's image carries its per-edge counts (reversed for a reversed
+// image) and radius; none unless a rotation carries a wire onto another. The decisions are tolerance tests, as Python's are;
+// the image search scans the wires in order, which is what Python's k-d
+// tree, visited in list order, picks.
+struct WireAction {
+    std::vector<int64_t> perm;
+    std::vector<char> flip;
+};
+
+double py_mod(double x, double m) {  // Python's `x % m`, m > 0
+    double r = std::fmod(x, m);
+    if (r < 0) r += m;
+    return r;
+}
+
+// Python's `math.pi`, the same double (M_PI is not standard C++)
+constexpr double kPi = 3.141592653589793;
+
+double wrap_angle(double x) { return py_mod(x + kPi, 2 * kPi) - kPi; }
+
+// `_mirror_symmetry._act`: the wire action of the xy matrix `M` about
+// `centre`, or false when some wire has no image.
+bool act_of(const std::vector<std::vector<double>> &pls, const double c0, const double c1, const double M[2][2],
+            double tol, WireAction &out) {
+    const size_t n_w = pls.size();
+    out.perm.assign(n_w, -1);
+    out.flip.assign(n_w, 0);
+    std::vector<char> taken(n_w, 0);
+    std::vector<double> a;
+    for (size_t w = 0; w < n_w; w++) {
+        const std::vector<double> &pl = pls[w];
+        a.assign(pl.size(), 0.0);
+        for (size_t p = 0; p + 2 < pl.size(); p += 3) {
+            const double x = pl[p] - c0, y = pl[p + 1] - c1;
+            a[p] = (M[0][0] * x + M[0][1] * y) + c0;
+            a[p + 1] = (M[1][0] * x + M[1][1] * y) + c1;
+            a[p + 2] = pl[p + 2];
+        }
+        const size_t n_p = pl.size() / 3;
+        int64_t found = -1;
+        bool back = false;
+        for (int pass = 0; pass < 2 && found < 0; pass++) {
+            for (size_t u = 0; u < n_w && found < 0; u++) {
+                if (taken[u] || pls[u].size() != pl.size()) continue;
+                double d = 0.0;
+                for (size_t i = 0; i < n_p && d <= tol; i++) {
+                    const size_t j = pass ? n_p - 1 - i : i;
+                    const double dx = a[3 * j] - pls[u][3 * i], dy = a[3 * j + 1] - pls[u][3 * i + 1],
+                                 dz = a[3 * j + 2] - pls[u][3 * i + 2];
+                    d = std::max(d, std::sqrt(dx * dx + dy * dy + dz * dz));
+                }
+                if (d <= tol) {
+                    found = static_cast<int64_t>(u);
+                    back = pass == 1;
+                }
+            }
+        }
+        if (found < 0) return false;
+        out.perm[w] = found;
+        out.flip[w] = back;
+        taken[static_cast<size_t>(found)] = 1;
+    }
+    return true;
+}
+
+// `_mirror_symmetry._compose`: a after b
+WireAction compose(const WireAction &a, const WireAction &b) {
+    WireAction out;
+    out.perm.resize(b.perm.size());
+    out.flip.resize(b.perm.size());
+    for (size_t w = 0; w < b.perm.size(); w++) {
+        const size_t pb = static_cast<size_t>(b.perm[w]);
+        out.perm[w] = a.perm[pb];
+        out.flip[w] = static_cast<char>(b.flip[w] ^ a.flip[pb]);
+    }
+    return out;
+}
+
+std::vector<WireAction> symmetry_actions(const WireArgs &args) {
+    std::vector<WireAction> result;
+    const std::vector<std::vector<double>> &pls = args.polylines;
+    const size_t n_w = pls.size();
+    if (n_w == 0) return result;
+    double extent = 0.0, sx = 0.0, sy = 0.0;
+    size_t n_pts = 0;
+    for (const auto &pl : pls)
+        for (size_t p = 0; p + 2 < pl.size(); p += 3) {
+            extent = std::max({extent, std::fabs(pl[p]), std::fabs(pl[p + 1]), std::fabs(pl[p + 2])});
+            sx += pl[p];
+            sy += pl[p + 1];
+            n_pts++;
+        }
+    const double tol = 1e-6 * extent;
+    const double c0 = sx / static_cast<double>(n_pts), c1 = sy / static_cast<double>(n_pts);
+    // the reference vertex: the first farthest from the axis
+    std::vector<double> rho, zz, xs, ys;
+    for (const auto &pl : pls)
+        for (size_t p = 0; p + 2 < pl.size(); p += 3) {
+            rho.push_back(std::hypot(pl[p] - c0, pl[p + 1] - c1));
+            xs.push_back(pl[p]);
+            ys.push_back(pl[p + 1]);
+            zz.push_back(pl[p + 2]);
+        }
+    size_t ip = 0;
+    for (size_t i = 1; i < rho.size(); i++)
+        if (rho[i] > rho[ip]) ip = i;
+    const double rp = rho[ip];
+    if (rp <= tol) return result;
+    const double zp = zz[ip];
+    std::vector<double> phi;
+    for (size_t i = 0; i < rho.size(); i++)
+        if (std::fabs(rho[i] - rp) <= 2 * tol && std::fabs(zz[i] - zp) <= 2 * tol)
+            phi.push_back(std::atan2(ys[i] - c1, xs[i] - c0));
+    const double php = std::atan2(ys[ip] - c1, xs[ip] - c0);
+    WireAction ident;
+    ident.perm.resize(n_w);
+    ident.flip.assign(n_w, 0);
+    for (size_t w = 0; w < n_w; w++) ident.perm[w] = static_cast<int64_t>(w);
+    int64_t n_rot = 1;
+    WireAction rot = ident;
+    for (int64_t n = static_cast<int64_t>(phi.size()); n > 1; n--) {
+        const double th = 2 * kPi / static_cast<double>(n);
+        bool any = false;
+        for (double q : phi) any = any || std::fabs(wrap_angle((q - php) - th)) * rp <= 2 * tol;
+        if (!any) continue;
+        const double M[2][2] = {{std::cos(th), -std::sin(th)}, {std::sin(th), std::cos(th)}};
+        WireAction act;
+        if (act_of(pls, c0, c1, M, tol, act)) {
+            n_rot = n;
+            rot = act;
+            break;
+        }
+    }
+    // only a group whose rotations carry some wire onto another wire (the
+    // rotation's powers move no wire when its generator moves none)
+    if (n_rot < 2 || rot.perm == ident.perm) return result;
+    bool has_mirror = false;
+    WireAction sig;
+    std::vector<double> tried;
+    for (double q : phi) {
+        const double psi = py_mod(0.5 * (php + q), kPi);
+        bool seen = false;
+        for (double t : tried) seen = seen || std::fabs(wrap_angle(2 * (psi - t))) * rp <= 4 * tol;
+        if (seen) continue;
+        tried.push_back(psi);
+        const double c2 = std::cos(2 * psi), s2 = std::sin(2 * psi);
+        const double M[2][2] = {{c2, s2}, {s2, -c2}};
+        if (act_of(pls, c0, c1, M, tol, sig)) {
+            has_mirror = true;
+            break;
+        }
+    }
+    std::vector<WireAction> elements;
+    WireAction rk = ident;
+    for (int64_t k = 0; k < n_rot; k++) {
+        elements.push_back(rk);
+        if (has_mirror) elements.push_back(compose(rk, sig));
+        rk = compose(rot, rk);
+    }
+    for (const WireAction &e : elements) {
+        bool moves = false, ok = true;
+        for (size_t w = 0; w < n_w && ok; w++) {
+            const size_t u = static_cast<size_t>(e.perm[w]);
+            moves = moves || u != w || e.flip[w];
+            std::vector<int64_t> want = args.n_per_edge[w];
+            if (e.flip[w]) std::reverse(want.begin(), want.end());
+            const double ra = args.radius_per_wire ? args.radius[w] : args.radius[0];
+            const double rb = args.radius_per_wire ? args.radius[u] : args.radius[0];
+            ok = args.n_per_edge[u] == want && ra == rb;
+        }
+        if (moves && ok) result.push_back(e);
+    }
+    return result;
+}
+
+// `_congruent_elements._wire_arc`: the caller's knots of one wire
+std::vector<double> caller_arc(const WireArgs &args, size_t w) {
+    const std::vector<double> &pl = args.polylines[w];
+    std::vector<double> arc(1, 0.0);
+    double run = 0.0;
+    bool first = true;
+    for (size_t e = 0; e < args.n_per_edge[w].size(); e++) {
+        const double *p0 = &pl[3 * e], *p1 = &pl[3 * e + 3];
+        const double v[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+        const double edge_len = std::sqrt((v[0] * v[0] + v[1] * v[1]) + v[2] * v[2]);
+        const int64_t n_e = args.n_per_edge[w][e];
+        const double h = edge_len / static_cast<double>(n_e);
+        for (int64_t i = 0; i < n_e; i++) {
+            run = first ? h : run + h;
+            first = false;
+            arc.push_back(run);
+        }
+    }
+    return arc;
+}
+
+// `_congruent_elements.image_sites` (momwire#2407): the breaks on every
+// image of `breaks` (the kept ports' and their translates') under
+// `symmetry_actions`, all or none; `placed` as for `sibling_sites`.
+std::vector<SiblingSite> image_sites(const WireArgs &args, const std::vector<std::pair<int64_t, int64_t>> &breaks,
+                                     const std::vector<std::pair<int64_t, int64_t>> &placed) {
+    std::vector<SiblingSite> result;
+    if (breaks.empty()) return result;
+    const std::vector<WireAction> actions = symmetry_actions(args);
+    if (actions.empty()) return result;
+    std::vector<int64_t> n_seg;
+    for (const auto &npe : args.n_per_edge) {
+        int64_t n = 0;
+        for (int64_t x : npe) n += x;
+        n_seg.push_back(n);
+    }
+    const std::set<std::pair<int64_t, int64_t>> have(breaks.begin(), breaks.end());
+    std::set<std::pair<int64_t, int64_t>> fresh;
+    for (const WireAction &a : actions)
+        for (const auto &wu : have) {
+            const size_t w = static_cast<size_t>(wu.first);
+            const int64_t v = a.flip[w] ? 2 * n_seg[w] - wu.second : wu.second;
+            const std::pair<int64_t, int64_t> img(a.perm[w], v);
+            if (!have.count(img)) fresh.insert(img);
+        }
+    for (const auto &wu : fresh) {
+        const int64_t w = wu.first, u = wu.second;
+        if (!(0 < u && u < 2 * n_seg[static_cast<size_t>(w)])) return {};
+        for (const auto &p : placed)
+            if (p.first == w && (p.second < 0 || std::llabs(p.second - u) <= 2)) return {};
+        const std::vector<double> arc = caller_arc(args, static_cast<size_t>(w));
+        const size_t k = static_cast<size_t>(u / 2);
+        result.push_back({w, u, u % 2 == 0 ? arc[k] : 0.5 * (arc[k] + arc[k + 1])});
+    }
+    return result;
+}
+
 }  // namespace
 
 FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short) {
@@ -953,9 +1190,17 @@ FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short) {
             if (out.ports[i]) kept.emplace_back(placed[i].first, placed[i].second);
             all.emplace_back(args.feeds[i].wire, placed[i].first < 0 ? -1 : placed[i].second);
         }
+        std::vector<std::pair<int64_t, int64_t>> breaks = kept;
         for (const SiblingSite &sb : sibling_sites(args, kept, all)) {
             if (sb.u % 2) sites[sb.wire].insert((sb.u - 1) / 2);
             out.siblings.emplace_back(sb.wire, sb.arc);
+            breaks.emplace_back(sb.wire, sb.u);
+        }
+        // ... and every break's images under the deck's own symmetry
+        // (`_congruent_elements.image_sites`), all or none
+        for (const SiblingSite &im : image_sites(args, breaks, all)) {
+            if (im.u % 2) sites[im.wire].insert((im.u - 1) / 2);
+            out.siblings.emplace_back(im.wire, im.arc);
         }
     }
     for (const auto &kv : sites) out.sites[kv.first] = std::vector<int64_t>(kv.second.begin(), kv.second.end());

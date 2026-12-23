@@ -3872,7 +3872,11 @@ class BSplineSolver(
         halved, or the same knot raised, with no source there
         (`_feed_break_siblings`), so ArrayBlock still sees one shape and the
         pair-reuse census one congruence; +2 unknowns an element for a halved
-        centre, +1 for a knot.
+        centre, +1 for a knot. Then every break's images under the deck's
+        own symmetry group (rotations about a vertical axis, reflections in
+        vertical planes through it, `_congruent_elements.image_sites`) are
+        broken alike, or none is, so the sector route sees breaks that map
+        onto themselves and solves the dense solve's basis.
 
         Read off the wires, counts, radii and feeds alone."""
         cached = getattr(self, "_feed_refine_cache", None)
@@ -4013,6 +4017,21 @@ class BSplineSolver(
                 for i, q in enumerate(placed)
             ],
         )
+        # ... and every break's images under the deck's own symmetry, so a
+        # load on one radial of eight breaks all eight alike and the sector
+        # route, which pairs each wire's bases with its image's, carries the
+        # deck; the dense solve breaks the same sites (`image_sites`).
+        siblings = siblings + _congruent_elements.image_sites(
+            self.wires_polylines,
+            self.n_per_edge_per_wire,
+            self._radius_per_wire,
+            [(int(self.feeds[i][0]), u) for i, u in sorted(kept.items())]
+            + [(w, u) for w, u, _s in siblings],
+            [
+                (q[0], q[1]) if q is not None else (int(self.feeds[i][0]), None)
+                for i, q in enumerate(placed)
+            ],
+        )
         self._feed_break_siblings = siblings
         for w, u, _s in siblings:
             if u % 2:
@@ -4062,9 +4081,12 @@ class BSplineSolver(
         exactly when each break's image is a break
         (`_rotational_symmetry.unlike_images`): a break on the axis (a feed on
         the mast) always is, and so is a load repeated on every radial, which
-        the harmonic route's condition 4 already demands of the port set; a
-        lone fed radial under the split or a mirror group is not, so it steps
-        aside.
+        the harmonic route's condition 4 already demands of the port set. A
+        lone fed radial under the split or a mirror group is too, since
+        `_feed_refine_commit` breaks every break's images under the deck's
+        own symmetry alike (`_congruent_elements.image_sites`); it steps
+        aside where an image cannot take its break (a port of its own beside
+        the site), which leaves the images all unbroken.
 
         The breaks were placed on the deck's own wires, before the map was
         read. A map that solves a symmetric idealisation moves each wire by up

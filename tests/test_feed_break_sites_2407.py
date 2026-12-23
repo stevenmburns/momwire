@@ -210,6 +210,25 @@ def test_two_ports_one_segment_apart_are_a_run_and_two_apart_are_not():
     assert solver([5.5 * h, 3.5 * h])._feed_refine_sites() == {0: (3, 5)}
 
 
+def test_an_off_centre_fed_dipole_takes_no_image():
+    """An OCF dipole (fed at a third of its length) with an off-centre trap:
+    one straight wire, C2v about its middle, but its half turn carries it
+    only onto itself, so no image is broken (momwire#2407,
+    `_congruent_elements.symmetry_actions`): the feed's and the trap's
+    sites alone, no unfed break at their mirror sites."""
+    h = 10.0 / 21
+    s = BSplineSolver(
+        wires=[np.array([(0.0, -5.0, 10.0), (0.0, 5.0, 10.0)])],
+        n_per_edge_per_wire=[[21]],
+        feeds=[(0, 6.5 * h, 1.0 + 0j), (0, 12.5 * h, 0j)],
+        wavelength=C0 / F14,
+        wire_radius=A,
+        feed_break=True,
+    )
+    assert s._feed_refine_sites() == {0: (6, 12)}
+    assert s._feed_break_siblings == ()
+
+
 def test_a_distributed_load_is_not_cut():
     """LD 2's per-metre R is a material: only the source is a port."""
     from momwire._wire_loading import DistributedRLC

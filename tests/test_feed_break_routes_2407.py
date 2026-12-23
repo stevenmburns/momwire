@@ -27,13 +27,16 @@ route by route, each with the flag off unchanged:
   on every radial, either way round), since each reading fills the broken
   basis as built and pairs each wire's bases with its image's in order, the
   exact ring kernel included where `exact_kernel` gives it to the dense
-  solve (the restricted rows take the correction). It
+  solve (the restricted rows take the correction). A
+  break whose images are not breaks (a lone loaded or fed radial under the
+  split, a lone loaded head wire under a mirror group) is broken alike on
+  every image, with no source there, on every solve (the images are read
+  off the geometry, `_congruent_elements.image_sites`), and carried. It
   steps aside to the dense solve, with a `RotationalSymmetryDeclined` note
-  and the keyword included, where that pairing would be wrong: a break
-  whose images are not breaks (a lone loaded radial under the split, a lone
-  loaded head wire under a mirror group), and a break the symmetric
-  idealisation moves off its knot or centre. A deck or a solver the keyword
-  refuses is still refused.
+  and the keyword included, where an image cannot take the break (a port
+  of its own beside the site: then no image is broken), and where a break
+  the symmetric idealisation moves off its knot or centre. A deck or a
+  solver the keyword refuses is still refused.
 
 Tolerances. The iterative routes answer to their own tolerance, not to
 rounding: GMRES stops at `solve_tol` (1e-6 here, the class default) and the
@@ -256,12 +259,25 @@ def _screen(
     )
 
 
-def _lone(**kw):
-    """`_screen` at eight radials with a 0 V port on radial 0 alone. The
-    harmonic route refuses it (condition 4); the split serves it, the fed
-    radial inside R."""
+def _lone(seg=3, v=0j, every=False, own=None, **kw):
+    """`_screen` at eight radials with a port of `v` volts (0 V: a load) at
+    the centre of radial 0's segment `seg` alone. The harmonic route
+    refuses it (condition 4); the split serves it, the fed radial inside R.
+    `every`: a 0 V port at the corresponding site of every other radial
+    too, the dense spelling of each image broken (radial 0's port keeps
+    its index, 1). `own`: a 0 V port of radial 1's own at its segment
+    `own`'s centre."""
     d = _screen(n_rad=8, **kw)
-    d["feeds"] = d["feeds"] + [(1, 3.5 * 10.0 / 7, 0j)]
+    back = kw.get("back", False)
+
+    def at(i):
+        return ((6 - seg if back and i % 2 else seg) + 0.5) * 10.0 / 7
+
+    d["feeds"] = d["feeds"] + [(1, at(0), v)]
+    if every:
+        d["feeds"] += [(1 + i, at(i), 0j) for i in range(1, 8)]
+    if own is not None:
+        d["feeds"] += [(2, (own + 0.5) * 10.0 / 7, 0j)]
     return d
 
 
@@ -376,11 +392,103 @@ def test_the_sector_variable_carries_the_break(monkeypatch):
     )
 
 
-STEPS_ASIDE = {
+# -- a break whose images are not breaks: broken alike on every image ------
+
+# (deck, its keywords, the same deck with a 0 V port at every image's site,
+# the reading expected, the images' (wire, u))
+IMAGES = {
     # the split, R holding the loaded radial and its seven unloaded images
-    "a lone loaded radial": (_lone, {}, "not broken alike"),
+    "a lone loaded radial": (
+        _lone,
+        {},
+        {"every": True},
+        "split",
+        [(w, 7) for w in range(2, 9)],
+    ),
+    "a lone fed radial": (
+        _lone,
+        {"v": 1 + 0j},
+        {"every": True},
+        "split",
+        [(w, 7) for w in range(2, 9)],
+    ),
+    # every other radial drawn tip to hub reads the site as 2 n - u
+    "a lone loaded radial, half drawn backwards": (
+        _lone,
+        {"seg": 2, "back": True},
+        {"every": True},
+        "split",
+        [(w, 9 if w % 2 == 0 else 5) for w in range(2, 9)],
+    ),
     # C2v: the mirror x -> -x carries head wire 1 onto unloaded head wire 2
-    "a lone loaded head wire": (_tee, {"loaded": (1,)}, "not broken alike"),
+    "a lone loaded head wire": (
+        _tee,
+        {"loaded": (1,)},
+        {"loaded": (1, 2)},
+        "mirror",
+        [(2, 5)],
+    ),
+}
+
+
+def _reading(smap):
+    if smap.split is not None:
+        return "split"
+    return "harmonic" if smap.group is None else "mirror"
+
+
+@pytest.mark.parametrize("deck", list(IMAGES))
+def test_every_image_of_a_lone_break_is_broken_alike(deck):
+    """momwire#2407 (Steve, 12-23: "Shouldnt we make full reuse and
+    rotational symmetry work with feed_break"): a break whose images under
+    the deck's symmetry are not breaks is broken alike on every image, with
+    no source there, on every solve (`_congruent_elements.image_sites`), so
+    the route is taken and lands on the plain dense solve to its own bar.
+    The images are read off the geometry, not off the reading the route
+    takes, so the dense solve and every reading break the same sites. A
+    0 V port at every image site breaks the basis there too, so the deck
+    spelled that way is the same Y. Against the one site broken (main's
+    dense answer), the extra unknowns move Y by 7.1e-7 (a radial's segment
+    3), 1.8e-5 (its segment 2, nearer the hub) and 8.5e-7 (the head wire):
+    Steve's "only adds one unknown", under the 9e-3 of mesh error an
+    eight-radial screen carries at this mesh (scratch/2407-rotated-siblings)."""
+    make, kw, every_kw, reading, images = IMAGES[deck]
+    s = _built(make(feed_break=True, **kw), partial_rotational_symmetry=True)
+    assert s._rotational_map is not None
+    assert _reading(s._rotational_map) == reading
+    assert s.rotational_symmetry_declined is None
+    dense = BSplineSolver(**make(feed_break=True, **kw))
+    for solver in (s, dense):
+        assert sorted((w, u) for w, u, _s in solver._feed_break_siblings) == images
+    y = _y(s)
+    assert _rel(y, _y(dense)) <= SECTOR_VS_DENSE
+    n = y.shape[0]
+    every = _y(BSplineSolver(**make(feed_break=True, **{**kw, **every_kw})))
+    assert _rel(_y(dense), every[:n, :n]) <= SECTOR_VS_DENSE
+
+
+def test_the_images_are_flag_on_only():
+    """With the flag off nothing is broken, on the route or off it, and the
+    route is the flag-off route."""
+    served = _built(_lone(feed_break=False), partial_rotational_symmetry=True)
+    flag_off = BSplineSolver(**_lone(feed_break=False))
+    assert served._feed_break_siblings == () == flag_off._feed_break_siblings
+    assert _rel(_y(served), _y(flag_off)) <= SECTOR_VS_DENSE
+
+
+def test_an_image_that_cannot_take_its_break_leaves_every_image_unbroken():
+    """Radial 1's own port one segment from its image site: that image
+    cannot take the break (the sibling rule), so none is broken: the dense
+    solve breaks the two ports' sites alone."""
+    s = BSplineSolver(**_lone(feed_break=True, own=2))
+    assert s._feed_break_siblings == ()
+
+
+STEPS_ASIDE = {
+    # radial 1's own port at its segment 2's centre, one segment from the
+    # image site (segment 3's): breaking beside it is what the run rule
+    # declines, so the images cannot all be broken
+    "an image beside a port of its own": (_lone, {"own": 2}, "not broken alike"),
     # each radial's own centre, 1e-7 m from the idealised radial's
     "a break the idealisation moves": (_jittered, {}, "idealisation moves"),
 }
@@ -435,11 +543,28 @@ def test_the_sector_route_carries_a_break_that_engages_the_exact_kernel(kw, ek):
         assert BSplineSolver(**_screen(feed_break=False, **fat)).exact_kernel is False
 
 
+def test_a_lone_break_that_engages_the_exact_kernel_keeps_the_route():
+    """The lone loaded radial on 30 mm wires: its images are broken, and
+    the breaks engage the exact kernel, which the route's restricted rows
+    take (momwire#2490), so the route serves it at the dense answer."""
+    fat = dict(exact_kernel="auto", a=0.03)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RotationalSymmetryDeclined)
+        s = BSplineSolver(
+            **_lone(feed_break=True, **fat), partial_rotational_symmetry=True
+        )
+    assert s._rotational_map is not None and s.exact_kernel is True
+    assert len(s._feed_break_siblings) == 7
+    dense = BSplineSolver(**_lone(feed_break=True, **fat))
+    assert dense.exact_kernel is True
+    assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
+
+
 def test_the_split_carries_a_lone_break_outside_r(monkeypatch):
-    """The lone loaded head wire that the mirror group cannot carry, read
-    by the split alone: the head is in T, which the rotation never moves, so
-    the break is carried there. (Offered every reading, the mirror group is
-    the cheaper and steps aside: the route is judged on the reading taken.)"""
+    """The lone loaded head wire read by the split alone: the head is in T,
+    which the rotation never moves, so its breaks (its own and its mirror
+    image's, `image_sites`) are carried there, as the mirror group carries
+    them when every reading is offered."""
     import momwire._rotational_symmetry as RS
 
     monkeypatch.setattr(RS, "READINGS", ("split",))
