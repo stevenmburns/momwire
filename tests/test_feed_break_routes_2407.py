@@ -16,9 +16,11 @@ route by route, each with the flag off unchanged:
 * the array-block route carries the break natively (each element's self
   block is keyed by its own solved segments and bases); its module operator
   cache now keys the break, so a flag-on solve is never served the flag-off
-  operator or another feed set's. A partly fed array has two element shapes,
-  so the lattice FFT steps aside to the per-pair blocks, as for any two
-  shapes;
+  operator or another feed set's. A partly fed array breaks its unfed
+  elements alike (`_congruent_elements`), so it keeps one element shape and
+  the lattice FFT; an element broken unalike (a port of its own beside the
+  site) is a shape of its own, and the FFT steps aside to the per-pair
+  blocks, as for any two shapes;
 * the H-matrix route carries it: it fills the same basis;
 * the rotational-symmetry sector route carries it where every break's image
   under the deck's symmetry is a break (a feed on the mast, a load repeated
@@ -145,24 +147,56 @@ def test_the_array_block_route_carries_the_break(fed_every, n_elem, operator):
     assert s.solver_diag()["operator"] == operator
 
 
-def test_a_partly_fed_array_has_two_shapes_and_leaves_the_lattice():
+def test_a_partly_fed_array_breaks_every_element_alike_and_keeps_the_lattice():
+    """momwire#2407 PR 3: every third element fed, and every element broken
+    at its centre segment's centre alike, so the array keeps ONE shape and
+    the lattice FFT engages (read off the operator's own stats). Before, the
+    fed elements were a second shape and the FFT stepped aside."""
     s = ArrayBlockSolver(feed_break=True, **_array(3, 16))
-    dense = _y(BSplineSolver(feed_break=True, **_array(3, 16)))
+    dense = BSplineSolver(feed_break=True, **_array(3, 16))
+    assert _rel(_y(s), _y(dense)) <= ARRAY_BLOCK_VS_DENSE
+    diag = s.solver_diag()
+    assert diag["operator"] == "LatticeArrayBlock"
+    assert diag["lattice_fft"] is True and s._hmatrix.stats()["lattice_fft"]
+    assert diag["n_shapes"] == 1 and diag["reason"] is None
+    # all 16 elements broken: two more bases each than the flag-off basis
+    off = BSplineSolver(feed_break=False, **_array(3, 16))
+    n_on = dense._build_basis_polynomials(dense._build_geometry())[0].shape[0]
+    n_off = off._build_basis_polynomials(off._build_geometry())[0].shape[0]
+    assert n_on - n_off == 2 * 16
+    assert ArrayBlockSolver(
+        feed_break=True, require_lattice_fft=True, **_array(3, 16)
+    ).compute_y_matrix().shape == (6, 6)
+
+
+def _unalike():
+    """`_array(3, 16)` with a 0 V port (a load's spelling) on element 4 one
+    segment past its centre: the sibling break is not placed beside it, and
+    that port's own break (kept: it is no run) is placed on every other
+    element but the fed ones, beside whose feed it would sit."""
+    kw = _array(3, 16)
+    kw["feeds"] = kw["feeds"] + [(4, 5.0 + 10.0 / 21, 0j)]
+    return kw
+
+
+def test_an_element_broken_unalike_is_a_shape_of_its_own():
+    s = ArrayBlockSolver(feed_break=True, **_unalike())
+    dense = _y(BSplineSolver(feed_break=True, **_unalike()))
     assert _rel(_y(s), dense) <= ARRAY_BLOCK_VS_DENSE
     diag = s.solver_diag()
     assert diag["operator"] == "ArrayBlock"
-    assert diag["reason"] == "2 distinct element shapes; the FFT path needs 1"
+    assert diag["reason"] == "3 distinct element shapes; the FFT path needs 1"
 
 
 def test_require_lattice_fft_names_the_break_that_split_the_shapes():
-    """`require_lattice_fft=True` is an assertion, so a partly fed array is
-    still refused, and the sentence names `feed_break` as the cause."""
-    s = ArrayBlockSolver(feed_break=True, require_lattice_fft=True, **_array(3, 16))
+    """`require_lattice_fft=True` is an assertion, so an array broken unalike
+    is still refused, and the sentence names `feed_break` as the cause."""
+    s = ArrayBlockSolver(feed_break=True, require_lattice_fft=True, **_unalike())
     with pytest.raises(
-        array_block.LatticeFFTUnavailable, match="2 distinct element shapes"
+        array_block.LatticeFFTUnavailable, match="3 distinct element shapes"
     ) as exc:
         s.compute_y_matrix()
-    assert "feed_break halves each fed segment centre" in str(exc.value)
+    assert "the same site on every identical element" in str(exc.value)
 
 
 def test_the_array_block_route_off_is_unchanged_after_a_flag_on_solve():

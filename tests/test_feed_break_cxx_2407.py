@@ -9,8 +9,9 @@ multiplicity d, and the readouts answer on the deck's own segments.
 What is held, on the invented decks in tests/data/feed_break_2407 (odd- and
 even-count dipoles, an inverted V over a perfect ground with a one-segment fed
 apex wire, a yagi, a loaded dipole over a Sommerfeld ground, a wire fed at two
-segment centres, one its end segment, and two dipoles carrying a trap, a TL
-end and a run of loads):
+segment centres, one its end segment, two dipoles carrying a trap, a TL
+end and a run of loads, and three identical dipoles fed on one, whose
+siblings are broken alike):
 
 - in every lane, through the in-process hook the executables' route is built
   from (`bspline_nec4_printout(features=["feed_break"])`), the NEC-4.2 slot's
@@ -50,15 +51,22 @@ DECKS = sorted(DATA.glob("*.nec"))
 # LD 0 card adds a second halved centre. The trap, TL and run deck: the feed,
 # the single-segment trap (LD 1) and the TL's far end each add a halved
 # centre (the TL's near end is the feed's site); the LD 0 over segments
-# 15-17 is a run (ports one segment apart) and adds none.
+# 15-17 is a run (ports one segment apart) and adds none. Each element
+# congruent to a broken one (a translate, `_congruent_elements`) is broken
+# alike with no source there, two more per halved centre: the parasitic wire
+# beside the two-feed wire takes both its breaks, the trap deck's second
+# dipole the trap's (its own TL end already sits on the feed's site), and the
+# three identical dipoles (one drawn the other way) break all three alike.
+# The yagi's elements are three lengths, so it has no siblings.
 GROWTH = {
     "dipole_odd21.nec": 2,
     "dipole_even20.nec": 2,
     "invvee_gn1.nec": 2,
     "yagi3.nec": 2,
+    "siblings_three_dipoles.nec": 6,
     "dipole_loaded_gn2.nec": 4,
-    "two_feeds_end_seg.nec": 4,
-    "sites_trap_tl_run.nec": 6,
+    "two_feeds_end_seg.nec": 8,
+    "sites_trap_tl_run.nec": 8,
 }
 
 acc = _accel.acc

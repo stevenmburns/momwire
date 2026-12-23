@@ -88,6 +88,7 @@ from . import _below_interface
 from . import _buried_quadrature
 from . import _bspline_close_pairs
 from . import _bspline_kernels
+from . import _congruent_elements
 from . import _crossing_fill
 from . import _exact_kernel
 from . import _exact_kernel_base
@@ -2247,6 +2248,8 @@ class BSplineSolver(
         # only then is a decline worth a warning (`FeedBreakDeclined`).
         self._feed_break_asked = _features.requested("feed_break", feed_break) is True
         self._feed_break_cache = None
+        # the sibling breaks `_feed_refine_sites` places (momwire#2407)
+        self._feed_break_siblings = ()
         # momwire#1664: the far field integrates the solved current along
         # each segment (`_ElementCurrents.far_elements`). Not on bs1: a
         # degree-1 current is linear inside a segment, so the trapezoid
@@ -3840,6 +3843,13 @@ class BSplineSolver(
           `_feed_break_kernel_runs`): declined, warned once when the feature
           was asked for (`FeedBreakDeclined`).
 
+        Every element congruent to one the break acts on (a translate of it,
+        `_congruent_elements`) is broken alike: the same segment centre
+        halved, or the same knot raised, with no source there
+        (`_feed_break_siblings`), so ArrayBlock still sees one shape and the
+        pair-reuse census one congruence; +2 unknowns an element for a halved
+        centre, +1 for a knot.
+
         Read off the wires, counts, radii and feeds alone."""
         cached = getattr(self, "_feed_refine_cache", None)
         if cached is not None:
@@ -3919,13 +3929,13 @@ class BSplineSolver(
             # whose segments are never shorter than the trial's and whose
             # gaps are a subset of its, so "auto" engages there no more
             # readily (the solver asks it again, on that mesh).
-            out = self._feed_refine_commit(clear + [s[:3] for s in short])
+            out = self._feed_refine_commit(clear + [s[:3] for s in short], placed)
             if self._feed_break_kernel_runs():
                 return out
             # what the trial formed, on the trial mesh, is dropped with it
             self._cached_geometry = None
             self._feed_break_cache = None
-        out = self._feed_refine_commit(clear)
+        out = self._feed_refine_commit(clear, placed)
         if short and asked:
             warnings.warn(
                 "feed_break: "
@@ -3942,10 +3952,14 @@ class BSplineSolver(
             )
         return out
 
-    def _feed_refine_commit(self, broken):
+    def _feed_refine_commit(self, broken, placed):
         """`_feed_refine_sites`' result for the ports `broken` (``[(feed
         index, wire, u)]``), kept as this solver's: `_feed_break_ports`,
-        `_feed_break_at`, `_feed_on_knot` and the cache."""
+        `_feed_break_at`, `_feed_on_knot`, the sibling breaks of exactly
+        these ports (`_feed_break_siblings`; `placed` is every feed's
+        placement, for the rule that keeps a sibling break off a port of the
+        sibling's own) and the cache. Called again when the short ports are
+        declined, so a declined port's siblings are not broken."""
         ports = set()
         kept: dict[int, int] = {}
         sites: dict[int, set] = {}
@@ -3961,6 +3975,23 @@ class BSplineSolver(
         # Each kept port's half-segment position, for the sector route's
         # check that the breaks map onto themselves (`_feed_break_step_aside`).
         self._feed_break_at = kept
+        # The congruent siblings of each broken element are broken alike, at
+        # the corresponding site with no source there (`_congruent_elements`,
+        # momwire#2407), so an array of identical elements stays one shape.
+        siblings = _congruent_elements.sibling_sites(
+            self.wires_polylines,
+            self.n_per_edge_per_wire,
+            self._radius_per_wire,
+            [(int(self.feeds[i][0]), u) for i, u in sorted(kept.items())],
+            [
+                (q[0], q[1]) if q is not None else (int(self.feeds[i][0]), None)
+                for i, q in enumerate(placed)
+            ],
+        )
+        self._feed_break_siblings = siblings
+        for w, u, _s in siblings:
+            if u % 2:
+                sites.setdefault(w, set()).add((u - 1) // 2)
         out = {w: tuple(sorted(v)) for w, v in sorted(sites.items())}
         self._feed_refine_cache = out
         return out
@@ -4027,9 +4058,12 @@ class BSplineSolver(
         if not self._feed_break_acts():
             return None
         at = getattr(self, "_feed_break_at", {})
+        siblings = getattr(self, "_feed_break_siblings", ())
         sites: dict[int, set] = {}
         for i, u in at.items():
             sites.setdefault(int(self.feeds[i][0]), set()).add(int(u))
+        for w, u, _s in siblings:
+            sites.setdefault(int(w), set()).add(int(u))
         n_seg = [int(sum(npe)) for npe in self.n_per_edge_per_wire]
         pair = _rotational_symmetry.unlike_images(smap, sites, n_seg)
         if pair is not None:
@@ -4040,8 +4074,9 @@ class BSplineSolver(
                 "whose images under the deck's symmetry are not broken alike."
             )
         if smap.symmetric is not None:
-            for i, u in at.items():
-                w_i, arc_i, _v = self.feeds[i]
+            placed = [(i, self.feeds[i][0], self.feeds[i][1], u) for i, u in at.items()]
+            placed += [(None, w, s, u) for w, u, s in siblings]
+            for _i, w_i, arc_i, u in placed:
                 got, _h, _s = _feed_half_position(
                     smap.symmetric[w_i], self.n_per_edge_per_wire[w_i], arc_i
                 )
@@ -4098,7 +4133,8 @@ class BSplineSolver(
     def _feed_break_sites(self, geom):
         """``{wire: (knot index, ...)}``: where `feed_break` (momwire#2407)
         puts a C0 break in the basis: every point port `_feed_refine_sites`
-        keeps (`_feed_break_ports`), on an interior knot of the SOLVED mesh,
+        keeps (`_feed_break_ports`) and every sibling break
+        (`_feed_break_siblings`), on an interior knot of the SOLVED mesh,
         which includes each segment centre it halved. Empty when the feature cannot act
         (`_feed_break_active`)."""
         if not self._feed_break_active():
@@ -4116,6 +4152,12 @@ class BSplineSolver(
             wire_arc = float(arc[-1])
             s_f = float(arc_i) if arc_i is not None else wire_arc / 2.0
             slack = 1e-9 * max(wire_arc, 1.0)
+            k = int(np.argmin(np.abs(arc - s_f)))
+            if 0 < k < arc.shape[0] - 1 and abs(float(arc[k]) - s_f) <= slack:
+                sites.setdefault(int(w_i), set()).add(k)
+        for w_i, _u, s_f in getattr(self, "_feed_break_siblings", ()):
+            arc = geom["per_wire"][w_i]["arc_at_knot"]
+            slack = 1e-9 * max(float(arc[-1]), 1.0)
             k = int(np.argmin(np.abs(arc - s_f)))
             if 0 < k < arc.shape[0] - 1 and abs(float(arc[k]) - s_f) <= slack:
                 sites.setdefault(int(w_i), set()).add(k)

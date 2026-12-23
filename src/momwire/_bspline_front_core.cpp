@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 #include <map>
 #include <set>
@@ -651,6 +652,223 @@ size_t nearest_knot(const std::vector<double> &arc, double s_f) {
     return k;
 }
 
+// `_congruent_elements.wire_to_element(polylines)` (tol 1e-6): per wire its
+// element, ids in order of first appearance.
+std::vector<int64_t> wire_to_element(const std::vector<std::vector<double>> &polylines, double tol) {
+    const size_t n_w = polylines.size();
+    std::vector<int64_t> parent(n_w);
+    for (size_t w = 0; w < n_w; w++) parent[w] = static_cast<int64_t>(w);
+    const auto find = [&](int64_t a) {
+        while (parent[static_cast<size_t>(a)] != a) {
+            parent[static_cast<size_t>(a)] = parent[static_cast<size_t>(parent[static_cast<size_t>(a)])];
+            a = parent[static_cast<size_t>(a)];
+        }
+        return a;
+    };
+    std::map<std::array<int64_t, 3>, int64_t> coord_to_wire;
+    for (size_t w = 0; w < n_w; w++) {
+        const std::vector<double> &pl = polylines[w];
+        for (size_t p = 0; p + 2 < pl.size(); p += 3) {
+            // `np.round(pt / tol).astype(np.int64)`: round half to even
+            const std::array<int64_t, 3> key = {static_cast<int64_t>(std::nearbyint(pl[p] / tol)),
+                                                static_cast<int64_t>(std::nearbyint(pl[p + 1] / tol)),
+                                                static_cast<int64_t>(std::nearbyint(pl[p + 2] / tol))};
+            const auto it = coord_to_wire.find(key);
+            if (it == coord_to_wire.end()) {
+                coord_to_wire.emplace(key, static_cast<int64_t>(w));
+            } else {
+                const int64_t ra = find(it->second), rb = find(static_cast<int64_t>(w));
+                if (ra != rb) parent[static_cast<size_t>(std::max(ra, rb))] = std::min(ra, rb);
+            }
+        }
+    }
+    std::map<int64_t, int64_t> label_of_root;
+    std::vector<int64_t> wire_elem(n_w);
+    for (size_t w = 0; w < n_w; w++) {
+        const int64_t r = find(static_cast<int64_t>(w));
+        const auto it = label_of_root.find(r);
+        const int64_t label = it == label_of_root.end() ? static_cast<int64_t>(label_of_root.size()) : it->second;
+        if (it == label_of_root.end()) label_of_root.emplace(r, label);
+        wire_elem[w] = label;
+    }
+    return wire_elem;
+}
+
+// `_congruent_elements.element_signature`: the element's segments in its
+// canonical order (midpoints less their mean, rounded to `tol`, sorted
+// lexicographically, stable), with the rounded keys and radii in that order
+// as its signature.
+struct ElementSig {
+    std::vector<int64_t> keys;
+    std::vector<double> radii;
+    std::vector<int64_t> by_rank;  // canonical rank -> global segment
+    bool operator<(const ElementSig &o) const {
+        if (keys != o.keys) return keys < o.keys;
+        if (radii.size() != o.radii.size()) return radii.size() < o.radii.size();
+        for (size_t i = 0; i < radii.size(); i++) {
+            uint64_t a, b;
+            std::memcpy(&a, &radii[i], sizeof a);
+            std::memcpy(&b, &o.radii[i], sizeof b);
+            if (a != b) return a < b;
+        }
+        return false;
+    }
+};
+
+ElementSig element_signature(const Geometry &g, const std::vector<double> &seg_a, const std::vector<int64_t> &segs,
+                             double tol) {
+    const size_t n = segs.size();
+    std::vector<double> mids(3 * n);
+    double mean[3] = {0.0, 0.0, 0.0};
+    for (size_t i = 0; i < n; i++)
+        for (int c = 0; c < 3; c++) {
+            const size_t q = static_cast<size_t>(3 * segs[i] + c);
+            mids[3 * i + c] = 0.5 * (g.seg_l[q] + g.seg_r[q]);
+        }
+    // `mids.mean(axis=0)`: a running sum over the rows, then / n
+    for (size_t i = 0; i < n; i++)
+        for (int c = 0; c < 3; c++) mean[c] = i == 0 ? mids[c] : mean[c] + mids[3 * i + c];
+    for (int c = 0; c < 3; c++) mean[c] = mean[c] / static_cast<double>(n);
+    std::vector<int64_t> key(3 * n);
+    for (size_t i = 0; i < n; i++)
+        for (int c = 0; c < 3; c++)
+            key[3 * i + c] = static_cast<int64_t>(std::nearbyint((mids[3 * i + c] - mean[c]) / tol));
+    std::vector<size_t> order(n);
+    for (size_t i = 0; i < n; i++) order[i] = i;
+    // `np.lexsort((k2, k1, k0))`: by k0, then k1, then k2, stable
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        for (int c = 0; c < 3; c++)
+            if (key[3 * a + c] != key[3 * b + c]) return key[3 * a + c] < key[3 * b + c];
+        return false;
+    });
+    ElementSig out;
+    for (size_t r = 0; r < n; r++) {
+        for (int c = 0; c < 3; c++) out.keys.push_back(key[3 * order[r] + c]);
+        out.radii.push_back(seg_a[static_cast<size_t>(segs[order[r]])]);
+        out.by_rank.push_back(segs[order[r]]);
+    }
+    return out;
+}
+
+// `_congruent_elements.sibling_sites` (momwire#2407): see `FeedRefine`.
+// `kept` the kept ports' (wire, u); `placed` every feed's (wire, u), u < 0
+// when it sits on no site.
+struct SiblingSite {
+    int64_t wire, u;
+    double arc;
+};
+std::vector<SiblingSite> sibling_sites(const WireArgs &args, const std::vector<std::pair<int64_t, int64_t>> &kept,
+                                       const std::vector<std::pair<int64_t, int64_t>> &placed) {
+    std::vector<SiblingSite> result;
+    if (kept.empty()) return result;
+    const double tol = 1e-6;
+    const size_t n_w = args.polylines.size();
+    const std::vector<int64_t> wire_elem = wire_to_element(args.polylines, tol);
+    int64_t n_elem = 0;
+    for (int64_t e : wire_elem) n_elem = std::max(n_elem, e + 1);
+    const Geometry g = build_geometry(args.polylines, args.n_per_edge, nullptr);
+    std::vector<double> seg_a(static_cast<size_t>(g.n_segs_total));
+    std::vector<int64_t> wire_of_seg(static_cast<size_t>(g.n_segs_total));
+    for (size_t w = 0; w < n_w; w++)
+        for (int64_t q = g.seg_offsets[w]; q < g.seg_offsets[w + 1]; q++) {
+            seg_a[static_cast<size_t>(q)] = args.radius_per_wire ? args.radius[w] : args.radius[0];
+            wire_of_seg[static_cast<size_t>(q)] = static_cast<int64_t>(w);
+        }
+    std::vector<ElementSig> canon;
+    std::vector<std::map<int64_t, int64_t>> rank_of(static_cast<size_t>(n_elem));
+    for (int64_t e = 0; e < n_elem; e++) {
+        std::vector<int64_t> segs;
+        for (size_t w = 0; w < n_w; w++)
+            if (wire_elem[w] == e)
+                for (int64_t q = g.seg_offsets[w]; q < g.seg_offsets[w + 1]; q++) segs.push_back(q);
+        canon.push_back(element_signature(g, seg_a, segs, tol));
+        for (size_t r = 0; r < canon.back().by_rank.size(); r++)
+            rank_of[static_cast<size_t>(e)][canon.back().by_rank[r]] = static_cast<int64_t>(r);
+    }
+    // the classes, keyed by signature (keys and radii; `by_rank` is not compared)
+    const auto same = [&](int64_t a, int64_t b) {
+        return !(canon[static_cast<size_t>(a)] < canon[static_cast<size_t>(b)]) &&
+               !(canon[static_cast<size_t>(b)] < canon[static_cast<size_t>(a)]);
+    };
+    // each kept site in canonical terms: (kind, rank, rank) with kind 0 a
+    // segment centre (second rank -1), 1 the knot between two segments
+    std::map<int64_t, std::set<std::array<int64_t, 3>>> wanted;  // class's first element -> sites
+    for (const auto &kv : kept) {
+        const int64_t w = kv.first, u = kv.second;
+        const int64_t e = wire_elem[static_cast<size_t>(w)];
+        int64_t first = e;
+        for (int64_t f = 0; f < e; f++)
+            if (same(f, e)) {
+                first = f;
+                break;
+            }
+        const auto &rank = rank_of[static_cast<size_t>(e)];
+        const int64_t base = g.seg_offsets[static_cast<size_t>(w)];
+        if (u % 2) {
+            wanted[first].insert({0, rank.at(base + (u - 1) / 2), -1});
+        } else {
+            const int64_t r1 = rank.at(base + u / 2 - 1), r2 = rank.at(base + u / 2);
+            wanted[first].insert({1, std::min(r1, r2), std::max(r1, r2)});
+        }
+    }
+    std::set<std::pair<int64_t, int64_t>> have(kept.begin(), kept.end());
+    std::set<std::pair<int64_t, int64_t>> out;
+    for (const auto &kv : wanted) {
+        std::vector<int64_t> group;
+        for (int64_t e = 0; e < n_elem; e++)
+            if (same(kv.first, e)) group.push_back(e);
+        if (group.size() < 2) continue;
+        for (int64_t e : group) {
+            const std::vector<int64_t> &by_rank = canon[static_cast<size_t>(e)].by_rank;
+            for (const auto &site : kv.second) {
+                int64_t w, u;
+                if (site[0] == 0) {
+                    const int64_t q = by_rank[static_cast<size_t>(site[1])];
+                    w = wire_of_seg[static_cast<size_t>(q)];
+                    u = 2 * (q - g.seg_offsets[static_cast<size_t>(w)]) + 1;
+                } else {
+                    const int64_t q1 = std::min(by_rank[static_cast<size_t>(site[1])],
+                                                by_rank[static_cast<size_t>(site[2])]);
+                    const int64_t q2 = std::max(by_rank[static_cast<size_t>(site[1])],
+                                                by_rank[static_cast<size_t>(site[2])]);
+                    w = wire_of_seg[static_cast<size_t>(q1)];
+                    if (wire_of_seg[static_cast<size_t>(q2)] != w || q2 != q1 + 1) continue;
+                    u = 2 * (q2 - g.seg_offsets[static_cast<size_t>(w)]);
+                }
+                if (have.count({w, u})) continue;
+                bool near = false;
+                for (const auto &p : placed)
+                    near = near || (p.first == w && (p.second < 0 || std::llabs(p.second - u) <= 2));
+                if (near) continue;
+                out.insert({w, u});
+            }
+        }
+    }
+    for (const auto &wu : out) {
+        // `_wire_arc`: the caller's knots, `np.cumsum` of each edge's h
+        const int64_t w = wu.first, u = wu.second;
+        const std::vector<double> &pl = args.polylines[static_cast<size_t>(w)];
+        std::vector<double> arc(1, 0.0);
+        double run = 0.0;
+        bool first = true;
+        for (size_t e = 0; e < args.n_per_edge[static_cast<size_t>(w)].size(); e++) {
+            const double *p0 = &pl[3 * e], *p1 = &pl[3 * e + 3];
+            const double v[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+            const double edge_len = std::sqrt((v[0] * v[0] + v[1] * v[1]) + v[2] * v[2]);
+            const int64_t n_e = args.n_per_edge[static_cast<size_t>(w)][e];
+            const double h = edge_len / static_cast<double>(n_e);
+            for (int64_t i = 0; i < n_e; i++) {
+                run = first ? h : run + h;
+                first = false;
+                arc.push_back(run);
+            }
+        }
+        const size_t k = static_cast<size_t>(u / 2);
+        result.push_back({w, u, u % 2 == 0 ? arc[k] : 0.5 * (arc[k] + arc[k + 1])});
+    }
+    return result;
+}
+
 }  // namespace
 
 FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short) {
@@ -728,21 +946,36 @@ FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short) {
         if (u % 2) sites[w].insert((u - 1) / 2);
         else out.on_knot = true;
     }
+    // momwire#2407: each broken element's congruent siblings, broken alike
+    {
+        std::vector<std::pair<int64_t, int64_t>> kept, all;
+        for (size_t i = 0; i < placed.size(); i++) {
+            if (out.ports[i]) kept.emplace_back(placed[i].first, placed[i].second);
+            all.emplace_back(args.feeds[i].wire, placed[i].first < 0 ? -1 : placed[i].second);
+        }
+        for (const SiblingSite &sb : sibling_sites(args, kept, all)) {
+            if (sb.u % 2) sites[sb.wire].insert((sb.u - 1) / 2);
+            out.siblings.emplace_back(sb.wire, sb.arc);
+        }
+    }
     for (const auto &kv : sites) out.sites[kv.first] = std::vector<int64_t>(kv.second.begin(), kv.second.end());
     return out;
 }
 
 WireSites feed_break_sites(const WireArgs &args, const Geometry &g, const FeedRefine &refine) {
     std::map<int64_t, std::set<int64_t>> sites;
+    const auto place = [&](int64_t wire, double s_f) {
+        const std::vector<double> &arc = g.per_wire[static_cast<size_t>(wire)].arc_at_knot;
+        const double slack = 1e-9 * std::max(arc.back(), 1.0);
+        const size_t k = nearest_knot(arc, s_f);
+        if (0 < k && k + 1 < arc.size() && std::fabs(arc[k] - s_f) <= slack)
+            sites[wire].insert(static_cast<int64_t>(k));
+    };
     for (size_t i = 0; i < args.feeds.size(); i++) {
         if (i >= refine.ports.size() || !refine.ports[i]) continue;
-        const WireArgs::Feed &f = args.feeds[i];
-        const std::vector<double> &arc = g.per_wire[static_cast<size_t>(f.wire)].arc_at_knot;
-        const double slack = 1e-9 * std::max(arc.back(), 1.0);
-        const size_t k = nearest_knot(arc, f.arc);
-        if (0 < k && k + 1 < arc.size() && std::fabs(arc[k] - f.arc) <= slack)
-            sites[f.wire].insert(static_cast<int64_t>(k));
+        place(args.feeds[i].wire, args.feeds[i].arc);
     }
+    for (const auto &sb : refine.siblings) place(sb.first, sb.second);
     WireSites out;
     for (const auto &kv : sites) out[kv.first] = std::vector<int64_t>(kv.second.begin(), kv.second.end());
     return out;

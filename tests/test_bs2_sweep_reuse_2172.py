@@ -100,9 +100,14 @@ def _port_sweep(s):
 
 @pytest.mark.parametrize("ground", sorted(GROUNDS))
 def test_a_sweep_reads_the_plan_at_every_frequency(ground, small_decks, routes):
-    # momwire#2407: feed_break is opt-in (Steve, 12-22); its halved fed
-    # segment breaks the dipoles' congruence and the free-space plan declines
-    # on cost. This pins the sweep's plan read on the flag-off basis.
+    # momwire#2407: feed_break is opt-in (Steve, 12-22). With it on the
+    # three dipoles are broken alike and stay congruent, but each halved
+    # centre cuts its dipole into four edges, and on this 39-segment deck
+    # (under the small-deck floor) THE COST RULE's per-edge charge declines
+    # the free-space plan (est. 2.50x the fill; 1.26x when the fed dipole
+    # was broken alone). Above the floor it is served and the sweep reads it
+    # (`test_feed_break_siblings_2407`). This pins the sweep's plan read on
+    # the flag-off basis.
     s = _three(True, feed_break=False, **GROUNDS[ground])
     assert s._swept_batched_available()
     s.compute_impedance_swept(K)
