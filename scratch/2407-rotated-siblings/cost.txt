@@ -1,0 +1,6 @@
+8 radials + mast                           wires    9  elements  15  cold     0.56 ms  memoised  0.035 ms
+16 radials + mast                          wires   17  elements  31  cold     0.96 ms  memoised  0.051 ms
+399 radials + mast (400 wires)             wires  400  elements 797  cold    59.12 ms  memoised  0.777 ms
+400 radials + mast                         wires  401  elements 799  cold    58.60 ms  memoised  0.767 ms
+14x14 lattice (420 wires, C4v)             wires  420  elements   7  cold    14.91 ms  memoised  0.789 ms
+400 random wires (no symmetry)             wires  400  elements   0  cold     1.88 ms  memoised  0.746 ms
