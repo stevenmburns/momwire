@@ -158,18 +158,25 @@ Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
 // without `keep_short` (`BSplineSeamEngine::build`).
 // `bspline.FEED_BREAK_MIN_H_OVER_A` (momwire#2407's guard).
 constexpr double FEED_BREAK_MIN_H_OVER_A = 4.0;
+// `siblings` (`_feed_break_siblings`, `_congruent_elements.sibling_sites`):
+// the breaks placed, with no source, on each congruent sibling of a broken
+// element (a translate of it: `wire_to_element`'s elements, grouped by the
+// geometric part of ArrayBlock's shape signature on the caller's mesh), at
+// the corresponding segment centre (halved, so in `sites` too) or knot; per
+// break its wire and arclength, sorted by (wire, half position).
 struct FeedRefine {
     WireSites sites;
     std::vector<bool> ports;
     bool on_knot = false;
     bool declined = false;
     bool short_kept = false;
+    std::vector<std::pair<int64_t, double>> siblings;
 };
 FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short = false);
 
 // `_feed_break_sites(geom)`: per wire, the interior knots of the SOLVED mesh
-// a kept port (`refine.ports`) sits on (each halved centre among them),
-// ascending.
+// a kept port (`refine.ports`) or a sibling break (`refine.siblings`) sits
+// on (each halved centre among them), ascending.
 WireSites feed_break_sites(const WireArgs &args, const Geometry &g, const FeedRefine &refine);
 
 // `_build_basis_polynomials` (with `_wire_endpoint_status` and

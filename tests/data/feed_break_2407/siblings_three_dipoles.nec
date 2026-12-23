@@ -1,0 +1,12 @@
+CM momwire#2407 invented three identical dipoles, the first fed at its centre;
+CM the second drawn the other way round, so its sibling break is mapped
+CE
+GW 1,21,0.,-2.5,12.,0.,2.5,12.,.002
+GW 2,21,3.,2.5,12.,3.,-2.5,12.,.002
+GW 3,21,6.,-2.5,12.,6.,2.5,12.,.002
+GE 0,-1
+FR 0,1,0,0,28.5
+GN -1
+EX 0,1,11,0,1.,0.
+RP 0,1,13,1000,90.,0.,0.,30.,0.
+EN
