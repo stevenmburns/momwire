@@ -81,6 +81,7 @@ from .hmatrix import (
     HMatrixSolver,
 )
 from ._vec3 import norm3
+from ._congruent_elements import element_signature, wire_to_element
 
 
 # ----------------------------------------------------------------------
@@ -152,60 +153,9 @@ def _basis_to_wire(supp_seg, wire_basis_global):
     return b2w
 
 
-def wire_to_element(wires_polylines, tol=1e-6):
-    """Group polylines into electrically connected elements by shared anchors.
-
-    Two polylines belong to the same element when any of their anchor points
-    coincide (within `tol`): wires inside one array element meet end-to-end at
-    junction nodes, while distinct elements are spatially separated. Pure
-    geometry — no junction list or builder metadata needed.
-
-    Returns (wire_elem, n_elem) where `wire_elem[w]` is the element id of wire
-    `w`, with element ids assigned in order of first appearance (so wire 0 is
-    always in element 0).
-
-    Public (#932) because callers outside momwire ask the same question this
-    solver does — "is this geometry an array, and of how many elements?" — and
-    a second spelling of the rule would drift from the one the partition
-    actually uses. Takes bare polylines, so it answers without a solver.
-    """
-    n_w = len(wires_polylines)
-    parent = list(range(n_w))
-
-    def find(a):
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]
-            a = parent[a]
-        return a
-
-    def union(a, b):
-        ra, rb = find(a), find(b)
-        if ra != rb:
-            parent[max(ra, rb)] = min(ra, rb)
-
-    # Map each rounded anchor coordinate to the wires that touch it, unioning
-    # every wire that shares a node. Rounding to a `tol` grid merges anchors
-    # that are coincident to ~1e-12 (consecutive segments / junctions) while
-    # keeping distinct elements (separated by >> tol) apart.
-    coord_to_wire = {}
-    for w, pl in enumerate(wires_polylines):
-        for pt in np.asarray(pl, dtype=float):
-            key = tuple(np.round(pt / tol).astype(np.int64))
-            prev = coord_to_wire.get(key)
-            if prev is None:
-                coord_to_wire[key] = w
-            else:
-                union(prev, w)
-
-    # Relabel component roots to dense element ids in order of first appearance.
-    roots = [find(w) for w in range(n_w)]
-    label_of_root = {}
-    wire_elem = np.empty(n_w, dtype=np.int64)
-    for w, r in enumerate(roots):
-        if r not in label_of_root:
-            label_of_root[r] = len(label_of_root)
-        wire_elem[w] = label_of_root[r]
-    return wire_elem, len(label_of_root)
+# `wire_to_element` (public, #932) lives in `_congruent_elements` since
+# momwire#2407: `feed_break` decides its sibling breaks by the same notion of
+# an element, and of a shape, that this module groups by.
 
 
 # Pre-#932 spelling. antennaknobs pins momwire exactly, so its call site keeps
@@ -348,10 +298,8 @@ def _shape_classes(geom, seg_groups, seg_a, groups, supp_seg, polys, tol=1e-6):
     sigs = []
     for segs, bases in zip(seg_groups, groups):
         segs = np.asarray(segs)
-        mids = 0.5 * (seg_l[segs] + seg_r[segs])
-        mids = mids - mids.mean(axis=0)
-        key = np.round(mids / tol).astype(np.int64)
-        order = np.lexsort((key[:, 2], key[:, 1], key[:, 0]))
+        # the geometric part, which `feed_break`'s siblings share (momwire#2407)
+        geo, order = element_signature(seg_l, seg_r, seg_a, segs, tol)
         # Global segment -> its rank in THIS element's canonical order, so a
         # basis's support is named the same way on every translate.
         rank = np.full(seg_l.shape[0], -1, dtype=np.int64)
@@ -361,13 +309,7 @@ def _shape_classes(geom, seg_groups, seg_a, groups, supp_seg, polys, tol=1e-6):
             live = np.nonzero(np.any(polys[b] != 0.0, axis=1))[0]
             local = np.sort(rank[supp_seg[b][live]])
             rows.append(local.tobytes())
-        sigs.append(
-            key[order].tobytes()
-            + bytes(str(key.shape), "ascii")
-            + np.asarray(seg_a[segs], dtype=np.float64)[order].tobytes()
-            + b"||"
-            + b"//".join(sorted(rows))
-        )
+        sigs.append(geo + b"||" + b"//".join(sorted(rows)))
     label_of_sig = {}
     shape_of_elem = np.empty(len(seg_groups), dtype=np.int64)
     for e, s in enumerate(sigs):
