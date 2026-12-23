@@ -516,12 +516,20 @@ def _condition_1(polylines, axial, axis, tol, labels=None):
 
 
 def _first_vertex_index(polylines, wires):
-    """A k-d tree over the first vertex of each of `wires` (positions in the
-    list, not wire numbers). Imported here: only a route deck pays for
-    scipy.spatial."""
+    """A k-d tree over the first and last vertex of each of `wires`
+    (positions in the list, not wire numbers), one 6-vector a wire. Both
+    ends, not the first alone (momwire#2407): N radials share their hub
+    vertex, so a first-vertex ball held every radial and the search grew as
+    N squared (0.6 s at 400 radials). Imported here: only a route deck pays
+    for scipy.spatial."""
     from scipy.spatial import cKDTree
 
-    return cKDTree(np.array([polylines[u][0] for u in wires], dtype=float))
+    return cKDTree(
+        np.array(
+            [np.concatenate([polylines[u][0], polylines[u][-1]]) for u in wires],
+            dtype=float,
+        )
+    )
 
 
 def _image_of(polylines, wires, index, a, tol, taken):
@@ -529,13 +537,14 @@ def _image_of(polylines, wires, index, a, tol, taken):
     within `tol` of the rotated polyline `a` vertex for vertex, else None.
 
     The k-d tree only narrows the candidates: any wire within `tol` vertex
-    for vertex has its FIRST vertex within `tol`, so the ball (drawn a little
-    wider, for the tree's own rounding of the distance) holds every wire the
-    full scan would accept, and visiting it in list order picks the same one.
+    for vertex has its first and its last vertex each within `tol`, so its
+    6-vector within sqrt(2) `tol`, and the ball (drawn wider, 3 `tol`, for
+    the tree's own rounding of the distance) holds every wire the full scan
+    would accept, and visiting it in list order picks the same one.
     That keeps the answer the brute-force scan's (momwire#1029) at a cost
     that does not grow as wires squared — a 3,799-wire ground grid
     (momwire#1897) was the case that needed it."""
-    for i in sorted(index.query_ball_point(a[0], r=2.0 * tol)):
+    for i in sorted(index.query_ball_point(np.concatenate([a[0], a[-1]]), r=3.0 * tol)):
         u = wires[i]
         b = polylines[u]
         if b.shape != a.shape:
