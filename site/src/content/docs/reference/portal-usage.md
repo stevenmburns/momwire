@@ -119,10 +119,12 @@ B-spline physics at degree 1, so pairing it with the default is the cheapest
 convergence check available. `hmatrix` and `arrayblock` are the **solve**
 axis, not a physics choice: the same B-spline operator held compressed and
 solved iteratively, so a large array answers without a dense fill.
-`arrayblock` is the one to reach for on a repeated-element array — identical
-elements on a regular lattice become an FFT convolution over the element grid
-— and it degrades to the hierarchical solve on a deck with no repeated
-structure, so it is safe to leave on. Its answers must agree with `bs2`'s;
+`arrayblock` is the one to reach for on a large repeated-element array —
+identical elements at one height on a regular lattice become an FFT
+convolution over the element grid — and it degrades to the hierarchical
+solve on a deck with no repeated structure, so it is safe to leave on. It is
+not faster on a small one: below about 16 elements and 2,500 unknowns the
+dense `bs2` command answers sooner ([choosing an engine](/reference/choosing-an-engine/#runtime)). Its answers must agree with `bs2`'s;
 if they do not, the deck is telling you about conditioning, not about basis.
 **There is no razor command here.** The tent-basis, razor-blade formulation
 NEC-5 identifies with (`razor2p`) is not a nec2 engine: a NEC-2 deck puts
