@@ -1658,7 +1658,12 @@ FEATURES: dict[str, Feature] = {
         # under 4 radii) holds only where the exact ring kernel does not run
         # on the deck as broken (2026-12-23): with the kernel a ladder past
         # it continues its curve, without it the reduced kernel's excess on
-        # the break's segments grows. Line 2 names the feature only where a
+        # the break's segments grows. "auto" asks a break's segments for its
+        # gap estimate only under 20 radii above ground
+        # (`EXACT_KERNEL_AUTO_BREAK_H_OVER_A`, 2026-12-23; buried ones always):
+        # above it the kernel's move at a break is a tenth or less of the
+        # rung's own mesh error, so an ordinary mesh keeps the sector route
+        # and the reduced-kernel cost. Line 2 names the feature only where a
         # solve broke the basis (`stamp_acted`): a declined break, a run of
         # ports and the NEC-5 seam's knot feeds print the off printout,
         # line 2 included (tests/test_feed_break_guard_kernel_2407.py).

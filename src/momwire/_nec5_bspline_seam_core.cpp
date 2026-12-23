@@ -203,7 +203,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
     // formed so far: on when the route serves it and some segment it can
     // correct is shorter than 3 radii -- every segment, a buried one included
     // (momwire#2418) -- or the error estimate at a reduced-kernel node gap or
-    // `feed_break` break exceeds `EXACT_KERNEL_AUTO_GAP_ERROR`. A coaxial line
+    // `feed_break` break exceeds `EXACT_KERNEL_AUTO_GAP_ERROR` (a break's
+    // segments asked where `break_segment_asked`, momwire#2407). A coaxial line
     // across a radius step takes its cross job in `add_exact_correction`.
     const auto auto_kernel = [&in](const BSplineFront &f) {
         // `_solved_wires`: the skipped seam pieces as solved wires

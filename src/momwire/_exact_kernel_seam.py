@@ -84,6 +84,31 @@ GAP_ESTIMATE_Z_OVER_ETA = 10.0
 # of the largest five-figure mantissa (0.5 / 99999), so a five-figure
 # printout is unaffected where the switch stays off.
 EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6
+# momwire#2407: a `feed_break` break's two segments are asked by the estimate
+# only where the SOLVED segment is shorter than this many radii -- above the
+# ground; a buried one is always asked (momwire#2418).
+#
+# The estimate does not over-read at a break. Measured against the kernel's
+# own move there (scratch/2407-break-kernel: ten invented decks, the break's
+# halves at 2.5 to 500 radii; the break's share is the kernel's move with the
+# break less its move on the unbroken deck), the shunt a break adds is 0.6 to
+# 0.8 of w eps a f(h/a) -- the node-gap table holds at a break -- so the
+# estimate bounds the share to within its |Z| <= 10 eta proxy (est / share
+# 0.8 on a 17 eta vertical, 1.4 on a full wave, 65 on a half wave). It is the
+# 5e-6 target a break cannot meet: the share is 3e-6 to 1.4e-3 of |Z| at 20
+# radii and over, so the estimate engaged the kernel at every break, and with
+# it the dense solve (no sector route) and 25-40 % of the wall at fine
+# meshes.
+#
+# What skipping it leaves, at 20 radii and over: the whole kernel move is at
+# most 1.5e-3 of |Z| (a trap dipole's trap ports, 30.8 radii) and the
+# break's share of it 1.4e-3; the rung's own discretisation error (against
+# the deck's finest kernel answer, a lower bound) is 9 to 3000 times the
+# share and 4.5 times the whole move or more; and on every rung from 5 radii
+# up the kernel-free answer is the nearer of the two to that finest answer.
+# Between 10 and 20 radii the discretisation error is 4.5 to 19 times the
+# share, at 5 to 6.25 two to three times, and at 2.5 the share exceeds it.
+EXACT_KERNEL_AUTO_BREAK_H_OVER_A = 20.0
 
 # The route refusals, one spelling for every family (momwire#1408).
 RESTRICTED_ROUTE_REFUSAL = (
@@ -133,6 +158,14 @@ def gap_excess(h_over_a):
     x1, y1 = t[i + 1]
     slope = math.log(y1 / y0) / math.log(x1 / x0)
     return y0 * math.exp(slope * math.log(x / x0))
+
+
+def break_segment_asked(h, a, below):
+    """Whether "auto"'s estimate asks one of a `feed_break` break's two
+    solved segments (momwire#2407): a buried one always (momwire#2418), an
+    above-ground one only under `EXACT_KERNEL_AUTO_BREAK_H_OVER_A` radii. The
+    executables' C++ mirrors it (`bspline::break_segment_asked`)."""
+    return bool(below) or float(h) < EXACT_KERNEL_AUTO_BREAK_H_OVER_A * float(a)
 
 
 def gap_error_estimate(k_abs, a, h):

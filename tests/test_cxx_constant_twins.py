@@ -1,7 +1,8 @@
 """Two sets of constants that live once in Python and once in C++, held equal.
 
 1. `exact_kernel="auto"` (momwire#2418): the node-gap excess table, the 10.0
-   of the estimate, the 5e-6 threshold and the 3-radii rule
+   of the estimate, the 5e-6 threshold and the 3-radii rule, and the
+   20-radii rule for a `feed_break` break's segments (momwire#2407)
    (`_exact_kernel_seam` / `_bspline_fill_core`).
 2. The transmitted table's lattice rule (momwire#2215)
    (`_sommerfeld_transmitted` / `_somm_transmitted_core`).
@@ -39,6 +40,9 @@ def test_the_gate_constants_are_pythons():
     assert c["gap_estimate_z_over_eta"] == SEAM.GAP_ESTIMATE_Z_OVER_ETA
     assert c["exact_kernel_auto_gap_error"] == SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
     assert c["gap_excess_reduced"] == [tuple(r) for r in SEAM.GAP_EXCESS_REDUCED]
+    assert (
+        c["exact_kernel_auto_break_h_over_a"] == SEAM.EXACT_KERNEL_AUTO_BREAK_H_OVER_A
+    )
 
 
 def _ratios():
@@ -64,6 +68,18 @@ def test_the_gap_threshold_is_crossed_at_the_same_double():
     t = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
     for est in (0.0, t / 2, math.nextafter(t, 0.0), t, math.nextafter(t, 1.0), 2 * t):
         assert acc.bspline_exact_kernel_gap_engages(est) == (est > t), est
+
+
+def test_the_break_rule_is_crossed_at_the_same_double():
+    x = SEAM.EXACT_KERNEL_AUTO_BREAK_H_OVER_A
+    for a in (1e-4, 1e-3, 1.3e-3, 6e-3):
+        edge = x * a
+        hs = (0.5 * edge, math.nextafter(edge, 0.0), edge, math.nextafter(edge, 1.0))
+        for h in (*hs, 2.0 * edge):
+            for below in (False, True):
+                want = SEAM.break_segment_asked(h, a, below)
+                assert acc.bspline_break_segment_asked(h, a, below) == want
+                assert want == (below or h < edge), (h, a, below)
 
 
 SOIL = dict(ground_z=0.0, ground_eps=(13.0, 0.005), ground_model="sommerfeld")
@@ -124,6 +140,7 @@ def _cxx_parts(s):
         bool(s.extended_kernel),
         abs(complex(s.k)),
         k_below,
+        {int(w): [int(k) for k in ks] for w, ks in s._feed_break_sites(geom).items()},
     )
 
 
@@ -253,3 +270,68 @@ def test_the_two_lattice_rules_agree_everywhere(eps_r, sigma):
                 below = _both(et, kp, r * (1.0 - 1e-12))[i]
                 above = _both(et, kp, r * (1.0 + 1e-12))[i]
                 assert below != above, (et, kp, r)
+
+
+# -- a feed_break break's segments (momwire#2407) ---------------------------
+
+
+def _broken(h_over_a, k, *, nseg=9, buried=False, extended=False, skip=()):
+    """One wire fed at its centre segment's centre, `feed_break` on: the
+    break halves that segment, so its two solved segments are `h_over_a` / 2
+    radii long, and the rest `h_over_a`."""
+    a = 1e-3
+    h = h_over_a * a
+    z = -1.0 if buried else 5.0
+    length = nseg * h
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return BSplineSolver(
+            wires=[np.array([(0.0, -length / 2, z), (0.0, length / 2, z)])],
+            n_per_edge_per_wire=[[nseg]],
+            feeds=[(0, length / 2, 1.0 + 0j)],
+            wavelength=2.0 * math.pi / k,
+            wire_radius=a,
+            extended_kernel=extended,
+            exact_kernel="auto",
+            exact_kernel_auto_skip=skip,
+            feed_break=True,
+            **(SOIL if buried else {}),
+        )
+
+
+_BREAK_SHAPES = [{}, {"extended": True}, {"skip": (0,)}, {"buried": True}]
+
+
+@pytest.mark.parametrize("shape", _BREAK_SHAPES, ids=str)
+def test_the_two_gates_decide_alike_at_a_break(shape):
+    """Both sides of the 20-radii rule (the halves at 20 -+ 1e-9), and of
+    the estimate's threshold under it, decided the same by Python and C++."""
+    x = 2.0 * SEAM.EXACT_KERNEL_AUTO_BREAK_H_OVER_A
+    ratios = [8.0, 12.5, 25.0, x * (1 - 1e-9), x * (1 + 1e-9), 60.0, 400.0]
+    seen = set()
+    for r in ratios:
+        for k in (1e-8, 1e-4, 1e-2, 0.1, 1.0, 6.0):
+            s = _broken(r, k, **shape)
+            assert s._feed_break_sites(s._build_geometry()), (r, k)
+            seen.add(_assert_same_decision(s, (r, k)))
+    # free space under the reduced kernel crosses the gate; the extended
+    # kernel and a skipped wire never engage it there; a buried break always
+    # is asked, and its soil's |k_m| crosses it too
+    want = {False} if shape.get("extended") or shape.get("skip") else {False, True}
+    assert seen == want
+
+
+def test_an_above_ground_break_at_20_radii_is_not_asked():
+    """The halves just over 20 radii: no estimate at the break, whatever k;
+    just under it: the break's estimate itself. Both gates agree."""
+    edge = 2.0 * SEAM.EXACT_KERNEL_AUTO_BREAK_H_OVER_A
+    for k in (1e-2, 1.0, 6.0):
+        over = _broken(edge * (1 + 1e-9), k)
+        assert over._exact_kernel_gap_estimate() == 0.0
+        assert _assert_same_decision(over, k) is False
+        under = _broken(edge * (1 - 1e-9), k)
+        h = edge * (1 - 1e-9) * 1e-3 / 2.0
+        assert under._exact_kernel_gap_estimate() == pytest.approx(
+            SEAM.gap_error_estimate(k, 1e-3, h), rel=1e-12
+        )
+        _assert_same_decision(under, k)
