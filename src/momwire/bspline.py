@@ -713,7 +713,8 @@ class FeedBreakDeclined(UserWarning):
     """`feed_break` is on, but a point port does not sit on one of its
     wire's interior knots or segment centres (the middle of a segment off
     its centre, or a wire's end), or the segments beside its break would be
-    under `FEED_BREAK_MIN_H_OVER_A` radii long (momwire#2407). That port is
+    under `FEED_BREAK_MIN_H_OVER_A` radii long where the exact ring kernel
+    does not run (momwire#2407). That port is
     solved as the flag-off route solves it. Warned only when the feature
     was asked for (its keyword True, or its variable on), not when it is
     merely on by default: a decline is then the rule, not news."""
@@ -729,6 +730,14 @@ class FeedBreakDeclined(UserWarning):
 # 7.15 MHz); at 3.79 radii it stops (flat), and at 3.37 and below the cut
 # spelling's own short-segment fault takes over (bs2's reduced kernel on a
 # node gap's segments). 4 sits in that gap.
+#
+# Since 2026-12-23 the guard holds only where the exact ring kernel does NOT
+# run on the deck as broken (`_feed_break_kernel_runs`). The fault it guards
+# is the reduced kernel's; with the exact kernel at the break, a ladder run
+# past the guard continues the curve it was on (an inverted V to h/a 1.3, a
+# crossing rod to 2.08, a buried dipole to 1.56), where the guard put a step
+# in it (24 ohm on the rod). Without the kernel the excess still grows as the
+# segments shorten (momwire#2407, the 12-23 study).
 FEED_BREAK_MIN_H_OVER_A = 4.0
 
 
@@ -3819,8 +3828,10 @@ class BSplineSolver(
           rule, not a refusal.
         - a port neither on a knot nor on a segment centre, or on a wire's
           end, and a port whose solved segments beside the break would be
-          under `FEED_BREAK_MIN_H_OVER_A` radii (the guard): declined, warned
-          once when the feature was asked for (`FeedBreakDeclined`).
+          under `FEED_BREAK_MIN_H_OVER_A` radii where the exact ring kernel
+          does not run on the deck as broken (the guard,
+          `_feed_break_kernel_runs`): declined, warned once when the feature
+          was asked for (`FeedBreakDeclined`).
 
         Read off the wires, counts, radii and feeds alone."""
         cached = getattr(self, "_feed_refine_cache", None)
@@ -3862,9 +3873,9 @@ class BSplineSolver(
                 FeedBreakDeclined,
                 stacklevel=4,
             )
-        ports = set()
-        kept: dict[int, int] = {}
-        sites: dict[int, set] = {}
+        # Per broken port: (feed index, wire, u). `short` holds the ports the
+        # guard reads under FEED_BREAK_MIN_H_OVER_A radii, with that ratio.
+        clear = []
         short = []
         for i, p in enumerate(placed):
             if p is None:
@@ -3883,27 +3894,62 @@ class BSplineSolver(
                 else min(float(h[u // 2 - 1]), float(h[u // 2]))
             )
             if h_s < FEED_BREAK_MIN_H_OVER_A * a:
-                short.append((w, h_s / a))
-                continue
-            ports.add(i)
-            kept[i] = u
-            if u % 2:
-                sites.setdefault(w, set()).add((u - 1) // 2)
+                short.append((i, w, u, h_s / a))
             else:
-                self._feed_on_knot = True
+                clear.append((i, w, u))
+        if short:
+            # The guard holds only where the exact ring kernel does NOT run
+            # (momwire#2407, 12-23 study): with the kernel, a break between
+            # short segments continues the converging curve; without it,
+            # bs2's reduced kernel adds an excess on the break's own
+            # segments that grows as they shorten. Whether the kernel runs
+            # can depend on the break itself ("auto" asks the break's halves
+            # and its gap estimate), so the order is explicit: the break is
+            # formed first, every short port with it, and "auto" is asked
+            # on that solved mesh (`_feed_break_kernel_runs`). The kernel is
+            # one decision for the whole deck, so the short ports are kept
+            # or declined together. Declined, the mesh is the guarded one,
+            # whose segments are never shorter than the trial's and whose
+            # gaps are a subset of its, so "auto" engages there no more
+            # readily (the solver asks it again, on that mesh).
+            out = self._feed_refine_commit(clear + [s[:3] for s in short])
+            if self._feed_break_kernel_runs():
+                return out
+            # what the trial formed, on the trial mesh, is dropped with it
+            self._cached_geometry = None
+            self._feed_break_cache = None
+        out = self._feed_refine_commit(clear)
         if short and asked:
             warnings.warn(
                 "feed_break: "
                 + ", ".join(
                     f"the port on wire {w} would break between segments "
                     f"{r:.3g} radii long"
-                    for w, r in short
+                    for _i, w, _u, r in short
                 )
                 + f", under the {FEED_BREAK_MIN_H_OVER_A:g} below which the break "
-                "stops helping, so it is solved without the break (momwire#2407)",
+                "stops helping without the exact kernel, which does not run "
+                "here, so it is solved without the break (momwire#2407)",
                 FeedBreakDeclined,
                 stacklevel=4,
             )
+        return out
+
+    def _feed_refine_commit(self, broken):
+        """`_feed_refine_sites`' result for the ports `broken` (``[(feed
+        index, wire, u)]``), kept as this solver's: `_feed_break_ports`,
+        `_feed_break_at`, `_feed_on_knot` and the cache."""
+        ports = set()
+        kept: dict[int, int] = {}
+        sites: dict[int, set] = {}
+        self._feed_on_knot = False
+        for i, w, u in broken:
+            ports.add(i)
+            kept[i] = u
+            if u % 2:
+                sites.setdefault(w, set()).add((u - 1) // 2)
+            else:
+                self._feed_on_knot = True
         self._feed_break_ports = frozenset(ports)
         # Each kept port's half-segment position, for the sector route's
         # check that the breaks map onto themselves (`_feed_break_step_aside`).
@@ -3911,6 +3957,28 @@ class BSplineSolver(
         out = {w: tuple(sorted(v)) for w, v in sorted(sites.items())}
         self._feed_refine_cache = out
         return out
+
+    def _feed_break_kernel_runs(self):
+        """Whether the exact ring kernel runs on the DENSE solve of this deck
+        as `_feed_refine_sites` has broken it so far: the guard's question
+        (momwire#2407). Route-independent, as `_feed_break_step_aside` is: a
+        break the sector route cannot serve under the kernel steps the deck
+        aside to the dense solve, which takes it. `exact_kernel=False`: no;
+        True on a route that serves it: yes; "auto": its engagement test on
+        the solved mesh (`_exact_kernel_auto_engages`), which keeps its
+        estimate for the solver's own resolution to recompute."""
+        requested = self.exact_kernel_requested
+        if requested is False:
+            return False
+        if not self._serves_exact_kernel or self.use_singular_enrichment:
+            return False
+        if self._exact_kernel_buried() and not self._exact_kernel_buried_served():
+            return False
+        if self._exact_kernel_lossy():
+            return False
+        if requested is True:
+            return True
+        return bool(self._exact_kernel_auto_engages())
 
     def _feed_break_acts(self):
         """Whether `feed_break` breaks the basis anywhere on this deck: a
@@ -4010,13 +4078,7 @@ class BSplineSolver(
         no sector route asked) and its engagement test."""
         if self.exact_kernel_requested != "auto" or not self._feed_break_acts():
             return False
-        if not self._serves_exact_kernel or self.use_singular_enrichment:
-            return False
-        if self._exact_kernel_buried() and not self._exact_kernel_buried_served():
-            return False
-        if self._exact_kernel_lossy():
-            return False
-        return bool(self._exact_kernel_auto_engages())
+        return self._feed_break_kernel_runs()
 
     def _inserted_knots(self, geom, w_idx):
         """The knots of wire `w_idx` that `feed_break` added to the solved

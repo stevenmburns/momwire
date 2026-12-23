@@ -653,7 +653,7 @@ size_t nearest_knot(const std::vector<double> &arc, double s_f) {
 
 }  // namespace
 
-FeedRefine feed_refine_sites(const WireArgs &args) {
+FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short) {
     FeedRefine out;
     // per feed: its wire and half-segment position (2k on knot k, 2s + 1 on
     // segment s's centre), wire -1 when declined
@@ -718,8 +718,11 @@ FeedRefine feed_refine_sites(const WireArgs &args) {
         const double h_s = (u % 2) ? 0.5 * h[static_cast<size_t>((u - 1) / 2)]
                                    : std::min(h[static_cast<size_t>(u / 2 - 1)], h[static_cast<size_t>(u / 2)]);
         if (h_s < FEED_BREAK_MIN_H_OVER_A * a) {
-            out.declined = true;
-            continue;
+            if (!keep_short) {
+                out.declined = true;
+                continue;
+            }
+            out.short_kept = true;
         }
         out.ports[i] = true;
         if (u % 2) sites[w].insert((u - 1) / 2);

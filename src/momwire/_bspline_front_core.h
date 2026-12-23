@@ -151,6 +151,11 @@ Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
 // under FEED_BREAK_MIN_H_OVER_A radii: `declined` (Python solves it as
 // off, with a FeedBreakDeclined warning when the feature was asked for). `on_knot` is set when a kept port sits on an
 // interior knot (broken there with no halving).
+// The guard holds only where the exact kernel does not run on the deck as
+// broken (`_feed_break_kernel_runs`), which the caller decides: with
+// `keep_short` a port under the guard is kept and `short_kept` set, so the
+// caller can ask "auto" on that front and, when it stays off, call again
+// without `keep_short` (`BSplineSeamEngine::build`).
 // `bspline.FEED_BREAK_MIN_H_OVER_A` (momwire#2407's guard).
 constexpr double FEED_BREAK_MIN_H_OVER_A = 4.0;
 struct FeedRefine {
@@ -158,8 +163,9 @@ struct FeedRefine {
     std::vector<bool> ports;
     bool on_knot = false;
     bool declined = false;
+    bool short_kept = false;
 };
-FeedRefine feed_refine_sites(const WireArgs &args);
+FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short = false);
 
 // `_feed_break_sites(geom)`: per wire, the interior knots of the SOLVED mesh
 // a kept port (`refine.ports`) sits on (each halved centre among them),

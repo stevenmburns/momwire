@@ -198,6 +198,38 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
 
     auto fr = std::make_shared<BSplineFront>();
     fr->args = wire_args(in);
+    // `exact_kernel="auto"` (`_resolve_exact_kernel_auto`) on the front as
+    // formed so far: on when the route serves it and some segment it can
+    // correct is shorter than 3 radii -- every segment, a buried one included
+    // (momwire#2418) -- or the error estimate at a reduced-kernel node gap or
+    // `feed_break` break exceeds `EXACT_KERNEL_AUTO_GAP_ERROR`. A coaxial line
+    // across a radius step takes its cross job in `add_exact_correction`.
+    const auto auto_kernel = [&in](const BSplineFront &f) {
+        // `_solved_wires`: the skipped seam pieces as solved wires
+        std::vector<uint8_t> skip(f.args.polylines.size(), 0);
+        for (size_t w = 0; w < skip.size(); w++) {
+            const int64_t input = f.dedup.active ? f.dedup.kept[w] : static_cast<int64_t>(w);
+            for (int64_t k : in.exact_auto_skip)
+                if (k == input) skip[w] = 1;
+        }
+        // momwire#2418: every segment, a buried one included (bs2 corrects
+        // both media's coaxial pairs); else the node gaps' error estimate
+        if (bspline::exact_kernel_auto(f.geom, f.radii, nullptr, &skip)) return true;
+        // `omega` and `k` as below (`self.k`), and `_buried_medium()`'s k_m
+        const double c = 1.0 / std::sqrt(BSPLINE_EPS * BSPLINE_MU);
+        const double omega = (2.0 * 3.141592653589793) * (c / in.wavelength);
+        const double k = omega / c;
+        double k_below = 0.0;
+        if (f.buried)
+            k_below = std::abs(bspline::buried_medium(in.ground_eps_r, in.ground_sigma, omega, BSPLINE_EPS, k).k_m);
+        std::vector<std::pair<int64_t, bool>> gaps;
+        for (const auto &gp : f.args.node_gaps) gaps.emplace_back(gp.wire, gp.at_start);
+        const double est = bspline::exact_kernel_gap_estimate(f.geom, f.radii, gaps, f.args.junctions,
+                                                              f.buried ? &f.basis.below_wire : nullptr, &skip,
+                                                              in.extended_kernel, k, k_below,
+                                                              f.feed_breaks.empty() ? nullptr : &f.feed_breaks);
+        return bspline::exact_kernel_gap_engages(est);
+    };
     try {
         fr->dedup = bspline::drop_duplicated_wires(fr->args);
         // momwire#2222: `BSplineSolver.__init__`'s order, the dedup first
@@ -212,28 +244,44 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         const bool feed_break = ::ni_eval::requested_features().feed_break;
         bspline::FeedRefine refine;
         if (feed_break) {
-            refine = bspline::feed_refine_sites(fr->args);
+            // every short port kept for now: the guard is decided below, on
+            // the front as broken (`_feed_refine_sites`' order)
+            refine = bspline::feed_refine_sites(fr->args, /*keep_short=*/true);
             // a declined port is solved without the break, as Python solves
             // it (whose FeedBreakDeclined advisory, written only when the
             // feature was asked for, this copy does not write)
         }
-        fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge,
-                                           refine.sites.empty() ? nullptr : &refine.sites);
-        const bspline::WireSites breaks =
-            feed_break ? bspline::feed_break_sites(fr->args, fr->geom, refine) : bspline::WireSites();
-        fr->feed_breaks = breaks;
         fr->radii = fr->args.radius;
         if (!fr->args.radius_per_wire) fr->radii.assign(fr->args.polylines.size(), fr->args.radius[0]);
         std::vector<std::pair<int64_t, bool>> gap_members;
         for (const auto &gp : fr->args.node_gaps) gap_members.emplace_back(gp.wire, gp.at_start);
-        fr->basis = bspline::build_basis(fr->geom, fr->args.polylines, fr->args.junctions, fr->radii, in.has_ground,
-                                         in.ground_z, 2, in.has_ground && in.ground_eps_given, gap_members,
-                                         fr->args.labels.empty() ? nullptr : &fr->args.labels,
-                                         breaks.empty() ? nullptr : &breaks);
-        // a wire below the interface (momwire#1517 step 4): the buried fill,
-        // wholly below so far (step 4a); a crossing junction's ports are its
-        // own (`_node_gap_crossing_junctions`), so before the port columns
-        for (uint8_t v : fr->basis.below_wire) fr->buried = fr->buried || v != 0;
+        // the solved mesh, the breaks and the basis `refine` gives
+        const auto form = [&](const bspline::FeedRefine &r) {
+            fr->geom = bspline::build_geometry(fr->args.polylines, fr->args.n_per_edge,
+                                               r.sites.empty() ? nullptr : &r.sites);
+            fr->feed_breaks =
+                feed_break ? bspline::feed_break_sites(fr->args, fr->geom, r) : bspline::WireSites();
+            fr->basis = bspline::build_basis(fr->geom, fr->args.polylines, fr->args.junctions, fr->radii,
+                                             in.has_ground, in.ground_z, 2, in.has_ground && in.ground_eps_given,
+                                             gap_members, fr->args.labels.empty() ? nullptr : &fr->args.labels,
+                                             fr->feed_breaks.empty() ? nullptr : &fr->feed_breaks);
+            // a wire below the interface (momwire#1517 step 4): the buried
+            // fill, wholly below so far (step 4a)
+            fr->buried = false;
+            for (uint8_t v : fr->basis.below_wire) fr->buried = fr->buried || v != 0;
+        };
+        form(refine);
+        // momwire#2407's guard (`FEED_BREAK_MIN_H_OVER_A`) holds only where
+        // the exact kernel does not run: with short ports kept, "auto" is
+        // asked on that front, and when it stays off they are declined
+        // together and the front formed again without them
+        // (`_feed_break_kernel_runs`; this route's kernel is always "auto").
+        if (refine.short_kept && !auto_kernel(*fr)) {
+            refine = bspline::feed_refine_sites(fr->args, /*keep_short=*/false);
+            form(refine);
+        }
+        // a crossing junction's ports are its own
+        // (`_node_gap_crossing_junctions`), so before the port columns
         if (fr->buried && !partial_buried) {
             const auto &cj = fr->basis.crossing;
             if (cj.empty()) {
@@ -313,40 +361,9 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         r.skin = e.skin;
         fr->loading.rlc.push_back(r);
     }
-    // `exact_kernel="auto"` (`_resolve_exact_kernel_auto`): on when the route
-    // serves it and some segment it can correct is shorter than 3 radii --
-    // every segment, a buried one included (momwire#2418) -- or the error
-    // estimate at a reduced-kernel node gap exceeds
-    // `EXACT_KERNEL_AUTO_GAP_ERROR`. A coaxial line across a radius step
-    // takes its cross job in `add_exact_correction`.
-    {
-        // `_solved_wires`: the skipped seam pieces as solved wires
-        std::vector<uint8_t> skip(fr->args.polylines.size(), 0);
-        for (size_t w = 0; w < skip.size(); w++) {
-            const int64_t input = fr->dedup.active ? fr->dedup.kept[w] : static_cast<int64_t>(w);
-            for (int64_t k : in.exact_auto_skip)
-                if (k == input) skip[w] = 1;
-        }
-        // momwire#2418: every segment, a buried one included (bs2 corrects
-        // both media's coaxial pairs); else the node gaps' error estimate
-        fr->exact_kernel = bspline::exact_kernel_auto(fr->geom, fr->radii, nullptr, &skip);
-        if (!fr->exact_kernel) {
-            // `omega` and `k` as below (`self.k`), and `_buried_medium()`'s k_m
-            const double c = 1.0 / std::sqrt(BSPLINE_EPS * BSPLINE_MU);
-            const double omega = (2.0 * 3.141592653589793) * (c / in.wavelength);
-            const double k = omega / c;
-            double k_below = 0.0;
-            if (fr->buried)
-                k_below = std::abs(bspline::buried_medium(in.ground_eps_r, in.ground_sigma, omega, BSPLINE_EPS, k).k_m);
-            std::vector<std::pair<int64_t, bool>> gaps;
-            for (const auto &gp : fr->args.node_gaps) gaps.emplace_back(gp.wire, gp.at_start);
-            const double est = bspline::exact_kernel_gap_estimate(fr->geom, fr->radii, gaps, fr->args.junctions,
-                                                                  fr->buried ? &fr->basis.below_wire : nullptr,
-                                                                  &skip, in.extended_kernel, k, k_below,
-                                                                  fr->feed_breaks.empty() ? nullptr : &fr->feed_breaks);
-            fr->exact_kernel = bspline::exact_kernel_gap_engages(est);
-        }
-    }
+    // `exact_kernel="auto"` (`_resolve_exact_kernel_auto`), on the front as
+    // formed (`auto_kernel`)
+    fr->exact_kernel = auto_kernel(*fr);
     // `self.c = 1 / np.sqrt(self.eps * self.mu)`, `freq = c / wavelength`,
     // `omega = 2 * np.pi * freq`, `k = omega / c`
     fr->c = 1.0 / std::sqrt(BSPLINE_EPS * BSPLINE_MU);
