@@ -3255,6 +3255,10 @@ double gap_error_estimate(double k_abs, double a, double h) {
 
 bool exact_kernel_gap_engages(double estimate) { return estimate > EXACT_KERNEL_AUTO_GAP_ERROR; }
 
+bool break_segment_asked(double h, double a, bool below) {
+    return below || h < EXACT_KERNEL_AUTO_BREAK_H_OVER_A * a;
+}
+
 double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
                                  const std::vector<std::pair<int64_t, bool>> &node_gaps,
                                  const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
@@ -3263,14 +3267,16 @@ double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &r
     double est = 0.0;
     // one segment `s` of wire `w`, as `BSplineSolver._exact_kernel_gap_estimate`
     // asks each
-    auto ask = [&](size_t w, size_t s) {
+    auto ask = [&](size_t w, size_t s, bool at_break) {
         if (skip != nullptr && w < skip->size() && (*skip)[w]) return;
         const bool below = below_wire != nullptr && (*below_wire)[w];
-        if (!below && extended_kernel) return;
         double d[3];
         for (int c = 0; c < 3; c++) d[c] = g.seg_r[3 * s + c] - g.seg_l[3 * s + c];
+        const double h = nnorm3(d);
+        if (at_break && !break_segment_asked(h, radius_per_wire[w], below)) return;
+        if (!below && extended_kernel) return;
         const double k_abs = below ? k_below_abs : std::fabs(k);
-        est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[w], nnorm3(d)));
+        est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[w], h));
     };
     for (const auto &gap : node_gaps) {
         std::vector<std::pair<int64_t, bool>> group{gap};
@@ -3284,7 +3290,8 @@ double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &r
         }
         for (const auto &m : group) {
             const size_t w = static_cast<size_t>(m.first);
-            ask(w, static_cast<size_t>(m.second ? g.seg_offsets[w] : g.seg_offsets[w] + g.per_wire[w].n_total - 1));
+            ask(w, static_cast<size_t>(m.second ? g.seg_offsets[w] : g.seg_offsets[w] + g.per_wire[w].n_total - 1),
+                false);
         }
     }
     // momwire#2407: each break knot kk's segments kk - 1 and kk
@@ -3292,8 +3299,8 @@ double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &r
         for (const auto &wb : *breaks) {
             const size_t w = static_cast<size_t>(wb.first);
             for (int64_t kk : wb.second) {
-                ask(w, static_cast<size_t>(g.seg_offsets[w] + kk - 1));
-                ask(w, static_cast<size_t>(g.seg_offsets[w] + kk));
+                ask(w, static_cast<size_t>(g.seg_offsets[w] + kk - 1), true);
+                ask(w, static_cast<size_t>(g.seg_offsets[w] + kk), true);
             }
         }
     return est;

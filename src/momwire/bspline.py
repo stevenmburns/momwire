@@ -1811,8 +1811,11 @@ class BSplineSolver(
         break) the reduced kernel adds a shunt susceptance w|eps|a f(h/a)
         there, and the estimate is 10 |k a| f(h/a) on the gap's segments
         (a buried one, at |k_m|; an above-ground one only when
-        `extended_kernel=False`), measured on the solved mesh, so
-        `feed_break`'s halves are what it sees
+        `extended_kernel=False`, and at a `feed_break` break only under
+        `EXACT_KERNEL_AUTO_BREAK_H_OVER_A`, 20 radii, momwire#2407: above
+        it the kernel's move at a break is well inside the mesh's own
+        error), measured on the solved mesh, so `feed_break`'s halves are
+        what it sees
         (`_exact_kernel_gap_estimate`, kept as `exact_kernel_gap_estimate`;
         `_exact_kernel_seam.gap_excess` holds f). Where (i) fails, "auto"
         resolves False silently -- it never raises where True would refuse
@@ -2811,11 +2814,13 @@ class BSplineSolver(
         `extended_kernel=False`. The C0 gaps are each node gap's and each
         junction port's junction (every member's end segment) and each
         `feed_break` break (its two segments on the SOLVED mesh, so a fed
-        segment centre is measured on its halves). k is the segment's
-        medium's: |k_m| below. The wires "auto" skips are skipped here too.
-        The executables' C++ mirrors the node-gap and `feed_break` halves
-        (`bspline::exact_kernel_gap_estimate`): their seams spell no junction
-        port."""
+        segment centre is measured on its halves; an above-ground one only
+        under `EXACT_KERNEL_AUTO_BREAK_H_OVER_A` radii,
+        `_exact_kernel_seam.break_segment_asked`, momwire#2407). k is the
+        segment's medium's: |k_m| below. The wires "auto" skips are skipped
+        here too. The executables' C++ mirrors the node-gap and `feed_break`
+        halves (`bspline::exact_kernel_gap_estimate`): their seams spell no
+        junction port."""
         geom = self._build_geometry()
         # `_exact_kernel_h_and_a`'s lengths, which the C++ twin reproduces
         h_all = norm3(geom["seg_r"] - geom["seg_l"])
@@ -2847,15 +2852,22 @@ class BSplineSolver(
             if len(self.junctions[j]) >= 2:
                 groups.append(self.junctions[j])
         for group in groups:
-            segs.extend((int(m), end_seg(int(m), e)) for m, e in group)
+            segs.extend((int(m), end_seg(int(m), e), False) for m, e in group)
         for w, knots in self._feed_break_sites(geom).items():
             for kk in knots:
                 segs.extend(
-                    ((int(w), int(off[w]) + kk - 1), (int(w), int(off[w]) + kk))
+                    (
+                        (int(w), int(off[w]) + kk - 1, True),
+                        (int(w), int(off[w]) + kk, True),
+                    )
                 )
         est = 0.0
-        for w, q in segs:
+        for w, q, at_break in segs:
             if w in skip:
+                continue
+            if at_break and not _exact_kernel_seam.break_segment_asked(
+                h_all[q], self._radius_per_wire[w], below[q]
+            ):
                 continue
             if below[q]:
                 if k_below is None:
@@ -3910,8 +3922,9 @@ class BSplineSolver(
             # short segments continues the converging curve; without it,
             # bs2's reduced kernel adds an excess on the break's own
             # segments that grows as they shorten. Whether the kernel runs
-            # can depend on the break itself ("auto" asks the break's halves
-            # and its gap estimate), so the order is explicit: the break is
+            # can depend on the break itself ("auto" asks the break's halves,
+            # which are short here, in its gap estimate), so the order is
+            # explicit: the break is
             # formed first, every short port with it, and "auto" is asked
             # on that solved mesh (`_feed_break_kernel_runs`). The kernel is
             # one decision for the whole deck, so the short ports are kept
@@ -4019,11 +4032,15 @@ class BSplineSolver(
 
         Last, `exact_kernel="auto"`: the sector route fills restricted rows,
         which the exact ring kernel does not serve, so "auto" resolves False
-        on it. A break on a segment the fill gives the reduced kernel engages
-        "auto" on the dense solve (`_exact_kernel_gap_estimate` asks the
-        break's segments, momwire#2418), so there the route would answer
-        without the kernel the dense solve takes, 1e-3 off it on a NEC-2
-        radial screen fed on the mast: it steps aside instead."""
+        on it. A break between segments under
+        `EXACT_KERNEL_AUTO_BREAK_H_OVER_A` radii that the fill gives the
+        reduced kernel, or a buried one, can engage "auto" on the dense solve
+        (`_exact_kernel_gap_estimate` asks the break's segments,
+        momwire#2418, momwire#2407), so there the route would answer without
+        the kernel the dense solve takes: it steps aside instead. At an
+        ordinary mesh (a mast fed between segments of 20 radii or more) the
+        estimate does not ask the break, "auto" is False on both, and the
+        route carries it."""
         if not self._feed_break_acts():
             return None
         at = getattr(self, "_feed_break_at", {})

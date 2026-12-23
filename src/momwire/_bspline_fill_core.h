@@ -237,6 +237,11 @@ constexpr double GAP_EXCESS_REDUCED[8][2] = {{0.78125, 185.4}, {1.5625, 20.92}, 
 // "auto"'s second engagement test, above `EXACT_KERNEL_AUTO_GAP_ERROR`.
 constexpr double EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6;
 bool exact_kernel_gap_engages(double estimate);
+// momwire#2407: `_exact_kernel_seam.EXACT_KERNEL_AUTO_BREAK_H_OVER_A` and
+// `break_segment_asked`: a `feed_break` break's solved segment is asked by the
+// estimate when buried, or above ground under this many radii.
+constexpr double EXACT_KERNEL_AUTO_BREAK_H_OVER_A = 20.0;
+bool break_segment_asked(double h, double a, bool below);
 
 // `BSplineSolver._exact_kernel_gap_estimate`, the node-gap half the seams
 // spell: for each node gap, every member end segment of its junction (its own
@@ -245,8 +250,8 @@ bool exact_kernel_gap_engages(double estimate);
 // at |k_m| below and k above; the largest estimate, 0 when none. A wire
 // flagged in `skip` is not asked. `breaks` (`feed_break`, momwire#2407;
 // `feed_break_sites`): each break knot's two segments on the solved mesh are
-// asked too, as Python asks them, so a break on a buried wire engages the
-// exact kernel on both routes.
+// asked too where `break_segment_asked`, as Python asks them, so a break on a
+// buried wire engages the exact kernel on both routes.
 double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
                                  const std::vector<std::pair<int64_t, bool>> &node_gaps,
                                  const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,

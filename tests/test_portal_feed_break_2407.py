@@ -27,11 +27,13 @@ line of the oracle's banner); the nec2d layout's line 2 does, through
 `momwire._features.stamp`. Neither is pinned here.
 
 Why `exact_kernel="auto"` matters here: with the break on, "auto" sees the
-break's two halves as a C0 gap under the reduced kernel and can resolve True
-(momwire#2418, `_exact_kernel_gap_estimate`), so a bare
-`BSplineSolver(feed_break=True)` (exact_kernel False) differs from the
-portal's bs2 by ~4e-4 on the full-wave dipole. That is the roster's choice,
-shared by every front door's bs2, not the portal dropping anything.
+break's two halves as a C0 gap under the reduced kernel, where they are under
+20 radii (`EXACT_KERNEL_AUTO_BREAK_H_OVER_A`, momwire#2407), and can resolve
+True (momwire#2418, `_exact_kernel_gap_estimate`), so a bare
+`BSplineSolver(feed_break=True)` (exact_kernel False) can differ from the
+portal's bs2. On these decks the halves are 248 radii long, so "auto" stays
+False and the two agree. That is the roster's choice, shared by every front
+door's bs2, not the portal dropping anything.
 """
 
 from __future__ import annotations
