@@ -44,6 +44,10 @@ struct Outcome {
 struct Ledger {
     int armed = 0;
     std::vector<Outcome> pair_reuse;
+    // `_served.acted("feed_break")` (momwire#2407): whether a solve since the
+    // last header broke the basis. Recorded armed or not, since the in-process
+    // hook's line 2 reads it as the executables' does; a header consumes it.
+    bool feed_break_acted = false;
 };
 
 inline Ledger &ledger() {
@@ -54,10 +58,16 @@ inline Ledger &ledger() {
 // An executable's answer: solves record from here to the end of scope.
 struct Armed {
     Armed() {
-        if (ledger().armed++ == 0) ledger().pair_reuse.clear();
+        if (ledger().armed++ == 0) {
+            ledger().pair_reuse.clear();
+            ledger().feed_break_acted = false;
+        }
     }
     ~Armed() {
-        if (--ledger().armed == 0) ledger().pair_reuse.clear();
+        if (--ledger().armed == 0) {
+            ledger().pair_reuse.clear();
+            ledger().feed_break_acted = false;
+        }
     }
     Armed(const Armed &) = delete;
     Armed &operator=(const Armed &) = delete;
@@ -103,6 +113,12 @@ inline void pair_reuse(bool used, const std::string &why, const std::string &det
     l.pair_reuse.push_back({used, used ? std::string() : reason_words(why), used ? detail : std::string()});
 }
 
+// One solve's `feed_break` outcome (`_served.record_feature`): whether its
+// break acted, the guard and the ports deciding (momwire#2407).
+inline void feed_break(bool acted) {
+    if (acted) ledger().feed_break_acted = true;
+}
+
 // `_served.note`: the first used solve's detail, if any, in brackets.
 inline std::string note(const std::string &name, const std::vector<Outcome> &solves) {
     const std::size_t n = solves.size();
@@ -143,6 +159,32 @@ inline bool names_feature(const std::string &marker, const std::string &name) {
     return false;
 }
 
+// Line 2's feature tail `marker` as it is shown (`_features.stamped`'s
+// `stamp_acted` rule): `+feed_break` only when a solve since the last header
+// broke the basis; a declined, run-only or NEC-5-seam break is the off answer
+// bit for bit. When it was the tail's only feature, the tail's "uncertified"
+// note goes with it (feed_break is certified wherever an executable runs it,
+// so it is never the note's cause). Read before `place` consumes the record.
+inline std::string line2_marker(const std::string &marker) {
+    const std::string token = "+feed_break";
+    if (ledger().feed_break_acted) return marker;
+    std::string out = marker;
+    for (std::size_t at = out.find(token); at != std::string::npos; at = out.find(token, at)) {
+        const std::size_t end = at + token.size();
+        if (end != out.size() && out[end] != '+' && out[end] != ' ') {
+            at = end;
+            continue;
+        }
+        out.erase(at, token.size());
+    }
+    // a tail left with no feature: its note, and the blank before it, go
+    const std::string note = " uncertified on this platform";
+    const std::size_t n = out.find(note);
+    if (n != std::string::npos && (n == 0 || out[n - 1] == ' ')) out.erase(n, note.size());
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
+}
+
 // `_served.place(lines, at, notes(...))`: the notes for the features `marker`
 // names, over the blank lines from index `at` on; the solves recorded so far
 // are consumed. A note with no blank line left for it is dropped.
@@ -151,6 +193,7 @@ inline void place(std::vector<std::string> &lines, std::size_t at, const std::st
     std::vector<std::string> notes;
     if (names_feature(marker, "pair_reuse") && !l.pair_reuse.empty()) notes.push_back(note("pair_reuse", l.pair_reuse));
     l.pair_reuse.clear();
+    l.feed_break_acted = false;
     for (std::size_t i = 0; i < notes.size(); i++) {
         const std::size_t j = at + i;
         if (j >= lines.size() || !lines[j].empty()) break;

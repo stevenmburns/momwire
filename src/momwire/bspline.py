@@ -107,6 +107,7 @@ from . import _quadrature
 from . import _remainder_graded
 from . import _rotational_symmetry
 from . import _schedule
+from . import _served
 from . import _sommerfeld
 from . import _sommerfeld_below
 from . import _wire_loading
@@ -2759,6 +2760,12 @@ class BSplineSolver(
                 RuntimeWarning,
                 stacklevel=2,
             )
+        # momwire#2407: whether the break acts on this deck, for a printout's
+        # line 2, which names `feed_break` only where it does (a declined or
+        # inert break is the off answer bit for bit). Recorded only inside a
+        # drop-in's `_served.scope`, and only with the feature on.
+        if self._feed_break:
+            _served.record_feature(self, "feed_break", self._feed_break_acts())
 
     # -- the exact-kernel option's hooks (`_exact_kernel_seam`, momwire#1433)
     def _exact_kernel_family_refusals(self):

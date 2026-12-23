@@ -3018,9 +3018,14 @@ Lines comment_cards(const std::string &deck_text) {
 // `render_header`
 std::string render_header(const std::string *deck_text, const std::string &basis,
                           const EngineStamp &stamp) {
-    Lines lines = {"1", latin1_to_utf8(engine_stamp(basis, stamp)), "", "", ""};
+    // line 2's features as shown (`served::line2_marker`: feed_break only
+    // where a solve broke the basis, momwire#2407), read before `place`
+    // consumes the solves' record
+    EngineStamp shown = stamp;
+    shown.marker = served::line2_marker(stamp.marker);
+    Lines lines = {"1", latin1_to_utf8(engine_stamp(basis, shown)), "", "", ""};
     // the served notes under line 2 (`_printout.served_notes`, momwire#2186)
-    served::place(lines, 2, stamp.marker);
+    served::place(lines, 2, shown.marker);
     add(lines, banner());
     if (deck_text != nullptr) {
         const std::string rule = sp(22) + std::string(58, '*');

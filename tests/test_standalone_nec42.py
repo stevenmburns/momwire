@@ -745,6 +745,61 @@ def test_feed_break_answers_as_the_launcher(deck, tmp_path):
     assert on_body != off_body
 
 
+# The guard where the exact kernel runs, and line 2 where the break acts
+# (momwire#2407, 12-23; tests/test_feed_break_guard_kernel_2407.py holds the
+# in-process hook to the Python slot on the same invented decks): 61
+# segments, 5 mm, the 1.64-radii halves engage "auto", so the break is kept
+# and line 2 names it; 29 segments, the 3.45-radii halves do not, so the
+# guard declines and the printout is the off one byte for byte, line 2
+# included.
+_GUARD_DECKS = {
+    "kept61": (
+        "CM momwire#2407 invented 61-segment 5 mm dipole\nCE\n"
+        "GW 1,61,0.,-.5,10.,0.,.5,10.,.005\nGE 0\nFR 0,1,0,0,140.\n"
+        "EX 0,1,31,0,1.,0.\nXQ 0\nEN\n"
+    ),
+    "declined29": (
+        "CM momwire#2407 invented 29-segment 5 mm dipole\nCE\n"
+        "GW 1,29,0.,-.5,10.,0.,.5,10.,.005\nGE 0\nFR 0,1,0,0,140.\n"
+        "EX 0,1,15,0,1.,0.\nXQ 0\nEN\n"
+    ),
+}
+
+
+@pytest.mark.reach(9)
+@pytest.mark.parametrize("name", sorted(_GUARD_DECKS))
+def test_feed_break_guard_and_line_2_as_the_launcher(name, tmp_path):
+    if BASIS != "bs2":
+        pytest.skip("nec42-bs2's route")
+    deck = tmp_path / f"{name}.nec"
+    deck.write_text(_GUARD_DECKS[name], encoding="latin-1")
+    outs = {}
+    for who, prog, state in (
+        ("exe", EXE, "1"),
+        ("launcher", _launcher(), "1"),
+        ("off", EXE, "0"),
+    ):
+        out = tmp_path / f"{who}.out"
+        r = subprocess.run(
+            [prog, str(deck), str(out)],
+            env=_no_feature_env(**{_FEED_BREAK: state}),
+            capture_output=True,
+        )
+        assert r.returncode == 0 and r.stdout == b"", r
+        outs[who] = out.read_bytes()
+    assert _mask(outs["exe"]) == _mask(outs["launcher"])
+    line2 = outs["exe"].split(b"\n")[1].rstrip(b"\r")
+    if name == "kept61":
+        assert line2.endswith(b" +feed_break"), line2
+        assert (
+            _mask(outs["exe"])[0].split(b"\n")[2:]
+            != (_mask(outs["off"])[0].split(b"\n")[2:])
+        )
+    else:
+        assert b"feed_break" not in line2, line2
+        assert _mask(outs["exe"]) == _mask(outs["off"])
+
+
 # --- the transmitted grid's store (momwire#1752 T1) ----------------------------
 # Moved from test_standalone_nopython.py at momwire#2354, when bs2's detached
 # decks left the transmitted grid for the crossing serve: the sinusoidal

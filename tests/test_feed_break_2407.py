@@ -412,8 +412,11 @@ def test_the_reach_stops_short_of_the_sinusoidal_executables():
 
 
 def test_the_dropin_entry_names_it_certified(monkeypatch):
-    """The real drop-in route (context "dropin", level 4 on Linux): line 2
-    ends `+feed_break`, with no "uncertified" note."""
+    """The real drop-in route (context "dropin", level 4 on Linux): on the
+    NEC-4.2 slot, where the break acts, line 2 ends `+feed_break`, with no
+    "uncertified" note. On the NEC-5 slot the seam already cuts the knot
+    feed into a node gap, so the break acts nowhere and line 2 names
+    nothing (momwire#2407: named only where it acts)."""
     from momwire.dropin.nec5 import _shell
 
     _only_feed_break(monkeypatch)
@@ -424,5 +427,7 @@ def test_the_dropin_entry_names_it_certified(monkeypatch):
         / "feed_break_2407"
         / "dipole_odd21.nec"
     ).read_text(encoding="latin-1")
-    line2 = _shell.render(deck, basis="bs2").split("\n")[1]
+    line2 = _shell.render(deck, basis="bs2", dialect="nec4").split("\n")[1]
     assert line2.endswith(" +feed_break"), line2
+    line2 = _shell.render(deck, basis="bs2").split("\n")[1]
+    assert "feed_break" not in line2, line2

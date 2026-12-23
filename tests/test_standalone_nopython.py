@@ -1998,12 +1998,13 @@ def test_kcl_nullspace_moves_the_executables_solve_within_its_drift(
 # --- momwire#2407: feed_break (reach 9 since 2026-12-21, off by default) --------
 #
 # nec5-bs2 runs MOMWIRE_X_FEED_BREAK=1 as its launcher does (EXE_FEATURES),
-# line 2 naming `+feed_break` and no "uncertified" note at any level it
-# reaches. On the NEC-5 dialect the break never acts (the seam already cuts a
-# knot feed into a node gap), so the printout is the flag-off one but for
-# line 2. nec5-razor2p takes the variable and ignores it (EXE_IGNORED), as
-# Python's razor2p does: line 2 names nothing and the bytes are the off ones.
-# The decks are the invented ones of tests/data/feed_break_2407.
+# with no "uncertified" note at any level it reaches. On the NEC-5 dialect
+# the break never acts (the seam already cuts a knot feed into a node gap),
+# and line 2 names the feature only where it acts (momwire#2407, 12-23), so
+# the printout is the flag-off one byte for byte, line 2 included.
+# nec5-razor2p takes the variable and ignores it (EXE_IGNORED), as Python's
+# razor2p does: line 2 names nothing and the bytes are the off ones. The
+# decks are the invented ones of tests/data/feed_break_2407.
 
 _FEED_BREAK = "MOMWIRE_X_FEED_BREAK"
 _FEED_BREAK_DECKS = sorted((ROOT / "tests" / "data" / "feed_break_2407").glob("*.nec"))
@@ -2013,8 +2014,8 @@ _FEED_BREAK_DECKS = sorted((ROOT / "tests" / "data" / "feed_break_2407").glob("*
 @pytest.mark.parametrize("deck", _FEED_BREAK_DECKS, ids=lambda p: p.stem)
 def test_feed_break_answers_as_the_launcher(deck, tmp_path, monkeypatch):
     """Set on: the executable's printout is the launcher's under the fixture
-    gates' platform rule, and line 2 names it on bs2 (never uncertified)
-    and not on razor2p."""
+    gates' platform rule, and line 2 names it on neither bs2 (where it acts
+    nowhere on this dialect) nor razor2p, never uncertified."""
     monkeypatch.delenv(_FEED_BREAK, raising=False)
 
     def prepare(d):
@@ -2026,18 +2027,16 @@ def test_feed_break_answers_as_the_launcher(deck, tmp_path, monkeypatch):
     _same_by_platform(exe, ref, de, dl)
     line2 = (de / "fb.out").read_bytes().split(b"\n")[1]
     assert b"uncertified" not in line2, line2
-    if BASIS == "bs2":
-        assert line2.rstrip(b"\r").endswith(b" +feed_break"), line2
-    else:
-        assert b"feed_break" not in line2, line2
+    assert b"feed_break" not in line2, line2
 
 
 @pytest.mark.reach(9)
 @pytest.mark.parametrize("deck", _FEED_BREAK_DECKS, ids=lambda p: p.stem)
 def test_feed_break_moves_only_line_2_on_the_nec5_dialect(deck, tmp_path, monkeypatch):
-    """The executable on against off, every byte: only line 2 moves on bs2
-    (the NEC-5 seam's node gap is already the broken basis), and nothing at
-    all on razor2p, which ignores the variable."""
+    """The executable on against off, every byte: nothing moves, on bs2
+    (the NEC-5 seam's node gap is already the broken basis, so the break
+    acts nowhere and line 2 does not name it) or on razor2p, which ignores
+    the variable."""
     monkeypatch.delenv(_FEED_BREAK, raising=False)
     got = {}
     for state in ("0", "1"):
@@ -2053,8 +2052,4 @@ def test_feed_break_moves_only_line_2_on_the_nec5_dialect(deck, tmp_path, monkey
         assert (r.returncode, r.stdout) == (0, b""), r
         got[state] = out.read_bytes().split(b"\n")
     off, on = got["0"], got["1"]
-    if BASIS != "bs2":
-        assert on == off
-        return
-    assert on[1] != off[1]
-    assert on[:1] + on[2:] == off[:1] + off[2:]
+    assert on == off

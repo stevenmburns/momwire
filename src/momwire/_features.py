@@ -72,6 +72,7 @@ import warnings
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from . import _served
 from ._basis_names import canonical_engine
 
 __all__ = [
@@ -431,6 +432,15 @@ class Feature:
     # basis, and the answer is the off answer bit for bit. feed_break on bs1:
     # a degree-1 spline is C0 at every knot already.
     inert: tuple[str, ...] = ()
+    # Line 2 names this feature only where a solve since the last header
+    # recorded it acting (`_served.record_feature`, `_served.acted`), not
+    # wherever it was tried: a feature that acts or not by the deck itself,
+    # and whose not acting is the off answer bit for bit, as `inert` is per
+    # basis. feed_break (momwire#2407): a port the guard declines, a run of
+    # ports, or the NEC-5 seam's knot feeds (already node gaps) break
+    # nothing. Outside a drop-in's record (`_served.scope`) nothing is known
+    # and it is named as tried.
+    stamp_acted: bool = False
 
     @property
     def stable(self) -> bool:
@@ -1644,6 +1654,14 @@ FEATURES: dict[str, Feature] = {
         # centre is solved as off with a FeedBreakDeclined warning; the break
         # never acts on the segment or smoothed feed models, or at degree 1
         # (already C0, so bs1 is `inert` and line 2 does not name it there).
+        # The guard (`FEED_BREAK_MIN_H_OVER_A`, a break between segments
+        # under 4 radii) holds only where the exact ring kernel does not run
+        # on the deck as broken (2026-12-23): with the kernel a ladder past
+        # it continues its curve, without it the reduced kernel's excess on
+        # the break's segments grows. Line 2 names the feature only where a
+        # solve broke the basis (`stamp_acted`): a declined break, a run of
+        # ports and the NEC-5 seam's knot feeds print the off printout,
+        # line 2 included (tests/test_feed_break_guard_kernel_2407.py).
         # Steps 2 and 3a of the promotion path (every route gives the dense
         # broken answer): the H-matrix and array-block routes carry the break
         # (they fill the same basis; the array-block operator cache keys it,
@@ -1705,14 +1723,15 @@ FEATURES: dict[str, Feature] = {
         # arrays to the bit, in every lane (tests/test_feed_break_cxx_2407.py).
         # Its EXE_FEATURES row (reach 9, off by default) lets nec5-bs2 and
         # nec42-bs2 run MOMWIRE_X_FEED_BREAK=1 as their launchers do, line 2
-        # naming `+feed_break` with no "uncertified" note; nec5-razor2p
+        # naming `+feed_break` where it acts, with no "uncertified" note
+        # (`served::line2_marker`); nec5-razor2p
         # takes the variable and ignores it (EXE_IGNORED), as Python's razor2p
         # does; nec42-sinusoidal and nec2c-sinusoidal (levels 10, 11) refuse
         # it on. tests/test_standalone_nopython.py (nec5-bs2 and nec5-razor2p,
         # Linux, Windows, macOS) and tests/test_standalone_nec42.py
         # (nec42-bs2) hold each executable to its launcher. On the NEC-5
         # dialect it never acts: the seam already cuts a knot feed into a node
-        # gap, so only line 2 moves.
+        # gap, so nothing moves, line 2 included.
         Feature(
             name="feed_break",
             reach=9,
@@ -1745,6 +1764,7 @@ FEATURES: dict[str, Feature] = {
             offer=True,
             corrects=2407,
             inert=("bs1",),
+            stamp_acted=True,
         ),
     )
 }
@@ -2396,7 +2416,9 @@ def stamped(
     (None: every one on), less those inert on `basis` (`Feature.inert`;
     None: none is). Line 2 names a feature TRIED, never one served; the
     printout's served notes (`momwire._served`) say which served. A feature
-    that cannot act on the basis is not tried there."""
+    that cannot act on the basis is not tried there, and one that acts or not
+    by the deck (`Feature.stamp_acted`) is named only where a solve since the
+    last header recorded it acting (`_served.acted`)."""
     context = _CONTEXT.get() if context is None else context
     canon = None if basis is None else canonical_engine(basis, warn=False)
     return [
@@ -2405,6 +2427,7 @@ def stamped(
         if not default_on(n, context)
         and (solver is None or _runs_on(n, solver, context))
         and canon not in FEATURES[n].inert
+        and not (FEATURES[n].stamp_acted and _served.acted(n) is False)
     ]
 
 

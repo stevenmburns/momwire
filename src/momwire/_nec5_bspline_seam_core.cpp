@@ -3,6 +3,7 @@
 #include "_nec5_bspline_seam_core.h"
 #include "_py_text.h"
 #include "_near_interface_eval.h"  // `py_repr`
+#include "_served_note.h"  // line 2's feed_break record (momwire#2407)
 
 #if defined(_MSC_VER)
 #pragma float_control(precise, on)
@@ -280,6 +281,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
             refine = bspline::feed_refine_sites(fr->args, /*keep_short=*/false);
             form(refine);
         }
+        // whether the break acts, for line 2 (`_served.record_feature`)
+        if (feed_break) served::feed_break(!fr->feed_breaks.empty());
         // a crossing junction's ports are its own
         // (`_node_gap_crossing_junctions`), so before the port columns
         if (fr->buried && !partial_buried) {

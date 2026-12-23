@@ -189,6 +189,32 @@ def record_fill(solver, ledger) -> None:
         _merge(entry, "rotational_symmetry", outcome)
 
 
+def record_feature(solver, name: str, used: bool) -> None:
+    """One solver's outcome for feature `name` where the SOLVER decides it,
+    at construction rather than at a fill: `feed_break`, whose break acts or
+    not by the deck's ports and mesh alone (momwire#2407). Read by line 2
+    (:func:`acted`), not by a note: `name` is not in :data:`NOTED`."""
+    held = _SCOPE.get()
+    if held is None:
+        return
+    token = solver.__dict__.get("_served_token")
+    if token is None:
+        token = solver.__dict__["_served_token"] = next(_TOKENS)
+    _merge(held.setdefault(token, {}), name, Outcome(bool(used)))
+
+
+def acted(name: str) -> bool | None:
+    """Whether some solve recorded since the last :func:`take` used feature
+    `name`, without consuming the record; None outside a :func:`scope`,
+    where nothing is recorded and so nothing is known. Line 2 reads it for
+    the features it names only where they acted
+    (`_features.Feature.stamp_acted`)."""
+    held = _SCOPE.get()
+    if held is None:
+        return None
+    return any(entry[name].used for entry in held.values() if name in entry)
+
+
 def take() -> dict[str, list[Outcome]]:
     """The solves recorded since the last take, per feature in the order
     their solvers first filled; the record starts again empty."""

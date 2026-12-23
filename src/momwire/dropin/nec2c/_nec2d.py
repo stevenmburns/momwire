@@ -1321,8 +1321,8 @@ class _Printer:
 def _render_structure(printer: _Printer, body: str) -> tuple[list[str], int]:
     """One structure under the launcher's end-cap default (the portal's
     :func:`~._portal.render_deck` rule), its served notes (momwire#2186)
-    under line 2 once its solves are made: the banner is the first thing
-    this layout prints and the solves come after it."""
+    under line 2 and line 2 itself once its solves are made: the banner is
+    the first thing this layout prints and the solves come after it."""
     _p._save_deck(body)
     with _features.pragma_scope(body), _served.scope():
         if _p._active_basis_name == _p._END_CAP_BASIS:
@@ -1330,6 +1330,10 @@ def _render_structure(printer: _Printer, body: str) -> tuple[list[str], int]:
                 out, number = printer.structure(body)
         else:
             out, number = printer.structure(body)
+        # Line 2 again, now the solves are made: a feature it names only
+        # where it acted (`_features.Feature.stamp_acted`, feed_break) reads
+        # what they recorded. With none such it is the banner's line, unchanged.
+        out[1] = _stamp()
         _served.place(out, 2, _printout.served_notes(_stamp_basis()))
         return out, number
 
