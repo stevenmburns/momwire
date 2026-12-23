@@ -1,0 +1,4 @@
+A feed_break=False dense auto -> False est 0.000e+00
+A feed_break=True dense auto -> True est 2.090e-01
+B feed_break=False dense auto -> False est 0.000e+00
+B feed_break=True dense auto -> True est 1.106e-02

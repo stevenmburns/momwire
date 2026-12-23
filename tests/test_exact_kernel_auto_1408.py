@@ -186,15 +186,20 @@ def test_buried_riser_resolves_on():
     assert true._exact_kernel_route_refusal(None, False) is None
 
 
-def test_rotational_symmetry_resolves_off():
-    # momwire#2407: feed_break is opt-in (Steve, 12-22), and a deck it
-    # breaks declines the sector route, so "auto" then has a dense route that
-    # serves the kernel and resolves True. This pins the sector route's
-    # refusal on the flag-off basis.
+def test_rotational_symmetry_resolves_on():
+    """momwire#2407: the sector route's restricted rows take the correction,
+    so "auto" resolves on the route as on the dense solve (the buried riser
+    engages it), True is served, and the route lands on the dense answer.
+    Before, "auto" resolved False on the route and answered 3e-2 off on a
+    deck like this one."""
+    d = _screen(exact_kernel="auto", feed_break=False)
     s = _screen(exact_kernel="auto", rotational_symmetry=True, feed_break=False)
-    assert s.exact_kernel is False
-    with pytest.raises(NotImplementedError, match="1408"):
-        _screen(exact_kernel=True, rotational_symmetry=True, feed_break=False)
+    assert s._rotational_map is not None
+    assert s.exact_kernel is True
+    zd, zs = d.compute_impedance()[0], s.compute_impedance()[0]
+    assert abs(zs - zd) <= 1e-11 * abs(zd)
+    t = _screen(exact_kernel=True, rotational_symmetry=True, feed_break=False)
+    assert t.exact_kernel is True and t._rotational_map is not None
 
 
 def test_an_unserved_fill_route_skips_under_auto(monkeypatch):

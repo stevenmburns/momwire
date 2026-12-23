@@ -1,0 +1,9 @@
+A fb=True ek=auto : dense ek=True  Z=203.5882239226-270.4073220013j | sector rot=False ek=True  Z=203.5882239226-270.4073220013j | rel=0.00e+00 | declined: rotational_symmetry=True: solved densely; rotational symmetry: feed_break (momwire#2407) breaks the basis where exact_kernel='auto' gives th
+A ek=True: NotImplementedError: exact_kernel=True + rotational_symmetry=True is refused: the sector route fills restricted rows, which the exact-kernel correction does not serve (momwire#1408)
+A fb=True ek=False: dense ek=False Z=189.7766432231-257.5586983312j | sector rot=True  ek=False Z=189.7766432231-257.5586983312j | rel=1.62e-15
+B fb=True ek=auto : dense ek=True  Z=26.5050157681-37.0282525090j | sector rot=False ek=True  Z=26.5050157681-37.0282525090j | rel=0.00e+00 | declined: rotational_symmetry=True: solved densely; rotational symmetry: feed_break (momwire#2407) breaks the basis where exact_kernel='auto' gives th
+B ek=True: NotImplementedError: exact_kernel=True + rotational_symmetry=True is refused: the sector route fills restricted rows, which the exact-kernel correction does not serve (momwire#1408)
+B fb=True ek=False: dense ek=False Z=26.5055789130-36.9997296042j | sector rot=True  ek=False Z=26.5055789130-36.9997296042j | rel=2.27e-13
+C fb=False ek=auto : dense ek=True  Z=19.4491133625-16.4576120802j | sector rot=True  ek=False Z=19.5839273295-15.7179905100j | rel=2.95e-02
+C ek=True: NotImplementedError: exact_kernel=True + rotational_symmetry=True is refused: the sector route fills restricted rows, which the exact-kernel correction does not serve (momwire#1408)
+C fb=False ek=False: dense ek=False Z=19.5839273295-15.7179905100j | sector rot=True  ek=False Z=19.5839273295-15.7179905100j | rel=4.05e-14

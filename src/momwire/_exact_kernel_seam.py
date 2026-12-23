@@ -342,6 +342,10 @@ class ExactKernelOption:
     # lower medium's permittivity, so a wholly buried deck is served and
     # "auto" asks every segment (`BURIED_BOTH_MEDIA`). Implies the above half.
     _serves_exact_kernel_below_buried = False
+    # Whether this family's restricted-row fills (`rows=` / `compact=`, the
+    # sector routes) take the correction on the rows they fill (momwire#2407,
+    # bs2 only). False refuses them (`RESTRICTED_ROUTE_REFUSAL`).
+    _serves_exact_kernel_rows = False
     EXACT_KERNEL_CHOICES = EXACT_KERNEL_CHOICES
     EXACT_KERNEL_AUTO_H_OVER_A = EXACT_KERNEL_AUTO_H_OVER_A
     # Whether this family can drive a gap of FIXED width (bs2's end-port
@@ -496,7 +500,7 @@ class ExactKernelOption:
 
     def _exact_kernel_route_refusal(self, rows, compact):
         """Why this fill route does not serve `exact_kernel`, or None."""
-        if rows is not None or compact:
+        if (rows is not None or compact) and not self._serves_exact_kernel_rows:
             return RESTRICTED_ROUTE_REFUSAL
         if self._exact_kernel_buried() and not self._exact_kernel_buried_served():
             return BURIED_REFUSAL
