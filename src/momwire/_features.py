@@ -559,6 +559,7 @@ FEATURES: dict[str, Feature] = {
                 "tests/test_sin_pair_reuse_keys_1982.py",
                 "tests/test_cross_triple_reuse_2237.py",
                 "tests/test_cross_triple_reuse_cxx_2237.py",
+                "tests/test_feed_break_reuse_2407.py",
                 "tests/fixtures/bs2_buried_cross_reuse_2237/*",
             ),
             label="pair reuse",
@@ -626,6 +627,15 @@ FEATURES: dict[str, Feature] = {
                 # sandwich declines (an asymmetric field, a deck printed to 6
                 # decimals: the same-edge Toeplitz form alone). It was
                 # declared 3e-10 as its own switch; 2e-9 holds it.
+                #
+                # THE NEAR KEY and THE TIER TAG (momwire#2407: a near pair of
+                # two edges keyed on its invariants' exact bits, a tier tie on
+                # its own tier) stay inside it: pair_reuse on against off, the
+                # cost rule off, flag off and feed_break on, Haswell avx2: a
+                # 5-element stepped-taper Yagi (373 segments) 6.6e-13 .. 7.7e-13,
+                # rotated 0.3 rad 4.8e-13 .. 5.5e-13, a 16-dipole row (656 / 672
+                # segments) 5.4e-15 .. 9.7e-14 at the axis, off it and
+                # rotated; the plan before them, 4.4e-14 .. 7.7e-13.
                 FamilyReach("bspline", reach=9, kind="python", drift=2e-9),
                 # razor: reach 8, every Python route and the nec5 executables
                 # (levels 6 to 8; nec5-razor2p's route). Not 9 or 10: the

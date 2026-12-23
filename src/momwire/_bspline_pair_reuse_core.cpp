@@ -40,6 +40,7 @@ std::atomic<int> g_length_bits{LENGTH_BITS};
 std::atomic<int> g_image_key_probe{0};
 std::atomic<int> g_routine_probe{0};
 std::atomic<double> g_same_edge_near{NEAR_LENGTHS};
+std::atomic<int> g_own_rule_probe{0};
 std::atomic<bool> g_cost_rule{true};
 // The routine bit: w[0]'s top bit, which no general key sets (its exponent,
 // eligibility and two 25-bit types fill bits 0..62).
@@ -51,6 +52,11 @@ constexpr int W = 6;  // key words
 // direct same-edge key leaves bits 0..11 clear and the general key never
 // sets bit 63.
 constexpr uint64_t IMAGE_EDGE_MARK = ROUTINE_BIT | 1;
+// THE NEAR KEY's marker (momwire#2407): w[0]'s bits 0..11 at 1, without the
+// routine bit. The general key writes its exponent there biased by 2200 (never
+// below ~1000), the same-edge key 0 under the routine bit, the image edge key 1
+// under it: a near class never holds a pair of another form.
+constexpr uint64_t NEAR_KEY_MARK = 1;
 // A level edge's tolerances, relative: each segment's length to the edge's h
 // (`edge_h`), and each end point's height to the edge's first, of the edge's
 // distance to its image.
@@ -175,7 +181,9 @@ void build(const Geometry &g, Plan &plan_ref) {
     const size_t nb = image ? 2 : 1;
     std::vector<double> len(nb * static_cast<size_t>(n)), mid(nb * static_cast<size_t>(3 * n)),
         dir(nb * static_cast<size_t>(3 * n));
-    Ids h_ids, a_ids, b_ids, eh_ids;
+    Ids h_ids, a_ids, b_ids, eh_ids, hx_ids;
+    // hx_id: the length's exact bits, the near key's (no LENGTH_BITS step).
+    std::vector<uint64_t> hx_id(static_cast<size_t>(n), 0);
     std::vector<uint64_t> h_id(nb * static_cast<size_t>(n)), a_id(static_cast<size_t>(n)),
         b_id(static_cast<size_t>(n), 0), eh_id(static_cast<size_t>(n), 0);
     for (size_t blk = 0; blk < nb; blk++)
@@ -191,6 +199,7 @@ void build(const Geometry &g, Plan &plan_ref) {
             const std::pair<uint64_t, uint64_t> ht = length_type(len[at]);
             h_id[at] = static_cast<uint64_t>(h_ids.id(ht.first, ht.second));
             if (blk) continue;
+            hx_id[static_cast<size_t>(i)] = static_cast<uint64_t>(hx_ids.id(bits(len[at])));
             a_id[static_cast<size_t>(i)] = static_cast<uint64_t>(a_ids.id(bits(g.a[i])));
             eh_id[static_cast<size_t>(i)] = static_cast<uint64_t>(eh_ids.id(bits(g.edge_h[i])));
             if (g.b_src) b_id[static_cast<size_t>(i)] = static_cast<uint64_t>(b_ids.id(bits(g.b_src[i])));
@@ -198,11 +207,16 @@ void build(const Geometry &g, Plan &plan_ref) {
     // TEST HOOK: block 1 keyed on the source's unmirrored direction.
     const bool key_probe = image && g_image_key_probe.load() == 1;
     constexpr size_t TYPE_MAX = size_t(1) << 25;
-    if (h_ids.m.size() >= (size_t(1) << 32) || a_ids.m.size() >= TYPE_MAX || b_ids.m.size() >= TYPE_MAX)
+    // Length ids stay under 2^24 (THE TIER TAG's bits above them; n <= MAX_SEGS
+    // keeps them under 2^17).
+    if (h_ids.m.size() >= (size_t(1) << 24) || hx_ids.m.size() >= (size_t(1) << 24) || a_ids.m.size() >= TYPE_MAX ||
+        b_ids.m.size() >= TYPE_MAX)
         return no("too many segment types to key");
     const bool ek = g.group_i != nullptr && g.group_j != nullptr;
     const std::vector<double> &thr = g.thresholds;
     const bool routine_probe = g_routine_probe.load() == 1;
+    const int own_rule_probe = g_own_rule_probe.load();
+    const bool near_own_probe = (own_rule_probe & 1) != 0, tie_own_probe = (own_rule_probe & 2) != 0;
     const double same_near = g_same_edge_near.load();
     const int img_probe = image ? g_image_key_probe.load() : 0;
 
@@ -282,12 +296,73 @@ void build(const Geometry &g, Plan &plan_ref) {
         const double dm = std::sqrt(mm);
         const double hi = len[static_cast<size_t>(o)], hj = len[si];
         const double hmax = std::max(hi, hj);
-        if (!(dm >= NEAR_LENGTHS * std::max(hmax, g.a[o]))) return own;
+        const bool is_near = !(dm >= NEAR_LENGTHS * std::max(hmax, g.a[o]));
+        // A near pair of the image block, or of one edge (the routine probe's
+        // general form), stays its own class; so does every near pair under
+        // the TEST HOOK.
+        if (is_near && (blk || apart || near_own_probe)) return own;
         const double ratio = dm / hmax;
-        for (double t : thr)
-            if (std::fabs(ratio - t) <= TIE_REL * t) return own;
+        bool tie = false;
+        for (double t : thr) tie = tie || std::fabs(ratio - t) <= TIE_REL * t;
+        // THE TIER TAG (momwire#2407): a tier tie of the direct block keys on
+        // its own tier, the kernel's rule (`pair_tier_table`, the highest
+        // threshold the ratio meets) on the same arithmetic as the kernel's
+        // (centres 0.5 (l + r), lengths |r - l|, the centre difference
+        // observer minus source, the ratio over the longer length), so no
+        // member of its class takes another tier than its representative.
+        // Bits 24..31 of w[1], above every length id (< 2^24, checked).
+        uint64_t tier_tag = 0;
+        if (tie) {
+            if (blk || apart || tie_own_probe) return own;
+            uint64_t tier = 0;
+            for (double t : thr) {
+                if (ratio >= t) tier++;
+                else break;
+            }
+            if (tier + 1 > 255) return own;
+            tier_tag = (tier + 1) << 24;
+        }
         const bool elig = ek && g.group_i[o] >= 0 && g.group_i[o] == g.group_j[s];
         const uint64_t bt = elig && g.b_src ? b_id[static_cast<size_t>(s)] : 0;
+        if (is_near) {
+            // THE NEAR KEY (momwire#2407): a near pair of two edges keys on its
+            // invariants' EXACT bits, unquantised, and its lengths' exact bits,
+            // so a class holds only pairs whose census invariants agree to the
+            // bit (the same pose, read on the same arithmetic). A zero's sign
+            // is folded; a non-finite invariant leaves the pair its own.
+            const double mA = mx * A[0] + my * A[1] + mz * A[2];
+            const double mB = mx * B[0] + my * B[1] + mz * B[2];
+            const double AB = A[0] * B[0] + A[1] * B[1] + A[2] * B[2];
+            if (!std::isfinite(mm) || !std::isfinite(mA) || !std::isfinite(mB) || !std::isfinite(AB) || !(hmax > 0.0))
+                return own;
+            auto xb = [](double x) { return bits(x == 0.0 ? 0.0 : x); };
+            const uint64_t ho = hx_id[static_cast<size_t>(o)], hs = hx_id[static_cast<size_t>(s)];
+            w[0] = NEAR_KEY_MARK | (uint64_t(elig) << 12) | (a_id[static_cast<size_t>(o)] << 13) | (bt << 38);
+            w[1] = ho | (hs << 32) | tier_tag;
+            w[2] = xb(mm);
+            w[3] = xb(mA);
+            w[4] = xb(mB);
+            w[5] = xb(AB);
+            // RECIPROCITY, as the general key's: (s, o) reads m -> -m (exactly:
+            // a difference and a dot product negate without rounding), so its
+            // form is the lengths swapped and -m.B, -m.A.
+            const bool sym_n = a_id[static_cast<size_t>(o)] == a_id[static_cast<size_t>(s)] &&
+                               (!elig || !g.b_src || b_id[static_cast<size_t>(o)] == b_id[static_cast<size_t>(s)]) &&
+                               elig == (ek && g.group_i[s] >= 0 && g.group_i[s] == g.group_j[o]);
+            if (sym_n) {
+                const uint64_t t[W] = {w[0], hs | (ho << 32) | tier_tag, w[2], xb(-mB), xb(-mA), w[5]};
+                int64_t a[W], b[W];
+                for (int q = 0; q < W; q++) {
+                    a[q] = static_cast<int64_t>(w[q]);
+                    b[q] = static_cast<int64_t>(t[q]);
+                }
+                if (std::lexicographical_compare(b, b + W, a, a + W)) {
+                    std::memcpy(w, t, sizeof t);
+                    code = 1;
+                }
+            }
+            return Key::Shared;
+        }
         if (blk && same && level[static_cast<size_t>(o)] && level[static_cast<size_t>(s)]) {
             // THE IMAGE EDGE KEY: (o, M(s)) on a level edge is, to its
             // members' rounding, the edge's h, the offset s - o, the edge's
@@ -321,7 +396,7 @@ void build(const Geometry &g, Plan &plan_ref) {
             return own;
         w[0] = static_cast<uint64_t>(e + 2200) | (uint64_t(elig) << 12) | (a_id[static_cast<size_t>(o)] << 13) |
                (bt << 38);
-        w[1] = h_id[static_cast<size_t>(o)] | (h_id[si] << 32);
+        w[1] = h_id[static_cast<size_t>(o)] | (h_id[si] << 32) | tier_tag;
         // RECIPROCITY: the pair read from s is the transpose, J[P, p, s, o]
         // = J[p, P, o, s], when the two rows' radii (and under the extended
         // kernel their tubes and eligibility) agree: its key is this one's
@@ -337,7 +412,7 @@ void build(const Geometry &g, Plan &plan_ref) {
             // for real and mirrored segments alike (`_ek_axis_labels`), so
             // the direct labels read it in either block.
             const uint64_t t[W] = {w[0],
-                                   h_id[si] | (h_id[static_cast<size_t>(o)] << 32),
+                                   h_id[si] | (h_id[static_cast<size_t>(o)] << 32) | tier_tag,
                                    w[2],
                                    static_cast<uint64_t>(-static_cast<int64_t>(w[4])),
                                    static_cast<uint64_t>(-static_cast<int64_t>(w[3])),
@@ -410,6 +485,7 @@ std::string fingerprint_of(const Geometry &g) {
     put(s, g_plan_allowance.load());
     put(s, g_routine_probe.load());
     put(s, g_same_edge_near.load());
+    put(s, g_own_rule_probe.load());
     put(s, pair_reuse::cap_key());
     put(s, static_cast<int64_t>(g.thresholds.size()));
     for (double t : g.thresholds) put(s, t);
@@ -468,6 +544,7 @@ int64_t small_deck_segs() { return g_small.load(); }
 void set_image_key_probe(int probe) { g_image_key_probe.store(probe); }
 void set_routine_probe(int probe) { g_routine_probe.store(probe); }
 void set_same_edge_near_lengths(double l) { g_same_edge_near.store(l < 0.0 ? NEAR_LENGTHS : l); }
+void set_own_rule_probe(int probe) { g_own_rule_probe.store(probe); }
 
 std::shared_ptr<const Plan> plan_for(const Geometry &g, bool *built) {
     if (g.n <= 0 || !g.seg_l || !g.seg_r || !g.a || !g.edge || !g.edge_h)

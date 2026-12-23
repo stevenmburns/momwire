@@ -81,14 +81,32 @@
 // (`test_bs2_census_same_edge_2063.py`). On a wire thinner than its
 // segments the band is |j - i| <= 3.
 //
-// EXCLUDED (their own classes, `Key::Own`).
-// - NEAR pairs of two edges, |m| < NEAR_LENGTHS max(h_i, h_j, a_i)
-//   (touching segments at a kink or a junction, and their neighbours), as
-//   razor's (`_razor_pair_reuse_core.h`, the hairpin): their values carry the
-//   near-singular part of the off-edge kernel the basis sums cancel.
-// - TIER TIES, a centre distance within TIE_REL of a ladder threshold, are
-//   their own classes: a member there could take the other tier from its
-//   representative (`_bspline_fill_core.cpp`'s TIE_REL, the same 1e-9).
+// NEAR pairs of two edges, |m| < NEAR_LENGTHS max(h_i, h_j, a_i) (touching
+// segments at a kink, a junction or a `feed_break` break, and their
+// neighbours), are not on the general key: as razor's
+// (`_razor_pair_reuse_core.h`, the hairpin), their values carry the
+// near-singular part of the off-edge kernel the basis sums cancel, so a
+// quantum of rounding is too much. THE NEAR KEY (momwire#2407) keys them on
+// the EXACT bits of their invariants (m.m, m.A, m.B, A.B, a zero's sign
+// folded) and of their two lengths: a class holds only pairs the census
+// reads as one pose to the bit, as a translate along an axis the elements
+// share is (a broken array's elements, each its own near pairs at its
+// break, which were their own classes in every element). In the image
+// block they stay their own classes.
+//
+// TIER TIES, a centre distance within TIE_REL of a ladder threshold
+// (`_bspline_fill_core.cpp`'s TIE_REL, the same 1e-9), could take the other
+// tier from their representative. THE TIER TAG (momwire#2407) keys a tie of
+// the direct block on its own tier, read by the kernel's rule
+// (`pair_tier_table`) on the kernel's arithmetic, so its class holds pairs of
+// one tier. On a uniform wire cut by a `feed_break` break, the full segments
+// either side sit a whole number of lengths apart, on the default ladder's
+// 16.0, and were their own classes in every element. In the image block a
+// tie stays its own class.
+//
+// EXCLUDED (their own classes, `Key::Own`): a near pair or a tie of the
+// image block, a near pair whose invariants are not finite, a tie past
+// 254 tiers.
 #pragma once
 
 #include "_pair_reuse_core.h"
@@ -301,6 +319,10 @@ void set_routine_probe(int probe);
 // TEST HOOK: the same-edge near rule's lengths in place of NEAR_LENGTHS (< 0
 // restores). Plans are keyed on it.
 void set_same_edge_near_lengths(double lengths);
+// TEST HOOK (momwire#2407): bit 1 keeps every near pair of two edges its own
+// class (no NEAR KEY), bit 2 every tier tie (no TIER TAG); 3 is the plan
+// before momwire#2407, 0 restores. Plans are keyed on it.
+void set_own_rule_probe(int probe);
 // Whether `p` has the image block.
 bool has_image(const Plan &p);
 
