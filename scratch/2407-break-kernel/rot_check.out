@@ -1,0 +1,6 @@
+ground=False fb=False ek=auto: rot=True ek_resolved=False Z=18.2642-48.0836j t=0.12s
+ground=False fb=True ek=auto: rot=True ek_resolved=False Z=18.2137-48.0268j t=0.01s
+ground=False fb=True ek=False: rot=True ek_resolved=False Z=18.2137-48.0268j t=0.01s
+ground=True fb=False ek=auto: rot=True ek_resolved=False Z=26.4731-49.5172j t=0.05s
+ground=True fb=True ek=auto: rot=True ek_resolved=False Z=26.3976-49.4670j t=0.01s
+ground=True fb=True ek=False: rot=True ek_resolved=False Z=26.3976-49.4670j t=0.01s
