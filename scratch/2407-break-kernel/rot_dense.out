@@ -1,0 +1,10 @@
+/home/smburns/sh-18/scratch/2407-break-kernel/rot_dense.py:24: RuntimeWarning: exact_kernel=True with a point-gap feed: under the exact ring kernel a zero-width gap has no limiting reactance (each halving of the gap adds 4 ln2 w eps0 a of susceptance), so the feed reactance drifts with the mesh. A fixed geometric gap is two facing wire ends driven through junction_ports (momwire#1408).
+  ek = BSplineSolver(**deck(gnd), feed_break=True, exact_kernel=True)
+/home/smburns/sh-18/scratch/2407-break-kernel/rot_dense.py:24: RuntimeWarning: exact_kernel=True with a point-gap feed: under the exact ring kernel a zero-width gap has no limiting reactance (each halving of the gap adds 4 ln2 w eps0 a of susceptance), so the feed reactance drifts with the mesh. A fixed geometric gap is two facing wire ends driven through junction_ports (momwire#1408).
+  ek = BSplineSolver(**deck(gnd), feed_break=True, exact_kernel=True)
+ground=False: sector map=True rot=True declined=0 ek(sector)=False ek(dense auto)=False est(dense)=0
+   Z sector=18.21371248-48.02682036j  dense=18.21371248-48.02682036j  |dZ|/|Z|=5.53e-13
+   dense with kernel=18.21346418-48.02925681j  kernel move |dZ|/|Z|=4.77e-05
+ground=True: sector map=True rot=True declined=0 ek(sector)=False ek(dense auto)=False est(dense)=0
+   Z sector=26.39761606-49.46704466j  dense=26.39761606-49.46704466j  |dZ|/|Z|=5.86e-13
+   dense with kernel=26.39737196-49.46933994j  kernel move |dZ|/|Z|=4.12e-05
