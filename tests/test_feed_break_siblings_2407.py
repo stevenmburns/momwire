@@ -18,6 +18,14 @@ A sibling is a translate (`wire_to_element`'s elements, grouped by the
 geometric part of ArrayBlock's own shape signature, on the caller's mesh).
 The executables' C++ mirrors the rule (`tests/test_feed_break_cxx_2407.py`,
 the `siblings_three_dipoles` deck). The decks are invented.
+
+A row of identical straight dipoles is also symmetric under a half turn
+about the vertical through its centre, which carries the first dipole onto
+the last (C2v), so since the images (`_congruent_elements.image_sites`) a
+feed off an element's centre is broken at its image site, the mirror one,
+on every element as well (the first two tests); a centre feed is its own
+image. A lone dipole, whose half turn carries it only onto itself, takes
+no image (`test_feed_break_sites_2407.py`).
 """
 
 from __future__ import annotations
@@ -78,10 +86,11 @@ def test_a_centre_fed_dipole_breaks_its_siblings_alike():
     start; every wire is halved once, so each gets one inserted knot."""
     h = 10.0 / 21
     s = _solver(**_dipoles(feeds=((0, 4.5 * h),)))
-    assert _siblings(s) == [(1, 33), (2, 9)]
-    assert s._feed_refine_sites() == {0: (4,), 1: (16,), 2: (4,)}
-    assert _sites(s) == {0: (5,), 1: (17,), 2: (5,)}
-    assert _n_basis(s) - _n_basis(_solver(on=False, **_dipoles())) == 6
+    # the translates, then the mirror images (segment 16 of each)
+    assert _siblings(s) == [(1, 33), (2, 9), (0, 33), (1, 9), (2, 33)]
+    assert s._feed_refine_sites() == {0: (4, 16), 1: (4, 16), 2: (4, 16)}
+    assert _sites(s) == {0: (5, 18), 1: (5, 18), 2: (5, 18)}
+    assert _n_basis(s) - _n_basis(_solver(on=False, **_dipoles())) == 12
 
 
 def test_a_knot_fed_dipole_breaks_its_siblings_at_the_knot():
@@ -91,9 +100,9 @@ def test_a_knot_fed_dipole_breaks_its_siblings_at_the_knot():
     kw = _dipoles(n=20, feeds=((0, 7 * h),))
     s = _solver(**kw)
     assert s._feed_refine_sites() == {}
-    assert _siblings(s) == [(1, 26), (2, 14)]
-    assert _sites(s) == {0: (7,), 1: (13,), 2: (7,)}
-    assert _n_basis(s) - _n_basis(_solver(on=False, **kw)) == 3
+    assert _siblings(s) == [(1, 26), (2, 14), (0, 26), (1, 14), (2, 26)]
+    assert _sites(s) == {0: (7, 13), 1: (7, 13), 2: (7, 13)}
+    assert _n_basis(s) - _n_basis(_solver(on=False, **kw)) == 6
 
 
 def test_an_element_of_another_shape_is_not_a_sibling():
@@ -124,12 +133,13 @@ def test_the_extra_breaks_barely_move_the_fed_port():
     z_sib = complex(_solver(**kw).compute_impedance()[0])
     alone = _solver(**kw)
     alone._feed_refine_cache = None
-    real = bs._congruent_elements.sibling_sites
+    ce = bs._congruent_elements
+    real = ce.sibling_sites, ce.image_sites
     try:
-        bs._congruent_elements.sibling_sites = lambda *a, **k: ()
+        ce.sibling_sites = ce.image_sites = lambda *a, **k: ()
         z_alone = complex(alone.compute_impedance()[0])
     finally:
-        bs._congruent_elements.sibling_sites = real
+        ce.sibling_sites, ce.image_sites = real
     assert _n_basis(alone) == _n_basis(_solver(**kw)) - 4
     assert 0 < abs(z_sib - z_alone) / abs(z_alone) < 2e-5
 
