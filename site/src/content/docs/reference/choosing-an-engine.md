@@ -33,7 +33,8 @@ vs. array geometry:
 | --- | --- | --- |
 | Single elements, small loops, beams, multiband dipoles | **`bs2`** (degree 2 — the default everywhere), with **`sinusoidal`** as a cross-check | both solve in milliseconds here; d=2 converges at coarse meshes to the answer NEC-5's formulation converges to (below), and `sinusoidal` confirms it where it converges |
 | Large single-wire structures (rhombics, long-wires, big loops) | **`hmatrix`** (ACA) | sub-quadratic scaling — the only engine in the field that wins `rhombic` at high segmentation |
-| Arrays of identical / few-shape elements (loop/bowtie arrays, LPDA) | **`arrayblock`** | element-aware block-low-rank; near-linear scaling, 7–12× faster than the NEC-2 lineage on large arrays |
+| Arrays of up to a few dozen elements (loop/bowtie arrays, four-squares, stacked yagis) | **`bs2`** | the dense fill is faster than `arrayblock` on every such array measured (1.3–3.4× over Sommerfeld ground, momwire#2484), and carries no ACA/GMRES noise |
+| Large arrays of identical elements at one height on a regular grid (16+ elements, ~2,500+ unknowns) | **`arrayblock`** | its lattice FFT engages there: on a grid of half-wave dipoles 1.5× faster than `bs2` at 8×8 and 4.9× at 16×16 in free space, 1.2–1.6× over Sommerfeld ground |
 | Cross-checking against NEC-5 behaviour | **`razor2p`** | the formulation twin — rides the licensed engine's own convergence path (below) |
 | Telling basis effects from testing effects | **`sg`** | same basis as `sinusoidal`, variational testing — the attribution instrument of [Act V](/act-5/the-fourth-cell/) |
 | Reading a textbook scheme against the modern ones | **`pulse`** | Harrington's 1967 pulse expansion, point-matched — the oldest thin-wire MoM there is, and the slowest-converging engine here by a wide margin (below) |
@@ -50,9 +51,14 @@ buried deck's first solve
 pays a one-time build of its below-interface Sommerfeld tables.
 
 :::caution
-`arrayblock` / `hmatrix` only win at moderate-to-high segment counts on
-their target geometries — below ~N=40 they are slower than a dense solve
-even there. Don't reach for them on small problems.
+`arrayblock` / `hmatrix` only win on large problems of their target
+geometries. For `arrayblock` that means its lattice FFT has engaged: 16 or
+more identical elements at one height on a regular grid, and about 2,500
+unknowns or more. Below that a dense `bs2` solve is faster, even on an array
+of identical elements, and its answer carries no ACA/GMRES noise (up to 6e-5 in
+Z at the default tolerances, momwire#2484). Its peak memory is no
+lower than dense on an array with every element fed: the block GMRES carries
+one right-hand side per port.
 :::
 
 ## Runtime
@@ -71,8 +77,16 @@ even there. Don't reach for them on small problems.
   (~4.0 s, scaling ~2×/step where dense engines go ~5×/step), and under
   Sommerfeld the low-rank structure survives (the smooth ground remainder
   rides one compressed term): 9.3 s vs the dense B-spline's 18.7 s.
-- **ArrayBlock dominates arrays on every ground** — LPDA free space:
-  ~1.2 s vs the NEC-2 lineage's 14 s; Sommerfeld: 2.8 s vs 24 s.
+- **ArrayBlock beats the NEC-2 lineage on arrays** — LPDA free space:
+  ~1.2 s vs the NEC-2 lineage's 14 s; Sommerfeld: 2.8 s vs 24 s. Against
+  today's dense `bs2` it wins only on large regular arrays (momwire 0.110.0,
+  8 threads, 2026-12-23): on twelve catalog arrays of 4–16 elements and
+  164–1,440 unknowns, dense `bs2` is 1.3–3.4× faster over Sommerfeld ground
+  (bowtie4x4: 0.52 s vs 1.71 s). On an N×N grid of half-wave dipoles,
+  free space, `arrayblock` ties `bs2` at 6×6 and is 1.5× faster at 8×8,
+  3.1× at 12×12 and 4.9× at 16×16. Over Sommerfeld ground it is 1.2–1.6×
+  faster from 6×6 up: the ground fill, which the lattice FFT does not touch,
+  is most of the time.
 - **At a fixed segment count, `sinusoidal` is the fastest dense basis** on
   small/medium single structures, on every ground. But the fair comparison
   is at fixed *accuracy*, and the census flipped that verdict — next

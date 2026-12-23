@@ -52,6 +52,12 @@ generic dense solve would be minutes and gigabytes — and answer in the time a
 few unique blocks take to build. The whole `P²` grid was only ever a few
 distinct numbers wearing `P²` hats.
 
+"Serious" has moved since this chapter was written: the dense fill got much
+faster, and on today's momwire a four-square or a 4×4 bowtie panel solves
+sooner dense. The array solver earns its place from about 16 identical
+elements at one height and a few thousand unknowns, where its lattice FFT
+engages ([choosing an engine](/reference/choosing-an-engine/#runtime)).
+
 ## Toward the epilogue
 
 Step back and look at the machine you've assembled across four acts: an integral
