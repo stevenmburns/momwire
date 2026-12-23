@@ -7,7 +7,8 @@
   and the representatives' grouped calls are wiring, to the bit;
 - the census keys what the moments read: congruent pairs share a class, the
   same-edge pairs classes apart (the same-edge routine's, momwire#2063 step
-  3), near pairs their own, and a transpose shares its pair's class only at
+  3), near pairs of two edges on their exact bits and tier ties on their
+  tier (momwire#2407), and a transpose shares its pair's class only at
   equal radii;
 - the declines are the core's sentences, and a class costs its layout;
 - the remainder's plan (momwire#2063 step 2b) shares a pair's class with
@@ -201,15 +202,28 @@ def test_a_transpose_shares_a_class_only_at_equal_radii():
     assert two["classes"] > one["classes"]
 
 
-def test_a_tier_tie_is_its_own_class():
+def test_a_tier_tie_keys_on_its_tier():
     """A pair whose centre distance sits on a ladder threshold could take the
-    other tier from its representative, so it is not shared."""
+    other tier from its representative. Since momwire#2407 (THE TIER TAG) it
+    keys on its own tier, the kernel's rule on the kernel's arithmetic, so it
+    is shared with pairs of its own tier only; the probe's bit 2 restores the
+    plan before, where every tie was its own class.
+    (`test_feed_break_reuse_2407.py` holds each class to one tier.)"""
     s = _yagi(D=2)
     plain = _plan(s).stats()
-    bs._acc.bspline_reuse_cache_clear()
     ratio = (0.2 * LAM) / (0.95 * 0.47 * LAM / 20)  # a director pair, aligned
+    bs._acc.bspline_reuse_cache_clear()
     tied = _plan(s, thresholds=[ratio]).stats()
-    assert tied["near_pairs"] > plain["near_pairs"]
+    assert tied["near_pairs"] == plain["near_pairs"]
+    if not hasattr(bs._acc, "bspline_reuse_set_own_rule_probe"):
+        return
+    bs._acc.bspline_reuse_cache_clear()
+    bs._acc.bspline_reuse_set_own_rule_probe(2)
+    try:
+        own = _plan(s, thresholds=[ratio]).stats()
+    finally:
+        bs._acc.bspline_reuse_set_own_rule_probe(0)
+    assert own["near_pairs"] > plain["near_pairs"]
 
 
 def test_the_declines_are_the_cores_sentences():

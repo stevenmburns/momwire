@@ -29,6 +29,11 @@ pytestmark = pytest.mark.skipif(
 )
 REUSE = "MOMWIRE_X_PAIR_REUSE"
 RULE = "the plan would cost more than it saves"
+# The estimate on the issue deck. 1.25 before momwire#2407: its taper
+# steps' near pairs of two edges (the inner sections are alike in every
+# element) were each step's own classes; THE NEAR KEY shares the congruent
+# ones, so the groups evaluate fewer pairs. Still past 1, still declined.
+EST = "1.22"
 
 # The issue's invented deck: five elements, three tube sections a side and a
 # tip, segments that do not divide the sections evenly (373 segments).
@@ -107,7 +112,7 @@ def _fresh_plans():
 
 def test_the_issue_deck_declines_by_name(monkeypatch):
     assert note(yagi(), monkeypatch) == (
-        f"momwire: pair_reuse not used - {RULE} (est. 1.25x the fill)"
+        f"momwire: pair_reuse not used - {RULE} (est. {EST}x the fill)"
     )
 
 
@@ -160,7 +165,7 @@ def test_the_counts_and_the_estimate_are_the_header_s(monkeypatch):
         assert (why is None) == (served < declined)
         if why is not None:
             assert why == f"{RULE} (est. {served / declined:.2f}x the fill)"
-    assert solver.pair_reuse_declined == f"{RULE} (est. 1.25x the fill)"
+    assert solver.pair_reuse_declined == f"{RULE} (est. {EST}x the fill)"
     assert solver.fill_report(wires=False)["reuse"]["state"] == "declined"
 
 
