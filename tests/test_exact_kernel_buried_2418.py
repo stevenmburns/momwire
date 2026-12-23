@@ -283,6 +283,7 @@ def test_a_free_space_node_gap_under_the_extended_kernel_keeps_the_3_radii_rule(
 
 def _one_wire(nseg, *, ground=True, **kw):
     z = Z0 if ground else 5.0
+    kw.setdefault("exact_kernel", "auto")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return BSplineSolver(
@@ -290,7 +291,6 @@ def _one_wire(nseg, *, ground=True, **kw):
             n_per_edge_per_wire=[[nseg]],
             feeds=[(0, L / 2, 1.0 + 0j)],
             wavelength=1.0,
-            exact_kernel="auto",
             **(SOIL if ground else {}),
             **kw,
         )
@@ -314,13 +314,15 @@ def test_feed_break_halves_are_what_the_estimate_measures():
     assert on.exact_kernel is True
 
 
-def test_feed_break_halves_never_cross_the_3_radii_rule():
+def test_feed_break_halves_under_the_3_radii_rule_engage_it_and_keep_the_break():
     """In free space under the extended kernel (no estimate), h/a = 5 does
-    not engage "auto". `feed_break` would halve the fed segment to 2.5
-    radii, under its own guard (`FEED_BREAK_MIN_H_OVER_A`, 4), so the break
-    is declined and "auto" stays off. A break the guard keeps leaves halves
-    of at least 4 radii, above the 3-radii rule, so the break alone never
-    engages it. (Before the guard, momwire#2407, the 2.5-radii halves did.)"""
+    not engage "auto". `feed_break` halves the fed segment to 2.5 radii,
+    under its guard (`FEED_BREAK_MIN_H_OVER_A`, 4), but the guard holds only
+    where the exact kernel does not run (momwire#2407, 12-23): asked on the
+    broken mesh, the 2.5-radii halves engage "auto", so the break is kept
+    and the kernel runs. Halves of 4 radii or more (a = h / 8) engage
+    nothing: kept, and "auto" stays off. `exact_kernel=False` declines the
+    2.5-radii break."""
     from momwire.bspline import FEED_BREAK_MIN_H_OVER_A
 
     assert FEED_BREAK_MIN_H_OVER_A > 3.0
@@ -331,8 +333,17 @@ def test_feed_break_halves_never_cross_the_3_radii_rule():
     on = _one_wire(
         nseg, ground=False, wire_radius=a, extended_kernel=True, feed_break=True
     )
-    assert on._feed_refine_sites() == {}
-    assert on.exact_kernel is False
+    assert on._feed_refine_sites() == {0: (10,)}
+    assert on.exact_kernel is True
+    no_ek = _one_wire(
+        nseg,
+        ground=False,
+        wire_radius=a,
+        extended_kernel=True,
+        feed_break=True,
+        exact_kernel=False,
+    )
+    assert no_ek._feed_refine_sites() == {}
     kept = _one_wire(
         nseg, ground=False, wire_radius=a / 1.6, extended_kernel=True, feed_break=True
     )
