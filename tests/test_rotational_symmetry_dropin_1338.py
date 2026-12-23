@@ -55,11 +55,9 @@ def no_features(monkeypatch):
     for f in F.FEATURES.values():
         for var in (f.env, *f.aliases):
             monkeypatch.delenv(var, raising=False)
-    # momwire#2407: feed_break is opt-in (Steve, 12-22), and where its
-    # break engages exact_kernel="auto" on the dense solve the sector route
-    # steps aside (`BSplineSolver._feed_break_engages_exact_kernel`); the
-    # route's own machinery is pinned here on the flag-off basis
-    # (tests/test_feed_break_routes_2407.py holds the step aside).
+    # momwire#2407: feed_break is opt-in (Steve, 12-22); the route's own
+    # machinery is pinned here on the flag-off basis
+    # (tests/test_feed_break_routes_2407.py holds the route with the break).
     monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "0")
     return monkeypatch
 
@@ -308,13 +306,19 @@ def test_a_solver_without_a_sector_solve_declines(no_features):
 
 
 @pytest.mark.filterwarnings("ignore:exact_kernel=True with a point-gap feed")
-def test_exact_kernel_true_declines_under_the_variable(no_features):
-    # The keyword refuses exact_kernel=True with the route; the variable,
-    # which only asks, declines the route instead and keeps the kernel.
+def test_exact_kernel_true_takes_the_route_under_the_variable(no_features):
+    # momwire#2407: the route's restricted rows take the exact kernel, so
+    # exact_kernel=True no longer declines it; the variable takes the route
+    # and keeps the kernel, at the dense answer.
     no_features.setenv(ENV, "1")
-    with pytest.warns(rs.RotationalSymmetryDeclined, match="exact_kernel=True"):
-        solver = BSplineSolver(**_screen_kwargs(exact_kernel=True))
-    assert solver._rotational_map is None and solver.exact_kernel is True
+    kw = _screen_kwargs(exact_kernel=True, wavelength=40.0, feeds=[(0, 5 / 11, 1 + 0j)])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", rs.RotationalSymmetryDeclined)
+        solver = BSplineSolver(**kw)
+    assert solver._rotational_map is not None and solver.exact_kernel is True
+    dense = BSplineSolver(**kw, rotational_symmetry=False)
+    z, zd = solver.compute_impedance()[0], dense.compute_impedance()[0]
+    assert abs(z - zd) <= 1e-11 * abs(zd)
 
 
 def test_the_galerkin_subclass_ignores_the_variable(no_features):

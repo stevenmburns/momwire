@@ -1,0 +1,13 @@
+ 11:49:31 up 20 days,  2:00, 60 users,  load average: 13.69, 6.47, 4.29
+16 radials x 12 segs (215 segments): dense 0.277 s ['0.226', '0.293', '0.277'] | sector 0.186 s ['0.188', '0.173', '0.186'] | x1.5 | rel dZ 1.6e-15
+16 radials x 40 segs (663 segments): dense 0.602 s ['0.533', '0.602', '0.622'] | sector 0.277 s ['0.277', '0.277', '0.293'] | x2.2 | rel dZ 3.3e-15
+ 11:49:36 up 20 days,  2:00, 60 users,  load average: 13.63, 6.58, 4.34
+ 11:49:41 up 20 days,  2:00, 60 users,  load average: 13.26, 6.62, 4.37
+16 radials x 120 segs (1943 segments): dense 1.877 s ['1.877', '1.967', '1.708'] | sector 0.730 s ['0.743', '0.730', '0.660'] | x2.6 | rel dZ 1.6e-15
+ 11:49:52 up 20 days,  2:01, 60 users,  load average: 13.12, 6.81, 4.45
+# second run
+ 12:02:16 up 20 days,  2:13, 59 users,  load average: 1.71, 6.50, 6.18
+16 radials x 12 segs (215 segments): dense 0.131 s ['0.127', '0.132', '0.131'] | sector 0.097 s ['0.097', '0.095', '0.098'] | x1.4 | rel dZ 1.6e-15
+16 radials x 40 segs (663 segments): dense 0.267 s ['0.267', '0.256', '0.275'] | sector 0.163 s ['0.163', '0.159', '0.169'] | x1.6 | rel dZ 3.3e-15
+16 radials x 120 segs (1943 segments): dense 1.034 s ['1.028', '1.034', '1.046'] | sector 0.369 s ['0.369', '0.368', '0.390'] | x2.8 | rel dZ 1.6e-15
+ 12:02:25 up 20 days,  2:13, 59 users,  load average: 3.24, 6.66, 6.24

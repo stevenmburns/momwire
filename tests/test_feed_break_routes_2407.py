@@ -25,7 +25,9 @@ route by route, each with the flag off unchanged:
 * the rotational-symmetry sector route carries it where every break's image
   under the deck's symmetry is a break (a feed on the mast, a load repeated
   on every radial, either way round), since each reading fills the broken
-  basis as built and pairs each wire's bases with its image's in order. It
+  basis as built and pairs each wire's bases with its image's in order, the
+  exact ring kernel included where `exact_kernel` gives it to the dense
+  solve (the restricted rows take the correction). It
   steps aside to the dense solve, with a `RotationalSymmetryDeclined` note
   and the keyword included, where that pairing would be wrong: a break
   whose images are not breaks (a lone loaded radial under the split, a lone
@@ -408,27 +410,29 @@ def test_the_sector_route_steps_aside_where_the_break_does_not_map(deck):
     assert np.array_equal(_y(s), _y(dense))
 
 
+@pytest.mark.parametrize("ek", ["auto", True])
 @pytest.mark.parametrize("kw", ["rotational_symmetry", "partial_rotational_symmetry"])
-def test_the_sector_route_steps_aside_where_the_break_engages_the_exact_kernel(kw):
+def test_the_sector_route_carries_a_break_that_engages_the_exact_kernel(kw, ek):
     """exact_kernel="auto" asks each break's segments under 20 radii
     (momwire#2418, momwire#2407), so on the reduced kernel such a break
-    engages the exact ring kernel on the dense solve; the sector route's
-    restricted rows never take it ("auto" is False there), so carrying the
-    break would answer off the dense solve. It steps aside: the dense answer
-    bit for bit, with the note. Flag off, nothing engages and the route is
-    taken as before. The wires here are 30 mm, so the mast's halves are 15
-    radii long."""
-    fat = dict(exact_kernel="auto", a=0.03)
+    engages the exact ring kernel on the dense solve. The route's
+    restricted rows take the kernel too (momwire#2407,
+    `_add_exact_kernel_correction`'s `restrict`), so it carries the break:
+    no step aside, the kernel on, and the dense answer to rounding. Flag
+    off, nothing engages "auto" on either. The wires here are 30 mm, so the
+    mast's halves are 15 radii long."""
+    fat = dict(exact_kernel=ek, a=0.03)
     dense = BSplineSolver(**_screen(feed_break=True, **fat))
     assert dense.exact_kernel is True  # the break's halves engaged it
-    with pytest.warns(RotationalSymmetryDeclined, match="exact ring kernel") as rec:
-        s = BSplineSolver(**_screen(feed_break=True, **fat), **{kw: True})
-    assert f"{kw}=True: solved densely" in str(rec[0].message)
-    assert s._rotational_map is None and s.exact_kernel is True
-    assert np.array_equal(_y(s), _y(dense))
-    off = _built(_screen(feed_break=False, **fat), **{kw: True})
-    assert off._rotational_map is not None and off.exact_kernel is False
-    assert BSplineSolver(**_screen(feed_break=False, **fat)).exact_kernel is False
+    s = _built(_screen(feed_break=True, **fat), **{kw: True})
+    assert s._rotational_map is not None
+    assert s.rotational_symmetry_declined is None
+    assert s.exact_kernel is True
+    assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
+    if ek == "auto":
+        off = _built(_screen(feed_break=False, **fat), **{kw: True})
+        assert off._rotational_map is not None and off.exact_kernel is False
+        assert BSplineSolver(**_screen(feed_break=False, **fat)).exact_kernel is False
 
 
 def test_the_split_carries_a_lone_break_outside_r(monkeypatch):

@@ -371,6 +371,10 @@ def test_refusals():
     s = BSplineSolver(
         wires=DIPOLE, n_per_edge_per_wire=[[9]], exact_kernel=True, feed_model="segment"
     )
+    # bs2's restricted-row fills take the correction (momwire#2407); a
+    # family whose fills do not is refused by name.
+    assert s._exact_kernel_route_refusal(np.arange(3), False) is None
+    s._serves_exact_kernel_rows = False
     with pytest.raises(NotImplementedError, match="restricted-row"):
         s._refuse_exact_kernel_route(np.arange(3), False)
 

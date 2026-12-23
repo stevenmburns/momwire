@@ -1,0 +1,10 @@
+buried break    ek=auto  Y rel=2.91e-15 dense calls={'dense': 2} sector calls={'restricted': 2} spread=1.8e-16
+buried break    ek=True  Y rel=2.91e-15 dense calls={'dense': 2} sector calls={'restricted': 2} spread=1.8e-16
+short break     ek=auto  Y rel=6.44e-15 dense calls={'dense': 1} sector calls={'restricted': 1} spread=5.9e-16
+short break     ek=True  Y rel=6.44e-15 dense calls={'dense': 1} sector calls={'restricted': 1} spread=5.9e-16
+short segments  ek=auto  Y rel=5.78e-14 dense calls={'dense': 1} sector calls={'restricted': 1} spread=2.2e-15
+short segments  ek=True  Y rel=5.78e-14 dense calls={'dense': 1} sector calls={'restricted': 1} spread=2.2e-15
+partial sommerfeld thick=False reading=split Y rel=8.40e-15 sector calls={'restricted': 1}
+partial buried     thick=False reading=split Y rel=4.31e-14 sector calls={'restricted': 2}
+partial sommerfeld thick=True  reading=mirror Y rel=9.34e-15 sector calls={'restricted': 1}
+partial buried     thick=True  reading=mirror Y rel=5.53e-15 sector calls={'restricted': 2}
