@@ -101,13 +101,15 @@ def test_a_promoted_feature_meets_the_default_bar():
 
 
 def test_the_corrections_are_the_maintainers_calls():
-    # momwire#2298: the one promotion past DEFAULT_DRIFT_MAX; momwire#2407:
-    # an opt-in correction (Steve 12-18). Each by the maintainer's call;
-    # another needs its own.
+    # momwire#2298: the one promotion past DEFAULT_DRIFT_MAX; momwire#2407
+    # and momwire#2494: opt-in corrections (Steve 12-18, 12-24). Each by the
+    # maintainer's call; another needs its own.
     assert {n: f.corrects for n, f in F.FEATURES.items() if f.corrects} == {
         "crossing_above_rule": 2298,
         "feed_break": 2407,
+        "bend_exact_kernel": 2494,
     }
+    assert not F.FEATURES["bend_exact_kernel"].default
     assert not F.FEATURES["feed_break"].default
     assert F.FEATURES["crossing_above_rule"].drift > F.DEFAULT_DRIFT_MAX
 

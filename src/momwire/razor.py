@@ -370,6 +370,7 @@ from ._far_readout import _libm
 from . import (
     _below_geometry,
     _below_interface,
+    _bend_exact_kernel,
     _feed_snap,
     _fill_report,
     _ground_refl,
@@ -1166,6 +1167,12 @@ def _path_segments(s_a, s_b, n_obs):
         [np.repeat(s_a[:, None], half, axis=1), np.repeat(s_b[:, None], half, axis=1)],
         axis=1,
     ).ravel()
+
+
+class BendExactKernelDeclined(UserWarning):
+    """`bend_exact_kernel=True` (momwire#2494) on a fill it does not act on:
+    one where the coaxial exact-kernel correction does not run, or a deck
+    with buried wires. The answer is the flag-off one there."""
 
 
 class _PreparedChunks(_schedule.Prepared):
@@ -2167,6 +2174,7 @@ class RazorSolver(
         crossing_table=None,
         crossing_sheet_retune=None,
         exact_kernel_series=None,
+        bend_exact_kernel=None,
         pair_reuse=None,
         crossing_anchors=None,
         crossing_cheb=None,
@@ -2282,6 +2290,7 @@ class RazorSolver(
             crossing_sheet_retune=crossing_sheet_retune,
             crossing_anchors=crossing_anchors,
             crossing_cheb=crossing_cheb,
+            bend_exact_kernel=bend_exact_kernel,
             pair_reuse=None if pair_reuse is None else bool(pair_reuse),
             mixed_lu=mixed_lu,
             rotational_symmetry=(
@@ -2356,6 +2365,18 @@ class RazorSolver(
                 f"{exact_kernel_series!r}"
             )
         self._exact_kernel_series_kw = exact_kernel_series
+        # momwire#2494: the exact ring kernel on the near non-coaxial pairs
+        # (`_bend_exact_kernel`, python, reach 1). It acts on exactly the
+        # fills the coaxial correction acts on (`_add_bend_exact_kernel`);
+        # elsewhere it steps aside and `bend_exact_kernel_declined` says why.
+        # Off is the fill as it always was, bit for bit.
+        self._bend_exact_kernel = bound["bend_exact_kernel"]
+        self._bend_exact_kernel_asked = (
+            _features.requested("bend_exact_kernel", bend_exact_kernel) is True
+        )
+        self.bend_exact_kernel_declined = None
+        self.bend_exact_kernel_pairs = 0
+        self._bend_plan = None
         self._checkpoint()
 
         self.wavelength = float(wavelength)
@@ -5439,6 +5460,12 @@ class RazorSolver(
         use_exact = self._exact_kernel_fill_gate(restrict, False)
         crossing = getattr(self, "_crossing", False)
         detached = getattr(self, "_detached", False)
+        below = getattr(self, "_below_plane", False)
+        if self._bend_exact_kernel and (crossing or detached or below):
+            # momwire#2494: the buried routes fill per medium, with chopped
+            # half tents at the plane, which the correction's plan does not
+            # read. Stepped aside, named.
+            self._bend_exact_kernel_steps_aside("a deck with buried wires")
         if crossing or detached:
             # momwire#1149: the crossing assembly (U2), or the same with zero
             # crossing tents (U1's detached deck). Loading goes on AFTER it,
@@ -5487,6 +5514,18 @@ class RazorSolver(
         if use_exact:
             self._checkpoint()
             self._add_exact_kernel_correction(Z, geom, k, omega)
+        if self._bend_exact_kernel:
+            if use_exact:
+                self._add_bend_exact_kernel(Z, geom, k, omega)
+            else:
+                self._bend_exact_kernel_steps_aside(
+                    "the coaxial exact-kernel correction does not run on this fill"
+                    + (
+                        ""
+                        if restrict is None
+                        else " (a restricted-row fill: the sector route)"
+                    )
+                )
         image = prepared["image"]
         if image is not None:
             # The ground object is built HERE, not carried from the prepare
@@ -5739,6 +5778,57 @@ class RazorSolver(
             _razor_exact_plan.count_series(*(np.sum(now, axis=0) - was).tolist())
             if keep_ser:
                 plan.give_series(skey, series)
+
+    # ------------------------------------------------------------------
+    # the exact ring kernel on near non-coaxial pairs (momwire#2494)
+    # ------------------------------------------------------------------
+
+    def _add_bend_exact_kernel(self, Z, geom, k, omega):
+        """Z += (Z_exact - Z_base) over the near non-coaxial pairs
+        (`_bend_exact_kernel`: the kernel, the region and the algebra), on
+        the free-space block, after the coaxial correction. The geometry-only
+        plan is kept per geometry object, and across solvers per geometry
+        (`_bend_exact_kernel.plan_for`); the moments are per wavenumber."""
+        seg_a = np.asarray(self._medium_seg_radius(geom), dtype=float)
+        held = self._bend_plan
+        if held is None or held[0] is not geom:
+            pts, tans, wts = self._testing_paths(geom)
+            on_cent = bool(self.nec5_quadrature and pts.shape[1] == 2)
+            plan = _bend_exact_kernel.plan_for(geom, seg_a, pts, tans, wts, on_cent)
+            self._bend_plan = held = (geom, plan)
+        plan = held[1]
+        self.bend_exact_kernel_declined = None
+        self.bend_exact_kernel_pairs = plan.n_pairs
+        if plan.n_pairs == 0:
+            return
+        src_lab = obs_rad = None
+        if self.extended_kernel:
+            src_lab, _img = self._ek_labels(geom, mirror=self.ground_z is not None)
+            # The fill's observer-radius column (`_razor_exact_plan`'s rule).
+            obs_rad = None if np.all(seg_a == seg_a[0]) else seg_a
+        exact = _bend_exact_kernel.exact_moments(plan, k)
+        base = _bend_exact_kernel.base_moments(
+            self, plan, geom, seg_a, k, src_lab, obs_rad
+        )
+        self._checkpoint()
+        _bend_exact_kernel.assemble(
+            plan, exact - base, 1j * omega * self.mu, 1j * omega * self.eps, Z
+        )
+        _bend_exact_kernel.STATS["corrections"] += 1
+        _bend_exact_kernel.STATS["pairs"] += plan.n_pairs
+
+    def _bend_exact_kernel_steps_aside(self, why):
+        """Record why `bend_exact_kernel` did not act on this fill, and warn
+        once per solver when the keyword asked for it."""
+        first = self.bend_exact_kernel_declined is None
+        self.bend_exact_kernel_declined = why
+        self.bend_exact_kernel_pairs = 0
+        if first and self._bend_exact_kernel_asked:
+            warnings.warn(
+                f"bend_exact_kernel: not applied: {why} (momwire#2494)",
+                BendExactKernelDeclined,
+                stacklevel=3,
+            )
 
     # ------------------------------------------------------------------
     # the crossing trunk's view of this solver (momwire#813)
@@ -8256,6 +8346,16 @@ class RazorSolver(
                 and _exact_kernel.point_accel_serves(self.k, 2)
             ):
                 return "exact-kernel-numpy"
+        if self._bend_exact_kernel:
+            # momwire#2494: the core has no bent-pair correction (reach 1:
+            # the Python route serves it). Where the coaxial correction does
+            # not run the feature is a no-op on every route, so it is said
+            # here and the core keeps the fill.
+            if self.exact_kernel:
+                return "bend-exact-kernel"
+            self._bend_exact_kernel_steps_aside(
+                "the coaxial exact-kernel correction does not run on this fill"
+            )
         if os.environ.get(_feed_snap._TAP):
             return "snap-tally"
         return None
@@ -8421,6 +8521,9 @@ class RazorSolver(
             # momwire#1971: the prototype takes no reuse plan; the Python
             # route (and the front route before it) does.
             return "pair-reuse"
+        if self._bend_exact_kernel and self.exact_kernel:
+            # momwire#2494: the prototype has no bent-pair correction.
+            return "bend-exact-kernel"
         if not prepared["t1_on_centroids"] or prepared["n_path"] != 2:
             return "path-rule"
         if prepared["t2_chop"] is not None:
