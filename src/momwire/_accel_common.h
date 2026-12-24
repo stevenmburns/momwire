@@ -53,6 +53,7 @@ void register_bspline_pair_reuse(py::module_ &m);
 void register_qp_pairs(py::module_ &m);
 void register_exact_kernel(py::module_ &m);
 void register_exact_kernel_point(py::module_ &m);
+void register_bend_exact_kernel(py::module_ &m);
 void register_exact_kernel_series(py::module_ &m);
 void register_cmul(py::module_ &m);
 void register_aca(py::module_ &m);
