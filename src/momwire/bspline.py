@@ -463,6 +463,25 @@ def _same_edge_band(arc, a):
     return None if b >= n - 1 else b
 
 
+def _same_edge_groups(edges):
+    """Indices into `edges` (`(.., arc, radius)` entries, the arc and the
+    radius last) grouped by identical same-edge inputs: the same arc bytes
+    and the same radius, first appearance first, members in list order.
+
+    An edge's same-edge moments are a function of its own arc and radius
+    alone, so the edges of a group are one block computed once (momwire#2407:
+    a broken array has four edges an element, most of them copies of one
+    another — the 4x4 grid's 64 edges are 6 distinct ones). Bytes, not a
+    tolerance: two arcs that differ in the last bit are two blocks, and a
+    shared block is bit for bit the one each edge would have computed."""
+    groups: dict = {}
+    for e, entry in enumerate(edges):
+        arc = np.asarray(entry[-2], dtype=np.float64)
+        key = (arc.shape, arc.tobytes(), float(entry[-1]))
+        groups.setdefault(key, []).append(e)
+    return list(groups.values())
+
+
 # momwire#1411: the exact-kernel correction walks each coaxial group in
 # observer-row windows (`swept_mem_mb` each) rather than building the group's
 # whole (d+1)²·n² block. Off restores the whole-group route, the reference the
@@ -6048,13 +6067,21 @@ class BSplineSolver(
         in its entirety (`_EK_SAME_EDGE`). Consumers recompute the SAME
         `_EK_SAME_EDGE if self.extended_kernel else None` spec that built
         `A_static` here, so EK rides through unchanged.
+
+        Edges with identical inputs (`_same_edge_groups`) share ONE
+        `A_static` array, built once (momwire#2407): every consumer reads
+        it (`A_st + A_reg`, windows of it), none writes it.
         """
         d = self.degree
         ek = _EK_SAME_EDGE if self.extended_kernel else None
-        return [
-            (sl, _seg_seg_static_moments(arc, a_w, max_d=d, ek=ek), arc, a_w)
-            for _w, sl, arc, a_w in self._edge_ingredients(geom)
-        ]
+        ing = self._edge_ingredients(geom)
+        a_static = [None] * len(ing)
+        for group in _same_edge_groups(ing):
+            _w, _sl, arc, a_w = ing[group[0]]
+            A_st = _seg_seg_static_moments(arc, a_w, max_d=d, ek=ek)
+            for e in group:
+                a_static[e] = A_st
+        return [(sl, a_static[e], arc, a_w) for e, (_w, sl, arc, a_w) in enumerate(ing)]
 
     def _edge_ingredients(self, geom):
         """`(wire, global_slice, edge_arc, radius)` per edge, in wire order:
@@ -6134,12 +6161,16 @@ class BSplineSolver(
         # A checkpoint before each chunk's batched reg-moment build.
         for c0, c1 in _schedule.k_chunks(n_k, chunk, self._checkpoint):
             ks = k_array[c0:c1]
-            reg_chunk = [
-                _seg_seg_reg_moments_from_geometry_swept(
+            # One block per group of identical edges (momwire#2407), shared
+            # by its members: read-only downstream, as `A_st` is.
+            reg_chunk = [None] * len(prep)
+            for group in _same_edge_groups(prep):
+                _sl, _A_st, ed_arc, a_w = prep[group[0]]
+                blk = _seg_seg_reg_moments_from_geometry_swept(
                     _seg_seg_reg_geometry(ed_arc, a_w, max_d=d, n_qp=n_qp, ek=ek), ks
                 )
-                for _sl, _A_st, ed_arc, a_w in prep
-            ]
+                for e in group:
+                    reg_chunk[e] = blk
             for i in range(ks.shape[0]):
                 same_edge_k = [
                     (sl, A_st, reg_chunk[e][i])
@@ -12553,13 +12584,19 @@ class BSplineSolver(
             # same inputs, bit-identical result, but only one edge's table
             # is alive at a time instead of every edge's riding in `prep`
             # for the whole sweep.
-            for sl, A_st, ed_arc, a_w in prep:
+            # One block per group of identical edges (momwire#2407), written
+            # into each member's slice: bit for bit what each would compute.
+            for group in _same_edge_groups(prep):
+                _sl, A_st, ed_arc, a_w = prep[group[0]]
                 reg_geo = _seg_seg_reg_geometry(
                     ed_arc, a_w, max_d=d, n_qp=n_qp, ek=ek_se
                 )
-                J[:, :, :, sl, sl] = A_st[
-                    None
-                ] + _seg_seg_reg_moments_from_geometry_swept(reg_geo, ks)
+                blk = A_st[None] + _seg_seg_reg_moments_from_geometry_swept(reg_geo, ks)
+                del reg_geo
+                for e in group:
+                    sl = prep[e][0]
+                    J[:, :, :, sl, sl] = blk
+                del blk
             Z = _assemble_swept(J, tangents, tangents, omega_chunk)
             # momwire#2296: per frequency, as the per-k fill adds it
             for i_k in range(ks.shape[0]):
