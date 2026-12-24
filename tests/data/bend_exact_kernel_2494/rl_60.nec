@@ -1,0 +1,10 @@
+CM invented rounded L: straight legs + quarter arc, a 0.005, 300 MHz
+CE
+GA 1 60 0.08 0 90 0.005
+GW 2 30 0 0 0.08 -0.2 0 0.08 0.005
+GW 3 30 0.08 0 -0.2 0.08 0 0 0.005
+GE 0
+FR 0 1 0 0 300.0 0
+EX 0 3 15 0 1.0 0
+XQ
+EN

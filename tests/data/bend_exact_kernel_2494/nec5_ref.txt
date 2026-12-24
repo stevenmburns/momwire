@@ -1,0 +1,39 @@
+# NEC-5 x13 input impedance, ohms, for the invented decks beside this file
+# (momwire#2494). Produced by the licensed NEC-5 binary run as a black box
+# on each deck as written; nothing else of NEC-5 was used. The n10 decks
+# vary tests/fixtures/nec2_ga_gh_1651/n10_gh_gw_lead.nec in wire radius and
+# mesh (m: segments per GH turn multiplier).
+# deck  Re  Im
+ga_108.nec 8.2591E+01 -9.1621E+01
+ga_12.nec 9.6617E+01 -1.0598E+02
+ga_324.nec 7.2364E+01 -8.9872E+01
+ga_36.nec 9.3030E+01 -9.3209E+01
+poly1_108.nec 8.2591E+01 -9.1621E+01
+poly1_12.nec 9.6617E+01 -1.0598E+02
+poly1_324.nec 7.2364E+01 -8.9872E+01
+poly1_36.nec 9.3030E+01 -9.3209E+01
+poly12_k1.nec 9.6617E+01 -1.0598E+02
+poly12_k27.nec 6.6421E+01 -9.6434E+01
+poly12_k3.nec 8.8237E+01 -1.0199E+02
+poly12_k9.nec 7.6728E+01 -9.9728E+01
+n10_m1_wr0.001.nec 1.4181E+03 3.4557E+02
+n10_m1_wr0.01.nec 3.7579E+02 -2.9461E+02
+n10_m27_wr0.001.nec 1.3262E+03 -5.0080E+02
+n10_m27_wr0.01.nec 1.0118E+02 -2.1459E+02
+n10_m9_wr0.001.nec 1.4300E+03 -3.4785E+02
+n10_m9_wr0.01.nec 1.4273E+02 -2.4438E+02
+sw_11.nec 9.4048E+01 2.5927E+01
+sw_297.nec 1.1827E+02 1.4955E+01
+sw_33.nec 1.0557E+02 2.9322E+01
+sw_99.nec 1.1351E+02 2.3856E+01
+arc_100.nec 1.1059E+03 -6.9473E+02
+arc_300.nec 5.1222E+02 -7.3114E+02
+arc_30.nec 1.4085E+03 3.5308E+02
+arc_600.nec 3.3258E+02 -6.3878E+02
+gl_1080.nec 1.1433E+02 -6.0916E+01
+gl_180.nec 1.2084E+02 -5.6029E+01
+gl_540.nec 1.1691E+02 -5.9107E+01
+gl_60.nec 1.2380E+02 -5.3725E+01
+rl_180.nec 3.8113E+02 -3.7227E+01
+rl_20.nec 3.4191E+02 6.2410E+01
+rl_60.nec 3.7550E+02 1.8480E+01

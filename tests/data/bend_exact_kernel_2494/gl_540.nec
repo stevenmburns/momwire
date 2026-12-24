@@ -1,0 +1,8 @@
+CM invented loop, R 0.25 a 0.006 200 MHz
+CE
+GA 1 540 0.25 0 360 0.006
+GE 0
+FR 0 1 0 0 200.0 0
+EX 0 1 1 0 1.0 0
+XQ
+EN

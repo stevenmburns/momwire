@@ -1781,6 +1781,71 @@ FEATURES: dict[str, Feature] = {
             inert=("bs1",),
             stamp_acted=True,
         ),
+        # razor2p's exact ring kernel on the near NON-coaxial pairs, the bent
+        # neighbour (momwire#2494, `_bend_exact_kernel`): an observer near a
+        # source's axis and ends takes the ring kernel at NEC-2 Theory Manual
+        # p. 30's surface point, rho' = sqrt(rho^2 + a0^2) (a0 the observer's
+        # radius), instead of the extended-kernel series evaluated at R ~ a.
+        # Its rho -> 0 limit is the coaxial correction's kernel, so Z is
+        # continuous through a bend angle of zero, where the off route jumps
+        # (3.8e-5 of Zin at h/a 2; on, 5.9e-7). The region blends: weight 1
+        # inside a radius of the axis, C1 to 0 by two, the radius shrinking
+        # as (4a/gap)^2 past four radii and the pair dropped at sixteen
+        # (`region_weight`: a hard edge at rho = a would be a 9 to 24 % jump
+        # in the pair's kernel). It acts where the coaxial exact-kernel
+        # correction acts, and steps aside, named, elsewhere (buried decks,
+        # the sector route, exact_kernel off, which "auto" is on a deck with
+        # no segment under 3a). Python at reach 1, its pair moments in C++
+        # (`_accel_bend_exact_kernel.cpp`, the point TU's inline text; the
+        # numpy reference where unbuilt): the C++ front and prototype routes
+        # decline it to the Python route, and the executables refuse the
+        # variable.
+        #
+        # A correction (Steve 12-23: "a modification to the kernels for
+        # faceted abutments"; 12-24: start the build). |dZin|/|Zin| against
+        # NEC-5 (licensed, a black box) on invented decks
+        # (tests/data/bend_exact_kernel_2494), off -> on, Rocketlake:
+        #   GA loop N 36/108/324 (h/a 2.8 .. 0.31): .074/.536/1.107 % ->
+        #     .083/.046/.042 %
+        #   n10 helix, 1 cm wire, m 1/9/27: .045/3.00/5.72 % -> .018/.100/.070 %
+        #   open 270-degree arc N 100/300/600: 1.67/7.15/3.01 % -> .19/.18/.14 %
+        #   rounded L N 20/60/180: 1.27/4.18/3.18 % -> .044/.045/.077 %
+        #   GA loop R 0.25 N 180/540/1080: .133/.259/.373 % -> .017/.017/.018 %
+        # with the straight-dipole ladder bit for bit and the 12-gon ladder no
+        # worse. Every target is under 0.2 %. So `drift` is the off route's
+        # worst measured error (the arc, 7.15 %) with margin: past
+        # DEFAULT_DRIFT_MAX by design, never a seed.
+        Feature(
+            name="bend_exact_kernel",
+            reach=1,
+            env="MOMWIRE_X_BEND_EXACT_KERNEL",
+            solvers=("razor",),
+            kind="python",
+            issue=2494,
+            since="2026-12-24",
+            kwarg="bend_exact_kernel",
+            paths=(
+                "src/momwire/_bend_exact_kernel.py",
+                "src/momwire/_accel_bend_exact_kernel.cpp",
+                "tests/test_bend_exact_kernel_2494.py",
+                "tests/test_bend_exact_kernel_edge_2494.py",
+                "tests/test_bend_exact_kernel_routes_2494.py",
+                "tests/data/bend_exact_kernel_2494/*",
+            ),
+            label="razor2p: exact kernel at bends",
+            summary=(
+                "Gives razor2p's segment pairs that meet at a bend, where one "
+                "segment's centre sits inside its fat neighbour, the exact "
+                "kernel of the wire's surface instead of the thin-wire series, "
+                "as straight neighbours already get. Moves the answer toward the "
+                "converged one on curved wire meshed in short segments (loops, "
+                "arcs, helices of thick wire); a straight wire is unchanged. It "
+                "acts where the exact kernel does."
+            ),
+            drift=8e-2,
+            offer=True,
+            corrects=2494,
+        ),
     )
 }
 
