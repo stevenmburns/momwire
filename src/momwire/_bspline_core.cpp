@@ -4699,10 +4699,17 @@ assemble_Z_bspline_swept_kernel(
     // Release the GIL for the heavy compute region below.
     py::gil_scoped_release release;
 
+    // (m, kk) outer and n innermost (momwire#2407): one pass over n reads
+    // one frequency's planes, row by row in n, and writes one output row in
+    // n. With kk innermost every (m, n) step touched every frequency's planes
+    // at once, n_k (D+1)^2 rows a step, which thrashed wherever the planes'
+    // stride aliased (odd N, or N^2 * 16 a multiple of 4096): up to 1.4x
+    // the cost a pair. Each output's own sum is the same expression in the
+    // same order, so the answer is the old one bit for bit.
     MW_OMP_PARALLEL_FOR_COLLAPSE2
     for (size_t m = 0; m < n_basis; m++) {
-        for (size_t n = 0; n < n_basis; n++) {
-            for (size_t kk = 0; kk < n_k; kk++) {
+        for (size_t kk = 0; kk < n_k; kk++) {
+            for (size_t n = 0; n < n_basis; n++) {
                 const double omega_mu = om(kk) * mu_;
                 const double inv_omega_eps = 1.0 / (om(kk) * eps_);
                 double zA_re = 0.0, zA_im = 0.0;
