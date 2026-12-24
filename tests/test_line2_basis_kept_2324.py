@@ -83,8 +83,14 @@ def test_a_line_that_fits_is_unchanged():
 
 @pytest.mark.parametrize("certified", [True, False])
 def test_engine_stamp_end_to_end(monkeypatch, certified):
+    # The first three registered, not the last three: the registry's tail
+    # moves with every new feature, and when the FIRST name shown is too long
+    # to leave room for the longest basis (partial_rotational_symmetry, 27
+    # letters, leaves 12 columns to nec42-sinusoidal's 16) `compose_stamp`
+    # keeps the stamp whole and cuts the basis by design (its step 6), which
+    # is not what this wiring check is about.
     monkeypatch.setattr(
-        _features, "stamp", lambda **_: stamp_text(NAMES[-3:], certified)
+        _features, "stamp", lambda **_: stamp_text(NAMES[:3], certified)
     )
     monkeypatch.setattr(_printout, "_momwire_version", lambda: V)
     monkeypatch.setattr(_printout, "_accelerator_variant", lambda: VAR)
