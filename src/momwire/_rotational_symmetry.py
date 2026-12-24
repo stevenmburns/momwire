@@ -515,32 +515,65 @@ def _condition_1(polylines, axial, axis, tol, labels=None):
             )
 
 
+# The wire count at and below which `_first_vertex_index` scans the
+# endpoints in numpy rather than building a k-d tree (momwire#2407). The scan
+# is O(wires) a query, the tree O(log wires) plus a per-query overhead the
+# scan does not pay. Measured warm on Haswell, `find_group` over radial fans,
+# dipole grids and edge-built lattices: the scan is no slower up to 64 wires
+# (0.96-1.00x the tree), 1.0-1.1x at 100, and 1.07-1.42x at 400. Tests set
+# it to force either path.
+_ENDPOINT_SCAN_MAX_WIRES = 64
+
+
+class _EndpointScan:
+    """The brute-force twin of the k-d tree `_first_vertex_index` builds,
+    for its one use: `query_ball_point(x, r)`, the indices of the rows within
+    `r` of `x`. Same contract, so `_image_of` reads either."""
+
+    def __init__(self, ends):
+        self._ends = ends
+
+    def query_ball_point(self, x, r):
+        d = self._ends - np.asarray(x, dtype=float)
+        return np.flatnonzero(np.einsum("ij,ij->i", d, d) <= r * r).tolist()
+
+
 def _first_vertex_index(polylines, wires):
-    """A k-d tree over the first and last vertex of each of `wires`
+    """An index over the first and last vertex of each of `wires`
     (positions in the list, not wire numbers), one 6-vector a wire. Both
     ends, not the first alone (momwire#2407): N radials share their hub
     vertex, so a first-vertex ball held every radial and the search grew as
-    N squared (0.6 s at 400 radials). Imported here: only a route deck pays
-    for scipy.spatial."""
+    N squared (0.6 s at 400 radials).
+
+    Up to `_ENDPOINT_SCAN_MAX_WIRES` wires the index is a numpy scan
+    (`_EndpointScan`); above it a k-d tree, imported here, so this search
+    imports scipy.spatial only for a deck of more wires than that. It is not
+    a route deck's cost alone: feed_break's symmetry search reads this index
+    on every deck it serves (momwire#2407). The two give `_image_of`
+    the same answer: see its docstring for why the ball's edge cannot
+    matter."""
+    ends = np.array(
+        [np.concatenate([polylines[u][0], polylines[u][-1]]) for u in wires],
+        dtype=float,
+    ).reshape(len(wires), 6)
+    if len(wires) <= _ENDPOINT_SCAN_MAX_WIRES:
+        return _EndpointScan(ends)
     from scipy.spatial import cKDTree
 
-    return cKDTree(
-        np.array(
-            [np.concatenate([polylines[u][0], polylines[u][-1]]) for u in wires],
-            dtype=float,
-        )
-    )
+    return cKDTree(ends)
 
 
 def _image_of(polylines, wires, index, a, tol, taken):
     """The first wire of `wires`, in list order, that is not `taken` and lies
     within `tol` of the rotated polyline `a` vertex for vertex, else None.
 
-    The k-d tree only narrows the candidates: any wire within `tol` vertex
-    for vertex has its first and its last vertex each within `tol`, so its
-    6-vector within sqrt(2) `tol`, and the ball (drawn wider, 3 `tol`, for
-    the tree's own rounding of the distance) holds every wire the full scan
-    would accept, and visiting it in list order picks the same one.
+    The index (a k-d tree or its numpy scan) only narrows the candidates:
+    any wire within `tol` vertex for vertex has its first and its last vertex
+    each within `tol`, so its 6-vector within sqrt(2) `tol`, and the ball
+    (drawn wider, 3 `tol`, for either index's own rounding of the distance)
+    holds every wire the full scan would accept, and visiting it in list
+    order picks the same one. A candidate near the ball's edge is past
+    sqrt(2) `tol`, so it fails the vertex test whichever index offered it.
     That keeps the answer the brute-force scan's (momwire#1029) at a cost
     that does not grow as wires squared — a 3,799-wire ground grid
     (momwire#1897) was the case that needed it."""
