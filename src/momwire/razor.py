@@ -5901,13 +5901,7 @@ class RazorSolver(
         plan is kept per geometry object, and across solvers per geometry
         (`_bend_exact_kernel.plan_for`); the moments are per wavenumber."""
         seg_a = np.asarray(self._medium_seg_radius(geom), dtype=float)
-        held = self._bend_plan
-        if held is None or held[0] is not geom:
-            pts, tans, wts = self._testing_paths(geom)
-            on_cent = bool(self.nec5_quadrature and pts.shape[1] == 2)
-            plan = _bend_exact_kernel.plan_for(geom, seg_a, pts, tans, wts, on_cent)
-            self._bend_plan = held = (geom, plan)
-        plan = held[1]
+        plan = self._bend_plan_of(geom)
         self.bend_exact_kernel_declined = None
         self.bend_exact_kernel_pairs = plan.n_pairs
         if plan.n_pairs == 0:
@@ -5927,6 +5921,30 @@ class RazorSolver(
         )
         _bend_exact_kernel.STATS["corrections"] += 1
         _bend_exact_kernel.STATS["pairs"] += plan.n_pairs
+
+    def _bend_plan_of(self, geom):
+        """This geometry's pair plan, held on the solver."""
+        held = self._bend_plan
+        if held is None or held[0] is not geom:
+            seg_a = np.asarray(self._medium_seg_radius(geom), dtype=float)
+            pts, tans, wts = self._testing_paths(geom)
+            on_cent = bool(self.nec5_quadrature and pts.shape[1] == 2)
+            plan = _bend_exact_kernel.plan_for(geom, seg_a, pts, tans, wts, on_cent)
+            self._bend_plan = held = (geom, plan)
+        return held[1]
+
+    def _bend_exact_kernel_takes_pairs(self):
+        """Whether the correction would change this above-ground exact-kernel
+        fill, which the C++ routes (no bent-pair correction) must then leave
+        to Python. A straight wire has no such pair and keeps them: the
+        feature is on by default, so declining on the flag alone would take
+        every exact-kernel solve off the core. The geometry built to ask is
+        the cached one the Python route reads."""
+        if self._bend_plan_of(self._build_geometry()).n_pairs:
+            return True
+        self.bend_exact_kernel_declined = None
+        self.bend_exact_kernel_pairs = 0
+        return False
 
     def _bend_exact_kernel_steps_aside(self, why):
         """Record why `bend_exact_kernel` did not act on this fill, and warn
@@ -8517,14 +8535,17 @@ class RazorSolver(
                 return "exact-kernel-numpy"
         if self._bend_exact_kernel:
             # momwire#2494: the core has no bent-pair correction (reach 1:
-            # the Python route serves it). Where the coaxial correction does
-            # not run the feature is a no-op on every route, so it is said
-            # here and the core keeps the fill.
-            if self.exact_kernel:
+            # the Python route serves it). Where the feature is a no-op on
+            # every route (buried wires, no coaxial correction, no bent
+            # pair) the core keeps the fill.
+            if buried:
+                self._bend_exact_kernel_steps_aside("a deck with buried wires")
+            elif not self.exact_kernel:
+                self._bend_exact_kernel_steps_aside(
+                    "the coaxial exact-kernel correction does not run on this fill"
+                )
+            elif self._bend_exact_kernel_takes_pairs():
                 return "bend-exact-kernel"
-            self._bend_exact_kernel_steps_aside(
-                "the coaxial exact-kernel correction does not run on this fill"
-            )
         if os.environ.get(_feed_snap._TAP):
             return "snap-tally"
         return None
@@ -8694,7 +8715,11 @@ class RazorSolver(
             # momwire#1971: the prototype takes no reuse plan; the Python
             # route (and the front route before it) does.
             return "pair-reuse"
-        if self._bend_exact_kernel and self.exact_kernel:
+        if (
+            self._bend_exact_kernel
+            and self.exact_kernel
+            and self._bend_exact_kernel_takes_pairs()
+        ):
             # momwire#2494: the prototype has no bent-pair correction.
             return "bend-exact-kernel"
         if not prepared["t1_on_centroids"] or prepared["n_path"] != 2:
