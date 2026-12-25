@@ -1,5 +1,5 @@
 {
- "commit": "0baf1a1662bb0da5ad1293dce04116f4c11259c3",
+ "commit": "cc7b0fd419798685939227b24b512df7f7c22b05",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
@@ -16,8 +16,8 @@
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
-    "filepath": "libscipy_openblas-5f890258.so",
-    "version": "0.3.31.dev",
+    "filepath": "libscipy_openblas64_-4b78795a.so",
+    "version": "0.3.34.237.2",
     "architecture": "Haswell"
    },
    {
@@ -31,8 +31,8 @@
     "user_api": "blas",
     "internal_api": "openblas",
     "num_threads": 1,
-    "filepath": "libscipy_openblas64_-4b78795a.so",
-    "version": "0.3.34.237.2",
+    "filepath": "libscipy_openblas-5f890258.so",
+    "version": "0.3.31.dev",
     "architecture": "Haswell"
    }
   ],
@@ -749,7 +749,7 @@
    "basis": "bs2",
    "golden": "nec5-bs2/bspline_printout_buried__ab_hub8.out",
    "deck_sha256": "dbce33efe9211711860aa1ef03ebedd10de0030832328853c9b235885b707a84",
-   "printout_sha256": "c091166e3431cd778f7bd5572f2ec13cbce1bdbaa956090b3516056dbd387e5d"
+   "printout_sha256": "42e87bf7097685348889850f22298a372fb085eeb6e6e0ee4f89c25b845f3707"
   },
   {
    "deck": "bspline_printout_buried/ab_hub8.nec",
@@ -757,7 +757,7 @@
    "basis": "razor2p",
    "golden": "nec5-razor2p/bspline_printout_buried__ab_hub8.out",
    "deck_sha256": "dbce33efe9211711860aa1ef03ebedd10de0030832328853c9b235885b707a84",
-   "printout_sha256": "c3a62084aa6ed7238bfd314ca434b61594f07ad40f2d50d641cfa6544f813bc0"
+   "printout_sha256": "45522de6728720bf3d5cf870849f67f51c6f1638b7dbd8a41cda5bc48fcb7f6a"
   },
   {
    "deck": "stable_path_b1_2298/rf8_crossing.nec",
