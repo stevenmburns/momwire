@@ -93,6 +93,14 @@ from ._accel import acc as _acc
 from ._bspline_kernels import _EK, _ek_axis_groups_coaxial
 from ._vec3 import dot3
 
+
+class BendExactKernelDeclined(UserWarning):
+    """`bend_exact_kernel=True` (razor2p momwire#2494, bs2 momwire#2497) on
+    a fill it does not act on: one where the coaxial exact-kernel correction
+    does not run, or a deck with buried wires. The answer is the flag-off
+    one there."""
+
+
 # The region, in source radii (`region_weight`).
 REGION_RHO = 1.0
 REGION_GAP = 4.0
@@ -480,31 +488,32 @@ def _dedup(c, h, a1, a2):
     return first.astype(np.int64), inv.ravel().astype(np.int64)
 
 
-def _pair_moments_numpy(c, h, a1, a2, k):
-    out = np.empty((_NQ, c.size), dtype=np.complex128)
+def _pair_moments_numpy(c, h, a1, a2, k, nq=_NQ):
+    out = np.empty((nq, c.size), dtype=np.complex128)
     for i in range(c.size):
         if a1[i] == a2[i]:
-            out[:, i] = _exact_kernel.point_moments(c[i], h[i], a2[i], k, _NQ)
+            out[:, i] = _exact_kernel.point_moments(c[i], h[i], a2[i], k, nq)
         else:
-            out[:, i] = _exact_kernel.point_moments2(c[i], h[i], a1[i], a2[i], k, _NQ)
+            out[:, i] = _exact_kernel.point_moments2(c[i], h[i], a1[i], a2[i], k, nq)
     return out
 
 
-def pair_moments(c, h, a1, a2, k):
-    """(2, P) point moments of K2(.; a1, a2) over each pair's source,
-    N_q = int_0^h v^q K2(c + v) dv: the one-radius exact kernel where a1
-    equals a2. C++ (`bend_exact_kernel_moments`) where built, the numpy
-    `_exact_kernel` reference otherwise."""
+def pair_moments(c, h, a1, a2, k, nq=_NQ):
+    """(nq, P) point moments of K2(.; a1, a2) over each pair's source,
+    N_q = int_0^h v^q K2(c + v) dv, q < nq (2 for razor2p's point
+    moments, d + 1 for bs2's Galerkin ones): the one-radius exact kernel
+    where a1 equals a2. C++ (`bend_exact_kernel_moments`) where built, the
+    numpy `_exact_kernel` reference otherwise."""
     c, h, a1, a2 = (np.ascontiguousarray(x, dtype=np.float64) for x in (c, h, a1, a2))
     if np.iscomplexobj(k) and complex(k).imag != 0.0:
         # A lossy medium's k: the numpy reference only, as the coaxial
         # correction's point route (`_exact_kernel.point_accel_serves`).
-        return _pair_moments_numpy(c, h, a1, a2, complex(k))
+        return _pair_moments_numpy(c, h, a1, a2, complex(k), nq)
     k = float(np.real(k))
     if not (_HAVE_ACCEL and USE_ACCEL):
-        return _pair_moments_numpy(c, h, a1, a2, k)
-    out = np.empty((_NQ, c.size), dtype=np.complex128)
-    _acc.bend_exact_kernel_moments(c, h, a1, a2, k, _NQ, *_rules(), out)
+        return _pair_moments_numpy(c, h, a1, a2, k, nq)
+    out = np.empty((nq, c.size), dtype=np.complex128)
+    _acc.bend_exact_kernel_moments(c, h, a1, a2, k, nq, *_rules(), out)
     return out
 
 
