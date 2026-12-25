@@ -2738,8 +2738,16 @@ void register_razor_solve(py::module_ &m) {
         d["exact_kernel_auto_h_over_a"] = mw::razor::EXACT_KERNEL_AUTO_H_OVER_A;
         d["chunk_elems"] = mw::razor::FrontInputs().chunk_elems;
         d["n_qp_source"] = mw::razor::FrontInputs().n_qp_source;
+        // momwire#2498: "auto"'s buried node-gap estimate
+        d["gap_estimate_z_over_eta"] = mw::razor::GAP_ESTIMATE_Z_OVER_ETA;
+        d["exact_kernel_auto_gap_error"] = mw::razor::EXACT_KERNEL_AUTO_GAP_ERROR;
+        py::list t;
+        for (const auto &row : mw::razor::GAP_EXCESS_REDUCED) t.append(py::make_tuple(row[0], row[1]));
+        d["gap_excess_reduced"] = t;
         return d;
     }, "TEST HOOK: the constants the front half carries in place of Python's.");
+    m.def("razor_gap_error_estimate", &mw::razor::gap_error_estimate, py::arg("k_abs"), py::arg("a"),
+          py::arg("h"), "TEST HOOK (momwire#2498).");
     // The front half's refusals, as the Python front half raises them.
     py::register_exception_translator([](std::exception_ptr p) {
         try {

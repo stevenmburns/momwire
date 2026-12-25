@@ -128,7 +128,9 @@ def test_auto_reproduces_true_on_the_buried_split():
 # -- P1: the buried pairs --------------------------------------------------------
 
 
-def test_a_wholly_buried_deck_is_served_on_bs2_and_still_refused_on_razor():
+def test_a_wholly_buried_deck_is_served_on_bs2_and_on_razor():
+    """razor2p serves it too since momwire#2498
+    (tests/test_razor_exact_kernel_buried_2498.py holds its answers)."""
     s = _split(10, exact=True)
     assert s._exact_kernel_route_refusal(None, False) is None
     assert s.exact_kernel_wires() == (True, True)
@@ -145,8 +147,9 @@ def test_a_wholly_buried_deck_is_served_on_bs2_and_still_refused_on_razor():
             nec5_quadrature=True,
             **SOIL,
         )
-    with pytest.raises(NotImplementedError, match="buried wires"):
-        r.compute_impedance()
+    assert r._exact_kernel_route_refusal(None, False) is None
+    assert r.exact_kernel_wires() == (True,)
+    assert np.isfinite(complex(r.compute_impedance()[0]))
 
 
 def test_bs2_buried_jobs_are_the_buried_segments():

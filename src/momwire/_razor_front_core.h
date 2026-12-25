@@ -343,6 +343,10 @@ class Front {
     void build_geometry();
     void refuse_coincident_segments() const;
     void port_columns();
+    // `RazorSolver._exact_kernel_gap_estimate` (momwire#2498), after
+    // `port_columns`: the largest predicted node-gap error over the buried
+    // wing segments of each feed's knot and each node gap's junction.
+    double exact_gap_estimate(const std::vector<uint8_t> &auto_skip) const;
     void loading_stencil();
     std::vector<Junction> groups_;  // `_find_junctions`
 };
@@ -388,6 +392,19 @@ constexpr double MU = 1.25663706127e-6;
 constexpr double JUNCTION_TOL = 1e-9;
 constexpr double AMBIGUITY_TOL_FRAC = 1e-11;
 constexpr double EXACT_KERNEL_AUTO_H_OVER_A = 3.0;
+// momwire#2498: "auto"'s node-gap estimate on a buried deck,
+// `_exact_kernel_seam.GAP_EXCESS_REDUCED` / `GAP_ESTIMATE_Z_OVER_ETA` /
+// `EXACT_KERNEL_AUTO_GAP_ERROR` (bs2's own copy is `_bspline_fill_core.h`'s,
+// which this executable does not link). A test pins each to its Python twin.
+constexpr double GAP_EXCESS_REDUCED[8][2] = {
+    {0.78125, 185.4}, {1.5625, 20.92}, {3.125, 4.96}, {6.25, 1.62},
+    {12.5, 0.754},    {25.0, 0.377},   {50.0, 0.231}, {100.0, 0.151},
+};
+constexpr double GAP_ESTIMATE_Z_OVER_ETA = 10.0;
+constexpr double EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6;
+// `_exact_kernel_seam.gap_excess` / `gap_error_estimate`, in its order.
+double gap_excess(double h_over_a);
+double gap_error_estimate(double k_abs, double a, double h);
 
 }  // namespace razor
 }  // namespace mw

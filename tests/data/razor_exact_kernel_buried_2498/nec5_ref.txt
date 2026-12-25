@@ -1,0 +1,30 @@
+# NEC-5 x13 input impedance, ohms, for the invented decks beside this file
+# (momwire#2498): a 0.5 m dipole 0.5 m deep in soil eps_r 10, sigma 1e-3 (S_),
+# 1e-2 and 1e-1 S/m (L_s...), at 300 MHz, radius a and N segments as named.
+# Produced by the licensed NEC-5 binary run as a black box on each deck as
+# written; nothing else of NEC-5 was used.
+# deck  Re  Im
+L_s0.01_a0.003_n297.nec 7.5223E+01 -1.5623E+01
+L_s0.01_a0.003_n33.nec 7.2414E+01 7.6902E+00
+L_s0.01_a0.003_n891.nec 6.8253E+01 -2.5929E+01
+L_s0.01_a0.003_n99.nec 7.7678E+01 -2.6671E+00
+L_s0.01_a0.01_n297.nec 1.9171E+01 -2.5442E+01
+L_s0.01_a0.01_n33.nec 4.0411E+01 -2.2029E+01
+L_s0.01_a0.01_n891.nec 1.3546E+01 -2.2796E+01
+L_s0.01_a0.01_n99.nec 2.8220E+01 -2.6743E+01
+L_s0.1_a0.003_n297.nec 5.6029E+01 -2.2662E+01
+L_s0.1_a0.003_n33.nec 7.5355E+01 -1.1984E+01
+L_s0.1_a0.003_n891.nec 4.7839E+01 -2.4158E+01
+L_s0.1_a0.003_n99.nec 6.5796E+01 -1.8817E+01
+L_s0.1_a0.01_n297.nec 1.8391E+01 -1.4301E+01
+L_s0.1_a0.01_n33.nec 3.2795E+01 -1.5173E+01
+L_s0.1_a0.01_n891.nec 1.4721E+01 -1.2957E+01
+L_s0.1_a0.01_n99.nec 2.3975E+01 -1.5432E+01
+S_a0.003_n297.nec 8.5360E+01 -1.7962E+00
+S_a0.003_n33.nec 6.8589E+01 2.2384E+01
+S_a0.003_n891.nec 8.2180E+01 -1.7613E+01
+S_a0.003_n99.nec 8.0957E+01 1.3873E+01
+S_a0.01_n297.nec 2.0438E+01 -2.8170E+01
+S_a0.01_n33.nec 4.5549E+01 -2.0961E+01
+S_a0.01_n891.nec 1.3787E+01 -2.5075E+01
+S_a0.01_n99.nec 3.1502E+01 -2.9156E+01

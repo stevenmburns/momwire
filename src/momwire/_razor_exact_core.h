@@ -75,10 +75,20 @@ struct ExactPlan {
 // "" and the plan (nothing in it is declined today).
 std::string build_exact_plan(const Front &front, ExactPlan &plan);
 
+// The wavenumber and prefactors a correction is evaluated with: the
+// front's own (real k, jw mu, jw eps0) above ground, or a buried fill's
+// (momwire#2498, `medium="below"`): k = Re(k_m)
+// (`_exact_kernel_seam.below_kernel_wavenumber`) and the lower medium's
+// c_A = jw mu, c_Phi = jw eps_m.
+struct ExactMedium {
+    double k = 0.0;
+    cd c_A, c_Phi;
+};
+
 // Z (column-major, n_basis x n_basis) += every group's correction, in plan
-// order and window order.
+// order and window order, at the front's own medium or at `medium`.
 void add_exact_correction(const Front &front, const ExactPlan &plan, cd *Z,
-                          uintptr_t cancel_flag);
+                          uintptr_t cancel_flag, const ExactMedium *medium = nullptr);
 
 }  // namespace razor
 }  // namespace mw

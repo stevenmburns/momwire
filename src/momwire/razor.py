@@ -1831,14 +1831,20 @@ class RazorSolver(
         algebra (`_add_exact_kernel_correction`; derivation in
         scratch/1433/DERIVATION.md). Bends, offset wires, images and the
         Sommerfeld remainder keep `extended_kernel`'s kernel. On a deck with
-        buried wires it is served IN PART (momwire#1619 stage 1,
-        `_exact_kernel_seam.BURIED_ABOVE_ONLY`): the above medium's own fill
-        takes it on its coaxial pairs, every pair touching a buried segment
-        keeps the fill's kernel, and so does a chopped row's knot observer
-        at a crossing node, as under the extended kernel (momwire#1614);
-        "auto" reads the above-ground segments only. Refused by name
-        (skipped under "auto"): a wholly buried deck, a complex wavenumber,
-        restricted-row fills. **Razor's feed is a knot gap of zero width**,
+        buried wires each medium's own fill takes it on its coaxial pairs
+        (`_exact_kernel_seam.BURIED_BOTH_MEDIA`): the above medium's at its
+        real k (momwire#1619 stage 1), the buried pairs at Re(k_m) under the
+        lower medium's permittivity (momwire#2498,
+        `_exact_kernel_seam.below_kernel_wavenumber`, which derives the
+        error bound, O(Im(k_m)|k_m|a²) relative to the correction). A pair
+        spanning the interface keeps the fill's kernel, and so does a
+        chopped row's knot observer at a crossing node, as under the
+        extended kernel (momwire#1614); `ExactKernelNotApplied` says so where
+        such a pair is under two radii. "auto" asks every segment, and on a
+        buried deck also engages on a buried port's knot gap
+        (`_exact_kernel_gap_estimate`). A wholly buried deck is served.
+        Refused by name (skipped under "auto", with `ExactKernelNotApplied`
+        on a short mesh): a complex wavenumber, restricted-row fills. **Razor's feed is a knot gap of zero width**,
         and under the exact kernel such a gap has no limiting reactance:
         each halving of the segments at it adds about 4 ln2·ωε₀a of
         susceptance, so X keeps drifting logarithmically where the thin-wire
@@ -2754,6 +2760,8 @@ class RazorSolver(
             exact_kernel=short_ek,
             wire_labels=self._wire_labels,
         )
+        if exact_runs and getattr(self, "_crossing", False):
+            self._advise_crossing_pairs()
         # momwire#959: segments below the radius AT A GAP. Advisory, once per
         # solver. Razor's gaps are knots of zero width, so under the exact
         # kernel the text states the drift and points at bspline's end-port
@@ -2945,6 +2953,12 @@ class RazorSolver(
     # momwire#1619 stage 1: the above medium's own fill of a crossing or
     # detached deck takes the correction (`_assemble_Z_crossing`).
     _serves_exact_kernel_above_buried = True
+    # momwire#2498: and the buried coaxial pairs, at Re(k_m) in the lower
+    # medium's permittivity (`_exact_kernel_seam.below_kernel_wavenumber`),
+    # on the wholly buried fill and on the below medium's own fill of a
+    # crossing or detached deck; so a wholly buried deck is served and
+    # "auto" asks every segment.
+    _serves_exact_kernel_below_buried = True
 
     def _exact_kernel_buried(self):
         # Read with defaults: probes that stub `_refuse_buried_geometry` (the
@@ -2964,7 +2978,7 @@ class RazorSolver(
         h, a = geom["seg_h"], self._seg_radius(geom)
         seg_off = np.asarray(geom["seg_offsets"], dtype=np.int64)
         wire = np.repeat(np.arange(seg_off.size - 1), np.diff(seg_off))
-        if self._exact_kernel_buried():
+        if self._exact_kernel_buried() and not self._serves_exact_kernel_below_buried:
             # momwire#1619: only the above medium's segments are corrected.
             above = self._above_segments(geom)
             return h[above], a[above], wire[above]
@@ -2972,6 +2986,83 @@ class RazorSolver(
 
     def _exact_kernel_any_above(self):
         return any(m == _medium_spec.ABOVE for m in self._wire_media())
+
+    def _advise_crossing_pairs(self):
+        """momwire#2498: the coaxial pair spanning the interface at a
+        crossing node -- a crossing tent's two wing segments, collinear --
+        keeps the fill's kernel under the exact kernel, as every pair across
+        the interface does. Where either segment is under `ShortSegments`'
+        floor, say so (`ExactKernelNotApplied`), once per solver."""
+        geom = self._build_geometry()
+        seg_h, seg_t = geom["seg_h"], geom["seg_t"]
+        seg_a = self._seg_radius(geom)
+        worst = None
+        for m, _below in self._crossing_tents(geom):
+            s0, s1 = (int(q) for q in geom["wing_seg"][m])
+            if abs(float(np.dot(seg_t[s0], seg_t[s1]))) < 1.0 - 1e-9:
+                continue
+            ratio = min(seg_h[s0] / seg_a[s0], seg_h[s1] / seg_a[s1])
+            if ratio < _wire_spec.SHORT_SEGMENT_FLOOR and (
+                worst is None or ratio < worst
+            ):
+                worst = float(ratio)
+        if worst is None:
+            return
+        warnings.warn(
+            _wire_spec.ExactKernelNotApplied(
+                f"{type(self).__name__}: the coaxial pair spanning the ground "
+                f"interface at a crossing node keeps the fill's thin-wire "
+                f"kernel under the exact ring kernel, and its segments are "
+                f"{worst:.3g} radii long; below "
+                f"{_wire_spec.SHORT_SEGMENT_FLOOR:g} radii the thin-wire "
+                f"kernels are outside their validity (momwire#2498)."
+            ),
+            stacklevel=3,
+        )
+
+    def _exact_kernel_gap_estimate(self):
+        """momwire#2498: the largest `_exact_kernel_seam.gap_error_estimate`
+        over the BURIED segments at a port's knot -- each feed's two wing
+        segments, and each node gap's junction (every member's end segment)
+        -- at |k_m|, the lower medium's wavenumber. A buried knot gap fills
+        with the reduced kernel, whose excess shunt susceptance there is
+        w|eps_m|a f(h/a), ~|eps~| times its free-space size; on momwire#2498's
+        decks at h/a 5.05 it held razor2p 1.25-1.62 % off the NEC-5 binary,
+        0.02-0.04 % with the correction. f is bs2's measured node-gap excess,
+        a proxy here: the estimate exceeds `EXACT_KERNEL_AUTO_GAP_ERROR` by
+        orders of magnitude on any buried feed, so its constant does not
+        decide. An above-ground segment is not asked: every above-ground
+        decision stays the 3-radii rule's. The wires "auto" skips are skipped
+        here too. The C++ front mirrors it (`Front::exact_gap_estimate`)."""
+        if not self._exact_kernel_buried():
+            return 0.0
+        geom = self._build_geometry()
+        below = ~self._above_segments(geom)
+        if not below.any():
+            return 0.0
+        seg_off = np.asarray(geom["seg_offsets"], dtype=np.int64)
+        wire_of = np.repeat(np.arange(seg_off.size - 1), np.diff(seg_off))
+        bases = []
+        for w, arc, _v in self.feeds:
+            (_arc, basis, _k), _t = self._knot_pick(geom, int(w), arc, tap=False)
+            bases.append(int(basis))
+        for w, end, _v in self.node_gaps:
+            for jn in geom["junctions"]:
+                if (int(w), end) in jn["ends"]:
+                    bases.extend(int(b) for b in jn["bases"])
+        skip = set(self.exact_kernel_auto_skip)
+        h_all, a_all = geom["seg_h"], self._seg_radius(geom)
+        eps_t = _ground_refl.eps_tilde(self.ground_eps, self.omega, self.eps)
+        k_abs = abs(_sommerfeld_below.k_medium(eps_t, self.k))
+        est = 0.0
+        for m in bases:
+            for q in geom["wing_seg"][m]:
+                q = int(q)
+                if not below[q] or int(wire_of[q]) in skip:
+                    continue
+                h, a = float(h_all[q]), float(a_all[q])
+                est = max(est, _exact_kernel_seam.gap_error_estimate(k_abs, a, h))
+        return est
 
     def _above_segments(self, geom):
         """(n_seg,) bool: the segments of the wires above the ground."""
@@ -5494,6 +5585,11 @@ class RazorSolver(
             return Z
         if getattr(self, "_below_plane", False):
             rkw = {} if restrict is None else {"restrict": restrict}
+            # momwire#2498: the buried coaxial pairs' correction, passed only
+            # when it runs, so a seam patched with the old signature still
+            # serves every other solve.
+            if use_exact:
+                rkw["exact"] = True
             self._advise_ek_above()
             return self._assemble_Z_below_plane(geom, prepared, k, omega, **rkw)
         # momwire#1971: this fill's reuse, when it is on and serves it; the
@@ -5570,7 +5666,9 @@ class RazorSolver(
             return on
         return _features.enabled("exact_kernel_series", kw)
 
-    def _add_exact_kernel_correction(self, Z, geom, k, omega, chop=None):
+    def _add_exact_kernel_correction(
+        self, Z, geom, k, omega, chop=None, medium=None, eps=None
+    ):
         """Z += (Z_exact - Z_base) over every coaxial equal-radius group,
         and over the cross-radius pairs of every line with a radius step
         (momwire#1438): there the observer point's ring is on ITS segment's
@@ -5622,6 +5720,15 @@ class RazorSolver(
         (`_razor_exact_plan.build_plan`'s `chop`) and corrects the surviving
         centroid endpoint and the live half path only.
 
+        `medium="below"` (momwire#2498): `geom` is a buried fill's geometry
+        (the wholly buried deck's, or the below medium's sub-geometry of a
+        crossing or detached deck), `Z` its direct block before the image,
+        `k` the real wavenumber both halves are evaluated at
+        (`_exact_kernel_seam.below_kernel_wavenumber`: Re(k_m), the error
+        bound derived there) and `eps` the lower medium's permittivity ε_m,
+        which the charge term divides by. The base is the reduced kernel's,
+        as the below fill never extends.
+
         The geometry-only half -- the groups, their frames, the wing and row
         tables, the observer windows -- is `_razor_exact_plan`'s, kept across
         calls on the same inputs, and each group's point-moment source is
@@ -5642,10 +5749,11 @@ class RazorSolver(
         pts, tans, wts = self._testing_paths(geom)
         on_cent = bool(self.nec5_quadrature and pts.shape[1] == 2)
         c_A = 1j * omega * self.mu
-        c_Phi = 1j * omega * self.eps
+        c_Phi = 1j * omega * (self.eps if eps is None else eps)
         # The fill's kernel spec, so the base moments are the fill's.
+        below = medium == "below"
         src_lab = None
-        if self.extended_kernel:
+        if self.extended_kernel and not below:
             src_lab, _img = self._ek_labels(geom, mirror=self.ground_z is not None)
         accel = _HAVE_EXACT_POINT_ASSEMBLE_ACCEL and _exact_kernel.point_accel_serves(
             k, 2
@@ -5657,6 +5765,8 @@ class RazorSolver(
             type(self).__qualname__,
             repr((self.nec5_quadrature, self.n_qp_path, self.extended_kernel)),
         )
+        if below:
+            context += ("below",)
         chop_rows = None
         if chop:
             chop_rows = np.array(sorted(int(m) for m in chop), dtype=np.int64)
@@ -6191,7 +6301,17 @@ class RazorSolver(
         )
 
     def _assemble_Z_below_plane(
-        self, geom, prepared, k, omega, *, plan_skip=None, into=None, restrict=None
+        self,
+        geom,
+        prepared,
+        k,
+        omega,
+        *,
+        plan_skip=None,
+        into=None,
+        restrict=None,
+        exact=False,
+        chop=None,
     ):
         """The razor-blade matrix of a WHOLLY-below deck (momwire#812, unit 1
         of the razor buried arc), in the lower-medium family:
@@ -6251,7 +6371,24 @@ class RazorSolver(
         compact target fold into Z's rows ``z_rows[d0:d1]`` (the requested
         sub-rows' places in the crossing deck's own target), against the
         same columns `rows`. Unrestricted, ``z_rows`` is `rows` and the
-        windows are basis rows, so the fold is the one above."""
+        windows are basis rows, so the fold is the one above.
+
+        **`exact`** (momwire#2498): the exact ring kernel on the buried
+        coaxial pairs, added to the direct block before the image, as the
+        above-ground fill adds it (`_add_exact_kernel_correction` with
+        `medium="below"`: both of its halves at Re(k_m), assembled under
+        ε_m). `chop` is the sub-geometry's chopped rows on a crossing deck,
+        whose knot observers keep the fill's kernel. With `into` the block
+        is then filled whole and folded once, `_ix_accumulate`'s fold, which
+        the windowed walk is bit-identical to; the correction needs the
+        direct block before the image is taken from it, and the windowed
+        walk takes both in one subtraction. That holds a below-sized block
+        beside Z while the correction runs, and only then. Never with
+        `restrict`: the fill gate refuses a restricted-row fill first."""
+        if exact and restrict is not None:
+            raise ValueError(
+                "the exact-kernel correction serves the dense fill only (momwire#2498)"
+            )
         eps_t = _ground_refl.eps_tilde(self.ground_eps, omega, self.eps)
         ground = _potential_ground.BelowMediumGround(
             self, geom, k, omega, eps_tilde=eps_t
@@ -6263,6 +6400,16 @@ class RazorSolver(
         if refusal is not None:
             raise ValueError(refusal)
 
+        if into is not None and exact:
+            if prepared["loading"] is not None:
+                raise ValueError("into= folds an unloaded block; load the whole Z")
+            Z, rows, *z_rows = into
+            z_rows = rows if not z_rows else z_rows[0]
+            Z_b = self._assemble_Z_below_plane(
+                geom, prepared, k, omega, plan_skip=plan_skip, exact=True, chop=chop
+            )
+            _ix_accumulate(Z, z_rows, rows, Z_b)
+            return None
         if into is not None:
             if prepared["loading"] is not None:
                 raise ValueError("into= folds an unloaded block; load the whole Z")
@@ -6310,6 +6457,17 @@ class RazorSolver(
         Z = self._assemble_Z_source_block(
             geom, prepared, prepared, k_m, omega, eps=eps_m, restrict=restrict
         )
+        if exact:
+            self._checkpoint()
+            self._add_exact_kernel_correction(
+                Z,
+                geom,
+                _exact_kernel_seam.below_kernel_wavenumber(k_m),
+                omega,
+                chop=chop,
+                medium="below",
+                eps=eps_m,
+            )
         self._assemble_Z_source_block(
             geom,
             prepared,
@@ -6566,13 +6724,14 @@ class RazorSolver(
         every cross-block structure is sized by its axis, so a whole axis
         would hold a dense fill's working memory for a sector's rows.
 
-        **`exact`** (momwire#1619 stage 1): the exact ring kernel on the
-        above medium's own fill, added to its direct block before the image
-        exactly where the free-space fill adds it
-        (`_add_exact_kernel_correction` over the above sub-geometry, its
-        chopped rows' knot observers left as they are). The below fill, the
-        cross blocks and the node charges keep their kernels. Never with
-        `restrict`: the fill gate refuses a restricted-row fill first.
+        **`exact`**: the exact ring kernel on each medium's own fill, added
+        to its direct block before the image (`_add_exact_kernel_correction`
+        over the sub-geometry, its chopped rows' knot observers left as they
+        are): the above medium's at its real k (momwire#1619 stage 1), the
+        below medium's at Re(k_m) under ε_m (momwire#2498,
+        `_assemble_Z_below_plane(exact=True)`). The cross blocks and the node
+        charges keep their kernels. Never with `restrict`: the fill gate
+        refuses a restricted-row fill first.
         """
         if exact and restrict is not None:
             raise ValueError(
@@ -6648,8 +6807,17 @@ class RazorSolver(
             (None, rows_b) if z_of is None else _medium_restriction(z_of, rows_b)
         )
         bkw = {} if sub_b is None else {"restrict": sub_b}
+        if exact and self._serves_exact_kernel_below_buried:
+            # momwire#2498: and on the below medium's own fill, its pairs two
+            # buried segments, at Re(k_m), its chopped rows' knot observers
+            # left as they are.
+            bkw.update(exact=True, chop=chop_b)
         prep_b = self._assemble_Z_prepare(
-            geom_b, chop=chop_b, loading=False, extended_kernel=False, **bkw
+            geom_b,
+            chop=chop_b,
+            loading=False,
+            extended_kernel=False,
+            **({} if sub_b is None else {"restrict": sub_b}),
         )
         # Column-major, so the solve can factor it in place (momwire#1173);
         # every write below is an elementwise += / -= into index blocks.
@@ -8388,6 +8556,10 @@ class RazorSolver(
         # fronts carry none), so on or off the matrix is the same.
         if self._crossing_anchors:
             return "crossing-anchors"
+        if self.exact_kernel_requested and not self._serves_exact_kernel_below_buried:
+            # The core corrects each medium's own fill (momwire#2498); a
+            # solver held to the above-ground half stays Python's.
+            return "exact-kernel-above-only"
         if self._mixed_lu:
             return "mixed-lu"
         requested = _acc.near_interface_feature_sets()["requested"]
