@@ -47,7 +47,7 @@ fill leaves on its product rule is a pair the 8-point grid resolves (2e-9 at
 0.75 lengths, the close-pair cut), except a near-coaxial one inside the
 exact kernel's tolerance (`_bspline_close_pairs.COAXIAL_SIN`), which the
 census leaves to the exact kernel and which therefore still carries the
-product rule's error; see `near_coaxial_product_error`.
+product rule's error.
 
 The Galerkin moments. Over the observer segment, a fixed composite
 Gauss-Legendre rule (`observer_rule`): one panel where the segment is under
@@ -68,6 +68,16 @@ keeps its edge bounds (tests/test_bend_exact_kernel_edge_2494.py). The
 correction acts exactly where the coaxial one does, on the free-space block
 only: an image pair keeps the fill's kernel, as it does under the coaxial
 correction.
+
+Where the model stops. Two weights are bs2's own, because Galerkin
+integration reaches the joint of a sharp bend where razor2p's match points
+do not: a joint's overlap zone keeps a share that falls from 1 to 0 between
+45 and 63 degrees (`joint_weight`, `touching_taper`), and an observer node
+deep inside another run's side keeps none (`inside_weight`). Both are 1 for
+any bend under 45 degrees (a curved wire's, a 12-gon's), so they leave the
+continuity at a zero angle and the loops' answers as they were. At a right
+angle and beyond, the correction then moves Zin by less than the off
+route's own error, where taken whole it diverged with the mesh.
 """
 
 from __future__ import annotations
@@ -78,6 +88,7 @@ from collections import OrderedDict
 import numpy as np
 
 from . import _bend_exact_kernel as _bek
+from ._accel import acc as _acc
 from ._bspline_kernels import _ek_factor
 from ._quadrature import leggauss
 from ._vec3 import dot3
@@ -89,6 +100,15 @@ NQ_OBS = 4
 OBS_END_PANEL = 1.0
 TOUCH_PANEL = 1.0 / 16.0
 OBS_GROWTH = 2.0
+# A sharp joint's overlap zone keeps the share `touching_taper` gives its bend
+# angle (`joint_weight`): all while tan(theta) is at most TAPER_TAN0, none
+# from TAPER_TAN1 on.
+TAPER_TAN0 = 1.0
+TAPER_TAN1 = 2.0
+# The plan's geometry passes in C++ (`_accel_bend_bs2.cpp`) where built;
+# the numpy reference otherwise (tests switch this to compare the two).
+USE_ACCEL = True
+_HAVE_ACCEL = _acc is not None and hasattr(_acc, "bend_bs2_2497")
 # The base's inner rule (`base_point_moments`): `_bspline_close_pairs`'.
 NQ_BASE = 8
 BASE_GROWTH = 2.0
@@ -166,29 +186,81 @@ def observer_rule(seg_h, seg_a):
     h <= 2 OBS_END_PANEL a; else panels of OBS_END_PANEL a at each end
     growing by OBS_GROWTH toward the middle. Every pair but a touching one
     is smooth on the observer at the scale of the larger of h and a."""
-    seg_l, u_l, w_l = [], [], []
-    rules = {}
-    for s, (h, a) in enumerate(zip(seg_h, seg_a)):
-        key = (float(h), float(a))
-        hit = rules.get(key)
-        if hit is None:
-            hit = rules[key] = _rule(_panel_breaks(*key), NQ_OBS)
-        seg_l.append(np.full(hit[0].size, s, dtype=np.int64))
-        u_l.append(hit[0])
-        w_l.append(hit[1])
-    return np.concatenate(seg_l), np.concatenate(u_l), np.concatenate(w_l)
+    return _grouped_rule(seg_h, seg_a, np.zeros(seg_h.size, dtype=np.int64), None)
+
+
+def _grouped_rule(seg_h, seg_a, ends, owners):
+    """The observer rule of each item (`_panel_breaks` where `owners` is
+    None, else `_joint_breaks` toward the shared ends in bit mask `ends`),
+    over the segments `owners` (all, in order, where None), computed once
+    per shape: the breaks depend on h / a alone (to 1e-9 of it) and scale
+    with h. ``(item, u, W)``, items in order, each item's nodes together."""
+    h = np.asarray(seg_h if owners is None else seg_h[owners], dtype=float)
+    a = np.asarray(seg_a if owners is None else seg_a[owners], dtype=float)
+    shape = np.stack([np.round(h / a, 9), ends.astype(float)], -1)
+    _k, first, inv = np.unique(shape, axis=0, return_index=True, return_inverse=True)
+    inv = inv.ravel()
+    norm = []
+    for f in first:
+        hh, aa = float(h[f]), float(a[f])
+        if owners is None:
+            br = _panel_breaks(hh, aa)
+        else:
+            br = _joint_breaks(hh, aa, tuple(e for e in (0, 1) if ends[f] & (1 << e)))
+        u_g, w_g = _rule(br, NQ_OBS)
+        norm.append((u_g / hh, w_g / hh))
+    cnt = np.array([norm[g][0].size for g in range(len(norm))], dtype=np.int64)[inv]
+    item = np.repeat(np.arange(h.size), cnt)
+    start = np.repeat(np.cumsum(cnt) - cnt, cnt)
+    pos = np.arange(item.size) - start
+    width = int(cnt.max()) if cnt.size else 0
+    U = np.zeros((len(norm), width))
+    Wt = np.zeros((len(norm), width))
+    for g, (u_g, w_g) in enumerate(norm):
+        U[g, : u_g.size] = u_g
+        Wt[g, : w_g.size] = w_g
+    gi = inv[item]
+    return item, U[gi, pos] * h[item], Wt[gi, pos] * h[item]
+
+
+def _close_point_pairs(pts, tol):
+    """(P, 2) the pairs (p < q) of points within tol of each other, by a
+    sort along one fixed oblique direction (no wire is laid along it) and a
+    window over the sorted order: the coincident nodes of a wire geometry,
+    without scipy (whose import would be most of a small plan's cost)."""
+    n = pts.shape[0]
+    if n < 2:
+        return np.zeros((0, 2), dtype=np.int64)
+    d = np.array([0.5772156649015329, 0.6180339887498949, 0.5333333333333333])
+    d = d / np.sqrt(np.dot(d, d))
+    proj = pts @ d
+    order = np.argsort(proj, kind="stable")
+    ps, xs = proj[order], pts[order]
+    out = []
+    k = 1
+    while k < n:
+        live = np.flatnonzero(ps[k:] - ps[:-k] <= tol)
+        if live.size == 0:
+            break
+        diff = xs[live + k] - xs[live]
+        hit = live[dot3(diff, diff) <= tol * tol]
+        if hit.size:
+            out.append(np.stack([order[hit], order[hit + k]], -1))
+        k += 1
+    if not out:
+        return np.zeros((0, 2), dtype=np.int64)
+    pr = np.concatenate(out)
+    return np.sort(pr, axis=1)
 
 
 def touching(seg_l, seg_r, seg_h):
     """``(i, j, ends)``: each ordered pair of distinct segments sharing a
     node, and the observer i's shared ends as a bit mask (1 its start, 2 its
     end). Nodes coincide within 1e-9 of the shortest segment."""
-    from scipy.spatial import cKDTree  # noqa: PLC0415 - geometry-only, on use
-
     n = seg_h.size
     pts = np.concatenate([seg_l, seg_r])
     tol = 1e-9 * float(np.min(seg_h))
-    pr = cKDTree(pts).query_pairs(tol, output_type="ndarray")
+    pr = _close_point_pairs(pts, tol)
     if pr.size == 0:
         e = np.zeros(0, dtype=np.int64)
         return e, e, e
@@ -206,37 +278,219 @@ def touching(seg_l, seg_r, seg_h):
     return key // n, key % n, mask
 
 
-def _touching_pairs(seg_l, seg_r, seg_t, seg_h, seg_a, labels, line):
+def _runs(seg_l, seg_t, seg_h, line):
+    """Each straight run (the segments of one `line`): its first segment,
+    and its extent [lo, hi] along that segment's axis from its start."""
+    first = np.full(int(line.max()) + 1, -1, dtype=np.int64)
+    first[line[::-1]] = np.arange(line.size)[::-1]
+    lo = np.full(first.size, np.inf)
+    hi = np.full(first.size, -np.inf)
+    f = first[line]
+    for end in (seg_l, seg_l + seg_h[:, None] * seg_t):
+        zz = dot3(end - seg_l[f], seg_t[f])
+        np.minimum.at(lo, line, zz)
+        np.maximum.at(hi, line, zz)
+    return first, lo, hi
+
+
+def run_joints(seg_l, seg_t, seg_h, line):
+    """The joints between straight runs: ``(A, B, P, cos)`` for every ordered
+    pair of runs with an end at a common point P, cos the cosine of the bend
+    angle there (1 for a straight continuation, whatever the runs' senses)."""
+    first, lo, hi = _runs(seg_l, seg_t, seg_h, line)
+    used = np.flatnonzero(first >= 0)
+    o, t = seg_l[first[used]], seg_t[first[used]]
+    ends = np.concatenate([o + lo[used, None] * t, o + hi[used, None] * t])
+    inward = np.concatenate([t, -t])
+    run = np.concatenate([used, used])
+    tol = 1e-9 * float(np.min(seg_h))
+    pr = _close_point_pairs(ends, tol)
+    if pr.size:
+        pr = pr[run[pr[:, 0]] != run[pr[:, 1]]]
+    if pr.size == 0:
+        e = np.zeros(0, dtype=np.int64)
+        return e, e, np.zeros((0, 3)), np.zeros(0)
+    p, q = np.concatenate([pr[:, 0], pr[:, 1]]), np.concatenate([pr[:, 1], pr[:, 0]])
+    cos = -dot3(inward[p], inward[q])
+    # A joint under 45 degrees takes its whole weight (`touching_taper`):
+    # left out, so a curved wire's many shallow joints cost nothing here.
+    k = cos < 1.0 / np.sqrt(1.0 + TAPER_TAN0 * TAPER_TAN0)
+    return run[p][k], run[q][k], ends[p][k], cos[k]
+
+
+def joint_weight(pts, oi, pj, joints, seg_a, line):
+    """Per (observer node, source) pair: the share of the correction it keeps
+    near a joint of the two segments' runs. Within the overlap zone of a joint
+    bent by theta (node within l = (a0 + b) tan(theta / 2) of it, a smoothstep
+    over the next a0) the weight is `touching_taper(tan theta)`; beyond it, 1.
+
+    The zone is where the observer's ring can reach into the other run's
+    tube: the two tubes' surfaces meet a tan(theta / 2) from the joint at
+    equal radii, and a node's ring reaches a0 further. Past about 55 degrees
+    the model there stops being an answer (`touching_taper`), and at a sharp
+    joint of fine segments the zone spans many pairs, not only the touching
+    one (momwire#2497: at a 120-degree bend fed at the joint, taking the
+    touching pair alone out left the on route 25 omega eps0 a above the off
+    route and still moving with the mesh)."""
+    ja, jb, jp, jc = joints
+    out = np.ones(oi.size)
+    if ja.size == 0 or oi.size == 0:
+        return out
+    n_line = int(line.max()) + 1
+    jkey = ja * n_line + jb
+    order = np.argsort(jkey, kind="stable")
+    jkey = jkey[order]
+    key = line[oi] * n_line + line[pj]
+    left = np.searchsorted(jkey, key, "left")
+    right = np.searchsorted(jkey, key, "right")
+    a0, b = seg_a[oi], seg_a[pj]
+    for k in range(int(np.max(right - left, initial=0))):
+        has = left + k < right
+        if not np.any(has):
+            break
+        idx = np.flatnonzero(has)
+        jj = order[left[idx] + k]
+        c = jc[jj]
+        tan = np.where(
+            c > 0.0,
+            np.sqrt(np.maximum(0.0, 1.0 - c * c)) / np.where(c > 0.0, c, 1.0),
+            np.inf,
+        )
+        half = np.sqrt(np.maximum(0.0, 1.0 - c) / np.maximum(1e-300, 1.0 + c))
+        zone = 0.5 * (a0[idx] + b[idx]) * half
+        d = pts[idx] - jp[jj]
+        dn = np.sqrt(dot3(d, d))
+        near = _bek._smoothstep((zone + a0[idx] - dn) / a0[idx])
+        m = 1.0 - (1.0 - touching_taper(tan)) * near
+        out[idx] = np.minimum(out[idx], m)
+    return out
+
+
+def touching_taper(tan):
+    """The share of the correction a joint's overlap zone keeps, in the
+    joint's bend angle: 1 to tan(theta) = 1 (45 degrees), a cos^2 ramp to 0
+    at tan(theta) = 2 (63.4 degrees).
+
+    Why (momwire#2497, measured on one bend fed at its joint, a = 1 cm,
+    h/a 1.0, 0.35, 0.12). Near the joint the observer's surface ring overlaps
+    the other run's tube over u < a tan(theta): a sliver near a straight
+    continuation, a radius at 45 degrees, unbounded at a right angle. There
+    the ring-kernel model (rho' from the source axis) counts a surface inside
+    the other conductor, and past some angle it stops being an answer. The
+    junction and one-polyline spellings of the same geometry must converge
+    together; with the zone taken whole they part at h/a 0.12 by 1.2 omega
+    eps0 a at 30 degrees, 3.0 at 45, 6.7 at 60 and 42 at 90, the touching
+    pair's share growing as 1/cos(theta), and at 120 degrees both diverge
+    with the mesh where the off route settles. With the zone left out they
+    part by about 4.6 at any angle (the off route's own jump at a joint), so
+    the crossover is near 55 degrees and the ramp straddles it."""
+    x = np.clip(
+        (np.asarray(tan, dtype=float) - TAPER_TAN0) / (TAPER_TAN1 - TAPER_TAN0),
+        0.0,
+        1.0,
+    )
+    return np.cos(0.5 * np.pi * x) ** 2
+
+
+def inside_weight(pts, own, seg_l, seg_t, seg_h, seg_a, labels, line):
+    """Per observer node: 1 less its depth inside ANOTHER conductor's side.
+
+    A node is inside a straight run's side (the segments of one `line`,
+    `_bend_exact_kernel._owner_labels`) when it is at least a0 (its own
+    radius) inside the run's length and its ring overlaps the run's
+    cross-section whole (rho <= a0 from the axis); the weight is 0 there,
+    1 beyond the run's ends or clear of it (rho >= a0 + b), smoothstep in
+    each between, and the smallest over every run near the node that its
+    own segment does not share a label or a line with.
+
+    Why. Past a right angle (a fold, a V's apex under 90 degrees) the
+    observer near the apex sits inside the other leg, alongside segments
+    of it, the overlap `touching_taper` measures at the joint, now over the
+    bend's farther pairs. The ring-kernel model counts a surface inside
+    the other conductor there, and the measurement says it stops being an
+    answer (momwire#2497): at a 120-degree bend, fed at the joint, the on
+    route moved 15 to 30 omega eps0 a further with each threefold mesh
+    where the off route settled within 5; leaving out the nodes within a
+    radius of the apex brought it back beside the off route. A node beyond
+    every other segment's ends (any bend to a right angle, and the straight
+    continuation) is untouched, so the coaxial limit is kept."""
+    out = np.ones(pts.shape[0])
+    if pts.shape[0] == 0:
+        return out
+    first, lo, hi = _runs(seg_l, seg_t, seg_h, line)
+    if _HAVE_ACCEL and USE_ACCEL:
+        return _acc.bend_bs2_inside(
+            pts, own, seg_l, seg_t, seg_h, seg_a, labels, line, first, lo, hi
+        )
+    from scipy.spatial import cKDTree  # noqa: PLC0415 - the numpy reference only
+
+    mid = seg_l + 0.5 * seg_h[:, None] * seg_t
+    reach = 0.5 * float(np.max(seg_h)) + 3.0 * float(np.max(seg_a))
+    hits = cKDTree(pts).sparse_distance_matrix(
+        cKDTree(mid), reach, output_type="ndarray"
+    )
+    if hits.size == 0:
+        return out
+    q = hits["i"].astype(np.int64)
+    j = hits["j"].astype(np.int64)
+    o = own[q]
+    keep = (labels[o] != labels[j]) & (line[o] != line[j])
+    q, j, o = q[keep], j[keep], o[keep]
+    r = first[line[j]]
+    d = pts[q] - seg_l[r]
+    z = dot3(d, seg_t[r])
+    perp = d - z[:, None] * seg_t[r]
+    rho = np.sqrt(dot3(perp, perp))
+    a0, b = seg_a[o], seg_a[j]
+    depth = np.minimum(z - lo[line[j]], hi[line[j]] - z)
+    m = 1.0 - _bek._smoothstep(depth / a0) * _bek._smoothstep((a0 + b - rho) / b)
+    np.minimum.at(out, q, m)
+    return out
+
+
+def select_pairs(pts, own, seg_l, seg_t, seg_h, seg_a, labels, line):
+    """`_bend_exact_kernel.select_pairs`, the same pairs in the same order:
+    C++ (`bend_bs2_select`) where built, razor2p's numpy otherwise."""
+    if _HAVE_ACCEL and USE_ACCEL:
+        return _acc.bend_bs2_select(
+            pts,
+            own,
+            seg_l,
+            seg_t,
+            seg_h,
+            seg_a,
+            labels,
+            line,
+            _bek.REGION_RHO,
+            _bek.REGION_GAP,
+            _bek.REGION_TAPER,
+            _bek.REGION_GAP_MAX,
+        )
+    return _bek.select_pairs(pts, own, seg_l, seg_t, seg_h, seg_a, labels, line)
+
+
+def _touching_pairs(seg_l, seg_r, seg_t, seg_h, seg_a, labels, line, joints):
     """The touching pairs' (observer node, source) pairs on the touching
     rule, as `_bend_exact_kernel.select_pairs` returns them, with each
     node's segment, coordinate and weight."""
     ti, tj, mask = touching(seg_l, seg_r, seg_h)
     owned = (labels[ti] == labels[tj]) | (line[ti] == line[tj])
     ti, tj, mask = ti[~owned], tj[~owned], mask[~owned]
-    rules = {}
-    oi_l, oj_l, u_l, w_l = [], [], [], []
-    for i, j, m in zip(ti, tj, mask):
-        ends = tuple(e for e in (0, 1) if m & (1 << e))
-        key = (float(seg_h[i]), float(seg_a[i]), ends)
-        hit = rules.get(key)
-        if hit is None:
-            hit = rules[key] = _rule(_joint_breaks(*key), NQ_OBS)
-        oi_l.append(np.full(hit[0].size, i, dtype=np.int64))
-        oj_l.append(np.full(hit[0].size, j, dtype=np.int64))
-        u_l.append(hit[0])
-        w_l.append(hit[1])
-    if not oi_l:
+    if ti.size == 0:
         e = np.zeros(0)
         ei = np.zeros(0, dtype=np.int64)
         return ei, ei, e, e, e, e, e, (ti, tj)
-    oi, pj = np.concatenate(oi_l), np.concatenate(oj_l)
-    u, W = np.concatenate(u_l), np.concatenate(w_l)
+    item, u, W = _grouped_rule(seg_h, seg_a, mask, ti)
+    oi, pj = ti[item], tj[item]
     d = seg_l[oi] + u[:, None] * seg_t[oi] - seg_l[pj]
     z = dot3(d, seg_t[pj])
     perp = d - z[:, None] * seg_t[pj]
     rho = np.sqrt(dot3(perp, perp))
     gap = np.maximum(0.0, np.maximum(-z, z - seg_h[pj]))
     w = _bek.region_weight(rho, gap, seg_a[pj])
+    node = seg_l[oi] + u[:, None] * seg_t[oi]
+    w = w * inside_weight(node, oi, seg_l, seg_t, seg_h, seg_a, labels, line)
+    w = w * joint_weight(node, oi, pj, joints, seg_a, line)
     sel = w > 0.0
     return (
         oi[sel],
@@ -315,12 +569,14 @@ class Plan:
         "Wu",
         "sp_inv",
         "n_sp",
-        "t_sp",
-        "t_A",
-        "t_P",
-        "z_hit",
-        "z_inv",
+        "si",
+        "sj",
+        "td",
+        "basis",
+        "Pw",
+        "dP",
         "n_basis",
+        "terms",
         "u_first",
         "u_inv",
         "by_k",
@@ -349,11 +605,20 @@ def _dedup(cols):
             -1,
         ).astype(np.int64)
     )
-    _u, first, inv = np.unique(
-        key.view(np.dtype((np.void, 40))).ravel(),
-        return_index=True,
-        return_inverse=True,
-    )
+    # One int64 per row (a multiplicative mix of the five), sorted; rows
+    # whose mixes collide but differ are told apart by the full key, so the
+    # result is the five-column unique's whatever the mix does.
+    mix = np.zeros(key.shape[0], dtype=np.uint64)
+    for col in range(5):
+        mix = (mix ^ key[:, col].astype(np.uint64)) * np.uint64(0x9E3779B97F4A7C15)
+    _u, first, inv = np.unique(mix, return_index=True, return_inverse=True)
+    inv = inv.ravel()
+    if not np.array_equal(key[first[inv]], key):
+        _u, first, inv = np.unique(
+            key.view(np.dtype((np.void, 40))).ravel(),
+            return_index=True,
+            return_inverse=True,
+        )
     return first.astype(np.int64), inv.ravel().astype(np.int64)
 
 
@@ -387,15 +652,18 @@ def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
     n_seg = seg_h.size
     nd = polys.shape[2]
     labels, line = _bek._owner_labels(seg_l, seg_r, tangents, seg_a)
+    joints = run_joints(seg_l, tangents, seg_h, line)
     o_seg, o_u, o_W = observer_rule(seg_h, seg_a)
     o_pt = seg_l[o_seg] + o_u[:, None] * tangents[o_seg]
-    po, pj, z, rho, w = _bek.select_pairs(
+    po, pj, z, rho, w = select_pairs(
         o_pt, o_seg, seg_l, tangents, seg_h, seg_a, labels, line
     )
+    w = w * inside_weight(o_pt, o_seg, seg_l, tangents, seg_h, seg_a, labels, line)[po]
+    w = w * joint_weight(o_pt[po], o_seg[po], pj, joints, seg_a, line)
     # A touching pair's kernel peaks at the shared node: it takes the
     # touching rule, graded toward it, in place of the plain one.
     t_i, t_j, t_u, t_W, t_z, t_rho, t_w, (ti, tj) = _touching_pairs(
-        seg_l, seg_r, tangents, seg_h, seg_a, labels, line
+        seg_l, seg_r, tangents, seg_h, seg_a, labels, line, joints
     )
     oi = o_seg[po]
     plain = ~np.isin(oi * n_seg + pj, ti * n_seg + tj)
@@ -420,36 +688,15 @@ def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
     sp, p.sp_inv = np.unique(sp_key, return_inverse=True)
     p.sp_inv = p.sp_inv.ravel()
     p.n_sp = int(sp.size)
-    si, sj = sp // n_seg, sp % n_seg
-    # The assembly's terms: every (observer wing, source wing) of every
-    # segment pair, the vector term's (d+1)^2 coefficients and the scalar
-    # term's d^2 (the derivative polynomials', zero-padded to (d+1)^2).
-    basis, Pw = _seg_wings(supp_seg, polys, n_seg)
-    E = basis.shape[1]
-    dP = np.zeros_like(Pw)
-    dP[:, :, : nd - 1] = Pw[:, :, 1:] * np.arange(1, nd)
-    td = dot3(tangents[si], tangents[sj])
-    ea, eb = np.meshgrid(np.arange(E), np.arange(E), indexing="ij")
-    ea, eb = ea.ravel(), eb.ravel()
-    t_sp = np.repeat(np.arange(p.n_sp), ea.size)
-    t_a = np.tile(ea, p.n_sp)
-    t_b = np.tile(eb, p.n_sp)
-    m = basis[si[t_sp], t_a]
-    n = basis[sj[t_sp], t_b]
-    keep = (m >= 0) & (n >= 0)
-    t_sp, t_a, t_b, m, n = t_sp[keep], t_a[keep], t_b[keep], m[keep], n[keep]
-    pa = Pw[si[t_sp], t_a]
-    pb = Pw[sj[t_sp], t_b]
-    dpa = dP[si[t_sp], t_a]
-    dpb = dP[sj[t_sp], t_b]
-    p.t_sp = t_sp
-    p.t_A = (td[t_sp][:, None, None] * pa[:, :, None] * pb[:, None, :]).reshape(
-        t_sp.size, nd * nd
-    )
-    p.t_P = (dpa[:, :, None] * dpb[:, None, :]).reshape(t_sp.size, nd * nd)
-    n_basis = p.n_basis = int(supp_seg.shape[0])
-    p.z_hit, p.z_inv = np.unique(m * n_basis + n, return_inverse=True)
-    p.z_inv = p.z_inv.ravel()
+    p.si, p.sj = sp // n_seg, sp % n_seg
+    p.td = dot3(tangents[p.si], tangents[p.sj])
+    # Per segment its (basis, polynomial) wings and their derivatives, the
+    # assembly's other input (`apply`).
+    p.basis, p.Pw = _seg_wings(supp_seg, polys, n_seg)
+    p.dP = np.zeros_like(p.Pw)
+    p.dP[:, :, : nd - 1] = p.Pw[:, :, 1:] * np.arange(1, nd)
+    p.n_basis = int(supp_seg.shape[0])
+    p.terms = None
     p.u_first, p.u_inv = _dedup((p.c, p.h, p.a1, p.a0, p.b))
     p.by_k = OrderedDict()
     return p
@@ -507,7 +754,8 @@ def moment_difference(plan, k, ek):
 
 
 def segment_moments(plan, dN):
-    """(n_sp, nd, nd) dJ over the plan's segment pairs."""
+    """(n_sp, nd, nd) dJ over the plan's segment pairs (the numpy reference's
+    first half; `apply` does it in C++ where built)."""
     nd = plan.nd
     dJ = np.empty((plan.n_sp, nd, nd), dtype=np.complex128)
     for p in range(nd):
@@ -519,24 +767,75 @@ def segment_moments(plan, dN):
     return dJ
 
 
-def assemble(plan, dJ, omega, eps, mu, Z, row_of=None):
-    """Z += the off-edge assembly of dJ over the plan's terms."""
-    if plan.t_sp.size == 0:
-        return
-    D = dJ.reshape(plan.n_sp, -1)[plan.t_sp]
-    val = (1j * omega * mu) * np.einsum("tk,tk->t", plan.t_A, D) + (
-        1.0 / (1j * omega * eps)
-    ) * np.einsum("tk,tk->t", plan.t_P, D)
-    acc = np.bincount(plan.z_inv, weights=val.real, minlength=plan.z_hit.size)
-    acc = acc + 1j * np.bincount(
-        plan.z_inv, weights=val.imag, minlength=plan.z_hit.size
+def _terms(plan):
+    """The numpy reference's assembly terms, built on first use: every
+    (observer wing, source wing) of every segment pair, the vector term's
+    (d+1)^2 coefficients and the scalar term's (the derivative polynomials',
+    zero-padded), and each term's Z entry."""
+    if plan.terms is not None:
+        return plan.terms
+    nd = plan.nd
+    E = plan.basis.shape[1]
+    ea, eb = np.meshgrid(np.arange(E), np.arange(E), indexing="ij")
+    ea, eb = ea.ravel(), eb.ravel()
+    t_sp = np.repeat(np.arange(plan.n_sp), ea.size)
+    t_a = np.tile(ea, plan.n_sp)
+    t_b = np.tile(eb, plan.n_sp)
+    si, sj = plan.si[t_sp], plan.sj[t_sp]
+    m = plan.basis[si, t_a]
+    n = plan.basis[sj, t_b]
+    keep = (m >= 0) & (n >= 0)
+    t_sp, t_a, t_b, si, sj, m, n = (x[keep] for x in (t_sp, t_a, t_b, si, sj, m, n))
+    pa, pb = plan.Pw[si, t_a], plan.Pw[sj, t_b]
+    dpa, dpb = plan.dP[si, t_a], plan.dP[sj, t_b]
+    t_A = (plan.td[t_sp][:, None, None] * pa[:, :, None] * pb[:, None, :]).reshape(
+        t_sp.size, nd * nd
     )
+    t_P = (dpa[:, :, None] * dpb[:, None, :]).reshape(t_sp.size, nd * nd)
+    z_hit, z_inv = np.unique(m * plan.n_basis + n, return_inverse=True)
+    plan.terms = (t_sp, t_A, t_P, z_hit, z_inv.ravel())
+    return plan.terms
+
+
+def apply(plan, dN, omega, eps, mu, Z, row_of=None):
+    """Z += the off-edge assembly of the plan's pairs: dJ over each segment
+    pair, then for each (observer wing, source wing) the vector term
+    jwmu t_i.t_j P_a^T dJ P_b and the scalar term 1/(jw eps) dP_a^T dJ dP_b.
+    `row_of`: an observer restriction's row map (-1 for a row not held).
+    C++ (`bend_bs2_assemble`) where built, the numpy reference otherwise."""
+    if plan.n_sp == 0:
+        return
     n = plan.n_basis
-    rows, cols = plan.z_hit // n, plan.z_hit % n
+    if row_of is None and Z.shape != (n, n):
+        raise ValueError(f"bend_exact_kernel: Z is {Z.shape}, the basis is {n}")
+    cA, cP = 1j * omega * mu, 1.0 / (1j * omega * eps)
+    if _HAVE_ACCEL and USE_ACCEL and Z.dtype == np.complex128:
+        rmap = np.zeros(0, dtype=np.int64) if row_of is None else np.asarray(row_of)
+        _acc.bend_bs2_assemble(
+            plan.sp_inv,
+            plan.Wu,
+            np.ascontiguousarray(dN),
+            plan.si,
+            plan.sj,
+            plan.td,
+            plan.basis,
+            plan.Pw,
+            plan.dP,
+            complex(cA),
+            complex(cP),
+            rmap,
+            Z,
+        )
+        return
+    dJ = segment_moments(plan, dN)
+    t_sp, t_A, t_P, z_hit, z_inv = _terms(plan)
+    D = dJ.reshape(plan.n_sp, -1)[t_sp]
+    val = cA * np.einsum("tk,tk->t", t_A, D) + cP * np.einsum("tk,tk->t", t_P, D)
+    acc = np.bincount(z_inv, weights=val.real, minlength=z_hit.size)
+    acc = acc + 1j * np.bincount(z_inv, weights=val.imag, minlength=z_hit.size)
+    rows, cols = z_hit // n, z_hit % n
     if row_of is not None:
         r = np.asarray(row_of)[rows]
         keep = r >= 0
         rows, cols, acc = r[keep], cols[keep], acc[keep]
-    elif Z.shape != (n, n):
-        raise ValueError(f"bend_exact_kernel: Z is {Z.shape}, the basis is {n}")
     Z[rows, cols] += acc

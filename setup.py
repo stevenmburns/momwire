@@ -685,6 +685,9 @@ _ACCEL_SOURCES = [
     # its own observer ring radius (`bend_exact_kernel`). Its own TU for
     # 1410's reason.
     "src/momwire/_accel_bend_exact_kernel.cpp",
+    # momwire#2497: the bs2 bend plan's geometry passes (the pair search and
+    # the inside weight). Its own TU for 1410's reason.
+    "src/momwire/_accel_bend_bs2.cpp",
     # momwire#1454: the same point moments as a power series in k with
     # geometry-only coefficients. Its own TU for 1410's reason.
     "src/momwire/_accel_exact_kernel_series.cpp",

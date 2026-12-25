@@ -51,6 +51,7 @@ PYBIND11_MODULE(MOMWIRE_MODULE_NAME, m) {
     register_exact_kernel(m);
     register_exact_kernel_point(m);
     register_bend_exact_kernel(m);
+    register_bend_bs2(m);
     register_exact_kernel_series(m);
     register_cmul(m);
     register_aca(m);
