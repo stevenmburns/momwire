@@ -6389,6 +6389,16 @@ class RazorSolver(
             raise ValueError(
                 "the exact-kernel correction serves the dense fill only (momwire#2498)"
             )
+        if into is not None and exact:
+            if prepared["loading"] is not None:
+                raise ValueError("into= folds an unloaded block; load the whole Z")
+            Z, rows, *z_rows = into
+            z_rows = rows if not z_rows else z_rows[0]
+            Z_b = self._assemble_Z_below_plane(
+                geom, prepared, k, omega, plan_skip=plan_skip, exact=True, chop=chop
+            )
+            _ix_accumulate(Z, z_rows, rows, Z_b)
+            return None
         eps_t = _ground_refl.eps_tilde(self.ground_eps, omega, self.eps)
         ground = _potential_ground.BelowMediumGround(
             self, geom, k, omega, eps_tilde=eps_t
@@ -6400,16 +6410,6 @@ class RazorSolver(
         if refusal is not None:
             raise ValueError(refusal)
 
-        if into is not None and exact:
-            if prepared["loading"] is not None:
-                raise ValueError("into= folds an unloaded block; load the whole Z")
-            Z, rows, *z_rows = into
-            z_rows = rows if not z_rows else z_rows[0]
-            Z_b = self._assemble_Z_below_plane(
-                geom, prepared, k, omega, plan_skip=plan_skip, exact=True, chop=chop
-            )
-            _ix_accumulate(Z, z_rows, rows, Z_b)
-            return None
         if into is not None:
             if prepared["loading"] is not None:
                 raise ValueError("into= folds an unloaded block; load the whole Z")
