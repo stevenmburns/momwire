@@ -1832,6 +1832,7 @@ FEATURES: dict[str, Feature] = {
                 "tests/test_bend_exact_kernel_routes_2494.py",
                 "tests/data/bend_exact_kernel_2494/*",
                 "src/momwire/_bend_exact_kernel_bs2.py",
+                "src/momwire/_accel_bend_bs2.cpp",
                 "tests/test_bs2_bend_exact_kernel_2497.py",
                 "tests/test_bs2_bend_exact_kernel_routes_2497.py",
                 "tests/data/bs2_bend_exact_kernel_2497/*",

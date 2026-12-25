@@ -11080,9 +11080,8 @@ class BSplineSolver(
             plan, k, bool(self.extended_kernel)
         )
         self._checkpoint()
-        dJ = _bend_exact_kernel_bs2.segment_moments(plan, dN)
-        _bend_exact_kernel_bs2.assemble(
-            plan, dJ, self.omega, self.eps, self.mu, Z, row_of=row_of
+        _bend_exact_kernel_bs2.apply(
+            plan, dN, self.omega, self.eps, self.mu, Z, row_of=row_of
         )
         _bend_exact_kernel_bs2.STATS["corrections"] += 1
         _bend_exact_kernel_bs2.STATS["pairs"] += plan.n_pairs
