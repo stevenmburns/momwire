@@ -17,6 +17,11 @@ Held here:
 - continuity in the bend angle at one joint, a feed on it (the off route
   jumps where the legs stop being one coaxial line; the feature removes the
   jump), and smoothness through the region's blend;
+- a sharp joint: the 90-degree V decks no worse than off at any mesh, a
+  fold (120 degrees) settling with the off route, the joint ramp smooth in
+  the angle, and a 12-gon fed beside a corner on one wire within 0.06;
+- the tapered helix of momwire#2494's fixture, a 1 cm wire, within 0.1 on
+  where off is 1.6 to 2 away;
 - the switch: off by default, the variable, the keyword, line 2, and the
   step aside where the coaxial correction does not run.
 """
@@ -93,6 +98,31 @@ def _render(name, on, monkeypatch):
 
 def _radius(name):
     return float(re.search(r"_a([0-9.]+)_", name).group(1))
+
+
+def _junction_bend(theta, on, n=144, a=0.01):
+    """Two 0.25 m wires joined at a bend of theta, the node gap at the joint
+    (the NEC-5 seam's spelling of a feed beside a joint); Y in w eps0 a."""
+    leg = 0.25
+    o = np.zeros(3)
+    p = np.array([0.0, 0.0, -leg])
+    q = np.array([leg * math.sin(theta), 0.0, leg * math.cos(theta)])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        s = BSplineSolver(
+            wires=[np.array([p, o]), np.array([o, q])],
+            n_per_edge_per_wire=[[n // 2], [n // 2]],
+            wavelength=1.0,
+            wire_radius=a,
+            extended_kernel=True,
+            exact_kernel=True,
+            junctions=[[(0, "end"), (1, "start")]],
+            node_gaps=[(0, "end", 1 + 0j)],
+            feeds=[],
+            bend_exact_kernel=on,
+        )
+        z = complex(np.atleast_1d(s.compute_impedance()[0])[0])
+    return 1 / z / (2 * math.pi * 299792458.0 * EPS0 * a)
 
 
 def _D(name, z):
@@ -178,6 +208,118 @@ def test_the_12gon_fed_at_its_corner_settles(monkeypatch):
     d_on = _D(name, _render(name, True, monkeypatch)[0])
     assert abs(d_off) > 2.0
     assert abs(d_on) < 0.6
+
+
+@pytest.mark.parametrize("radius", ["0.003", "0.01"])
+def test_the_90_degree_v_is_no_worse_than_off(radius, monkeypatch):
+    """Fed beside the apex of a 90-degree V (the seam puts bs2's node gap
+    on the apex), h/a down to 0.12: off reads 2 to 47 omega eps0 a from
+    NEC-5, and the correction, its joint zone left out past 63 degrees
+    (`joint_weight`), may not add to that at any mesh. Measured: on is
+    0.05 to 0.15 nearer at every corrected mesh. Taken whole, it swung the
+    answer from -47 to +35 at N 432."""
+    for n in (16, 48, 144, 432):
+        name = f"D_a{radius}_n{n}.nec"
+        d_off = _D(name, _render(name, False, monkeypatch)[0])
+        d_on = _D(name, _render(name, True, monkeypatch)[0])
+        assert abs(d_on) <= abs(d_off) + 1e-9, (name, d_off, d_on)
+
+
+def test_a_fold_settles_with_the_off_route():
+    """A 120-degree bend (a V of 60 degrees), fed at the joint: every pair
+    near the apex is in the joint's zone or inside the other leg, so on
+    reads off to 0.05 omega eps0 a; taken whole it moved 15 to 30 further
+    with each threefold mesh where off settled within 5."""
+    y_off = _junction_bend(math.radians(120.0), False)
+    y_on = _junction_bend(math.radians(120.0), True)
+    assert abs(y_on - y_off) < 0.05, (y_off, y_on)
+
+
+def test_the_joint_ramp_is_smooth_in_the_angle():
+    """35 to 75 degrees in 2.5-degree steps, through the ramp (45 to 63.4):
+    on, Zin's second difference in the angle stays within 1.5 times the
+    off route's (measured 0.375 against 0.263 omega eps0 a)."""
+    ths = np.radians(np.arange(35.0, 75.01, 2.5))
+    ys = {b: np.array([_junction_bend(t, b) for t in ths]) for b in (False, True)}
+    d2 = {b: np.abs(np.diff(ys[b], 2)).max() for b in ys}
+    assert d2[True] < 1.5 * d2[False], d2
+
+
+@pytest.mark.parametrize("k", [27, 81])
+def test_the_12gon_fed_beside_a_corner_on_one_wire(k):
+    """The P_corner decks' geometry and gap (h from a 30-degree corner) as
+    ONE closed wire, the closure at the gap, so no one-segment wire sits
+    beside it (the seam's spelling of a segment-1 feed, which reads 0.1 to
+    0.15 above off there with the correction on, as the closure-fed loop
+    does): on is within 0.06 of NEC-5 and no worse than off (k 81: 1.62 off,
+    0.03 on)."""
+    a, side = 0.01, 0.16 * 2 * math.sin(math.radians(15))
+    h = side / k
+    v = [
+        np.array(
+            [
+                0.16 * math.cos(math.radians(30 * i)),
+                0,
+                0.16 * math.sin(math.radians(30 * i)),
+            ]
+        )
+        for i in range(12)
+    ]
+    t0 = (v[1] - v[0]) / np.linalg.norm(v[1] - v[0])
+    g = v[0] + h * t0
+    pts = np.array([g, *v[1:], v[0], g])
+    name = f"P_corner_a0.01_k{k}.nec"
+    ds = []
+    for on in (False, True):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            s = BSplineSolver(
+                wires=[pts],
+                n_per_edge_per_wire=[[k - 1] + [k] * 11 + [1]],
+                wavelength=299792458.0 / 300e6,
+                wire_radius=a,
+                extended_kernel=True,
+                exact_kernel="auto",
+                junctions=[[(0, "end"), (0, "start")]],
+                node_gaps=[(0, "end", 1 + 0j)],
+                feeds=[],
+                bend_exact_kernel=on,
+            )
+            ds.append(_D(name, complex(np.atleast_1d(s.compute_impedance()[0])[0])))
+    assert abs(ds[1]) < 0.06, ds
+    assert abs(ds[1]) <= abs(ds[0]) + 0.01, ds
+
+
+HELIX = Path(__file__).resolve().parent / "data" / "bend_exact_kernel_2494"
+
+
+@pytest.mark.parametrize("mesh", ["m9", "m27"])
+def test_the_tapered_helix_of_1cm_wire(mesh, monkeypatch):
+    """momwire#2494's n10 decks: a five-turn helix of 1 cm wire (the radius
+    the deck's GH card builds, as razor2p reads it too) on a thin lead, fed
+    near the joint. Off is 1.6 to 2.0 omega eps0 a from NEC-5; on, within
+    0.1. (Read with the lead's 1 mm radius instead, the same answers look
+    25 to 48 off: the scale, not the solver.)"""
+    name = f"n10_{mesh}_wr0.01.nec"
+    ref = {}
+    for line in (HELIX / "nec5_ref.txt").read_text().splitlines():
+        if line.startswith(name):
+            ref = complex(float(line.split()[1]), float(line.split()[2]))
+    s = OMEGA * EPS0 * 0.01
+    zs = []
+    for on in (False, True):
+        if on:
+            monkeypatch.setenv(ENV, "1")
+        else:
+            monkeypatch.delenv(ENV, raising=False)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            zs.append(
+                _input_z(render(close_deck((HELIX / name).read_text()), basis="bs2"))
+            )
+    d_off, d_on = ((1 / z - 1 / ref) / s - 1j * GAP for z in zs)
+    assert abs(d_on) < 0.1, d_on
+    assert abs(d_off) > 1.5, d_off
 
 
 def test_one_deck_is_pinned_on_and_away_from_off(monkeypatch):

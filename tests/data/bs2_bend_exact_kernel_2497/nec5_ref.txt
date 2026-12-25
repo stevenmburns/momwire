@@ -3,8 +3,11 @@
 # on each B_ and P_ deck as written; nothing else of NEC-5 was used.
 # Each Bh_ deck is its B_ deck with the feed moved to the segment opposite
 # (EX on segment N/2 + 1): the same circular loop fed at a segment one
-# rotation away, so its reference is the B_ deck's number by the loop's
-# rotational symmetry (NEC-5 was not run on the Bh_ decks themselves).
+# rotation away. NEC-5 was run on the Bh_ decks too, and each reads its B_
+# deck's number to every printed digit (the loop's rotational symmetry), so
+# the two share one row's values.
+# The D_ decks (a 90-degree V of two wires, fed on the segment beside the
+# apex) were run the same way.
 # deck  Re  Im
 B_a0.003_n108.nec 1.1028E+02 -9.0065E+01
 Bh_a0.003_n108.nec 1.1028E+02 -9.0065E+01
@@ -38,3 +41,11 @@ P_mid_a0.01_k27.nec 6.6421E+01 -9.6434E+01
 P_mid_a0.01_k3.nec 8.8237E+01 -1.0199E+02
 P_mid_a0.01_k81.nec 5.7804E+01 -9.2694E+01
 P_mid_a0.01_k9.nec 7.6728E+01 -9.9728E+01
+D_a0.003_n144.nec 4.99283E+01 1.65125E+01
+D_a0.003_n16.nec 4.65130E+01 1.36918E+01
+D_a0.003_n432.nec 5.14980E+01 1.51368E+01
+D_a0.003_n48.nec 4.83559E+01 1.62913E+01
+D_a0.01_n144.nec 5.99931E+01 -1.36162E+00
+D_a0.01_n16.nec 5.29322E+01 1.13260E+01
+D_a0.01_n432.nec 5.58094E+01 -1.56556E+01
+D_a0.01_n48.nec 5.78017E+01 7.77583E+00
