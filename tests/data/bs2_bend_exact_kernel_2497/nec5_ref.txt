@@ -1,0 +1,40 @@
+# NEC-5 x13 input impedance, ohms, for the invented decks beside this file
+# (momwire#2497). Produced by the licensed NEC-5 binary run as a black box
+# on each B_ and P_ deck as written; nothing else of NEC-5 was used.
+# Each Bh_ deck is its B_ deck with the feed moved to the segment opposite
+# (EX on segment N/2 + 1): the same circular loop fed at a segment one
+# rotation away, so its reference is the B_ deck's number by the loop's
+# rotational symmetry (NEC-5 was not run on the Bh_ decks themselves).
+# deck  Re  Im
+B_a0.003_n108.nec 1.1028E+02 -9.0065E+01
+Bh_a0.003_n108.nec 1.1028E+02 -9.0065E+01
+B_a0.003_n324.nec 1.0636E+02 -9.0542E+01
+Bh_a0.003_n324.nec 1.0636E+02 -9.0542E+01
+B_a0.003_n36.nec 1.1269E+02 -9.2038E+01
+Bh_a0.003_n36.nec 1.1269E+02 -9.2038E+01
+B_a0.003_n972.nec 1.0220E+02 -9.1093E+01
+Bh_a0.003_n972.nec 1.0220E+02 -9.1093E+01
+B_a0.01_n108.nec 8.2591E+01 -9.1621E+01
+Bh_a0.01_n108.nec 8.2591E+01 -9.1621E+01
+B_a0.01_n324.nec 7.2364E+01 -8.9872E+01
+Bh_a0.01_n324.nec 7.2364E+01 -8.9872E+01
+B_a0.01_n36.nec 9.3030E+01 -9.3209E+01
+Bh_a0.01_n36.nec 9.3030E+01 -9.3209E+01
+B_a0.01_n972.nec 6.3535E+01 -8.7468E+01
+Bh_a0.01_n972.nec 6.3535E+01 -8.7468E+01
+P_corner_a0.003_k27.nec 9.8946E+01 -1.0794E+02
+P_corner_a0.003_k3.nec 1.0754E+02 -1.0816E+02
+P_corner_a0.003_k81.nec 9.4216E+01 -1.0745E+02
+P_corner_a0.003_k9.nec 1.0362E+02 -1.0811E+02
+P_corner_a0.01_k27.nec 6.5827E+01 -9.6174E+01
+P_corner_a0.01_k3.nec 8.8237E+01 -1.0199E+02
+P_corner_a0.01_k81.nec 5.6895E+01 -9.2206E+01
+P_corner_a0.01_k9.nec 7.6413E+01 -9.9621E+01
+P_mid_a0.003_k27.nec 9.9248E+01 -1.0797E+02
+P_mid_a0.003_k3.nec 1.0754E+02 -1.0816E+02
+P_mid_a0.003_k81.nec 9.4637E+01 -1.0750E+02
+P_mid_a0.003_k9.nec 1.0379E+02 -1.0812E+02
+P_mid_a0.01_k27.nec 6.6421E+01 -9.6434E+01
+P_mid_a0.01_k3.nec 8.8237E+01 -1.0199E+02
+P_mid_a0.01_k81.nec 5.7804E+01 -9.2694E+01
+P_mid_a0.01_k9.nec 7.6728E+01 -9.9728E+01
