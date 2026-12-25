@@ -1841,7 +1841,9 @@ class BSplineSolver(
         correct is fat for its length, h/a <
         `EXACT_KERNEL_AUTO_H_OVER_A` (3), or (iii) a C0 gap the fill gives
         the reduced kernel predicts a relative error over
-        `EXACT_KERNEL_AUTO_GAP_ERROR` (momwire#2418). Every segment is in a
+        `EXACT_KERNEL_AUTO_GAP_ERROR` (momwire#2418) -- on a buried gap
+        segment, over `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR` (momwire#2498).
+        Every segment is in a
         coaxial group (its own, at least), so (ii) is "the correction would
         act on a segment that short". Its threshold is the kernel-error
         table's: the extended kernel's error is 2.1e-3 at |z|/a = 3 and
@@ -1855,7 +1857,8 @@ class BSplineSolver(
         it the kernel's move at a break is well inside the mesh's own
         error), measured on the solved mesh, so `feed_break`'s halves are
         what it sees
-        (`_exact_kernel_gap_estimate`, kept as `exact_kernel_gap_estimate`;
+        (`_exact_kernel_gap_estimates`, kept as
+        `exact_kernel_gap_estimate_above` / `_below`;
         `_exact_kernel_seam.gap_excess` holds f). Where (i) fails, "auto"
         resolves False silently -- it never raises where True would refuse
         -- and a fill route found unserved only at fill time, reached under
@@ -2841,10 +2844,13 @@ class BSplineSolver(
             return h[above], a[above], wire[above]
         return h, a, wire
 
-    def _exact_kernel_gap_estimate(self):
+    def _exact_kernel_gap_estimates(self):
         """momwire#2418: the largest `_exact_kernel_seam.gap_error_estimate`
-        over the C0 gaps' segments that the fill gives the REDUCED kernel --
-        a buried segment always, an above-ground one when
+        over the C0 gaps' segments that the fill gives the REDUCED kernel,
+        as ``(above, below)`` -- above-ground segments and buried ones apart,
+        each against its own threshold
+        (`_exact_kernel_seam.gap_estimates_engage`, momwire#2498) -- a buried
+        segment always, an above-ground one when
         `extended_kernel=False`. The C0 gaps are each node gap's and each
         junction port's junction (every member's end segment) and each
         `feed_break` break (its two segments on the SOLVED mesh, so a fed
@@ -2895,7 +2901,7 @@ class BSplineSolver(
                         (int(w), int(off[w]) + kk, True),
                     )
                 )
-        est = 0.0
+        est = [0.0, 0.0]
         for w, q, at_break in segs:
             if w in skip:
                 continue
@@ -2913,8 +2919,9 @@ class BSplineSolver(
                 k_abs = abs(complex(self.k))
             h = float(h_all[q])
             a = float(self._radius_per_wire[w])
-            est = max(est, _exact_kernel_seam.gap_error_estimate(k_abs, a, h))
-        return est
+            i = int(bool(below[q]))
+            est[i] = max(est[i], _exact_kernel_seam.gap_error_estimate(k_abs, a, h))
+        return est[0], est[1]
 
     def _rotational_ground_kind(self):
         """The ground's name for the rotational-symmetry rule (momwire#1029

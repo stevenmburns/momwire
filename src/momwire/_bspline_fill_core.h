@@ -234,9 +234,18 @@ constexpr double GAP_ESTIMATE_Z_OVER_ETA = 10.0;
 constexpr double GAP_EXCESS_REDUCED[8][2] = {{0.78125, 185.4}, {1.5625, 20.92}, {3.125, 4.96},
                                              {6.25, 1.62},     {12.5, 0.754},   {25.0, 0.377},
                                              {50.0, 0.231},    {100.0, 0.151}};
-// "auto"'s second engagement test, above `EXACT_KERNEL_AUTO_GAP_ERROR`.
+// "auto"'s second engagement test (`gap_estimates_engage`): the above-ground
+// estimate above `EXACT_KERNEL_AUTO_GAP_ERROR`, or the buried one above
+// `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR` (momwire#2498; Python's comment holds
+// the measurement).
 constexpr double EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6;
-bool exact_kernel_gap_engages(double estimate);
+constexpr double EXACT_KERNEL_AUTO_BURIED_GAP_ERROR = 1e-3;
+// The two largest estimates, over above-ground gap segments and buried ones.
+struct GapEstimate {
+    double above = 0.0;
+    double below = 0.0;
+};
+bool exact_kernel_gap_engages(const GapEstimate &estimate);
 // momwire#2407: `_exact_kernel_seam.EXACT_KERNEL_AUTO_BREAK_H_OVER_A` and
 // `break_segment_asked`: a `feed_break` break's solved segment is asked by the
 // estimate when buried, or above ground under this many radii.
@@ -247,17 +256,18 @@ bool break_segment_asked(double h, double a, bool below);
 // spell: for each node gap, every member end segment of its junction (its own
 // end alone when no junction names it) that the fill gives the reduced kernel
 // (a buried one, `below_wire`; an above-ground one when `!extended_kernel`),
-// at |k_m| below and k above; the largest estimate, 0 when none. A wire
+// at |k_m| below and k above; the largest estimate over each medium's
+// segments (`_exact_kernel_gap_estimates`), 0 when none. A wire
 // flagged in `skip` is not asked. `breaks` (`feed_break`, momwire#2407;
 // `feed_break_sites`): each break knot's two segments on the solved mesh are
 // asked too where `break_segment_asked`, as Python asks them, so a break on a
 // buried wire engages the exact kernel on both routes.
-double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
-                                 const std::vector<std::pair<int64_t, bool>> &node_gaps,
-                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
-                                 const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
-                                 bool extended_kernel, double k, double k_below_abs,
-                                 const WireSites *breaks = nullptr);
+GapEstimate exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
+                                      const std::vector<std::pair<int64_t, bool>> &node_gaps,
+                                      const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
+                                      const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
+                                      bool extended_kernel, double k, double k_below_abs,
+                                      const WireSites *breaks = nullptr);
 
 // `_add_exact_kernel_correction(Z, geom, supp_seg, polys, k)` (momwire#1408,
 // #1411, #1421): per one-radius coaxial group, observer-row windows of the

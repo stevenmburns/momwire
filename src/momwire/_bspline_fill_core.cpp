@@ -3253,18 +3253,21 @@ double gap_error_estimate(double k_abs, double a, double h) {
     return GAP_ESTIMATE_Z_OVER_ETA * k_abs * a * gap_excess(h / a);
 }
 
-bool exact_kernel_gap_engages(double estimate) { return estimate > EXACT_KERNEL_AUTO_GAP_ERROR; }
+bool exact_kernel_gap_engages(const GapEstimate &estimate) {
+    return estimate.above > EXACT_KERNEL_AUTO_GAP_ERROR || estimate.below > EXACT_KERNEL_AUTO_BURIED_GAP_ERROR;
+}
 
 bool break_segment_asked(double h, double a, bool below) {
     return below || h < EXACT_KERNEL_AUTO_BREAK_H_OVER_A * a;
 }
 
-double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
-                                 const std::vector<std::pair<int64_t, bool>> &node_gaps,
-                                 const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
-                                 const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
-                                 bool extended_kernel, double k, double k_below_abs, const WireSites *breaks) {
-    double est = 0.0;
+GapEstimate exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &radius_per_wire,
+                                      const std::vector<std::pair<int64_t, bool>> &node_gaps,
+                                      const std::vector<std::vector<std::pair<int64_t, bool>>> &junctions,
+                                      const std::vector<uint8_t> *below_wire, const std::vector<uint8_t> *skip,
+                                      bool extended_kernel, double k, double k_below_abs,
+                                      const WireSites *breaks) {
+    GapEstimate est;
     // one segment `s` of wire `w`, as `BSplineSolver._exact_kernel_gap_estimate`
     // asks each
     auto ask = [&](size_t w, size_t s, bool at_break) {
@@ -3276,7 +3279,8 @@ double exact_kernel_gap_estimate(const Geometry &g, const std::vector<double> &r
         if (at_break && !break_segment_asked(h, radius_per_wire[w], below)) return;
         if (!below && extended_kernel) return;
         const double k_abs = below ? k_below_abs : std::fabs(k);
-        est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[w], h));
+        double &m = below ? est.below : est.above;
+        m = std::max(m, gap_error_estimate(k_abs, radius_per_wire[w], h));
     };
     for (const auto &gap : node_gaps) {
         std::vector<std::pair<int64_t, bool>> group{gap};

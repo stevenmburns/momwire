@@ -1,8 +1,9 @@
 """Two sets of constants that live once in Python and once in C++, held equal.
 
 1. `exact_kernel="auto"` (momwire#2418): the node-gap excess table, the 10.0
-   of the estimate, the 5e-6 threshold and the 3-radii rule, and the
-   20-radii rule for a `feed_break` break's segments (momwire#2407)
+   of the estimate, the 5e-6 threshold above ground and the 1e-3 one for a
+   buried gap segment (momwire#2498), the 3-radii rule, and the 20-radii
+   rule for a `feed_break` break's segments (momwire#2407)
    (`_exact_kernel_seam` / `_bspline_fill_core`).
 2. The transmitted table's lattice rule (momwire#2215)
    (`_sommerfeld_transmitted` / `_somm_transmitted_core`).
@@ -39,6 +40,14 @@ def test_the_gate_constants_are_pythons():
     assert c["exact_kernel_auto_h_over_a"] == SEAM.EXACT_KERNEL_AUTO_H_OVER_A
     assert c["gap_estimate_z_over_eta"] == SEAM.GAP_ESTIMATE_Z_OVER_ETA
     assert c["exact_kernel_auto_gap_error"] == SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    assert (
+        c["exact_kernel_auto_buried_gap_error"]
+        == SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    )
+    # momwire#2498: the buried threshold is its own constant, not the
+    # above-ground one
+    assert SEAM.EXACT_KERNEL_AUTO_GAP_ERROR == 5e-6
+    assert SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR == 1e-3
     assert c["gap_excess_reduced"] == [tuple(r) for r in SEAM.GAP_EXCESS_REDUCED]
     assert (
         c["exact_kernel_auto_break_h_over_a"] == SEAM.EXACT_KERNEL_AUTO_BREAK_H_OVER_A
@@ -64,10 +73,28 @@ def test_the_gap_excess_and_estimate_agree_over_every_ratio():
         ), x
 
 
-def test_the_gap_threshold_is_crossed_at_the_same_double():
-    t = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
-    for est in (0.0, t / 2, math.nextafter(t, 0.0), t, math.nextafter(t, 1.0), 2 * t):
-        assert acc.bspline_exact_kernel_gap_engages(est) == (est > t), est
+def _edges(t):
+    return (0.0, t / 2, math.nextafter(t, 0.0), t, math.nextafter(t, 1.0), 2 * t)
+
+
+def test_the_gap_thresholds_are_crossed_at_the_same_double():
+    """Each medium's estimate against its own threshold (momwire#2498),
+    the other held at zero and at just under its own."""
+    ta = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    tb = SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    for est in _edges(ta):
+        for below in (0.0, math.nextafter(tb, 0.0)):
+            want = est > ta
+            assert SEAM.gap_estimates_engage(est, below) is want, (est, below)
+            assert acc.bspline_exact_kernel_gap_engages(est, below) is want
+    for est in _edges(tb):
+        for above in (0.0, math.nextafter(ta, 0.0)):
+            want = est > tb
+            assert SEAM.gap_estimates_engage(above, est) is want, (above, est)
+            assert acc.bspline_exact_kernel_gap_engages(above, est) is want
+    # a buried estimate between the two thresholds does not engage
+    assert SEAM.gap_estimates_engage(0.0, 10 * ta) is False
+    assert acc.bspline_exact_kernel_gap_engages(0.0, 10 * ta) is False
 
 
 def test_the_break_rule_is_crossed_at_the_same_double():
@@ -145,10 +172,12 @@ def _cxx_parts(s):
 
 
 def _assert_same_decision(s, what):
-    short, est = _cxx_parts(s)
-    assert math.isclose(est, s._exact_kernel_gap_estimate(), rel_tol=ULPS), what
-    cxx = short or acc.bspline_exact_kernel_gap_engages(est)
-    assert cxx == s.exact_kernel, (what, short, est)
+    short, above, below = _cxx_parts(s)
+    py_above, py_below = s._exact_kernel_gap_estimates()
+    assert math.isclose(above, py_above, rel_tol=ULPS), what
+    assert math.isclose(below, py_below, rel_tol=ULPS), what
+    cxx = short or acc.bspline_exact_kernel_gap_engages(above, below)
+    assert cxx == s.exact_kernel, (what, short, above, below)
     return s.exact_kernel
 
 
@@ -180,12 +209,55 @@ def test_the_two_gates_decide_alike_over_ratio_and_frequency(shape):
 
 @pytest.mark.parametrize("x", [3.125, 5.0, 12.5, 31.0, 100.0, 250.0])
 def test_the_two_gates_switch_at_the_same_frequency(x):
-    """k placed so the estimate is the threshold times 1 -+ 1e-9."""
+    """k placed so the estimate is the threshold times 1 -+ 1e-9: above
+    the ground (`extended_kernel=False`), still 5e-6 (momwire#2498 moves no
+    above-ground decision)."""
     a = 1e-3
     k0 = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR / SEAM.gap_error_estimate(1.0, a, x * a)
     for f, want in ((1 - 1e-9, False), (1 + 1e-9, True)):
         s = _solver(x, k0 * f)
+        assert s.exact_kernel_gap_estimate_below == 0.0
         assert _assert_same_decision(s, (x, f)) is want
+
+
+def _k_free_for_buried_k_abs(k_abs):
+    """The free-space k at which `_solver`'s soil has |k_m| = k_abs, by
+    bisection on the solver's own `_buried_medium` (|k_m| rises with k)."""
+
+    def k_abs_at(k):
+        return abs(
+            complex(_solver(400.0, k, buried=True, nseg=(1, 1))._buried_medium()[3])
+        )
+
+    lo, hi = 1e-6, 100.0
+    for _ in range(200):
+        mid = math.sqrt(lo * hi)
+        if k_abs_at(mid) < k_abs:
+            lo = mid
+        else:
+            hi = mid
+        if hi / lo - 1.0 < 1e-15:
+            break
+    return hi
+
+
+@pytest.mark.parametrize("x", [5.5, 12.5, 31.0])
+def test_a_buried_gap_switches_at_the_buried_threshold(x):
+    """momwire#2498: a buried node gap's estimate placed at 1e-3 times
+    1 -+ 1e-6 (|k_m| by bisection on the soil's own medium) resolves off
+    under it and on over it, on both gates; at 5e-6 times 10 it is off."""
+    a = 1e-3
+    t = SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    per_k = SEAM.gap_error_estimate(1.0, a, x * a)
+    for f, want in ((1 - 1e-6, False), (1 + 1e-6, True)):
+        s = _solver(x, _k_free_for_buried_k_abs(t * f / per_k), buried=True)
+        assert s.exact_kernel_gap_estimate_above == 0.0
+        assert s.exact_kernel_gap_estimate_below == pytest.approx(t * f, rel=1e-7)
+        assert _assert_same_decision(s, (x, f)) is want
+    ten = SEAM.EXACT_KERNEL_AUTO_GAP_ERROR * 10
+    s = _solver(x, _k_free_for_buried_k_abs(ten / per_k), buried=True)
+    assert s.exact_kernel_gap_estimate_below == pytest.approx(ten, rel=1e-7)
+    assert _assert_same_decision(s, (x, "10x above-ground")) is False
 
 
 # -- the momwire#2215 lattice rule --------------------------------------------
@@ -327,11 +399,14 @@ def test_an_above_ground_break_at_20_radii_is_not_asked():
     edge = 2.0 * SEAM.EXACT_KERNEL_AUTO_BREAK_H_OVER_A
     for k in (1e-2, 1.0, 6.0):
         over = _broken(edge * (1 + 1e-9), k)
-        assert over._exact_kernel_gap_estimate() == 0.0
+        assert over._exact_kernel_gap_estimates() == (0.0, 0.0)
         assert _assert_same_decision(over, k) is False
         under = _broken(edge * (1 - 1e-9), k)
         h = edge * (1 - 1e-9) * 1e-3 / 2.0
-        assert under._exact_kernel_gap_estimate() == pytest.approx(
-            SEAM.gap_error_estimate(k, 1e-3, h), rel=1e-12
-        )
+        want = SEAM.gap_error_estimate(k, 1e-3, h)
+        above, below = under._exact_kernel_gap_estimates()
+        assert above == pytest.approx(want, rel=1e-12)
+        assert below == 0.0
+        # momwire#2498: an above-ground break still engages at 5e-6
+        assert under.exact_kernel is (want > SEAM.EXACT_KERNEL_AUTO_GAP_ERROR)
         _assert_same_decision(under, k)

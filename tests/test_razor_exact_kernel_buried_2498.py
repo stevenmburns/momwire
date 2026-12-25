@@ -15,9 +15,11 @@ The fix is bs2's #2418 route carried to razor2p's point moments:
   O(Im(k_m)|k_m|a^2) relative to the correction); a pair spanning the
   interface keeps the fill's kernel;
 * "auto" asks every segment, and on a buried deck also engages on a buried
-  port's knot gap (`RazorSolver._exact_kernel_gap_estimate`): the reduced
-  kernel's gap excess there is ~|eps~| times its free-space size, and held
-  the h/a 5.05 decks 1.25-1.62 % off NEC-5;
+  port's knot gap (`RazorSolver._exact_kernel_gap_estimates`) whose estimate
+  exceeds `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR` (1e-3; the above-ground 5e-6
+  is not the buried test): the reduced kernel's gap excess there is ~|eps~|
+  times its free-space size, and held the h/a 5.05 decks 1.25-1.62 % off
+  NEC-5 (their estimates are ~1);
 * the C++ front route and the executable carry the same correction
   (`_razor_buried_core.cpp`), to the bit;
 * where the kernel still does not reach a short mesh's pairs (a fill route
@@ -173,7 +175,11 @@ def test_auto_engages_on_a_buried_knot_gap_past_three_radii():
     engages; the same dipole in free space keeps the 3-radii rule (off)."""
     s = _dipole(n=33, a=0.003)
     assert s.exact_kernel is True
-    assert s.exact_kernel_gap_estimate > 1e3 * SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    assert s.exact_kernel_gap_estimate_above == 0.0
+    assert (
+        s.exact_kernel_gap_estimate_below
+        > 1e2 * SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         free = RazorSolver(
@@ -187,7 +193,7 @@ def test_auto_engages_on_a_buried_knot_gap_past_three_radii():
             feeds=[(0, None, 1.0 + 0j)],
         )
     assert free.exact_kernel is False
-    assert free._exact_kernel_gap_estimate() == 0.0
+    assert free._exact_kernel_gap_estimates() == (0.0, 0.0)
 
 
 def test_the_gap_estimate_reads_the_feed_knot_at_k_m():
@@ -383,13 +389,88 @@ def test_the_front_route_is_the_python_route_to_the_bit(monkeypatch, capture, na
 def test_the_cxx_gap_estimate_is_pythons():
     c = acc.razor_front_constants()
     assert c["gap_estimate_z_over_eta"] == SEAM.GAP_ESTIMATE_Z_OVER_ETA
-    assert c["exact_kernel_auto_gap_error"] == SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    assert (
+        c["exact_kernel_auto_buried_gap_error"]
+        == SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    )
+    assert "exact_kernel_auto_gap_error" not in c  # razor's estimate is buried-only
     assert c["gap_excess_reduced"] == [tuple(r) for r in SEAM.GAP_EXCESS_REDUCED]
     for x in np.geomspace(0.05, 5e4, 97):
         for k_abs in (0.07, 19.88, 37.4):
             got = acc.razor_gap_error_estimate(k_abs, 0.003, 0.003 * x)
             want = SEAM.gap_error_estimate(k_abs, 0.003, 0.003 * x)
             assert math.isclose(got, want, rel_tol=4e-16), (x, k_abs)
+
+
+# -- the buried threshold, on both fronts ------------------------------------------
+
+
+def _thin(f_hz, exact="auto"):
+    """An 11-segment buried dipole, a = 0.1 mm (h/a 455), in LOSSLESS soil
+    eps_r 10, so |k_m| = sqrt(10) k and the gap estimate is linear in f."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return RazorSolver(
+            wires=[np.array([(-0.25, 0.0, -0.5), (0.25, 0.0, -0.5)])],
+            n_per_edge_per_wire=[[11]],
+            wire_radius=1e-4,
+            wavelength=C0 / f_hz,
+            ground_z=0.0,
+            ground_eps=(10.0, 0.0),
+            ground_model="sommerfeld",
+            nec5_quadrature=True,
+            extended_kernel=True,
+            exact_kernel=exact,
+            feeds=[(0, None, 1.0 + 0j)],
+        )
+
+
+def _f_at_estimate(target):
+    ref = _thin(300e6)
+    return 300e6 * target / ref.exact_kernel_gap_estimate_below
+
+
+@pytest.mark.parametrize("side, want", [(1 - 1e-6, False), (1 + 1e-6, True)])
+def test_auto_switches_at_the_buried_threshold_on_the_python_route(side, want):
+    """momwire#2498: the buried knot gap's estimate at 1e-3 times 1 -+ 1e-6
+    resolves off under, on over; a buried estimate between 5e-6 and 1e-3 is
+    off."""
+    t = SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    s = _thin(_f_at_estimate(t * side))
+    assert s.exact_kernel_gap_estimate_below == pytest.approx(t * side, rel=1e-9)
+    assert s.exact_kernel_gap_estimate_above == 0.0
+    assert s.exact_kernel is want
+    mid = _thin(_f_at_estimate(100 * SEAM.EXACT_KERNEL_AUTO_GAP_ERROR))
+    assert mid.exact_kernel is False
+
+
+@pytest.mark.skipif(
+    not razor._HAVE_RAZOR_FRONT_CXX, reason="accelerator without razor_front_proto"
+)
+@pytest.mark.parametrize("side, want", [(1 - 1e-6, False), (1 + 1e-6, True)])
+def test_auto_switches_at_the_buried_threshold_on_the_cxx_front(
+    monkeypatch, capture, side, want
+):
+    """The C++ front decides "auto" itself (`Front::exact_gap_estimate`):
+    on each side its Z is Python's Z under the explicit value Python's
+    "auto" resolved to, to the bit, and not the other one's."""
+    f = _f_at_estimate(SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR * side)
+    monkeypatch.setattr(razor, "_RAZOR_CXX", False)
+    z = {}
+    for ek in (True, False):
+        _thin(f, exact=ek).compute_port_solution()
+        z[ek] = capture.pop("Z")
+    monkeypatch.setattr(razor, "_RAZOR_CXX", True)
+    s = _thin(f)
+    s.compute_port_solution()
+    assert razor._CXX_FRONT_ROUTE == {"front": 1}
+    assert razor._CXX_FRONT_BURIED == {"below_plane": 1}
+    assert s.exact_kernel is want
+    assert not lanes_match(z[True], z[False])
+    if TOLERANT:
+        assert lanes_match(s._cxx_z, z[want])
+        return
+    assert s._cxx_z.tobytes() == z[want].tobytes()
 
 
 # -- where the kernel still does not reach: said by name -----------------------------

@@ -85,6 +85,35 @@ GAP_ESTIMATE_Z_OVER_ETA = 10.0
 # of the largest five-figure mantissa (0.5 / 99999), so a five-figure
 # printout is unaffected where the switch stays off.
 EXACT_KERNEL_AUTO_GAP_ERROR = 5e-6
+# The same test for a BURIED gap segment (momwire#2498), whose estimate is
+# compared against this instead: above-ground segments keep 5e-6 (bs2 under
+# `extended_kernel=False`, and a `feed_break` break under
+# `EXACT_KERNEL_AUTO_BREAK_H_OVER_A` radii, momwire#2407).
+#
+# Constraint: switch the kernel on where it changes the answer's error
+# against the NEC-5 twin, not where it would move a five-figure printout.
+# Below ground the estimate over-reads by one to two decades (below), so at
+# 5e-6 it engaged on buried meshes far from any gap trouble, each paying the
+# exact-kernel fill (+15-22 % wall on razor2p, momwire#2498) and the dense
+# solve for a move the twin cannot see.
+#
+# Derivation (the momwire#2498 review sweep, PR #2499): 52 invented buried
+# centre-fed dipoles, 0.1 m deep; 1.8, 7 and 28 MHz; soil eps_r 13 sigma
+# 5e-3 and eps_r 5 sigma 1e-3; radii 1, 3 and 10 mm; 11, 41 and 151
+# segments; every h/a >= 5.5, so the 3-radii rule is silent. The kernel
+# forced on and off on each, and NEC-5 run on each deck:
+#   - the estimate over-reads the kernel's real move by about 10x on bs2
+#     and about 100x on razor2p;
+#   - where the estimate is under 1e-3, the move on -> off is at most
+#     2.5e-4 of |Z| on bs2 (a few units in a five-figure printout's 5th
+#     figure) and 6.5e-5 on razor2p, and the error against NEC-5 is the same
+#     to two figures in every deck, on both engines;
+#   - from about 2e-2 up the kernel clearly improves that error (razor2p,
+#     28 MHz, eps_r 13, a 3 mm, 151 segments, h/a 5.5: 0.41 % -> 0.014 %;
+#     bs2 on the same deck 9.5 % -> 6.8 %).
+# So 1e-3 is below the move that changes the answer's error against the
+# twin, with the factor-of-20 gap to 2e-2 as margin.
+EXACT_KERNEL_AUTO_BURIED_GAP_ERROR = 1e-3
 # momwire#2407: a `feed_break` break's two segments are asked by the estimate
 # only where the SOLVED segment is shorter than this many radii -- above the
 # ground; a buried one is always asked (momwire#2418).
@@ -167,6 +196,18 @@ def break_segment_asked(h, a, below):
     above-ground one only under `EXACT_KERNEL_AUTO_BREAK_H_OVER_A` radii. The
     executables' C++ mirrors it (`bspline::break_segment_asked`)."""
     return bool(below) or float(h) < EXACT_KERNEL_AUTO_BREAK_H_OVER_A * float(a)
+
+
+def gap_estimates_engage(above, below):
+    """The "auto" gap test on the two estimates (momwire#2498): the largest
+    over above-ground gap segments against `EXACT_KERNEL_AUTO_GAP_ERROR`,
+    the largest over buried ones against
+    `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR`. The executables' C++ mirrors it
+    (`bspline::exact_kernel_gap_engages`)."""
+    return bool(
+        float(above) > EXACT_KERNEL_AUTO_GAP_ERROR
+        or float(below) > EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
+    )
 
 
 def gap_error_estimate(k_abs, a, h):
@@ -382,11 +423,19 @@ class ExactKernelOption:
         deck by a family that serves its above-ground half."""
         raise NotImplementedError
 
-    def _exact_kernel_gap_estimate(self):
+    def _exact_kernel_gap_estimates(self):
         """The largest predicted relative error at a node gap the fill gives
         the reduced kernel (momwire#2418, `gap_error_estimate`), over the
-        segments "auto" asks; 0.0 for a family without the estimate."""
-        return 0.0
+        segments "auto" asks, as ``(above, below)``: above-ground segments
+        and buried ones apart, since each has its own threshold
+        (`gap_estimates_engage`, momwire#2498); ``(0.0, 0.0)`` for a family
+        without the estimate."""
+        return 0.0, 0.0
+
+    def _exact_kernel_gap_estimate(self):
+        """The larger of `_exact_kernel_gap_estimates`' two (a report; "auto"
+        decides on the pair)."""
+        return max(self._exact_kernel_gap_estimates())
 
     def _exact_kernel_buried_served(self):
         """Whether this buried deck's route serves the correction: the family
@@ -425,9 +474,14 @@ class ExactKernelOption:
         above-ground half of a buried deck only, an above-ground one
         (`_exact_kernel_h_and_a`) -- or the predicted error at a node gap the
         fill gives the reduced kernel exceeds `EXACT_KERNEL_AUTO_GAP_ERROR`
-        (momwire#2418, `_exact_kernel_gap_estimate`). Never raises a refusal.
-        The estimate is kept as `exact_kernel_gap_estimate`."""
+        above the ground, or `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR` below it
+        (momwire#2418, momwire#2498, `_exact_kernel_gap_estimates`). Never
+        raises a refusal. The estimates are kept as
+        `exact_kernel_gap_estimate_above` / `_below`, and their larger as
+        `exact_kernel_gap_estimate`."""
         self.exact_kernel_gap_estimate = 0.0
+        self.exact_kernel_gap_estimate_above = 0.0
+        self.exact_kernel_gap_estimate_below = 0.0
         if not self._exact_kernel_servable():
             return False
         return self._exact_kernel_auto_engages()
@@ -435,16 +489,19 @@ class ExactKernelOption:
     def _exact_kernel_auto_engages(self):
         """`_resolve_exact_kernel_auto`'s condition (ii) alone: whether the
         segment lengths or the node-gap estimate engage the kernel, on a
-        route that serves it. Keeps the estimate as
-        `exact_kernel_gap_estimate`."""
+        route that serves it. Keeps the estimates (as
+        `_resolve_exact_kernel_auto` names them)."""
         h, a, wire = self._exact_kernel_h_and_a()
         short = h < self.EXACT_KERNEL_AUTO_H_OVER_A * a
         if self.exact_kernel_auto_skip:
             short &= ~np.isin(wire, self.exact_kernel_auto_skip)
         if bool(np.any(short)):
             return True
-        self.exact_kernel_gap_estimate = float(self._exact_kernel_gap_estimate())
-        return self.exact_kernel_gap_estimate > EXACT_KERNEL_AUTO_GAP_ERROR
+        above, below = (float(v) for v in self._exact_kernel_gap_estimates())
+        self.exact_kernel_gap_estimate_above = above
+        self.exact_kernel_gap_estimate_below = below
+        self.exact_kernel_gap_estimate = max(above, below)
+        return gap_estimates_engage(above, below)
 
     def _exact_kernel_servable(self):
         """Whether this solver's construction-time route serves the exact

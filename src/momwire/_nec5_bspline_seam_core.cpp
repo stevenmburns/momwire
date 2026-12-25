@@ -203,7 +203,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
     // formed so far: on when the route serves it and some segment it can
     // correct is shorter than 3 radii -- every segment, a buried one included
     // (momwire#2418) -- or the error estimate at a reduced-kernel node gap or
-    // `feed_break` break exceeds `EXACT_KERNEL_AUTO_GAP_ERROR` (a break's
+    // `feed_break` break exceeds `EXACT_KERNEL_AUTO_GAP_ERROR` -- a buried one
+    // `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR`, momwire#2498 -- (a break's
     // segments asked where `break_segment_asked`, momwire#2407). A coaxial line
     // across a radius step takes its cross job in `add_exact_correction`.
     const auto auto_kernel = [&in](const BSplineFront &f) {
@@ -226,10 +227,9 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
             k_below = std::abs(bspline::buried_medium(in.ground_eps_r, in.ground_sigma, omega, BSPLINE_EPS, k).k_m);
         std::vector<std::pair<int64_t, bool>> gaps;
         for (const auto &gp : f.args.node_gaps) gaps.emplace_back(gp.wire, gp.at_start);
-        const double est = bspline::exact_kernel_gap_estimate(f.geom, f.radii, gaps, f.args.junctions,
-                                                              f.buried ? &f.basis.below_wire : nullptr, &skip,
-                                                              in.extended_kernel, k, k_below,
-                                                              f.feed_breaks.empty() ? nullptr : &f.feed_breaks);
+        const bspline::GapEstimate est = bspline::exact_kernel_gap_estimate(
+            f.geom, f.radii, gaps, f.args.junctions, f.buried ? &f.basis.below_wire : nullptr, &skip,
+            in.extended_kernel, k, k_below, f.feed_breaks.empty() ? nullptr : &f.feed_breaks);
         return bspline::exact_kernel_gap_engages(est);
     };
     try {

@@ -266,13 +266,14 @@ BURIED = dict(
 def test_buried_served_under_true_and_engaged_by_auto():
     """momwire#2498: a wholly buried deck is served (its pairs at Re(k_m)),
     and "auto" engages on the buried feed's knot gap past the 3-radii rule
-    (7 segments: h/a 5.4, `_exact_kernel_gap_estimate`)."""
+    (7 segments: h/a 5.4, `_exact_kernel_gap_estimates`, over the buried
+    threshold `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR`)."""
     on = _z(_solver(exact=True, **BURIED))
     off = _z(_solver(exact=False, **BURIED))
     assert abs(on - off).max() > 1e-6 * abs(off).max()
     s = _solver(exact="auto", **{**BURIED, "n_per_edge_per_wire": [[7]]})
     assert s.exact_kernel is True
-    assert s.exact_kernel_gap_estimate > SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    assert s.exact_kernel_gap_estimate_below > SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
 
 
 def test_restricted_rows_refused_under_true():
