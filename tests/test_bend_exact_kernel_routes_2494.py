@@ -184,6 +184,20 @@ def test_the_cxx_routes_decline_to_python():
     assert off._cxx_front_refusal() != "bend-exact-kernel"
 
 
+def test_a_straight_fat_wire_keeps_the_cxx_front_route():
+    """On by default, the correction must not take a solve it cannot change
+    off the C++ front route: a straight exact-kernel wire has no bent pair."""
+    kw = dict(BENT, wires=[[(0.0, 0.0, -0.3), (0.0, 0.0, 0.0)]], wire_radius=0.01)
+    on = RazorSolver(**kw)
+    assert on.exact_kernel
+    assert (
+        on._cxx_front_refusal()
+        == RazorSolver(**dict(kw, bend_exact_kernel=False))._cxx_front_refusal()
+    )
+    assert on.bend_exact_kernel_declined is None
+    assert on.bend_exact_kernel_pairs == 0
+
+
 def test_a_buried_deck_steps_aside_with_the_off_answer():
     kw = dict(
         # A vertical clear of the plane over a detached buried radial.
