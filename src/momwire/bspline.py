@@ -85,6 +85,8 @@ from ._quadrature import leggauss
 from . import _aca
 from . import _below_geometry
 from . import _below_interface
+from . import _bend_exact_kernel
+from . import _bend_exact_kernel_bs2
 from . import _buried_quadrature
 from . import _bspline_close_pairs
 from . import _bspline_kernels
@@ -1437,6 +1439,10 @@ class _ObserverRows(_schedule.ObserverRows):
         )
 
 
+# Why `bend_exact_kernel` steps aside where the coaxial correction is off.
+_BEND_NOT_RUN = "the coaxial exact-kernel correction does not run on this fill"
+
+
 def _exact_kernel_held_rows(M, row_of, supp_loc, live, r0, r1):
     """`M` less the bases a restricted target does not hold (momwire#2407,
     the exact-kernel twin of the buried fill's `_held`). Such a basis can
@@ -2109,6 +2115,7 @@ class BSplineSolver(
         pair_reuse=None,
         mixed_lu=None,
         feed_break=None,
+        bend_exact_kernel=None,
         factored_columns=None,
         height_sheet_recal=None,
         # Retired in 0.110.0 (momwire#1878): accepted and ignored, an
@@ -2198,6 +2205,7 @@ class BSplineSolver(
             snap_congruent=snap_congruent,
             mixed_lu=mixed_lu,
             feed_break=feed_break,
+            bend_exact_kernel=bend_exact_kernel,
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
             ),
@@ -2208,6 +2216,18 @@ class BSplineSolver(
             ),
         )
         self._rotational_bound = bound["rotational_symmetry"]
+        # momwire#2497: the exact ring kernel on the near non-coaxial pairs
+        # (`_bend_exact_kernel_bs2`, the bspline row of `bend_exact_kernel`).
+        # It acts on exactly the fills the coaxial correction acts on
+        # (`_add_bend_exact_kernel`); elsewhere it steps aside and
+        # `bend_exact_kernel_declined` says why. Off is the fill as it
+        # always was, bit for bit.
+        self._bend_exact_kernel = bound["bend_exact_kernel"]
+        self._bend_exact_kernel_asked = (
+            _features.requested("bend_exact_kernel", bend_exact_kernel) is True
+        )
+        self.bend_exact_kernel_declined = None
+        self.bend_exact_kernel_pairs = 0
         self._reuse_on = bool(bound["pair_reuse"])
         # Whether the registry (env var, deck pragma) asked, not the keyword:
         # only that request is advised when it is declined (momwire#2186).
@@ -2751,6 +2771,11 @@ class BSplineSolver(
         )
         if self.exact_kernel_requested == "auto":
             self.exact_kernel = self._resolve_exact_kernel_auto()
+        if self._bend_exact_kernel and not self.exact_kernel:
+            # "auto" resolved off (no segment under 3 radii), False, or a
+            # subclass that never serves the coaxial correction (H-matrix,
+            # array block): no fill will act on it.
+            self._bend_exact_kernel_steps_aside(_BEND_NOT_RUN)
         # The advisories below read the RESOLVED kernel (momwire#1412), so they
         # follow "auto" -- which is why they come after it. The sector routes'
         # restricted-row fills serve the correction (momwire#2407), so "auto"
@@ -10442,6 +10467,10 @@ class BSplineSolver(
         # the solver says so (`_exact_kernel_seam`, momwire#1433).
         use_exact = self._exact_kernel_fill_gate(rows, compact)
         if self.ground_z is not None and self._has_buried_wires():
+            if self._bend_exact_kernel:
+                # momwire#2497: the buried fill's per-medium blocks are not
+                # the plan's; stepped aside, named, as razor2p's.
+                self._bend_exact_kernel_steps_aside("a deck with buried wires")
             # Per-segment media (momwire#553 U5). Structurally a different
             # fill, not a flag inside this one: three pair classes, two
             # wavenumbers, two permittivities and three field-form blocks.
@@ -10512,6 +10541,7 @@ class BSplineSolver(
         if use_exact:
             self._checkpoint()
             self._add_exact_kernel_correction(Z, geom, supp_seg, polys, self.k)
+        self._bend_exact_kernel_fill(Z, geom, supp_seg, polys, use_exact)
 
         ground = _potential_ground.potential_ground_for(self, geom, self.k, self.omega)
         if ground is not None:
@@ -11020,6 +11050,56 @@ class BSplineSolver(
                     )
                 del dJ
 
+    def _bend_exact_kernel_fill(self, Z, geom, supp_seg, polys, use_exact, row_of=None):
+        """The bend correction's place in a fill (momwire#2497): after the
+        coaxial correction on the free-space block, where that one ran;
+        otherwise stepped aside, named. `row_of`: an observer restriction's
+        row map (the sector routes), whose rows take the dense addends."""
+        if not self._bend_exact_kernel:
+            return
+        if not use_exact:
+            self._bend_exact_kernel_steps_aside(_BEND_NOT_RUN)
+            return
+        self._checkpoint()
+        self._add_bend_exact_kernel(Z, geom, supp_seg, polys, self.k, row_of=row_of)
+
+    def _add_bend_exact_kernel(self, Z, geom, supp_seg, polys, k, row_of=None):
+        """Z += the Galerkin assembly of (exact - base) moments over the
+        near non-coaxial pairs (`_bend_exact_kernel_bs2`: the kernel, the
+        base, the observer rule and the algebra). The plan is per geometry
+        and basis, kept across solvers; the moments per wavenumber."""
+        seg_a = np.asarray(self._seg_radius(geom), dtype=float)
+        plan = _bend_exact_kernel_bs2.plan_for(
+            geom["seg_l"], geom["seg_r"], geom["tangents"], seg_a, supp_seg, polys
+        )
+        self.bend_exact_kernel_declined = None
+        self.bend_exact_kernel_pairs = plan.n_pairs
+        if plan.n_pairs == 0:
+            return
+        dN = _bend_exact_kernel_bs2.moment_difference(
+            plan, k, bool(self.extended_kernel)
+        )
+        self._checkpoint()
+        dJ = _bend_exact_kernel_bs2.segment_moments(plan, dN)
+        _bend_exact_kernel_bs2.assemble(
+            plan, dJ, self.omega, self.eps, self.mu, Z, row_of=row_of
+        )
+        _bend_exact_kernel_bs2.STATS["corrections"] += 1
+        _bend_exact_kernel_bs2.STATS["pairs"] += plan.n_pairs
+
+    def _bend_exact_kernel_steps_aside(self, why):
+        """Record why `bend_exact_kernel` did not act on this fill, and warn
+        once per solver when the keyword asked for it."""
+        first = self.bend_exact_kernel_declined is None
+        self.bend_exact_kernel_declined = why
+        self.bend_exact_kernel_pairs = 0
+        if first and self._bend_exact_kernel_asked:
+            warnings.warn(
+                f"bend_exact_kernel: not applied: {why} (momwire#2497)",
+                _bend_exact_kernel.BendExactKernelDeclined,
+                stacklevel=3,
+            )
+
     def _close_pair_census(self, geom):
         """The close off-edge pairs of this geometry (momwire#2296), i < j:
         `_bspline_close_pairs.close_pair_census`, cached with the geometry.
@@ -11481,6 +11561,9 @@ class BSplineSolver(
             self._add_exact_kernel_correction(
                 Z, geom, supp_seg, polys, self.k, restrict=restrict
             )
+        self._bend_exact_kernel_fill(
+            Z, geom, supp_seg, polys, use_exact, row_of=restrict.loading_map
+        )
         if ground is not None:
             self._checkpoint()  # between fills: before the image J-block fill
             self._accumulate_Z_image_chunked(
