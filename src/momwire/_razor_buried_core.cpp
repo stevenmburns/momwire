@@ -500,7 +500,7 @@ const cd *fill_part(const Front &s, SolveContext &ctx, uintptr_t cancel_flag,
         in.chop_keep_a = view<const bool, 1>::contiguous(s.chop_keep_a.data(), {nc});
         in.chop_pts = view<const double, 2>::contiguous(s.chop_pts.data(), {nc, 3});
     }
-    if (s.exact) {
+    if (s.exact && bm == nullptr) {
         // `Z_a = free; Z_a += exact correction; Z_a -= image` (momwire#1619)
         ctx.fill(in, [&](cd *z) { add_exact_correction(s, s.exact_plan, z, cancel_flag); });
         return ctx.z();
@@ -514,6 +514,18 @@ const cd *fill_part(const Front &s, SolveContext &ctx, uintptr_t cancel_flag,
         in.comp.proj = [rem](const double *pts, const double *tans, ptrdiff_t m, cd *out) {
             rem->project(pts, tans, m, out);
         };
+    }
+    if (s.exact) {
+        // `Z_b = direct(k_m); Z_b += exact correction; Z_b -= image`
+        // (momwire#2498, `_assemble_Z_below_plane(exact=True)`): both halves
+        // of the correction at Re(k_m) (`below_kernel_wavenumber`), under
+        // the lower medium's c_A and c_Phi.
+        ExactMedium below;
+        below.k = bm->k_m.real();
+        below.c_A = bm->c_a;
+        below.c_Phi = bm->c_phi;
+        ctx.fill(in, [&](cd *z) { add_exact_correction(s, s.exact_plan, z, cancel_flag, &below); });
+        return ctx.z();
     }
     ctx.fill(in);
     return ctx.z();
@@ -561,9 +573,10 @@ MediumPart medium_part(const Front &f, bool below) {
     // (every pair there is two above-ground segments, direct or image); the
     // below medium keeps the reduced kernel.
     s.extended_kernel = !below && f.extended_kernel;
-    // momwire#1619 stage 1: the exact ring kernel on the above medium's own
-    // fill, its plan built below once the chopped rows are known.
-    s.exact = !below && f.exact;
+    // The exact ring kernel on each medium's own fill (momwire#1619 stage 1
+    // above, momwire#2498 below), its plan built below once the chopped rows
+    // are known; a pair spanning the interface keeps the fill's kernel.
+    s.exact = f.exact;
     // momwire#1454: and the k-series where it serves, as Python's correction
     // over the sub-geometry reads the same switch.
     s.exact_kernel_series = f.exact_kernel_series;
@@ -644,12 +657,12 @@ MediumPart medium_part(const Front &f, bool below) {
     s.window_rows = std::max<int64_t>(1, budget / std::max<int64_t>(1, 2 * n));
     s.chunk_elems = f.chunk_elems;
     // The correction's tables over the sub-geometry (`_add_exact_kernel_
-    // correction(Z_a, geom_a, chop=chop_a)`): every pair two above-ground
-    // segments, each chopped row's knot endpoint left uncorrected.
+    // correction(Z_m, geom_m, chop=chop_m)`): every pair two segments of
+    // this medium, each chopped row's knot endpoint left uncorrected.
     s.exact_plan.groups.clear();
     if (s.exact) {
         const std::string why = build_exact_plan(s, s.exact_plan);
-        if (!why.empty()) throw std::runtime_error("buried above medium: " + why);
+        if (!why.empty()) throw std::runtime_error(std::string(below ? "buried below" : "buried above") + " medium: " + why);
     }
     if (!below && s.compose) {
         const std::string why = s.prepare_compose(s.n_qp_sommerfeld);

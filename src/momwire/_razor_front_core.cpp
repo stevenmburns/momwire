@@ -1016,6 +1016,43 @@ void Front::refuse_coincident_segments() const {
 
 // `_port_columns`, through `_feed_basis_indices` / `_snap_to_knot` /
 // `_feed_knots` / `_feed_snap.snap`.
+double gap_excess(double h_over_a) {
+    const auto &t = GAP_EXCESS_REDUCED;
+    const int n = 8;
+    const double x = h_over_a;
+    int i = 0;
+    while (i < n - 2 && x > t[i + 1][0]) i++;
+    const double x0 = t[i][0], y0 = t[i][1], x1 = t[i + 1][0], y1 = t[i + 1][1];
+    const double slope = std::log(y1 / y0) / std::log(x1 / x0);
+    return y0 * std::exp(slope * std::log(x / x0));
+}
+
+double gap_error_estimate(double k_abs, double a, double h) {
+    return GAP_ESTIMATE_Z_OVER_ETA * k_abs * a * gap_excess(h / a);
+}
+
+double Front::exact_gap_estimate(const std::vector<uint8_t> &auto_skip) const {
+    std::vector<int64_t> bases(feed_basis.begin(), feed_basis.end());
+    for (const auto &g : node_gaps)
+        for (const Junction &jn : junctions)
+            for (const auto &e : jn.ends)
+                if (e.first == g.wire && e.second == g.end) bases.insert(bases.end(), jn.bases.begin(), jn.bases.end());
+    // `_ground_refl.eps_tilde`, then `_sommerfeld_below.k_medium`, as the
+    // buried fill's `below_medium` reads them
+    const cd eps_t(ground_eps_r_, (-ground_sigma_) / (omega * EPS));
+    const double k_abs = std::abs(somm_below::k_medium(eps_t, k));
+    double est = 0.0;
+    for (int64_t m : bases)
+        for (int j = 0; j < 2; j++) {
+            const int64_t q = wing_seg[static_cast<size_t>(2 * m + j)];
+            int64_t w = 0;
+            while (seg_offsets[static_cast<size_t>(w) + 1] <= q) w++;
+            if (!media_below[static_cast<size_t>(w)] || auto_skip[static_cast<size_t>(w)]) continue;
+            est = std::max(est, gap_error_estimate(k_abs, radius_per_wire[static_cast<size_t>(w)], seg_h[static_cast<size_t>(q)]));
+        }
+    return est;
+}
+
 void Front::port_columns() {
     feed_basis.clear();
     ties.clear();
@@ -1588,10 +1625,9 @@ std::string Front::build(const FrontInputs &in_raw) {
     // auto`): any segment under three radii engages the exact ring kernel.
     build_geometry();
     exact = false;
-    // On a buried deck the route serves the above medium only (momwire#1619
-    // stage 1, `_exact_kernel_h_and_a`): its segments are the ones asked, and
-    // a wholly buried deck has none. The plan is the above medium front's
-    // (`medium_part`).
+    // On a buried deck the route serves both media (momwire#1619,
+    // momwire#2498, `_exact_kernel_h_and_a`): every segment is asked, and
+    // each medium front carries its own plan (`medium_part`).
     // `_solved_wires`: the skipped input wires as solved ones (a dropped
     // copy is not one)
     std::vector<uint8_t> auto_skip(static_cast<size_t>(n_wires), 0);
@@ -1600,9 +1636,8 @@ std::string Front::build(const FrontInputs &in_raw) {
         for (int64_t k : in.exact_auto_skip)
             if (k == input) auto_skip[static_cast<size_t>(w)] = 1;
     }
-    if (in.exact_kernel == ExactKernel::automatic && buried != Buried::below_plane)
+    if (in.exact_kernel == ExactKernel::automatic)
         for (int64_t w = 0; w < n_wires && !exact; w++) {
-            if (buried != Buried::none && media_below[static_cast<size_t>(w)] != 0) continue;
             if (auto_skip[static_cast<size_t>(w)]) continue;  // momwire#1649
             for (int64_t s = seg_offsets[w]; s < seg_offsets[w + 1]; s++)
                 if (seg_h[s] < EXACT_KERNEL_AUTO_H_OVER_A * radius_per_wire[w]) {
@@ -1619,6 +1654,10 @@ std::string Front::build(const FrontInputs &in_raw) {
     } catch (const FrontError &e) {
         throw FrontError(e.kind, e.what(), true);
     }
+    // "auto"'s node-gap estimate (momwire#2498), on the knots the ports
+    // snapped to: a buried deck's only, so no above-ground decision moves.
+    if (in.exact_kernel == ExactKernel::automatic && !exact && buried != Buried::none)
+        exact = exact_gap_estimate(auto_skip) > EXACT_KERNEL_AUTO_GAP_ERROR;
     // The frozen table (`_quadrature.leggauss`); an order beyond it is
     // numpy's eigensolve in Python, which this front half does not replay.
     if (!leggauss(in.n_qp_source, xg, wg)) return "quadrature-order";

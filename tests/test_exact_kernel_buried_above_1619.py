@@ -20,7 +20,9 @@ momwire#1614 on razor):
 momwire#2418 then took bs2 the rest of the way: its buried coaxial pairs are
 corrected too, at Re(k_m) (tests/test_exact_kernel_buried_2418.py), so on bs2
 "auto" asks every segment, a wholly buried deck is served, and only a pair
-spanning the interface keeps the fill's kernel. razor2p is stage 1 as above.
+spanning the interface keeps the fill's kernel. momwire#2498 did the same for
+razor2p (tests/test_razor_exact_kernel_buried_2498.py): each medium's own
+fill is corrected, the below one at Re(k_m).
 
 The decks are synthetic stand-ins for the deck shape the issue measured: a
 19.05 mm vertical about 5 m tall over buried radials of 1.026 mm at 14 MHz,
@@ -167,23 +169,22 @@ def test_auto_engages_on_a_fat_vertical_over_buried_radials(family, deck):
     assert solver(family, DECKS[deck](COARSE)).exact_kernel is False
 
 
-def test_auto_reads_the_above_ground_segments_only():
-    """razor2p: a fat, short BURIED stub (h/a 0.67, coaxial with the vertical
-    and at its radius, the buried side one radius throughout) does not
-    engage "auto": its pairs are stage 2's. The segments asked are the
-    vertical's alone."""
+def test_the_above_ground_segments_alone_do_not_engage_auto():
+    """The vertical's segments (h/a 8.8, above ground) are past the 3-radii
+    rule: what engages "auto" on the stub deck below is the buried stub."""
     s = solver("razor2p", hub(COARSE, stub_a=A_V, stub_n=2, radial_a=A_V))
-    assert s.exact_kernel is False
-    h, a, _wire = s._exact_kernel_h_and_a()
-    assert h.size == COARSE and np.all(a == A_V)
-    assert np.all(h >= SEAM.EXACT_KERNEL_AUTO_H_OVER_A * a)
+    h, a, wire = s._exact_kernel_h_and_a()
+    above = wire == 0
+    assert np.all(h[above] >= SEAM.EXACT_KERNEL_AUTO_H_OVER_A * a[above])
 
 
-def test_bs2_auto_reads_the_buried_segments_too():
-    """bs2 (momwire#2418): the same buried stub engages "auto", since its
-    pairs are corrected now; every segment is asked."""
+@pytest.mark.parametrize("family", sorted(FAMILIES))
+def test_auto_reads_the_buried_segments_too(family):
+    """bs2 (momwire#2418), razor2p (momwire#2498): a fat, short BURIED stub
+    (h/a 0.67, coaxial with the vertical and at its radius) engages "auto",
+    since its pairs are corrected; every segment is asked."""
     d = hub(COARSE, stub_a=A_V, stub_n=2, radial_a=A_V)
-    s = solver("bs2", d)
+    s = solver(family, d)
     assert s.exact_kernel is True
     h, _a, _wire = s._exact_kernel_h_and_a()
     assert h.size == sum(n for (n,) in d["n_per_edge_per_wire"])
@@ -196,13 +197,14 @@ BURIED_DIPOLE = dict(
 )
 
 
-def test_a_wholly_buried_deck_is_still_refused_on_razor():
-    """razor2p: nothing above ground, nothing to correct: True refuses by
-    name at the fill and "auto" resolves False, as before."""
-    assert solver("razor2p", BURIED_DIPOLE).exact_kernel is False
-    s = solver("razor2p", BURIED_DIPOLE, exact=True)
-    with pytest.raises(NotImplementedError, match="buried wires"):
-        s.compute_impedance()
+def test_a_wholly_buried_deck_is_served_on_razor():
+    """razor2p (momwire#2498): True corrects the buried pairs and moves Z;
+    "auto" engages on the buried feed's knot gap, past the 3-radii rule
+    (h/a 8.4), where bs2's one-wire point feed is no C0 gap."""
+    assert solver("razor2p", BURIED_DIPOLE).exact_kernel is True
+    on = _z(solver("razor2p", BURIED_DIPOLE, exact=True))
+    off = _z(solver("razor2p", BURIED_DIPOLE, exact=False))
+    assert abs(on - off) > 1e-6 * abs(off)
 
 
 def test_a_wholly_buried_deck_is_served_on_bs2():
@@ -226,13 +228,11 @@ def test_true_is_served_on_a_mixed_deck(family):
 
 @pytest.mark.parametrize(("family", "deck"), SOLVES)
 def test_a_wholly_buried_basis_keeps_its_row_and_column(family, deck):
-    """Every pair touching a buried segment keeps the fill's kernel, so the
-    row and column of a basis with no above-ground support are the same
-    bits with the exact kernel on or off -- and the vertical's are not.
-
-    bs2 corrects its buried coaxial pairs too since momwire#2418, so there
-    only the pairs between a wholly buried basis and one with no buried
-    support (the interface-spanning pairs) keep their bits."""
+    """A pair spanning the interface keeps the fill's kernel: between a
+    wholly buried basis and one with no buried support the entries are the
+    same bits with the exact kernel on or off, and the vertical's own
+    entries are not. Each medium's own pairs are corrected (bs2 since
+    momwire#2418, razor2p since momwire#2498)."""
     d = DECKS[deck](FINE)
     z_off, buried = _matrix(solver(family, d, exact=False))
     z_on, buried_on = _matrix(solver(family, d, exact=True))
@@ -240,18 +240,19 @@ def test_a_wholly_buried_basis_keeps_its_row_and_column(family, deck):
     assert buried.sum() >= 4 * 5
     moved = np.abs(z_on - z_off)
     assert moved[np.ix_(~buried, ~buried)].max() > 1e-6 * np.abs(z_off).max()
-    if family == "bs2":
-        above = _above_only(solver(family, d, exact=False))
-        assert above.sum() >= 5
-        assert np.array_equal(z_on[np.ix_(buried, above)], z_off[np.ix_(buried, above)])
-        assert np.array_equal(z_on[np.ix_(above, buried)], z_off[np.ix_(above, buried)])
-        return
-    assert np.array_equal(z_on[buried, :], z_off[buried, :])
-    assert np.array_equal(z_on[:, buried], z_off[:, buried])
+    above = _above_only(solver(family, d, exact=False))
+    assert above.sum() >= 5
+    assert np.array_equal(z_on[np.ix_(buried, above)], z_off[np.ix_(buried, above)])
+    assert np.array_equal(z_on[np.ix_(above, buried)], z_off[np.ix_(above, buried)])
 
 
 def _above_only(s):
-    """bs2: the per-basis mask of bases with no buried support."""
+    """The per-basis mask of bases with no buried support."""
+    if isinstance(s, RazorSolver):
+        geom = s._build_geometry()
+        below = ~s._above_segments(geom)
+        live = geom["wing_sigma"] != 0
+        return ~(below[geom["wing_seg"]] & live).any(axis=1)
     geom = s._build_geometry()
     supp, polys = s._build_basis_polynomials(geom)[:2]
     below = np.asarray(s._below_segments(geom), dtype=bool)
@@ -276,10 +277,11 @@ def test_bs2_jobs_are_cut_to_the_above_ground_segments():
     assert sum(S.size for S, _e, _l in jobs) == int((~below).sum())
 
 
-def test_razor_plans_the_above_medium_only(monkeypatch):
-    """razor's correction runs on the above medium's own sub-geometry: every
-    segment it plans over is above ground, and the crossing tent's half
-    reaches it as a chopped row."""
+def test_razor_plans_each_medium_on_its_own(monkeypatch):
+    """razor's correction runs on each medium's own sub-geometry, the above
+    one first: every segment of a plan is in one medium, and the crossing
+    tent's half reaches each as a chopped row (momwire#2498 added the
+    below one)."""
     seen = []
     orig = PLAN.build_plan
 
@@ -292,16 +294,16 @@ def test_razor_plans_the_above_medium_only(monkeypatch):
     s = solver("razor2p", hub(FINE), exact=True)
     assert s._wire_media()[-1] == _medium_spec.BELOW
     _z(s)
-    assert len(seen) == 1
-    geom, chop = seen[0]
-    z = np.concatenate(
-        [
-            geom["seg_p0"][:, 2],
-            geom["seg_p0"][:, 2] + geom["seg_h"] * geom["seg_t"][:, 2],
-        ]
-    )
-    assert z.min() >= -1e-12
-    assert chop is not None and len(chop) == 1
+    assert len(seen) == 2
+    for (geom, chop), sign in zip(seen, (1.0, -1.0), strict=True):
+        z = np.concatenate(
+            [
+                geom["seg_p0"][:, 2],
+                geom["seg_p0"][:, 2] + geom["seg_h"] * geom["seg_t"][:, 2],
+            ]
+        )
+        assert (sign * z).min() >= -1e-12
+        assert chop is not None and len(chop) == 1
 
 
 def test_razor_knot_observer_is_not_corrected():
@@ -362,12 +364,12 @@ def test_swapped_kernel_reproduces_the_buried_fill(monkeypatch, family, deck, ek
         lambda z, a, k: (np.zeros(np.shape(z), complex), kern(z, a, k)),
     )
     cls = FAMILIES[family][0]
-    if family == "bs2":
-        # This gate is the above-ground pass's. The buried pass (momwire#2418)
-        # corrects against the reduced kernel its block was filled with, and
-        # its own gates (tests/test_exact_kernel_buried_2418.py) hold the
-        # base and the census-owned pairs it brings back.
-        monkeypatch.setattr(cls, "_serves_exact_kernel_below_buried", False)
+    # This gate is the above-ground pass's. The buried pass (momwire#2418 on
+    # bs2, momwire#2498 on razor2p) corrects against the reduced kernel its
+    # block was filled with, and its own gates
+    # (tests/test_exact_kernel_buried_2418.py,
+    # tests/test_razor_exact_kernel_buried_2498.py) hold that base.
+    monkeypatch.setattr(cls, "_serves_exact_kernel_below_buried", False)
     calls = []
     orig = cls._add_exact_kernel_correction
 

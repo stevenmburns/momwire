@@ -314,8 +314,11 @@ std::string build_exact_plan(const Front &f, ExactPlan &plan) {
 // `BaseRows::subtract_from` floor, 2^15 entries).
 static const int64_t EXACT_SUBTRACT_PARALLEL_MIN = int64_t(1) << 15;
 
-void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_t cancel_flag) {
-    const cd c_A(0.0, f.c_a_imag), c_Phi(0.0, f.c_phi_imag);
+void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_t cancel_flag,
+                          const ExactMedium *medium) {
+    const cd c_A = medium ? medium->c_A : cd(0.0, f.c_a_imag);
+    const cd c_Phi = medium ? medium->c_Phi : cd(0.0, f.c_phi_imag);
+    const double k = medium ? medium->k : f.k;
     const mw::ek::PointRules rules = point_rules();
     const int64_t ld = f.n_basis;
     for (const ExactGroup &g : plan.groups) {
@@ -333,17 +336,17 @@ void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_
             double amax = g.cross_a[0];
             for (double v : g.cross_a) amax = std::max(amax, v);
             cross.reset(new mw::ek::PointCrossRows(g.x0.data(), g.sgn.data(), g.h.data(),
-                                                   g.cross_a.data(), g.cross_lab.data(), n, f.k,
+                                                   g.cross_a.data(), g.cross_lab.data(), n, k,
                                                    2, 4 * n + 1024, 1e-11 * hmax, 1e-11 * amax,
                                                    rules, 0));
             // the windows below take the observers in order: the line's key plan
             cross->observe(g.obs_x.data(), g.cross_a.data(), g.cross_lab.data(), n);
-        } else if (f.exact_kernel_series && mw::ek::series_serves(f.k, g.h.data(), n, g.a)) {
+        } else if (f.exact_kernel_series && mw::ek::series_serves(k, g.h.data(), n, g.a)) {
             series.reset(new mw::ek::PointSeries(g.x0.data(), g.sgn.data(), g.h.data(), n, g.a, 2,
                                                  4 * n + 1024, 1e-11 * hmax, rules, 0));
         } else {
             source.reset(new mw::ek::PointRows(g.x0.data(), g.sgn.data(), g.h.data(), n, g.a,
-                                               f.k, 2, 4 * n + 1024, 1e-11 * hmax, rules, 0));
+                                               k, 2, 4 * n + 1024, 1e-11 * hmax, rules, 0));
         }
         // `row_cA` / `row_cP`, then by observer
         const size_t nr = g.part_w.size();
@@ -366,7 +369,7 @@ void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_
                 cross->rows(&g.obs_x[w.o0], &g.cross_a[w.o0], &g.cross_lab[w.o0], rows,
                             mom.data());
             else if (series)
-                series->rows(&g.obs_x[w.o0], rows, f.k, mom.data());
+                series->rows(&g.obs_x[w.o0], rows, k, mom.data());
             else
                 source->rows(&g.obs_x[w.o0], rows, mom.data());
             std::vector<cd> m0b(static_cast<size_t>(rows * n)), m1b(static_cast<size_t>(rows * n));
@@ -391,7 +394,7 @@ void add_exact_correction(const Front &f, const ExactPlan &plan, cd *Z, uintptr_
                         c_view<const double, 1>(g.sub_a.data(), {n}),
                         c_view<const double, 1>(f.xg.data(), {static_cast<ptrdiff_t>(f.xg.size())}),
                         c_view<const double, 1>(f.wg.data(), {static_cast<ptrdiff_t>(f.wg.size())}),
-                        f.k, true, gi, gj, aek, cancel_flag, bo,
+                        k, true, gi, gj, aek, cancel_flag, bo,
                         c_view<cd, 2>(m0b.data(), {rows, n}), c_view<cd, 2>(m1b.data(), {rows, n}));
             // The mask and `np.subtract(mom[q], M_qb)`, by observer rows on
             // every thread (momwire#2291): each entry is its own row's, its

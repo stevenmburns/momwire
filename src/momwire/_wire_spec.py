@@ -1369,6 +1369,17 @@ class ShortSegments(UserWarning):
     """
 
 
+class ExactKernelNotApplied(ShortSegments):
+    """The exact ring kernel does not reach some pairs of a mesh with
+    segments under `SHORT_SEGMENT_FLOOR` radii (momwire#2498): `ShortSegments`'
+    floor, re-armed where it was silenced. Two cases: "auto" engaged the
+    kernel at construction and a fill route it does not serve dropped it
+    (`ExactKernelOption._exact_kernel_fill_gate`), or the coaxial pair that
+    spans the interface at a crossing node keeps the fill's kernel while its
+    segments are that short (`RazorSolver`). A subclass, so a filter on
+    `ShortSegments` keeps catching it. Advisory only."""
+
+
 # Segment length over wire radius, below which the advisory fires. The floor
 # the `.maa` importer already applies. Strict: exactly 2 is silent.
 SHORT_SEGMENT_FLOOR = 2.0

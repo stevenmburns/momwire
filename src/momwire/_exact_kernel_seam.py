@@ -36,6 +36,7 @@ and each solver keeps the lines that assemble a primitive into its own rows.
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
 
@@ -521,8 +522,34 @@ class ExactKernelOption:
         use_exact = self.exact_kernel
         if use_exact:
             if self.exact_kernel_requested == "auto":
-                if self._exact_kernel_route_refusal(rows, compact) is not None:
+                why = self._exact_kernel_route_refusal(rows, compact)
+                if why is not None:
                     use_exact = self.exact_kernel = False
+                    self._advise_exact_kernel_dropped(why)
             else:
                 self._refuse_exact_kernel_route(rows, compact)
         return use_exact
+
+    def _advise_exact_kernel_dropped(self, why):
+        """momwire#2498: "auto" engaged the exact kernel at construction, so
+        the short-segment advisory stayed silent, and this fill drops it.
+        Where the mesh has a segment under the advisory's floor, say so by
+        name (`ExactKernelNotApplied`, a `ShortSegments`), once: the kernel
+        is False from here on, so no later fill reaches this again."""
+        from . import _wire_spec
+
+        found = _wire_spec.short_segment_wires(
+            self.wires_polylines, self.n_per_edge_per_wire, self._radius_per_wire
+        )
+        if not found:
+            return
+        family = type(self).__name__
+        labels = getattr(self, "_wire_labels", None)
+        warnings.warn(
+            _wire_spec.ExactKernelNotApplied(
+                f"{family}: exact_kernel='auto' engaged the exact ring kernel and "
+                f"this fill does not serve it ({why}), so it keeps the thin-wire "
+                f"kernel. " + _wire_spec.short_segment_message(family, found, labels)
+            ),
+            stacklevel=4,
+        )
