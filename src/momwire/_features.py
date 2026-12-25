@@ -1815,6 +1815,22 @@ FEATURES: dict[str, Feature] = {
         # worse. Every target is under 0.2 %. So `drift` is the off route's
         # worst measured error (the arc, 7.15 %) with margin: past
         # DEFAULT_DRIFT_MAX by design, never a seed.
+        #
+        # Opt-in (Steve 12-25): promote it through all the levels, then flip
+        # the default once, at reach 5.
+        #
+        # The promotion record. razor2p (PR #2495): ga_324 72.319 against
+        # NEC-5's 72.364, arc_600 333.41 against 332.58. bs2 (PR #2500): loop
+        # B, a = 1 cm, Aitken 0.004 % where off is 13-17 % off; the tapered
+        # helix's -1.97j goes to 0.02j. Known costs: the first fill, up to
+        # 1.28x (bs2, N 972) and 1.22x (razor2p, ga_324); razor2p's C++ front
+        # route declines where the deck has bent pairs; bs2 decks fed at a
+        # corner or on segment 1 are slightly worse (the seam's segment-1
+        # feed, momwire#2496).
+        #
+        # BendExactKernelDeclined warns only where there is something to lose,
+        # bent fat pairs a route does not correct (antennaknobs passes every
+        # served keyword, AK#2317); elsewhere stepping aside is silent.
         Feature(
             name="bend_exact_kernel",
             reach=1,
