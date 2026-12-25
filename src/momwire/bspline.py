@@ -2223,9 +2223,7 @@ class BSplineSolver(
         # `bend_exact_kernel_declined` says why. Off is the fill as it
         # always was, bit for bit.
         self._bend_exact_kernel = bound["bend_exact_kernel"]
-        self._bend_exact_kernel_asked = (
-            _features.requested("bend_exact_kernel", bend_exact_kernel) is True
-        )
+        self._bend_warned = False
         self.bend_exact_kernel_declined = None
         self.bend_exact_kernel_pairs = 0
         self._reuse_on = bool(bound["pair_reuse"])
@@ -11090,6 +11088,13 @@ class BSplineSolver(
             geom["seg_l"], geom["seg_r"], geom["tangents"], seg_a, supp_seg, polys
         )
 
+    def _has_bent_pairs(self):
+        """Whether the correction would have pairs on this geometry."""
+        geom = self._build_geometry()
+        return _bend_exact_kernel_bs2.has_pairs(
+            geom["seg_l"], geom["seg_r"], geom["tangents"], self._seg_radius(geom)
+        )
+
     def _bend_exact_kernel_entries(self, geom, supp_seg, polys):
         """``(rows, cols, values)`` of the correction the last fill added at
         this k (`_bend_exact_kernel_bs2.entries`), or None where it added
@@ -11104,12 +11109,16 @@ class BSplineSolver(
         return _bend_exact_kernel_bs2.entries(plan, dN, self.omega, self.eps, self.mu)
 
     def _bend_exact_kernel_steps_aside(self, why):
-        """Record why `bend_exact_kernel` did not act on this fill, and warn
-        once per solver when the keyword asked for it."""
-        first = self.bend_exact_kernel_declined is None
+        """Record why `bend_exact_kernel` did not act on this fill, and warn,
+        once per solver, only where that loses something: bent fat pairs."""
         self.bend_exact_kernel_declined = why
         self.bend_exact_kernel_pairs = 0
-        if first and self._bend_exact_kernel_asked:
+        if (
+            not self._bend_warned
+            and _bend_exact_kernel.coaxial_wanted(self)
+            and self._has_bent_pairs()
+        ):
+            self._bend_warned = True
             warnings.warn(
                 f"bend_exact_kernel: not applied: {why} (momwire#2497)",
                 _bend_exact_kernel.BendExactKernelDeclined,

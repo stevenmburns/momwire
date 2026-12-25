@@ -2375,9 +2375,7 @@ class RazorSolver(
         # elsewhere it steps aside and `bend_exact_kernel_declined` says why.
         # Off is the fill as it always was, bit for bit.
         self._bend_exact_kernel = bound["bend_exact_kernel"]
-        self._bend_exact_kernel_asked = (
-            _features.requested("bend_exact_kernel", bend_exact_kernel) is True
-        )
+        self._bend_warned = False
         self.bend_exact_kernel_declined = None
         self.bend_exact_kernel_pairs = 0
         self._bend_plan = None
@@ -5937,7 +5935,7 @@ class RazorSolver(
         """Whether the correction would change this above-ground exact-kernel
         fill, which the C++ routes (no bent-pair correction) must then leave
         to Python. A straight wire has no such pair and keeps them: the
-        feature is on by default, so declining on the flag alone would take
+        flag alone says nothing about that, and declining on it would take
         every exact-kernel solve off the core. The geometry built to ask is
         the cached one the Python route reads."""
         if self._bend_plan_of(self._build_geometry()).n_pairs:
@@ -5947,12 +5945,16 @@ class RazorSolver(
         return False
 
     def _bend_exact_kernel_steps_aside(self, why):
-        """Record why `bend_exact_kernel` did not act on this fill, and warn
-        once per solver when the keyword asked for it."""
-        first = self.bend_exact_kernel_declined is None
+        """Record why `bend_exact_kernel` did not act on this fill, and warn,
+        once per solver, only where that loses something: bent fat pairs."""
         self.bend_exact_kernel_declined = why
         self.bend_exact_kernel_pairs = 0
-        if first and self._bend_exact_kernel_asked:
+        if (
+            not self._bend_warned
+            and _bend_exact_kernel.coaxial_wanted(self)
+            and self._bend_plan_of(self._build_geometry()).n_pairs
+        ):
+            self._bend_warned = True
             warnings.warn(
                 f"bend_exact_kernel: not applied: {why} (momwire#2494)",
                 BendExactKernelDeclined,

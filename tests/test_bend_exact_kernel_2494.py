@@ -351,6 +351,71 @@ def test_off_by_default_and_the_keyword_wins(monkeypatch):
     assert s.features_bound["bend_exact_kernel"] is False
 
 
+def _bent_buried(radius=0.01, **kw):
+    """A vertical clear of the plane over a bent buried radial pair."""
+    return dict(
+        wires=[
+            [(0.0, 0.0, 0.02), (0.0, 0.0, 0.5)],
+            [(0.0, 0.0, -0.1), (0.4, 0.0, -0.1), (0.4, 0.3, -0.1)],
+        ],
+        n_per_edge_per_wire=[[24], [20, 15]],
+        wire_radius=radius,
+        wavelength=4.0,
+        feeds=[(0, 0.1, 1 + 0j)],
+        ground_z=0.0,
+        ground_eps=(13.0, 5e-3),
+        ground_model="sommerfeld",
+        nec5_quadrature=True,
+        **kw,
+    )
+
+
+def _declined_warnings(make):
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        s = make()
+        s.compute_impedance()
+    return s, [w for w in seen if issubclass(w.category, BendExactKernelDeclined)]
+
+
+def test_stepping_aside_where_nothing_is_lost_is_silent():
+    """Asked for, no warning where there is nothing to correct: the coaxial
+    kernel off, or a straight fat wire."""
+    off_kernel = dict(
+        wires=[[[0, 0, -L], [0, 0, 0], [0.1, 0, L]]],
+        n_per_edge_per_wire=[[N, N]],
+        wire_radius=A,
+        wavelength=LAM,
+        feeds=[(0, 0.24, 1 + 0j)],
+        exact_kernel=False,
+        nec5_quadrature=True,
+    )
+    straight = dict(
+        off_kernel, wires=[[[0, 0, -L], [0, 0, L]]], n_per_edge_per_wire=[[2 * N]]
+    )
+    straight_fat = dict(straight, exact_kernel=True)
+    for kw in (off_kernel, straight, straight_fat):
+        s, seen = _declined_warnings(
+            lambda kw=kw: RazorSolver(**kw, bend_exact_kernel=True)
+        )
+        assert not seen, [str(w.message) for w in seen]
+        assert s.bend_exact_kernel_pairs == 0
+
+
+def test_a_buried_bent_fat_deck_warns_when_on(monkeypatch):
+    def seen_for(bend):
+        return _declined_warnings(
+            lambda: RazorSolver(
+                **_bent_buried(exact_kernel=True), bend_exact_kernel=bend
+            )
+        )[1]
+
+    assert len(seen_for(True)) == 1
+    assert not seen_for(None) and not seen_for(False)
+    monkeypatch.setenv(ENV, "1")
+    assert len(seen_for(None)) == 1
+
+
 def test_it_steps_aside_where_the_coaxial_correction_does_not_run():
     s = RazorSolver(
         wires=[[[0, 0, -L], [0, 0, 0], [0.1, 0, L]]],
@@ -362,8 +427,9 @@ def test_it_steps_aside_where_the_coaxial_correction_does_not_run():
         nec5_quadrature=True,
         bend_exact_kernel=True,
     )
-    with pytest.warns(BendExactKernelDeclined, match="coaxial exact-kernel"):
-        s.compute_impedance()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", BendExactKernelDeclined)
+        s.compute_impedance()  # the kernel is off: nothing is lost
     assert (
         "coaxial exact-kernel correction does not run" in s.bend_exact_kernel_declined
     )
