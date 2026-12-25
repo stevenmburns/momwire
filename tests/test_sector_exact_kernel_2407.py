@@ -251,8 +251,13 @@ def _headed(ground, thick_mast=False):
         ("buried", True, "mirror"),
     ],
 )
-def test_the_partial_readings_answer_the_dense_kernel(readings, ground, thick, reading):
-    kw = _headed(ground, thick)
+@pytest.mark.parametrize("bend", [False, True])
+def test_the_partial_readings_answer_the_dense_kernel(
+    readings, ground, thick, reading, bend
+):
+    # `bend_exact_kernel` on too: its correction is not reciprocal, and the
+    # split adds that back to the block it reads by transpose (momwire#2494).
+    kw = dict(_headed(ground, thick), bend_exact_kernel=bend)
     dense = _solver(kw, exact_kernel=True)
     s = _solver(kw, exact_kernel=True, partial_rotational_symmetry=True)
     smap = s._rotational_map
@@ -261,5 +266,7 @@ def test_the_partial_readings_answer_the_dense_kernel(readings, ground, thick, r
     assert got == reading
     # the partial route's own bars (tests/test_partial_rotational_symmetry_2238.py)
     assert _rel(_y(s), _y(dense)) <= 1e-9
+    if ground == "sommerfeld":
+        assert (s.bend_exact_kernel_pairs > 0) is bend
     off = _solver(kw, exact_kernel=False, partial_rotational_symmetry=True)
     assert _rel(_y(off), _y(s)) > 1e-9  # the kernel reached the route

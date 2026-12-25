@@ -11068,10 +11068,7 @@ class BSplineSolver(
         near non-coaxial pairs (`_bend_exact_kernel_bs2`: the kernel, the
         base, the observer rule and the algebra). The plan is per geometry
         and basis, kept across solvers; the moments per wavenumber."""
-        seg_a = np.asarray(self._seg_radius(geom), dtype=float)
-        plan = _bend_exact_kernel_bs2.plan_for(
-            geom["seg_l"], geom["seg_r"], geom["tangents"], seg_a, supp_seg, polys
-        )
+        plan = self._bend_plan_of(geom, supp_seg, polys)
         self.bend_exact_kernel_declined = None
         self.bend_exact_kernel_pairs = plan.n_pairs
         if plan.n_pairs == 0:
@@ -11085,6 +11082,26 @@ class BSplineSolver(
         )
         _bend_exact_kernel_bs2.STATS["corrections"] += 1
         _bend_exact_kernel_bs2.STATS["pairs"] += plan.n_pairs
+
+    def _bend_plan_of(self, geom, supp_seg, polys):
+        """This geometry's and basis's pair plan (cached across solvers)."""
+        seg_a = np.asarray(self._seg_radius(geom), dtype=float)
+        return _bend_exact_kernel_bs2.plan_for(
+            geom["seg_l"], geom["seg_r"], geom["tangents"], seg_a, supp_seg, polys
+        )
+
+    def _bend_exact_kernel_entries(self, geom, supp_seg, polys):
+        """``(rows, cols, values)`` of the correction the last fill added at
+        this k (`_bend_exact_kernel_bs2.entries`), or None where it added
+        none. For the split route, which reads a block by reciprocity that
+        the correction does not have."""
+        if not self.bend_exact_kernel_pairs:
+            return None
+        plan = self._bend_plan_of(geom, supp_seg, polys)
+        dN = _bend_exact_kernel_bs2.moment_difference(
+            plan, self.k, bool(self.extended_kernel)
+        )
+        return _bend_exact_kernel_bs2.entries(plan, dN, self.omega, self.eps, self.mu)
 
     def _bend_exact_kernel_steps_aside(self, why):
         """Record why `bend_exact_kernel` did not act on this fill, and warn
