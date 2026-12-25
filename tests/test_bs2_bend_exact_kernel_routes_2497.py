@@ -67,7 +67,9 @@ BENT = dict(
 
 
 def test_pair_reuse_on_is_off_with_it_on():
-    off = _quiet(lambda: BSplineSolver(**BENT, bend_exact_kernel=True, pair_reuse=False))
+    off = _quiet(
+        lambda: BSplineSolver(**BENT, bend_exact_kernel=True, pair_reuse=False)
+    )
     on = _quiet(lambda: BSplineSolver(**BENT, bend_exact_kernel=True, pair_reuse=True))
     z_off, z_on = _z(off), _z(on)
     assert off.bend_exact_kernel_pairs > 0
