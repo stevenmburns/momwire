@@ -185,8 +185,8 @@ def test_the_cxx_routes_decline_to_python():
 
 
 def test_a_straight_fat_wire_keeps_the_cxx_front_route():
-    """On by default, the correction must not take a solve it cannot change
-    off the C++ front route: a straight exact-kernel wire has no bent pair."""
+    """Turned on, the correction must not take a solve it cannot change off
+    the C++ front route: a straight exact-kernel wire has no bent pair."""
     kw = dict(BENT, wires=[[(0.0, 0.0, -0.3), (0.0, 0.0, 0.0)]], wire_radius=0.01)
     on = RazorSolver(**kw)
     assert on.exact_kernel
@@ -217,7 +217,9 @@ def test_a_buried_deck_steps_aside_with_the_off_answer():
         nec5_quadrature=True,
     )
     on = RazorSolver(**kw, bend_exact_kernel=True)
-    with pytest.warns(BendExactKernelDeclined, match="buried"):
+    with warnings.catch_warnings():
+        # Straight wires: no bent pair, so nothing is lost and nothing warns.
+        warnings.simplefilter("error", BendExactKernelDeclined)
         z_on = on.compute_impedance()[0]
     z_off = _quiet(RazorSolver(**kw, bend_exact_kernel=False).compute_impedance)[0]
     assert "buried" in on.bend_exact_kernel_declined

@@ -642,7 +642,15 @@ def _seg_wings(supp_seg, polys, n_seg):
     return basis, P
 
 
-def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
+def has_pairs(seg_l, seg_r, tangents, seg_a):
+    """Whether `build_plan` would select any pair on this geometry (no basis,
+    no moments)."""
+    return _selected(seg_l, seg_r, tangents, seg_a)[0].size > 0
+
+
+def _selected(seg_l, seg_r, tangents, seg_a):
+    """The plan's (observer node, source) pairs: ``(oi, pj, u, W, z, rho, w,
+    seg_h, tangents, seg_a)``."""
     seg_l = np.asarray(seg_l, dtype=np.float64)
     seg_r = np.asarray(seg_r, dtype=np.float64)
     seg_a = np.asarray(seg_a, dtype=np.float64)
@@ -650,7 +658,6 @@ def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
     d_vec = seg_r - seg_l
     seg_h = np.sqrt(dot3(d_vec, d_vec))
     n_seg = seg_h.size
-    nd = polys.shape[2]
     labels, line = _bek._owner_labels(seg_l, seg_r, tangents, seg_a)
     joints = run_joints(seg_l, tangents, seg_h, line)
     o_seg, o_u, o_W = observer_rule(seg_h, seg_a)
@@ -674,6 +681,15 @@ def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
     z = np.concatenate([z[plain], t_z])
     rho = np.concatenate([rho[plain], t_rho])
     w = np.concatenate([w[plain], t_w])
+    return oi, pj, u, W, z, rho, w, seg_h, tangents, seg_a
+
+
+def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
+    oi, pj, u, W, z, rho, w, seg_h, tangents, seg_a = _selected(
+        seg_l, seg_r, tangents, seg_a
+    )
+    n_seg = seg_h.size
+    nd = polys.shape[2]
     p = Plan()
     p.nd = nd
     p.n_pairs = int(oi.size)

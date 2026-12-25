@@ -40,6 +40,7 @@ from momwire import _bend_exact_kernel_bs2 as BB
 from momwire._bend_exact_kernel import BendExactKernelDeclined
 from momwire._bspline_close_pairs import _gl01, _graded_pair
 from momwire.dropin.nec5._shell import close_deck, render
+from momwire.hmatrix import HMatrixSolver
 
 pytestmark = pytest.mark.reach(1)
 
@@ -467,6 +468,79 @@ def test_off_by_default_and_the_keyword_wins(monkeypatch):
     assert s.bend_exact_kernel_pairs == 0
 
 
+def _declined_warnings(make):
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        s = make()
+        s.compute_impedance()
+    return s, [w for w in seen if issubclass(w.category, BendExactKernelDeclined)]
+
+
+def _bent(radius=0.01, **kw):
+    return dict(
+        wires=[np.array([(0.0, 0.0, -0.3), (0.0, 0.0, 0.0), (0.26, 0.0, 0.15)])],
+        n_per_edge_per_wire=[[50, 50]],
+        wire_radius=radius,
+        wavelength=2.5,
+        feeds=[(0, 0.15, 1 + 0j)],
+        extended_kernel=True,
+        **kw,
+    )
+
+
+def _bent_buried(**kw):
+    return dict(
+        wires=[
+            np.array([(0.0, 0.0, 0.02), (0.0, 0.0, 0.5)]),
+            np.array([(0.0, 0.0, -0.1), (0.4, 0.0, -0.1), (0.4, 0.3, -0.1)]),
+        ],
+        n_per_edge_per_wire=[[24], [20, 15]],
+        wire_radius=0.01,
+        wavelength=4.0,
+        feeds=[(0, 0.1, 1 + 0j)],
+        ground_z=0.0,
+        ground_eps=(13.0, 5e-3),
+        ground_model="sommerfeld",
+        **kw,
+    )
+
+
+@pytest.mark.parametrize("cls", [BSplineSolver, HMatrixSolver])
+def test_stepping_aside_where_nothing_is_lost_is_silent(cls):
+    """Asked for, no warning: a straight fat wire, a thin bent one ("auto"
+    resolves off) and the kernel turned off."""
+    straight = _bent(exact_kernel="auto")
+    straight["wires"] = [np.array([(0.0, 0.0, -0.3), (0.0, 0.0, 0.3)])]
+    straight["n_per_edge_per_wire"] = [[100]]
+    for kw in (
+        straight,
+        _bent(radius=0.0005, exact_kernel="auto"),
+        _bent(exact_kernel=False),
+    ):
+        s, seen = _declined_warnings(lambda kw=kw: cls(**kw, bend_exact_kernel=True))
+        assert not seen, [str(w.message) for w in seen]
+
+
+@pytest.mark.parametrize(
+    "cls, kw",
+    [
+        (BSplineSolver, _bent_buried(exact_kernel=True)),
+        (HMatrixSolver, _bent(exact_kernel="auto")),
+    ],
+    ids=["buried", "hmatrix"],
+)
+def test_a_route_declining_bent_fat_pairs_warns(cls, kw, monkeypatch):
+    def run(bend):
+        s, seen = _declined_warnings(lambda: cls(**kw, bend_exact_kernel=bend))
+        assert s.bend_exact_kernel_pairs == 0
+        return len(seen)
+
+    assert run(True) == 1
+    assert run(None) == 0 and run(False) == 0
+    monkeypatch.setenv(ENV, "1")
+    assert run(None) == 1
+
+
 def test_it_steps_aside_where_the_coaxial_correction_does_not_run():
     kw = dict(
         wires=[np.array([[0, 0, -0.25], [0, 0, 0], [0.1, 0, 0.2]], dtype=float)],
@@ -476,9 +550,11 @@ def test_it_steps_aside_where_the_coaxial_correction_does_not_run():
         feeds=[(0, 0.25, 1 + 0j)],
         extended_kernel=True,
     )
-    with pytest.warns(BendExactKernelDeclined, match="coaxial exact-kernel"):
+    with warnings.catch_warnings():
+        # Thin wire, "auto" resolved off: nothing is lost, nothing warns.
+        warnings.simplefilter("error", BendExactKernelDeclined)
         s = BSplineSolver(**kw, exact_kernel="auto", bend_exact_kernel=True)
-    z = s.compute_impedance()[0]
+        z = s.compute_impedance()[0]
     assert s.bend_exact_kernel_pairs == 0
     assert s.bend_exact_kernel_declined is not None
     off = BSplineSolver(**kw, exact_kernel="auto", bend_exact_kernel=False)

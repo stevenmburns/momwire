@@ -95,10 +95,28 @@ from ._vec3 import dot3
 
 
 class BendExactKernelDeclined(UserWarning):
-    """`bend_exact_kernel=True` (razor2p momwire#2494, bs2 momwire#2497) on
-    a fill it does not act on: one where the coaxial exact-kernel correction
-    does not run, or a deck with buried wires. The answer is the flag-off
-    one there."""
+    """`bend_exact_kernel` (razor2p momwire#2494, bs2 momwire#2497), on, for a
+    deck that has bent fat pairs a route does not
+    correct: the H-matrix family, a deck with buried wires, a dropped
+    "auto" kernel. The answer is the flag-off one there. Where there is
+    nothing to correct it is silent (`bend_exact_kernel_declined` only)."""
+
+
+def coaxial_wanted(solver):
+    """Whether this mesh takes the coaxial exact kernel where a route serves
+    it, so that a bent pair on it is a fat one the correction would have
+    taken: never when the request is False; else the kernel resolved on, or
+    (a route that does not serve it, or dropped "auto") a segment under
+    `EXACT_KERNEL_AUTO_H_OVER_A` radii."""
+    if solver.exact_kernel_requested is False:
+        return False
+    if solver.exact_kernel:
+        return True
+    h, a, wire = solver._exact_kernel_h_and_a()
+    short = h < solver.EXACT_KERNEL_AUTO_H_OVER_A * a
+    if solver.exact_kernel_auto_skip:
+        short &= ~np.isin(wire, solver.exact_kernel_auto_skip)
+    return bool(np.any(short))
 
 
 # The region, in source radii (`region_weight`).
