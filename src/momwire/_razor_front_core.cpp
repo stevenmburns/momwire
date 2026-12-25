@@ -1657,7 +1657,7 @@ std::string Front::build(const FrontInputs &in_raw) {
     // "auto"'s node-gap estimate (momwire#2498), on the knots the ports
     // snapped to: a buried deck's only, so no above-ground decision moves.
     if (in.exact_kernel == ExactKernel::automatic && !exact && buried != Buried::none)
-        exact = exact_gap_estimate(auto_skip) > EXACT_KERNEL_AUTO_GAP_ERROR;
+        exact = exact_gap_estimate(auto_skip) > EXACT_KERNEL_AUTO_BURIED_GAP_ERROR;
     // The frozen table (`_quadrature.leggauss`); an order beyond it is
     // numpy's eigensolve in Python, which this front half does not replay.
     if (!leggauss(in.n_qp_source, xg, wg)) return "quadrature-order";

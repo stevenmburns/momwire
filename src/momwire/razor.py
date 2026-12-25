@@ -3020,8 +3020,9 @@ class RazorSolver(
             stacklevel=3,
         )
 
-    def _exact_kernel_gap_estimate(self):
-        """momwire#2498: the largest `_exact_kernel_seam.gap_error_estimate`
+    def _exact_kernel_gap_estimates(self):
+        """momwire#2498: ``(0.0, below)``, below the largest
+        `_exact_kernel_seam.gap_error_estimate`
         over the BURIED segments at a port's knot -- each feed's two wing
         segments, and each node gap's junction (every member's end segment)
         -- at |k_m|, the lower medium's wavenumber. A buried knot gap fills
@@ -3029,17 +3030,19 @@ class RazorSolver(
         w|eps_m|a f(h/a), ~|eps~| times its free-space size; on momwire#2498's
         decks at h/a 5.05 it held razor2p 1.25-1.62 % off the NEC-5 binary,
         0.02-0.04 % with the correction. f is bs2's measured node-gap excess,
-        a proxy here: the estimate exceeds `EXACT_KERNEL_AUTO_GAP_ERROR` by
-        orders of magnitude on any buried feed, so its constant does not
-        decide. An above-ground segment is not asked: every above-ground
-        decision stays the 3-radii rule's. The wires "auto" skips are skipped
+        a proxy here, which over-reads razor2p's real move by about 100x; the
+        estimate is compared against `EXACT_KERNEL_AUTO_BURIED_GAP_ERROR`
+        (1e-3), under which the kernel's move left the error against NEC-5
+        unchanged to two figures (momwire#2498's review sweep). An
+        above-ground segment is not asked: every above-ground decision stays
+        the 3-radii rule's. The wires "auto" skips are skipped
         here too. The C++ front mirrors it (`Front::exact_gap_estimate`)."""
         if not self._exact_kernel_buried():
-            return 0.0
+            return 0.0, 0.0
         geom = self._build_geometry()
         below = ~self._above_segments(geom)
         if not below.any():
-            return 0.0
+            return 0.0, 0.0
         seg_off = np.asarray(geom["seg_offsets"], dtype=np.int64)
         wire_of = np.repeat(np.arange(seg_off.size - 1), np.diff(seg_off))
         bases = []
@@ -3062,7 +3065,7 @@ class RazorSolver(
                     continue
                 h, a = float(h_all[q]), float(a_all[q])
                 est = max(est, _exact_kernel_seam.gap_error_estimate(k_abs, a, h))
-        return est
+        return 0.0, est
 
     def _above_segments(self, geom):
         """(n_seg,) bool: the segments of the wires above the ground."""

@@ -16,8 +16,10 @@ The fix, at its cause:
   medium's permittivity (`_exact_kernel_seam.below_kernel_wavenumber`
   derives the bound: O(Im(k_m) |k_m| a^2) relative to the correction);
 * "auto" also engages when 10 |k a| f(h/a) at a reduced-kernel C0 gap
-  exceeds 5e-6 (`EXACT_KERNEL_AUTO_GAP_ERROR`), the gap measured on the
-  SOLVED mesh, so `feed_break`'s halves are what it sees.
+  exceeds its threshold -- 1e-3 on a buried gap segment
+  (`EXACT_KERNEL_AUTO_BURIED_GAP_ERROR`, momwire#2498), 5e-6 on an
+  above-ground one (`EXACT_KERNEL_AUTO_GAP_ERROR`) -- the gap measured on
+  the SOLVED mesh, so `feed_break`'s halves are what it sees.
 
 The decks are the study's invented 0.5 m dipole, 1 m deep in eps_r 13,
 sigma 5 mS/m, at 299.79 MHz (lambda = 1 m), a = 0.5 mm.
@@ -104,7 +106,7 @@ def test_q_at_three_radii_is_on_its_converging_limit():
     converged limit, and Q is converging there."""
     s = _split(160)
     assert s.exact_kernel is True
-    assert s.exact_kernel_gap_estimate > SEAM.EXACT_KERNEL_AUTO_GAP_ERROR
+    assert s.exact_kernel_gap_estimate_below > SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
     q80, q160, q320 = _q(80), _q(160), _q(320)
     assert abs(q160 - Q_LIMIT) <= Q_TOL * Q_LIMIT, q160
     assert (q160 - q320) / (q80 - q160) <= RATIO_MAX, (q80, q160, q320)
@@ -307,13 +309,14 @@ def test_feed_break_halves_are_what_the_estimate_measures():
     # momwire#2407: "without" is spelled feed_break=False, so this holds
     # whatever the feature's default.
     off = _one_wire(nseg, wire_radius=A, feed_break=False)
-    assert off._exact_kernel_gap_estimate() == 0.0
+    assert off._exact_kernel_gap_estimates() == (0.0, 0.0)
     on = _one_wire(nseg, wire_radius=A, feed_break=True)
     k_m = abs(complex(on._buried_medium()[3]))
     h = L / nseg
-    assert on._exact_kernel_gap_estimate() == pytest.approx(
-        SEAM.gap_error_estimate(k_m, A, h / 2), rel=1e-12
-    )
+    above, below = on._exact_kernel_gap_estimates()
+    assert above == 0.0
+    assert below == pytest.approx(SEAM.gap_error_estimate(k_m, A, h / 2), rel=1e-12)
+    assert below > SEAM.EXACT_KERNEL_AUTO_BURIED_GAP_ERROR
     assert on.exact_kernel is True
 
 
