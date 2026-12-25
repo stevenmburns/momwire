@@ -797,6 +797,23 @@ def _terms(plan):
     return plan.terms
 
 
+def entries(plan, dN, omega, eps, mu):
+    """``(rows, cols, values)``: `apply`'s addends as sparse entries of the
+    full n x n matrix, one per (row, col), by the numpy reference. For a
+    reader that needs the correction on its own: it is NOT reciprocal (the
+    observer side takes a quadrature rule and the surface-point radius, the
+    source side exact moments), so entry (m, n) differs from (n, m)."""
+    n = plan.n_basis
+    cA, cP = 1j * omega * mu, 1.0 / (1j * omega * eps)
+    dJ = segment_moments(plan, dN)
+    t_sp, t_A, t_P, z_hit, z_inv = _terms(plan)
+    D = dJ.reshape(plan.n_sp, -1)[t_sp]
+    val = cA * np.einsum("tk,tk->t", t_A, D) + cP * np.einsum("tk,tk->t", t_P, D)
+    acc = np.bincount(z_inv, weights=val.real, minlength=z_hit.size)
+    acc = acc + 1j * np.bincount(z_inv, weights=val.imag, minlength=z_hit.size)
+    return z_hit // n, z_hit % n, acc
+
+
 def apply(plan, dN, omega, eps, mu, Z, row_of=None):
     """Z += the off-edge assembly of the plan's pairs: dJ over each segment
     pair, then for each (observer wing, source wing) the vector term
@@ -827,13 +844,7 @@ def apply(plan, dN, omega, eps, mu, Z, row_of=None):
             Z,
         )
         return
-    dJ = segment_moments(plan, dN)
-    t_sp, t_A, t_P, z_hit, z_inv = _terms(plan)
-    D = dJ.reshape(plan.n_sp, -1)[t_sp]
-    val = cA * np.einsum("tk,tk->t", t_A, D) + cP * np.einsum("tk,tk->t", t_P, D)
-    acc = np.bincount(z_inv, weights=val.real, minlength=z_hit.size)
-    acc = acc + 1j * np.bincount(z_inv, weights=val.imag, minlength=z_hit.size)
-    rows, cols = z_hit // n, z_hit % n
+    rows, cols, acc = entries(plan, dN, omega, eps, mu)
     if row_of is not None:
         r = np.asarray(row_of)[rows]
         keep = r >= 0

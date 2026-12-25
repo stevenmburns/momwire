@@ -36,7 +36,10 @@ the testing and expansion functions being the same), and Z(R_0, T), which the
 same fill does compute, measures what the transpose costs on every solve
 (`stats["transpose_spread"]`). That is the one place this route reads Z
 through an identity the dense fill does not use; the harmonic route already
-reads Z(R_s, R_t) through the rotation in the same way.
+reads Z(R_s, R_t) through the rotation in the same way. The one fill term
+that is not reciprocal, bs2's bend correction (`bend_exact_kernel`,
+momwire#2494), is added back to the transposed block from its own sparse
+entries (`_transpose_skew`).
 
 That identity holds only pair by pair. The fill regularises each OBSERVER
 row with its own wire's conductor radius, and a jacket enters per observer
@@ -476,9 +479,35 @@ class Factored(NamedTuple):
     n: int
 
 
-def factor(Zc, row_of, sectors, tdofs, stats, solver=None):
+def _transpose_skew(entries, sectors, tdofs, n, D):
+    """(N, m, p): what Z(R_t, T) has over Z(T, R_t)^T from a fill term that
+    is not reciprocal, given as sparse ``(rows, cols, values)`` of the full
+    matrix (unsigned; `D` signs them as the fill's columns are)."""
+    rows, cols, vals = entries
+    N = len(sectors)
+    m = int(sectors[0].size)
+    p = int(tdofs.size)
+    sec = np.full(n, -1, dtype=np.int64)
+    loc = np.zeros(n, dtype=np.int64)
+    for t, dofs in enumerate(sectors):
+        sec[dofs] = t
+        loc[dofs] = np.arange(m)
+    tloc = np.full(n, -1, dtype=np.int64)
+    tloc[tdofs] = np.arange(p)
+    if D is not None:
+        vals = vals * D[rows] * D[cols]
+    out = np.zeros((N, m, p), dtype=np.complex128)
+    rt = (sec[rows] >= 0) & (tloc[cols] >= 0)
+    np.add.at(out, (sec[rows[rt]], loc[rows[rt]], tloc[cols[rt]]), vals[rt])
+    tr = (tloc[rows] >= 0) & (sec[cols] >= 0)
+    np.add.at(out, (sec[cols[tr]], loc[cols[tr]], tloc[rows[tr]]), -vals[tr])
+    return out
+
+
+def factor(Zc, row_of, sectors, tdofs, stats, solver=None, skew=None):
     """`Factored` from the row-compact fill `Zc` (sector 0 of R and T
-    against every source, columns already signed)."""
+    against every source, columns already signed). `skew`: what Z(R_t, T)
+    holds beyond Z(T, R_t)^T (`_transpose_skew`), or None."""
     N = len(sectors)
     m = int(sectors[0].size)
     p = int(tdofs.size)
@@ -509,10 +538,12 @@ def factor(Zc, row_of, sectors, tdofs, stats, solver=None):
     # distance from the transpose is the price of that identity.
     direct = Zc[np.ix_(r0, tdofs)]
     scale = max(float(np.max(np.abs(direct))) if direct.size else 0.0, 1e-300)
-    stats["transpose_spread"] = (
-        float(np.max(np.abs(direct - Ztr[0].T))) / scale if direct.size else 0.0
-    )
     Zrt = np.transpose(Ztr, (0, 2, 1))
+    if skew is not None:
+        Zrt = Zrt + skew
+    stats["transpose_spread"] = (
+        float(np.max(np.abs(direct - Zrt[0]))) / scale if direct.size else 0.0
+    )
     # Z_hat(R, T)_h = (1/sqrt N) sum_t exp(-2 pi j h t / N) Z(R_t, T)
     zrt_hat = np.fft.fft(Zrt, axis=0) / sq
     # W_h = (1/sqrt N) sum_t exp(+2 pi j h t / N) Z(T, R_t)
@@ -604,8 +635,12 @@ def _bs2_factor(solver, geom, supp_seg, polys, sectors, tdofs, n, D, stats):
     if D is not None:
         Zc *= D[None, :]
     solver._checkpoint()
+    # momwire#2494: the bend correction is not reciprocal, so the block read
+    # by transpose gets its difference back.
+    bend = solver._bend_exact_kernel_entries(geom, supp_seg, polys)
+    skew = None if bend is None else _transpose_skew(bend, sectors, tdofs, n, D)
     with _scope(int(tdofs.size)):
-        f = factor(Zc, row_of, sectors, tdofs, stats, solver)
+        f = factor(Zc, row_of, sectors, tdofs, stats, solver, skew=skew)
     del Zc
     return f
 

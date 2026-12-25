@@ -543,11 +543,15 @@ def test_the_sector_route_carries_a_break_that_engages_the_exact_kernel(kw, ek):
         assert BSplineSolver(**_screen(feed_break=False, **fat)).exact_kernel is False
 
 
-def test_a_lone_break_that_engages_the_exact_kernel_keeps_the_route():
+@pytest.mark.parametrize("bend", [False, True])
+def test_a_lone_break_that_engages_the_exact_kernel_keeps_the_route(bend):
     """The lone loaded radial on 30 mm wires: its images are broken, and
     the breaks engage the exact kernel, which the route's restricted rows
-    take (momwire#2490), so the route serves it at the dense answer."""
-    fat = dict(exact_kernel="auto", a=0.03)
+    take (momwire#2490), so the route serves it at the dense answer. With
+    `bend_exact_kernel` on too: its correction is not reciprocal, and the
+    split adds that back to the block it reads by transpose
+    (momwire#2494)."""
+    fat = dict(exact_kernel="auto", a=0.03, bend_exact_kernel=bend)
     with warnings.catch_warnings():
         warnings.simplefilter("error", RotationalSymmetryDeclined)
         s = BSplineSolver(
@@ -558,6 +562,7 @@ def test_a_lone_break_that_engages_the_exact_kernel_keeps_the_route():
     dense = BSplineSolver(**_lone(feed_break=True, **fat))
     assert dense.exact_kernel is True
     assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
+    assert (s.bend_exact_kernel_pairs > 0) is bend
 
 
 def test_the_split_carries_a_lone_break_outside_r(monkeypatch):
