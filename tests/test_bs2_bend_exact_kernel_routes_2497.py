@@ -16,7 +16,9 @@ every route that runs bs2's dense Python fill serves it:
   does not run on step aside by name with the off answer;
 - the executables have no route for it and refuse the variable by name
   (reach 1, no EXE_FEATURES row);
-- the C++ moments agree with the numpy route at bs2's three moment powers.
+- the C++ moments agree with the numpy route at bs2's three moment powers,
+  and the plan's C++ geometry passes and assembly (`_accel_bend_bs2.cpp`)
+  with their numpy references.
 """
 
 import math
@@ -242,3 +244,24 @@ def test_a_straight_wire_takes_no_pairs():
     assert _z(on) == _z(off)
     assert on.bend_exact_kernel_pairs == 0
     assert BB.STATS is not None
+
+
+@pytest.mark.skipif(not BB._HAVE_ACCEL, reason="momwire C++ accelerators not built")
+def test_the_cxx_plan_and_assembly_are_the_numpy_ones(monkeypatch):
+    """The star: five runs at a hub (right angles, inside the joint zone),
+    each radial bent by 40 degrees (outside it). The C++ pair search and
+    inside weight give the numpy reference's pairs in its order, and the
+    C++ assembly its Z, to the sums' rounding."""
+    zs, plans = {}, {}
+    for use in (True, False):
+        monkeypatch.setattr(BB, "USE_ACCEL", use)
+        BB.clear()
+        s = _star(bend_exact_kernel=True)
+        zs[use] = _z(s)
+        plans[use] = next(iter(BB._PLANS.values()))
+    a, b = plans[True], plans[False]
+    assert a.n_pairs == b.n_pairs > 0
+    for name in ("c", "h", "a1", "a0", "b"):
+        assert np.allclose(getattr(a, name), getattr(b, name), rtol=0, atol=1e-15)
+    assert np.allclose(a.Wu, b.Wu, rtol=1e-14, atol=0)
+    assert abs(zs[True] - zs[False]) / abs(zs[False]) < 1e-12
