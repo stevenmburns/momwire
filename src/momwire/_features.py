@@ -1819,7 +1819,7 @@ FEATURES: dict[str, Feature] = {
             name="bend_exact_kernel",
             reach=1,
             env="MOMWIRE_X_BEND_EXACT_KERNEL",
-            solvers=("razor",),
+            solvers=("razor", "bspline"),
             kind="python",
             issue=2494,
             since="2026-12-24",
@@ -1831,20 +1831,32 @@ FEATURES: dict[str, Feature] = {
                 "tests/test_bend_exact_kernel_edge_2494.py",
                 "tests/test_bend_exact_kernel_routes_2494.py",
                 "tests/data/bend_exact_kernel_2494/*",
+                "src/momwire/_bend_exact_kernel_bs2.py",
+                "tests/test_bs2_bend_exact_kernel_2497.py",
+                "tests/test_bs2_bend_exact_kernel_routes_2497.py",
+                "tests/data/bs2_bend_exact_kernel_2497/*",
             ),
-            label="razor2p: exact kernel at bends",
+            label="exact kernel at bends",
             summary=(
-                "Gives razor2p's segment pairs that meet at a bend, where one "
-                "segment's centre sits inside its fat neighbour, the exact "
-                "kernel of the wire's surface instead of the thin-wire series, "
-                "as straight neighbours already get. Moves the answer toward the "
-                "converged one on curved wire meshed in short segments (loops, "
-                "arcs, helices of thick wire); a straight wire is unchanged. It "
-                "acts where the exact kernel does."
+                "Gives segment pairs that meet at a bend, where one segment's "
+                "centre sits inside its fat neighbour, the exact kernel of the "
+                "wire's surface instead of the thin-wire series, as straight "
+                "neighbours already get (razor2p and bs2). Moves the answer "
+                "toward the converged one on curved wire meshed in short "
+                "segments (loops, arcs, helices of thick wire); a straight wire "
+                "is unchanged. It acts where the exact kernel does."
             ),
             drift=8e-2,
             offer=True,
             corrects=2494,
+            families=(
+                # bspline (momwire#2497): the same kernel, region and pair
+                # search, through bs2's Galerkin moments
+                # (`_bend_exact_kernel_bs2`). Python at reach 1, as razor2p's
+                # row; the executables have no route for it and refuse the
+                # variable. Drift: see the comment above the entry.
+                FamilyReach("bspline", reach=1, kind="python", drift=8e-2),
+            ),
         ),
     )
 }

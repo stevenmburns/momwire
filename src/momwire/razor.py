@@ -1169,10 +1169,8 @@ def _path_segments(s_a, s_b, n_obs):
     ).ravel()
 
 
-class BendExactKernelDeclined(UserWarning):
-    """`bend_exact_kernel=True` (momwire#2494) on a fill it does not act on:
-    one where the coaxial exact-kernel correction does not run, or a deck
-    with buried wires. The answer is the flag-off one there."""
+# One warning for both families (bs2's is momwire#2497), kept importable here.
+BendExactKernelDeclined = _bend_exact_kernel.BendExactKernelDeclined
 
 
 class _PreparedChunks(_schedule.Prepared):
