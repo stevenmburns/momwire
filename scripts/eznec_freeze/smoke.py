@@ -7,7 +7,7 @@ Usage::
 The argument is a LAUNCHER — the native client EZNEC points at — and every
 gate below runs the bundle end to end: launcher, spawned engine, printout.
 
-Fifteen gates, derived from the seam's own contract (momwire#497 U1):
+Sixteen gates, derived from the seam's own contract (momwire#497 U1):
 
 1. **Byte identity** — on decks that serve, the bundle's printout must
    equal ``python -m momwire.dropin.nec5``'s byte for byte (the printout carries no
@@ -146,6 +146,15 @@ Fifteen gates, derived from the seam's own contract (momwire#497 U1):
    deck with junction rows of three and two entries as the module does, byte
    for byte, at the default and with ``MOMWIRE_X_KCL_NULLSPACE=0`` (the Schur
    route, a warm server keyed apart: gate 13 holds that key).
+16. **The exact kernel at bends** (momwire#2494, #2497) --
+   ``bend_exact_kernel``, opt-in and promoted toward reach 5 (Steve,
+   2026-12-25), the drop-in among it.  Each NEC-5 launcher (bs2 and
+   razor2p) and the NEC-4.2 default (bs2) answers an invented bent fat wire
+   under ``MOMWIRE_X_BEND_EXACT_KERNEL=1`` as the module does under the same
+   variable (byte for byte; the NEC-4.2 slot's wall-clock fields masked as
+   gate 10 masks them), line 2 names the feature, and the answer is not the
+   default one (the correction ran, in a warm server keyed apart: gate 13
+   holds that key).
 
 Gate 4 exists because momwire#628 was exactly that bug on the other route:
 a copy named for one engine served another, and the printout was internally
@@ -1028,6 +1037,7 @@ _IDENTITY_CASES: tuple[dict[str, str], ...] = (
     {"MOMWIRE_X_FACTORED_COLUMNS": "0"},
     {"MOMWIRE_X_FACTORED_COLUMNS": "1"},
     {"MOMWIRE_X_KCL_NULLSPACE": "0"},
+    {"MOMWIRE_X_BEND_EXACT_KERNEL": "1"},
     {"omp_num_threads": " 2 "},
     {"MOMWIRE_JUNCTION_RULE": "kcl"},
     {
@@ -1422,6 +1432,77 @@ def _gate_kcl(exe: Path, work: Path, env: dict[str, str]) -> int:
     return failures
 
 
+# Gate 16's deck: two legs at 60 degrees, segments 1.2 radii long, fed on the
+# first: the shape of tests/test_bend_exact_kernel_routes_2494.py's BENT.
+BEND_DECK = (
+    "CM invented bent fat wire\nCE\n"
+    "GW 1 25 0 0 -.3 0 0 0 .01\n"
+    "GW 2 25 0 0 0 .26 0 .15 .01\n"
+    "GE 0\nFR 0 1 0 0 119.917\nEX 0 1 13 0 1\nXQ\nEN\n"
+)
+BEND_ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
+
+
+def _gate_bend(exe: Path, work: Path, env: dict[str, str]) -> int:
+    """Gate 16 -- the exact kernel at bends (momwire#2494, #2497): asked for,
+    each NEC-5 launcher (bs2, razor2p) and the NEC-4.2 default (bs2) answers
+    a bent fat wire as the module does under the same variable, byte for byte
+    (NEC-4.2's wall-clock fields masked), line 2 names the feature, and the
+    answer moved from the default one, so the correction ran in the bundle."""
+    failures = 0
+    deck = work / "bend_fat_v.nec"
+    deck.write_text(BEND_DECK, encoding="latin-1", newline="")
+    cases = [(s, s.partition("nec5-")[2] or None, "nec5") for s in _nec5_launchers()]
+    cases += [(s, None, "nec4") for s in _nec4_launchers() if s == "momwire-nec42"]
+    for stem, basis, dialect in cases:
+        launcher = exe.with_name(f"{stem}{exe.suffix}")
+        if not launcher.is_file():
+            continue  # gates 9 and 10 name a missing launcher
+        outs = {}
+        for state in (None, "1"):
+            run_env = {k: v for k, v in env.items() if k.upper() != BEND_ENV}
+            if state is not None:
+                run_env[BEND_ENV] = state
+            tag = state or "default"
+            v_out = work / f"bend.{stem}.{tag}.frozen.out"
+            m_out = work / f"bend.{stem}.{tag}.module.out"
+            run([str(launcher), str(deck), str(v_out)], v_out, env=run_env)
+            kw = f"dialect={dialect!r}" + (f", basis={basis!r}" if basis else "")
+            run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys;from momwire.dropin.nec5._shell import main;"
+                    f"sys.exit(main(sys.argv[1:], {kw}))",
+                    str(deck),
+                    str(m_out),
+                ],
+                m_out,
+                env=run_env,
+            )
+            frozen = mask_wall_clock(v_out.read_bytes())
+            outs[state] = frozen
+            if frozen != mask_wall_clock(m_out.read_bytes()):
+                print(f"FAIL {launcher.name} ({BEND_ENV}={tag}): not the module's")
+                failures += 1
+            elif SOLVED not in frozen.decode("latin-1"):
+                print(f"FAIL {launcher.name} ({BEND_ENV}={tag}): did not serve")
+                failures += 1
+        on = outs.get("1", b"").decode("latin-1")
+        line2 = on.split("\n")[1] if on.count("\n") > 1 else ""
+        if "bend_exact_kernel" not in line2:
+            print(f"FAIL {launcher.name}: line 2 does not name the feature: {line2!r}")
+            failures += 1
+        elif outs.get("1") == outs.get(None):
+            print(f"FAIL {launcher.name}: {BEND_ENV}=1 answered the default bytes")
+            failures += 1
+        else:
+            v_on = work / f"bend.{stem}.1.frozen.out"
+            z = _nec5_feed_impedance(v_on) if dialect == "nec5" else feed_impedance(on)
+            print(f"ok   {launcher.name} ({BEND_ENV}=1): the module's, Z = {z}")
+    return failures
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
@@ -1471,6 +1552,7 @@ def main() -> int:
         failures += _gate_identity(exe, env)
         failures += _gate_nec2(exe, work, env)
         failures += _gate_kcl(exe, work, env)
+        failures += _gate_bend(exe, work, env)
     finally:
         stop(room)
 

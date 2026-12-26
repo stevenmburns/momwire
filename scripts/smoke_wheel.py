@@ -26,6 +26,12 @@ What it checks, and why each one is here rather than assumed:
     and macOS Python levels' only solve through the built wheel: a junction
     deck takes the reduction and agrees with the Schur route within the
     registry's drift.
+  * **the exact kernel at bends.** `bend_exact_kernel` (momwire#2494,
+    #2497) is promoted toward reach 5 (Steve, 2026-12-25), and its pair
+    moments, pair search and assembly are C++ this wheel compiled with the
+    platform's own compiler and libm. Asked for on a bent fat wire, on
+    razor2p and bs2: it took pairs, moved Zin by more than nothing and no
+    more than its declared drift, and the C++ route is its numpy reference.
 
 Deliberately has NO test dependencies (no pytest, no scikit-rf) and reads no
 repository fixtures: it must run in the same bare environment a user has.
@@ -171,8 +177,105 @@ def main() -> int:
     if not rel <= drift:
         raise SystemExit(f"FAIL: kcl_nullspace moved Zin {rel:.2e}, over {drift:.0e}")
 
+    _smoke_bend_exact_kernel(np, _features)
+
     print("OK")
     return 0
+
+
+def _smoke_bend_exact_kernel(np, _features) -> None:
+    """`bend_exact_kernel` (momwire#2494 razor2p, #2497 bs2), asked for on a
+    bent fat wire through the built wheel: the correction took pairs, moved
+    Zin by more than 1e-6 and no more than the registry's drift, and its C++
+    (pair moments; bs2's pair search, inside weight and assembly) is the numpy
+    reference to the sums' rounding. Held here because no other gate of the
+    Windows and macOS Python levels runs that C++ (tests/
+    test_bend_exact_kernel_2494.py and test_bs2_bend_exact_kernel_routes_2497.py
+    hold the same agreement in the Linux and macOS suites)."""
+    import warnings
+
+    from momwire import _bend_exact_kernel as BK
+    from momwire import _bend_exact_kernel_bs2 as BB
+    from momwire.bspline import BSplineSolver
+    from momwire.razor import RazorSolver
+
+    if not (BK._HAVE_ACCEL and BB._HAVE_ACCEL):
+        raise SystemExit(
+            "FAIL: the wheel's accelerator carries no bend_exact_kernel C++ "
+            f"(razor2p moments {BK._HAVE_ACCEL}, bs2 {BB._HAVE_ACCEL})"
+        )
+    drift = _features.FEATURES["bend_exact_kernel"].drift
+    # Two legs at 60 degrees, segments shorter than the radius: the shapes of
+    # tests/test_bend_exact_kernel_routes_2494.py and
+    # tests/test_bs2_bend_exact_kernel_routes_2497.py.
+    razor = dict(
+        wires=[
+            [(0.0, 0.0, -0.3), (0.0, 0.0, 0.0)],
+            [(0.0, 0.0, 0.0), (0.26, 0.0, 0.15)],
+        ],
+        nsegs=25,
+        wire_radius=0.01,
+        wavelength=2.5,
+        feed_wire_index=0,
+        feed_arclength=0.15,
+        extended_kernel=True,
+        exact_kernel=True,
+        nec5_quadrature=True,
+    )
+    bs2 = dict(
+        wires=[np.array([(0.0, 0.0, -0.3), (0.0, 0.0, 0.0), (0.26, 0.0, 0.15)])],
+        n_per_edge_per_wire=[[50, 50]],
+        wire_radius=0.01,
+        wavelength=2.5,
+        feeds=[(0, 0.15, 1 + 0j)],
+        extended_kernel=True,
+        exact_kernel=True,
+    )
+
+    def solve(cls, kw, on):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            s = cls(**kw, bend_exact_kernel=on)
+            z = complex(np.atleast_1d(s.compute_impedance()[0])[0])
+        return z, s
+
+    for label, cls, kw, mods in (
+        ("razor2p", RazorSolver, razor, (BK,)),
+        ("bs2", BSplineSolver, bs2, (BK, BB)),
+    ):
+        z_off, _ = solve(cls, kw, False)
+        z_on, on = solve(cls, kw, True)
+        olds = [m.USE_ACCEL for m in mods]
+        try:
+            for m in mods:
+                m.USE_ACCEL = False
+                m.clear()
+            z_np, _ = solve(cls, kw, True)
+        finally:
+            for m, old in zip(mods, olds, strict=True):
+                m.USE_ACCEL = old
+                m.clear()
+        rel = abs(z_on - z_off) / abs(z_off)
+        cx = abs(z_on - z_np) / abs(z_np)
+        print(
+            f"bend {label:7s} {on.bend_exact_kernel_pairs} pairs, |dZ|/|Z| on-off "
+            f"{rel:.1e} (drift {drift:.0e}), C++ - numpy {cx:.1e}"
+        )
+        if on.bend_exact_kernel_declined is not None or on.bend_exact_kernel_pairs <= 0:
+            raise SystemExit(
+                f"FAIL: bend_exact_kernel did not act on {label}'s bent fat wire "
+                f"({on.bend_exact_kernel_declined!r})"
+            )
+        if not 1e-6 < rel <= drift:
+            raise SystemExit(
+                f"FAIL: bend_exact_kernel moved {label}'s Zin by {rel:.2e}, "
+                f"outside (1e-6, {drift:.0e}]"
+            )
+        if not cx < 1e-10:
+            raise SystemExit(
+                f"FAIL: bend_exact_kernel's C++ is {cx:.2e} from its numpy reference "
+                f"on {label}"
+            )
 
 
 if __name__ == "__main__":
