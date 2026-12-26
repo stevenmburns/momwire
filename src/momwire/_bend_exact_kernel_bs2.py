@@ -57,9 +57,47 @@ w the region weight at each (observer node, source) pair,
 
     dJ[i, j][p, q] = sum_n W_n u_n^p w_nj (N_exact - N_base)_q(u_n),
 
-and dJ is assembled as every off-edge moment table is (`assemble`): the
+and dJ is assembled as every off-edge moment table is (`apply`): the
 vector term t_i.t_j P_a^T dJ P_b, the scalar term the derivative
 polynomials' over the d x d corner.
+
+Reciprocity (momwire#2503). bs2 tests with its expansion functions, so its
+operator is symmetric, Z[m, n] = Z[n, m], wherever its kernel is symmetric in
+the two points; the split route reads a block by that identity
+(`_substructure`). The one-sided table above is not: dJ[i, j] = dJ[j, i]^T
+needs K_ij(u, v) = K_ji(v, u), and the model breaks that by construction:
+
+* the kernel: the observer point on its axis stands for its surface ring,
+  at rho' = sqrt(rho^2 + a0^2) from the source axis, rho measured from the
+  SOURCE's axis. Swapping the roles measures rho from the other axis, and
+  at a bend the two differ: at a right-angle joint a node u from the joint
+  sees K2(v; sqrt(u^2 + a^2), a), its mirror K2(u; sqrt(v^2 + a^2), a);
+  equal only at u = v and in the coaxial limit;
+* the weights: the region (rho and the gap from the source), `joint_weight`
+  and `inside_weight` are evaluated at observer nodes, so a pair can be
+  selected or zeroed one way only.
+
+Measured at the dense matrix, max|dZ - dZ^T| / max|dZ|, on the lone 30 mm
+radial of tests/test_feed_break_routes_2407.py, the Sommerfeld head deck of
+tests/test_sector_exact_kernel_2407.py and the fixtures B (the loop, N 108)
+and D (the 90-degree V, N 48): 0.60, 4.2e-3, 2.8e-3 and 1.0, the same to
+three figures for 4, 8, 16 or 32 observer points per panel, so none of it is
+quadrature. The weights carry most of it where they act (`joint_weight` and
+`inside_weight` at 1: 6.7e-3 lone, 1.1e-3 Sommerfeld), the kernel the rest
+(B with every weight, the region's included, at 1: still 2.8e-3). The
+asymmetry is the model's, and O(1) at a joint, so it cannot be bounded away;
+neither side's reading is the better one, each being the same surface-ring
+approximation from one end.
+
+So the correction is the Galerkin projection of the symmetrised kernel,
+(K_ij(u, v) + K_ji(v, u)) / 2, weights included: dZ = (dZ_1 + dZ_1^T) / 2,
+dZ_1 the one-sided table above. Each node pair adds half its moments to the
+UNORDERED segment pair, transposed where the observer is the pair's second
+segment, and the assembly adds each term at (m, n) and (n, m) in the same
+order, so the correction is symmetric to the bit. Against the one-sided
+table, Zin moves by at most 1.3e-7 relative on loop B and 1.6e-4 on the
+90-degree V (N 16 to 432), a tenth of what the correction itself moves there
+(momwire#2503).
 
 The region, the owner labels and the pair search are razor2p's
 (`_bend_exact_kernel.region_weight`, `_owner_labels`, `select_pairs`): the
@@ -108,7 +146,7 @@ TAPER_TAN1 = 2.0
 # The plan's geometry passes in C++ (`_accel_bend_bs2.cpp`) where built;
 # the numpy reference otherwise (tests switch this to compare the two).
 USE_ACCEL = True
-_HAVE_ACCEL = _acc is not None and hasattr(_acc, "bend_bs2_2497")
+_HAVE_ACCEL = _acc is not None and hasattr(_acc, "bend_bs2_2503")
 # The base's inner rule (`base_point_moments`): `_bspline_close_pairs`'.
 NQ_BASE = 8
 BASE_GROWTH = 2.0
@@ -568,6 +606,7 @@ class Plan:
         "b",
         "Wu",
         "sp_inv",
+        "flip",
         "n_sp",
         "si",
         "sj",
@@ -699,8 +738,13 @@ def build_plan(seg_l, seg_r, tangents, seg_a, supp_seg, polys):
     # NEC-2 Theory Manual p. 30's surface point, a0 the OBSERVER's radius.
     p.a1 = np.hypot(rho, p.a0)
     p.b = seg_a[pj]
-    p.Wu = (W * w)[:, None] * u[:, None] ** np.arange(nd)
-    sp_key = oi * n_seg + pj
+    # Reciprocity (momwire#2503, the module docstring): each node pair adds
+    # half its moments to the UNORDERED segment pair, transposed where the
+    # observer is the pair's second segment, and the assembly writes both
+    # orientations.
+    p.Wu = 0.5 * (W * w)[:, None] * u[:, None] ** np.arange(nd)
+    p.flip = (oi > pj).astype(np.int8)
+    sp_key = np.minimum(oi, pj) * n_seg + np.maximum(oi, pj)
     sp, p.sp_inv = np.unique(sp_key, return_inverse=True)
     p.sp_inv = p.sp_inv.ravel()
     p.n_sp = int(sp.size)
@@ -770,13 +814,16 @@ def moment_difference(plan, k, ek):
 
 
 def segment_moments(plan, dN):
-    """(n_sp, nd, nd) dJ over the plan's segment pairs (the numpy reference's
-    first half; `apply` does it in C++ where built)."""
+    """(n_sp, nd, nd) dJ over the plan's unordered segment pairs (si, sj),
+    the first index si's polynomial power: a node on sj adds its table
+    transposed (the numpy reference's first half; `apply` does it in C++
+    where built)."""
     nd = plan.nd
     dJ = np.empty((plan.n_sp, nd, nd), dtype=np.complex128)
+    flip = plan.flip.astype(bool)
     for p in range(nd):
         for q in range(nd):
-            val = plan.Wu[:, p] * dN[q]
+            val = np.where(flip, plan.Wu[:, q] * dN[p], plan.Wu[:, p] * dN[q])
             dJ[:, p, q] = np.bincount(
                 plan.sp_inv, weights=val.real, minlength=plan.n_sp
             ) + 1j * np.bincount(plan.sp_inv, weights=val.imag, minlength=plan.n_sp)
@@ -815,10 +862,9 @@ def _terms(plan):
 
 def entries(plan, dN, omega, eps, mu):
     """``(rows, cols, values)``: `apply`'s addends as sparse entries of the
-    full n x n matrix, one per (row, col), by the numpy reference. For a
-    reader that needs the correction on its own: it is NOT reciprocal (the
-    observer side takes a quadrature rule and the surface-point radius, the
-    source side exact moments), so entry (m, n) differs from (n, m)."""
+    full n x n matrix, one per (row, col), by the numpy reference: each
+    segment pair's terms at (m, n) and at (n, m), so the entries are
+    symmetric (momwire#2503)."""
     n = plan.n_basis
     cA, cP = 1j * omega * mu, 1.0 / (1j * omega * eps)
     dJ = segment_moments(plan, dN)
@@ -827,13 +873,22 @@ def entries(plan, dN, omega, eps, mu):
     val = cA * np.einsum("tk,tk->t", t_A, D) + cP * np.einsum("tk,tk->t", t_P, D)
     acc = np.bincount(z_inv, weights=val.real, minlength=z_hit.size)
     acc = acc + 1j * np.bincount(z_inv, weights=val.imag, minlength=z_hit.size)
-    return z_hit // n, z_hit % n, acc
+    rows, cols = z_hit // n, z_hit % n
+    key, inv = np.unique(
+        np.concatenate([rows * n + cols, cols * n + rows]), return_inverse=True
+    )
+    inv = inv.ravel()
+    both = np.concatenate([acc, acc])
+    out = np.bincount(inv, weights=both.real, minlength=key.size)
+    out = out + 1j * np.bincount(inv, weights=both.imag, minlength=key.size)
+    return key // n, key % n, out
 
 
 def apply(plan, dN, omega, eps, mu, Z, row_of=None):
-    """Z += the off-edge assembly of the plan's pairs: dJ over each segment
-    pair, then for each (observer wing, source wing) the vector term
-    jwmu t_i.t_j P_a^T dJ P_b and the scalar term 1/(jw eps) dP_a^T dJ dP_b.
+    """Z += the off-edge assembly of the plan's pairs: dJ over each unordered
+    segment pair, then for each (wing a of si, wing b of sj) the vector term
+    jwmu t_i.t_j P_a^T dJ P_b plus the scalar term 1/(jw eps) dP_a^T dJ dP_b,
+    added at (m, n) and at (n, m) (momwire#2503).
     `row_of`: an observer restriction's row map (-1 for a row not held).
     C++ (`bend_bs2_assemble`) where built, the numpy reference otherwise."""
     if plan.n_sp == 0:
@@ -846,6 +901,7 @@ def apply(plan, dN, omega, eps, mu, Z, row_of=None):
         rmap = np.zeros(0, dtype=np.int64) if row_of is None else np.asarray(row_of)
         _acc.bend_bs2_assemble(
             plan.sp_inv,
+            plan.flip,
             plan.Wu,
             np.ascontiguousarray(dN),
             plan.si,
