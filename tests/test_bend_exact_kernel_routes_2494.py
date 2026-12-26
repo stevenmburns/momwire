@@ -13,8 +13,9 @@ that runs razor2p's Python fill serves it unchanged:
   twin (wire plus image, fed antisymmetrically), the correction being in
   the free-space block of both;
 - the C++ front and solve routes decline to the Python route by name;
-- a buried deck, and a fill the coaxial correction does not run on, step
-  aside by name with the off answer.
+- a straight buried deck has no bent pair, so it is the off answer; a fill
+  the coaxial correction does not run on steps aside by name with the off
+  answer (bent buried decks: tests/test_razor_bend_exact_kernel_buried_2494.py).
 """
 
 import warnings
@@ -198,7 +199,7 @@ def test_a_straight_fat_wire_keeps_the_cxx_front_route():
     assert on.bend_exact_kernel_pairs == 0
 
 
-def test_a_buried_deck_steps_aside_with_the_off_answer():
+def test_a_straight_buried_deck_is_the_off_answer():
     kw = dict(
         # A vertical clear of the plane over a detached buried radial.
         wires=[
@@ -222,7 +223,7 @@ def test_a_buried_deck_steps_aside_with_the_off_answer():
         warnings.simplefilter("error", BendExactKernelDeclined)
         z_on = on.compute_impedance()[0]
     z_off = _quiet(RazorSolver(**kw, bend_exact_kernel=False).compute_impedance)[0]
-    assert "buried" in on.bend_exact_kernel_declined
+    assert on.bend_exact_kernel_declined is None
     assert on.bend_exact_kernel_pairs == 0
     assert np.array_equal(np.atleast_1d(z_on), np.atleast_1d(z_off))
 

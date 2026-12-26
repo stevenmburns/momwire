@@ -1808,9 +1808,12 @@ FEATURES: dict[str, Feature] = {
         # as (4a/gap)^2 past four radii and the pair dropped at sixteen
         # (`region_weight`: a hard edge at rho = a would be a 9 to 24 % jump
         # in the pair's kernel). It acts where the coaxial exact-kernel
-        # correction acts, and steps aside, named, elsewhere (buried decks,
-        # the sector route, exact_kernel off, which "auto" is on a deck with
-        # no segment under 3a). Python-kind, its pair moments in C++
+        # correction acts, each buried medium's own fill included on
+        # razor2p (the below one at Re(k_m) under eps_m), and steps aside,
+        # named, elsewhere (a pair spanning the air/soil interface, bs2's
+        # buried decks, the sector route, exact_kernel off, which "auto" is
+        # on a deck with no segment under 3a). Python-kind, its pair moments
+        # in C++
         # (`_accel_bend_exact_kernel.cpp`, the point TU's inline text; the
         # numpy reference where unbuilt): the module's C++ front and
         # prototype routes decline it to the Python route. The executables
@@ -1930,6 +1933,8 @@ FEATURES: dict[str, Feature] = {
                 "src/momwire/_razor_bend_core.*",
                 "tests/test_razor_bend_exact_kernel_exe_2494.py",
                 "tests/data/razor_bend_exact_kernel_exe_2494/*",
+                "tests/test_razor_bend_exact_kernel_buried_2494.py",
+                "tests/data/razor_bend_exact_kernel_buried_2494/*",
                 "src/momwire/_bend_exact_kernel_bs2.py",
                 "src/momwire/_accel_bend_bs2.cpp",
                 "tests/test_bs2_bend_exact_kernel_2497.py",
