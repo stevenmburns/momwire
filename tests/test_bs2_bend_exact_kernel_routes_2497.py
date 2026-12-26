@@ -35,7 +35,7 @@ from momwire import _features
 from momwire._bend_exact_kernel import BendExactKernelDeclined
 from momwire.hmatrix import HMatrixSolver
 
-pytestmark = pytest.mark.reach(1)
+pytestmark = pytest.mark.reach(5)
 
 ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
 ROOT = Path(__file__).resolve().parent.parent
@@ -267,3 +267,88 @@ def test_the_cxx_plan_and_assembly_are_the_numpy_ones(monkeypatch):
         assert np.allclose(getattr(a, name), getattr(b, name), rtol=0, atol=1e-15)
     assert np.allclose(a.Wu, b.Wu, rtol=1e-14, atol=0)
     assert abs(zs[True] - zs[False]) / abs(zs[False]) < 1e-12
+
+
+# ---- reach 5 (2026-12-26; Steve 12-25: promote through every level) ----------
+#
+# Line 2 names `+bend_exact_kernel` with no "uncertified on this platform" on
+# every Python and drop-in level (1 to 5, each configuration as
+# `current_level` places it), on both families that honour it; every
+# executable is past its reach.
+
+_PY_LEVELS = [
+    ("python", "linux", "avx2", "ak-linux-avx2"),
+    ("python", "linux", "sse2", "ak-linux-sse2"),
+    ("python", "linux", None, "ak-linux-sse2"),
+    ("python", "win32", "avx2", "ak-windows"),
+    ("python", "win32", "sse2", "ak-windows"),
+    ("dropin", "linux", "avx2", "dropin-linux-windows"),
+    ("dropin", "win32", "sse2", "dropin-linux-windows"),
+    ("python", "darwin", "neon", "macos"),
+    ("dropin", "darwin", "neon", "macos"),
+]
+
+
+def _only_bend(monkeypatch):
+    for f in _features.FEATURES.values():
+        monkeypatch.delenv(f.env, raising=False)
+        for alias in f.aliases:
+            monkeypatch.delenv(alias, raising=False)
+    monkeypatch.setenv(ENV, "1")
+
+
+@pytest.mark.parametrize(
+    ("context", "platform", "variant", "level_id"),
+    _PY_LEVELS,
+    ids=[f"{c}-{p}-{v}" for c, p, v, _ in _PY_LEVELS],
+)
+def test_line_2_is_certified_on_every_python_and_dropin_level(
+    context, platform, variant, level_id, monkeypatch
+):
+    F = _features
+    _only_bend(monkeypatch)
+    monkeypatch.setattr(F.sys, "platform", platform)
+    monkeypatch.setattr(F, "_loaded_variant", lambda: variant)
+    level = F.current_level(context)
+    assert level == F._level(level_id) <= F.FEATURES["bend_exact_kernel"].reach
+    for basis in ("bs2", "razor2p"):
+        assert F.stamp(context, solver=F.basis_solver(basis)) == "+bend_exact_kernel"
+
+
+@pytest.mark.parametrize(
+    ("basis", "platform", "toolchain"),
+    [
+        ("nec5-bs2", "win32", None),
+        ("nec5-bs2", "win32", "mingw"),
+        ("nec5-razor2p", "linux", None),
+        ("nec5-bs2", "darwin", None),
+        ("nec42-bs2", "linux", None),
+    ],
+)
+def test_no_executable_level_is_certified(basis, platform, toolchain):
+    kw = dict(basis=basis, platform=platform, toolchain=toolchain)
+    assert not _features.certified("bend_exact_kernel", "exe", **kw)
+
+
+_BEND_DECK = (
+    "CM invented bent fat wire\nCE\n"
+    "GW 1 25 0 0 -.3 0 0 0 .01\n"
+    "GW 2 25 0 0 0 .26 0 .15 .01\n"
+    "GE 0\nFR 0 1 0 0 119.917\nEX 0 1 13 0 1\nXQ\nEN\n"
+)
+
+
+@pytest.mark.parametrize("basis", ["bs2", "razor2p"])
+def test_the_dropin_entry_names_it_certified(basis, monkeypatch):
+    """The real drop-in route (context "dropin", level 4 on Linux): line 2
+    ends `+bend_exact_kernel` with no "uncertified" note, and the answer is
+    not the default one."""
+    from momwire.dropin.nec5 import _shell
+
+    _only_bend(monkeypatch)
+    on = _quiet(lambda: _shell.render(_BEND_DECK, basis=basis))
+    monkeypatch.delenv(ENV)
+    off = _quiet(lambda: _shell.render(_BEND_DECK, basis=basis))
+    line2 = on.split("\n")[1]
+    assert line2.endswith(" +bend_exact_kernel"), line2
+    assert on.split("\n")[2:] != off.split("\n")[2:]

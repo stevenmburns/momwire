@@ -31,7 +31,7 @@ from momwire import _exact_kernel
 from momwire.dropin.nec5._shell import close_deck, render
 from momwire.razor import BendExactKernelDeclined
 
-pytestmark = pytest.mark.reach(1)
+pytestmark = pytest.mark.reach(5)
 
 DATA = Path(__file__).resolve().parent / "data" / "bend_exact_kernel_2494"
 ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"

@@ -31,7 +31,7 @@ from momwire import BSplineSolver
 from momwire import _bend_exact_kernel_bs2 as BB
 from momwire.dropin.nec5._shell import close_deck, render
 
-pytestmark = pytest.mark.reach(1)
+pytestmark = pytest.mark.reach(5)
 
 DATA = Path(__file__).resolve().parent / "data" / "bs2_bend_exact_kernel_2497"
 ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
