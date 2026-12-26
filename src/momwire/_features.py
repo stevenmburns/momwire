@@ -1795,11 +1795,12 @@ FEATURES: dict[str, Feature] = {
         # in the pair's kernel). It acts where the coaxial exact-kernel
         # correction acts, and steps aside, named, elsewhere (buried decks,
         # the sector route, exact_kernel off, which "auto" is on a deck with
-        # no segment under 3a). Python at reach 1, its pair moments in C++
+        # no segment under 3a). Python-kind, its pair moments in C++
         # (`_accel_bend_exact_kernel.cpp`, the point TU's inline text; the
         # numpy reference where unbuilt): the C++ front and prototype routes
         # decline it to the Python route, and the executables refuse the
-        # variable.
+        # variable (no EXE_FEATURES row; their levels, 6 on, are past its
+        # reach).
         #
         # A correction (Steve 12-23: "a modification to the kernels for
         # faceted abutments"; 12-24: start the build). |dZin|/|Zin| against
@@ -1819,6 +1820,21 @@ FEATURES: dict[str, Feature] = {
         # Opt-in (Steve 12-25): promote it through all the levels, then flip
         # the default once, at reach 5.
         #
+        # Reach history. Reach 1 (2026-12-24), the hosted app. Reach 5
+        # (2026-12-26, momwire#2494): every Python and drop-in level, Linux
+        # avx2 and sse2, Windows, the drop-in on Linux and Windows (all three
+        # dialects), macOS. Not 6 on: the executables carry no route for it.
+        # Certified by: the feature's suites in the Linux lane (level 1) and
+        # test-macos (5); the same suites run on Rocketlake with
+        # MOMWIRE_FORCE_VARIANT=sse2 (2: 128 passed; the Skylake nightly's
+        # sse2 cells run the corpus at the defaults, so not the feature);
+        # scripts/smoke_wheel.py's bend check on the Windows and macOS wheels
+        # (3, 5: C++ against the numpy reference, pairs taken, Zin moved
+        # within the drift); scripts/eznec_freeze/smoke.py's gate 16 on the
+        # avx2 and win7 bundles (4: each NEC-5 launcher and NEC-4.2's bs2
+        # answer a bent fat deck as the module does under the variable).
+        # Still off by default; default-on is its own, later PR.
+        #
         # The promotion record. razor2p (PR #2495): ga_324 72.319 against
         # NEC-5's 72.364, arc_600 333.41 against 332.58. bs2 (PR #2500): loop
         # B, a = 1 cm, Aitken 0.004 % where off is 13-17 % off; the tapered
@@ -1833,7 +1849,7 @@ FEATURES: dict[str, Feature] = {
         # served keyword, AK#2317); elsewhere stepping aside is silent.
         Feature(
             name="bend_exact_kernel",
-            reach=1,
+            reach=5,
             env="MOMWIRE_X_BEND_EXACT_KERNEL",
             solvers=("razor", "bspline"),
             kind="python",
@@ -1851,6 +1867,7 @@ FEATURES: dict[str, Feature] = {
                 "src/momwire/_accel_bend_bs2.cpp",
                 "tests/test_bs2_bend_exact_kernel_2497.py",
                 "tests/test_bs2_bend_exact_kernel_routes_2497.py",
+                "tests/test_bs2_bend_reciprocity_2503.py",
                 "tests/data/bs2_bend_exact_kernel_2497/*",
             ),
             label="exact kernel at bends",
@@ -1869,10 +1886,11 @@ FEATURES: dict[str, Feature] = {
             families=(
                 # bspline (momwire#2497): the same kernel, region and pair
                 # search, through bs2's Galerkin moments
-                # (`_bend_exact_kernel_bs2`). Python at reach 1, as razor2p's
-                # row; the executables have no route for it and refuse the
-                # variable. Drift: see the comment above the entry.
-                FamilyReach("bspline", reach=1, kind="python", drift=8e-2),
+                # (`_bend_exact_kernel_bs2`). Python, at the feature's reach
+                # (5) as razor2p's row; the executables have no route for it
+                # and refuse the variable. Drift: see the comment above the
+                # entry.
+                FamilyReach("bspline", reach=5, kind="python", drift=8e-2),
             ),
         ),
     )

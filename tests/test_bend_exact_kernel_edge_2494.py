@@ -24,7 +24,7 @@ from momwire import RazorSolver
 from momwire import _bend_exact_kernel as B
 from momwire._bspline_kernels import _EK
 
-pytestmark = pytest.mark.reach(1)
+pytestmark = pytest.mark.reach(5)
 
 A = 0.01
 LAM = 2.0

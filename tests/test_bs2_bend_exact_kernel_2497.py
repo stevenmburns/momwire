@@ -42,7 +42,7 @@ from momwire._bspline_close_pairs import _gl01, _graded_pair
 from momwire.dropin.nec5._shell import close_deck, render
 from momwire.hmatrix import HMatrixSolver
 
-pytestmark = pytest.mark.reach(1)
+pytestmark = pytest.mark.reach(5)
 
 DATA = Path(__file__).resolve().parent / "data" / "bs2_bend_exact_kernel_2497"
 ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
