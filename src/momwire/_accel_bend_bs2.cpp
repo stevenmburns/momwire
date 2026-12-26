@@ -273,18 +273,23 @@ static arr_d inside_py(arr_d pts, arr_i node_seg, arr_d seg_l, arr_d seg_t, arr_
 
 using cd = std::complex<double>;
 using arr_c = py::array_t<cd, py::array::c_style | py::array::forcecast>;
+using arr_i8 = py::array_t<int8_t, py::array::c_style | py::array::forcecast>;
 
 // Z += the off-edge Galerkin assembly of the plan's pairs
-// (`_bend_exact_kernel_bs2.assemble`, whose numpy reference this is):
-// dJ[sp][p][q] = sum over the segment pair's nodes of Wu[n][p] dN[q][n],
-// then for each (observer wing, source wing) of the pair
-// Z[m][n] += cA td pa.dJ.pb + cP dpa.dJ.dpb. Single-threaded, in the
-// plan's order: the sums are a function of the plan alone.
-static void assemble_py(arr_i sp_inv, arr_d Wu, arr_c dN, arr_i si, arr_i sj, arr_d td,
-                        arr_i basis, arr_d Pw, arr_d dPw, cd cA, cd cP, arr_i row_of,
-                        py::array_t<cd> Z) {
+// (`_bend_exact_kernel_bs2.apply`, whose numpy reference this is):
+// dJ[sp][p][q] = sum over the unordered segment pair's nodes of
+// Wu[n][p] dN[q][n], into [q][p] where flip[n] (the node is on the pair's
+// second segment), then for each (wing a of si, wing b of sj)
+// v = cA td pa.dJ.pb + cP dpa.dJ.dpb, added at Z[m][n] AND at Z[n][m]: the
+// correction is reciprocal by construction (momwire#2503; Wu carries the
+// half). Single-threaded, in the plan's order: the sums are a function of
+// the plan alone.
+static void assemble_py(arr_i sp_inv, arr_i8 flip, arr_d Wu, arr_c dN, arr_i si, arr_i sj,
+                        arr_d td, arr_i basis, arr_d Pw, arr_d dPw, cd cA, cd cP,
+                        arr_i row_of, py::array_t<cd> Z) {
     const int64_t P = sp_inv.size(), S = si.size();
     if (Wu.ndim() != 2 || Wu.shape(0) != P) throw std::runtime_error("bend_bs2_assemble: Wu");
+    if (flip.size() != P) throw std::runtime_error("bend_bs2_assemble: flip");
     const int64_t nd = Wu.shape(1);
     if (dN.ndim() != 2 || dN.shape(0) != nd || dN.shape(1) != P)
         throw std::runtime_error("bend_bs2_assemble: dN");
@@ -295,6 +300,7 @@ static void assemble_py(arr_i sp_inv, arr_d Wu, arr_c dN, arr_i si, arr_i sj, ar
     if (Z.ndim() != 2) throw std::runtime_error("bend_bs2_assemble: Z must be 2-D");
     const int64_t *SI = sp_inv.data(), *I = si.data(), *J = sj.data(), *B = basis.data(),
                   *R = row_of.data();
+    const int8_t *F = flip.data();
     const int64_t n_row_map = row_of.size();
     const double *W = Wu.data(), *T = td.data(), *PW = Pw.data(), *DP = dPw.data();
     const cd *DN = dN.data();
@@ -305,9 +311,10 @@ static void assemble_py(arr_i sp_inv, arr_d Wu, arr_c dN, arr_i si, arr_i sj, ar
         py::gil_scoped_release release;
         for (int64_t n = 0; n < P; ++n) {
             cd *d = dJ.data() + (size_t)SI[n] * nd * nd;
+            const int64_t sp = F[n] ? 1 : nd, sq = F[n] ? nd : 1;
             for (int64_t p = 0; p < nd; ++p) {
                 const double w = W[n * nd + p];
-                for (int64_t q = 0; q < nd; ++q) d[p * nd + q] += w * DN[q * P + n];
+                for (int64_t q = 0; q < nd; ++q) d[p * sp + q * sq] += w * DN[q * P + n];
             }
         }
         for (int64_t s = 0; s < S; ++s) {
@@ -315,15 +322,18 @@ static void assemble_py(arr_i sp_inv, arr_d Wu, arr_c dN, arr_i si, arr_i sj, ar
             for (int64_t ea = 0; ea < E; ++ea) {
                 const int64_t m = B[I[s] * E + ea];
                 if (m < 0) continue;
-                const int64_t row = n_row_map ? R[m] : m;
-                if (row < 0) continue;
-                if (row >= zr) throw std::runtime_error("bend_bs2_assemble: row out of Z");
+                if (m >= zc) throw std::runtime_error("bend_bs2_assemble: column out of Z");
+                const int64_t row_m = n_row_map ? R[m] : m;
+                if (row_m >= zr) throw std::runtime_error("bend_bs2_assemble: row out of Z");
                 const double *pa = PW + (I[s] * E + ea) * nd;
                 const double *da = DP + (I[s] * E + ea) * nd;
                 for (int64_t eb = 0; eb < E; ++eb) {
                     const int64_t col = B[J[s] * E + eb];
                     if (col < 0) continue;
                     if (col >= zc) throw std::runtime_error("bend_bs2_assemble: column out of Z");
+                    const int64_t row_n = n_row_map ? R[col] : col;
+                    if (row_n >= zr) throw std::runtime_error("bend_bs2_assemble: row out of Z");
+                    if (row_m < 0 && row_n < 0) continue;
                     const double *pb = PW + (J[s] * E + eb) * nd;
                     const double *db = DP + (J[s] * E + eb) * nd;
                     cd vA(0.0, 0.0), vP(0.0, 0.0);
@@ -332,7 +342,9 @@ static void assemble_py(arr_i sp_inv, arr_d Wu, arr_c dN, arr_i si, arr_i sj, ar
                             vA += (pa[p] * pb[q]) * d[p * nd + q];
                             vP += (da[p] * db[q]) * d[p * nd + q];
                         }
-                    z(row, col) += cA * (T[s] * vA) + cP * vP;
+                    const cd v = cA * (T[s] * vA) + cP * vP;
+                    if (row_m >= 0) z(row_m, col) += v;
+                    if (row_n >= 0) z(row_n, m) += v;
                 }
             }
         }
@@ -356,10 +368,12 @@ void register_bend_bs2(py::module_ &m) {
           py::arg("seg_h"), py::arg("seg_a"), py::arg("labels"), py::arg("line"),
           py::arg("run_first"), py::arg("run_lo"), py::arg("run_hi"), py::arg("n_threads") = 0);
     m.def("bend_bs2_assemble", &assemble_py,
-          "Z += the off-edge Galerkin assembly of the bend plan's pairs (row_of empty: "
-          "identity). momwire#2497.",
-          py::arg("sp_inv"), py::arg("Wu"), py::arg("dN"), py::arg("si"), py::arg("sj"),
+          "Z += the off-edge Galerkin assembly of the bend plan's pairs, both "
+          "orientations of each (row_of empty: identity). momwire#2497, #2503.",
+          py::arg("sp_inv"), py::arg("flip"), py::arg("Wu"), py::arg("dN"), py::arg("si"), py::arg("sj"),
           py::arg("td"), py::arg("basis"), py::arg("Pw"), py::arg("dPw"), py::arg("cA"),
           py::arg("cP"), py::arg("row_of"), py::arg("Z"));
     m.attr("bend_bs2_2497") = true;
+    // The reciprocal assembly's signature (`flip`), which the Python side checks.
+    m.attr("bend_bs2_2503") = true;
 }
