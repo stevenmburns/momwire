@@ -86,6 +86,20 @@ Free-space block only: an image pair keeps the fill's kernel, as it does
 under the coaxial correction. The correction acts exactly where the coaxial
 one does (`_exact_kernel_fill_gate`); applying one without the other would
 re-open the theta = 0 jump this exists to close.
+
+Buried wires (the #2498 follow-up). The coaxial correction runs on each medium's own
+fill (momwire#1619, #2498), so this one does too, on the same sub-geometry
+and with the same medium constants: the above medium's at its real k, the
+below medium's at Re(k_m) with the charge term under eps_m (both halves at
+the one real wavenumber, `_exact_kernel_seam.below_kernel_wavenumber`'s
+bound), its base on the reduced kernel the below fill uses. A crossing
+tent's half on a medium's sub-geometry has a ghost wing (sigma 0) whose T2
+endpoint the fill moved to the knot in the plane; the knot observer keeps
+the fill's kernel, so `chop` zeroes that endpoint's coefficient, the coaxial
+plan's rule (`_razor_exact_plan.build_plan`). T1 needs nothing: the ghost
+half's path tangent is sigma-weighted, so zero. A pair spanning the
+interface lies in no medium's own fill, so it keeps the fill's kernel, as
+every pair across the interface does under the coaxial correction.
 """
 
 from __future__ import annotations
@@ -105,9 +119,10 @@ from ._vec3 import dot3
 class BendExactKernelDeclined(UserWarning):
     """`bend_exact_kernel` (razor2p momwire#2494, bs2 momwire#2497), on, for a
     deck that has bent fat pairs a route does not
-    correct: the H-matrix family, a deck with buried wires, a dropped
-    "auto" kernel. The answer is the flag-off one there. Where there is
-    nothing to correct it is silent (`bend_exact_kernel_declined` only)."""
+    correct: the H-matrix family, a deck with buried wires (bs2; razor2p
+    only for a pair spanning the air/soil interface), a
+    dropped "auto" kernel. Those pairs keep the flag-off kernel. Where there
+    is nothing to correct it is silent (`bend_exact_kernel_declined` only)."""
 
 
 def coaxial_wanted(solver):
@@ -230,16 +245,23 @@ def _owner_labels(seg_p0, seg_r, seg_t, seg_a):
     return labels, np.asarray(line)
 
 
-def _observers(geom, pts, tans, wts, on_cent):
+def _observers(geom, pts, tans, wts, on_cent, chop=None):
     """Observer points, their segments, and their row entries
     ``(obs, m, W, tan, s)``: W the T1 weight (0 for a T2-only entry), tan its
-    path tangent, s the T2 endpoint sign (0 for a T1-only entry)."""
+    path tangent, s the T2 endpoint sign (0 for a T1-only entry, a grounded
+    row's plane end, and a chopped row's knot end)."""
     seg_p0, seg_t, seg_h = geom["seg_p0"], geom["seg_t"], geom["seg_h"]
     n_seg = seg_h.size
     wing_seg = geom["wing_seg"]
     n_basis = wing_seg.shape[0]
     grounded = np.zeros(n_basis, dtype=bool)
     grounded[np.asarray(geom["grounded_bases"], dtype=np.int64)] = True
+    # A chopped row's ghost wing: the T2 endpoint the fill moved to the knot.
+    ghost = np.zeros((n_basis, 2), dtype=bool)
+    if chop is not None and len(chop):
+        chopped = np.zeros(n_basis, dtype=bool)
+        chopped[np.asarray(chop, dtype=np.int64)] = True
+        ghost = chopped[:, None] & (np.asarray(geom["wing_sigma"]) == 0.0)
     cent = seg_p0 + 0.5 * seg_h[:, None] * seg_t
     obs_pt, obs_seg = [cent], [np.arange(n_seg)]
     r_o, r_m, r_W, r_tan, r_s = [], [], [], [], []
@@ -248,6 +270,7 @@ def _observers(geom, pts, tans, wts, on_cent):
         s = np.full(n_basis, sign)
         if w == 0:
             s[grounded] = 0.0
+        s[ghost[:, w]] = 0.0
         r_o.append(wing_seg[:, w])
         r_m.append(m_all)
         r_s.append(s)
@@ -429,14 +452,15 @@ def select_pairs(obs_pt, obs_seg, seg_p0, seg_t, seg_h, seg_a, labels, line):
     )
 
 
-def build_plan(geom, seg_a, pts, tans, wts, on_cent):
-    """The plan for one geometry and testing rule (no wavenumber)."""
+def build_plan(geom, seg_a, pts, tans, wts, on_cent, chop=None):
+    """The plan for one geometry and testing rule (no wavenumber). `chop`:
+    a medium sub-geometry's chopped rows (sorted), or None."""
     seg_p0, seg_t, seg_h = geom["seg_p0"], geom["seg_t"], geom["seg_h"]
     seg_a = np.asarray(seg_a, dtype=float)
     seg_r = seg_p0 + seg_h[:, None] * seg_t
     labels, line = _owner_labels(seg_p0, seg_r, seg_t, seg_a)
     obs_pt, obs_seg, (r_o, r_m, r_W, r_tan, r_s) = _observers(
-        geom, pts, tans, wts, on_cent
+        geom, pts, tans, wts, on_cent, chop
     )
     po, pj, z, rho, w = select_pairs(
         obs_pt, obs_seg, seg_p0, seg_t, seg_h, seg_a, labels, line
@@ -505,11 +529,13 @@ def build_plan(geom, seg_a, pts, tans, wts, on_cent):
     return p
 
 
-def plan_for(geom, seg_a, pts, tans, wts, on_cent):
+def plan_for(geom, seg_a, pts, tans, wts, on_cent, chop=None):
     """`build_plan`'s plan, from the cache when these very inputs were
     planned before. The key is every array the plan reads."""
+    if chop is not None and not len(chop):
+        chop = None
     if not ENABLED:
-        return build_plan(geom, seg_a, pts, tans, wts, on_cent)
+        return build_plan(geom, seg_a, pts, tans, wts, on_cent, chop)
     key = (
         _arr_key(geom["seg_p0"]),
         _arr_key(geom["seg_t"]),
@@ -523,13 +549,14 @@ def plan_for(geom, seg_a, pts, tans, wts, on_cent):
         _arr_key(tans),
         _arr_key(wts),
         bool(on_cent),
+        None if chop is None else _arr_key(np.asarray(chop, dtype=np.int64)),
     )
     with _LOCK:
         plan = _PLANS.get(key)
         if plan is not None:
             _PLANS.move_to_end(key)
             return plan
-    plan = build_plan(geom, seg_a, pts, tans, wts, on_cent)
+    plan = build_plan(geom, seg_a, pts, tans, wts, on_cent, chop)
     with _LOCK:
         _PLANS[key] = plan
         while len(_PLANS) > _PLAN_ENTRIES:

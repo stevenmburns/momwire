@@ -409,20 +409,25 @@ def test_stepping_aside_where_nothing_is_lost_is_silent():
         assert s.bend_exact_kernel_pairs == 0
 
 
-def test_a_buried_bent_fat_deck_warns_when_on(monkeypatch):
-    def seen_for(bend):
+def test_a_buried_bent_fat_deck_is_corrected_silently(monkeypatch):
+    """The buried radial's bend is in the below medium's own fill, which the
+    correction serves (tests/test_razor_bend_exact_kernel_buried_2494.py):
+    nothing is declined, so nothing warns, whichever switch asked."""
+
+    def run(bend):
         return _declined_warnings(
             lambda: RazorSolver(
                 **_bent_buried(exact_kernel=True), bend_exact_kernel=bend
             )
-        )[1]
+        )
 
-    # Asked for, it warns; on by its default (since 2026-12-27) it steps
-    # aside silently, as a declined default-on feature does elsewhere.
-    assert len(seen_for(True)) == 1
-    assert not seen_for(None) and not seen_for(False)
+    for bend in (True, None, False):
+        s, seen = run(bend)
+        assert not seen
+        assert (s.bend_exact_kernel_pairs > 0) is (bend is not False)
     monkeypatch.setenv(ENV, "1")
-    assert len(seen_for(None)) == 1
+    s, seen = run(None)
+    assert not seen and s.bend_exact_kernel_pairs > 0
 
 
 def test_it_steps_aside_where_the_coaxial_correction_does_not_run():

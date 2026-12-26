@@ -1,0 +1,9 @@
+# NEC-5 (licensed binary, run as a black box) input impedance, ohm: deck, R, X
+# 2026-12-26, laptop, nec5cl; printed output only.
+circ_e13_n108 3.4231E+01 -4.2849E+01
+circ_e13_n36 3.8535E+01 -4.4645E+01
+circ_e5_n108 1.8658E+02 -1.7464E+02
+circ_e5_n36 2.3073E+02 -1.8392E+02
+V_e5_n45 5.6645E+01 -1.0084E+02
+loop_e13_n45 3.1561E+01 -4.5492E+01
+loop_e5_n45 1.9779E+02 -1.7645E+02

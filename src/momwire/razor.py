@@ -5558,11 +5558,19 @@ class RazorSolver(
         crossing = getattr(self, "_crossing", False)
         detached = getattr(self, "_detached", False)
         below = getattr(self, "_below_plane", False)
-        if self._bend_exact_kernel and (crossing or detached or below):
-            # momwire#2494: the buried routes fill per medium, with chopped
-            # half tents at the plane, which the correction's plan does not
-            # read. Stepped aside, named.
-            self._bend_exact_kernel_steps_aside("a deck with buried wires")
+        buried_bend = self._bend_exact_kernel and (crossing or detached or below)
+        if self._bend_exact_kernel:
+            # Per fill: each medium's own fill adds its pairs
+            # (`_add_bend_exact_kernel`).
+            self.bend_exact_kernel_declined = None
+            self.bend_exact_kernel_pairs = 0
+        if buried_bend and not use_exact:
+            # The buried routes correct each medium's own fill where the
+            # coaxial correction does (momwire#2498), and only there.
+            self._bend_exact_kernel_steps_aside(
+                "the coaxial exact-kernel correction does not run on this fill"
+                + ("" if restrict is None else " (a restricted-row fill)")
+            )
         if crossing or detached:
             # momwire#1149: the crossing assembly (U2), or the same with zero
             # crossing tents (U1's detached deck). Loading goes on AFTER it,
@@ -5587,6 +5595,8 @@ class RazorSolver(
             if use_exact:
                 rkw["exact"] = True
             Z = self._assemble_Z_crossing(geom, k, omega, detached=detached, **rkw)
+            if buried_bend and use_exact:
+                self._bend_buried_declines()
             self._load_in_place(Z, prepared, geom, omega, restrict=restrict)
             return Z
         if getattr(self, "_below_plane", False):
@@ -5899,20 +5909,28 @@ class RazorSolver(
     # the exact ring kernel on near non-coaxial pairs (momwire#2494)
     # ------------------------------------------------------------------
 
-    def _add_bend_exact_kernel(self, Z, geom, k, omega):
+    def _add_bend_exact_kernel(
+        self, Z, geom, k, omega, chop=None, medium=None, eps=None
+    ):
         """Z += (Z_exact - Z_base) over the near non-coaxial pairs
         (`_bend_exact_kernel`: the kernel, the region and the algebra), on
         the free-space block, after the coaxial correction. The geometry-only
         plan is kept per geometry object, and across solvers per geometry
-        (`_bend_exact_kernel.plan_for`); the moments are per wavenumber."""
+        (`_bend_exact_kernel.plan_for`); the moments are per wavenumber.
+
+        On a buried deck `geom`, `chop`, `medium` and `eps` are the coaxial
+        correction's own for the same medium's fill
+        (`_add_exact_kernel_correction`): `k` is then Re(k_m) below, the
+        charge term divides by eps_m, and the base is the reduced kernel's,
+        as the below fill never extends. Each call adds its pairs to
+        `bend_exact_kernel_pairs`, which the fill resets."""
         seg_a = np.asarray(self._medium_seg_radius(geom), dtype=float)
-        plan = self._bend_plan_of(geom)
-        self.bend_exact_kernel_declined = None
-        self.bend_exact_kernel_pairs = plan.n_pairs
+        plan = self._bend_plan_of(geom, chop)
+        self.bend_exact_kernel_pairs += plan.n_pairs
         if plan.n_pairs == 0:
             return
         src_lab = obs_rad = None
-        if self.extended_kernel:
+        if self.extended_kernel and medium != "below":
             src_lab, _img = self._ek_labels(geom, mirror=self.ground_z is not None)
             # The fill's observer-radius column (`_razor_exact_plan`'s rule).
             obs_rad = None if np.all(seg_a == seg_a[0]) else seg_a
@@ -5921,30 +5939,107 @@ class RazorSolver(
             self, plan, geom, seg_a, k, src_lab, obs_rad
         )
         self._checkpoint()
-        _bend_exact_kernel.assemble(
-            plan, exact - base, 1j * omega * self.mu, 1j * omega * self.eps, Z
-        )
+        c_Phi = 1j * omega * (self.eps if eps is None else eps)
+        _bend_exact_kernel.assemble(plan, exact - base, 1j * omega * self.mu, c_Phi, Z)
         _bend_exact_kernel.STATS["corrections"] += 1
         _bend_exact_kernel.STATS["pairs"] += plan.n_pairs
 
-    def _bend_plan_of(self, geom):
-        """This geometry's pair plan, held on the solver."""
+    def _bend_plan_of(self, geom, chop=None):
+        """This geometry's pair plan, held on the solver (the last one asked
+        for; `plan_for`'s cache serves the media of a buried deck in turn)."""
+        chop_rows = None
+        if chop:
+            chop_rows = np.array(sorted(int(m) for m in chop), dtype=np.int64)
+        ckey = None if chop_rows is None else tuple(chop_rows.tolist())
         held = self._bend_plan
-        if held is None or held[0] is not geom:
+        if held is None or held[0] is not geom or held[1] != ckey:
             seg_a = np.asarray(self._medium_seg_radius(geom), dtype=float)
             pts, tans, wts = self._testing_paths(geom)
             on_cent = bool(self.nec5_quadrature and pts.shape[1] == 2)
-            plan = _bend_exact_kernel.plan_for(geom, seg_a, pts, tans, wts, on_cent)
-            self._bend_plan = held = (geom, plan)
-        return held[1]
+            plan = _bend_exact_kernel.plan_for(
+                geom, seg_a, pts, tans, wts, on_cent, chop_rows
+            )
+            self._bend_plan = held = (geom, ckey, plan)
+        return held[2]
+
+    def _bend_medium_plans(self):
+        """The plans of the fills a buried deck's correction runs on: the
+        wholly buried deck's own, or each medium's sub-geometry with its
+        chopped rows (`_medium_geometry`), the below one only where the
+        coaxial correction serves it."""
+        geom = self._build_geometry()
+        if getattr(self, "_below_plane", False):
+            return [self._bend_plan_of(geom)]
+        sides = [_medium_spec.ABOVE]
+        if self._serves_exact_kernel_below_buried:
+            sides.append(_medium_spec.BELOW)
+        plans = []
+        for side in sides:
+            sub, _rows, chop = self._medium_geometry(geom, side)
+            if sub["seg_h"].size:
+                plans.append(self._bend_plan_of(sub, chop))
+        return plans
+
+    def _bend_unserved_pairs(self):
+        """The bent pairs of the whole deck that no medium's own fill holds:
+        a pair spanning the air/soil interface (the cross blocks, whose
+        kernel the coaxial correction leaves too), and a buried pair where
+        the below fill is not served. Zero above ground."""
+        if not self._exact_kernel_buried():
+            return 0
+        geom = self._build_geometry()
+        plan = self._bend_plan_of(geom)
+        if not plan.n_pairs or getattr(self, "_below_plane", False):
+            return 0
+        media = self._wire_media()
+        served = {_medium_spec.ABOVE}
+        if self._serves_exact_kernel_below_buried:
+            served.add(_medium_spec.BELOW)
+        # Every segment lies wholly in its wire's medium (a crossing node is
+        # a knot), and a crossing tent's path nodes take their wing's segment.
+        per_seg = np.diff(np.asarray(geom["seg_offsets"], dtype=np.int64))
+        side = np.repeat([m == _medium_spec.BELOW for m in media], per_seg)
+        ok = np.repeat([m in served for m in media], per_seg)
+        so, sj = plan.obs_seg[plan.po], plan.pj
+        held = (side[so] == side[sj]) & ok[so]
+        return int(np.count_nonzero(~held))
+
+    def _bend_buried_declines(self):
+        """After a buried fill: name the bent pairs it left on the fill's
+        kernel, and warn once where any is fat (`_bend_exact_kernel_steps_
+        aside`'s rule), keeping the pairs it did correct."""
+        if not self._bend_unserved_pairs():
+            return
+        why = "a pair spanning the air/soil interface"
+        if not self._serves_exact_kernel_below_buried:
+            why = "the buried pairs (the below fill is not served)"
+        self.bend_exact_kernel_declined = why
+        if not self._bend_warned and _bend_exact_kernel.coaxial_wanted(self):
+            self._bend_warned = True
+            warnings.warn(
+                f"bend_exact_kernel: not applied: {why} (momwire#2494)",
+                BendExactKernelDeclined,
+                stacklevel=3,
+            )
 
     def _bend_exact_kernel_takes_pairs(self):
-        """Whether the correction would change this above-ground exact-kernel
-        fill, which the C++ routes (no bent-pair correction) must then leave
-        to Python. A straight wire has no such pair and keeps them: the
-        flag alone says nothing about that, and declining on it would take
-        every exact-kernel solve off the core. The geometry built to ask is
-        the cached one the Python route reads."""
+        """Whether the correction would change this exact-kernel fill, which
+        the C++ routes (no bent-pair correction) must then leave to Python.
+        A straight wire has no such pair and keeps them: the flag alone says
+        nothing about that, and declining on it would take every
+        exact-kernel solve off the core. On a buried deck the pairs are the
+        media's own fills' (`_bend_medium_plans`); a deck whose only bent
+        pairs span the interface keeps the core, and is named and warned
+        for here, since the Python fill that would otherwise say so does
+        not run. The geometry built to ask is the cached one the Python
+        route reads."""
+        if self._exact_kernel_buried():
+            if any(p.n_pairs for p in self._bend_medium_plans()):
+                return True
+            self.bend_exact_kernel_declined = None
+            self.bend_exact_kernel_pairs = 0
+            self._bend_buried_declines()
+            return False
         if self._bend_plan_of(self._build_geometry()).n_pairs:
             return True
         self.bend_exact_kernel_declined = None
@@ -6489,15 +6584,16 @@ class RazorSolver(
         )
         if exact:
             self._checkpoint()
+            k_re = _exact_kernel_seam.below_kernel_wavenumber(k_m)
             self._add_exact_kernel_correction(
-                Z,
-                geom,
-                _exact_kernel_seam.below_kernel_wavenumber(k_m),
-                omega,
-                chop=chop,
-                medium="below",
-                eps=eps_m,
+                Z, geom, k_re, omega, chop=chop, medium="below", eps=eps_m
             )
+            if self._bend_exact_kernel:
+                # The bent pairs of the same fill, at the same Re(k_m) and
+                # eps_m, after the coaxial correction as above ground.
+                self._add_bend_exact_kernel(
+                    Z, geom, k_re, omega, chop=chop, medium="below", eps=eps_m
+                )
         self._assemble_Z_source_block(
             geom,
             prepared,
@@ -6819,6 +6915,8 @@ class RazorSolver(
             # segments, the upper medium, where k is real.
             self._checkpoint()
             self._add_exact_kernel_correction(Z_a, geom_a, k, omega, chop=chop_a)
+            if self._bend_exact_kernel:
+                self._add_bend_exact_kernel(Z_a, geom_a, k, omega, chop=chop_a)
         if prep_a["image"] is not None:
             ground_a = _potential_ground.potential_ground_for(self, geom_a, k, omega)
             self._assemble_Z_source_block(
@@ -8545,13 +8643,11 @@ class RazorSolver(
             ):
                 return "exact-kernel-numpy"
         if self._bend_exact_kernel:
-            # momwire#2494: the core has no bent-pair correction (reach 1:
-            # the Python route serves it). Where the feature is a no-op on
-            # every route (buried wires, no coaxial correction, no bent
-            # pair) the core keeps the fill.
-            if buried:
-                self._bend_exact_kernel_steps_aside("a deck with buried wires")
-            elif not self.exact_kernel:
+            # momwire#2494: the core has no bent-pair correction, above
+            # ground or buried (reach 1: the Python route serves it). Where
+            # the feature is a no-op on every route (no coaxial correction,
+            # no bent pair in a fill it corrects) the core keeps the fill.
+            if not self.exact_kernel:
                 self._bend_exact_kernel_steps_aside(
                     "the coaxial exact-kernel correction does not run on this fill"
                 )
