@@ -15,7 +15,7 @@ every route that runs bs2's dense Python fill serves it:
 - a buried deck, the H-matrix family and a fill the coaxial correction
   does not run on step aside by name with the off answer;
 - the executables have no route for it and refuse the variable by name
-  (reach 1, no EXE_FEATURES row);
+  (no EXE_FEATURES row, its reach short of their levels);
 - the C++ moments agree with the numpy route at bs2's three moment powers,
   and the plan's C++ geometry passes and assembly (`_accel_bend_bs2.cpp`)
   with their numpy references.
@@ -196,14 +196,16 @@ def test_the_hmatrix_family_steps_aside_by_name():
 
 
 def test_the_executables_refuse_the_variable():
-    """Reach 1 on both families, and no executable row: the nec5-bs2 and
-    nec42-bs2 executables refuse MOMWIRE_X_BEND_EXACT_KERNEL by name."""
+    """One reach on both families, short of every executable's level, and
+    no executable row: the nec5-bs2 and nec42-bs2 executables refuse
+    MOMWIRE_X_BEND_EXACT_KERNEL by name."""
     f = _features.FEATURES["bend_exact_kernel"]
     assert "bspline" in f.solvers
+    assert f.reach < _features._level("exe-nec5-bs2-razor2p-windows")
     header = ROOT / "standalone" / "exe_features.h"
     assert "bend_exact_kernel" not in header.read_text(encoding="utf-8")
     row = [r for r in f.families if r.solver == "bspline"]
-    assert len(row) == 1 and row[0].reach == 1 and row[0].kind == "python"
+    assert len(row) == 1 and row[0].reach == f.reach and row[0].kind == "python"
 
 
 @pytest.mark.skipif(BK._acc is None, reason="momwire C++ accelerators not built")
