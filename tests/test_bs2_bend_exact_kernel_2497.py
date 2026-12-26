@@ -153,22 +153,18 @@ def test_the_loop_lands_on_nec5(name, monkeypatch):
     assert abs(_D(name, z_off)) > 1.1, _D(name, z_off)
 
 
+@pytest.mark.parametrize("on", [False, True])
 @pytest.mark.parametrize("radius", ["0.01", "0.003"])
-def test_the_closure_fed_loop_converges_to_a_constant(radius, monkeypatch):
-    """Fed on segment 1, the NEC-5 seam cuts the GA wire one segment from its
-    closure, leaving a one-segment wire beside the gap; with the feature on
-    that spelling reads a constant 0.33 to 0.39 above the interior-fed loop
-    at every mesh h/a < 1 (a feed convention, not the bend: off, the two
-    feeds read the same loop as differently as the ladder wanders)."""
-    ds = []
-    for n in ("324", "972"):
-        name = f"B_a{radius}_n{n}.nec"
-        z, pairs, _o = _render(name, True, monkeypatch)
-        zh, _p, _o = _render(name.replace("B_", "Bh_"), True, monkeypatch)
-        assert pairs > 0
-        ds.append(_D(name, z) - _D(name, zh))
-    for d in ds:
-        assert 0.30 < d.imag < 0.40 and abs(d.real) < 0.01, ds
+def test_the_closure_fed_loop_reads_the_interior_fed_one(radius, on, monkeypatch):
+    """Fed on segment 1 (node 1, one segment from the GA wire's closure), the
+    loop prints the interior-fed loop's Zin, as NEC-5 does. Before the seam
+    joined a closed wire through its closure (`_serve._closure_runs`), the
+    closure was a C0 junction beside the gap and read a constant 0.34 omega
+    eps0 a above it with the feature on (h/a 3 to 0.1)."""
+    name = f"B_a{radius}_n108.nec"
+    z, _p, _o = _render(name, on, monkeypatch)
+    zh, _p, _o = _render(name.replace("B_", "Bh_"), on, monkeypatch)
+    assert z == zh
 
 
 def _ladder_prediction_error(prefix, radius, on, monkeypatch):
@@ -250,10 +246,10 @@ def test_the_joint_ramp_is_smooth_in_the_angle():
 def test_the_12gon_fed_beside_a_corner_on_one_wire(k):
     """The P_corner decks' geometry and gap (h from a 30-degree corner) as
     ONE closed wire, the closure at the gap, so no one-segment wire sits
-    beside it (the seam's spelling of a segment-1 feed, which reads 0.1 to
-    0.15 above off there with the correction on, as the closure-fed loop
-    does): on is within 0.06 of NEC-5 and no worse than off (k 81: 1.62 off,
-    0.03 on)."""
+    beside it (the seam's spelling of a segment-1 feed, a junction of two
+    cards one segment from the gap, which reads 0.1 to 0.15 above off there
+    with the correction on): on is within 0.06 of NEC-5 and no worse than
+    off (k 81: 1.62 off, 0.03 on)."""
     a, side = 0.01, 0.16 * 2 * math.sin(math.radians(15))
     h = side / k
     v = [

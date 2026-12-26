@@ -1349,8 +1349,33 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
             runs.push_back(hi);
             for (size_t q = 0; q + 1 < va.size(); q++) runs.push_back(plain(va[q], va[q + 1]));
         }
+        // `_closes_on_itself` / `_closure_runs`: a closed bent wire, cut, takes
+        // its last and first runs as one piece through the closure (node
+        // last + j is deck node j), so its card's start is no junction. The
+        // node-gap spelling only: every addressed node is then a run end.
+        bool rerooted = false;
+        if (cut && runs.size() > 1 && owner && c == nullptr && !w.path.empty()) {
+            double p0[3], pl[3];
+            node_pt(0, p0);
+            node_pt(last, pl);
+            const NodeKey k0 = node_key(p0);
+            const auto dg = degree.find(k0);
+            const auto at = addressed.find(w.tag);
+            const bool port = at != addressed.end() && (at->second.count(0) || at->second.count(last));
+            if (k0 == node_key(pl) && dg != degree.end() && dg->second == 2 && !port) {
+                Run m = runs.back();
+                m.b = runs.front().b + last;
+                std::copy(runs.front().end, runs.front().end + 3, m.end);
+                runs.erase(runs.begin());
+                runs.back() = m;
+                rerooted = true;
+            }
+        }
+        const size_t wire_elements = mesh.element_of.size();
         long long lower_half = -1;
         for (const Run &r : runs) {
+            // a rerooted piece runs past node `last` (= node 0) to node b - last
+            const long long node_b = r.b > last ? r.b - last : r.b;
             const long long index = static_cast<long long>(mesh.pieces.size());
             SeamPiece piece;
             piece.tag = w.tag;
@@ -1360,9 +1385,10 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
                 // a bent wire's run is its nodes (momwire#1669), never split
                 // at the plane
                 piece.points.clear();
-                for (long long k = r.a; k <= r.b; k++)
-                    piece.points.insert(piece.points.end(), w.path[static_cast<size_t>(k)].begin(),
-                                        w.path[static_cast<size_t>(k)].end());
+                for (long long k = r.a; k <= r.b; k++) {
+                    const size_t q = static_cast<size_t>(k > last ? k - last : k);
+                    piece.points.insert(piece.points.end(), w.path[q].begin(), w.path[q].end());
+                }
             } else {
                 std::copy(r.start, r.start + 3, piece.points.begin());
                 std::copy(r.end, r.end + 3, piece.points.begin() + 3);
@@ -1373,8 +1399,8 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
             mesh.pieces.push_back(piece);
             if (owner && !r.cut_start) piece_of_node[{w.tag, r.a}] = {index, End::start};
             if (owner && !r.cut_end) {
-                piece_of_node.emplace(std::make_pair(w.tag, r.b), std::make_pair(index, End::end));
-                ending_at[r.b] = index;
+                piece_of_node.emplace(std::make_pair(w.tag, node_b), std::make_pair(index, End::end));
+                ending_at[node_b] = index;
             }
             for (long long k : inside_nodes)
                 if (r.a < k && k < r.b) {
@@ -1411,6 +1437,14 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
                 continue;
             }
             for (long long k = 0; k < r.b - r.a; k++) mesh.element_of.emplace_back(index, k);
+        }
+        if (rerooted) {
+            // appended in run order, from deck element b0 (the first run's
+            // end), wrapping; rotated back to deck order
+            const long long lead = last - (runs.back().b - last);
+            std::rotate(mesh.element_of.begin() + static_cast<std::ptrdiff_t>(wire_elements),
+                        mesh.element_of.begin() + static_cast<std::ptrdiff_t>(wire_elements) + lead,
+                        mesh.element_of.end());
         }
         if (owner)
             for (long long k : joins[i]) {
