@@ -2648,9 +2648,24 @@ def build_mesh(
         # junction cut -> the piece ending there, for `branches`' "end"
         ending_at: dict[int, int] = {}
         lower_half = _NO_PIECE
-        for a, b, start, end, cut_start, cut_end in _wire_runs(
-            points, bounds, crossings.get(wire.tag)
-        ):
+        runs = _wire_runs(points, bounds, crossings.get(wire.tag))
+        # A wire closed on itself, cut: its last and first runs become one
+        # piece through the closure (`_closure_runs`). The node-gap spelling
+        # only: there every addressed node is a run end, so none falls in the
+        # joined run's wrapped part, which `inside_piece` cannot index.
+        rerooted = (
+            cut
+            and len(runs) > 1
+            and owner
+            and crossings.get(wire.tag) is None
+            and _closes_on_itself(structure, wire_index, addressed.get(wire.tag, ()))
+        )
+        if rerooted:
+            runs = _closure_runs(runs, last)
+        wire_elements = len(mesh.element_of)
+        for a, b, start, end, cut_start, cut_end in runs:
+            # A rerooted piece runs past node `last` (= node 0) to node b - last.
+            node_b = b - last if b > last else b
             index = len(mesh.pieces)
             mesh.pieces.append(
                 _Piece(
@@ -2660,7 +2675,15 @@ def build_mesh(
                     # A bent wire's run is its nodes (momwire#1669); it is
                     # never split at the plane, so `start`/`end` are nodes too.
                     points=np.array(
-                        points[a : b + 1] if wire.path else [start, end],
+                        (
+                            np.concatenate(
+                                [points[a : last + 1], points[1 : node_b + 1]]
+                            )
+                            if b > last
+                            else points[a : b + 1]
+                        )
+                        if wire.path
+                        else [start, end],
                         dtype=float,
                     ),
                     radius=wire.radius,
@@ -2677,8 +2700,8 @@ def build_mesh(
             if owner and not cut_start:
                 piece_of_node[(wire.tag, a)] = (index, "start")
             if owner and not cut_end:
-                piece_of_node.setdefault((wire.tag, b), (index, "end"))
-                ending_at[b] = index
+                piece_of_node.setdefault((wire.tag, node_b), (index, "end"))
+                ending_at[node_b] = index
             for k in addressed_inside:
                 if a < k < b:
                     piece = mesh.pieces[index]
@@ -2700,6 +2723,12 @@ def build_mesh(
                 continue
             for element in range(b - a):
                 mesh.element_of.append((index, element))
+        if rerooted:
+            # Appended in run order, which starts at deck element b0 (the
+            # first run's end) and wraps; rotated back to deck order.
+            seg = mesh.element_of[wire_elements:]
+            lead = last - (runs[-1][1] - last)
+            mesh.element_of[wire_elements:] = seg[lead:] + seg[:lead]
         if owner:
             for k in wire_joins:
                 if branches.get((wire.tag, k), "end") == "end" and k in ending_at:
@@ -2739,6 +2768,43 @@ def build_mesh(
             mesh.sites.append(site)
     _assign_columns(mesh)
     return mesh
+
+
+def _closes_on_itself(structure: Structure, index: int, addressed) -> bool:
+    """Whether wire ``index`` closes on itself (a full-circle ``GA``): its two
+    ends are one node, no other wire and no ground image meets there (degree
+    2), and no card addresses it (a port at the closure is a gap there)."""
+    wire = structure.wires[index]
+    keys = structure.keys[index]
+    last = wire.segment_count
+    return (
+        wire.path
+        and keys[0] == keys[-1]
+        and structure.degree[keys[0]] == 2
+        and 0 not in addressed
+        and last not in addressed
+    )
+
+
+def _closure_runs(runs, last: int):
+    """A closed wire's runs with the last and first joined through the
+    closure: ``(a_last, b_first + last, ...)``, node ``last + j`` being deck
+    node ``j``; the other runs unchanged, the joined run last.
+
+    Why (momwire#2497 follow-up). Node 0 of a closed wire is where its card
+    starts, not a feature of the wire. Left as two piece ends, it is a
+    junction: bs2's expansion is C0 there, its charge free to jump. Next to a
+    node gap that extra freedom adds gap capacitance that does not vanish with
+    the mesh: a loop fed at node 1 read +0.34 omega eps0 a above the same loop
+    fed at an interior node (h/a 3 to 0.1, every mesh, with the exact kernel
+    on the near pairs), where the licensed NEC-5 (black box) reads both alike.
+    Joined, the closure is an interior knot like every other node of the
+    card, and the loop's answer no longer depends on where its card starts.
+    The same C0 split at a junction of two collinear cards is the junction's
+    (`build_mesh`: a ``GW`` is not chained), and is left so."""
+    a, _b, start, _e, _cs, _ce = runs[-1]
+    _a, b, _s, end, _cs2, _ce2 = runs[0]
+    return [*runs[1:-1], (a, b + last, start, end, False, False)]
 
 
 def _wire_runs(points, bounds: list[int], crossing: _PlaneCrossing | None):
