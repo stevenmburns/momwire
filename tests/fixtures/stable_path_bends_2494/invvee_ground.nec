@@ -1,0 +1,11 @@
+CM momwire#2494/#2497 invented: inverted V, two 0.25 m legs of 10 mm radius
+CM drooping 30 degrees from a 0.5 m apex, 10 segments a leg (h/a 2.5), GN 0
+CE
+GW 1,10,-0.216506,0.,0.375000,0.,0.,0.500000,0.01
+GW 2,10,0.,0.,0.500000,0.216506,0.,0.375000,0.01
+GE 0
+FR 0,1,0,0,299.8
+EX 0,2,1,0,1.,0.
+GN 0,0,0,0,13.,.005,1.,0.
+XQ
+EN

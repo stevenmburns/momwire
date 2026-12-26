@@ -1,5 +1,5 @@
 {
- "commit": "cc7b0fd419798685939227b24b512df7f7c22b05",
+ "commit": "4924162b67c91d3f9a8d018e18b6421f202bf073",
  "generator": "scripts/golden_printouts.py --corpus stable",
  "version_mask": "<version>",
  "regime": {
@@ -13,14 +13,6 @@
   "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
   "threadpools_during_render": [
    {
-    "user_api": "blas",
-    "internal_api": "openblas",
-    "num_threads": 1,
-    "filepath": "libscipy_openblas64_-4b78795a.so",
-    "version": "0.3.34.237.2",
-    "architecture": "Haswell"
-   },
-   {
     "user_api": "openmp",
     "internal_api": "openmp",
     "num_threads": 1,
@@ -33,6 +25,14 @@
     "num_threads": 1,
     "filepath": "libscipy_openblas-5f890258.so",
     "version": "0.3.31.dev",
+    "architecture": "Haswell"
+   },
+   {
+    "user_api": "blas",
+    "internal_api": "openblas",
+    "num_threads": 1,
+    "filepath": "libscipy_openblas64_-4b78795a.so",
+    "version": "0.3.34.237.2",
     "architecture": "Haswell"
    }
   ],
@@ -798,6 +798,70 @@
    "golden": "nec4-bs2/stable_path_loops_2444__hexagon_fed_seg1.out",
    "deck_sha256": "79e3e18ea86981d4790a0d60e4342aa1aeee40aeb4e5c4391f3773a5594a8e1b",
    "printout_sha256": "641c218c41f9c57475f592336e0e44e7b72061f1f67a9cc406812c7fd4093d22"
+  },
+  {
+   "deck": "stable_path_bends_2494/square_loop.nec",
+   "dialect": "nec5",
+   "basis": "bs2",
+   "golden": "nec5-bs2/stable_path_bends_2494__square_loop.out",
+   "deck_sha256": "10cc860330512a4d61ce4cc92b064b8c08ad07603ee50af3b63ac9776d55ea56",
+   "printout_sha256": "1e2f9d1051314b3522c45f7924f76aadb6ec7a2bb3708825d1bbd52e137ff8e3"
+  },
+  {
+   "deck": "stable_path_bends_2494/square_loop.nec",
+   "dialect": "nec5",
+   "basis": "razor2p",
+   "golden": "nec5-razor2p/stable_path_bends_2494__square_loop.out",
+   "deck_sha256": "10cc860330512a4d61ce4cc92b064b8c08ad07603ee50af3b63ac9776d55ea56",
+   "printout_sha256": "26d04cbb8f023aaa734e433266d1b3e9afc647efe327ef1d178a374adf2771ea"
+  },
+  {
+   "deck": "stable_path_bends_2494/arc_16gon.nec",
+   "dialect": "nec5",
+   "basis": "bs2",
+   "golden": "nec5-bs2/stable_path_bends_2494__arc_16gon.out",
+   "deck_sha256": "ea096145bb92ea927f5150af95c6659587bdf582679a0b8483845661c1e87350",
+   "printout_sha256": "650a29cc0a9e77d6784e43fe437bb5b83b42caa3dc040bc432d0d9fff0f69e11"
+  },
+  {
+   "deck": "stable_path_bends_2494/arc_16gon.nec",
+   "dialect": "nec5",
+   "basis": "razor2p",
+   "golden": "nec5-razor2p/stable_path_bends_2494__arc_16gon.out",
+   "deck_sha256": "ea096145bb92ea927f5150af95c6659587bdf582679a0b8483845661c1e87350",
+   "printout_sha256": "56b53af40f64ece36f1906b1b07af07ac816ed001c57febbe5fb0915b72d9e13"
+  },
+  {
+   "deck": "stable_path_bends_2494/helix_2turn.nec",
+   "dialect": "nec5",
+   "basis": "bs2",
+   "golden": "nec5-bs2/stable_path_bends_2494__helix_2turn.out",
+   "deck_sha256": "d54fb39dbe131ae16bd8706f9360cdecedf2f45ad7c41dc5b392818443d6e714",
+   "printout_sha256": "ae62645e1ad15a5233222584221a523b8ff10351d41c82110e0f18941fc03d92"
+  },
+  {
+   "deck": "stable_path_bends_2494/helix_2turn.nec",
+   "dialect": "nec5",
+   "basis": "razor2p",
+   "golden": "nec5-razor2p/stable_path_bends_2494__helix_2turn.out",
+   "deck_sha256": "d54fb39dbe131ae16bd8706f9360cdecedf2f45ad7c41dc5b392818443d6e714",
+   "printout_sha256": "fc6a911e820071e31218dabf0a104e0542f9b4626e35db978b4ccc9715e4dd82"
+  },
+  {
+   "deck": "stable_path_bends_2494/invvee_ground.nec",
+   "dialect": "nec5",
+   "basis": "bs2",
+   "golden": "nec5-bs2/stable_path_bends_2494__invvee_ground.out",
+   "deck_sha256": "81f89e500b235c24a998e218d7ae64ac70d453f8c245eb83e001c7dadcbc4ee5",
+   "printout_sha256": "80c9120db2da7cd0441f4bdcaa48f1d1e4c9d8f89415662a2e5074ee280b65b5"
+  },
+  {
+   "deck": "stable_path_bends_2494/invvee_ground.nec",
+   "dialect": "nec5",
+   "basis": "razor2p",
+   "golden": "nec5-razor2p/stable_path_bends_2494__invvee_ground.out",
+   "deck_sha256": "81f89e500b235c24a998e218d7ae64ac70d453f8c245eb83e001c7dadcbc4ee5",
+   "printout_sha256": "36f27d527d3ad3633f4a9e2fb0d895710514d5ed7a0a8656ccb910fff235528d"
   }
  ]
 }
