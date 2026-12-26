@@ -11095,19 +11095,6 @@ class BSplineSolver(
             geom["seg_l"], geom["seg_r"], geom["tangents"], self._seg_radius(geom)
         )
 
-    def _bend_exact_kernel_entries(self, geom, supp_seg, polys):
-        """``(rows, cols, values)`` of the correction the last fill added at
-        this k (`_bend_exact_kernel_bs2.entries`), or None where it added
-        none. For the split route, which reads a block by reciprocity that
-        the correction does not have."""
-        if not self.bend_exact_kernel_pairs:
-            return None
-        plan = self._bend_plan_of(geom, supp_seg, polys)
-        dN = _bend_exact_kernel_bs2.moment_difference(
-            plan, self.k, bool(self.extended_kernel)
-        )
-        return _bend_exact_kernel_bs2.entries(plan, dN, self.omega, self.eps, self.mu)
-
     def _bend_exact_kernel_steps_aside(self, why):
         """Record why `bend_exact_kernel` did not act on this fill, and warn,
         once per solver, only where that loses something: bent fat pairs."""

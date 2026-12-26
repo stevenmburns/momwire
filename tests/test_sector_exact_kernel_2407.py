@@ -255,8 +255,8 @@ def _headed(ground, thick_mast=False):
 def test_the_partial_readings_answer_the_dense_kernel(
     readings, ground, thick, reading, bend
 ):
-    # `bend_exact_kernel` on too: its correction is not reciprocal, and the
-    # split adds that back to the block it reads by transpose (momwire#2494).
+    # `bend_exact_kernel` on too: its correction is reciprocal (momwire#2503),
+    # so the block the split reads by transpose is the filled one.
     kw = dict(_headed(ground, thick), bend_exact_kernel=bend)
     dense = _solver(kw, exact_kernel=True)
     s = _solver(kw, exact_kernel=True, partial_rotational_symmetry=True)
@@ -268,5 +268,7 @@ def test_the_partial_readings_answer_the_dense_kernel(
     assert _rel(_y(s), _y(dense)) <= 1e-9
     if ground == "sommerfeld":
         assert (s.bend_exact_kernel_pairs > 0) is bend
+    if reading == "split":
+        assert s.rotational_symmetry_stats["transpose_spread"] <= 1e-12
     off = _solver(kw, exact_kernel=False, partial_rotational_symmetry=True)
     assert _rel(_y(off), _y(s)) > 1e-9  # the kernel reached the route
