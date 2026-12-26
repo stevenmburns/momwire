@@ -548,9 +548,9 @@ def test_a_lone_break_that_engages_the_exact_kernel_keeps_the_route(bend):
     """The lone loaded radial on 30 mm wires: its images are broken, and
     the breaks engage the exact kernel, which the route's restricted rows
     take (momwire#2490), so the route serves it at the dense answer. With
-    `bend_exact_kernel` on too: its correction is not reciprocal, and the
-    split adds that back to the block it reads by transpose
-    (momwire#2494)."""
+    `bend_exact_kernel` on too: its correction is reciprocal
+    (momwire#2503), so the block the split reads by transpose is the
+    filled one to rounding (`transpose_spread`)."""
     fat = dict(exact_kernel="auto", a=0.03, bend_exact_kernel=bend)
     with warnings.catch_warnings():
         warnings.simplefilter("error", RotationalSymmetryDeclined)
@@ -563,6 +563,7 @@ def test_a_lone_break_that_engages_the_exact_kernel_keeps_the_route(bend):
     assert dense.exact_kernel is True
     assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
     assert (s.bend_exact_kernel_pairs > 0) is bend
+    assert s.rotational_symmetry_stats["transpose_spread"] <= 1e-12
 
 
 def test_the_split_carries_a_lone_break_outside_r(monkeypatch):
