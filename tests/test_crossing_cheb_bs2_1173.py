@@ -48,7 +48,7 @@ from momwire import _aca, _crossing_fill, _features, bspline
 from momwire._accel import acc
 
 pytestmark = [
-    pytest.mark.reach(8),
+    pytest.mark.reach(9),
     pytest.mark.skipif(
         acc is None or not getattr(acc, "crossing_cheb_bs2", False),
         reason="needs the bs2 crossing_cheb core",
@@ -179,13 +179,28 @@ def _rel(y_on, y_off):
 
 def test_the_registry_names_bs2():
     f = FEATURE
-    assert (f.reach, f.kind, f.env, f.kwarg) == (8, "native", ENV, "crossing_cheb")
+    assert (f.reach, f.kind, f.env, f.kwarg) == (9, "native", ENV, "crossing_cheb")
     assert "bspline" in f.solvers
     # on by default since 2026-12-09, so offered (a front end can say no)
     assert f.default and f.offer
     from momwire import BSplineSolver
 
     assert BSplineSolver.FEATURE_SOLVER in f.solvers
+
+
+def test_every_bs2_executable_carries_it():
+    """momwire#2513 (Steve, 12-27): reach 9, nec42-bs2's level, so nec5-bs2
+    and nec42-bs2 alike run it by default (tests/test_standalone_nec42.py
+    holds nec42-bs2 to its launcher), with no family row to fall short of
+    it, and the certification build no longer names it."""
+    assert FEATURE.reach == _features._level("exe-nec42-bs2")
+    assert FEATURE.families == ()
+    assert FEATURE.reach < _features._level("exe-nec42-sinusoidal")
+    header = (ROOT / "standalone" / "exe_features.h").read_text(encoding="utf-8")
+    assert '{"crossing_cheb", 9, true},' in header
+    for src in ("CMakeLists.txt", "momwire_razor2p.cpp"):
+        text = (ROOT / "standalone" / src).read_text(encoding="utf-8")
+        assert "MW_EXE_CERTIFY_CROSSING_CHEB" not in text, src
 
 
 # --- the Python route -------------------------------------------------------------
