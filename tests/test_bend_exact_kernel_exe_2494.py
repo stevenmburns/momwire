@@ -1,0 +1,351 @@
+"""momwire#2494 / #2497's `bend_exact_kernel` on the bs2 executables' C++ route.
+
+bs2's C++ solve (`bspline_solve_front`, `_nec5_bspline_printout_core.cpp`),
+which the nec5-bs2 and nec42-bs2 executables run on both dialects, adds the
+bend correction as `BSplineSolver._bend_exact_kernel_fill` does: on exactly
+the fills the coaxial exact-kernel correction acts on, after it, on the
+free-space block, over the plan of `_bend_exact_kernel_bs2` (its C++ port and
+the binding's geometry passes and assembly, one text in `_bend_bs2_core.cpp`).
+On a buried deck, and where the kernel is off, it adds nothing, as Python
+steps aside there.
+
+The decks: the feature's bs2 ladders (tests/data/bs2_bend_exact_kernel_2497:
+the GA loops B and Bh, the 90-degree V D, the 12-gon P fed at a corner and
+at a side's middle), the stable-path bends (tests/fixtures/
+stable_path_bends_2494) and four invented here (tests/data/
+bend_exact_kernel_exe_2494): an inverted V over a perfect and over a
+Sommerfeld ground, a vertical over bent buried radials (Python steps aside),
+and a fat L fed on segment 1 at its free end.
+
+What is held:
+
+- in every lane, through the in-process hook the executables' route is built
+  from (`bspline_nec4_printout(features=["bend_exact_kernel"])`), the NEC-4.2
+  slot's printout byte for byte against `_nec4.render(text, basis="bs2")`
+  under MOMWIRE_X_BEND_EXACT_KERNEL=1, the time lines masked, and every
+  solve's Z within ZTOL of Python's in max norm relative to max|Z|. Not to
+  the bit: the Python plan's float power (`u ** p`, numpy's SIMD routine on
+  an AVX-512 CPU) differs from a product in the last bit, so Z's bits are
+  the CPU's, not the route's. Measured on Rocketlake (AVX-512): at most
+  4.3e-16 of max|Z|, 3e-14 of the correction's own size. Off, the hook
+  prints the slot's off bytes. The adversarial half: the hook's on-minus-off
+  Z is Python's on-minus-off Z to ZTOL, and on the decks the correction acts
+  on (ACTS) it is over 1e-4 of max|Z| -- a route that never ran would be
+  the off Z and fail;
+- the executables themselves, when MOMWIRE_NEC42_STANDALONE_EXE (nec42-bs2)
+  or MOMWIRE_RAZOR2P_STANDALONE_EXE with MOMWIRE_STANDALONE_BASIS=bs2
+  (nec5-bs2) names one. The feature's reach is 5, short of every
+  executable, so a release build refuses the variable with its one sentence
+  (exit 2, no printout) and that is checked; a certification build (CMake
+  MW_EXE_CERTIFY=bend_exact_kernel) answers every deck as its launcher does
+  with the variable on, and with it off (0), byte for byte under the time
+  mask (the platform rule the feed_break gates used: bytes on Linux), line 2
+  naming `+bend_exact_kernel uncertified on this platform` where the
+  launcher, inside the reach, names it bare; and its answer
+  moves on exactly the decks where the launcher's does. An sse2 build is
+  compared with the launcher forced to sse2 (MOMWIRE_FORCE_VARIANT). Each
+  executable test skips with the build kind it did not find.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from momwire import _accel, _features
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
+FEATURES = ["bend_exact_kernel"]
+DIRS = (
+    ROOT / "tests" / "data" / "bs2_bend_exact_kernel_2497",
+    ROOT / "tests" / "fixtures" / "stable_path_bends_2494",
+    ROOT / "tests" / "data" / "bend_exact_kernel_exe_2494",
+)
+ALL_DECKS = sorted(p for d in DIRS for p in d.glob("*.nec"))
+# The in-process gate's decks: every deck the NEC-4.2 slot serves at up to
+# 150 segments (the B / Bh loops are GA 360, which the slot stops on, and
+# invvee_ground is GN 0, which it does not print), so the lane stays short;
+# the executables take every deck.
+INPROC = (
+    [
+        ROOT / "tests" / "data" / "bs2_bend_exact_kernel_2497" / n
+        for n in (
+            "D_a0.01_n16.nec",
+            "D_a0.01_n48.nec",
+            "D_a0.003_n144.nec",
+            "P_corner_a0.01_k3.nec",
+            "P_corner_a0.01_k9.nec",
+            "P_mid_a0.01_k9.nec",
+            "P_corner_a0.003_k9.nec",
+        )
+    ]
+    + [
+        ROOT / "tests" / "fixtures" / "stable_path_bends_2494" / n
+        for n in ("arc_16gon.nec", "helix_2turn.nec", "square_loop.nec")
+    ]
+    + sorted((ROOT / "tests" / "data" / "bend_exact_kernel_exe_2494").glob("*.nec"))
+)
+# Where the correction acts on the NEC-4.2 slot (pairs taken, the kernel
+# on): every in-process deck but the buried one (Python steps aside) and the
+# 3 mm 12-gon at 9 segments a side (h/a 3.1: "auto" leaves the kernel off).
+ACTS = {p.name for p in INPROC} - {
+    "buried_bent_radials.nec",
+    "P_corner_a0.003_k9.nec",
+}
+ZTOL = 1e-13
+
+acc = _accel.acc
+pytestmark = [
+    pytest.mark.reach(5),
+    pytest.mark.skipif(
+        sys.version_info < (3, 12),
+        reason="the reader copies CPython 3.12's float rules",
+    ),
+]
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+rc = _load(
+    "core_split_nec4_run_compare_2494",
+    ROOT / "scripts" / "core_split" / "nec4_run_compare.py",
+)
+
+
+def test_the_decks_are_there():
+    assert len(ALL_DECKS) == 40 + 4 + 4, len(ALL_DECKS)
+    assert all(p.exists() for p in INPROC)
+
+
+# ---- the C++ route in process ------------------------------------------------
+
+
+def _blas():
+    if acc is None or not hasattr(acc, "bspline_nec4_printout"):
+        pytest.skip("needs the extension's bspline_nec4_printout hook")
+    try:
+        return rc.blas_addresses("bs2")
+    except (IndexError, AttributeError, OSError):
+        pytest.skip("no bundled OpenBLAS beside numpy / SciPy (not a wheel install)")
+
+
+def _cxx(text, features, blas):
+    # line 2's tail as Python composes it (`_printout.engine_stamp`)
+    version, variant, overlay = rc.pc.stamp()
+    tail = _features.stamp(solver=_features.basis_solver("bs2"))
+    marker = " ".join(part for part in (overlay, tail) if part)
+    return acc.bspline_nec4_printout(
+        text.encode("latin-1"),
+        blas,
+        version,
+        variant,
+        marker,
+        arrays=True,
+        features=features,
+    )
+
+
+def _equal(py, cxx):
+    a, na = rc.mask(py)
+    b, nb = rc.mask(cxx)
+    assert rc.first_difference(a, b) is None, rc.first_difference(a, b)
+    assert na == nb, (na, nb)
+
+
+def _zs(solves):
+    return [np.asarray(s[0], dtype=complex) for s in solves]
+
+
+def _rel(a, b, scale) -> float:
+    return float(np.max(np.abs(a - b)) / np.max(np.abs(scale)))
+
+
+@pytest.mark.parametrize("deck", INPROC, ids=lambda p: p.stem)
+def test_the_cxx_slot_answers_as_python_on_and_off(deck, monkeypatch):
+    blas = _blas()
+    text = deck.read_text(encoding="latin-1")
+    monkeypatch.delenv(ENV, raising=False)
+    py_off, py_off_s = rc.py_arrays(text)
+    ok, cxx_off, cxx_off_s = _cxx(text, [], blas)
+    assert ok, cxx_off
+    _equal(py_off, cxx_off)
+    monkeypatch.setenv(ENV, "1")
+    py_on, py_on_s = rc.py_arrays(text)
+    ok, cxx_on, cxx_on_s = _cxx(text, FEATURES, blas)
+    assert ok, cxx_on
+    assert py_on.split("\n")[1].endswith(" +bend_exact_kernel"), py_on.split("\n")[1]
+    assert py_on.split("\n")[1] == cxx_on.split("\n")[1]
+    _equal(py_on, cxx_on)
+    assert len(py_on_s) == len(cxx_on_s) == len(py_off_s) == len(cxx_off_s) >= 1
+    for zp, zc, zpo, zco in zip(
+        _zs(py_on_s), _zs(cxx_on_s), _zs(py_off_s), _zs(cxx_off_s), strict=True
+    ):
+        assert _rel(zc, zp, zp) <= ZTOL, _rel(zc, zp, zp)
+        # the correction is Python's: on minus off, side by side
+        assert _rel(zc - zco, zp - zpo, zp) <= ZTOL
+        moved = _rel(zc, zco, zco)
+        if deck.name in ACTS:
+            assert moved > 1e-4, moved
+        else:
+            assert moved == 0.0, moved
+
+
+# ---- the executables -----------------------------------------------------------
+
+FILL = re.compile(rb"^( {24}FILL=)[ 0-9.]{9}( SEC\.,  FACTOR=)[ 0-9.]{9}( SEC\.)$")
+RUN_TIME = re.compile(rb"^( RUN TIME =)[ 0-9.]{10}$")
+REFUSAL = (
+    b"bend_exact_kernel is not certified for this executable; it runs only in the "
+    b"Python route\n"
+)
+STAMP = b"+bend_exact_kernel uncertified on this platform"
+
+
+def _mask(printout: bytes) -> bytes:
+    out = []
+    for line in re.split(rb"(\r\n|\n)", printout):
+        m = FILL.match(line)
+        if m:
+            line = m.group(1) + b"<t>" + m.group(2) + b"<t>" + m.group(3)
+        else:
+            m = RUN_TIME.match(line)
+            if m:
+                line = m.group(1) + b"<t>"
+        out.append(line)
+    return b"".join(out)
+
+
+def _exes():
+    out = []
+    nec42 = os.environ.get("MOMWIRE_NEC42_STANDALONE_EXE")
+    if nec42:
+        out.append(pytest.param(nec42, "momwire-nec42", id="nec42-bs2"))
+    nec5 = os.environ.get("MOMWIRE_RAZOR2P_STANDALONE_EXE")
+    if nec5 and os.environ.get("MOMWIRE_STANDALONE_BASIS") == "bs2":
+        out.append(pytest.param(nec5, "momwire-nec5-bs2", id="nec5-bs2"))
+    return out or [
+        pytest.param(
+            None,
+            None,
+            marks=pytest.mark.skip(reason="no bs2 standalone executable named"),
+            id="none",
+        )
+    ]
+
+
+# A private resident server per module and variant (one started by another
+# environment would answer with that environment's features or variant).
+_RUNTIME = tempfile.mkdtemp(prefix="mw-bend-exe-")
+_VARIANT: dict[str, str] = {}
+
+
+def _variant(exe, tmp_path) -> str:
+    """The executable's accelerator variant, from its line 2."""
+    if exe not in _VARIANT:
+        out = tmp_path / "variant.out"
+        r = subprocess.run(
+            [exe, str(ALL_DECKS[0]), str(out)],
+            env=_env(exe, None),
+            capture_output=True,
+            check=False,
+        )
+        assert r.returncode == 0, r
+        _VARIANT[exe] = out.read_bytes().split(b"\n")[1].split()[3].decode()
+    return _VARIANT[exe]
+
+
+def _env(exe, state, variant=None) -> dict:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MOMWIRE_X_")}
+    env.update(
+        MOMWIRE_THREADS="1",
+        MOMWIRE_PORTAL_RUNTIME_DIR=os.path.join(_RUNTIME, variant or "native"),
+        MOMWIRE_BELOW_ANCHORS="off",
+    )
+    if variant == "sse2":
+        env["MOMWIRE_FORCE_VARIANT"] = "sse2"
+    if state is not None:
+        env[ENV] = state
+    return env
+
+
+def _run(prog, deck, out, state, variant=None):
+    return subprocess.run(
+        [prog, str(deck), str(out)],
+        env=_env(prog, state, variant),
+        capture_output=True,
+        check=False,
+    )
+
+
+def _launcher(name):
+    found = shutil.which(name) or str(Path(sys.executable).parent / name)
+    assert Path(found).exists(), found
+    return found
+
+
+def _certification_build(exe, tmp_path) -> bool:
+    r = _run(exe, ALL_DECKS[0], tmp_path / "probe.out", "1")
+    if r.returncode == 2:
+        assert r.stderr == REFUSAL, r.stderr
+        assert not (tmp_path / "probe.out").exists()
+        return False
+    assert r.returncode == 0, r
+    return True
+
+
+@pytest.mark.parametrize(("exe", "launcher"), _exes())
+def test_a_release_executable_refuses_the_variable(exe, launcher, tmp_path):
+    if _certification_build(exe, tmp_path):
+        pytest.skip("a certification build (MW_EXE_CERTIFY=bend_exact_kernel) runs it")
+
+
+@pytest.mark.parametrize(
+    "deck", ALL_DECKS, ids=lambda p: f"{p.parent.name[:8]}-{p.stem}"
+)
+@pytest.mark.parametrize(("exe", "launcher"), _exes())
+def test_a_certification_executable_answers_as_its_launcher(
+    exe, launcher, deck, tmp_path
+):
+    if not _certification_build(exe, tmp_path):
+        pytest.skip("a release build: bend_exact_kernel's reach (5) leaves it refused")
+    variant = _variant(exe, tmp_path)
+    body = {}
+    for state in ("1", "0"):
+        got, want = tmp_path / f"exe{state}.out", tmp_path / f"launcher{state}.out"
+        r = _run(exe, deck, got, state, variant)
+        assert (r.returncode, r.stdout) == (0, b""), r
+        q = _run(_launcher(launcher), deck, want, state, variant)
+        assert (q.returncode, q.stdout) == (0, b""), q
+        a, b = got.read_bytes(), want.read_bytes()
+        assert b"not served by this build" not in a
+        line2 = a.split(b"\n")[1].rstrip(b"\r")
+        if state == "1":
+            assert line2.endswith(b" " + STAMP), line2
+            # the launcher (the drop-in, level 4) is inside the reach and
+            # stamps the feature bare; the executable (level 9) is past it
+            assert b.split(b"\n")[1].rstrip(b"\r").endswith(b" +bend_exact_kernel")
+            a = a.replace(STAMP, b"+bend_exact_kernel", 1)
+        else:
+            assert b"bend_exact_kernel" not in line2, line2
+        assert _mask(a) == _mask(b)
+        body[state] = (_mask(a).split(b"\n")[2:], _mask(b).split(b"\n")[2:])
+    # the route ran wherever Python's did: on against off moves the
+    # executable's printout on exactly the decks it moves the launcher's
+    exe_moved = body["1"][0] != body["0"][0]
+    py_moved = body["1"][1] != body["0"][1]
+    assert exe_moved == py_moved
