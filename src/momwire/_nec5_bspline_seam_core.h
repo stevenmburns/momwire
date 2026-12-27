@@ -24,6 +24,7 @@
 //     else declines (kept for the gates, never solved).
 #pragma once
 
+#include "_bend_bs2_core.h"
 #include "_bspline_fill_core.h"
 #include "_bspline_front_core.h"
 #include "_nec5_seam_core.h"
@@ -109,6 +110,10 @@ struct BSplineFront {
     razor::WireLoading loading;
     bool has_gram = false;
     bspline::Triplets gram;
+    // `bend_exact_kernel`'s plan (momwire#2497), built on the first solve that
+    // asks for it: geometry and basis only, so a sweep's points share it
+    // (`_bend_exact_kernel_bs2.plan_for`)
+    std::shared_ptr<const bend_bs2::Plan> bend_plan;
 };
 
 struct BSplinePrepared final : EnginePrepared {

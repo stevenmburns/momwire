@@ -297,6 +297,15 @@ struct Features {
     // row requests it on the two bs2 executables under MOMWIRE_X_FEED_BREAK,
     // and the in-process hooks' `features=` do.
     bool feed_break = false;
+    // momwire#2494 / #2497: the exact ring kernel on bs2's near non-coaxial
+    // pairs (`bend_exact_kernel`). Not a near-interface lever either: bs2's
+    // solve reads it from the REQUESTED set and adds the correction after the
+    // coaxial one (`bspline_solve_front`, `_bend_bs2_core.h`), as
+    // `BSplineSolver` reads its flag at construction. Its reach (5) is short
+    // of the executables, so it has no EXE_FEATURES row: a certification
+    // build (MW_EXE_CERTIFY=bend_exact_kernel) requests it on the two bs2
+    // executables, and the in-process hooks' `features=` do.
+    bool bend_exact_kernel = false;
 };
 Features &requested_features();
 const Features &active_features();
