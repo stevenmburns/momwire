@@ -757,28 +757,59 @@ def _seg_wings(supp_seg, polys, n_seg):
 
 def has_pairs(seg_l, seg_r, tangents, seg_a):
     """Whether `build_plan` would select any pair on this geometry (no basis,
-    no moments)."""
-    return _selected(seg_l, seg_r, tangents, seg_a)[0].size > 0
+    no moments), as `_selected` decides it without the weights it does not
+    need: a plain pair is selected whatever its weight unless its segments
+    touch, a touching pair where its weight is nonzero. So the plain search
+    decides, unless every pair it finds touches."""
+    seg_l, seg_r, tangents, seg_a, seg_h, labels, line = _segments(
+        seg_l, seg_r, tangents, seg_a
+    )
+    o_seg, o_u, _o_W = observer_rule(seg_h, seg_a)
+    o_pt = seg_l[o_seg] + o_u[:, None] * tangents[o_seg]
+    po, pj = select_pairs(o_pt, o_seg, seg_l, tangents, seg_h, seg_a, labels, line)[:2]
+    if po.size:
+        ti, tj, _mask = touching(seg_l, seg_r, seg_h)
+        owned = (labels[ti] == labels[tj]) | (line[ti] == line[tj])
+        n_seg = seg_h.size
+        key = ti[~owned] * n_seg + tj[~owned]
+        if not np.all(np.isin(o_seg[po] * n_seg + pj, key)):
+            return True
+    joints = run_joints(seg_l, tangents, seg_h, line)
+    t_i = _touching_pairs(seg_l, seg_r, tangents, seg_h, seg_a, labels, line, joints)[0]
+    return t_i.size > 0
 
 
-def _selected(seg_l, seg_r, tangents, seg_a):
-    """The plan's (observer node, source) pairs: ``(oi, pj, u, W, z, rho, w,
-    seg_h, tangents, seg_a)``."""
+def _segments(seg_l, seg_r, tangents, seg_a):
+    """The geometry as float arrays, the lengths, and the owner labels."""
     seg_l = np.asarray(seg_l, dtype=np.float64)
     seg_r = np.asarray(seg_r, dtype=np.float64)
     seg_a = np.asarray(seg_a, dtype=np.float64)
     tangents = np.asarray(tangents, dtype=np.float64)
     d_vec = seg_r - seg_l
     seg_h = np.sqrt(dot3(d_vec, d_vec))
-    n_seg = seg_h.size
     labels, line = _bek._owner_labels(seg_l, seg_r, tangents, seg_a)
+    return seg_l, seg_r, tangents, seg_a, seg_h, labels, line
+
+
+def _selected(seg_l, seg_r, tangents, seg_a):
+    """The plan's (observer node, source) pairs: ``(oi, pj, u, W, z, rho, w,
+    seg_h, tangents, seg_a)``."""
+    seg_l, seg_r, tangents, seg_a, seg_h, labels, line = _segments(
+        seg_l, seg_r, tangents, seg_a
+    )
+    n_seg = seg_h.size
     joints = run_joints(seg_l, tangents, seg_h, line)
     o_seg, o_u, o_W = observer_rule(seg_h, seg_a)
     o_pt = seg_l[o_seg] + o_u[:, None] * tangents[o_seg]
     po, pj, z, rho, w = select_pairs(
         o_pt, o_seg, seg_l, tangents, seg_h, seg_a, labels, line
     )
-    w = w * inside_weight(o_pt, o_seg, seg_l, tangents, seg_h, seg_a, labels, line)[po]
+    # A node's weight is its own (`inside_weight`): taken at the paired nodes.
+    node, at = np.unique(po, return_inverse=True)
+    inside = inside_weight(
+        o_pt[node], o_seg[node], seg_l, tangents, seg_h, seg_a, labels, line
+    )
+    w = w * inside[at.ravel()]
     w = w * joint_weight(o_pt[po], o_seg[po], pj, joints, seg_a, line)
     # A touching pair's kernel peaks at the shared node: it takes the
     # touching rule, graded toward it, in place of the plain one.
