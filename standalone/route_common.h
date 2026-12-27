@@ -15,8 +15,9 @@
 //   MW_ROUTE_NUMPY_CALLS build);
 // - MW_ROUTE_CROSSING_CHEB to 1 when its fill builds the crossing table
 //   (razor2p's and bs2's: `ni_eval::crossing_cheb_counts`), else zeros;
-// - MW_ROUTE_OWN_BS2_COUNTERS to 1 when it defines `kcl_routes` and
-//   `cross_keyed` itself (bs2's port solve and crossing serve), else zeros.
+// - MW_ROUTE_OWN_BS2_COUNTERS to 1 when it defines `kcl_routes`,
+//   `cross_keyed` and `bend_plans` itself (bs2's port solve, crossing serve
+//   and bend plans), else zeros.
 // `reuse_plans`, `reuse_outcome` and `largest_solve` are each route's own.
 #pragma once
 
@@ -135,6 +136,8 @@ void crossing_cheb_rows(long long &fills, long long &declined, long long &table_
 void kcl_routes(long long &reduced, long long &schur) { reduced = schur = 0; }
 
 void cross_keyed(long long &keyed, long long &declined) { keyed = declined = 0; }
+
+void bend_plans(long long &built, long long &found) { built = found = 0; }
 #endif
 
 namespace {

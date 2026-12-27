@@ -94,6 +94,10 @@ void cross_keyed(long long &keyed, long long &declined);
 // without one.
 void crossing_cheb_rows(long long &fills, long long &declined, long long &table_rows, long long &twin_rows,
                         long long &small);
+// bs2's `bend_exact_kernel` plans (`bend_bs2::plan_for`, momwire#2494):
+// built, and found in the store, process totals; zeros off bs2. The
+// MW_EXE_TIMES gate line's, so a test can tell an FR sweep built one.
+void bend_plans(long long &built, long long &found);
 
 // The NEC-2 portal (momwire#2065; route_sin.cpp, MW_ROUTE_NEC2 only): one
 // deck body's frame as `render_deck(body)` writes it (`_nec2_printout_core.h`),
