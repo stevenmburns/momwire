@@ -1,0 +1,10 @@
+CM momwire#2494 invented: a fat L of 10 mm radius bent 90 degrees, fed on
+CM segment 1 at its free end, the far arm open
+CE
+GW 1,9,0.,0.,0.,0.,0.,0.18,0.01
+GW 2,9,0.,0.,0.18,0.18,0.,0.18,0.01
+GE 0
+FR 0,1,0,0,300.
+EX 0,1,1,0,1.,0.
+XQ
+EN
