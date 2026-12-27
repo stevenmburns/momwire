@@ -19,8 +19,9 @@ seam's two bases: the NEC-4.2 slot on the point-matched sinusoidal (sin42)
 and B-spline (bs42) bases, Sinusoidal-Galerkin (a Python engine) on both
 slots, more finite grounds for bspline and razor2p, a buried-radial
 deck, an eight-radial crossing field for bs2's default crossing route
-(momwire#2298), and bent fat wire ahead of `bend_exact_kernel`'s promotion
-(momwire#2494, #2497). With the NEC-5 corpus it is what `tests/test_stable_path_tripwire.py`
+(momwire#2298), and bent fat wire for `bend_exact_kernel` (momwire#2494,
+#2497; its flag-off bytes until the default flip of 2026-12-27, its default
+bytes since). With the NEC-5 corpus it is what `tests/test_stable_path_tripwire.py`
 holds byte-identical with every experimental flag at its default
 (`momwire._features`: off, but for the default-on features, which are on):
 
@@ -270,10 +271,10 @@ _LOOP_DECKS = (
 
 # Bent fat wire (every segment under three radii, so the exact kernel is on):
 # a square loop, a 16-gon, a two-turn helix, and an inverted V over GN 0, all
-# invented. They pin the flag-off bytes of `bend_exact_kernel` ahead of its
-# promotion (momwire#2494 razor2p, #2497 bs2); with it on, every case's input
-# impedance moves by more than 1e-4 of itself, so the default flip moves
-# exactly these rows.
+# invented. They pinned the flag-off bytes of `bend_exact_kernel` ahead of
+# its promotion (momwire#2494 razor2p, #2497 bs2); with it on, every case's
+# input impedance moves by more than 1e-4 of itself, and the default flip
+# (2026-12-27) moved exactly these rows, which now pin its default bytes.
 _BEND_DECKS = (
     "stable_path_bends_2494/square_loop.nec",
     "stable_path_bends_2494/arc_16gon.nec",
