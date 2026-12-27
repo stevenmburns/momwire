@@ -656,18 +656,16 @@ endif()
 # executable's own bytes can be held to Python's before Steve raises a reach
 # (the route has to exist at the level first). Each name must have a C++
 # route this basis carries (EXE_CERTIFYING in momwire_razor2p.cpp), and a
-# branch here defining its MW_EXE_CERTIFY_<NAME>: crossing_cheb on bs2's
-# route, either dialect (feed_break, momwire#2407, and bend_exact_kernel,
-# momwire#2494 / #2497, on bs2's and razor2p's routes, were certified here
-# until each one's reach reached 9).
+# branch here defining its MW_EXE_CERTIFY_<NAME>.
+# No branch today (2026-12-27), so any name is refused: feed_break
+# (momwire#2407), bend_exact_kernel (momwire#2494 / #2497) and crossing_cheb
+# (momwire#2513) were certified here until each one's reach reached 9. The
+# loop is kept for the next feature: an if() branch defining its macro on
+# its bases, with this FATAL_ERROR as the else().
 # No release build sets it: shipped, a feature past its reach is refused.
 set(MW_EXE_CERTIFY "" CACHE STRING "certification build only: features run past their reach")
 foreach(_mw_f IN LISTS MW_EXE_CERTIFY)
-  if(_mw_f STREQUAL "crossing_cheb" AND (MW_EXE_BASIS STREQUAL "bspline_nec5" OR MW_EXE_BASIS STREQUAL "bspline_nec42"))
-    target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_CERTIFY_CROSSING_CHEB=1)
-  else()
-    message(FATAL_ERROR "MW_EXE_CERTIFY: ${_mw_f} has no certification route on MW_EXE_BASIS=${MW_EXE_BASIS}")
-  endif()
+  message(FATAL_ERROR "MW_EXE_CERTIFY: ${_mw_f} has no certification route on MW_EXE_BASIS=${MW_EXE_BASIS}")
 endforeach()
 if(MW_EXE_FAT AND MINGW)
   # The avx2 copies as one archive whose constructors are moved out of the
