@@ -2370,8 +2370,9 @@ class RazorSolver(
             )
         self._exact_kernel_series_kw = exact_kernel_series
         # momwire#2494: the exact ring kernel on the near non-coaxial pairs
-        # (`_bend_exact_kernel`, python, reach 1). It acts on exactly the
-        # fills the coaxial correction acts on (`_add_bend_exact_kernel`);
+        # (`_bend_exact_kernel`, python; its reach is the registry entry's).
+        # It acts on exactly the fills the coaxial correction acts on
+        # (`_add_bend_exact_kernel`);
         # elsewhere it steps aside and `bend_exact_kernel_declined` says why.
         # Off is the fill as it always was, bit for bit.
         self._bend_exact_kernel = bound["bend_exact_kernel"]

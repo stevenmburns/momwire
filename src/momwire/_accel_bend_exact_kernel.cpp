@@ -13,8 +13,8 @@
 #include <omp.h>
 #endif
 
-// momwire#2494 (`bend_exact_kernel`, opt-in, reach 1): the exact ring
-// kernel's point moments over a LIST of (observer, source segment) pairs,
+// momwire#2494 (`bend_exact_kernel`, opt-in; its reach is the registry
+// entry's): the exact ring kernel's point moments over a LIST of (observer, source segment) pairs,
 // each with its own observer ring radius a1 and source radius a2
 // (`_bend_exact_kernel.exact_moments`). The numpy reference is
 // `_exact_kernel.point_moments2` / `point_moments` per pair; this is the
