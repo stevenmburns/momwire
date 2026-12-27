@@ -58,6 +58,19 @@ byte-identical.**
   a certification fact and is not the switch, because a feature whose route
   does not exist at the deepest level (the #1860 levers on the
   nec42-sinusoidal exe) could never reach it honestly.
+- **Fully promoted before the flip** (Steve, 2026-12-26: "it needs to be fully
+  ported before we do the default flip. That should probably be a general
+  rule"). Before `default=True`, reach covers EVERY level whose engine carries
+  the feature's route, executables included: a bs2 feature reaches nec42-bs2
+  (9), a razor2p one the nec5 executables (8). Reach 5 is the floor, not the
+  bar. A Python-only route is ported to the executables first, then promoted,
+  then flipped, each its own PR. Why: a default-on feature the executable
+  lacks makes one deck answer differently by install, and turns the
+  nightly's exe == Python check red. Levels with no route for the feature
+  (the nec42-sinusoidal and nec2c executables for a bs2 or razor2p feature)
+  are not owed it. One exception predates the rule: `crossing_cheb`,
+  default-on at reach 8, which the nec42-bs2 executable (9) runs without
+  (its entry says so); close it by raising its reach, not by copying it.
 - Line 2 names only the features that are on where their default is off. So a
   default-on feature is never stamped, whether on or explicitly off. With the
   default-on ones explicitly off, the printout is the one from before their
