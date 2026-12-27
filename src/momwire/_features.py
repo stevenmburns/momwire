@@ -1870,6 +1870,8 @@ FEATURES: dict[str, Feature] = {
                 "tests/data/bend_exact_kernel_2494/*",
                 "src/momwire/_bend_exact_kernel_inline.h",
                 "src/momwire/_razor_bend_core.*",
+                "tests/test_razor_bend_exact_kernel_exe_2494.py",
+                "tests/data/razor_bend_exact_kernel_exe_2494/*",
                 "src/momwire/_bend_exact_kernel_bs2.py",
                 "src/momwire/_accel_bend_bs2.cpp",
                 "tests/test_bs2_bend_exact_kernel_2497.py",

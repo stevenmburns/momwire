@@ -1,0 +1,13 @@
+CM momwire#2494 invented: a 0.5 m vertical of 10 mm radius over GN 2,
+CM clear of the plane, over a buried radial of the same wire bent once
+CM 60 degrees (h/a 2.5 on both legs): bent fat pairs below the plane
+CE
+GW 1,10,0.,0.,0.02,0.,0.,0.52,0.01
+GW 2,8,0.,0.,-0.1,0.2,0.,-0.1,0.01
+GW 3,8,0.2,0.,-0.1,0.3,0.17,-0.1,0.01
+GE -1
+FR 0,1,0,0,150.
+EX 0,1,1,0,1.,0.
+GN 2,0,0,0,13.,.005
+XQ
+EN
