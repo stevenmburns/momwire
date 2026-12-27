@@ -234,7 +234,16 @@ def test_swapped_kernel_reproduces_the_fill(monkeypatch, deck, ek):
     kw = dict(_DECKS[deck])
     n_edges = kw.pop("n_edges", None)
     wires = kw.pop("wires", DIPOLE)
-    common = dict(extended_kernel=ek, n_qp_pair_same_edge=8, n_qp_pair=16, **kw)
+    # The subject is the coaxial correction's mechanism: the bent-pair one
+    # (on by default since 2026-12-27, momwire#2497) is not the fill's own
+    # kernel swapped in, so it stays off here.
+    common = dict(
+        extended_kernel=ek,
+        n_qp_pair_same_edge=8,
+        n_qp_pair=16,
+        bend_exact_kernel=False,
+        **kw,
+    )
 
     def go(**extra):
         s = BSplineSolver(
