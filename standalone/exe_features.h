@@ -48,7 +48,7 @@ const ExeFeature EXE_FEATURES[] = {
     {"crossing_sheet_retune", 8, false},
     {"kcl_nullspace", 9, true},
     {"crossing_anchors", 8, false},
-    {"crossing_cheb", 8, true},
+    {"crossing_cheb", 9, true},
     {"feed_break", 9, false},
     {"bend_exact_kernel", 9, false},
 };
