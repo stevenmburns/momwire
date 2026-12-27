@@ -1,0 +1,12 @@
+CM momwire#2494 invented: an inverted L of 10 mm wire over a perfect ground,
+CM a 0.3 m vertical from the plane and a 0.3 m top, 12 segments each
+CM (h/a 2.5): one bent fat joint and its image
+CE
+GW 1,12,0.,0.,0.,0.,0.,0.3,0.01
+GW 2,12,0.,0.,0.3,0.3,0.,0.3,0.01
+GE 1
+GN 1
+FR 0,2,0,0,200.,20.
+EX 0,1,1,0,1.,0.
+XQ
+EN
