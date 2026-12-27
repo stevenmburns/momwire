@@ -170,7 +170,7 @@ def _rel(y_on, y_off):
 
 def test_the_registry_entry():
     f = FEATURE
-    assert (f.reach, f.kind, f.env, f.kwarg) == (8, "native", ENV, "crossing_cheb")
+    assert (f.reach, f.kind, f.env, f.kwarg) == (9, "native", ENV, "crossing_cheb")
     assert f.solvers == ("bspline", "razor")
     # on by default since 2026-12-09 (Steve), within its size scope, so
     # offered: a front end can say no

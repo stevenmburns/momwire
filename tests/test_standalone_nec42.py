@@ -866,6 +866,98 @@ def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path):
         assert on_body != off_body
 
 
+# --- momwire#1173 / #2513: crossing_cheb (on by default since 2026-12-09, reach 9
+# since 2026-12-27) ---------------------------------------------------------------
+#
+# nec42-bs2 runs bs2's crossing table (`bspline_crossing_cheb`, the C++ serve
+# the Python NEC-4.2 drop-in hands its matrix to) by default and under "1",
+# as its launcher does: the launcher's bytes under the time mask, line 2 never
+# naming it (default-on) and never "uncertified", the table built
+# (MW_EXE_TIMES) exactly when it is not set off on a deck over the size
+# scope. The table moves Zin by about 1e-9, under the printout's five
+# figures, so the bytes alone cannot tell table from shipped serve: the
+# `crossing_cheb fills` line is what proves the route ran. rod2r is under the
+# scope, so it takes the shipped serve whatever is asked. nec42-sinusoidal
+# (level 10, past its reach, no bs2 crossing serve) refuses "1" by name and
+# answers unset as with "0". The decks are the invented ones of
+# tests/data/crossing_cheb_1173.
+_CHEB = "MOMWIRE_X_CROSSING_CHEB"
+_CHEB_DECKS = ROOT / "tests" / "data" / "crossing_cheb_1173"
+# over the scope: hub8 on both counts, hub8_one on one radius, rod2r_field on
+# its node pairs alone, hub3 on its plane pairs alone; rod2r under both
+_CHEB_OVER = ("hub8", "hub8_one", "rod2r_field", "hub3")
+_CHEB_UNDER = ("rod2r",)
+
+
+def _cheb_counts(stderr: bytes) -> tuple[int, int, int]:
+    m = re.search(
+        rb"cxx: crossing_cheb fills (\d+), declined (\d+), table rows \d+, "
+        rb"twin rows \d+, small (\d+)",
+        stderr,
+    )
+    assert m, stderr
+    return int(m[1]), int(m[2]), int(m[3])
+
+
+@pytest.mark.reach(9)
+@pytest.mark.parametrize("state", [None, "1", "0"], ids=["default", "on", "off"])
+@pytest.mark.parametrize("name", _CHEB_OVER + _CHEB_UNDER)
+def test_crossing_cheb_answers_as_the_launcher(name, state, tmp_path):
+    from momwire import _features
+
+    deck = _CHEB_DECKS / f"{name}.nec"
+    env = _no_feature_env()
+    if state is not None:
+        env[_CHEB] = state
+    exe_out = tmp_path / "exe.out"
+    r = subprocess.run(
+        [EXE, str(deck), str(exe_out)],
+        env=dict(env, MW_EXE_TIMES="1"),
+        capture_output=True,
+    )
+    if BASIS != "bs2" and state == "1":
+        assert r.returncode == 2, r
+        err = b"".join(
+            line
+            for line in r.stderr.splitlines(keepends=True)
+            if not line.startswith(b"cxx: ")
+        )
+        assert (
+            err == (_features.EXE_REFUSAL.format(name="crossing_cheb") + "\n").encode()
+        )
+        assert not exe_out.exists()
+        return
+    assert r.returncode == 0 and r.stdout == b"", r
+    exe = exe_out.read_bytes()
+    line2 = exe.split(b"\n")[1].rstrip(b"\r")
+    assert b"crossing_cheb" not in line2 and b"uncertified" not in line2, line2
+    if BASIS != "bs2":
+        # unset, past its reach: the printout set off, byte for byte
+        if state is None:
+            off_out = tmp_path / "off.out"
+            r3 = subprocess.run(
+                [EXE, str(deck), str(off_out)],
+                env=dict(env, **{_CHEB: "0"}),
+                capture_output=True,
+            )
+            assert r3.returncode == 0, r3
+            assert _mask(exe) == _mask(off_out.read_bytes())
+        return
+    ref_out = tmp_path / "launcher.out"
+    r2 = subprocess.run(
+        [_launcher(), str(deck), str(ref_out)], env=env, capture_output=True
+    )
+    assert r2.returncode == 0 and r2.stdout == b"", r2
+    assert _mask(exe) == _mask(ref_out.read_bytes())
+    # the table ran exactly where the launcher's does
+    if state == "0":
+        assert _cheb_counts(r.stderr) == (0, 0, 0), r.stderr
+    elif name in _CHEB_UNDER:
+        assert _cheb_counts(r.stderr) == (0, 0, 1), r.stderr
+    else:
+        assert _cheb_counts(r.stderr) == (1, 0, 0), r.stderr
+
+
 # --- the transmitted grid's store (momwire#1752 T1) ----------------------------
 # Moved from test_standalone_nopython.py at momwire#2354, when bs2's detached
 # decks left the transmitted grid for the crossing serve: the sinusoidal
