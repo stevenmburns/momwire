@@ -22,8 +22,9 @@ Held here:
   the angle, and a 12-gon fed beside a corner on one wire within 0.06;
 - the tapered helix of momwire#2494's fixture, a 1 cm wire, within 0.1 on
   where off is 1.6 to 2 away;
-- the switch: off by default, the variable, the keyword, line 2, and the
-  step aside where the coaxial correction does not run.
+- the switch: on by default (since 2026-12-27), off by the keyword False or
+  the variable at "0", line 2, and the step aside where the coaxial
+  correction does not run.
 """
 
 import math
@@ -85,11 +86,9 @@ def _input_z(printout):
 
 def _render(name, on, monkeypatch):
     """bs2's printout for a fixture deck through the NEC-5 drop-in, its input
-    Z, and the pairs the correction took."""
-    if on:
-        monkeypatch.setenv(ENV, "1")
-    else:
-        monkeypatch.delenv(ENV, raising=False)
+    Z, and the pairs the correction took. Off is the variable at "0": the
+    feature is on by default."""
+    monkeypatch.setenv(ENV, "1" if on else "0")
     BB.clear_stats()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -305,10 +304,7 @@ def test_the_tapered_helix_of_1cm_wire(mesh, monkeypatch):
     s = OMEGA * EPS0 * 0.01
     zs = []
     for on in (False, True):
-        if on:
-            monkeypatch.setenv(ENV, "1")
-        else:
-            monkeypatch.delenv(ENV, raising=False)
+        monkeypatch.setenv(ENV, "1" if on else "0")
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             zs.append(
@@ -343,11 +339,22 @@ def test_a_deck_with_no_segment_under_3_radii_is_the_off_answer(monkeypatch):
     assert on.splitlines()[2:] == off.splitlines()[2:]
 
 
-def test_line_2_names_it_where_it_runs(monkeypatch):
+def test_line_2_names_it_in_neither_case(monkeypatch):
+    # On by default since 2026-12-27: line 2 names only a feature on where
+    # its default is off, so neither "1" nor "0" is named, and the default's
+    # line 2 is the one "1" prints.
     _z, _p, on = _render("Bh_a0.01_n108.nec", True, monkeypatch)
     _z, _p, off = _render("Bh_a0.01_n108.nec", False, monkeypatch)
-    assert "bend_exact_kernel" in on.splitlines()[1]
+    monkeypatch.delenv(ENV)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        default = render(
+            close_deck((DATA / "Bh_a0.01_n108.nec").read_text()), basis="bs2"
+        )
+    assert "bend_exact_kernel" not in on.splitlines()[1]
     assert "bend_exact_kernel" not in off.splitlines()[1]
+    assert default.splitlines()[1] == on.splitlines()[1]
+    assert default.splitlines()[2:] == on.splitlines()[2:]
 
 
 # ------------------------------------------------------------ the base
@@ -454,14 +461,20 @@ def test_zin_is_smooth_through_the_region_s_blend():
 
 
 # ------------------------------------------------------------ the switch
-def test_off_by_default_and_the_keyword_wins(monkeypatch):
-    _z, s = _kinked(0.3, None)
-    assert s.bend_exact_kernel_pairs == 0
-    monkeypatch.setenv(ENV, "1")
-    _z, s = _kinked(0.3, None)
+def test_on_by_default_and_the_keyword_wins(monkeypatch):
+    # On by default since 2026-12-27 (Steve); the keyword False and the
+    # variable at "0" give the route before it, and the keyword wins.
+    z_default, s = _kinked(0.3, None)
     assert s.bend_exact_kernel_pairs > 0
-    _z, s = _kinked(0.3, False)
+    z_off, s = _kinked(0.3, False)
     assert s.bend_exact_kernel_pairs == 0
+    assert z_off != z_default
+    monkeypatch.setenv(ENV, "0")
+    z_env_off, s = _kinked(0.3, None)
+    assert s.bend_exact_kernel_pairs == 0
+    assert z_env_off == z_off
+    _z, s = _kinked(0.3, True)
+    assert s.bend_exact_kernel_pairs > 0
 
 
 def _declined_warnings(make):
@@ -531,6 +544,8 @@ def test_a_route_declining_bent_fat_pairs_warns(cls, kw, monkeypatch):
         assert s.bend_exact_kernel_pairs == 0
         return len(seen)
 
+    # Asked for, it warns; on by its default (since 2026-12-27) it steps
+    # aside silently, as a declined default-on feature does elsewhere.
     assert run(True) == 1
     assert run(None) == 0 and run(False) == 0
     monkeypatch.setenv(ENV, "1")

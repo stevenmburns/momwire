@@ -15,8 +15,9 @@ every route that runs bs2's dense Python fill serves it:
 - a buried deck, the H-matrix family and a fill the coaxial correction
   does not run on step aside by name with the off answer;
 - the executables carry it (an EXE_FEATURES row, reach 9 on both
-  families), and every level from the Python routes to nec42-bs2 is
-  certified, the sinusoidal executables not;
+  families, on by default since 2026-12-27), and every level from the
+  Python routes to nec42-bs2 is certified and on by default, the sinusoidal
+  executables not;
 - the C++ moments agree with the numpy route at bs2's three moment powers,
   and the plan's C++ geometry passes and assembly (`_accel_bend_bs2.cpp`)
   with their numpy references.
@@ -198,15 +199,16 @@ def test_the_hmatrix_family_steps_aside_by_name():
 
 def test_the_executables_carry_the_variable():
     """One reach on both families, nec42-bs2's level (9), and an executable
-    row, off by default: nec5-bs2, nec42-bs2 and nec5-razor2p run
-    MOMWIRE_X_BEND_EXACT_KERNEL, none ignores it (both families honour it),
-    and the certification build no longer names it."""
+    row, on by default (2026-12-27): nec5-bs2, nec42-bs2 and nec5-razor2p
+    run it unless MOMWIRE_X_BEND_EXACT_KERNEL is set off, none ignores it
+    (both families honour it), and the certification build no longer names
+    it."""
     f = _features.FEATURES["bend_exact_kernel"]
     assert "bspline" in f.solvers and "razor" in f.solvers
     assert f.reach == _features._level("exe-nec42-bs2")
-    assert not f.default
+    assert f.default
     header = (ROOT / "standalone" / "exe_features.h").read_text(encoding="utf-8")
-    assert '{"bend_exact_kernel", 9, false},' in header
+    assert '{"bend_exact_kernel", 9, true},' in header
     assert '"bend_exact_kernel"}' not in header  # no EXE_IGNORED row
     for src in ("CMakeLists.txt", "momwire_razor2p.cpp"):
         text = (ROOT / "standalone" / src).read_text(encoding="utf-8")
@@ -322,8 +324,11 @@ def test_line_2_is_certified_on_every_python_and_dropin_level(
     monkeypatch.setattr(F, "_loaded_variant", lambda: variant)
     level = F.current_level(context)
     assert level == F._level(level_id) <= F.FEATURES["bend_exact_kernel"].reach
+    # On by default at every such level (2026-12-27), so "1" is the default
+    # and line 2 names nothing, "uncertified" included.
+    assert F.default_on("bend_exact_kernel", context)
     for basis in ("bs2", "razor2p"):
-        assert F.stamp(context, solver=F.basis_solver(basis)) == "+bend_exact_kernel"
+        assert F.stamp(context, solver=F.basis_solver(basis)) == ""
 
 
 _EXE_LEVELS = [
@@ -375,15 +380,19 @@ _BEND_DECK = (
 
 @pytest.mark.parametrize("basis", ["bs2", "razor2p"])
 def test_the_dropin_entry_names_it_certified(basis, monkeypatch):
-    """The real drop-in route (context "dropin", level 4 on Linux): line 2
-    ends `+bend_exact_kernel` with no "uncertified" note, and the answer is
-    not the default one."""
+    """The real drop-in route (context "dropin", level 4 on Linux): on by
+    default (2026-12-27), so "1" prints the default printout, line 2 naming
+    neither the feature nor an "uncertified" note, and "0" moves the
+    answer."""
     from momwire.dropin.nec5 import _shell
 
     _only_bend(monkeypatch)
     on = _quiet(lambda: _shell.render(_BEND_DECK, basis=basis))
     monkeypatch.delenv(ENV)
+    default = _quiet(lambda: _shell.render(_BEND_DECK, basis=basis))
+    monkeypatch.setenv(ENV, "0")
     off = _quiet(lambda: _shell.render(_BEND_DECK, basis=basis))
     line2 = on.split("\n")[1]
-    assert line2.endswith(" +bend_exact_kernel"), line2
+    assert "bend_exact_kernel" not in line2 and "uncertified" not in line2, line2
+    assert default == on
     assert on.split("\n")[2:] != off.split("\n")[2:]

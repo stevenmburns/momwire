@@ -2376,6 +2376,12 @@ class RazorSolver(
         # elsewhere it steps aside and `bend_exact_kernel_declined` says why.
         # Off is the fill as it always was, bit for bit.
         self._bend_exact_kernel = bound["bend_exact_kernel"]
+        # Asked for (the keyword or the variable), not on by its default
+        # (since 2026-12-27): only a request is warned about where it steps
+        # aside, as a declined default-on feature is silent elsewhere.
+        self._bend_asked = (
+            _features.requested("bend_exact_kernel", bend_exact_kernel) is True
+        )
         self._bend_warned = False
         self.bend_exact_kernel_declined = None
         self.bend_exact_kernel_pairs = 0
@@ -5947,11 +5953,13 @@ class RazorSolver(
 
     def _bend_exact_kernel_steps_aside(self, why):
         """Record why `bend_exact_kernel` did not act on this fill, and warn,
-        once per solver, only where that loses something: bent fat pairs."""
+        once per solver, only where that loses something: bent fat pairs,
+        and only when it was asked for rather than on by its default."""
         self.bend_exact_kernel_declined = why
         self.bend_exact_kernel_pairs = 0
         if (
-            not self._bend_warned
+            self._bend_asked
+            and not self._bend_warned
             and _bend_exact_kernel.coaxial_wanted(self)
             and self._bend_plan_of(self._build_geometry()).n_pairs
         ):

@@ -22,13 +22,16 @@ What is held:
 - in every lane, through the in-process hook the executables' route is built
   from (`bspline_nec4_printout(features=["bend_exact_kernel"])`), the NEC-4.2
   slot's printout byte for byte against `_nec4.render(text, basis="bs2")`
-  under MOMWIRE_X_BEND_EXACT_KERNEL=1, the time lines masked, and every
+  under MOMWIRE_X_BEND_EXACT_KERNEL=1 (the default since 2026-12-27: the
+  hook with no `features=` and the variable unset print the same bytes),
+  the time lines masked, and every
   solve's Z within ZTOL of Python's in max norm relative to max|Z|. Not to
   the bit: the Python plan's float power (`u ** p`, numpy's SIMD routine on
   an AVX-512 CPU) differs from a product in the last bit, so Z's bits are
   the CPU's, not the route's. Measured on Rocketlake (AVX-512): at most
-  4.3e-16 of max|Z|, 3e-14 of the correction's own size. Off, the hook
-  prints the slot's off bytes. The adversarial half: the hook's on-minus-off
+  4.3e-16 of max|Z|, 3e-14 of the correction's own size. Off (the hook's
+  `features=["-bend_exact_kernel"]`, the variable at "0"), the hook prints
+  the slot's off bytes. The adversarial half: the hook's on-minus-off
   Z is Python's on-minus-off Z to ZTOL, and on the decks the correction acts
   on (ACTS) it is over 1e-4 of max|Z| -- a route that never ran would be
   the off Z and fail;
@@ -40,13 +43,14 @@ What is held:
 - the executables themselves, when MOMWIRE_NEC42_STANDALONE_EXE (nec42-bs2)
   or MOMWIRE_RAZOR2P_STANDALONE_EXE with MOMWIRE_STANDALONE_BASIS=bs2
   (nec5-bs2) names one. The feature's reach is 9 (2026-12-26), every
-  level bs2 runs on, so a release build runs the variable (EXE_FEATURES):
-  it answers every deck as its launcher does with the variable on, and with
-  it off (0), byte for byte under the time mask (bytes on Linux; the
-  standalone jobs hold the other platforms, tests/test_standalone_nopython.py),
-  line 2 naming `+bend_exact_kernel` as the launcher does, with no
-  "uncertified" note; and its answer moves on exactly the decks where the
-  launcher's does. An sse2 build is compared with the launcher forced to
+  level bs2 runs on, and it is on by default since 2026-12-27, so a release
+  build runs it with the variable unset (EXE_FEATURES): it answers every
+  deck as its launcher does with the variable unset, on (1) and off (0),
+  byte for byte under the time mask (bytes on Linux; the standalone jobs
+  hold the other platforms, tests/test_standalone_nopython.py), line 2
+  naming neither the feature nor an "uncertified" note in any case, as the
+  launcher's; unset is on; and its answer moves on exactly the decks where
+  the launcher's does. An sse2 build is compared with the launcher forced to
   sse2 (MOMWIRE_FORCE_VARIANT).
 """
 
@@ -182,18 +186,27 @@ def _rel(a, b, scale) -> float:
 def test_the_cxx_slot_answers_as_python_on_and_off(deck, monkeypatch):
     blas = _blas()
     text = deck.read_text(encoding="latin-1")
-    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(ENV, "0")
     py_off, py_off_s = rc.py_arrays(text)
-    ok, cxx_off, cxx_off_s = _cxx(text, [], blas)
+    ok, cxx_off, cxx_off_s = _cxx(text, ["-bend_exact_kernel"], blas)
     assert ok, cxx_off
     _equal(py_off, cxx_off)
     monkeypatch.setenv(ENV, "1")
     py_on, py_on_s = rc.py_arrays(text)
     ok, cxx_on, cxx_on_s = _cxx(text, FEATURES, blas)
     assert ok, cxx_on
-    assert py_on.split("\n")[1].endswith(" +bend_exact_kernel"), py_on.split("\n")[1]
+    # on by default (2026-12-27): line 2 names it in neither case
+    assert "bend_exact_kernel" not in py_on.split("\n")[1], py_on.split("\n")[1]
+    assert "bend_exact_kernel" not in py_off.split("\n")[1], py_off.split("\n")[1]
     assert py_on.split("\n")[1] == cxx_on.split("\n")[1]
     _equal(py_on, cxx_on)
+    # the default, nothing asked of either: the on bytes
+    monkeypatch.delenv(ENV)
+    py_dflt, _s = rc.py_arrays(text)
+    ok, cxx_dflt, _s = _cxx(text, [], blas)
+    assert ok, cxx_dflt
+    _equal(py_dflt, py_on)
+    _equal(cxx_dflt, cxx_on)
     assert len(py_on_s) == len(cxx_on_s) == len(py_off_s) == len(cxx_off_s) >= 1
     for zp, zc, zpo, zco in zip(
         _zs(py_on_s), _zs(cxx_on_s), _zs(py_off_s), _zs(cxx_off_s), strict=True
@@ -331,14 +344,15 @@ def _launcher(name):
 
 @pytest.mark.parametrize(("exe", "launcher"), _exes())
 def test_a_release_executable_runs_the_variable(exe, launcher, tmp_path):
-    """Reach 9: the variable on, the executable answers (exit 0, a
-    printout), line 2 naming the feature certified."""
-    out = tmp_path / "probe.out"
-    r = _run(exe, ALL_DECKS[0], out, "1")
-    assert (r.returncode, r.stdout, r.stderr) == (0, b"", b""), r
-    line2 = out.read_bytes().split(b"\n")[1].rstrip(b"\r")
-    assert line2.endswith(b" " + STAMP), line2
-    assert b"uncertified" not in line2, line2
+    """Reach 9, on by default (2026-12-27): the variable unset, on or off,
+    the executable answers (exit 0, a printout), line 2 naming neither the
+    feature nor an "uncertified" note."""
+    for state in (None, "1", "0"):
+        out = tmp_path / f"probe{state}.out"
+        r = _run(exe, ALL_DECKS[0], out, state)
+        assert (r.returncode, r.stdout, r.stderr) == (0, b"", b""), (state, r)
+        line2 = out.read_bytes().split(b"\n")[1].rstrip(b"\r")
+        assert STAMP not in line2 and b"uncertified" not in line2, (state, line2)
 
 
 @pytest.mark.parametrize(
@@ -348,7 +362,7 @@ def test_a_release_executable_runs_the_variable(exe, launcher, tmp_path):
 def test_the_executable_answers_as_its_launcher(exe, launcher, deck, tmp_path):
     variant = _variant(exe, tmp_path)
     body = {}
-    for state in ("1", "0"):
+    for state in (None, "1", "0"):
         got, want = tmp_path / f"exe{state}.out", tmp_path / f"launcher{state}.out"
         r = _run(exe, deck, got, state, variant)
         assert (r.returncode, r.stdout) == (0, b""), r
@@ -357,15 +371,13 @@ def test_the_executable_answers_as_its_launcher(exe, launcher, deck, tmp_path):
         a, b = got.read_bytes(), want.read_bytes()
         assert b"not served by this build" not in a
         line2 = a.split(b"\n")[1].rstrip(b"\r")
-        if state == "1":
-            # both inside the reach: the feature named bare, never uncertified
-            assert line2.endswith(b" " + STAMP), line2
-            assert b"uncertified" not in line2, line2
-            assert b.split(b"\n")[1].rstrip(b"\r").endswith(b" " + STAMP)
-        else:
-            assert b"bend_exact_kernel" not in line2, line2
+        # on by default inside the reach: named in no case, never uncertified
+        assert b"bend_exact_kernel" not in line2, line2
+        assert b"uncertified" not in line2, line2
         assert _mask(a) == _mask(b)
         body[state] = (_mask(a).split(b"\n")[2:], _mask(b).split(b"\n")[2:])
+    # unset is on, on both sides
+    assert body[None] == body["1"]
     # the route ran wherever Python's did: on against off moves the
     # executable's printout on exactly the decks it moves the launcher's
     exe_moved = body["1"][0] != body["0"][0]
@@ -378,9 +390,10 @@ PLANS = re.compile(rb"^cxx: bend_exact_kernel plans built (\d+), found (\d+)$", 
 
 @pytest.mark.parametrize(("exe", "launcher"), _exes())
 def test_the_executable_builds_a_sweeps_plan_once(exe, launcher, tmp_path):
+    # the variable unset: on by default (2026-12-27)
     deck = tmp_path / "sweep.nec"
     deck.write_text(_sweep_deck(0.01), encoding="latin-1")
-    env = dict(_env(exe, "1"), MW_EXE_TIMES="1")
+    env = dict(_env(exe, None), MW_EXE_TIMES="1")
     r = subprocess.run(
         [exe, str(deck), str(tmp_path / "sweep.out")],
         env=env,
@@ -390,3 +403,20 @@ def test_the_executable_builds_a_sweeps_plan_once(exe, launcher, tmp_path):
     assert r.returncode == 0, r
     m = PLANS.findall(r.stderr.replace(b"\r", b""))
     assert m == [(b"1", str(SWEEP_STEPS - 1).encode())], r.stderr
+
+
+@pytest.mark.parametrize(("exe", "launcher"), _exes())
+def test_the_variable_at_0_builds_no_plan(exe, launcher, tmp_path):
+    """MOMWIRE_X_BEND_EXACT_KERNEL=0 withdraws the default: no plan built."""
+    deck = tmp_path / "sweep.nec"
+    deck.write_text(_sweep_deck(0.01), encoding="latin-1")
+    env = dict(_env(exe, "0"), MW_EXE_TIMES="1")
+    r = subprocess.run(
+        [exe, str(deck), str(tmp_path / "sweep.out")],
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    assert r.returncode == 0, r
+    m = PLANS.findall(r.stderr.replace(b"\r", b""))
+    assert m == [(b"0", b"0")], r.stderr

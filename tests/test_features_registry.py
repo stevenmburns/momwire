@@ -73,12 +73,14 @@ def test_every_default_is_off_but_the_promoted_ones(no_features):
     # 2026-11-28 (Steve, momwire#2187): bs2's kcl_nullspace.
     # 2026-12-08 (Steve, momwire#2298): B1, the converged rule.
     # 2026-12-09 (Steve, momwire#1173): the crossing table, size-scoped.
+    # 2026-12-27 (Steve, momwire#2494): the exact kernel at bends.
     assert {n for n, f in F.FEATURES.items() if f.default} == {
         "factored_columns",
         "height_sheet_recal",
         "kcl_nullspace",
         "crossing_above_rule",
         "crossing_cheb",
+        "bend_exact_kernel",
     }
 
 
@@ -101,17 +103,18 @@ def test_a_promoted_feature_meets_the_default_bar():
 
 
 def test_the_corrections_are_the_maintainers_calls():
-    # momwire#2298: the one promotion past DEFAULT_DRIFT_MAX; momwire#2407
-    # and momwire#2494: opt-in corrections (Steve 12-18, 12-24). Each by the
-    # maintainer's call; another needs its own.
+    # momwire#2298 and momwire#2494 (Steve 12-27): the promotions past
+    # DEFAULT_DRIFT_MAX; momwire#2407: an opt-in correction (Steve 12-18).
+    # Each by the maintainer's call; another needs its own.
     assert {n: f.corrects for n, f in F.FEATURES.items() if f.corrects} == {
         "crossing_above_rule": 2298,
         "feed_break": 2407,
         "bend_exact_kernel": 2494,
     }
-    assert not F.FEATURES["bend_exact_kernel"].default
+    assert F.FEATURES["bend_exact_kernel"].default
     assert not F.FEATURES["feed_break"].default
     assert F.FEATURES["crossing_above_rule"].drift > F.DEFAULT_DRIFT_MAX
+    assert F.FEATURES["bend_exact_kernel"].drift > F.DEFAULT_DRIFT_MAX
 
 
 @pytest.mark.parametrize(
@@ -122,6 +125,7 @@ def test_the_corrections_are_the_maintainers_calls():
         "kcl_nullspace",
         "crossing_above_rule",
         "crossing_cheb",
+        "bend_exact_kernel",
     ],
 )
 def test_a_promoted_feature_is_turned_off_by_the_keyword_or_the_variable(

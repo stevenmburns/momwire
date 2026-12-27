@@ -3,9 +3,10 @@
 The correction (`_bend_exact_kernel`: the pair plan, the exact moments less
 the fill's own, the fill algebra) is carried into the Python-free front fill
 (`_razor_bend_core.h`), which the nec5-razor2p executable and the C++ seam
-share. The feature's reach is 9 (2026-12-26), so a release build runs
-MOMWIRE_X_BEND_EXACT_KERNEL (EXE_FEATURES) and names it on line 2 with no
-"uncertified" note, as the launcher does. Until then a certification build
+share. The feature's reach is 9 (2026-12-26), and it is on by default since
+2026-12-27, so a release build runs it with MOMWIRE_X_BEND_EXACT_KERNEL
+unset (EXE_FEATURES), withdraws it at "0", and names it on line 2 in neither
+case, as the launcher does. Until 2026-12-26 a certification build
 (CMake MW_EXE_CERTIFY=bend_exact_kernel) held its bytes to the launcher's;
 that branch went with the promotion.
 
@@ -20,16 +21,18 @@ steps aside on). bs2's executable decks are its own test's, not these:
   keyword, the mesh, and X and Y bit for bit on Linux (`seam_compare`, the
   executable route's own gate). Its pair count is Python's plan size, fill
   for fill, and wherever the plan has a pair X moves against the C++ off
-  answer, so the gate cannot pass with the correction absent; off, the C++
-  seam is the Python seam off;
+  answer, so the gate cannot pass with the correction absent; off
+  (`features=["-bend_exact_kernel"]`, the variable at "0"), the C++ seam is
+  the Python seam off; with nothing asked, both are on;
 - with an executable named (MOMWIRE_RAZOR2P_STANDALONE_EXE, razor2p): it
-  answers every deck as the launcher does under the variable, byte for byte
-  on Linux under the time mask (the feed_break gate's rule, 5ffb1d3a: bytes
-  on Linux, PRINTOUT_RTOL_WIN32 / _MACOS elsewhere), line 2 the launcher's,
-  `+bend_exact_kernel` and no "uncertified" note, with MW_EXE_TIMES's pair
-  count equal to Python's, and the answer moving against the variable off
-  wherever the plan has a pair; and the variable unset, it answers as the
-  launcher does unset, with no correction counted.
+  answers every deck as the launcher does with the variable unset (on by
+  default), byte for byte on Linux under the time mask (the feed_break
+  gate's rule, 5ffb1d3a: bytes on Linux, PRINTOUT_RTOL_WIN32 / _MACOS
+  elsewhere), line 2 the launcher's, naming neither the feature nor an
+  "uncertified" note, with MW_EXE_TIMES's pair count equal to Python's, and
+  the answer moving against the variable at "0" wherever the plan has a
+  pair; and at "0", it answers as the launcher does at "0", with no
+  correction counted.
 """
 
 from __future__ import annotations
@@ -100,7 +103,7 @@ def _x(text, features=()):
 
 
 def _python_pairs(text, sc):
-    """The Python seam's corrections and pairs under the variable: the plan
+    """The Python seam's corrections and pairs as the process asks: the plan
     size, summed over the fills that took it (`_bend_exact_kernel.STATS`)."""
     B.clear()
     B.clear_stats()
@@ -133,10 +136,13 @@ def test_the_cxx_seam_is_pythons_with_it_on(deck, seam, monkeypatch):
     assert row["route"] == "served" and row.get("solves", 0) >= 1, row
     assert bad == [], bad
     assert (c1 - c0, p1 - p0) == (py_corr, py_pairs)
-    off = _x(text)
+    off = _x(text, ["-bend_exact_kernel"])
     on = _x(text, ["bend_exact_kernel"])
     moved = any(a.tobytes() != b.tobytes() for a, b in zip(on, off))
     assert moved == (py_pairs > 0), (moved, py_pairs)
+    # nothing asked: on by default (2026-12-27), the "1" answer bit for bit
+    default = _x(text)
+    assert all(a.tobytes() == b.tobytes() for a, b in zip(on, default))
 
 
 _OFF_DECKS = [
@@ -149,14 +155,34 @@ _OFF_DECKS = [
 @_needs_hook
 @pytest.mark.parametrize("deck", _OFF_DECKS, ids=lambda p: p.stem)
 def test_the_cxx_seam_off_is_pythons_off(deck, seam, monkeypatch):
-    """Unasked, the C++ seam forms nothing: the Python seam's off answer bit
-    for bit, and no correction counted."""
+    """Withdrawn (the variable at "0", the hook's "-bend_exact_kernel"), the
+    C++ seam forms nothing: the Python seam's off answer bit for bit, and no
+    correction counted."""
     fc, sc = seam
-    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(ENV, "0")
     c0 = acc.razor_bend_counts()
-    row, bad = sc.compare(deck.read_text(encoding="latin-1"), acc, fc)
+    row, bad = sc.compare(
+        deck.read_text(encoding="latin-1"), acc, fc, features=["-bend_exact_kernel"]
+    )
     assert row["route"] == "served" and bad == [], (row, bad)
     assert acc.razor_bend_counts() == c0
+
+
+@_needs_hook
+@pytest.mark.parametrize("deck", _OFF_DECKS, ids=lambda p: p.stem)
+def test_the_cxx_seam_unasked_is_pythons_default(deck, seam, monkeypatch):
+    """Nothing asked of either (on by default since 2026-12-27): the C++
+    seam is the Python seam bit for bit, counting Python's corrections."""
+    fc, sc = seam
+    monkeypatch.delenv(ENV, raising=False)
+    c0, p0, _ = acc.razor_bend_counts()
+    B.clear()
+    B.clear_stats()
+    row, bad = sc.compare(deck.read_text(encoding="latin-1"), acc, fc)
+    py_corr, py_pairs = B.STATS["corrections"], B.STATS["pairs"]
+    c1, p1, _ = acc.razor_bend_counts()
+    assert row["route"] == "served" and bad == [], (row, bad)
+    assert (c1 - c0, p1 - p0) == (py_corr, py_pairs)
 
 
 # ---- the executable -----------------------------------------------------------
@@ -220,7 +246,7 @@ def _same_by_platform(got: bytes, want: bytes):
 _RUNTIME = tempfile.mkdtemp(prefix="mw-bend-exe-")
 
 
-def _env(on: bool, **extra) -> dict:
+def _env(state: str | None, **extra) -> dict:
     env = {
         k: v
         for k, v in os.environ.items()
@@ -232,16 +258,16 @@ def _env(on: bool, **extra) -> dict:
         MOMWIRE_PORTAL_RUNTIME_DIR=_RUNTIME,
         MOMWIRE_BELOW_ANCHORS="off",
     )
-    if on:
-        env[ENV] = "1"
+    if state is not None:
+        env[ENV] = state
     env.update(extra)
     return env
 
 
-def _run(prog, deck, out, on, **extra):
+def _run(prog, deck, out, state, **extra):
     return subprocess.run(
         [prog, str(deck), str(out)],
-        env=_env(on, **extra),
+        env=_env(state, **extra),
         capture_output=True,
         check=False,
     )
@@ -256,28 +282,31 @@ def _launcher():
 
 @_needs_exe
 def test_a_release_executable_runs_the_variable(tmp_path):
-    """Reach 9: the variable on, the executable answers (exit 0, a
-    printout), line 2 naming the feature certified."""
-    out = tmp_path / "probe.out"
-    r = _run(EXE, DECKS[0], out, True)
-    assert (r.returncode, r.stdout) == (0, b""), r
-    line2 = out.read_bytes().split(b"\n")[1].rstrip(b"\r")
-    assert line2.endswith(b" +bend_exact_kernel"), line2
-    assert b"uncertified" not in line2, line2
+    """Reach 9, on by default (2026-12-27): the variable unset, on or off,
+    the executable answers (exit 0, a printout), line 2 naming neither the
+    feature nor an "uncertified" note."""
+    for state in (None, "1", "0"):
+        out = tmp_path / f"probe{state}.out"
+        r = _run(EXE, DECKS[0], out, state)
+        assert (r.returncode, r.stdout) == (0, b""), (state, r)
+        line2 = out.read_bytes().split(b"\n")[1].rstrip(b"\r")
+        assert b"bend_exact_kernel" not in line2, (state, line2)
+        assert b"uncertified" not in line2, (state, line2)
 
 
 @_needs_exe
 @pytest.mark.parametrize("deck", DECKS, ids=lambda p: p.stem)
 def test_the_executable_answers_as_its_launcher(deck, tmp_path, seam):
+    # the variable unset: on by default (2026-12-27)
     got, want = tmp_path / "exe.out", tmp_path / "launcher.out"
-    r = _run(EXE, deck, got, True, MW_EXE_TIMES="1")
+    r = _run(EXE, deck, got, None, MW_EXE_TIMES="1")
     assert (r.returncode, r.stdout) == (0, b""), r
-    q = _run(_launcher(), deck, want, True)
+    q = _run(_launcher(), deck, want, None)
     assert (q.returncode, q.stdout) == (0, b""), q
     a, b = got.read_bytes(), want.read_bytes()
     assert b"not served by this build" not in a
     la, lb = a.split(b"\n", 2), b.split(b"\n", 2)
-    assert lb[1].rstrip(b"\r").endswith(b" +bend_exact_kernel"), lb[1]
+    assert b"bend_exact_kernel" not in lb[1], lb[1]
     assert la[1].rstrip(b"\r") == lb[1].rstrip(b"\r"), (la[1], lb[1])
     assert b"uncertified" not in la[1], la[1]
     _same_by_platform(a, b)
@@ -287,7 +316,7 @@ def test_the_executable_answers_as_its_launcher(deck, tmp_path, seam):
     # the route ran wherever it has pairs: off, the executable prints
     # another answer (line 2 aside); on a deck with none, the same one
     off = tmp_path / "off.out"
-    r0 = _run(EXE, deck, off, False)
+    r0 = _run(EXE, deck, off, "0")
     assert (r0.returncode, r0.stdout) == (0, b""), r0
     body_on = _mask(a).split(b"\n")[2:]
     body_off = _mask(off.read_bytes()).split(b"\n")[2:]
@@ -298,7 +327,7 @@ def test_the_executable_answers_as_its_launcher(deck, tmp_path, seam):
     elif acc is not None:
         _fc, sc = seam
         with pytest.MonkeyPatch.context() as mp:
-            mp.setenv(ENV, "1")
+            mp.delenv(ENV, raising=False)
             assert (corr, pairs) == _python_pairs(
                 deck.read_text(encoding="latin-1"), sc
             )
@@ -306,13 +335,14 @@ def test_the_executable_answers_as_its_launcher(deck, tmp_path, seam):
 
 @_needs_exe
 @pytest.mark.parametrize("deck", _OFF_DECKS + [BURIED], ids=lambda p: p.stem)
-def test_the_executable_unasked_is_the_launcher_unasked(deck, tmp_path):
-    """Either build, the variable unset: the launcher's bytes under the time
-    mask, line 2 naming nothing, and no correction counted."""
+def test_the_executable_off_is_the_launcher_off(deck, tmp_path):
+    """The variable at "0" (the default withdrawn): the launcher's bytes at
+    "0" under the time mask, line 2 naming nothing, and no correction
+    counted."""
     got, want = tmp_path / "exe.out", tmp_path / "launcher.out"
-    r = _run(EXE, deck, got, False, MW_EXE_TIMES="1")
+    r = _run(EXE, deck, got, "0", MW_EXE_TIMES="1")
     assert (r.returncode, r.stdout) == (0, b""), r
-    q = _run(_launcher(), deck, want, False)
+    q = _run(_launcher(), deck, want, "0")
     assert (q.returncode, q.stdout) == (0, b""), q
     a = got.read_bytes()
     assert b"bend_exact_kernel" not in a.split(b"\n", 2)[1]

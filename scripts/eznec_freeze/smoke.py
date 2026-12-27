@@ -147,14 +147,15 @@ Sixteen gates, derived from the seam's own contract (momwire#497 U1):
    for byte, at the default and with ``MOMWIRE_X_KCL_NULLSPACE=0`` (the Schur
    route, a warm server keyed apart: gate 13 holds that key).
 16. **The exact kernel at bends** (momwire#2494, #2497) --
-   ``bend_exact_kernel``, opt-in, reach 9 since 2026-12-26 (Steve,
-   2026-12-25: every level, the drop-in among them).  Each NEC-5 launcher (bs2 and
-   razor2p) and the NEC-4.2 default (bs2) answers an invented bent fat wire
-   under ``MOMWIRE_X_BEND_EXACT_KERNEL=1`` as the module does under the same
-   variable (byte for byte; the NEC-4.2 slot's wall-clock fields masked as
-   gate 10 masks them), line 2 names the feature, and the answer is not the
-   default one (the correction ran, in a warm server keyed apart: gate 13
-   holds that key).
+   ``bend_exact_kernel``, reach 9 since 2026-12-26 (Steve, 2026-12-25: every
+   level, the drop-in among them) and on by default since 2026-12-27.  Each
+   NEC-5 launcher (bs2 and razor2p) and the NEC-4.2 default (bs2) answers an
+   invented bent fat wire as the module does, byte for byte (the NEC-4.2
+   slot's wall-clock fields masked as gate 10 masks them), at the default
+   and with ``MOMWIRE_X_BEND_EXACT_KERNEL=0``; line 2 names the feature in
+   neither, and the two answers differ (the correction ran at the default,
+   and "0" was answered by a warm server keyed apart: gate 13 holds that
+   key).
 
 Gate 4 exists because momwire#628 was exactly that bug on the other route:
 a copy named for one engine served another, and the printout was internally
@@ -1037,7 +1038,7 @@ _IDENTITY_CASES: tuple[dict[str, str], ...] = (
     {"MOMWIRE_X_FACTORED_COLUMNS": "0"},
     {"MOMWIRE_X_FACTORED_COLUMNS": "1"},
     {"MOMWIRE_X_KCL_NULLSPACE": "0"},
-    {"MOMWIRE_X_BEND_EXACT_KERNEL": "1"},
+    {"MOMWIRE_X_BEND_EXACT_KERNEL": "0"},
     {"omp_num_threads": " 2 "},
     {"MOMWIRE_JUNCTION_RULE": "kcl"},
     {
@@ -1444,11 +1445,13 @@ BEND_ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
 
 
 def _gate_bend(exe: Path, work: Path, env: dict[str, str]) -> int:
-    """Gate 16 -- the exact kernel at bends (momwire#2494, #2497): asked for,
-    each NEC-5 launcher (bs2, razor2p) and the NEC-4.2 default (bs2) answers
-    a bent fat wire as the module does under the same variable, byte for byte
-    (NEC-4.2's wall-clock fields masked), line 2 names the feature, and the
-    answer moved from the default one, so the correction ran in the bundle."""
+    """Gate 16 -- the exact kernel at bends (momwire#2494, #2497), on by
+    default since 2026-12-27: each NEC-5 launcher (bs2, razor2p) and the
+    NEC-4.2 default (bs2) answers a bent fat wire as the module does, at the
+    default and under the variable at "0", byte for byte (NEC-4.2's
+    wall-clock fields masked), line 2 names the feature in neither, and the
+    default answer moved from the "0" one, so the correction ran in the
+    bundle."""
     failures = 0
     deck = work / "bend_fat_v.nec"
     deck.write_text(BEND_DECK, encoding="latin-1", newline="")
@@ -1459,7 +1462,7 @@ def _gate_bend(exe: Path, work: Path, env: dict[str, str]) -> int:
         if not launcher.is_file():
             continue  # gates 9 and 10 name a missing launcher
         outs = {}
-        for state in (None, "1"):
+        for state in (None, "0"):
             run_env = {k: v for k, v in env.items() if k.upper() != BEND_ENV}
             if state is not None:
                 run_env[BEND_ENV] = state
@@ -1488,18 +1491,23 @@ def _gate_bend(exe: Path, work: Path, env: dict[str, str]) -> int:
             elif SOLVED not in frozen.decode("latin-1"):
                 print(f"FAIL {launcher.name} ({BEND_ENV}={tag}): did not serve")
                 failures += 1
-        on = outs.get("1", b"").decode("latin-1")
-        line2 = on.split("\n")[1] if on.count("\n") > 1 else ""
-        if "bend_exact_kernel" not in line2:
-            print(f"FAIL {launcher.name}: line 2 does not name the feature: {line2!r}")
+        on = outs.get(None, b"").decode("latin-1")
+        off = outs.get("0", b"").decode("latin-1")
+        named = [
+            text.split("\n")[1]
+            for text in (on, off)
+            if text.count("\n") > 1 and "bend_exact_kernel" in text.split("\n")[1]
+        ]
+        if named:
+            print(f"FAIL {launcher.name}: line 2 names the feature: {named[0]!r}")
             failures += 1
-        elif outs.get("1") == outs.get(None):
-            print(f"FAIL {launcher.name}: {BEND_ENV}=1 answered the default bytes")
+        elif outs.get("0") == outs.get(None):
+            print(f"FAIL {launcher.name}: {BEND_ENV}=0 answered the default bytes")
             failures += 1
         else:
-            v_on = work / f"bend.{stem}.1.frozen.out"
+            v_on = work / f"bend.{stem}.default.frozen.out"
             z = _nec5_feed_impedance(v_on) if dialect == "nec5" else feed_impedance(on)
-            print(f"ok   {launcher.name} ({BEND_ENV}=1): the module's, Z = {z}")
+            print(f"ok   {launcher.name} (default, on): the module's, Z = {z}")
     return failures
 
 

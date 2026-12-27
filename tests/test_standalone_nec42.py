@@ -800,14 +800,14 @@ def test_feed_break_guard_and_line_2_as_the_launcher(name, tmp_path):
         assert _mask(outs["exe"]) == _mask(outs["off"])
 
 
-# --- momwire#2494 / #2497: bend_exact_kernel (reach 9 since 2026-12-26, off by
-# default) ----------------------------------------------------------------------
+# --- momwire#2494 / #2497: bend_exact_kernel (reach 9 since 2026-12-26, on by
+# default since 2026-12-27) ----------------------------------------------------
 #
-# nec42-bs2 runs MOMWIRE_X_BEND_EXACT_KERNEL=1 as its launcher does
-# (EXE_FEATURES): bs2's solve adds the exact ring kernel on the near
-# non-coaxial pairs (`_bend_bs2_core.h`), so the printout is the launcher's
-# bytes under the time mask, line 2 naming `+bend_exact_kernel` and never
-# "uncertified", and the answer moves against "0" on every deck but the
+# nec42-bs2 runs it with MOMWIRE_X_BEND_EXACT_KERNEL unset, as its launcher
+# does, and under "1" (EXE_FEATURES): bs2's solve adds the exact ring kernel
+# on the near non-coaxial pairs (`_bend_bs2_core.h`), so the printout is the
+# launcher's bytes under the time mask, line 2 naming neither the feature
+# nor "uncertified", and the answer moves against "0" on every deck but the
 # buried ones, where bs2 steps aside (as Python does). nec42-sinusoidal
 # (level 10, past its reach; the sinusoidal family does not honour it)
 # refuses it on by name. The decks are the invented ones of
@@ -849,7 +849,18 @@ def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path):
     assert _mask(exe) == _mask(ref_out.read_bytes())
     line2 = exe.split(b"\n")[1].rstrip(b"\r")
     assert b"uncertified" not in line2, line2
-    assert line2.endswith(b" +bend_exact_kernel"), line2
+    assert b"bend_exact_kernel" not in line2, line2
+    # unset is "1": on by default (2026-12-27), on the launcher too
+    dflt_out, dflt_ref = tmp_path / "default.out", tmp_path / "default_ref.out"
+    env0 = _no_feature_env()
+    r4 = subprocess.run([EXE, str(deck), str(dflt_out)], env=env0, capture_output=True)
+    assert r4.returncode == 0 and r4.stdout == b"", r4
+    r5 = subprocess.run(
+        [_launcher(), str(deck), str(dflt_ref)], env=env0, capture_output=True
+    )
+    assert r5.returncode == 0 and r5.stdout == b"", r5
+    assert _mask(dflt_out.read_bytes()) == _mask(exe)
+    assert _mask(dflt_ref.read_bytes()) == _mask(exe)
     # the correction ran wherever Python's does: off, another answer
     off_out = tmp_path / "off.out"
     r3 = subprocess.run(

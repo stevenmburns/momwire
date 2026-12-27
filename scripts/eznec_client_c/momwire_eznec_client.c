@@ -368,6 +368,7 @@ static const char *const FEATURE_DEFAULT_ON[] = {
     "kcl_nullspace",
     "crossing_above_rule",
     "crossing_cheb",
+    "bend_exact_kernel",
 };
 static const char *const FEATURE_PRAGMA[] = {
     "pair_reuse",

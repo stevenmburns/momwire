@@ -532,6 +532,7 @@ FEATURE_DEFAULT_ON = frozenset(
         "kcl_nullspace",
         "crossing_above_rule",
         "crossing_cheb",
+        "bend_exact_kernel",
     }
 )
 FEATURE_PRAGMA = frozenset({"pair_reuse", "rotational_symmetry"})
