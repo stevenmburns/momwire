@@ -498,7 +498,9 @@ std::string env(const char *name) {
 // near-interface levers are the buried fills' (`ni_eval::Features`); bs2's
 // port solve reads `kcl_nullspace` there too (`bspline::solve_ports`). A
 // default-on one runs unless its variable is set off, and is withdrawn where
-// this level is past its reach (nec42-bs2, level 9, withdraws crossing_cheb).
+// this level is past its reach (nec42-sinusoidal, level 10, withdraws
+// kcl_nullspace and crossing_cheb; nec42-bs2 withdrew crossing_cheb until its
+// reach went to 9, momwire#2513).
 //
 // The tables are the registry's, generated from it (exe_features.h).
 #include "exe_features.h"
@@ -617,18 +619,19 @@ std::vector<std::string> features_requested() {
 // route carries it, and named on line 2 as Python names it. That is how the
 // executable's own bytes are gated against Python's before its reach is
 // raised. No release build defines these: shipped, a feature without an
-// EXE_FEATURES row is refused. crossing_cheb's table route is bs2's on both
-// dialects, so nec42-bs2 (level 9, past its reach 8) certifies it here.
-// feed_break (momwire#2407) was certified here at reach 1, and is carried
-// since its reach went to 9 (2026-12-21): its EXE_FEATURES row runs it.
-// bend_exact_kernel (momwire#2494 / #2497) was certified here at reach 5,
-// on bs2's solve and razor2p's front fill, and is carried since its reach
-// went to 9 (2026-12-26): its EXE_FEATURES row runs it. A feature may have
-// one row per basis.
+// EXE_FEATURES row is refused. A feature may have one row per basis.
+//
+// EMPTY TODAY (2026-12-27): every feature a certification build carried has
+// since reached the executables' levels, and the machinery is kept for the
+// next one. To certify a feature: add its row here under its own
+// MW_EXE_CERTIFY_<NAME> macro, and a branch in CMakeLists.txt's
+// MW_EXE_CERTIFY loop defining that macro on the bases whose route carries
+// it. Certified here, then carried by their EXE_FEATURES rows once their
+// reach went to 9: feed_break (momwire#2407, certified at reach 1,
+// 2026-12-21), bend_exact_kernel (momwire#2494 / #2497, bs2's solve and
+// razor2p's front fill, at reach 5, 2026-12-26), crossing_cheb (momwire#2513,
+// bs2's table route on nec42-bs2, at reach 8, 2026-12-27).
 const char *const EXE_CERTIFYING[][2] = {
-#ifdef MW_EXE_CERTIFY_CROSSING_CHEB
-    {"crossing_cheb", "bs2"},
-#endif
     {nullptr, nullptr},
 };
 
