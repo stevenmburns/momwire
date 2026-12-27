@@ -760,7 +760,11 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
     // (`ni_eval`); one set off here, or outside this level's reach, is
     // withdrawn. Asked on, a default-here one is already requested and
     // unstamped; any other is requested, and stamped where this formulation
-    // honours it (`feature_honoured_here`).
+    // honours it (`feature_honoured_here`). A default-on feature past its
+    // reach that a certification build carries (EXE_CERTIFYING) stays
+    // requested when asked on: withdrawn, the shipped route would run under a
+    // line 2 naming the feature (momwire#2513: crossing_cheb's certification
+    // build on nec42-bs2 built no table).
     std::vector<std::string> stamped, unstamped, withdrawn;
     for (const std::string &name : asked)
         if (name == "nec2_end_cap") continue;  // the NEC-2 route's own (above)
@@ -770,7 +774,8 @@ void configure_asked(const std::vector<std::string> &asked, const std::string &p
         if (!f.default_on) continue;
         const bool asked_on = std::find(asked.begin(), asked.end(), f.name) != asked.end();
         const bool set_off = feature_env_set(f.name) && !asked_on;
-        if (!feature_default_here(f.name) || set_off) withdrawn.emplace_back(f.name);
+        const bool certifying = asked_on && feature_certifying_here(f.name);
+        if ((!feature_default_here(f.name) && !certifying) || set_off) withdrawn.emplace_back(f.name);
     }
     if (!stamped.empty()) {
         rt_serial::configure_features(stamped, true);
