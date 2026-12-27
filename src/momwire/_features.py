@@ -1817,13 +1817,14 @@ FEATURES: dict[str, Feature] = {
         # carry both halves, bs2's solve on the two bs2 executables
         # (`_bend_bs2_core.h`) and razor2p's front fill on nec5-razor2p
         # (`_razor_bend_core.h`, the same pair loop, Python's bytes on the
-        # seam gate). Its EXE_FEATURES row (reach 9, off by default) lets
-        # nec5-bs2, nec42-bs2 and nec5-razor2p run
-        # MOMWIRE_X_BEND_EXACT_KERNEL=1 as their launchers do, line 2 naming
-        # `+bend_exact_kernel` with no "uncertified" note: both families
-        # honour it, so no executable ignores it. nec42-sinusoidal and
-        # nec2c-sinusoidal (levels 10, 11) refuse it on: past its reach, and
-        # the sinusoidal family does not honour it.
+        # seam gate). Its EXE_FEATURES row (reach 9, on by default) has
+        # nec5-bs2, nec42-bs2 and nec5-razor2p run it as their launchers do,
+        # unless MOMWIRE_X_BEND_EXACT_KERNEL is set off; line 2 names it in
+        # neither case (`default_requested` seeds the C++ routes). Both
+        # families honour it, so no executable ignores it. nec42-sinusoidal
+        # and nec2c-sinusoidal (levels 10, 11) refuse it on and withdraw the
+        # default: past its reach, and the sinusoidal family does not honour
+        # it.
         # tests/test_standalone_nopython.py (nec5-bs2 and nec5-razor2p,
         # Linux, Windows, macOS) and tests/test_standalone_nec42.py
         # (nec42-bs2) hold each executable to its launcher.
@@ -1843,8 +1844,8 @@ FEATURES: dict[str, Feature] = {
         # worst measured error (the arc, 7.15 %) with margin: past
         # DEFAULT_DRIFT_MAX by design, never a seed.
         #
-        # Opt-in (Steve 12-25): promote it through all the levels, then flip
-        # the default once (Steve 12-26: only once its reach covers every
+        # Promoted through all the levels first (Steve 12-25), then the
+        # default flipped once (Steve 12-26: only once its reach covers every
         # level whose engine carries the route, the executables included).
         #
         # Reach history. Reach 1 (2026-12-24), the hosted app. Reach 5
@@ -1868,7 +1869,14 @@ FEATURES: dict[str, Feature] = {
         # Linux and macOS, and nec42-bs2. Not 10 or 11: those executables are
         # sinusoidal, which carries no route for it. The executables leave
         # the certification build (MW_EXE_CERTIFY) with this reach.
-        # Still off by default; default-on is its own, later PR.
+        #
+        # On by default since 2026-12-27 (Steve: "2, default"), with reach 9
+        # covering every level whose engine carries the route. The bent fat
+        # decks above are its evidence; a deck with no near non-coaxial fat
+        # pair is unchanged bit for bit, since nothing is planned there.
+        # MOMWIRE_X_BEND_EXACT_KERNEL=0, or the keyword False, is the route
+        # before it, bit for bit. Still a correction (`corrects`): never a
+        # seed and never a pragma.
         #
         # The promotion record. razor2p (PR #2495): ga_324 72.319 against
         # NEC-5's 72.364, arc_600 333.41 against 332.58. bs2 (PR #2500): loop
@@ -1881,7 +1889,10 @@ FEATURES: dict[str, Feature] = {
         #
         # BendExactKernelDeclined warns only where there is something to lose,
         # bent fat pairs a route does not correct (antennaknobs passes every
-        # served keyword, AK#2317); elsewhere stepping aside is silent.
+        # served keyword, AK#2317); elsewhere stepping aside is silent. Since
+        # the default flip it warns only when asked for (the keyword True or
+        # the variable on): on by its default, a route stepping aside is
+        # silent, as a declined default-on feature is elsewhere.
         Feature(
             name="bend_exact_kernel",
             reach=9,
@@ -1917,10 +1928,12 @@ FEATURES: dict[str, Feature] = {
                 "neighbours already get (razor2p and bs2). Moves the answer "
                 "toward the converged one on curved wire meshed in short "
                 "segments (loops, arcs, helices of thick wire); a straight wire "
-                "is unchanged. It acts where the exact kernel does."
+                "is unchanged. It acts where the exact kernel does. On by "
+                "default; turning it off gives the older answer."
             ),
             drift=8e-2,
             offer=True,
+            default=True,
             corrects=2494,
             families=(
                 # bspline (momwire#2497): the same kernel, region and pair

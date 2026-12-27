@@ -14,8 +14,9 @@ Held here:
 - continuity in the bend angle at one joint (the off route jumps where the
   two legs stop being one coaxial line; the feature removes the jump), and
   on #1368's bend deck;
-- the switch: off by default, the variable, the keyword, and the step aside
-  where the coaxial correction does not run.
+- the switch: on by default (since 2026-12-27), off by the keyword False or
+  the variable at "0", and the step aside where the coaxial correction does
+  not run, warned only when asked for.
 """
 
 import re
@@ -69,11 +70,9 @@ REFS = _refs()
 
 def _render(name, on, monkeypatch):
     """razor2p's input Z for a fixture deck through the NEC-5 drop-in, and
-    the pairs the correction took."""
-    if on:
-        monkeypatch.setenv(ENV, "1")
-    else:
-        monkeypatch.delenv(ENV, raising=False)
+    the pairs the correction took. Off is the variable at "0": the feature
+    is on by default."""
+    monkeypatch.setenv(ENV, "1" if on else "0")
     B.clear_stats()
     z = _input_z(render(close_deck((DATA / name).read_text()), basis="razor2p"))
     return z, B.STATS["pairs"]
@@ -339,16 +338,24 @@ def test_the_1368_bend_deck_stays_continuous_with_the_feature_on():
 
 
 # --------------------------------------------------------------- the switch
-def test_off_by_default_and_the_keyword_wins(monkeypatch):
-    _z, s = _kinked(1.0, None)
-    assert s.features_bound["bend_exact_kernel"] is False
-    assert s.bend_exact_kernel_pairs == 0
-    monkeypatch.setenv(ENV, "1")
-    _z, s = _kinked(1.0, None)
+def test_on_by_default_and_the_keyword_wins(monkeypatch):
+    # On by default since 2026-12-27 (Steve); the keyword False and the
+    # variable at "0" give the route before it, and the keyword wins.
+    z_default, s = _kinked(1.0, None)
     assert s.features_bound["bend_exact_kernel"] is True
     assert s.bend_exact_kernel_pairs > 0
-    _z, s = _kinked(1.0, False)
+    z_off, s = _kinked(1.0, False)
     assert s.features_bound["bend_exact_kernel"] is False
+    assert s.bend_exact_kernel_pairs == 0
+    assert z_off != z_default
+    monkeypatch.setenv(ENV, "0")
+    z_env_off, s = _kinked(1.0, None)
+    assert s.features_bound["bend_exact_kernel"] is False
+    assert s.bend_exact_kernel_pairs == 0
+    assert z_env_off == z_off
+    _z, s = _kinked(1.0, True)
+    assert s.features_bound["bend_exact_kernel"] is True
+    assert s.bend_exact_kernel_pairs > 0
 
 
 def _bent_buried(radius=0.01, **kw):
@@ -410,6 +417,8 @@ def test_a_buried_bent_fat_deck_warns_when_on(monkeypatch):
             )
         )[1]
 
+    # Asked for, it warns; on by its default (since 2026-12-27) it steps
+    # aside silently, as a declined default-on feature does elsewhere.
     assert len(seen_for(True)) == 1
     assert not seen_for(None) and not seen_for(False)
     monkeypatch.setenv(ENV, "1")

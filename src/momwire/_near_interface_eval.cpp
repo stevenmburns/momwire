@@ -875,6 +875,11 @@ Features default_requested() {
     // the two crossing fills, razor2p's and bs2's; the executables past its
     // reach (nec42-bs2 and deeper) withdraw it
     f.crossing_cheb = true;
+    // momwire#2494 / #2497, on by default since 2026-12-27 (Steve): read by
+    // bs2's solve (`bspline_solve_front`) and the razor seam
+    // (`FrontInputs::bend_exact_kernel`); the sinusoidal executables past
+    // its reach (nec42-sinusoidal, nec2c-sinusoidal) withdraw it
+    f.bend_exact_kernel = true;
     return f;
 }
 

@@ -223,8 +223,8 @@ void cone_table(double k_p, cd k_m, double d, double zf, double beta, double a,
 // this route evaluates (a buried near field, say) sees every one off. All
 // false is the route before momwire#1860 bit for bit. Requested from the
 // start: the default-on ones (`Feature.default`: factored_columns,
-// height_sheet_recal, kcl_nullspace, crossing_above_rule, crossing_cheb), as
-// in Python.
+// height_sheet_recal, kcl_nullspace, crossing_above_rule, crossing_cheb,
+// bend_exact_kernel), as in Python.
 //
 // Written by the thread that runs the fill, before any parallel region of
 // it starts; the fill's worker threads only read it.
@@ -303,10 +303,11 @@ struct Features {
     // correction after the coaxial one (`bspline_solve_front`,
     // `_bend_bs2_core.h`), as `BSplineSolver` reads its flag at construction;
     // the razor seam reads it into `FrontInputs::bend_exact_kernel`, as
-    // `RazorSolver` does. Its reach is level 9 (2026-12-26), so its
-    // EXE_FEATURES row requests it on the two bs2 executables and on
-    // nec5-razor2p under MOMWIRE_X_BEND_EXACT_KERNEL, and the in-process
-    // hooks' `features=` do.
+    // `RazorSolver` does. Its reach is level 9 (2026-12-26), and it is on
+    // by default since 2026-12-27 (`default_requested`): the two bs2
+    // executables and nec5-razor2p run it unless MOMWIRE_X_BEND_EXACT_KERNEL
+    // is set off (EXE_FEATURES), and an in-process hook withdraws it with
+    // `features=["-bend_exact_kernel"]`.
     bool bend_exact_kernel = false;
 };
 Features &requested_features();

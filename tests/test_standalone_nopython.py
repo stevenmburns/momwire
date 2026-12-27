@@ -2055,19 +2055,20 @@ def test_feed_break_moves_only_line_2_on_the_nec5_dialect(deck, tmp_path, monkey
     assert on == off
 
 
-# --- momwire#2494 / #2497: bend_exact_kernel (reach 9 since 2026-12-26, off by
-# default) ----------------------------------------------------------------------
+# --- momwire#2494 / #2497: bend_exact_kernel (reach 9 since 2026-12-26, on by
+# default since 2026-12-27) ----------------------------------------------------
 #
-# nec5-bs2 and nec5-razor2p both run MOMWIRE_X_BEND_EXACT_KERNEL=1 as their
-# launchers do (EXE_FEATURES; both families honour it, so neither ignores
-# it): the printout is the launcher's under the fixture gates' platform rule
-# (bytes on Linux, PRINTOUT_RTOL_WIN32 / _MACOS elsewhere), line 2 names
-# `+bend_exact_kernel` and never "uncertified" at any level it reaches. The
+# nec5-bs2 and nec5-razor2p both run it with MOMWIRE_X_BEND_EXACT_KERNEL
+# unset, as their launchers do (EXE_FEATURES; both families honour it, so
+# neither ignores it): the printout is the launcher's under the fixture
+# gates' platform rule (bytes on Linux, PRINTOUT_RTOL_WIN32 / _MACOS
+# elsewhere), line 2 names neither the feature nor "uncertified" at any
+# level it reaches, and "1" is the default's printout. The
 # decks are the invented ones of tests/data/bend_exact_kernel_exe_2494 (bs2's
 # executable decks) and tests/data/razor_bend_exact_kernel_exe_2494
 # (razor2p's), each run on both bases. On a buried deck both routes step
-# aside, as Python's do, so on against off moves line 2 only; on every other
-# deck the answer moves, so the gate cannot pass with the route absent.
+# aside, as Python's do, so the default against "0" moves nothing; on every
+# other deck the answer moves, so the gate cannot pass with the route absent.
 
 _BEND = "MOMWIRE_X_BEND_EXACT_KERNEL"
 _BEND_DECKS = sorted(
@@ -2087,14 +2088,15 @@ def _bend_id(p: Path) -> str:
 @pytest.mark.reach(9)
 @pytest.mark.parametrize("deck", _BEND_DECKS, ids=_bend_id)
 def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path, monkeypatch):
-    """Set on: the executable's printout is the launcher's under the fixture
-    gates' platform rule, and line 2 names it, never uncertified."""
+    """Unset (on by default): the executable's printout is the launcher's
+    under the fixture gates' platform rule, and line 2 names neither it nor
+    an "uncertified" note."""
     monkeypatch.delenv(_BEND, raising=False)
 
     def prepare(d):
         shutil.copy(deck, d / deck.name)
 
-    env = {_BEND: "1", "MOMWIRE_BELOW_ANCHORS": "off"}
+    env = {"MOMWIRE_BELOW_ANCHORS": "off"}
     exe, ref, de, dl = _both(
         [deck.name, "bend.out"], tmp_path, prepare=prepare, env=env
     )
@@ -2102,7 +2104,7 @@ def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path, monkeypatch):
     _same_by_platform(exe, ref, de, dl)
     line2 = (de / "bend.out").read_bytes().split(b"\n")[1].rstrip(b"\r")
     assert b"uncertified" not in line2, line2
-    assert line2.endswith(b" +bend_exact_kernel"), line2
+    assert b"bend_exact_kernel" not in line2, line2
 
 
 @pytest.mark.reach(9)
@@ -2110,23 +2112,26 @@ def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path, monkeypatch):
 def test_bend_exact_kernel_moves_the_answer_where_python_acts(
     deck, tmp_path, monkeypatch
 ):
-    """The executable on against off, every byte: line 2 moves on every deck;
-    the rest moves on every deck but the buried ones, where both routes step
-    aside (Python's do too)."""
+    """The executable unset (on by default) against "0", every byte: line 2
+    is the same; the rest moves on every deck but the buried ones, where both
+    routes step aside (Python's do too). "1" is the unset printout."""
     monkeypatch.delenv(_BEND, raising=False)
     got = {}
-    for state in ("0", "1"):
+    for state in ("0", "1", None):
         out = tmp_path / f"{state}.out"
+        env = dict(os.environ, MOMWIRE_BELOW_ANCHORS="off")
+        if state is not None:
+            env[_BEND] = state
         r = subprocess.run(
-            [EXE, str(deck), str(out)],
-            env=dict(os.environ, **{_BEND: state, "MOMWIRE_BELOW_ANCHORS": "off"}),
-            capture_output=True,
-            check=False,
+            [EXE, str(deck), str(out)], env=env, capture_output=True, check=False
         )
         assert (r.returncode, r.stdout) == (0, b""), r
         got[state] = out.read_bytes().split(b"\n")
-    off, on = got["0"], got["1"]
-    assert on[1] != off[1]
+    off, on = got["0"], got[None]
+    assert on[1] == off[1]
+    assert [ln for ln in got["1"] if not _TIMED.match(ln)] == [
+        ln for ln in on if not _TIMED.match(ln)
+    ]
     body_on = [ln for i, ln in enumerate(on) if i != 1 and not _TIMED.match(ln)]
     body_off = [ln for i, ln in enumerate(off) if i != 1 and not _TIMED.match(ln)]
     if deck.stem.startswith("buried"):

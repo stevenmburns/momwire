@@ -629,7 +629,8 @@ std::vector<std::string> features_requested() {
 // it. Certified here, then carried by their EXE_FEATURES rows once their
 // reach went to 9: feed_break (momwire#2407, certified at reach 1,
 // 2026-12-21), bend_exact_kernel (momwire#2494 / #2497, bs2's solve and
-// razor2p's front fill, at reach 5, 2026-12-26), crossing_cheb (momwire#2513,
+// razor2p's front fill, at reach 5, 2026-12-26; on by default since
+// 2026-12-27), crossing_cheb (momwire#2513,
 // bs2's table route on nec42-bs2, at reach 8, 2026-12-27).
 const char *const EXE_CERTIFYING[][2] = {
     {nullptr, nullptr},
