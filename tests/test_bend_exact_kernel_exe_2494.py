@@ -36,20 +36,18 @@ What is held:
   own front, so the plan comes from a process-wide store keyed on the
   geometry and basis (`bend_bs2::plan_for`, as Python's `plan_for`); a
   7-step sweep reads 1 built, 6 found, in process (`bend_bs2_plan_counts`)
-  and on a certification executable (its MW_EXE_TIMES line);
+  and on the executable (its MW_EXE_TIMES line);
 - the executables themselves, when MOMWIRE_NEC42_STANDALONE_EXE (nec42-bs2)
   or MOMWIRE_RAZOR2P_STANDALONE_EXE with MOMWIRE_STANDALONE_BASIS=bs2
-  (nec5-bs2) names one. The feature's reach is 5, short of every
-  executable, so a release build refuses the variable with its one sentence
-  (exit 2, no printout) and that is checked; a certification build (CMake
-  MW_EXE_CERTIFY=bend_exact_kernel) answers every deck as its launcher does
-  with the variable on, and with it off (0), byte for byte under the time
-  mask (the platform rule the feed_break gates used: bytes on Linux), line 2
-  naming `+bend_exact_kernel uncertified on this platform` where the
-  launcher, inside the reach, names it bare; and its answer
-  moves on exactly the decks where the launcher's does. An sse2 build is
-  compared with the launcher forced to sse2 (MOMWIRE_FORCE_VARIANT). Each
-  executable test skips with the build kind it did not find.
+  (nec5-bs2) names one. The feature's reach is 9 (2026-12-26), every
+  level bs2 runs on, so a release build runs the variable (EXE_FEATURES):
+  it answers every deck as its launcher does with the variable on, and with
+  it off (0), byte for byte under the time mask (bytes on Linux; the
+  standalone jobs hold the other platforms, tests/test_standalone_nopython.py),
+  line 2 naming `+bend_exact_kernel` as the launcher does, with no
+  "uncertified" note; and its answer moves on exactly the decks where the
+  launcher's does. An sse2 build is compared with the launcher forced to
+  sse2 (MOMWIRE_FORCE_VARIANT).
 """
 
 from __future__ import annotations
@@ -111,7 +109,7 @@ ZTOL = 1e-13
 
 acc = _accel.acc
 pytestmark = [
-    pytest.mark.reach(5),
+    pytest.mark.reach(9),
     pytest.mark.skipif(
         sys.version_info < (3, 12),
         reason="the reader copies CPython 3.12's float rules",
@@ -246,11 +244,7 @@ def test_a_sweep_builds_the_cxx_plan_once():
 
 FILL = re.compile(rb"^( {24}FILL=)[ 0-9.]{9}( SEC\.,  FACTOR=)[ 0-9.]{9}( SEC\.)$")
 RUN_TIME = re.compile(rb"^( RUN TIME =)[ 0-9.]{10}$")
-REFUSAL = (
-    b"bend_exact_kernel is not certified for this executable; it runs only in the "
-    b"Python route\n"
-)
-STAMP = b"+bend_exact_kernel uncertified on this platform"
+STAMP = b"+bend_exact_kernel"
 
 
 def _mask(printout: bytes) -> bytes:
@@ -335,31 +329,23 @@ def _launcher(name):
     return found
 
 
-def _certification_build(exe, tmp_path) -> bool:
-    r = _run(exe, ALL_DECKS[0], tmp_path / "probe.out", "1")
-    if r.returncode == 2:
-        assert r.stderr == REFUSAL, r.stderr
-        assert not (tmp_path / "probe.out").exists()
-        return False
-    assert r.returncode == 0, r
-    return True
-
-
 @pytest.mark.parametrize(("exe", "launcher"), _exes())
-def test_a_release_executable_refuses_the_variable(exe, launcher, tmp_path):
-    if _certification_build(exe, tmp_path):
-        pytest.skip("a certification build (MW_EXE_CERTIFY=bend_exact_kernel) runs it")
+def test_a_release_executable_runs_the_variable(exe, launcher, tmp_path):
+    """Reach 9: the variable on, the executable answers (exit 0, a
+    printout), line 2 naming the feature certified."""
+    out = tmp_path / "probe.out"
+    r = _run(exe, ALL_DECKS[0], out, "1")
+    assert (r.returncode, r.stdout, r.stderr) == (0, b"", b""), r
+    line2 = out.read_bytes().split(b"\n")[1].rstrip(b"\r")
+    assert line2.endswith(b" " + STAMP), line2
+    assert b"uncertified" not in line2, line2
 
 
 @pytest.mark.parametrize(
     "deck", ALL_DECKS, ids=lambda p: f"{p.parent.name[:8]}-{p.stem}"
 )
 @pytest.mark.parametrize(("exe", "launcher"), _exes())
-def test_a_certification_executable_answers_as_its_launcher(
-    exe, launcher, deck, tmp_path
-):
-    if not _certification_build(exe, tmp_path):
-        pytest.skip("a release build: bend_exact_kernel's reach (5) leaves it refused")
+def test_the_executable_answers_as_its_launcher(exe, launcher, deck, tmp_path):
     variant = _variant(exe, tmp_path)
     body = {}
     for state in ("1", "0"):
@@ -372,11 +358,10 @@ def test_a_certification_executable_answers_as_its_launcher(
         assert b"not served by this build" not in a
         line2 = a.split(b"\n")[1].rstrip(b"\r")
         if state == "1":
+            # both inside the reach: the feature named bare, never uncertified
             assert line2.endswith(b" " + STAMP), line2
-            # the launcher (the drop-in, level 4) is inside the reach and
-            # stamps the feature bare; the executable (level 9) is past it
-            assert b.split(b"\n")[1].rstrip(b"\r").endswith(b" +bend_exact_kernel")
-            a = a.replace(STAMP, b"+bend_exact_kernel", 1)
+            assert b"uncertified" not in line2, line2
+            assert b.split(b"\n")[1].rstrip(b"\r").endswith(b" " + STAMP)
         else:
             assert b"bend_exact_kernel" not in line2, line2
         assert _mask(a) == _mask(b)
@@ -392,9 +377,7 @@ PLANS = re.compile(rb"^cxx: bend_exact_kernel plans built (\d+), found (\d+)$", 
 
 
 @pytest.mark.parametrize(("exe", "launcher"), _exes())
-def test_a_certification_executable_builds_a_sweeps_plan_once(exe, launcher, tmp_path):
-    if not _certification_build(exe, tmp_path):
-        pytest.skip("a release build: bend_exact_kernel's reach (5) leaves it refused")
+def test_the_executable_builds_a_sweeps_plan_once(exe, launcher, tmp_path):
     deck = tmp_path / "sweep.nec"
     deck.write_text(_sweep_deck(0.01), encoding="latin-1")
     env = dict(_env(exe, "1"), MW_EXE_TIMES="1")

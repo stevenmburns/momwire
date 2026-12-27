@@ -3,10 +3,11 @@
 The correction (`_bend_exact_kernel`: the pair plan, the exact moments less
 the fill's own, the fill algebra) is carried into the Python-free front fill
 (`_razor_bend_core.h`), which the nec5-razor2p executable and the C++ seam
-share. The feature's reach (5) stops short of the executables, so a release
-build still refuses MOMWIRE_X_BEND_EXACT_KERNEL; a certification build
-(CMake MW_EXE_CERTIFY=bend_exact_kernel, razor2p) runs it past its reach and
-says so on line 2, as the feed_break and crossing_cheb certifications did.
+share. The feature's reach is 9 (2026-12-26), so a release build runs
+MOMWIRE_X_BEND_EXACT_KERNEL (EXE_FEATURES) and names it on line 2 with no
+"uncertified" note, as the launcher does. Until then a certification build
+(CMake MW_EXE_CERTIFY=bend_exact_kernel) held its bytes to the launcher's;
+that branch went with the promotion.
 
 Held here, on the invented decks of tests/data/bend_exact_kernel_2494, the
 stable-path bends of tests/fixtures/stable_path_bends_2494, and the two of
@@ -21,15 +22,14 @@ steps aside on). bs2's executable decks are its own test's, not these:
   for fill, and wherever the plan has a pair X moves against the C++ off
   answer, so the gate cannot pass with the correction absent; off, the C++
   seam is the Python seam off;
-- with an executable named (MOMWIRE_RAZOR2P_STANDALONE_EXE, razor2p): a
-  release build refuses the variable with its one sentence; a certification
-  build answers every deck as the launcher does under the variable, byte for
-  byte on Linux under the time mask (the feed_break gate's rule, 5ffb1d3a:
-  bytes on Linux, PRINTOUT_RTOL_WIN32 / _MACOS elsewhere), line 2 adding
-  " uncertified on this platform", with MW_EXE_TIMES's pair count equal to
-  Python's; and either build, the variable unset, answers as the launcher
-  does unset, with no correction counted. Each executable test skips with
-  the build kind it did not find.
+- with an executable named (MOMWIRE_RAZOR2P_STANDALONE_EXE, razor2p): it
+  answers every deck as the launcher does under the variable, byte for byte
+  on Linux under the time mask (the feed_break gate's rule, 5ffb1d3a: bytes
+  on Linux, PRINTOUT_RTOL_WIN32 / _MACOS elsewhere), line 2 the launcher's,
+  `+bend_exact_kernel` and no "uncertified" note, with MW_EXE_TIMES's pair
+  count equal to Python's, and the answer moving against the variable off
+  wherever the plan has a pair; and the variable unset, it answers as the
+  launcher does unset, with no correction counted.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ from momwire import _bend_exact_kernel as B
 from momwire import _features
 from momwire._accel import acc
 
-pytestmark = [pytest.mark.reach(5), pytest.mark.filterwarnings("ignore")]
+pytestmark = [pytest.mark.reach(9), pytest.mark.filterwarnings("ignore")]
 
 ROOT = Path(__file__).resolve().parents[1]
 SPLIT = ROOT / "scripts" / "core_split"
@@ -169,15 +169,10 @@ _needs_exe = pytest.mark.skipif(
 )
 FILL = re.compile(rb"^( {24}FILL=)[ 0-9.]{9}( SEC\.,  FACTOR=)[ 0-9.]{9}( SEC\.)$")
 RUN_TIME = re.compile(rb"^( RUN TIME =)[ 0-9.]{10}$")
-REFUSAL = (
-    b"bend_exact_kernel is not certified for this executable; it runs only in "
-    b"the Python route\n"
-)
 PAIRS = re.compile(
     rb"^cxx: bend_exact_kernel corrections (\d+), pairs (\d+), evaluated (\d+)\r?$",
     re.M,
 )
-UNCERTIFIED = b" uncertified on this platform"
 
 
 def _mask(printout: bytes) -> bytes:
@@ -259,27 +254,21 @@ def _launcher():
     return found
 
 
-def _certification_build(tmp_path) -> bool:
-    r = _run(EXE, DECKS[0], tmp_path / "probe.out", True)
-    if r.returncode == 2:
-        assert r.stderr == REFUSAL, r.stderr
-        assert not (tmp_path / "probe.out").exists()
-        return False
-    assert r.returncode == 0, r
-    return True
-
-
 @_needs_exe
-def test_a_release_executable_refuses_the_variable(tmp_path):
-    if _certification_build(tmp_path):
-        pytest.skip("a certification build (MW_EXE_CERTIFY=bend_exact_kernel) runs it")
+def test_a_release_executable_runs_the_variable(tmp_path):
+    """Reach 9: the variable on, the executable answers (exit 0, a
+    printout), line 2 naming the feature certified."""
+    out = tmp_path / "probe.out"
+    r = _run(EXE, DECKS[0], out, True)
+    assert (r.returncode, r.stdout) == (0, b""), r
+    line2 = out.read_bytes().split(b"\n")[1].rstrip(b"\r")
+    assert line2.endswith(b" +bend_exact_kernel"), line2
+    assert b"uncertified" not in line2, line2
 
 
 @_needs_exe
 @pytest.mark.parametrize("deck", DECKS, ids=lambda p: p.stem)
-def test_a_certification_executable_answers_as_its_launcher(deck, tmp_path, seam):
-    if not _certification_build(tmp_path):
-        pytest.skip("a release build: bend_exact_kernel's reach (5) leaves it refused")
+def test_the_executable_answers_as_its_launcher(deck, tmp_path, seam):
     got, want = tmp_path / "exe.out", tmp_path / "launcher.out"
     r = _run(EXE, deck, got, True, MW_EXE_TIMES="1")
     assert (r.returncode, r.stdout) == (0, b""), r
@@ -289,11 +278,20 @@ def test_a_certification_executable_answers_as_its_launcher(deck, tmp_path, seam
     assert b"not served by this build" not in a
     la, lb = a.split(b"\n", 2), b.split(b"\n", 2)
     assert lb[1].rstrip(b"\r").endswith(b" +bend_exact_kernel"), lb[1]
-    assert la[1].rstrip(b"\r") == lb[1].rstrip(b"\r") + UNCERTIFIED, (la[1], lb[1])
-    _same_by_platform(la[0] + b"\n" + lb[1] + b"\n" + la[2], b)
+    assert la[1].rstrip(b"\r") == lb[1].rstrip(b"\r"), (la[1], lb[1])
+    assert b"uncertified" not in la[1], la[1]
+    _same_by_platform(a, b)
     m = PAIRS.search(r.stderr)
     assert m, r.stderr
     corr, pairs = int(m.group(1)), int(m.group(2))
+    # the route ran wherever it has pairs: off, the executable prints
+    # another answer (line 2 aside); on a deck with none, the same one
+    off = tmp_path / "off.out"
+    r0 = _run(EXE, deck, off, False)
+    assert (r0.returncode, r0.stdout) == (0, b""), r0
+    body_on = _mask(a).split(b"\n")[2:]
+    body_off = _mask(off.read_bytes()).split(b"\n")[2:]
+    assert (body_on != body_off) == (pairs > 0), (pairs, deck.name)
     if deck == BURIED:
         # the Python route steps aside on a buried deck, and so does this one
         assert (corr, pairs) == (0, 0)

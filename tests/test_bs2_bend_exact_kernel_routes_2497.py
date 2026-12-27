@@ -14,8 +14,9 @@ every route that runs bs2's dense Python fill serves it:
   the fill's kernel);
 - a buried deck, the H-matrix family and a fill the coaxial correction
   does not run on step aside by name with the off answer;
-- the executables have no route for it and refuse the variable by name
-  (no EXE_FEATURES row, its reach short of their levels);
+- the executables carry it (an EXE_FEATURES row, reach 9 on both
+  families), and every level from the Python routes to nec42-bs2 is
+  certified, the sinusoidal executables not;
 - the C++ moments agree with the numpy route at bs2's three moment powers,
   and the plan's C++ geometry passes and assembly (`_accel_bend_bs2.cpp`)
   with their numpy references.
@@ -35,7 +36,7 @@ from momwire import _features
 from momwire._bend_exact_kernel import BendExactKernelDeclined
 from momwire.hmatrix import HMatrixSolver
 
-pytestmark = pytest.mark.reach(5)
+pytestmark = pytest.mark.reach(9)
 
 ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
 ROOT = Path(__file__).resolve().parent.parent
@@ -195,15 +196,21 @@ def test_the_hmatrix_family_steps_aside_by_name():
     assert h.bend_exact_kernel_pairs == 0
 
 
-def test_the_executables_refuse_the_variable():
-    """One reach on both families, short of every executable's level, and
-    no executable row: the nec5-bs2 and nec42-bs2 executables refuse
-    MOMWIRE_X_BEND_EXACT_KERNEL by name."""
+def test_the_executables_carry_the_variable():
+    """One reach on both families, nec42-bs2's level (9), and an executable
+    row, off by default: nec5-bs2, nec42-bs2 and nec5-razor2p run
+    MOMWIRE_X_BEND_EXACT_KERNEL, none ignores it (both families honour it),
+    and the certification build no longer names it."""
     f = _features.FEATURES["bend_exact_kernel"]
-    assert "bspline" in f.solvers
-    assert f.reach < _features._level("exe-nec5-bs2-razor2p-windows")
-    header = ROOT / "standalone" / "exe_features.h"
-    assert "bend_exact_kernel" not in header.read_text(encoding="utf-8")
+    assert "bspline" in f.solvers and "razor" in f.solvers
+    assert f.reach == _features._level("exe-nec42-bs2")
+    assert not f.default
+    header = (ROOT / "standalone" / "exe_features.h").read_text(encoding="utf-8")
+    assert '{"bend_exact_kernel", 9, false},' in header
+    assert '"bend_exact_kernel"}' not in header  # no EXE_IGNORED row
+    for src in ("CMakeLists.txt", "momwire_razor2p.cpp"):
+        text = (ROOT / "standalone" / src).read_text(encoding="utf-8")
+        assert "MW_EXE_CERTIFY_BEND_EXACT_KERNEL" not in text, src
     row = [r for r in f.families if r.solver == "bspline"]
     assert len(row) == 1 and row[0].reach == f.reach and row[0].kind == "python"
 
@@ -269,12 +276,16 @@ def test_the_cxx_plan_and_assembly_are_the_numpy_ones(monkeypatch):
     assert abs(zs[True] - zs[False]) / abs(zs[False]) < 1e-12
 
 
-# ---- reach 5 (2026-12-26; Steve 12-25: promote through every level) ----------
+# ---- reach 9 (2026-12-26; Steve 12-25: promote through every level) ----------
 #
 # Line 2 names `+bend_exact_kernel` with no "uncertified on this platform" on
 # every Python and drop-in level (1 to 5, each configuration as
-# `current_level` places it), on both families that honour it; every
-# executable is past its reach.
+# `current_level` places it), on both families that honour it, and on every
+# executable level its routes run on (6 to 9: nec5-bs2 and nec5-razor2p on
+# Windows, Linux and macOS, and nec42-bs2). The executables' own line 2 is
+# held where the standalone jobs build them (tests/test_standalone_nopython.py,
+# tests/test_standalone_nec42.py, and the feature's exe tests). The
+# sinusoidal executables (10, 11) are past its reach.
 
 _PY_LEVELS = [
     ("python", "linux", "avx2", "ak-linux-avx2"),
@@ -315,19 +326,43 @@ def test_line_2_is_certified_on_every_python_and_dropin_level(
         assert F.stamp(context, solver=F.basis_solver(basis)) == "+bend_exact_kernel"
 
 
+_EXE_LEVELS = [
+    ("nec5-bs2", "win32", None, "exe-nec5-bs2-razor2p-windows"),
+    ("nec5-razor2p", "win32", None, "exe-nec5-bs2-razor2p-windows"),
+    ("nec5-bs2", "win32", "mingw", "exe-nec5-bs2-razor2p-windows-mingw"),
+    ("nec5-razor2p", "win32", "mingw", "exe-nec5-bs2-razor2p-windows-mingw"),
+    ("nec5-bs2", "linux", None, "exe-nec5-bs2-razor2p-linux-macos"),
+    ("nec5-razor2p", "linux", None, "exe-nec5-bs2-razor2p-linux-macos"),
+    ("nec5-bs2", "darwin", None, "exe-nec5-bs2-razor2p-linux-macos"),
+    ("nec5-razor2p", "darwin", None, "exe-nec5-bs2-razor2p-linux-macos"),
+    ("nec42-bs2", "linux", None, "exe-nec42-bs2"),
+]
+
+
 @pytest.mark.parametrize(
-    ("basis", "platform", "toolchain"),
-    [
-        ("nec5-bs2", "win32", None),
-        ("nec5-bs2", "win32", "mingw"),
-        ("nec5-razor2p", "linux", None),
-        ("nec5-bs2", "darwin", None),
-        ("nec42-bs2", "linux", None),
-    ],
+    ("basis", "platform", "toolchain", "level_id"),
+    _EXE_LEVELS,
+    ids=[f"{b}-{p}-{t or 'default'}" for b, p, t, _ in _EXE_LEVELS],
 )
-def test_no_executable_level_is_certified(basis, platform, toolchain):
+def test_every_executable_level_its_routes_run_on_is_certified(
+    basis, platform, toolchain, level_id
+):
+    F = _features
     kw = dict(basis=basis, platform=platform, toolchain=toolchain)
-    assert not _features.certified("bend_exact_kernel", "exe", **kw)
+    assert F.current_level("exe", **kw) == F._level(level_id)
+    assert F.certified("bend_exact_kernel", "exe", **kw)
+    solver = F.basis_solver(basis.split("-", 1)[1])
+    assert F.honours("bend_exact_kernel", solver)
+    assert F.certified("bend_exact_kernel", "exe", solver=solver, **kw)
+
+
+def test_the_reach_stops_short_of_the_sinusoidal_executables():
+    F = _features
+    for basis in ("nec42-sinusoidal", "nec2c-sinusoidal"):
+        assert not F.certified(
+            "bend_exact_kernel", "exe", basis=basis, platform="linux"
+        )
+    assert not F.honours("bend_exact_kernel", F.basis_solver("sinusoidal"))
 
 
 _BEND_DECK = (

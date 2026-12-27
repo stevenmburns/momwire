@@ -800,6 +800,72 @@ def test_feed_break_guard_and_line_2_as_the_launcher(name, tmp_path):
         assert _mask(outs["exe"]) == _mask(outs["off"])
 
 
+# --- momwire#2494 / #2497: bend_exact_kernel (reach 9 since 2026-12-26, off by
+# default) ----------------------------------------------------------------------
+#
+# nec42-bs2 runs MOMWIRE_X_BEND_EXACT_KERNEL=1 as its launcher does
+# (EXE_FEATURES): bs2's solve adds the exact ring kernel on the near
+# non-coaxial pairs (`_bend_bs2_core.h`), so the printout is the launcher's
+# bytes under the time mask, line 2 naming `+bend_exact_kernel` and never
+# "uncertified", and the answer moves against "0" on every deck but the
+# buried ones, where bs2 steps aside (as Python does). nec42-sinusoidal
+# (level 10, past its reach; the sinusoidal family does not honour it)
+# refuses it on by name. The decks are the invented ones of
+# tests/data/bend_exact_kernel_exe_2494 and
+# tests/data/razor_bend_exact_kernel_exe_2494.
+_BEND = "MOMWIRE_X_BEND_EXACT_KERNEL"
+_BEND_DECKS = sorted(
+    p
+    for d in ("bend_exact_kernel_exe_2494", "razor_bend_exact_kernel_exe_2494")
+    for p in (ROOT / "tests" / "data" / d).glob("*.nec")
+)
+
+
+@pytest.mark.reach(9)
+@pytest.mark.parametrize(
+    "deck", _BEND_DECKS, ids=lambda p: f"{p.parent.name.split('_')[0]}-{p.stem}"
+)
+def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path):
+    from momwire import _features
+
+    env = _no_feature_env(**{_BEND: "1"})
+    exe_out = tmp_path / "exe.out"
+    r = subprocess.run([EXE, str(deck), str(exe_out)], env=env, capture_output=True)
+    if BASIS != "bs2":
+        assert r.returncode == 2, r
+        assert (
+            r.stderr
+            == (_features.EXE_REFUSAL.format(name="bend_exact_kernel") + "\n").encode()
+        ), r.stderr
+        assert not exe_out.exists()
+        return
+    assert r.returncode == 0 and r.stdout == b"", r
+    exe = exe_out.read_bytes()
+    ref_out = tmp_path / "launcher.out"
+    r2 = subprocess.run(
+        [_launcher(), str(deck), str(ref_out)], env=env, capture_output=True
+    )
+    assert r2.returncode == 0 and r2.stdout == b"", r2
+    assert _mask(exe) == _mask(ref_out.read_bytes())
+    line2 = exe.split(b"\n")[1].rstrip(b"\r")
+    assert b"uncertified" not in line2, line2
+    assert line2.endswith(b" +bend_exact_kernel"), line2
+    # the correction ran wherever Python's does: off, another answer
+    off_out = tmp_path / "off.out"
+    r3 = subprocess.run(
+        [EXE, str(deck), str(off_out)],
+        env=_no_feature_env(**{_BEND: "0"}),
+        capture_output=True,
+    )
+    assert r3.returncode == 0, r3
+    on_body = _mask(exe)[0].split(b"\n")[2:]
+    off_body = _mask(off_out.read_bytes())[0].split(b"\n")[2:]
+    if deck.stem.startswith("buried"):
+        assert on_body == off_body
+    else:
+        assert on_body != off_body
+
+
 # --- the transmitted grid's store (momwire#1752 T1) ----------------------------
 # Moved from test_standalone_nopython.py at momwire#2354, when bs2's detached
 # decks left the transmitted grid for the crossing serve: the sinusoidal
