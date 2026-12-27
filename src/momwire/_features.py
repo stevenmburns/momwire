@@ -1841,8 +1841,25 @@ FEATURES: dict[str, Feature] = {
         #   GA loop R 0.25 N 180/540/1080: .133/.259/.373 % -> .017/.017/.018 %
         # with the straight-dipole ladder bit for bit and the 12-gon ladder no
         # worse. Every target is under 0.2 %. So `drift` is the off route's
-        # worst measured error (the arc, 7.15 %) with margin: past
-        # DEFAULT_DRIFT_MAX by design, never a seed.
+        # worst measured error, with margin: past DEFAULT_DRIFT_MAX by
+        # design, never a seed.
+        #
+        # The default-flip census (2026-12-27, Rocketlake) measured more. The
+        # release executables of main and of the flip, unset, on the 1186
+        # decks under tests/fixtures and tests/data: 72 move on nec5-bs2 and
+        # nec5-razor2p (avx2 and sse2 alike), 54 on nec42-bs2 (its slot
+        # refuses the GA-360 loops), every one with bent fat pairs. The
+        # largest |dZin|/|Zin|, on against off: razor2p 0.401
+        # (bs2_bend_exact_kernel_2497/D_a0.01_n432, the 90-degree V) and
+        # 0.175 (D_a0.01_n144); bs2 0.256 on nec42-bs2 (arc_600), 0.146 on
+        # nec5-bs2 (arc_100), up to 0.21 on the fat GH fixtures of
+        # nec2_ga_gh_1651. On against off stands in for the off route's
+        # error because on is within 0.2 % of NEC-5 on the feature's own
+        # ladders. The worked case, D_a0.01_n432 on razor2p: off 59.4 +
+        # 9.0j is ~43 % from NEC-5's 55.8 - 15.7j, on 56.5 - 14.9j ~2 %.
+        # Hence `drift` 0.45 (razor2p's 0.401 with margin) and the bspline
+        # row's 0.3 (0.256 with margin); before the census both read 8e-2,
+        # from razor2p's targets alone (the arc, 7.15 %).
         #
         # Promoted through all the levels first (Steve 12-25), then the
         # default flipped once (Steve 12-26: only once its reach covers every
@@ -1931,7 +1948,7 @@ FEATURES: dict[str, Feature] = {
                 "is unchanged. It acts where the exact kernel does. On by "
                 "default; turning it off gives the older answer."
             ),
-            drift=8e-2,
+            drift=0.45,
             offer=True,
             default=True,
             corrects=2494,
@@ -1943,7 +1960,7 @@ FEATURES: dict[str, Feature] = {
                 # the two bs2 executables, whose C++ solve carries it
                 # (`_bend_bs2_core.h`). Drift: see the comment above the
                 # entry.
-                FamilyReach("bspline", reach=9, kind="python", drift=8e-2),
+                FamilyReach("bspline", reach=9, kind="python", drift=0.3),
             ),
         ),
     )
