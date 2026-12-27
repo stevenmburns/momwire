@@ -1,0 +1,5 @@
+# decks: base 8b085c1c vs branch
+keys 231 records 787 differing 0
+# mixed deck N 1200, 4800: base vs branch
+keys 5 records 20 differing 0
+# mixed deck N 4800, 9600: branch bs2 _selected numpy == C++ (the base numpy exceeds 3 GB there): True, True (7008 pairs)
