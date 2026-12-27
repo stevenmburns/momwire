@@ -74,6 +74,14 @@ where the series and the exact kernel differ by 9 to 24 % of the pair's
 moment; the blend removes that step, and at the 16-radius cap the weighted
 jump is under 1e-5 (tests/test_bend_exact_kernel_edge_2494.py).
 
+The search. A weighted pair's observer is within the SOURCE's own reach of
+its midpoint, h/2 + (REGION_GAP_MAX + 2 REGION_RHO) a (`search_reach`), so
+candidates are found per source (`near_pairs`), and the work is the pairs
+within each source's own reach. One deck-wide reach (the largest) made a
+long segment widen every source's search: a fat, finely meshed loop beside
+one 1 m wire took nearly every pair as a candidate (momwire#2508). Every
+candidate is then filtered exactly, so the search decides nothing.
+
 Free-space block only: an image pair keeps the fill's kernel, as it does
 under the coaxial correction. The correction acts exactly where the coaxial
 one does (`_exact_kernel_fill_gate`); applying one without the other would
@@ -325,27 +333,73 @@ def region_weight(rho, gap, a):
     return np.where(gap < REGION_GAP_MAX * a, w, 0.0)
 
 
+# A search radius's relative margin over the bound it covers: a distance's
+# rounding, many orders below it.
+REACH_SLACK = 1e-6
+
+
+def search_reach(seg_h, seg_a):
+    """Per source: the distance from its midpoint within which every
+    observer with a nonzero weight lies.
+
+    A weighted pair has gap < REGION_GAP_MAX a (the cap) and rho < 2 r_b <=
+    2 REGION_RHO a (`region_weight`'s smoothstep is 0 from rho = 2 r_b, and
+    r_b <= REGION_RHO a at every gap), a the source's radius. The observer is
+    then h/2 + gap from the midpoint along the axis and rho off it, so within
+    h/2 + (REGION_GAP_MAX + 2 REGION_RHO) a. REACH_SLACK covers the distance's
+    rounding; the cap at the largest bound keeps every source's search inside
+    the widest one."""
+    seg_h = np.asarray(seg_h, dtype=float)
+    seg_a = np.asarray(seg_a, dtype=float)
+    bound = 0.5 * seg_h + (REGION_GAP_MAX + 2 * REGION_RHO) * seg_a
+    if bound.size == 0:
+        return bound
+    return np.minimum(bound * (1.0 + REACH_SLACK), float(np.max(bound)))
+
+
+def _octaves(reach):
+    """Indices of `reach` grouped by octave above its smallest value: each
+    group's largest entry is under twice any of its others."""
+    cls = np.floor(np.log2(reach / float(np.min(reach)))).astype(np.int64)
+    order = np.argsort(cls, kind="stable")
+    cuts = np.flatnonzero(np.diff(cls[order])) + 1
+    return np.split(order, cuts)
+
+
+def near_pairs(pts, centres, reach, step=4096):
+    """Yield ``(i, j)`` chunks, together every (point i, centre j) with
+    |pts[i] - centres[j]| <= reach[j], in no particular order.
+
+    Each octave of reach (`_octaves`) is one tree, queried at its largest
+    reach, then each hit is held to its centre's own; points go in chunks of
+    `step`, so a chunk's hits are those points' neighbours, not a product."""
+    from scipy.spatial import cKDTree  # noqa: PLC0415 - geometry-only, on use
+
+    reach = np.asarray(reach, dtype=float)
+    if pts.shape[0] == 0 or reach.size == 0:
+        return
+    trees = [(g, cKDTree(centres[g]), float(np.max(reach[g]))) for g in _octaves(reach)]
+    for o0 in range(0, pts.shape[0], step):
+        chunk = cKDTree(pts[o0 : o0 + step])
+        for g, tree, r in trees:
+            hits = chunk.sparse_distance_matrix(tree, r, output_type="ndarray")
+            if hits.size == 0:
+                continue
+            j = g[hits["j"]]
+            keep = hits["v"] <= reach[j]
+            yield hits["i"][keep].astype(np.int64) + o0, j[keep].astype(np.int64)
+
+
 def select_pairs(obs_pt, obs_seg, seg_p0, seg_t, seg_h, seg_a, labels, line):
     """``(po, pj, z, rho, w)``: the (observer, source segment) pairs with a
     nonzero region weight, with the observer's axial coordinate from the
-    source's start, its distance from the source axis and the weight."""
-    from scipy.spatial import cKDTree  # noqa: PLC0415 - geometry-only, on use
-
+    source's start, its distance from the source axis and the weight, in
+    (observer, source) order. Candidates come from each source's own reach
+    (`search_reach`, `near_pairs`) and are then filtered exactly, so the
+    result does not depend on how wide the search was."""
     mid = seg_p0 + 0.5 * seg_h[:, None] * seg_t
-    # Any observer with weight is within h/2 + gap_max + 2 rho_max of the
-    # source's midpoint.
-    reach = float(np.max(0.5 * seg_h + (REGION_GAP_MAX + 2 * REGION_RHO) * seg_a))
-    tree = cKDTree(mid)
     po_l, pj_l = [], []
-    step = 4096
-    for o0 in range(0, obs_pt.shape[0], step):
-        hits = cKDTree(obs_pt[o0 : o0 + step]).sparse_distance_matrix(
-            tree, reach, output_type="ndarray"
-        )
-        if hits.size == 0:
-            continue
-        po = hits["i"].astype(np.int64) + o0
-        pj = hits["j"].astype(np.int64)
+    for po, pj in near_pairs(obs_pt, mid, search_reach(seg_h, seg_a)):
         d = obs_pt[po] - seg_p0[pj]
         z = dot3(d, seg_t[pj])
         gap = np.maximum(0.0, np.maximum(-z, z - seg_h[pj]))
