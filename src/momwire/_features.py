@@ -1802,10 +1802,16 @@ FEATURES: dict[str, Feature] = {
         # carry both halves, bs2's solve on the two bs2 executables
         # (`_bend_bs2_core.h`) and razor2p's front fill on nec5-razor2p
         # (`_razor_bend_core.h`, the same pair loop, Python's bytes on the
-        # seam gate), run only by a certification build
-        # (MW_EXE_CERTIFY=bend_exact_kernel); a release executable refuses
-        # the variable (no EXE_FEATURES row; its levels, 6 on, are past its
-        # reach).
+        # seam gate). Its EXE_FEATURES row (reach 9, off by default) lets
+        # nec5-bs2, nec42-bs2 and nec5-razor2p run
+        # MOMWIRE_X_BEND_EXACT_KERNEL=1 as their launchers do, line 2 naming
+        # `+bend_exact_kernel` with no "uncertified" note: both families
+        # honour it, so no executable ignores it. nec42-sinusoidal and
+        # nec2c-sinusoidal (levels 10, 11) refuse it on: past its reach, and
+        # the sinusoidal family does not honour it.
+        # tests/test_standalone_nopython.py (nec5-bs2 and nec5-razor2p,
+        # Linux, Windows, macOS) and tests/test_standalone_nec42.py
+        # (nec42-bs2) hold each executable to its launcher.
         #
         # A correction (Steve 12-23: "a modification to the kernels for
         # faceted abutments"; 12-24: start the build). |dZin|/|Zin| against
@@ -1823,12 +1829,13 @@ FEATURES: dict[str, Feature] = {
         # DEFAULT_DRIFT_MAX by design, never a seed.
         #
         # Opt-in (Steve 12-25): promote it through all the levels, then flip
-        # the default once, at reach 5.
+        # the default once (Steve 12-26: only once its reach covers every
+        # level whose engine carries the route, the executables included).
         #
         # Reach history. Reach 1 (2026-12-24), the hosted app. Reach 5
         # (2026-12-26, momwire#2494): every Python and drop-in level, Linux
         # avx2 and sse2, Windows, the drop-in on Linux and Windows (all three
-        # dialects), macOS. Not 6 on: the executables carry no route for it.
+        # dialects), macOS. Not 6 on: the executables carried no route for it yet.
         # Certified by: the feature's suites in the Linux lane (level 1) and
         # test-macos (5); the same suites run on Rocketlake with
         # MOMWIRE_FORCE_VARIANT=sse2 (2: 128 passed; the Skylake nightly's
@@ -1838,6 +1845,14 @@ FEATURES: dict[str, Feature] = {
         # within the drift); scripts/eznec_freeze/smoke.py's gate 16 on the
         # avx2 and win7 bundles (4: each NEC-5 launcher and NEC-4.2's bs2
         # answer a bent fat deck as the module does under the variable).
+        # Reach 9 (2026-12-26, momwire#2494): every level its routes run on,
+        # the executables included, once both halves were carried into them
+        # (#2514: bs2 on nec5-bs2 and nec42-bs2; #2515: razor2p on
+        # nec5-razor2p) and held to their launchers by a certification build.
+        # Levels 6 to 9: nec5-bs2 and nec5-razor2p on Windows (MSVC, MinGW),
+        # Linux and macOS, and nec42-bs2. Not 10 or 11: those executables are
+        # sinusoidal, which carries no route for it. The executables leave
+        # the certification build (MW_EXE_CERTIFY) with this reach.
         # Still off by default; default-on is its own, later PR.
         #
         # The promotion record. razor2p (PR #2495): ga_324 72.319 against
@@ -1854,7 +1869,7 @@ FEATURES: dict[str, Feature] = {
         # served keyword, AK#2317); elsewhere stepping aside is silent.
         Feature(
             name="bend_exact_kernel",
-            reach=5,
+            reach=9,
             env="MOMWIRE_X_BEND_EXACT_KERNEL",
             solvers=("razor", "bspline"),
             kind="python",
@@ -1896,10 +1911,11 @@ FEATURES: dict[str, Feature] = {
                 # bspline (momwire#2497): the same kernel, region and pair
                 # search, through bs2's Galerkin moments
                 # (`_bend_exact_kernel_bs2`). Python, at the feature's reach
-                # (5) as razor2p's row; the executables have no route for it
-                # and refuse the variable. Drift: see the comment above the
+                # (9) as razor2p's row: the Python routes and drop-ins and
+                # the two bs2 executables, whose C++ solve carries it
+                # (`_bend_bs2_core.h`). Drift: see the comment above the
                 # entry.
-                FamilyReach("bspline", reach=5, kind="python", drift=8e-2),
+                FamilyReach("bspline", reach=9, kind="python", drift=8e-2),
             ),
         ),
     )
