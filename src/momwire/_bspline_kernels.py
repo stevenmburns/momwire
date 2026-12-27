@@ -595,9 +595,16 @@ def _ek_axis_groups_coaxial(seg_l, seg_r, tangents, seg_a, tol=1e-6):
     label is ≥ 0 (a segment is always coaxial with itself), the ≥ 0
     convention leaving room for a future "never extend" marker.
 
-    Cost is O(N·G) with G the number of distinct groups — one pass per
-    segment against the existing group representatives, not an O(N²) pair
-    scan. G is 1 on a straight wire and small on any real deck.
+    Labels are first-match: segment i takes the first representative (in
+    order of creation) it matches, else becomes the next one. Computed one
+    representative at a time: the lowest open segment opens the next group
+    (no earlier representative matched it), and is tested against every
+    open segment at once, each element by the same arithmetic as testing
+    that segment against it, so the labels are the one-segment-at-a-time
+    rule's to the bit. Cost is G vectorised passes over the open segments,
+    G the number of groups: 1 on a straight wire, small on most decks, N on
+    a curved wire (momwire#2508: the bend pair test's labels were a Python
+    pass per segment).
     """
     seg_l = np.asarray(seg_l, dtype=np.float64)
     seg_r = np.asarray(seg_r, dtype=np.float64)
@@ -607,29 +614,25 @@ def _ek_axis_groups_coaxial(seg_l, seg_r, tangents, seg_a, tol=1e-6):
     centers = 0.5 * (seg_l + seg_r)
 
     labels = np.full(n, -1, dtype=np.int64)
-    rep_c = np.empty((0, 3), dtype=np.float64)
-    rep_t = np.empty((0, 3), dtype=np.float64)
-    rep_a = np.empty(0, dtype=np.float64)
-    for i in range(n):
-        if rep_a.size:
-            # `dot3`, not `@` (numpy's BLAS FMA chain): one fixed order a C++
-            # replay of the exact-kernel plan matches (momwire#1479).
-            collinear = np.abs(dot3(rep_t, tangents[i])) >= 1.0 - tol
-            same_a = np.abs(seg_a[i] / rep_a - 1.0) <= tol
-            # Perpendicular component of the center-to-center offset,
-            # resolved in each representative's own axis frame.
-            dvec = centers[i][None, :] - rep_c
-            axial = dot3(dvec, tangents[i])
-            perp = dvec - axial[:, None] * tangents[i][None, :]
-            coaxial = norm3(perp) <= tol * rep_a
-            hit = np.flatnonzero(collinear & same_a & coaxial)
-            if hit.size:
-                labels[i] = int(hit[0])
-                continue
-        labels[i] = rep_a.size
-        rep_c = np.vstack([rep_c, centers[i][None, :]])
-        rep_t = np.vstack([rep_t, tangents[i][None, :]])
-        rep_a = np.append(rep_a, seg_a[i])
+    open_ = np.arange(n)
+    group = 0
+    while open_.size:
+        r, rest = open_[0], open_[1:]
+        labels[r] = group
+        # `dot3`, not `@` (numpy's BLAS FMA chain): one fixed order a C++
+        # replay of the exact-kernel plan matches (momwire#1479).
+        collinear = np.abs(dot3(tangents[r][None, :], tangents[rest])) >= 1.0 - tol
+        same_a = np.abs(seg_a[rest] / seg_a[r] - 1.0) <= tol
+        # Perpendicular component of the center-to-center offset,
+        # resolved in each open segment's own axis frame.
+        dvec = centers[rest] - centers[r][None, :]
+        axial = dot3(dvec, tangents[rest])
+        perp = dvec - axial[:, None] * tangents[rest]
+        coaxial = norm3(perp) <= tol * seg_a[r]
+        hit = collinear & same_a & coaxial
+        labels[rest[hit]] = group
+        open_ = rest[~hit]
+        group += 1
     return labels
 
 
