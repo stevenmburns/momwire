@@ -27,7 +27,7 @@ from momwire import _features
 from momwire import razor as _razor
 from momwire.razor import BendExactKernelDeclined, RazorSolver
 
-pytestmark = pytest.mark.reach(5)
+pytestmark = pytest.mark.reach(9)
 
 ENV = "MOMWIRE_X_BEND_EXACT_KERNEL"
 

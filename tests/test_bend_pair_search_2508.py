@@ -32,7 +32,7 @@ from momwire._vec3 import dot3, norm3
 from momwire.array_block import ArrayBlockSolver
 from momwire.hmatrix import HMatrixSolver
 
-pytestmark = pytest.mark.reach(5)
+pytestmark = pytest.mark.reach(9)
 
 
 # ---------------------------------------------------------------------------
