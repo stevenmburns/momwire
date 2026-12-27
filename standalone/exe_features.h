@@ -50,6 +50,7 @@ const ExeFeature EXE_FEATURES[] = {
     {"crossing_anchors", 8, false},
     {"crossing_cheb", 8, true},
     {"feed_break", 9, false},
+    {"bend_exact_kernel", 9, false},
 };
 
 // {feature, the one basis whose route runs it}: `_features.EXE_FEATURE_BASES`.
