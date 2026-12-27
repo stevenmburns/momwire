@@ -23,6 +23,7 @@
 #include "_bspline_core.h"  // the fused windows' counters (momwire#2166)
 #include "_bspline_fill_core.h"  // the port solve's kcl routes (momwire#1898)
 #include "_bspline_crossing_core.h"  // the keyed cross family's counters (momwire#2237)
+#include "_bend_bs2_core.h"  // `bend_exact_kernel`'s plan counters (momwire#2494)
 #if MW_ROUTE_NEC4
 #include "_bspline_nec4_run_core.h"
 #endif
@@ -67,6 +68,9 @@ void cross_keyed(long long &keyed, long long &declined) {
     keyed = static_cast<long long>(r.keyed_main_splits);
     declined = static_cast<long long>(r.keyed_declined);
 }
+
+// `bend_exact_kernel`'s plans (momwire#2494), both dialects'.
+void bend_plans(long long &built, long long &found) { bend_bs2::plan_counts(built, found); }
 
 // This route's reuse is bs2's census (`pair_reuse`, momwire#2063): its
 // plans, not razor2p's.

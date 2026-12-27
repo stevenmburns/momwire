@@ -138,6 +138,14 @@ void register_bend_bs2(py::module_ &m) {
     m.attr("bend_bs2_2497") = true;
     // The reciprocal assembly's signature (`flip`), which the Python side checks.
     m.attr("bend_bs2_2503") = true;
+    m.def(
+        "bend_bs2_plan_counts",
+        []() {
+            long long built = 0, found = 0;
+            mw::bend_bs2::plan_counts(built, found);
+            return py::make_tuple(built, found);
+        },
+        "(built, found): the C++ route's bend plans (`plan_for`'s store), process totals. momwire#2494.");
     // Per-source reaches (`reach`, the inside pass's spans), momwire#2508.
     m.attr("bend_bs2_2508") = true;
 }

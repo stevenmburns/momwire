@@ -97,6 +97,16 @@ std::shared_ptr<const Plan> build_plan(const double *seg_l, const double *seg_r,
                                        const double *seg_a, int64_t n_seg, const int64_t *supp_seg,
                                        const double *polys, int64_t n_basis, int64_t nd, int n_threads);
 
+// `plan_for`: `build_plan`'s plan from a process-wide store keyed on the
+// inputs' bytes (the last PLAN_ENTRIES, mutex-guarded), as
+// `_bend_exact_kernel_bs2.plan_for` keeps it: an FR sweep's points are
+// separate runs, each with its own front, and share one plan through it.
+// `plan_counts`: the process's plans built and plans found in the store.
+std::shared_ptr<const Plan> plan_for(const double *seg_l, const double *seg_r, const double *tangents,
+                                     const double *seg_a, int64_t n_seg, const int64_t *supp_seg,
+                                     const double *polys, int64_t n_basis, int64_t nd, int n_threads);
+void plan_counts(long long &built, long long &found);
+
 // `moment_difference(plan, k, ek)`: (nd, n_pairs) N_exact - N_base, C order,
 // at a real wavenumber.
 std::vector<cd> moment_difference(const Plan &plan, double k, bool ek, int n_threads);

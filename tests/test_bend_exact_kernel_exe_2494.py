@@ -32,6 +32,11 @@ What is held:
   Z is Python's on-minus-off Z to ZTOL, and on the decks the correction acts
   on (ACTS) it is over 1e-4 of max|Z| -- a route that never ran would be
   the off Z and fail;
+- an FR sweep builds the plan once: each frequency is its own run with its
+  own front, so the plan comes from a process-wide store keyed on the
+  geometry and basis (`bend_bs2::plan_for`, as Python's `plan_for`); a
+  7-step sweep reads 1 built, 6 found, in process (`bend_bs2_plan_counts`)
+  and on a certification executable (its MW_EXE_TIMES line);
 - the executables themselves, when MOMWIRE_NEC42_STANDALONE_EXE (nec42-bs2)
   or MOMWIRE_RAZOR2P_STANDALONE_EXE with MOMWIRE_STANDALONE_BASIS=bs2
   (nec5-bs2) names one. The feature's reach is 5, short of every
@@ -205,6 +210,38 @@ def test_the_cxx_slot_answers_as_python_on_and_off(deck, monkeypatch):
             assert moved == 0.0, moved
 
 
+SWEEP_STEPS = 7
+
+
+def _sweep_deck(radius: float) -> str:
+    """The 90-degree V of D_a0.01_n48 at `radius` (a geometry no other test
+    plans) over a 7-step FR."""
+    text = (
+        ROOT / "tests" / "data" / "bs2_bend_exact_kernel_2497" / "D_a0.01_n48.nec"
+    ).read_text(encoding="latin-1")
+    out = []
+    for line in text.splitlines():
+        if line.startswith("GW"):
+            head, _, _ = line.rpartition(" ")
+            line = f"{head} {radius!r}"
+        elif line.startswith("FR"):
+            line = f"FR 0 {SWEEP_STEPS} 0 0 300.0 3.0"
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def test_a_sweep_builds_the_cxx_plan_once():
+    blas = _blas()
+    if not hasattr(acc, "bend_bs2_plan_counts"):
+        pytest.skip("needs the extension's bend_bs2_plan_counts")
+    b0, f0 = acc.bend_bs2_plan_counts()
+    ok, out, solves = _cxx(_sweep_deck(0.0100000037), FEATURES, blas)
+    assert ok, out
+    assert len(solves) == SWEEP_STEPS
+    b1, f1 = acc.bend_bs2_plan_counts()
+    assert (b1 - b0, f1 - f0) == (1, SWEEP_STEPS - 1)
+
+
 # ---- the executables -----------------------------------------------------------
 
 FILL = re.compile(rb"^( {24}FILL=)[ 0-9.]{9}( SEC\.,  FACTOR=)[ 0-9.]{9}( SEC\.)$")
@@ -349,3 +386,24 @@ def test_a_certification_executable_answers_as_its_launcher(
     exe_moved = body["1"][0] != body["0"][0]
     py_moved = body["1"][1] != body["0"][1]
     assert exe_moved == py_moved
+
+
+PLANS = re.compile(rb"^cxx: bend_exact_kernel plans built (\d+), found (\d+)$", re.M)
+
+
+@pytest.mark.parametrize(("exe", "launcher"), _exes())
+def test_a_certification_executable_builds_a_sweeps_plan_once(exe, launcher, tmp_path):
+    if not _certification_build(exe, tmp_path):
+        pytest.skip("a release build: bend_exact_kernel's reach (5) leaves it refused")
+    deck = tmp_path / "sweep.nec"
+    deck.write_text(_sweep_deck(0.01), encoding="latin-1")
+    env = dict(_env(exe, "1"), MW_EXE_TIMES="1")
+    r = subprocess.run(
+        [exe, str(deck), str(tmp_path / "sweep.out")],
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    assert r.returncode == 0, r
+    m = PLANS.findall(r.stderr.replace(b"\r", b""))
+    assert m == [(b"1", str(SWEEP_STEPS - 1).encode())], r.stderr

@@ -125,6 +125,7 @@ inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mws, mw
 inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w, long long &s) {
     MW_PICK(mws, mwas, crossing_cheb_rows(f, d, t, w, s));
 }
+inline void bend_plans(long long &built, long long &found) { MW_PICK(mws, mwas, bend_plans(built, found)); }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -166,6 +167,7 @@ inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mw, mwa
 inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w, long long &s) {
     MW_PICK(mw, mwa, crossing_cheb_rows(f, d, t, w, s));
 }
+inline void bend_plans(long long &built, long long &found) { MW_PICK(mw, mwa, bend_plans(built, found)); }
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -218,6 +220,12 @@ static void reuse_line() {
     rt_threads::crossing_cheb_rows(cf[1], cd_[1], ct[1], cw[1], cs[1]);
     std::fprintf(stderr, "cxx: crossing_cheb fills %lld, declined %lld, table rows %lld, twin rows %lld, small %lld\n",
                  cf[0] + cf[1], cd_[0] + cd_[1], ct[0] + ct[1], cw[0] + cw[1], cs[0] + cs[1]);
+    // bs2's `bend_exact_kernel` plans (momwire#2494): built, and found in the
+    // store, process totals of both copies
+    long long bb[2] = {0, 0}, bf[2] = {0, 0};
+    rt_serial::bend_plans(bb[0], bf[0]);
+    rt_threads::bend_plans(bb[1], bf[1]);
+    std::fprintf(stderr, "cxx: bend_exact_kernel plans built %lld, found %lld\n", bb[0] + bb[1], bf[0] + bf[1]);
 }
 
 #if !MW_EXE_NO_PYTHON

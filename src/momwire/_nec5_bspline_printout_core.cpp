@@ -3,6 +3,8 @@
 #include <chrono>
 #include "_nec5_bspline_printout_core.h"
 
+#include "_bend_bs2_core.h"
+
 #if defined(_MSC_VER)
 #pragma float_control(precise, on)
 #pragma fp_contract(off)
@@ -85,23 +87,22 @@ void add_close_pairs(std::vector<cd> &Z, const BSplineFront &fr, const bspline::
 
 // `BSplineSolver._add_bend_exact_kernel` (momwire#2497): Z += the Galerkin
 // assembly of (exact - base) moments over the near non-coaxial pairs, on the
-// plan of `_bend_exact_kernel_bs2` (`_bend_bs2_core.h`), built once per front
-// and kept, as `plan_for` keeps it per geometry; the moments per wavenumber.
+// plan of `_bend_exact_kernel_bs2` (`_bend_bs2_core.h`). The plan is
+// geometry and basis only and comes from the process-wide store
+// (`bend_bs2::plan_for`): each FR step is its own run with its own front,
+// so the store is what lets a sweep build it once. The moments are per
+// wavenumber.
 void add_bend_exact_kernel(std::vector<cd> &Z, const BSplineFront &fr) {
     const bspline::Geometry &g = fr.geom;
-    BSplineFront &mf = const_cast<BSplineFront &>(fr);
-    if (!mf.bend_plan) {
-        std::vector<double> seg_a;  // `_seg_radius`
-        for (size_t w = 0; w < g.per_wire.size(); w++)
-            seg_a.insert(seg_a.end(), static_cast<size_t>(g.per_wire[w].n_total), fr.radii[w]);
-        mf.bend_plan = bend_bs2::build_plan(g.seg_l.data(), g.seg_r.data(), g.tangents.data(), seg_a.data(),
-                                            g.n_segs_total, fr.basis.supp_seg.data(), fr.basis.polys.data(),
-                                            fr.basis.n_basis, fr.basis.degree + 1, 0);
-    }
-    const bend_bs2::Plan &plan = *mf.bend_plan;
-    if (plan.n_pairs == 0) return;
-    const std::vector<cd> dN = bend_bs2::moment_difference(plan, fr.k, fr.extended_kernel, 0);
-    bend_bs2::apply(plan, dN, fr.omega, BSPLINE_EPS, BSPLINE_MU, Z.data());
+    std::vector<double> seg_a;  // `_seg_radius`
+    for (size_t w = 0; w < g.per_wire.size(); w++)
+        seg_a.insert(seg_a.end(), static_cast<size_t>(g.per_wire[w].n_total), fr.radii[w]);
+    const std::shared_ptr<const bend_bs2::Plan> plan =
+        bend_bs2::plan_for(g.seg_l.data(), g.seg_r.data(), g.tangents.data(), seg_a.data(), g.n_segs_total,
+                           fr.basis.supp_seg.data(), fr.basis.polys.data(), fr.basis.n_basis, fr.basis.degree + 1, 0);
+    if (plan->n_pairs == 0) return;
+    const std::vector<cd> dN = bend_bs2::moment_difference(*plan, fr.k, fr.extended_kernel, 0);
+    bend_bs2::apply(*plan, dN, fr.omega, BSPLINE_EPS, BSPLINE_MU, Z.data());
 }
 
 // Each segment's edge label and radius, as `add_close_pairs` reads them.

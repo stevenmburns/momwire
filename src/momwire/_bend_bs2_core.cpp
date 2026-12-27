@@ -24,6 +24,7 @@
 #include <mutex>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -1097,6 +1098,57 @@ std::shared_ptr<const Plan> build_plan(const double *L, const double *R, const d
         }
     }
     return p;
+}
+
+namespace {
+// `_bend_exact_kernel_bs2._PLAN_ENTRIES`
+constexpr size_t PLAN_ENTRIES = 4;
+std::mutex g_plans_mu;
+std::list<std::pair<std::string, std::shared_ptr<const Plan>>> g_plans;  // most recent first
+std::atomic<long long> g_built{0}, g_found{0};
+
+template <class T>
+void key_add(std::string &key, const T *p, int64_t n) {
+    const int64_t bytes = n * (int64_t)sizeof(T);
+    key.append(reinterpret_cast<const char *>(&bytes), sizeof(bytes));
+    key.append(reinterpret_cast<const char *>(p), (size_t)bytes);
+}
+}  // namespace
+
+std::shared_ptr<const Plan> plan_for(const double *L, const double *R, const double *T, const double *A, int64_t n,
+                                     const int64_t *supp_seg, const double *polys, int64_t n_basis, int64_t nd,
+                                     int n_threads) {
+    std::string key;
+    const int64_t shape[3] = {n, n_basis, nd};
+    key_add(key, shape, 3);
+    key_add(key, L, 3 * n);
+    key_add(key, R, 3 * n);
+    key_add(key, T, 3 * n);
+    key_add(key, A, n);
+    key_add(key, supp_seg, n_basis * nd);
+    key_add(key, polys, n_basis * nd * nd);
+    {
+        std::lock_guard<std::mutex> lock(g_plans_mu);
+        for (auto it = g_plans.begin(); it != g_plans.end(); ++it)
+            if (it->first == key) {
+                g_plans.splice(g_plans.begin(), g_plans, it);
+                g_found++;
+                return g_plans.front().second;
+            }
+    }
+    // built outside the lock: two racing callers each build the same plan,
+    // and either is the answer
+    std::shared_ptr<const Plan> plan = build_plan(L, R, T, A, n, supp_seg, polys, n_basis, nd, n_threads);
+    g_built++;
+    std::lock_guard<std::mutex> lock(g_plans_mu);
+    g_plans.emplace_front(std::move(key), plan);
+    while (g_plans.size() > PLAN_ENTRIES) g_plans.pop_back();
+    return plan;
+}
+
+void plan_counts(long long &built, long long &found) {
+    built = g_built.load();
+    found = g_found.load();
 }
 
 std::vector<cd> moment_difference(const Plan &p, double k, bool ek, int n_threads) {
