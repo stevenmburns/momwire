@@ -20,13 +20,9 @@
 // `_exact_kernel.point_moments2` / `point_moments` per pair; this is the
 // same formulas through the same inline text the point TU compiles
 // (`point_moments2` of `_exact_kernel_cross_inline.h`, `point_moments` of
-// `_exact_kernel_point_inline.h`), so each value is a function of its own
-// pair alone, bit-stable whatever the thread count.
-//
-// A pair whose a1 equals a2 (the observer's ring on the source's own
-// radius, a bend's rho -> 0 limit) takes the one-radius moments with their
-// exact log split: the two-radius rule has none, and its chunks start at
-// |a1 - a2|.
+// `_exact_kernel_point_inline.h`), over the pair loop the executables'
+// correction (`_razor_bend_core.cpp`) compiles too
+// (`_bend_exact_kernel_inline.h`).
 //
 // Its own TU so that no existing kernel's codegen can move with it
 // (momwire#1187); the shared headers are included verbatim, as the point
@@ -42,6 +38,8 @@ namespace bend_exact_kernel_2494 {
 #include "_exact_kernel_point_inline.h"
 
 #include "_exact_kernel_cross_inline.h"
+
+#include "_bend_exact_kernel_inline.h"
 
 using arr_d = py::array_t<double, py::array::c_style | py::array::forcecast>;
 
@@ -66,17 +64,8 @@ static void pair_moments_py(arr_d c, arr_d h, arr_d a1, arr_d a2, double k, int 
     R.wls.assign(wls.data(), wls.data() + wls.size());
     const double *C = c.data(), *H = h.data(), *A1 = a1.data(), *A2 = a2.data();
     cd *O = out.mutable_data();
-    const int nt = resolve_threads(n_threads);
     py::gil_scoped_release release;
-#pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-    for (int64_t i = 0; i < P; ++i) {
-        cd M[MAXND];
-        if (A1[i] == A2[i])
-            point_moments(C[i], H[i], nq, A2[i], k, R, M);
-        else
-            point_moments2(C[i], H[i], A1[i], A2[i], k, nq, R, M);
-        for (int q = 0; q < nq; ++q) O[q * P + i] = M[q];
-    }
+    bend_pair_moments(C, H, A1, A2, P, k, nq, R, O, n_threads);
 }
 
 }  // namespace bend_exact_kernel_2494
