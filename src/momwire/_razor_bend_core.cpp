@@ -139,27 +139,38 @@ struct ObsGrid {
         }
     }
 
-    // Every observer within `reach` of p (a superset is harmless: the
-    // caller's own tests decide).
+    // Every observer within `reach` of p, in no particular order (the caller
+    // buckets each hit by observer). The box is clamped to the grid; where it
+    // still spans more cells than are occupied (a long source over a fine
+    // grid), the occupied cells are walked instead, so a query costs at most
+    // one pass over them.
     void near(const double *pts, const double *p, double reach, std::vector<int64_t> &out) const {
         out.clear();
         int64_t a[3], b[3];
+        double span = 1.0;
         for (int d = 0; d < 3; ++d) {
             a[d] = std::max<int64_t>(0, static_cast<int64_t>(std::floor((p[d] - reach - lo[d]) / cell)));
             b[d] = std::min<int64_t>(dim[d] - 1, static_cast<int64_t>(std::floor((p[d] + reach - lo[d]) / cell)));
             if (a[d] > b[d]) return;
+            span *= static_cast<double>(b[d] - a[d] + 1);
         }
         const double r2 = reach * reach;
+        auto test = [&](const std::vector<int64_t> &in_cell) {
+            for (int64_t o : in_cell) {
+                const double *q = pts + 3 * o;
+                const double dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
+                if (dx * dx + dy * dy + dz * dz <= r2) out.push_back(o);
+            }
+        };
+        if (span > static_cast<double>(cells.size())) {
+            for (const auto &kv : cells) test(kv.second);
+            return;
+        }
         for (int64_t i = a[0]; i <= b[0]; ++i)
             for (int64_t j = a[1]; j <= b[1]; ++j)
                 for (int64_t k = a[2]; k <= b[2]; ++k) {
                     const auto it = cells.find(key(i, j, k));
-                    if (it == cells.end()) continue;
-                    for (int64_t o : it->second) {
-                        const double *q = pts + 3 * o;
-                        const double dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
-                        if (dx * dx + dy * dy + dz * dz <= r2) out.push_back(o);
-                    }
+                    if (it != cells.end()) test(it->second);
                 }
     }
 };
