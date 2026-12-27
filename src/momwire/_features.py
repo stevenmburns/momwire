@@ -1202,11 +1202,26 @@ FEATURES: dict[str, Feature] = {
         # `bspline_crossing_cheb`), so the two write the same bits. A fill
         # whose extents need more boxes than a table holds, or (Python) a
         # restricted fill or one the C++ route does not take as the fill's,
-        # takes the shipped cross terms. Reach 8, as crossing_anchors: the
-        # Python routes and the nec5 executables (nec5-razor2p and nec5-bs2);
-        # the nec42-bs2 executable is level 9: it refuses it asked, and runs
-        # without it by default (so on a deck over the scope it is the
-        # Python NEC-4.2 drop-in's answer within `drift`, not its bytes).
+        # takes the shipped cross terms. Reach 9: every level whose engine
+        # carries the route, the Python routes, the nec5 executables
+        # (nec5-razor2p and nec5-bs2) and the nec42-bs2 executable. Not 10 or
+        # 11: those executables are sinusoidal, which carries no route for it.
+        #
+        # Reach history. Reach 8 (2026-12-08), as crossing_anchors: the
+        # Python routes and the nec5 executables; the nec42-bs2 executable
+        # (level 9) refused it asked and ran without it by default, so on a
+        # deck over the scope it gave the Python NEC-4.2 drop-in's answer
+        # within `drift`, not its bytes -- the one exception to "fully
+        # promoted before the flip" (Steve, 2026-12-26). Reach 9 (2026-12-27,
+        # Steve: "3, start"; momwire#2513): certified on nec42-bs2 by a
+        # certification build (MW_EXE_CERTIFY=crossing_cheb) asked on, held
+        # to `momwire-nec42` under the time mask on the invented decks of
+        # tests/data/crossing_cheb_1173 over the scope (hub3, hub8,
+        # hub8_deep, hub8_one, rod2r_field): every byte but line 2's
+        # certification stamp, the table built with the drop-in's own row
+        # counts (table and column-twin rows equal, deck by deck). Since then
+        # nec42-bs2 runs it by default, as the drop-in does, and leaves the
+        # certification build.
         #
         # On by default since 2026-12-09 (Steve, "turn crossing_cheb on by
         # default with a size threshold"), within a SIZE SCOPE: a fill takes
@@ -1223,7 +1238,7 @@ FEATURES: dict[str, Feature] = {
         # place a deck the same way.
         Feature(
             name="crossing_cheb",
-            reach=8,
+            reach=9,
             env="MOMWIRE_X_CROSSING_CHEB",
             solvers=("bspline", "razor"),
             kind="native",
