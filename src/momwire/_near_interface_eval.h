@@ -303,10 +303,10 @@ struct Features {
     // correction after the coaxial one (`bspline_solve_front`,
     // `_bend_bs2_core.h`), as `BSplineSolver` reads its flag at construction;
     // the razor seam reads it into `FrontInputs::bend_exact_kernel`, as
-    // `RazorSolver` does. Its reach (5) is short of the executables, so it has
-    // no EXE_FEATURES row: a certification build (MW_EXE_CERTIFY=
-    // bend_exact_kernel) requests it on the two bs2 executables and on
-    // nec5-razor2p, and the in-process hooks' `features=` do.
+    // `RazorSolver` does. Its reach is level 9 (2026-12-26), so its
+    // EXE_FEATURES row requests it on the two bs2 executables and on
+    // nec5-razor2p under MOMWIRE_X_BEND_EXACT_KERNEL, and the in-process
+    // hooks' `features=` do.
     bool bend_exact_kernel = false;
 };
 Features &requested_features();

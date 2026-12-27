@@ -621,19 +621,13 @@ std::vector<std::string> features_requested() {
 // dialects, so nec42-bs2 (level 9, past its reach 8) certifies it here.
 // feed_break (momwire#2407) was certified here at reach 1, and is carried
 // since its reach went to 9 (2026-12-21): its EXE_FEATURES row runs it.
-// bend_exact_kernel (momwire#2494 / #2497, reach 5) is bs2's solve on both
-// dialects (`bspline_solve_front`) and razor2p's front fill
-// (`_razor_bend_core.h`): it has no EXE_FEATURES row, so only a
-// certification build runs it. A feature may have one row per basis.
+// bend_exact_kernel (momwire#2494 / #2497) was certified here at reach 5,
+// on bs2's solve and razor2p's front fill, and is carried since its reach
+// went to 9 (2026-12-26): its EXE_FEATURES row runs it. A feature may have
+// one row per basis.
 const char *const EXE_CERTIFYING[][2] = {
 #ifdef MW_EXE_CERTIFY_CROSSING_CHEB
     {"crossing_cheb", "bs2"},
-#endif
-#ifdef MW_EXE_CERTIFY_BEND_EXACT_KERNEL_BS2
-    {"bend_exact_kernel", "bs2"},
-#endif
-#ifdef MW_EXE_CERTIFY_BEND_EXACT_KERNEL_RAZOR2P
-    {"bend_exact_kernel", "razor2p"},
 #endif
     {nullptr, nullptr},
 };
