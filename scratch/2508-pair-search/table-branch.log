@@ -1,0 +1,25 @@
+N=  1200 render-razor2p-off       0.30 s  peak RSS     144 MB  pairs bs2 0 razor2p 0
+N=  1200 render-razor2p           0.34 s  peak RSS     144 MB  pairs bs2 0 razor2p 1584
+N=  1200 search-cxx               0.01 s  peak RSS      53 MB  sel 7008
+N=  1200 search-np                0.15 s  peak RSS      98 MB  sel 7008
+N=  1200 render-bs2-off           0.50 s  peak RSS     312 MB  pairs bs2 0 razor2p 0
+N=  1200 render-bs2               0.52 s  peak RSS     312 MB  pairs bs2 7008 razor2p 0
+N=  2400 render-razor2p-off       0.84 s  peak RSS     241 MB  pairs bs2 0 razor2p 0
+N=  2400 render-razor2p           0.90 s  peak RSS     241 MB  pairs bs2 0 razor2p 1584
+N=  2400 search-cxx               0.01 s  peak RSS      53 MB  sel 7008
+N=  2400 search-np                0.17 s  peak RSS     109 MB  sel 7008
+N=  2400 render-bs2-off           1.29 s  peak RSS     682 MB  pairs bs2 0 razor2p 0
+N=  2400 render-bs2               1.29 s  peak RSS     682 MB  pairs bs2 7008 razor2p 0
+N=  4800 render-razor2p-off       3.86 s  peak RSS     509 MB  pairs bs2 0 razor2p 0
+N=  4800 render-razor2p           3.93 s  peak RSS     509 MB  pairs bs2 0 razor2p 1584
+N=  4800 search-cxx               0.02 s  peak RSS      55 MB  sel 7008
+N=  4800 search-np                0.20 s  peak RSS     112 MB  sel 7008
+N=  4800 render-bs2-off           5.39 s  peak RSS     953 MB  pairs bs2 0 razor2p 0
+N=  4800 render-bs2               5.44 s  peak RSS     953 MB  pairs bs2 7008 razor2p 0
+N=  9600 render-razor2p-off      22.74 s  peak RSS    1579 MB  pairs bs2 0 razor2p 0
+N=  9600 render-razor2p          23.36 s  peak RSS    1580 MB  pairs bs2 0 razor2p 1584
+N=  9600 search-cxx               0.04 s  peak RSS      58 MB  sel 7008
+N=  9600 search-np                0.28 s  peak RSS     116 MB  sel 7008
+N=  9600 render-bs2-off          28.82 s  peak RSS    2024 MB  pairs bs2 0 razor2p 0
+N=  9600 render-bs2              29.55 s  peak RSS    2024 MB  pairs bs2 7008 razor2p 0
+done
