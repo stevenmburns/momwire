@@ -146,7 +146,7 @@ TAPER_TAN1 = 2.0
 # The plan's geometry passes in C++ (`_accel_bend_bs2.cpp`) where built;
 # the numpy reference otherwise (tests switch this to compare the two).
 USE_ACCEL = True
-_HAVE_ACCEL = _acc is not None and hasattr(_acc, "bend_bs2_2503")
+_HAVE_ACCEL = _acc is not None and hasattr(_acc, "bend_bs2_2508")
 # The base's inner rule (`base_point_moments`): `_bspline_close_pairs`'.
 NQ_BASE = 8
 BASE_GROWTH = 2.0
@@ -430,6 +430,46 @@ def touching_taper(tan):
     return np.cos(0.5 * np.pi * x) ** 2
 
 
+def inside_reach(seg_h, seg_a):
+    """The distance from a segment's midpoint within which `inside_weight`
+    takes that segment: 0.5 max(h) + 3 max(a), deck-wide. A node inside a
+    run's side is within h/2 + a0 + b of the midpoint of the run's segment
+    beside it, under this; on a stepped run the weight is the least over
+    every segment of the run this finds, b each one's own."""
+    return 0.5 * float(np.max(seg_h)) + 3.0 * float(np.max(seg_a))
+
+
+def _run_spans(seg_l, seg_t, seg_h, seg_a, own, line, first):
+    """``(centre, reach, run, b_run)``: spans covering each run's extent [lo, hi] on
+    its own axis (`_runs`' frame), and per span the distance from its centre
+    within which every node with a weight under 1 from that run lies.
+
+    The spans are each segment's interval and each opening between two
+    intervals consecutive in lo, which together cover [lo, hi] whatever the
+    run's segments overlap or leave open (two collinear wires apart). A node
+    with weight under 1 is inside [lo, hi] axially, so over some span of
+    half-length l, and under a0 + b_max (the run's largest radius) off the
+    axis, so within l + max(a0) + b_max of that span's centre. b_run: each
+    run's largest radius."""
+    f = first[line]
+    z0 = dot3(seg_l - seg_l[f], seg_t[f])
+    z1 = dot3(seg_l + seg_h[:, None] * seg_t - seg_l[f], seg_t[f])
+    s0, s1 = np.minimum(z0, z1), np.maximum(z0, z1)
+    order = np.lexsort((s0, line))
+    run, s0, s1 = line[order], s0[order], s1[order]
+    gap = (run[1:] == run[:-1]) & (s0[1:] > s1[:-1])
+    run = np.concatenate([run, run[1:][gap]])
+    lo = np.concatenate([s0, s1[:-1][gap]])
+    hi = np.concatenate([s1, s0[1:][gap]])
+    b_run = np.zeros(first.size)
+    np.maximum.at(b_run, line, seg_a)
+    a0 = float(np.max(seg_a[own]))
+    r = first[run]
+    centre = seg_l[r] + (0.5 * (lo + hi))[:, None] * seg_t[r]
+    reach = (0.5 * (hi - lo) + a0 + b_run[run]) * (1.0 + _bek.REACH_SLACK)
+    return centre, reach, run.astype(np.int64), b_run
+
+
 def inside_weight(pts, own, seg_l, seg_t, seg_h, seg_a, labels, line):
     """Per observer node: 1 less its depth inside ANOTHER conductor's side.
 
@@ -456,33 +496,66 @@ def inside_weight(pts, own, seg_l, seg_t, seg_h, seg_a, labels, line):
     if pts.shape[0] == 0:
         return out
     first, lo, hi = _runs(seg_l, seg_t, seg_h, line)
+    sp_c, sp_r, sp_run, b_run = _run_spans(seg_l, seg_t, seg_h, seg_a, own, line, first)
+    by_line = np.argsort(line, kind="stable")
+    line_ptr = np.zeros(first.size + 1, dtype=np.int64)
+    np.add.at(line_ptr, line + 1, 1)
+    line_ptr = np.cumsum(line_ptr)
+    mid = seg_l + 0.5 * seg_h[:, None] * seg_t
+    reach = inside_reach(seg_h, seg_a)
     if _HAVE_ACCEL and USE_ACCEL:
         return _acc.bend_bs2_inside(
-            pts, own, seg_l, seg_t, seg_h, seg_a, labels, line, first, lo, hi
+            pts,
+            own,
+            seg_l,
+            seg_t,
+            seg_h,
+            seg_a,
+            labels,
+            line,
+            first,
+            lo,
+            hi,
+            sp_c,
+            sp_r,
+            sp_run,
+            b_run,
+            line_ptr,
+            by_line,
+            reach,
         )
-    from scipy.spatial import cKDTree  # noqa: PLC0415 - the numpy reference only
-
-    mid = seg_l + 0.5 * seg_h[:, None] * seg_t
-    reach = 0.5 * float(np.max(seg_h)) + 3.0 * float(np.max(seg_a))
-    hits = cKDTree(pts).sparse_distance_matrix(
-        cKDTree(mid), reach, output_type="ndarray"
-    )
-    if hits.size == 0:
-        return out
-    q = hits["i"].astype(np.int64)
-    j = hits["j"].astype(np.int64)
-    o = own[q]
-    keep = (labels[o] != labels[j]) & (line[o] != line[j])
-    q, j, o = q[keep], j[keep], o[keep]
-    r = first[line[j]]
-    d = pts[q] - seg_l[r]
-    z = dot3(d, seg_t[r])
-    perp = d - z[:, None] * seg_t[r]
-    rho = np.sqrt(dot3(perp, perp))
-    a0, b = seg_a[o], seg_a[j]
-    depth = np.minimum(z - lo[line[j]], hi[line[j]] - z)
-    m = 1.0 - _bek._smoothstep(depth / a0) * _bek._smoothstep((a0 + b - rho) / b)
-    np.minimum.at(out, q, m)
+    for q, s in _bek.near_pairs(pts, sp_c, sp_r):
+        # One (node, run) per run near it, kept where the node is inside the
+        # run's extent and within a0 + its largest b of the axis.
+        L = sp_run[s]
+        key = np.unique(q * first.size + L)
+        q, L = key // first.size, key % first.size
+        o = own[q]
+        r = first[L]
+        d = pts[q] - seg_l[r]
+        z = dot3(d, seg_t[r])
+        perp = d - z[:, None] * seg_t[r]
+        rho = np.sqrt(dot3(perp, perp))
+        a0 = seg_a[o]
+        depth = np.minimum(z - lo[L], hi[L] - z)
+        live = (line[o] != L) & (depth > 0.0) & (a0 + b_run[L] - rho > 0.0)
+        q, L, o, rho, a0, depth = (x[live] for x in (q, L, o, rho, a0, depth))
+        # The weight is the least over the run's segments within
+        # `inside_reach`, b each segment's own (a stepped run's differ).
+        which, pos = _bek._expand(line_ptr, L)
+        j = by_line[pos]
+        dm = pts[q[which]] - mid[j]
+        keep = (
+            (labels[o[which]] != labels[j])
+            & (line[o[which]] != line[j])
+            & (dot3(dm, dm) <= reach * reach)
+        )
+        which, j = which[keep], j[keep]
+        a0w, b = a0[which], seg_a[j]
+        m = 1.0 - _bek._smoothstep(depth[which] / a0w) * _bek._smoothstep(
+            (a0w + b - rho[which]) / b
+        )
+        np.minimum.at(out, q[which], m)
     return out
 
 
@@ -499,6 +572,7 @@ def select_pairs(pts, own, seg_l, seg_t, seg_h, seg_a, labels, line):
             seg_a,
             labels,
             line,
+            _bek.search_reach(seg_h, seg_a),
             _bek.REGION_RHO,
             _bek.REGION_GAP,
             _bek.REGION_TAPER,
