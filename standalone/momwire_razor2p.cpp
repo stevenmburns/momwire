@@ -126,6 +126,9 @@ inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long lo
     MW_PICK(mws, mwas, crossing_cheb_rows(f, d, t, w, s));
 }
 inline void bend_plans(long long &built, long long &found) { MW_PICK(mws, mwas, bend_plans(built, found)); }
+inline void razor_bend_pairs(long long &c, long long &p, long long &e) {
+    MW_PICK(mws, mwas, razor_bend_pairs(c, p, e));
+}
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -168,6 +171,9 @@ inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long lo
     MW_PICK(mw, mwa, crossing_cheb_rows(f, d, t, w, s));
 }
 inline void bend_plans(long long &built, long long &found) { MW_PICK(mw, mwa, bend_plans(built, found)); }
+inline void razor_bend_pairs(long long &c, long long &p, long long &e) {
+    MW_PICK(mw, mwa, razor_bend_pairs(c, p, e));
+}
 #if MW_EXE_DIALECT_NEC2
 inline bool nec2_render(const std::string &t, int cap, std::vector<std::string> &out, std::vector<std::string> &err,
                         std::string &why, bool *failed, std::string *kind, std::string *message) {
@@ -226,6 +232,14 @@ static void reuse_line() {
     rt_serial::bend_plans(bb[0], bf[0]);
     rt_threads::bend_plans(bb[1], bf[1]);
     std::fprintf(stderr, "cxx: bend_exact_kernel plans built %lld, found %lld\n", bb[0] + bb[1], bf[0] + bf[1]);
+    // razor2p's bent-pair corrections under `bend_exact_kernel` (momwire#2494):
+    // fills corrected, pairs corrected and unique pair moments evaluated,
+    // process totals of both copies (`_bend_exact_kernel.STATS`' three)
+    long long bc[2] = {0, 0}, bp[2] = {0, 0}, be[2] = {0, 0};
+    rt_serial::razor_bend_pairs(bc[0], bp[0], be[0]);
+    rt_threads::razor_bend_pairs(bc[1], bp[1], be[1]);
+    std::fprintf(stderr, "cxx: bend_exact_kernel corrections %lld, pairs %lld, evaluated %lld\n", bc[0] + bc[1],
+                 bp[0] + bp[1], be[0] + be[1]);
 }
 
 #if !MW_EXE_NO_PYTHON
@@ -608,7 +622,8 @@ std::vector<std::string> features_requested() {
 // feed_break (momwire#2407) was certified here at reach 1, and is carried
 // since its reach went to 9 (2026-12-21): its EXE_FEATURES row runs it.
 // bend_exact_kernel (momwire#2494 / #2497, reach 5) is bs2's solve on both
-// dialects (`bspline_solve_front`): it has no EXE_FEATURES row, so only a
+// dialects (`bspline_solve_front`) and razor2p's front fill
+// (`_razor_bend_core.h`): it has no EXE_FEATURES row, so only a
 // certification build runs it. A feature may have one row per basis.
 const char *const EXE_CERTIFYING[][2] = {
 #ifdef MW_EXE_CERTIFY_CROSSING_CHEB
@@ -616,6 +631,9 @@ const char *const EXE_CERTIFYING[][2] = {
 #endif
 #ifdef MW_EXE_CERTIFY_BEND_EXACT_KERNEL_BS2
     {"bend_exact_kernel", "bs2"},
+#endif
+#ifdef MW_EXE_CERTIFY_BEND_EXACT_KERNEL_RAZOR2P
+    {"bend_exact_kernel", "razor2p"},
 #endif
     {nullptr, nullptr},
 };

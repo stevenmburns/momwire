@@ -482,6 +482,10 @@ _ACCEL_HEADERS = [
     "src/momwire/_exact_kernel_coaxial_inline.h",
     "src/momwire/_exact_kernel_coaxial_core.h",
     "src/momwire/_razor_exact_core.h",
+    # razor2p's bent-pair correction (momwire#2494) and the pair loop it
+    # shares with `_accel_bend_exact_kernel.cpp`.
+    "src/momwire/_razor_bend_core.h",
+    "src/momwire/_bend_exact_kernel_inline.h",
     # The frozen Gauss-Legendre rules, generated from `_leggauss_table.py`
     # (scripts/gen_leggauss_header.py), read by the front half.
     "src/momwire/_leggauss_table.h",
@@ -754,6 +758,11 @@ _ACCEL_SOURCES = [
     # (momwire#1454, the opt-in `exact_kernel_series`): the same inline text,
     # so the same bits. Its own TU for 1410's reason.
     "src/momwire/_exact_kernel_series_core.cpp",
+    # razor2p's `bend_exact_kernel` (momwire#2494) on the front half's fill:
+    # the plan and the correction, over `_bend_exact_kernel_inline.h`, the
+    # pair loop `_accel_bend_exact_kernel.cpp` compiles (the same bits). Its
+    # own TU for 1410's reason.
+    "src/momwire/_razor_bend_core.cpp",
     # The coaxial pair moments' Python-free twin of `_accel_exact_kernel.cpp`
     # (the same inline text, so the same bits): the B-spline basis' exact
     # kernel for the standalone path (momwire#1517 step 0). Its own TU for

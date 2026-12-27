@@ -2664,6 +2664,14 @@ void register_razor_solve(py::module_ &m) {
           "TEST HOOK (momwire#1517 step 1): the NEC-5 seam's structure half "
           "for bspline in C++: the route, each run's outcome, and per "
           "preparation BSplineSolver's keyword arguments and the mesh.");
+    m.def(
+        "razor_bend_counts",
+        []() {
+            const mw::razor::BendCounts c = mw::razor::bend_counts();
+            return py::make_tuple(c.corrections, c.pairs, c.evaluated);
+        },
+        "TEST HOOK (momwire#2494): the C++ front fill's bent-pair corrections under "
+        "bend_exact_kernel, per process: (corrections, pairs, unique moments evaluated).");
     m.attr("nec5_razor_seam_proto") = true;
     m.def("nec5_razor_seam", &nec5_razor_seam, py::arg("latin1"), py::arg("solve") = false,
           py::arg("features") = std::vector<std::string>(),

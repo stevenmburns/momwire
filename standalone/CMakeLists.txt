@@ -304,6 +304,7 @@ set(MW_CORE_SOURCES
   ${MW_SRC}/_razor_exact_core.cpp
   ${MW_SRC}/_exact_kernel_point_core.cpp
   ${MW_SRC}/_exact_kernel_series_core.cpp  # momwire#1454: `exact_kernel_series`
+  ${MW_SRC}/_razor_bend_core.cpp  # momwire#2494: `bend_exact_kernel`
   ${MW_SRC}/_nec5_deck_core.cpp
   ${MW_SRC}/_nec5_seam_core.cpp
   ${MW_SRC}/_nec5_razor_seam_core.cpp
@@ -655,8 +656,9 @@ endif()
 # executable's own bytes can be held to Python's before Steve raises a reach
 # (the route has to exist at the level first). Each name must have a C++
 # route this basis carries (EXE_CERTIFYING in momwire_razor2p.cpp), and a
-# branch here defining its MW_EXE_CERTIFY_<NAME>: crossing_cheb and
-# bend_exact_kernel (momwire#2494 / #2497) on bs2's route, either dialect
+# branch here defining its MW_EXE_CERTIFY_<NAME>: crossing_cheb on bs2's
+# route, either dialect, and bend_exact_kernel (momwire#2494 / #2497) on
+# bs2's route, either dialect, and on razor2p's (a macro per basis)
 # (feed_break, momwire#2407, was certified here until its reach reached 9).
 # No release build sets it: shipped, a feature past its reach is refused.
 set(MW_EXE_CERTIFY "" CACHE STRING "certification build only: features run past their reach")
@@ -665,6 +667,8 @@ foreach(_mw_f IN LISTS MW_EXE_CERTIFY)
     target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_CERTIFY_CROSSING_CHEB=1)
   elseif(_mw_f STREQUAL "bend_exact_kernel" AND (MW_EXE_BASIS STREQUAL "bspline_nec5" OR MW_EXE_BASIS STREQUAL "bspline_nec42"))
     target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_CERTIFY_BEND_EXACT_KERNEL_BS2=1)
+  elseif(_mw_f STREQUAL "bend_exact_kernel" AND MW_EXE_BASIS STREQUAL "razor2p")
+    target_compile_definitions(${MW_EXE} PRIVATE MW_EXE_CERTIFY_BEND_EXACT_KERNEL_RAZOR2P=1)
   else()
     message(FATAL_ERROR "MW_EXE_CERTIFY: ${_mw_f} has no certification route on MW_EXE_BASIS=${MW_EXE_BASIS}")
   endif()

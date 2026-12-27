@@ -82,6 +82,9 @@ CORE_SOURCES = (
     # momwire#1454: the k-series' twin, which the correction calls when
     # `exact_kernel_series` is on.
     "_exact_kernel_series_core.cpp",
+    # momwire#2494: razor2p's bent-pair correction (`bend_exact_kernel`),
+    # which the front's fill calls when the inputs ask for it.
+    "_razor_bend_core.cpp",
     # The B-spline basis' exact kernel: the coaxial pair moments and their
     # row windows (momwire#1517 step 0), the extension's 1410 text.
     "_exact_kernel_coaxial_core.cpp",

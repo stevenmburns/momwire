@@ -25,6 +25,7 @@
 // includes it once per namespace), so it is not included again here.
 #include "_near_interface_eval.h"
 #include "_nec5_printout_core.h"
+#include "_razor_bend_core.h"
 #include "_somm_below_fill_core.h"
 #include "_somm_grid_core.h"
 
@@ -131,6 +132,16 @@ void crossing_cheb_rows(long long &fills, long long &declined, long long &table_
     fills = declined = table_rows = twin_rows = small = 0;
 }
 #endif
+
+// razor2p's front fill counts its bent-pair corrections (`bend_exact_kernel`)
+// on every route that links it; a route that never fills a razor2p front
+// reads zeros.
+void razor_bend_pairs(long long &corrections, long long &pairs, long long &evaluated) {
+    const razor::BendCounts c = razor::bend_counts();
+    corrections = c.corrections;
+    pairs = c.pairs;
+    evaluated = c.evaluated;
+}
 
 #if !MW_ROUTE_OWN_BS2_COUNTERS
 void kcl_routes(long long &reduced, long long &schur) { reduced = schur = 0; }
