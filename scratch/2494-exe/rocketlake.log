@@ -1,0 +1,70 @@
+host Rocketlake  runs 5  python /home/smburns/sh-19/.venv/bin/python
+engine     deck               thr    exe s     py s  py/exe  equal
+nec5-bs2   D_a0.01_n432         1    0.316    0.280    0.89  True
+nec5-bs2   P_corner_a0.01_k81   1    0.394    0.302    0.77  True
+nec5-bs2   P_mid_a0.003_k27     1    0.033    0.071    2.13  True
+nec5-bs2   D_a0.01_n48          1    0.008    0.031    3.84  True
+nec5-bs2   helix_2turn          1    0.008    0.038    4.99  True
+nec5-bs2   arc_16gon            1    0.010    0.036    3.78  True
+nec5-bs2   invvee_gn2           1    0.004    0.025    5.85  True
+nec42-bs2  D_a0.01_n432         1    0.373    0.335    0.90  True
+nec42-bs2  P_corner_a0.01_k81   1    0.393    0.341    0.87  True
+nec42-bs2  P_mid_a0.003_k27     1    0.032    0.080    2.48  True
+nec42-bs2  D_a0.01_n48          1    0.010    0.034    3.39  True
+nec42-bs2  helix_2turn          1    0.008    0.039    4.75  True
+nec42-bs2  arc_16gon            1    0.009    0.036    3.90  True
+nec42-bs2  invvee_gn2           1    0.006    0.026    4.34  True
+nec5-bs2   D_a0.01_n432         4    0.128    0.172    1.35  True
+nec5-bs2   P_corner_a0.01_k81   4    0.173    0.183    1.06  True
+nec5-bs2   P_mid_a0.003_k27     4    0.020    0.061    3.10  True
+nec5-bs2   D_a0.01_n48          4    0.006    0.029    4.94  True
+nec5-bs2   helix_2turn          4    0.008    0.040    5.35  True
+nec5-bs2   arc_16gon            4    0.007    0.038    5.06  True
+nec5-bs2   invvee_gn2           4    0.005    0.024    5.23  True
+nec42-bs2  D_a0.01_n432         4    0.154    0.205    1.33  True
+nec42-bs2  P_corner_a0.01_k81   4    0.175    0.219    1.25  True
+nec42-bs2  P_mid_a0.003_k27     4    0.020    0.071    3.52  True
+nec42-bs2  D_a0.01_n48          4    0.007    0.032    4.48  True
+nec42-bs2  helix_2turn          4    0.008    0.039    4.92  True
+nec42-bs2  arc_16gon            4    0.007    0.037    4.97  True
+nec42-bs2  invvee_gn2           4    0.004    0.024    5.55  True
+--- fresh
+host Rocketlake  runs 5  python /home/smburns/sh-19/.venv/bin/python
+engine     deck               thr    exe s     py s  py/exe  equal
+nec5-bs2   D_a0.01_n432         1    0.315    0.445    1.41  True
+nec5-bs2   P_corner_a0.01_k81   1    0.394    0.544    1.38  True
+nec5-bs2   P_mid_a0.003_k27     1    0.034    0.083    2.43  True
+nec5-bs2   D_a0.01_n48          1    0.009    0.037    3.94  True
+nec5-bs2   helix_2turn          1    0.008    0.041    5.20  True
+nec5-bs2   arc_16gon            1    0.010    0.043    4.47  True
+nec5-bs2   invvee_gn2           1    0.004    0.027    6.43  True
+nec42-bs2  D_a0.01_n432         1    0.375    0.506    1.35  True
+nec42-bs2  P_corner_a0.01_k81   1    0.395    0.586    1.48  True
+nec42-bs2  P_mid_a0.003_k27     1    0.033    0.090    2.76  True
+nec42-bs2  D_a0.01_n48          1    0.010    0.042    4.07  True
+nec42-bs2  helix_2turn          1    0.008    0.041    5.25  True
+nec42-bs2  arc_16gon            1    0.009    0.041    4.47  True
+nec42-bs2  invvee_gn2           1    0.004    0.025    5.86  True
+nec5-bs2   D_a0.01_n432         4    0.128    0.274    2.14  True
+nec5-bs2   P_corner_a0.01_k81   4    0.172    0.337    1.96  True
+nec5-bs2   P_mid_a0.003_k27     4    0.020    0.072    3.57  True
+nec5-bs2   D_a0.01_n48          4    0.006    0.032    5.47  True
+nec5-bs2   helix_2turn          4    0.008    0.045    5.72  True
+nec5-bs2   arc_16gon            4    0.008    0.042    5.49  True
+nec5-bs2   invvee_gn2           4    0.004    0.026    6.15  True
+nec42-bs2  D_a0.01_n432         4    0.154    0.315    2.05  True
+nec42-bs2  P_corner_a0.01_k81   4    0.178    0.376    2.11  True
+nec42-bs2  P_mid_a0.003_k27     4    0.020    0.081    3.97  True
+nec42-bs2  D_a0.01_n48          4    0.007    0.037    5.23  True
+nec42-bs2  helix_2turn          4    0.008    0.042    5.34  True
+nec42-bs2  arc_16gon            4    0.008    0.042    5.58  True
+nec42-bs2  invvee_gn2           4    0.004    0.027    6.05  True
+--- B loop, nec5 only
+host Rocketlake  runs 5  python /home/smburns/sh-19/.venv/bin/python
+engine     deck               thr    exe s     py s  py/exe  equal
+nec5-bs2   B_a0.01_n972         1    0.443    0.778    1.76  True
+nec5-bs2   B_a0.01_n972         4    0.314    0.763    2.43  True
+host Rocketlake  runs 5  python /home/smburns/sh-19/.venv/bin/python
+engine     deck               thr    exe s     py s  py/exe  equal
+nec5-bs2   B_a0.01_n972         1    0.458    1.001    2.19  True
+nec5-bs2   B_a0.01_n972         4    0.317    0.946    2.98  True
