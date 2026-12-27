@@ -85,7 +85,7 @@ byte-identical.**
   and bs2's `kcl_nullspace` (#1898, 2026-11-28, momwire#2187; reach 9).
   `crossing_table` (drift 5e-3 since #1957) stayed opt-in and was retired
   in 0.110.0 (#1878, below).
-  `crossing_above_rule` (#1860 B1) since 2026-12-08 (momwire#2298), the one
+  `crossing_above_rule` (#1860 B1) since 2026-12-08 (momwire#2298), the first
   `corrects` promotion: bs2's q = 6 crossing route was 5e-3 to 5e-2 off on
   radial fields, and B1 is converged. Held back on 11-15 when it was
   thought a drift-free speed-up (the WA7ARK EFHW moved 1.28e-6: that was
@@ -98,6 +98,16 @@ byte-identical.**
   is the shipped route bit for bit. The nec42-bs2 executable runs it by
   default as the Python NEC-4.2 drop-in does: the launcher's bytes on a
   crossing deck over the scope.
+
+  `bend_exact_kernel` (#2494 / #2497, reach 9) since 2026-12-27, the second
+  `corrects` promotion, and the first flipped under "fully promoted before
+  the flip": ported to the bs2 and razor2p executables (#2514, #2515), then
+  reach 9 (#2516), then the default. It adds the exact ring kernel on near
+  non-coaxial fat pairs (bends, arcs, helices), on bs2 and razor2p; a deck
+  with no such pair is unchanged bit for bit, and `=0` is the route before
+  it, bit for bit. Its `drift` (razor 0.45, bspline 0.3) is the off route's
+  measured error at the default census (72/54/72 decks moved on
+  nec5-bs2/nec42-bs2/nec5-razor2p), not a bound on the corrected answer.
 
 **Retirement is a third, separate step: the flag itself goes.**
 A default-on feature still carries its off path, its `MOMWIRE_X_<NAME>`
