@@ -68,9 +68,10 @@ byte-identical.**
   lacks makes one deck answer differently by install, and turns the
   nightly's exe == Python check red. Levels with no route for the feature
   (the nec42-sinusoidal and nec2c executables for a bs2 or razor2p feature)
-  are not owed it. One exception predates the rule: `crossing_cheb`,
-  default-on at reach 8, which the nec42-bs2 executable (9) runs without
-  (its entry says so); close it by raising its reach, not by copying it.
+  are not owed it. The one exception that predated the rule,
+  `crossing_cheb` (default-on at reach 8, which the nec42-bs2 executable
+  ran without), was closed by raising its reach to 9 (momwire#2513,
+  2026-12-27), not by copying it.
 - Line 2 names only the features that are on where their default is off. So a
   default-on feature is never stamped, whether on or explicitly off. With the
   default-on ones explicitly off, the printout is the one from before their
@@ -88,14 +89,15 @@ byte-identical.**
   `corrects` promotion: bs2's q = 6 crossing route was 5e-3 to 5e-2 off on
   radial fields, and B1 is converged. Held back on 11-15 when it was
   thought a drift-free speed-up (the WA7ARK EFHW moved 1.28e-6: that was
-  q = 6's error). `crossing_cheb` (#1173, reach 8) since 2026-12-09, the
+  q = 6's error). `crossing_cheb` (#1173; reach 9 since 2026-12-27,
+  momwire#2513) since 2026-12-09, the
   one default with a SIZE SCOPE: a crossing fill builds its table only at
   `ni_eval::CROSSING_CHEB_MIN_NODE_PAIRS` quadrature-node pairs or
   `CROSSING_CHEB_MIN_PLANE_PAIRS` pairs on segments meeting the plane
   (`_near_interface_eval.h`, with the timing that set both), and under both
-  is the shipped route bit for bit. The nec42-bs2 executable (level 9) is past its reach and withdraws
-  it, while the Python NEC-4.2 drop-in (level 4) runs it: on a crossing deck
-  over the scope the two differ by the feature's drift (1e-8).
+  is the shipped route bit for bit. The nec42-bs2 executable runs it by
+  default as the Python NEC-4.2 drop-in does: the launcher's bytes on a
+  crossing deck over the scope.
 
 **Retirement is a third, separate step: the flag itself goes.**
 A default-on feature still carries its off path, its `MOMWIRE_X_<NAME>`
@@ -219,8 +221,11 @@ an opt-in; see the opt-in rule at the end of this section); the
 - A CERTIFICATION build (CMake `MW_EXE_CERTIFY=<name>`, `EXE_CERTIFYING` in
   the same file, momwire#1911) also runs a carried feature past its reach, so
   the exe's own bytes can be gated against Python's before the reach is
-  raised. No release build sets it; today only crossing_cheb uses it, on
-  bs2's route (feed_break did until its reach went to 9, momwire#2407).
+  raised. No release build sets it, and no feature uses it today: the CMake
+  loop and the table are kept, empty, for the next one. feed_break
+  (momwire#2407), bend_exact_kernel (#2494) and crossing_cheb (#2513) used it
+  until each reached 9. A certification build keeps a DEFAULT-ON feature it
+  carries when asked on (#2513: before that, crossing_cheb's built no table).
 - The word Python in that sentence is printed through `P%cthon`, because the
   no-Python test greps the binary for "python". Do not "fix" the spelling.
 
