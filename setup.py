@@ -438,6 +438,7 @@ _ACCEL_HEADERS = [
     "src/momwire/_pair_reuse_core.h",
     "src/momwire/_razor_pair_reuse_core.h",
     "src/momwire/_bspline_pair_reuse_core.h",
+    "src/momwire/_bend_bs2_core.h",
     "src/momwire/_razor_front_core.h",
     "src/momwire/_razor_buried_core.h",
     "src/momwire/_somm_below_proj_core.h",
@@ -688,6 +689,10 @@ _ACCEL_SOURCES = [
     # momwire#2497: the bs2 bend plan's geometry passes (the pair search and
     # the inside weight). Its own TU for 1410's reason.
     "src/momwire/_accel_bend_bs2.cpp",
+    # momwire#2497: their Python-free core, with the plan and the moments the
+    # executables' bs2 route runs (the binding above calls the same text).
+    # Its own TU for 1410's reason.
+    "src/momwire/_bend_bs2_core.cpp",
     # momwire#1454: the same point moments as a power series in k with
     # geometry-only coefficients. Its own TU for 1410's reason.
     "src/momwire/_accel_exact_kernel_series.cpp",

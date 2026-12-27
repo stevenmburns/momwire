@@ -176,6 +176,8 @@ CORE_SOURCES = (
     # `pair_reuse`'s census, which the fill reads (momwire#2063).
     "_bspline_pair_reuse_core.cpp",
     "_bspline_crossing_core.cpp",
+    # `bend_exact_kernel`'s plan, moments and assembly (momwire#2497)
+    "_bend_bs2_core.cpp",
     "_nec5_bspline_printout_core.cpp",
 )
 DECK = ROOT / "tests" / "fixtures" / "razor_front_deck.txt"
