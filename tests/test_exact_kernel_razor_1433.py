@@ -139,7 +139,12 @@ def test_swapped_kernel_reproduces_the_fill(monkeypatch, deck, ek, nec5):
     """Hand the correction the fill's OWN kernel: Z must not move beyond the
     fill's quadrature accuracy (measured <= 5.4e-9, the EK bend)."""
     kern = _extended if ek else _reduced
-    common = dict(_DECKS[deck], extended_kernel=ek, nec5_quadrature=nec5)
+    # The subject is the coaxial correction's mechanism: the bent-pair one
+    # (on by default since 2026-12-27, momwire#2494) is not the fill's own
+    # kernel swapped in, so it stays off here.
+    common = dict(
+        _DECKS[deck], extended_kernel=ek, nec5_quadrature=nec5, bend_exact_kernel=False
+    )
     if not nec5:
         common["n_qp_path"] = 8
     base = _z(_solver(**common))
