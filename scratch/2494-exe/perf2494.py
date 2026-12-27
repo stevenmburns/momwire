@@ -9,6 +9,15 @@ launcher call is a solve plus a request, against the executable's whole
 process. Each deck's first exe and launcher printouts are compared under the
 time mask (column `equal`) before a time is believed. The launchers are the
 ones beside this interpreter.
+
+--sweep N times a frequency sweep instead: each deck's FR card becomes N
+frequencies from its own in 1 % steps, on a fresh radius each run (so the
+server's plan cache does not carry between runs, and its per-k moment cache
+cannot, the k being new). Three columns: the executable on the swept deck
+(one process, the plan built once per front), the launcher on the same deck
+(one call), and the launcher called once per frequency on a one-frequency
+deck, as EZNEC's drop-in calls it (the plan reused from the first call of
+the run, as the server keeps it). `equal` compares the first two.
 """
 
 from __future__ import annotations
@@ -57,6 +66,102 @@ def fresh(deck: Path, i: int, w: Path) -> Path:
     return path
 
 
+FR = re.compile(r"^FR[ ,]", re.M)
+
+
+def with_fr(text: str, fields: str) -> str:
+    """`text` with its FR card's fields replaced."""
+    out = []
+    for line in text.splitlines():
+        out.append(f"FR {fields}" if FR.match(line) else line)
+    return "\n".join(out) + "\n"
+
+
+def frequency(text: str) -> float:
+    for line in text.splitlines():
+        if FR.match(line):
+            return float(re.split(r"[ ,]+", line.strip())[5])
+    raise SystemExit("no FR card")
+
+
+def sweep_decks(deck: Path, i: int, w: Path, freqs: list[float]):
+    """Run i's decks: the swept one and one per frequency, on a fresh radius."""
+    base = fresh(deck, i, w).read_text(encoding="latin-1")
+    df = freqs[1] - freqs[0] if len(freqs) > 1 else 0.0
+    swept = w / f"sweep{i}.nec"
+    swept.write_text(
+        with_fr(base, f"0 {len(freqs)} 0 0 {freqs[0]!r} {df!r}"), encoding="latin-1"
+    )
+    ones = []
+    for k, f in enumerate(freqs):
+        d = w / f"one{i}_{k}.nec"
+        d.write_text(with_fr(base, f"0 1 0 0 {f!r} 0"), encoding="latin-1")
+        ones.append(d)
+    return swept, ones
+
+
+def sweep_job(tag, i, exe, launcher, swept, ones, w, env) -> float:
+    if tag == "e":
+        return run(exe, swept, w / f"e{i}.out", env)
+    if tag == "p":
+        return run(launcher, swept, w / f"p{i}.out", env)
+    return sum(run(launcher, d, w / f"n{i}_{k}.out", env) for k, d in enumerate(ones))
+
+
+def sweep(a, pairs) -> None:
+    n = a.sweep
+    print(
+        f"host {os.uname().nodename}  runs {a.runs}  sweep {n}  python {sys.executable}"
+    )
+    print(
+        f"{'engine':10} {'deck':18} {'thr':>3} {'exe s':>8} {'py 1 s':>8} "
+        f"{'py N s':>8} {'1/exe':>6} {'N/exe':>6}  equal"
+    )
+    for threads in [int(t) for t in a.threads.split(",")]:
+        for name, exe, launcher in pairs:
+            rt = tempfile.mkdtemp(prefix="mw-perf2494-")
+            env = {
+                k: v for k, v in os.environ.items() if not k.startswith("MOMWIRE_X_")
+            }
+            env.update(
+                MOMWIRE_X_BEND_EXACT_KERNEL=a.state,
+                MOMWIRE_THREADS=str(threads),
+                OPENBLAS_NUM_THREADS=str(threads),
+                OMP_NUM_THREADS=str(threads),
+                MOMWIRE_PORTAL_RUNTIME_DIR=rt,
+                MOMWIRE_BELOW_ANCHORS="off",
+            )
+            try:
+                for deck in a.decks:
+                    w = Path(tempfile.mkdtemp(prefix="mw-perf2494-out-"))
+                    f0 = frequency(deck.read_text(encoding="latin-1"))
+                    freqs = [f0 + k * 0.01 * f0 for k in range(n)]
+                    swept, ones = sweep_decks(deck, -1, w, freqs)
+                    run(launcher, swept, w / "warm.out", env)
+                    run(exe, swept, w / "warm_exe.out", env)
+                    times: dict[str, list[float]] = {"e": [], "p": [], "n": []}
+                    for i in range(a.runs):
+                        swept, ones = sweep_decks(deck, i, w, freqs)
+                        order = ["e", "p", "n"] if i % 2 == 0 else ["n", "p", "e"]
+                        for tag in order:
+                            times[tag].append(
+                                sweep_job(tag, i, exe, launcher, swept, ones, w, env)
+                            )
+                    same = mask((w / "e0.out").read_bytes()) == mask(
+                        (w / "p0.out").read_bytes()
+                    )
+                    me, m1, mn = (statistics.median(times[t]) for t in "epn")
+                    print(
+                        f"{name:10} {deck.stem[:18]:18} {threads:3d} {me:8.3f} "
+                        f"{m1:8.3f} {mn:8.3f} {m1 / me:6.2f} {mn / me:6.2f}  {same}",
+                        flush=True,
+                    )
+                    shutil.rmtree(w)
+            finally:
+                stop_servers(rt)
+                shutil.rmtree(rt, ignore_errors=True)
+
+
 def run(prog: str, deck: Path, out: Path, env: dict) -> float:
     t = time.perf_counter()
     r = subprocess.run(
@@ -98,6 +203,7 @@ def main() -> None:
         action="store_true",
         help="a new radius each run, past the server's plan cache",
     )
+    ap.add_argument("--sweep", type=int, default=0, help="N frequencies a deck")
     ap.add_argument("--state", default="1", help="MOMWIRE_X_BEND_EXACT_KERNEL")
     ap.add_argument("decks", nargs="+", type=Path)
     a = ap.parse_args()
@@ -107,6 +213,9 @@ def main() -> None:
         pairs.append(("nec5-bs2", a.nec5, str(bindir / "momwire-nec5-bs2")))
     if a.nec42:
         pairs.append(("nec42-bs2", a.nec42, str(bindir / "momwire-nec42")))
+    if a.sweep:
+        sweep(a, pairs)
+        return
     print(f"host {os.uname().nodename}  runs {a.runs}  python {sys.executable}")
     print(
         f"{'engine':10} {'deck':18} {'thr':>3} {'exe s':>8} {'py s':>8} {'py/exe':>7}  equal"
