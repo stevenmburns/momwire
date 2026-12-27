@@ -1797,9 +1797,14 @@ FEATURES: dict[str, Feature] = {
         # the sector route, exact_kernel off, which "auto" is on a deck with
         # no segment under 3a). Python-kind, its pair moments in C++
         # (`_accel_bend_exact_kernel.cpp`, the point TU's inline text; the
-        # numpy reference where unbuilt): the C++ front and prototype routes
-        # decline it to the Python route, and the executables refuse the
-        # variable (no EXE_FEATURES row; their levels, 6 on, are past its
+        # numpy reference where unbuilt): the module's C++ front and
+        # prototype routes decline it to the Python route. The executables
+        # carry both halves, bs2's solve on the two bs2 executables
+        # (`_bend_bs2_core.h`) and razor2p's front fill on nec5-razor2p
+        # (`_razor_bend_core.h`, the same pair loop, Python's bytes on the
+        # seam gate), run only by a certification build
+        # (MW_EXE_CERTIFY=bend_exact_kernel); a release executable refuses
+        # the variable (no EXE_FEATURES row; its levels, 6 on, are past its
         # reach).
         #
         # A correction (Steve 12-23: "a modification to the kernels for
@@ -1863,6 +1868,8 @@ FEATURES: dict[str, Feature] = {
                 "tests/test_bend_exact_kernel_edge_2494.py",
                 "tests/test_bend_exact_kernel_routes_2494.py",
                 "tests/data/bend_exact_kernel_2494/*",
+                "src/momwire/_bend_exact_kernel_inline.h",
+                "src/momwire/_razor_bend_core.*",
                 "src/momwire/_bend_exact_kernel_bs2.py",
                 "src/momwire/_accel_bend_bs2.cpp",
                 "tests/test_bs2_bend_exact_kernel_2497.py",

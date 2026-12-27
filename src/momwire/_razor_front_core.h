@@ -49,6 +49,7 @@
 #pragma once
 
 #include "_mw_core.h"
+#include "_razor_bend_core.h"
 #include "_razor_exact_core.h"
 #include "_razor_solve_core.h"
 #include "_razor_wire_loading_core.h"
@@ -161,6 +162,11 @@ struct FrontInputs {
     // The exact kernel's k-series (momwire#1454, `exact_kernel_series`):
     // the correction's groups that it serves take it (`add_exact_correction`).
     bool exact_kernel_series = false;
+    // momwire#2494 (`bend_exact_kernel`): the near non-coaxial pairs' exact
+    // kernel, on every fill the coaxial correction runs on
+    // (`_razor_bend_core.h`). The extension's front route leaves it off and
+    // declines a bent deck to the Python route (`_cxx_front_refusal`).
+    bool bend_exact_kernel = false;
 };
 
 struct Junction {
@@ -314,6 +320,11 @@ class Front {
     int pair_reuse = 0;
     // The exact kernel's k-series (momwire#1454), as the inputs asked.
     bool exact_kernel_series = false;
+    // momwire#2494: the bent pairs' plan (`bend_plan_for`, shared by every
+    // front over this geometry), where the inputs asked for it and the
+    // coaxial correction runs (`exact`); null otherwise.
+    bool bend = false;
+    std::shared_ptr<const BendPlan> bend_plan;
 
     // The fill's arguments, as views into this object (valid while it is).
     SolveInputs solve_inputs(uintptr_t cancel_flag) const;
@@ -352,7 +363,8 @@ class Front {
 };
 
 // The fill of a built Front into ctx's Z: the free block, the exact ring
-// kernel's correction when "auto" engaged it, then the image (no loading).
+// kernel's correction when "auto" engaged it and after it the bent pairs'
+// (`bend_exact_kernel`, when asked), then the image (no loading).
 void fill_front(const Front &front, SolveContext &ctx, uintptr_t cancel_flag);
 
 // fill + LU for every port of a built Front: X (n_basis, n_ports),

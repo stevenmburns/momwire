@@ -185,6 +185,9 @@ void RazorSeamEngine::solver_arguments(const Deck &d, Prepared &p, bool has_grou
     // momwire#1454: the exact kernel's k-series, likewise (reach 1: no
     // executable asks for it today; the seam's test hook does).
     in.exact_kernel_series = ni_eval::requested_features().exact_kernel_series;
+    // momwire#2494: the bent pairs' exact kernel, likewise (an executable's
+    // MOMWIRE_X_BEND_EXACT_KERNEL where it runs, the seam's test hook).
+    in.bend_exact_kernel = ni_eval::requested_features().bend_exact_kernel;
     in.extended_kernel = !all_below;
     in.exact_kernel = razor::ExactKernel::automatic;
     // momwire#1649 (`_solver_for`): the pieces cut at z = 0 are not asked

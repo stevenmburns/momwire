@@ -99,6 +99,12 @@ void crossing_cheb_rows(long long &fills, long long &declined, long long &table_
 // MW_EXE_TIMES gate line's, so a test can tell an FR sweep built one.
 void bend_plans(long long &built, long long &found);
 
+// razor2p's bent-pair corrections under `bend_exact_kernel` (momwire#2494,
+// `razor::bend_counts`), process totals: fills corrected, pairs corrected
+// and unique pair moments evaluated. The MW_EXE_TIMES gate line's, so a test
+// can tell the correction ran and count its pairs against Python's plan.
+void razor_bend_pairs(long long &corrections, long long &pairs, long long &evaluated);
+
 // The NEC-2 portal (momwire#2065; route_sin.cpp, MW_ROUTE_NEC2 only): one
 // deck body's frame as `render_deck(body)` writes it (`_nec2_printout_core.h`),
 // UTF-8 lines with no banner and no NX echo, and its stderr lines. False:

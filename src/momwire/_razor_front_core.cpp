@@ -1696,6 +1696,10 @@ std::string Front::build(const FrontInputs &in_raw) {
         const std::string why = build_exact_plan(*this, exact_plan);
         if (!why.empty()) return why;
     }
+    // momwire#2494: the bent pairs act exactly where the coaxial correction
+    // does (`_assemble_Z_plain`), so a fill without it has nothing to plan.
+    bend = exact && in.bend_exact_kernel;
+    bend_plan = bend ? bend_plan_for(*this) : nullptr;
     return "";
 }
 
@@ -1990,8 +1994,10 @@ void Front::loading_stencil() {
 
 void fill_front(const Front &front, SolveContext &ctx, uintptr_t cancel_flag) {
     if (front.exact)
-        ctx.fill(front.solve_inputs(cancel_flag),
-                 [&](cd *z) { add_exact_correction(front, front.exact_plan, z, cancel_flag); });
+        ctx.fill(front.solve_inputs(cancel_flag), [&](cd *z) {
+            add_exact_correction(front, front.exact_plan, z, cancel_flag);
+            if (front.bend) add_bend_correction(front, *front.bend_plan, z, cancel_flag);
+        });
     else
         ctx.fill(front.solve_inputs(cancel_flag));
 }
