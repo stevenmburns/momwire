@@ -147,8 +147,8 @@ Sixteen gates, derived from the seam's own contract (momwire#497 U1):
    for byte, at the default and with ``MOMWIRE_X_KCL_NULLSPACE=0`` (the Schur
    route, a warm server keyed apart: gate 13 holds that key).
 16. **The exact kernel at bends** (momwire#2494, #2497) --
-   ``bend_exact_kernel``, opt-in and promoted toward reach 5 (Steve,
-   2026-12-25), the drop-in among it.  Each NEC-5 launcher (bs2 and
+   ``bend_exact_kernel``, opt-in, reach 9 since 2026-12-26 (Steve,
+   2026-12-25: every level, the drop-in among them).  Each NEC-5 launcher (bs2 and
    razor2p) and the NEC-4.2 default (bs2) answers an invented bent fat wire
    under ``MOMWIRE_X_BEND_EXACT_KERNEL=1`` as the module does under the same
    variable (byte for byte; the NEC-4.2 slot's wall-clock fields masked as
