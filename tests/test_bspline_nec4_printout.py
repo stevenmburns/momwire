@@ -86,12 +86,14 @@ def _same(text, acc):
     ok, cxx, cxx_solves = rc.cxx_arrays(text, acc)
     if not ok:
         return "declined"
+    before = rc.bend_corrections()
     py, py_solves = rc.py_arrays(text)
+    bent = rc.bend_corrections() > before
     a, na = rc.mask(py)
     b, nb = rc.mask(cxx)
     assert rc.first_difference(a, b) is None, rc.first_difference(a, b)
     assert na == nb, (na, nb)
-    diff = rc.arrays_difference(py_solves, cxx_solves)
+    diff = rc.arrays_difference(py_solves, cxx_solves, bent)
     assert diff is None, diff
     return "printed"
 

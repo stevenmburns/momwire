@@ -2040,9 +2040,11 @@ def _bspline_printouts(driver, decks, tmp_path, basis="bs2"):
             key = ans["seam"] + ("|frame" if ans["raised"] else "")
             counts[key] = counts.get(key, 0) + 1
             py_runs = []
+            bent_before = pc._bend_bs2.STATS["corrections"]
             ref = pc.python_printout(
                 path.read_bytes().decode("latin-1"), basis=basis, runs=py_runs
             )
+            bent = pc._bend_bs2.STATS["corrections"] > bent_before
             assert ans["printout"] == ref, (
                 f"{path}: {pc.first_difference(ref, ans['printout'])}"
             )
@@ -2052,7 +2054,11 @@ def _bspline_printouts(driver, decks, tmp_path, basis="bs2"):
             for k, (cx, py) in enumerate(zip(ans["runs"], py_runs, strict=True)):
                 for name in pc.ARRAYS:
                     mine = np.ascontiguousarray(py[name], dtype=np.complex128)
-                    assert cx[name] == mine.tobytes(), f"{path} run {k}: {name}"
+                    # a bs2 bend correction agrees to its rounding
+                    # (`printout_compare.BEND_ROUNDING_REL`), not bit for bit
+                    assert cx[name] == mine.tobytes() or (
+                        bent and pc._within_bend_rounding(mine, cx[name])
+                    ), f"{path} run {k}: {name}"
                 counts["runs"] = counts.get("runs", 0) + 1
     return counts, reasons
 
