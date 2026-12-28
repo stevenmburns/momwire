@@ -59,6 +59,7 @@ import momwire_serve_client
 momwire_serve_client.pin_cpu_env()
 
 import numpy as np  # noqa: E402 - after the AVX-512 pin
+from momwire import _bend_exact_kernel_bs2 as _bend_bs2  # noqa: E402 - after the pin
 
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "src" / "momwire"
@@ -114,6 +115,26 @@ def stamp_fields():
 
 
 ARRAYS = ("y", "coeffs", "v_applied", "v_gap", "i_port", "i_source")
+
+# bs2's bend correction (`bend_exact_kernel`, momwire#2494 / #2497, on by
+# default since 2026-12-27): the C++ route (`_bend_bs2_core.h`) follows
+# numpy's operation order but cannot fix numpy's float power (`u ** p`, a
+# SIMD routine on some CPUs) or its log2, so on a run the correction touched
+# the arrays agree to the last bits, not bit for bit; that header names the
+# printout as the gate. Measured at the flip: 1.7e-14 relative at worst
+# (fat_loop_ek), 11 of 1168 decks. Such a run's arrays are held to this
+# bound against the array's largest entry; its printout is still byte for
+# byte.
+BEND_ROUNDING_REL = 1e-12
+BEND_ROUNDING_NOTE = "within bend rounding (bs2 bend_exact_kernel)"
+
+
+def _within_bend_rounding(mine, theirs: bytes) -> bool:
+    if len(theirs) != mine.nbytes:
+        return False
+    other = np.frombuffer(theirs, dtype=np.complex128).reshape(mine.shape)
+    scale = float(np.max(np.abs(mine))) if mine.size else 0.0
+    return bool(np.all(np.abs(mine - other) <= BEND_ROUNDING_REL * scale))
 
 
 def python_printout(text: str, basis: str = BASIS, runs: list | None = None) -> bytes:
@@ -351,7 +372,7 @@ def main(argv=None):
         bz.dump_below_grids(work / "bridge")
         os.environ["MW_TEST_BELOW_TABLES"] = str(work / "bridge")
     answers = run_driver(driver, decks, work / "out", basis=basis, arrays=arrays)
-    runs_compared = 0
+    runs_compared = runs_bent = 0
 
     counts, declined, mismatches = Counter(), Counter(), 0
     with open(out_path, "w") as out:
@@ -379,9 +400,11 @@ def main(argv=None):
                         )
                 else:
                     py_runs = [] if arrays else None
+                    bent_before = _bend_bs2.STATS["corrections"]
                     ref = python_printout(
                         deck.read_bytes().decode("latin-1"), basis=basis, runs=py_runs
                     )
+                    bent = _bend_bs2.STATS["corrections"] > bent_before
                     same = ref == ans["printout"]
                     if not same:
                         rec["difference"] = first_difference(ref, ans["printout"])
@@ -392,11 +415,17 @@ def main(argv=None):
                             rec["arrays"] = f"runs {len(py_runs)} / {len(ans['runs'])}"
                         for k, (pr, cr) in enumerate(zip(py_runs, ans["runs"])):
                             runs_compared += 1
+                            if bent:
+                                runs_bent += 1
                             for a in ARRAYS:
                                 mine = np.ascontiguousarray(pr[a], dtype=np.complex128)
-                                if mine.tobytes() != cr[a]:
-                                    same = False
-                                    rec["arrays"] = f"run {k}: {a} differs"
+                                if mine.tobytes() == cr[a]:
+                                    continue
+                                if bent and _within_bend_rounding(mine, cr[a]):
+                                    rec.setdefault("arrays", BEND_ROUNDING_NOTE)
+                                    continue
+                                same = False
+                                rec["arrays"] = f"run {k}: {a} differs"
                         rec["runs"] = len(ans["runs"])
                 rec["same"] = same
                 if same:
@@ -416,6 +445,10 @@ def main(argv=None):
         )
     if arrays:
         print(f"runs whose arrays were compared ({', '.join(ARRAYS)}): {runs_compared}")
+        print(
+            f"of them bs2 bend-corrected (arrays to {BEND_ROUNDING_REL:g} relative, "
+            f"printout byte for byte): {runs_bent}"
+        )
     print(f"mismatches {mismatches}")
     return 1 if mismatches else 0
 
