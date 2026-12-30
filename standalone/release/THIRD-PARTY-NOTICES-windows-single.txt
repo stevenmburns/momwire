@@ -202,7 +202,7 @@ License: Apache-2.0 WITH LLVM-exception
 
 ==============================================================================
 OpenBLAS
-Built from commits 5ffbf38b41a1 (SciPy's) and 1ad90fb122f1 (numpy's); the
+Built from commits 5ffbf38b41a1 (SciPy's) and 5137bb62b4ca (numpy's); the
 licence is the same text at both.
 ==============================================================================
 
