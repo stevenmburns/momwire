@@ -11852,11 +11852,14 @@ class BSplineSolver(
             + [v for _w, _e, v in self.node_gaps]
         )
 
-    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"))
     def compute_impedance(self, same_edge_prep=None):
         refuse_undriven(self._configured_port_voltages())  # momwire#1164
         if self._rotational_map is not None:
-            return self._compute_impedance_rotational()
+            return _point_gap.advised(
+                self,
+                self._compute_impedance_rotational(),
+                ("feeds", "junction_ports", "node_gaps"),
+            )
         geom = self._build_geometry()
         supp_seg, polys, kcl_A, wire_knots, wire_basis_global = (
             self._build_basis_polynomials(geom)
@@ -11905,7 +11908,11 @@ class BSplineSolver(
             self._auto_active_junctions = active_junctions
             if not active_junctions:
                 # No junction qualifies → pass-1 result is the final answer.
-                return _per_feed_z(coeffs_p1), coeffs_p1
+                return _point_gap.advised(
+                    self,
+                    (_per_feed_z(coeffs_p1), coeffs_p1),
+                    ("feeds", "junction_ports", "node_gaps"),
+                )
 
         self._checkpoint()  # between passes: before pass-2 enrichment / final solve
         if self.use_singular_enrichment:
@@ -11942,10 +11949,18 @@ class BSplineSolver(
                 # stash was dropped — it retained the full n_basis² matrix
                 # for nothing), so let LAPACK factor in place.
                 coeffs = self._solve_with_kcl(Z_aug, v_aug, kcl_aug, overwrite=True)
-                return _per_feed_z(coeffs), coeffs
+                return _point_gap.advised(
+                    self,
+                    (_per_feed_z(coeffs), coeffs),
+                    ("feeds", "junction_ports", "node_gaps"),
+                )
 
         coeffs = self._solve_with_kcl(Z, v, kcl_con, overwrite=True)
-        return _per_feed_z(coeffs), coeffs
+        return _point_gap.advised(
+            self,
+            (_per_feed_z(coeffs), coeffs),
+            ("feeds", "junction_ports", "node_gaps"),
+        )
 
     def compute_y_matrix(self) -> np.ndarray:
         """Short-circuit admittance matrix [Y_sc] at the configured feeds.
@@ -12816,7 +12831,6 @@ class BSplineSolver(
 
         return z_out
 
-    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Driver impedance over a batch of wavenumbers.
 
@@ -12858,7 +12872,12 @@ class BSplineSolver(
         # here is what keeps "the route never batches" structural rather
         # than incidental.
         if self._rotational_map is not None:
-            return self._compute_impedance_swept_rotational(k_array, z_out)
+            return _point_gap.advised_swept(
+                self,
+                self._compute_impedance_swept_rotational(k_array, z_out),
+                k_array,
+                ("feeds", "junction_ports", "node_gaps"),
+            )
 
         # Fully batched fast path: build the whole sweep's
         # J / Z / solve in batched calls instead of looping compute_impedance
@@ -12867,7 +12886,12 @@ class BSplineSolver(
         if self._swept_batched_available() and not self._swept_reads_plan(
             self._build_geometry()
         ):
-            return self._compute_impedance_swept_batched(k_array)
+            return _point_gap.advised_swept(
+                self,
+                self._compute_impedance_swept_batched(k_array),
+                k_array,
+                ("feeds", "junction_ports", "node_gaps"),
+            )
 
         # k-independent static + reg-geometry, shared across the sweep; the
         # reg-kernel moment blocks are batched over chunks of k sized to the
@@ -12877,7 +12901,12 @@ class BSplineSolver(
         # same-edge pairs (momwire#2063 step 3), so no fill reads the prep.
         if self._swept_reads_plan(self._build_geometry()):
             _refuse_complex_k(k_array, "the swept B-spline same-edge fill")
-            return self._impedances_per_k(k_array, z_out)
+            return _point_gap.advised_swept(
+                self,
+                self._impedances_per_k(k_array, z_out),
+                k_array,
+                ("feeds", "junction_ports", "node_gaps"),
+            )
         prep = self._same_edge_prep(self._build_geometry())
         with self._k_restored():
             for i, kk, same_edge_k in self._same_edge_prep_swept_chunks(prep, k_array):
@@ -12885,7 +12914,9 @@ class BSplineSolver(
                 self._set_k(kk)
                 z, _ = self.compute_impedance(same_edge_prep=same_edge_k)
                 z_out[i] = z
-        return z_out
+        return _point_gap.advised_swept(
+            self, z_out, k_array, ("feeds", "junction_ports", "node_gaps")
+        )
 
     @_wire_spec.reads_input_wires("per_wire")
     def current_slopes(self, coeffs, s_array=None):

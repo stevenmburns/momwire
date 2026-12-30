@@ -68,7 +68,6 @@ after the answer is computed, and cannot move a number.
 
 from __future__ import annotations
 
-import functools
 import math
 import os
 import sys
@@ -357,36 +356,44 @@ def advise_solver(solver, impedances, wavelengths, order=("feeds",)):
     return text
 
 
-def advises(order=("feeds",), swept=False):
-    """Decorate a family's ``compute_impedance`` (returns ``(Z, coeffs)``) or,
-    with ``swept``, its ``compute_impedance_swept(k_array)`` (returns Z per
-    k): after the answer is computed, `advise_solver` reads it. A call made
-    inside another advised call (a sweep's per-k loop, a subclass's super())
-    is left to the outer one."""
+# The two methods `advised` / `advised_swept` stand at the return of. A solve
+# made inside another one on the same solver (a sweep's per-k loop, a
+# subclass delegating to super()) is left to the outer one.
+_ADVISED_METHODS = frozenset({"compute_impedance", "compute_impedance_swept"})
 
-    def decorate(method):
-        @functools.wraps(method)
-        def advised(self, *args, **kwargs):
-            if self.__dict__.get("_point_gap_busy"):
-                return method(self, *args, **kwargs)
-            self.__dict__["_point_gap_busy"] = True
-            try:
-                out = method(self, *args, **kwargs)
-            finally:
-                self.__dict__["_point_gap_busy"] = False
-            if swept:
-                k = np.real(
-                    np.atleast_1d(
-                        np.asarray(
-                            args[0] if args else kwargs["k_array"], dtype=complex
-                        )
-                    )
-                )
-                advise_solver(self, out, 2.0 * math.pi / k, order)
-            else:
-                advise_solver(self, out[0], self.wavelength, order)
-            return out
 
-        return advised
+def _nested(solver):
+    """True when the method returning through `advised` runs inside another
+    advised method of the same solver.
 
-    return decorate
+    Read off the call stack rather than kept in a flag, so a solve that
+    raised leaves nothing behind, and so the methods need no wrapper: a
+    wrapper is a frame, and the warnings these methods raise with a
+    `stacklevel` aimed at the user's call site would land on it instead."""
+    frame = sys._getframe(3)  # _nested <- advised <- the method <- its caller
+    while frame is not None:
+        if (
+            frame.f_code.co_name in _ADVISED_METHODS
+            and frame.f_locals.get("self") is solver
+        ):
+            return True
+        frame = frame.f_back
+    return False
+
+
+def advised(solver, out, order=("feeds",)):
+    """`out`, a family's ``compute_impedance`` answer ``(Z, coeffs)``, after
+    `advise_solver` has read it. Called in the method's own return
+    statement, so it adds no frame to the solve's warnings."""
+    if not _nested(solver):
+        advise_solver(solver, out[0], solver.wavelength, order)
+    return out
+
+
+def advised_swept(solver, z, k_array, order=("feeds",)):
+    """`z`, a family's ``compute_impedance_swept(k_array)`` answer, after
+    `advise_solver` has read it, once for the whole sweep."""
+    if not _nested(solver):
+        k = np.real(np.atleast_1d(np.asarray(k_array, dtype=complex)))
+        advise_solver(solver, z, 2.0 * math.pi / k, order)
+    return z

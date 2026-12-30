@@ -9036,7 +9036,6 @@ class SinusoidalSolver(
         z_per_feed = port_impedances(voltages, feed_currents)
         return z_per_feed[0] if len(self.feeds) == 1 else z_per_feed
 
-    @_point_gap.advises(("feeds",))
     def compute_impedance(self):
         """Return (Z_drive, alpha). With a single feed, Z_drive is a scalar
         V/I (back-compat). With N feeds, Z_drive is a length-N complex
@@ -9046,7 +9045,9 @@ class SinusoidalSolver(
         """
         refuse_undriven([v for _, _, v in self.feeds])  # momwire#1164
         if self._rotational_map is not None:
-            return self._compute_impedance_rotational()
+            return _point_gap.advised(
+                self, self._compute_impedance_rotational(), ("feeds",)
+            )
         geom = self._build_geometry()
         self._checkpoint()  # after geometry, before the field-tensor fill
         # The whole solve inside the medium (momwire#1222): a wholly-buried
@@ -9075,7 +9076,7 @@ class SinusoidalSolver(
 
         Z_drive = self._feed_impedances(alpha, geom, seg_view, voltages)
         self.Z_factors = lu_piv  # LU of Gᵀ; adjoint solve = lu_solve(·, trans=0)
-        return Z_drive, alpha
+        return _point_gap.advised(self, (Z_drive, alpha), ("feeds",))
 
     def compute_y_matrix(self) -> np.ndarray:
         """Short-circuit admittance matrix [Y_sc] at the configured feeds.
@@ -9164,7 +9165,6 @@ class SinusoidalSolver(
             basis=_SegmentBasis(geom=geom, seg_view=seg_view, k=k_solve),
         )
 
-    @_point_gap.advises(("feeds",), swept=True)
     def compute_impedance_swept(self, k_array):
         """Loop over wavenumbers. Per-call work that doesn't depend on k
         (geometry build, source-vector index, the set of bases that touch
@@ -9197,7 +9197,7 @@ class SinusoidalSolver(
                     self._checkpoint()  # top of each frequency iteration
                     self._set_k(kk)
                     z_out[i], _alpha = self._compute_impedance_rotational()
-            return z_out
+            return _point_gap.advised_swept(self, z_out, k_array, ("feeds",))
         geom = self._build_geometry()
         v, voltages = self._feed_drive_vector(geom)
         with self._k_restored():
@@ -9213,7 +9213,7 @@ class SinusoidalSolver(
                     alpha = _lapack.solve_transposed(G, v)
                 del G
                 z_out[i] = self._feed_impedances(alpha, geom, seg_view, voltages)
-        return z_out
+        return _point_gap.advised_swept(self, z_out, k_array, ("feeds",))
 
     def _readout_view(self, geom):
         """The view a solution is READ through, built the way the solve built
