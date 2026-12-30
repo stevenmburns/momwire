@@ -468,7 +468,7 @@ jobs:
           $banner = (cmd /c "cl 2>&1" | Select-Object -First 1)
           $banner
           if ($banner -notmatch 'Version 19\.44\.') { throw "cl is not the 14.44 toolset: $banner" }
-          $dll = "$PWD\ob\scipy_openblas32\lib\libscipy_openblas.dll"
+          $dll = "$PWD\ob\scipy_openblas32\lib\scipy_openblas.dll"
           $target = @{ 'razor2p' = 'momwire-nec5-razor2p-standalone'; 'bs2' = 'momwire-nec5-bs2-standalone' }
           New-Item -ItemType Directory -Force dist-msvc | Out-Null
           foreach ($b in 'razor2p', 'bs2') {
@@ -488,7 +488,7 @@ jobs:
             }
           }
           $crt = Join-Path $env:VCToolsInstallDir 'bin\Hostx64\x64'
-          Copy-Item ob\scipy_openblas32\lib\libscipy_openblas.dll dist-msvc
+          Copy-Item ob\scipy_openblas32\lib\scipy_openblas.dll dist-msvc
           foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$f" dist-msvc }
           Copy-Item "$env:SystemRoot\System32\libomp140.x86_64.dll" dist-msvc
           Get-ChildItem dist-msvc | Select-Object Name, Length

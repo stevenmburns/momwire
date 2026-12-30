@@ -1083,7 +1083,7 @@ jobs:
           $v = (Select-String -Path standalone/build_openblas.sh -Pattern '^NUMPY_OPENBLAS_VERSION=(.+)$').Matches[0].Groups[1].Value
           python -m pip download -q --no-deps --only-binary=:all: "scipy-openblas32==$v" -d obwhl
           python -m zipfile -e (Get-ChildItem obwhl\*.whl).FullName ob
-          Get-Item ob\scipy_openblas32\lib\libscipy_openblas.dll | Select-Object FullName, Length
+          Get-Item ob\scipy_openblas32\lib\scipy_openblas.dll | Select-Object FullName, Length
       - name: momwire environment
         shell: pwsh
         run: |
@@ -1093,7 +1093,7 @@ jobs:
       - name: configure + build (MSVC)
         shell: pwsh
         run: |
-          $lib = "$PWD\ob\scipy_openblas32\lib\libscipy_openblas.dll"
+          $lib = "$PWD\ob\scipy_openblas32\lib\scipy_openblas.dll"
           cmake -S standalone -B build-exe -A x64 `
             "-DMW_OPENBLAS_LIB=$lib" -DMW_BLAS_PREFIX=scipy_ "-DMW_DEFAULT_PYTHON_HOME=$PWD\venv" `
             "-DPython3_EXECUTABLE=$((Get-Command python).Source)"
@@ -1198,7 +1198,7 @@ jobs:
           "scipy-openblas32==$v"
           python -m pip download -q --no-deps --only-binary=:all: "scipy-openblas32==$v" -d obwhl
           python -m zipfile -e (Get-ChildItem obwhl\*.whl).FullName ob
-          Get-Item ob\scipy_openblas32\lib\libscipy_openblas.dll | Select-Object FullName, Length
+          Get-Item ob\scipy_openblas32\lib\scipy_openblas.dll | Select-Object FullName, Length
       # EVERY executable is built with the MSVC 14.44 toolset, as
       # eznec-dropin.yml's Win7 leg is: from 14.5x on, MSVCP140.dll imports
       # CopyFile2, CreateFile2 and GetSystemTimePreciseAsFileTime, none of
@@ -1220,7 +1220,7 @@ jobs:
           $banner = (cmd /c "cl 2>&1" | Select-Object -First 1)
           $banner
           if ($banner -notmatch 'Version 19\.44\.') { throw "cl is not the 14.44 toolset: $banner" }
-          $dll = "$PWD\ob\scipy_openblas32\lib\libscipy_openblas.dll"
+          $dll = "$PWD\ob\scipy_openblas32\lib\scipy_openblas.dll"
           foreach ($b in 'razor2p', 'bs2') {
             foreach ($v in 'avx2', 'sse2', 'fat') {
               $t0 = Get-Date
@@ -1249,7 +1249,7 @@ jobs:
           foreach ($b in 'razor2p', 'bs2') {
             "=== $b"
             # the script runs the program (MW_EXE_TIMES): the DLLs beside it, as staged
-            Copy-Item ob\scipy_openblas32\lib\libscipy_openblas.dll "build-$b-fat"
+            Copy-Item ob\scipy_openblas32\lib\scipy_openblas.dll "build-$b-fat"
             foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$f" "build-$b-fat" }
             Copy-Item "$env:SystemRoot\System32\libomp140.x86_64.dll" "build-$b-fat"
             python scripts/windows_fat/check_link.py "build-$b-fat\$($target[$b]).exe" "build-$b-fat\$($target[$b]).map" "build-$b-fat"
@@ -1383,7 +1383,7 @@ jobs:
           }
           "VC++ runtime: $crt"; "app-local UCRT: $ucrt"
           foreach ($dir in $D, $W7, $one) {
-            Copy-Item ob\scipy_openblas32\lib\libscipy_openblas.dll $dir
+            Copy-Item ob\scipy_openblas32\lib\scipy_openblas.dll $dir
             foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$f" $dir }
             Copy-Item "$env:SystemRoot\System32\libomp140.x86_64.dll" $dir
           }

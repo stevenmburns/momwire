@@ -33,7 +33,7 @@ from pathlib import Path
 TOP = "momwire-nec5-windows-x64"
 BASES = ("razor2p", "bs2")
 DLLS = {
-    "libscipy_openblas.dll",
+    "scipy_openblas.dll",
     "msvcp140.dll",
     "vcruntime140.dll",
     "vcruntime140_1.dll",

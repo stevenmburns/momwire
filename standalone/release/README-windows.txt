@@ -42,7 +42,7 @@ WHICH FOLDER TO USE
   Windows uses its own copy, so the win7 programs run there too.
 
 Keep each folder together. The programs load the DLLs beside them: SciPy's
-OpenBLAS (libscipy_openblas.dll), the Microsoft Visual C++ runtime and LLVM's
+OpenBLAS (scipy_openblas.dll), the Microsoft Visual C++ runtime and LLVM's
 OpenMP runtime. Nothing needs to be installed.
 
 To use one from EZNEC or SimNEC, point the NEC-5 engine setting at the
