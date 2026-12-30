@@ -39,7 +39,7 @@
 #
 #   cmake -S standalone -B build -A x64 -DMW_EXE_NO_PYTHON=ON \
 #         -DMW_EXE_BASIS=razor2p|bspline_nec5 -DMW_EXE_VARIANT=avx2|sse2 \
-#         -DMW_OPENBLAS_LIB=.../scipy_openblas32/lib/libscipy_openblas.dll \
+#         -DMW_OPENBLAS_LIB=.../scipy_openblas32/lib/scipy_openblas.dll \
 #         -DMW_BLAS_PREFIX=scipy_
 #   cmake --build build --config Release
 #

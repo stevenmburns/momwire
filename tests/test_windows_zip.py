@@ -82,7 +82,7 @@ def test_a_stray_file_fails(extra):
         f"{T}/momwire-nec5-bs2.exe",
         f"{T}/momwire-nec5-razor2p-sse2.exe",
         f"{T}/win7/momwire-nec5-bs2.exe",
-        f"{T}/win7/libscipy_openblas.dll",
+        f"{T}/win7/scipy_openblas.dll",
         f"{T}/win7/ucrtbase.dll",
         f"{T}/README.txt",
     ],
