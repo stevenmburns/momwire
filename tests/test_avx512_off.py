@@ -172,7 +172,11 @@ def test_an_unknown_numpy_is_taken_as_a_current_one(platform_):
 def test_this_numpy_dispatches_every_name_the_pin_gives_it():
     """No warning from the installed numpy: every name the pin would hand it
     is one of its dispatch targets. And none of its AVX-512 targets is left
-    out, or the pin would leave it running."""
+    out, or the pin would leave it running. The pin is only ever applied on
+    an AVX-512 CPU, so on any other machine (arm64 macOS runners) there is
+    nothing to check."""
+    if platform.machine().lower() not in ("x86_64", "amd64"):
+        pytest.skip(f"no AVX-512 on {platform.machine()}")
     import numpy
 
     dispatch, _ = _numpy_cpu()
