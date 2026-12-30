@@ -68,6 +68,10 @@ REFUSED_TEXT = (
 
 FILL = re.compile(rb"^( {31}FILL: )\d+( msec  FACTOR: )\d+( msec)\r?$", re.M)
 NOT_SERVED = b"not served by this build"
+# momwire#2496's point-gap advisory is a Python warning the launcher prints
+# and the executables do not carry yet (momwire#2539): the warning line and
+# the source line Python prints under it.
+POINT_GAP = re.compile(rb"^[^\n]*: PointGapConvention: [^\n]*\n(?:  [^\n]*\n)?", re.M)
 
 
 def _mask(printout: bytes) -> bytes:
@@ -128,7 +132,7 @@ def _same(exe, ref, de=None, dl=None):
         exe.stdout[-2000:],
         ref.stdout[-2000:],
     )
-    assert exe.stderr == ref.stderr, (exe.stderr, ref.stderr)
+    assert exe.stderr == POINT_GAP.sub(b"", ref.stderr), (exe.stderr, ref.stderr)
     if de is not None:
         assert _files(de) == _files(dl)
 
