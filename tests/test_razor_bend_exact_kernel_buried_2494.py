@@ -31,6 +31,19 @@ The eps_r 13 floor (~0.3 %) is on the straight-armed decks with the feature
 off as well; it is not a bend effect. A dense bend is what the feature is
 for, and there it holds the twin; a single corner moves Zin by under 0.1 %,
 either way (`test_a_corner_moves_zin_by_under_0p05_percent`).
+
+Re-scored 2026-12-30 against the patched NEC-5 build (the #2523 fix): all
+seven references above read the same to the printed digit. The eps_r 5
+square loop's rung N 405 (h/a 0.10): off .036 %, on .095 %, so the corner's
+.06 % is a converged difference, not a same-mesh one. It is the base
+kernel's: buried wires keep the reduced kernel (`extended_kernel` is above
+ground only, momwire#1614), and razor2p on the reduced kernel does the same
+in free space (the loop at 50 sqrt(5) MHz: off .014 %, on .140 % at N 405,
+where on the extended kernel it is .273 % -> .084 %). At eps_r 1 the buried
+route is the free-space reduced-kernel route to the printed digit, on and
+off, so the medium fill itself adds nothing. On a once-bent wire in the
+eps_r 5 soil (two 0.4 m arms, N 135 each) the bend angle decides the sign:
+up to 60 degrees of deflection on is closer, from 90 degrees off is.
 """
 
 import warnings
