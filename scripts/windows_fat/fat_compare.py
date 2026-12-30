@@ -35,6 +35,13 @@ compared, as standalone.yml's linux-nec42 jobs mask them.
 finished runs) to a directory of its own, and the two directories must hold
 the same files, byte for byte.
 
+A run that HANGS (no exit within TIMEOUT) is reported before it is killed
+(`hang_report`, momwire#2510): every thread of it and of its children, from
+/proc, with its state, the syscall it sits in and the CPU it used over one
+second (a deadlock sleeps in futex; a spin or a slow run burns CPU), then a
+gdb backtrace of every thread where gdb can attach, and the stderr the run
+had written. Linux only; elsewhere the HANG line stands alone.
+
 A printout that differs is followed by its first differing lines, fat's
 then the one-variant build's (`differing_lines`), so an intermittent
 difference names its cell in the log of the run that saw it (momwire#2456:
@@ -64,10 +71,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TIMEOUT = 900
+# a hung run's gdb backtraces (`hang_report`); MW_HANG_GDB=0 turns them off
+HANG_GDB = os.environ.get("MW_HANG_GDB", "1") != "0"
 
 
 def rename_notes(stem: str) -> list[bytes]:
@@ -165,6 +175,89 @@ def arrays_of(d: Path) -> dict[str, bytes]:
     }
 
 
+# x86-64 syscall numbers a hung thread is likely to sit in (/proc/.../syscall)
+_SYSCALLS = {
+    "0": "read",
+    "7": "poll",
+    "24": "sched_yield",
+    "35": "nanosleep",
+    "61": "wait4",
+    "202": "futex",
+    "230": "clock_nanosleep",
+    "281": "epoll_pwait",
+}
+
+
+def _descendants(pid: int) -> list[int]:
+    """`pid` and every process under it (an SDE launcher runs the program
+    as its child), from /proc/<pid>/task/<tid>/children."""
+    out, todo = [], [pid]
+    while todo:
+        p = todo.pop(0)
+        out.append(p)
+        try:
+            for t in Path(f"/proc/{p}/task").iterdir():
+                todo += [int(c) for c in (t / "children").read_text().split()]
+        except OSError:
+            continue
+    return out
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace").strip()
+    except OSError:
+        return "?"
+
+
+def _cpu_ticks(task: Path) -> int:
+    try:
+        fields = _read(task / "stat").rsplit(")", 1)[1].split()
+        return int(fields[11]) + int(fields[12])  # utime + stime
+    except (IndexError, ValueError):
+        return -1
+
+
+def hang_report(pid: int, *, gdb: bool = True) -> list[str]:
+    """What a hung run's threads are doing, read before it is killed
+    (momwire#2510: the bs2 fat program's threads copy hung once under SDE
+    -wsm and the job's log said only that it hung)."""
+    if not Path(f"/proc/{pid}").is_dir():
+        return []
+    pids = _descendants(pid)
+    tasks = [t for p in pids for t in sorted(Path(f"/proc/{p}/task").glob("*"))]
+    before = {t: _cpu_ticks(t) for t in tasks}
+    time.sleep(1.0)
+    hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+    lines = []
+    for t in tasks:
+        stat = _read(t / "stat")
+        comm = stat[stat.find("(") + 1 : stat.rfind(")")]
+        state = stat.rsplit(")", 1)[-1].split()[:1]
+        sc = _read(t / "syscall").split()
+        call = _SYSCALLS.get(sc[0], sc[0]) if sc else "?"
+        spent = (_cpu_ticks(t) - before[t]) / hz
+        lines.append(
+            f"  pid {t.parent.parent.name} tid {t.name} {comm!r} state"
+            f" {state[0] if state else '?'} syscall {call} wchan {_read(t / 'wchan')}"
+            f" cpu {spent:.2f}s/1s"
+        )
+    if gdb and shutil.which("gdb"):
+        # where gdb may attach (Yama's ptrace_scope=1 refuses a process that
+        # is not gdb's own descendant; the /proc lines above stand anyway)
+        for p in pids[1:] or pids:
+            cmd = ["gdb", "-p", str(p), "-batch", "-ex", "thread apply all bt 25"]
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            bt = [x for x in r.stdout.splitlines() if x.startswith(("Thread", "#"))]
+            if bt:
+                lines.append(f"  gdb pid {p}:")
+                lines += ["    " + x for x in bt[:400]]
+    return lines
+
+
 def run(
     cmd: list[str], deck: Path, out: Path, env: dict[str, str]
 ) -> tuple[int, bytes, bytes]:
@@ -178,12 +271,18 @@ def run(
         stdout, stderr = p.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         text = out.read_text(errors="replace") if out.exists() else ""
+        report = hang_report(p.pid, gdb=HANG_GDB)
         p.kill()
-        p.communicate()
+        _, stderr = p.communicate()
         out.unlink(missing_ok=True)
         print(
             f"HANG {cmd[-1]} {deck}: printout"
-            f" {'complete' if 'RUN TIME' in text else 'incomplete'} ({len(text)} chars)",
+            f" {'complete' if 'RUN TIME' in text else 'incomplete'} ({len(text)} chars)"
+            f" copy {env.get('MW_EXE_COPY', 'policy')}"
+            f" threads {env.get('MOMWIRE_THREADS', 'policy')}",
+            *report,
+            f"  stderr: {stderr[-2000:]!r}",
+            sep="\n",
             flush=True,
         )
         return -999, b"HANG", b""
