@@ -25,7 +25,8 @@ band's row count. So the gates here are:
   * the fused path ran: a spy on `_reduce_phi_band` records every band's
     row count, and the whole-table reduction is never reached;
   * Z is the only (N, N) the fill holds: the traced peak of the Φ phase is
-    under 2 Z (the old triple put it at ≥ 3 Z).
+    under 2 Z (the old triple put it at ≥ 3 Z), counted in a fresh
+    interpreter after an untraced warm-up fill (momwire#2522).
 
 Mutations checked by hand (momwire#1224; not committed): reordering
 `_reduce_phi_band` to `A + C + B` and dropping the `− s` from the
@@ -34,7 +35,13 @@ transmitted block's row offset each fail the byte gates.
 
 from __future__ import annotations
 
+import gc
+import json
+import os
+import subprocess
+import sys
 import tracemalloc
+from pathlib import Path
 
 import numpy as np
 import scipy.sparse
@@ -274,8 +281,106 @@ def test_dense_regime_is_the_old_fill_verbatim(crossing, monkeypatch):
     assert _bytes_equal(G, ref)
 
 
+def _phase_peak(name, warm=True):
+    """The traced peak of the fill's Φ phase over Z, in THIS process, and
+    whether the traced phase built anything a cache keeps.
+
+    The deck is filled once untraced first, by the same production fill on
+    a solver of its own, so every grid, every lazily filled grid region and
+    every plan the measured fill reads already exists: the measured fill
+    builds none of them, and the count is the fill's own arrays. The
+    caches' sizes and the below family's build counters are read on both
+    sides of the traced phase, so a phase that did build one says so.
+    """
+    from momwire import _sommerfeld as somm
+    from momwire import _sommerfeld_below as below
+
+    if warm:
+        w, w_geom = _solver(name, 1)
+        w._assemble_Z_mixed(w_geom, w._fill_eta(w.k, None))
+        del w, w_geom
+
+    def held():
+        return (
+            len(somm._GRID_CACHE),
+            len(somm._NORM_CACHE),
+            len(below._ANCHOR_CACHE),
+            dict(below.SWEEP_STATS),
+        )
+
+    s, geom = _solver(name, 1)
+    eta = s._fill_eta(s.k, None)
+    N = int(geom["n_segs"])
+    z_bytes = N * N * 16
+    seen = {}
+    plan = SinusoidalSolver._mixed_serve_plan
+    cross = SinusoidalSolver._crossing_point_rows
+
+    def after_plan(self, *a, **k):
+        out = plan(self, *a, **k)
+        seen["held"] = held()
+        seen["base"] = tracemalloc.get_traced_memory()[0]
+        tracemalloc.reset_peak()
+        return out
+
+    def at_crossing(self, *a, **k):
+        seen["peak"] = tracemalloc.get_traced_memory()[1]
+        seen["held_after"] = held()
+        return cross(self, *a, **k)
+
+    gc.collect()
+    SinusoidalSolver._mixed_serve_plan = after_plan
+    SinusoidalSolver._crossing_point_rows = at_crossing
+    tracemalloc.start()
+    try:
+        G, _view = s._assemble_Z_mixed(geom, eta)
+        peak = seen.get("peak", tracemalloc.get_traced_memory()[1])
+    finally:
+        tracemalloc.stop()
+        SinusoidalSolver._mixed_serve_plan = plan
+        SinusoidalSolver._crossing_point_rows = cross
+    assert G.shape == (N, N)
+    return {
+        "ratio": (peak - seen["base"]) / z_bytes,
+        "crossing_rows": "peak" in seen,
+        "built": seen["held"] != seen.get("held_after", held()),
+    }
+
+
+_PHASE_PEAK_CHILD = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import test_mixed_fill_fused_1224 as T
+print("PHASE " + json.dumps(T._phase_peak(sys.argv[2], sys.argv[3] == "warm")))
+"""
+
+
+def _phase_peak_fresh(name, warm=True):
+    """`_phase_peak` in a fresh interpreter, with the disk store off."""
+    env = dict(os.environ, MOMWIRE_SOMM_CACHE="0")  # no disk writes in the phase
+    tests = str(Path(__file__).resolve().parent)
+    p = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _PHASE_PEAK_CHILD,
+            tests,
+            name,
+            "warm" if warm else "cold",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+    )
+    lines = [x for x in p.stdout.splitlines() if x.startswith("PHASE ")]
+    assert p.returncode == 0 and len(lines) == 1, p.stderr[-2000:]
+    return json.loads(lines[0][len("PHASE ") :])
+
+
 @pytest.mark.parametrize("name", list(DECKS))
-def test_z_is_the_only_square_array(name, reference, monkeypatch):
+def test_z_is_the_only_square_array(name):
     """Traced peak of the fill's Φ phase at a 1 MB band budget: under 2 Z.
     Measured (momwire#1224): invl 1.27 Z and the detached deck 1.77 Z (Z
     plus its two compact transmitted blocks, ~0.47 Z at x4, and their
@@ -287,35 +392,27 @@ def test_z_is_the_only_square_array(name, reference, monkeypatch):
     own unit) or, on a non-crossing deck, to the end of the fill. The plan
     is outside it on purpose: it runs before Z exists, so its transient
     never stacks on Z (on the detached deck it is ~9 Z at x4, the pair
-    extents' own cost — a separate question from this one)."""
-    # `reference` has filled both decks in this process, so the grid caches
-    # are warm and their one-off build is not what the count measures.
-    s, geom = _solver(name, 1)
-    eta = s._fill_eta(s.k, None)
-    N = int(geom["n_segs"])
-    z_bytes = N * N * 16
-    seen = {}
-    plan = SinusoidalSolver._mixed_serve_plan
-    cross = SinusoidalSolver._crossing_point_rows
+    extents' own cost — a separate question from this one).
 
-    def after_plan(self, *a, **k):
-        out = plan(self, *a, **k)
-        seen["base"] = tracemalloc.get_traced_memory()[0]
-        tracemalloc.reset_peak()
-        return out
+    Measured in a FRESH interpreter (`_phase_peak`), never in the test's
+    own (momwire#2522). tracemalloc counts every allocation the process
+    makes while it traces, from any thread, and the xdist worker this test
+    lands on has run whatever came before it: once on CI the count read
+    2.25 Z where every local run reads 1.77. A worker's history is not the
+    fill's, so the count is taken where there is none: one interpreter, one
+    untraced warm-up fill of the same deck, then the traced one."""
+    got = _phase_peak_fresh(name)
+    assert got["crossing_rows"] == (name == "invl")
+    # The warm-up built everything: the traced phase built nothing a cache
+    # keeps, so the count below is the fill's own arrays.
+    assert not got["built"], got
+    assert got["ratio"] < 2, got
 
-    def at_crossing(self, *a, **k):
-        seen["peak"] = tracemalloc.get_traced_memory()[1]
-        return cross(self, *a, **k)
 
-    monkeypatch.setattr(SinusoidalSolver, "_mixed_serve_plan", after_plan)
-    monkeypatch.setattr(SinusoidalSolver, "_crossing_point_rows", at_crossing)
-    tracemalloc.start()
-    try:
-        G, _view = s._assemble_Z_mixed(geom, eta)
-        peak = seen.get("peak", tracemalloc.get_traced_memory()[1])
-    finally:
-        tracemalloc.stop()
-    assert ("peak" in seen) == (name == "invl")
-    assert G.shape == (N, N)
-    assert peak - seen["base"] < 2 * z_bytes, (peak - seen["base"]) / z_bytes
+def test_the_build_check_sees_a_cold_fill():
+    """`_phase_peak`'s `built` is live: without the warm-up, the traced
+    phase of a fresh interpreter's first fill does build (lazy grid regions,
+    cache entries), and says so. Without this, `not built` above could pass
+    by measuring nothing."""
+    got = _phase_peak_fresh("detached", warm=False)
+    assert got["built"], got
