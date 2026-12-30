@@ -1226,9 +1226,16 @@ def test_lattice_fft_ground_matches_dense():
 
 
 @pytest.mark.slow
-def test_lattice_fft_solve_iterations_bounded():
+def test_lattice_fft_solve_iterations_bounded(monkeypatch):
     """The Floquet preconditioner keeps iteration growth to edge effects —
-    far below the block-Jacobi count on the same grid."""
+    far below the block-Jacobi count on the same grid.
+
+    Since #2486 the per-pair route on this 8x8 grid crosses the
+    fragmentation thresholds and would solve dense, with no iterations to
+    compare; a zero dense budget keeps it on the array operator."""
+    import momwire.hmatrix as _hm
+
+    monkeypatch.setattr(_hm, "_FRAG_DENSE_MAX_GB", 0.0)
     half = 0.962 * 22 / 4
     fft = _lattice_sim(8, 8, half, nsegs=8, degree=1, lattice_fft=True)
     fft.compute_impedance()
