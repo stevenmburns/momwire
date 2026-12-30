@@ -2085,6 +2085,16 @@ def _bend_id(p: Path) -> str:
     return f"{p.parent.name.split('_')[0]}-{p.stem}"
 
 
+def _has_buried_wire(deck: Path) -> bool:
+    """A GW card with an end below z = 0 (these decks' ground plane)."""
+    for line in deck.read_text(encoding="latin-1").splitlines():
+        f = [x for x in re.split(r"[,\s]+", line.strip()) if x]
+        if f and f[0] == "GW" and len(f) >= 9:
+            if float(f[5]) < 0.0 or float(f[8]) < 0.0:
+                return True
+    return False
+
+
 @pytest.mark.reach(9)
 @pytest.mark.parametrize("deck", _BEND_DECKS, ids=_bend_id)
 def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path, monkeypatch):
@@ -2113,10 +2123,12 @@ def test_bend_exact_kernel_moves_the_answer_where_python_acts(
     deck, tmp_path, monkeypatch
 ):
     """The executable unset (on by default) against "0", every byte: line 2
-    is the same; the rest moves on every deck but bs2's buried one, where
-    both routes step aside (Python's do too). razor2p corrects a buried bend
-    in each medium's own fill on both routes (the #2498 follow-up), so its
-    buried decks move. "1" is the unset printout."""
+    is the same; the rest moves on every deck but the buried ones bs2 steps
+    aside on (all of them; Python's route does too) and bs2's own buried
+    deck, whose segments are too long for the exact kernel on either
+    family. razor2p corrects a buried bend in each medium's own fill on both
+    routes (the #2498 follow-up), so its buried decks move. "1" is the unset
+    printout."""
     monkeypatch.delenv(_BEND, raising=False)
     got = {}
     for state in ("0", "1", None):
@@ -2136,7 +2148,9 @@ def test_bend_exact_kernel_moves_the_answer_where_python_acts(
     ]
     body_on = [ln for i, ln in enumerate(on) if i != 1 and not _TIMED.match(ln)]
     body_off = [ln for i, ln in enumerate(off) if i != 1 and not _TIMED.match(ln)]
-    if deck.stem.startswith("buried") and deck.parent.name.startswith("bend_"):
+    if _has_buried_wire(deck) and (
+        BASIS == "bs2" or deck.parent.name.startswith("bend_")
+    ):
         assert body_on == body_off
     else:
         assert body_on != body_off
