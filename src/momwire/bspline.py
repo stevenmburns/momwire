@@ -58,6 +58,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _point_gap
 from . import _features
 from ._bspline_kernels import offset_reuse_scope
 from ._bspline_kernels import (
@@ -11851,6 +11852,7 @@ class BSplineSolver(
             + [v for _w, _e, v in self.node_gaps]
         )
 
+    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"))
     def compute_impedance(self, same_edge_prep=None):
         refuse_undriven(self._configured_port_voltages())  # momwire#1164
         if self._rotational_map is not None:
@@ -12814,6 +12816,7 @@ class BSplineSolver(
 
         return z_out
 
+    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Driver impedance over a batch of wavenumbers.
 

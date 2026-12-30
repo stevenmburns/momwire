@@ -503,7 +503,7 @@ from ...bspline import BSplineSolver
 from ...deck._cards import tokenize
 from ... import _below_interface, _ground_spec, _medium_spec
 from ..._surface_height import StandOffFloorError
-from ... import _cmul, _lapack, _thread_policy, _times
+from ... import _cmul, _lapack, _point_gap, _thread_policy, _times
 from ...deck._nec5 import (
     Nec5Conductivity,
     Nec5Deck,
@@ -5522,6 +5522,10 @@ class _Prepared:
     # MATRIX TIMING of the first run that uses this preparation (0 when off)
     fill_seconds: float = 0.0
     factor_seconds: float = 0.0
+    # One deck's advisory memory (momwire#2496): a stepping FR's frequencies
+    # share it through ``shared``, and the runs of `serve_runs` through this
+    # preparation, so the point-gap advisory speaks once per deck.
+    advisories: dict = field(default_factory=dict)
 
 
 def _prepare(
@@ -5683,6 +5687,7 @@ def _prepare(
         source_sites=frozenset(source.at for source in deck.sources),
         fill_seconds=fill_seconds,
         factor_seconds=factor_seconds,
+        advisories={} if shared is None else shared.setdefault("advisories", {}),
     )
 
 
@@ -5919,6 +5924,44 @@ def _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrato
     return solver.r_dense_fallback_due
 
 
+def _advise_point_gaps(deck: Nec5Deck, prepared: _Prepared, source_rows) -> None:
+    """momwire#2496: `_point_gap`'s advisory for each EX, a gap of zero
+    width at a node, read on its own printed V/I. Reads only, once a deck."""
+    structure = prepared.structure
+    # MININECs ground is solved as the perfect planes image (`_ground_kwargs`)
+    if isinstance(deck.ground, (Nec5PerfectGround, Nec5MininecGround)):
+        ground = "pec"
+    elif prepared.medium is not None:
+        ground = complex(prepared.medium.eps_c)
+    else:
+        ground = None
+    gaps = []
+    for source, row in zip(deck.sources, source_rows, strict=True):
+        index = structure.index_of(source.at.tag)
+        points = np.asarray(structure.points[index], dtype=float)
+        node = source.at.node
+        steps = [
+            float(norm3(points[n + 1] - points[n]))
+            for n in (node - 1, node)
+            if 0 <= n < len(points) - 1
+        ]
+        kind, eps_r = _point_gap.situation(
+            None if ground is None else float(points[node][2]),
+            min(steps),
+            ground,
+        )
+        gaps.append(
+            _point_gap.Gap(
+                f"the source on tag {source.at.tag}, node {node}",
+                float(structure.wires[index].radius),
+                complex(row.impedance),
+                kind,
+                eps_r,
+            )
+        )
+    _point_gap.warn(gaps, prepared.omega, prepared.frequency, prepared.advisories)
+
+
 def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
     structure = prepared.structure
     mesh = prepared.mesh
@@ -5956,6 +5999,7 @@ def _finish_run(deck: Nec5Deck, prepared: _Prepared) -> RunData:
         for source in deck.sources
     )
     p_in = float(sum(row.power for row in source_rows))
+    _advise_point_gaps(deck, prepared, source_rows)
     if _advise_r_resolution(deck, solver, solution, mesh, state, by_address, gyrators):
         # momwire#1101: the run again, from the dense solution, which the
         # preparation keeps for every later run on it. Judged once, since a

@@ -177,7 +177,7 @@ from typing import Callable
 import momwire_serve_client as _mech
 import numpy as np
 
-from ... import _features, _nec2_end_cap
+from ... import _features, _nec2_end_cap, _point_gap
 from ..._constants import C_LIGHT as _C_LIGHT
 from ...deck import (
     BASES,
@@ -4225,6 +4225,45 @@ def network_row_values(solver: DeckSolver, card) -> tuple[list[int], tuple, str]
     )
 
 
+def _advise_point_gaps(solver, result, aip_rows, freq_mhz: float) -> None:
+    """momwire#2496: `_point_gap`'s advisory for each driven segment, a gap
+    of zero width at its centre, read on its own printed V/I. Reads only,
+    once per deck: the memory is the solver's, for the deck it is serving
+    now (a ``--cache`` hit rebinds a cached solver to the arriving deck)."""
+    ground = result.ground
+    if ground.kind == "pec":
+        medium = "pec"
+    elif ground.kind in ("refl", "sommerfeld"):
+        omega = 2.0 * math.pi * freq_mhz * 1e6
+        medium = complex(ground.eps_r, -ground.sigma / (omega * _point_gap.EPS0))
+    else:
+        medium = None
+    gaps = []
+    for row in aip_rows:
+        seg = solver.segments[row.segment - 1]
+        length = float(np.linalg.norm(seg.direction))
+        height = (
+            None
+            if medium is None or result.ground_z is None
+            else float(seg.centre[2]) - float(result.ground_z)
+        )
+        kind, eps_r = _point_gap.situation(height, length, medium)
+        gaps.append(
+            _point_gap.Gap(
+                f"the source on segment {row.segment} (tag {row.tag})",
+                float(seg.radius),
+                complex(row.impedance),
+                kind,
+                eps_r,
+            )
+        )
+    omega = 2.0 * math.pi * C_LIGHT / float(result.wavelength)
+    memo = solver.__dict__.get("_point_gap_memo")
+    if memo is None or memo.get("deck") is not solver.portal_deck:
+        memo = solver.__dict__["_point_gap_memo"] = {"deck": solver.portal_deck}
+    _point_gap.warn(gaps, omega, freq_mhz, memo)
+
+
 def _run_records(
     solver: DeckSolver,
     group: ExecuteGroup,
@@ -4254,6 +4293,7 @@ def _run_records(
                 float(power),
             )
         )
+    _advise_point_gaps(solver, result, aip_rows, freq_mhz)
     # Built ALWAYS, even when `group.pt.suppressed` — the render half owns
     # the presence decision, and building rows nobody prints is the price of
     # a clean split.

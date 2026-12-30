@@ -357,6 +357,7 @@ import warnings
 
 import numpy as np
 
+from . import _point_gap
 from . import _below_interface, _crossing_fill, _field_ground, _ground_mirror
 from . import _medium_spec, _schedule, _sinusoidal_mp, _sommerfeld, _sommerfeld_below
 from . import _wire_loading, _wire_spec
@@ -6797,6 +6798,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
             dtype=np.complex128,
         )
 
+    @_point_gap.advises(("feeds", "junction_ports", "node_ports"))
     def compute_impedance(self):
         """Return (Z_drive, alpha). Mirrors `SinusoidalSolver.compute_impedance`
         but assembles the Galerkin matrix and the Galerkin-tested RHS.
@@ -6926,6 +6928,7 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         self._refuse_junction_port_solve()
         yield from self._port_solutions_per_k(k_array)
 
+    @_point_gap.advises(("feeds", "junction_ports", "node_ports"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Driving-point impedance over a batch of wavenumbers — a per-k loop
         over `compute_impedance` itself (the inherited version used the

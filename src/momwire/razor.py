@@ -367,6 +367,7 @@ import math
 import numpy as np
 
 from ._far_readout import _libm
+from . import _point_gap
 from . import (
     _below_geometry,
     _below_interface,
@@ -8274,6 +8275,7 @@ class RazorSolver(
                 )
             seen[key] = i
 
+    @_point_gap.advises(("feeds", "node_gaps"))
     def compute_impedance(self):
         """Drive-point impedance(s) and the solved tent coefficients.
 
@@ -9227,6 +9229,7 @@ class RazorSolver(
         # algebra's loads and these are the same ½·Re(Z_L)·|I|².
         return _load_power.lumped_load_power(z_l, i_knot)
 
+    @_point_gap.advises(("feeds", "node_gaps"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Drive-point impedance(s) over a batch of wavenumbers.
 

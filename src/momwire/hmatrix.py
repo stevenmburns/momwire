@@ -46,6 +46,7 @@ import numpy as np
 from .bspline import BSplineSolver, _SplineBasis, _EK_SAME_EDGE, _ek_slice
 from ._port_solution import PortSolution, refuse_undriven
 
+from . import _point_gap
 from . import _bspline_close_pairs, _fill_report, _rotational_symmetry
 from . import _ground_mirror, _ground_refl, _potential_ground, _schedule, _sommerfeld
 from ._bspline_kernels import (
@@ -2810,6 +2811,7 @@ class HMatrixSolver(BSplineSolver):
             ),
         )
 
+    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"))
     def compute_impedance(self, same_edge_prep=None):
         """Driving-point impedance on the accelerated operator.
 
@@ -2951,6 +2953,7 @@ class HMatrixSolver(BSplineSolver):
             return False
         return self._context()["n_basis"] <= cap
 
+    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Frequency sweep on the accelerated operator: rebind k per point and
         reuse the fast `compute_impedance` (which assembles the H-matrix /

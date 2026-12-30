@@ -46,6 +46,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _point_gap
 from . import (
     _below_geometry,
     _below_interface,
@@ -9035,6 +9036,7 @@ class SinusoidalSolver(
         z_per_feed = port_impedances(voltages, feed_currents)
         return z_per_feed[0] if len(self.feeds) == 1 else z_per_feed
 
+    @_point_gap.advises(("feeds",))
     def compute_impedance(self):
         """Return (Z_drive, alpha). With a single feed, Z_drive is a scalar
         V/I (back-compat). With N feeds, Z_drive is a length-N complex
@@ -9162,6 +9164,7 @@ class SinusoidalSolver(
             basis=_SegmentBasis(geom=geom, seg_view=seg_view, k=k_solve),
         )
 
+    @_point_gap.advises(("feeds",), swept=True)
     def compute_impedance_swept(self, k_array):
         """Loop over wavenumbers. Per-call work that doesn't depend on k
         (geometry build, source-vector index, the set of bases that touch
