@@ -1,5 +1,6 @@
 # NEC-5 (licensed binary, run as a black box) input impedance, ohm: deck, R, X
 # 2026-12-26, laptop, nec5cl; printed output only.
+# 2026-12-30, Rocketlake, the patched build (#2523): every row the same.
 circ_e13_n108 3.4231E+01 -4.2849E+01
 circ_e13_n36 3.8535E+01 -4.4645E+01
 circ_e5_n108 1.8658E+02 -1.7464E+02
