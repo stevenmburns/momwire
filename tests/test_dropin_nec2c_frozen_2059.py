@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -215,6 +216,21 @@ def _corpus_answers(stem: str, decks: list[Path]) -> tuple[dict, dict]:
     return frozen, pip
 
 
+# momwire#2496's point-gap advisory is a warning, and Python prints it under
+# the caller's file and line: the frozen entry's `entry.py:N` on one side, the
+# driver's `<string>:N` on the other, with the caller's source line under it
+# only where there is a file to read it from. The message itself must match;
+# the location is the harness, not the answer.
+_WARNING_AT = re.compile(
+    r"^.*?:\d+: (PointGapConvention: [^\n]*\n)(?:  [^\n]*\n)?", re.M
+)
+
+
+def _located(answer: list) -> list:
+    code, out, err = answer
+    return [code, out, _WARNING_AT.sub(r"<caller>: \1", err)]
+
+
 @pytest.mark.slow
 @pytest.mark.integration
 @pytest.mark.parametrize("stem", NEC2_STEMS)
@@ -222,7 +238,7 @@ def test_the_frozen_entry_answers_the_whole_corpus_as_the_pip_launcher(stem):
     assert len(CORPUS) >= 70, "the nec_portal corpus went missing"
     frozen, pip = _corpus_answers(stem, CORPUS)
     decks = sorted(k for k in frozen if k != _LEFTOVERS)
-    differ = [Path(k).stem for k in decks if frozen[k] != pip[k]]
+    differ = [Path(k).stem for k in decks if _located(frozen[k]) != _located(pip[k])]
     assert differ == [], f"{len(differ)} of {len(decks)} decks differ: {differ}"
     # Every deck was read as cards: no run wrote a file of its own.
     assert frozen.pop(_LEFTOVERS) == pip.pop(_LEFTOVERS) == []
