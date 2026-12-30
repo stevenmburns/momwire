@@ -177,8 +177,9 @@ def _ladder_prediction_error(prefix, radius, on, monkeypatch):
     return abs(1 / pred - 1 / ys[3]) * abs(ys[3])
 
 
-@pytest.mark.slow  # median 6.0-6.3 s on the PR lane at 0.111.0
-@pytest.mark.parametrize("prefix", ["B", "Bh"])
+# B stays on every PR (bend_exact_kernel is on by default, and this is its
+# convergence ladder); Bh, 6.3 s median at 0.111.0, runs in the slow lane.
+@pytest.mark.parametrize("prefix", ["B", pytest.param("Bh", marks=pytest.mark.slow)])
 def test_the_loop_ladder_converges(prefix, monkeypatch):
     """a = 1 cm, h/a 2.8 to 0.10 (every mesh corrected): with the gap's
     log taken out, Aitken from N 36/108/324 predicts N 972's Zin within
