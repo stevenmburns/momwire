@@ -23,3 +23,19 @@ razor-2p against these printouts, vector difference over the licensed |E| at the
 Most of what is left at 1000 m is a steady phase offset of about 0.3° between the two engines, the same at every elevation and present before #1258.
 
 The licensed engine's near-zenith defect (see `../eznec_ne_spherical_1257/README.md`) shows here too, 1° to 8° from the zenith: 17 % at 20 m, 64 % at 50 m, 1100 times at 1000 m. The test leaves those rows out; the zenith itself is sound and stays in.
+
+## Addendum, 2026-12-29 (momwire#2524)
+
+The "near-zenith defect" described above is not in the current fixtures. It was an error in the build that wrote the 2026-09-28 printouts. Both `.out` files were regenerated from the same decks with a privately patched build of our licensed NEC-5 (momwire#2523); details private.
+
+Before regenerating, the 2026-09-28 build was rerun on both decks and reproduced the committed files byte for byte apart from the `FILL=` and `RUN TIME` lines.
+
+The test leaves no rows out now. razor2p against the new printouts, vector difference over the licensed |E| at the point:
+
+| R | 0° < θ < 8.5°, old printout | 0° < θ < 8.5°, new | elevation ≤ 15°, new |
+|---|---|---|---|
+| 20 m | 2.3e-1 | 2.1e-4 | 1.7e-3 |
+| 50 m | 6.8e-1 | 7.3e-5 | 4.4e-3 |
+| 1000 m | 1.0 | 4.1e-3 | 5.2e-3 |
+
+The table by elevation band above was measured against the 2026-09-28 printouts.
