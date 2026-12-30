@@ -1425,6 +1425,18 @@ py::dict seam_mesh(const mw::nec5::Prepared &p) {
     py::list element_of;
     for (const auto &e : m.element_of) element_of.append(py::make_tuple(e.first, e.second));
     d["element_of"] = element_of;
+    // the chained pieces (momwire#2507): index, each run edge's elements,
+    // the chained cards' tags
+    py::list chains;
+    for (size_t i = 0; i < m.pieces.size(); i++) {
+        const auto &pc = m.pieces[i];
+        if (pc.edge_counts.empty()) continue;
+        py::list counts, tags;
+        for (long long e : pc.edge_counts) counts.append(e);
+        for (const auto &t : pc.tags) tags.append(py::int_(py::str(t.str())));
+        chains.append(py::make_tuple(static_cast<long long>(i), py::tuple(counts), py::tuple(tags)));
+    }
+    d["chains"] = chains;
     py::dict split;
     for (const auto &kv : m.split_elements)
         split[py::int_(kv.first)] = py::make_tuple(kv.second.lower, kv.second.upper,
@@ -2688,6 +2700,7 @@ void register_razor_solve(py::module_ &m) {
         d["node_eps"] = mw::nec5::NODE_EPS;
         d["probe_volts"] = mw::nec5::PROBE_VOLTS;
         d["epsc_conductivity_factor"] = mw::nec5::EPSC_CONDUCTIVITY_FACTOR;
+        d["chain_sine"] = mw::nec5::CHAIN_SINE;
         return d;
     }, "TEST HOOK: the constants the C++ seam carries in place of Python's.");
     m.def("bspline_exact_kernel_constants", []() {

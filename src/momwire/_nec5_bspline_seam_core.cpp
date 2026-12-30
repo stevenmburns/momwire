@@ -64,9 +64,19 @@ void BSplineSeamEngine::solver_arguments(const Deck &d, Prepared &p, bool has_gr
         in.wire_points.push_back(piece.n_points());
         const std::vector<long long> edges = piece.edge_elements();
         in.n_per_edge.emplace_back(edges.begin(), edges.end());
-        // `_serve`'s `wire_labels=[(piece.tag,) ...]` (momwire#2111)
-        named = named && piece.tag.fits_i64();
-        in.labels.push_back({named ? static_cast<int64_t>(piece.tag.i64()) : 0});
+        // `_serve`'s `wire_labels=[piece.labels ...]` (momwire#2111): the
+        // card's tag, or every tag of a chain (momwire#2507)
+        std::vector<int64_t> label;
+        if (piece.tags.empty()) {
+            named = named && piece.tag.fits_i64();
+            label.push_back(named ? static_cast<int64_t>(piece.tag.i64()) : 0);
+        } else {
+            for (const Int &t : piece.tags) {
+                named = named && t.fits_i64();
+                label.push_back(named ? static_cast<int64_t>(t.i64()) : 0);
+            }
+        }
+        in.labels.push_back(label);
     }
     if (!named) in.labels.clear();
     for (long long s : mesh.feeds)
