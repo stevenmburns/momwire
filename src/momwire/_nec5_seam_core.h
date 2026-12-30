@@ -76,6 +76,8 @@ constexpr double SPEED_OF_LIGHT_MHZ_M = 299.8;
 constexpr double NODE_EPS = 1e-6;
 constexpr double PROBE_VOLTS = 1e-9;
 constexpr double EPSC_CONDUCTIVITY_FACTOR = 59.96;
+// `_serve._CHAIN_SINE` (momwire#2507): `_chain_collinear`'s straightness test
+constexpr double CHAIN_SINE = 1e-6;
 
 using NodeKey = std::array<long long, 3>;  // `_node_key`
 
@@ -111,7 +113,7 @@ struct SplitElement {
     double centre_s = 0;
 };
 
-struct SeamPiece {  // `_Piece`: a run of one GW (cut only at z = 0)
+struct SeamPiece {  // `_Piece`: a run of one GW, or a chain of collinear cards' runs
     Int tag;
     long long first_node = 0, last_node = 0;
     // start, end -- or, on a run of a GA arc or GH helix (momwire#1669), its
@@ -119,9 +121,20 @@ struct SeamPiece {  // `_Piece`: a run of one GW (cut only at z = 0)
     std::vector<double> points = std::vector<double>(6, 0.0);
     double radius = 0;
     bool cut_start = false, cut_end = false;  // an end at a z = 0 cut
-    long long n_elements() const { return last_node - first_node; }
+    // `_Piece.edge_counts` / `_Piece.tags`: a chain of collinear cards
+    // (`_chain_collinear`, momwire#2507), one edge per card run with its own
+    // element count, and the cards' tags in chain order; empty otherwise
+    std::vector<long long> edge_counts;
+    std::vector<Int> tags;
+    long long n_elements() const {
+        if (edge_counts.empty()) return last_node - first_node;
+        long long n = 0;
+        for (long long e : edge_counts) n += e;
+        return n;
+    }
     long long n_points() const { return static_cast<long long>(points.size() / 3); }
-    bool bent() const { return points.size() > 6; }
+    bool bent() const { return points.size() > 6 && edge_counts.empty(); }
+    bool chained() const { return !edge_counts.empty(); }
     const double *start() const { return points.data(); }
     const double *end() const { return points.data() + points.size() - 3; }
     // `_Piece.edge_elements`: the solver's `edge_elements` row

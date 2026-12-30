@@ -822,18 +822,19 @@ double polyline_touch_tol(const double *pts, long long n) {
 }
 
 std::vector<long long> SeamPiece::edge_elements() const {
+    if (chained()) return edge_counts;
     if (bent()) return std::vector<long long>(static_cast<size_t>(n_points() - 1), 1);
     return {n_elements()};
 }
 
 double SeamPiece::length() const {
-    if (!bent()) return norm3_diff(end(), start());
+    if (!bent() && !chained()) return norm3_diff(end(), start());
     const std::vector<double> e = edge_lengths(points.data(), n_points() - 1);
     return np_pairwise_sum(e.data(), n_points() - 1);
 }
 
 double SeamPiece::touch_tol() const {
-    if (!bent()) return ::mw::nec5::touch_tol(start(), end());
+    if (!bent() && !chained()) return ::mw::nec5::touch_tol(start(), end());
     return polyline_touch_tol(points.data(), n_points());
 }
 
@@ -864,6 +865,19 @@ std::vector<double> SeamPiece::element_centres() const {
         for (long long k = 0; k < edges; k++) {
             run += e[static_cast<size_t>(k)];
             out.push_back(run - 0.5 * e[static_cast<size_t>(k)]);
+        }
+        return out;
+    }
+    if (chained()) {
+        // each run's own uniform centres, offset by the runs before it
+        const long long edges = n_points() - 1;
+        const std::vector<double> e = edge_lengths(points.data(), edges);
+        double start = 0.0;  // `np.cumsum(edges)[:-1]`, after a leading 0
+        for (long long k = 0; k < edges; k++) {
+            const long long n = edge_counts[static_cast<size_t>(k)];
+            const double step = e[static_cast<size_t>(k)] / static_cast<double>(n);
+            for (long long j = 0; j < n; j++) out.push_back(start + (static_cast<double>(j) + 0.5) * step);
+            start += e[static_cast<size_t>(k)];
         }
         return out;
     }
@@ -1279,10 +1293,15 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
                               "this seam serves one branch per address"};
         }
     }
+    // piece -> the wire it was cut from, and whether each wire owns its tag,
+    // for `_chain_collinear`
+    std::vector<size_t> piece_wire;
+    std::vector<bool> owners(d.wires.size(), false);
     for (size_t i = 0; i < d.wires.size(); i++) {
         const Wire &w = d.wires[i];
         const long long last = nseg[i];
         const bool owner = owned.insert(w.tag).second;
+        owners[i] = owner;
         if (is_phantom(w.tag)) {
             for (long long k = 0; k < last; k++) mesh.element_of.emplace_back(-1, k);
             continue;
@@ -1397,6 +1416,7 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
             piece.cut_start = r.cut_start;
             piece.cut_end = r.cut_end;
             mesh.pieces.push_back(piece);
+            piece_wire.push_back(i);
             if (owner && !r.cut_start) piece_of_node[{w.tag, r.a}] = {index, End::start};
             if (owner && !r.cut_end) {
                 piece_of_node.emplace(std::make_pair(w.tag, node_b), std::make_pair(index, End::end));
@@ -1453,6 +1473,159 @@ Prepared prepare(const Deck &d, const SeamEngine &engine) {
                 if ((br == branches.end() || br->second == End::end) && ea != ending_at.end())
                     piece_of_node[{w.tag, k}] = {ea->second, End::end};
             }
+    }
+    // `_chain_collinear` (momwire#2507; Steve, 2026-12-30), the node-gap
+    // spelling only: two straight cards that continue one line through a
+    // joint where nothing else meets are one piece, the joint an interior
+    // knot (C1). The condition is `_chain_link`'s, part for part.
+    if (cut) {
+        const auto addressed_at = [&](const Int &tag, long long node) {
+            const auto it = addressed.find(tag);
+            return it != addressed.end() && it->second.count(node) > 0;
+        };
+        const auto conductivity = [&](const Int &tag, double &out) {
+            for (const auto &tc : d.wire_conductivity)
+                if (tc.first == tag) {
+                    out = tc.second;
+                    return true;
+                }
+            return false;
+        };
+        const auto rlc = [&](const Int &tag) -> const DistributedRLC * {
+            for (const auto &tr : d.wire_distributed_rlc)
+                if (tr.first == tag) return &tr.second;
+            return nullptr;
+        };
+        const auto link = [&](size_t pa, size_t pb) {
+            const SeamPiece &first = mesh.pieces[pa], &second = mesh.pieces[pb];
+            const size_t wa = piece_wire[pa], wb = piece_wire[pb];
+            if (wa == wb || !owners[wa] || !owners[wb]) return false;
+            const Wire &a = d.wires[wa], &b = d.wires[wb];
+            if (a.tag == b.tag || !a.path.empty() || !b.path.empty()) return false;
+            if (!crossings.empty() && (crossing_for(crossings, a.tag) != nullptr ||
+                                       crossing_for(crossings, b.tag) != nullptr))
+                return false;
+            if (first.bent() || second.bent() || first.chained() || second.chained()) return false;
+            if (first.cut_start || first.cut_end || second.cut_start || second.cut_end) return false;
+            if (first.last_node != nseg[wa] || second.first_node != 0) return false;
+            if (addressed_at(a.tag, nseg[wa]) || addressed_at(b.tag, 0)) return false;
+            if (!(a.radius == b.radius)) return false;
+            double sa = 0.0, sb = 0.0;
+            const bool ha = conductivity(a.tag, sa), hb = conductivity(b.tag, sb);
+            if (ha != hb || (ha && !(sa == sb))) return false;
+            const DistributedRLC *ra = rlc(a.tag), *rb = rlc(b.tag);
+            if ((ra == nullptr) != (rb == nullptr)) return false;
+            if (ra != nullptr && !(ra->kind == rb->kind && ra->r == rb->r && ra->l == rb->l &&
+                                   ra->c == rb->c && ra->skin == rb->skin))
+                return false;
+            const double *joint = first.end();
+            // neither piece touches a crossing junction (momwire#1281's
+            // hand-split twin)
+            if (!cnodes.empty() && (cnodes.count(node_key(first.start())) || cnodes.count(node_key(joint)) ||
+                                    cnodes.count(node_key(second.end()))))
+                return false;
+            if (d.ground.kind != Ground::free_space && std::fabs(joint[2]) <= NODE_EPS) return false;
+            double ax = first.end()[0] - first.start()[0], ay = first.end()[1] - first.start()[1],
+                   az = first.end()[2] - first.start()[2];
+            double bx = second.end()[0] - second.start()[0], by = second.end()[1] - second.start()[1],
+                   bz = second.end()[2] - second.start()[2];
+            const double la = std::sqrt((ax * ax + ay * ay) + az * az);
+            const double lb = std::sqrt((bx * bx + by * by) + bz * bz);
+            if (!(la > 0.0 && lb > 0.0)) return false;
+            ax /= la, ay /= la, az /= la;
+            bx /= lb, by /= lb, bz /= lb;
+            const double cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+            const double dot = (ax * bx + ay * by) + az * bz;
+            return dot > 0.0 && std::sqrt((cx * cx + cy * cy) + cz * cz) <= CHAIN_SINE;
+        };
+        // fused node -> the piece ends there
+        std::map<NodeKey, std::vector<JunctionEnd>> ends;
+        for (size_t k = 0; k < mesh.pieces.size(); k++) {
+            ends[node_key(mesh.pieces[k].start())].emplace_back(static_cast<long long>(k), End::start);
+            ends[node_key(mesh.pieces[k].end())].emplace_back(static_cast<long long>(k), End::end);
+        }
+        std::map<size_t, size_t> after, before;
+        for (const auto &kv : ends) {
+            if (kv.second.size() != 2) continue;
+            const auto dg = degree.find(kv.first);
+            if (dg == degree.end() || dg->second != 2) continue;
+            const JunctionEnd &x = kv.second[0], &y = kv.second[1];
+            if (x.second == y.second) continue;
+            const size_t pa = static_cast<size_t>(x.second == End::end ? x.first : y.first);
+            const size_t pb = static_cast<size_t>(x.second == End::end ? y.first : x.first);
+            if (pa != pb && link(pa, pb)) {
+                after[pa] = pb;
+                before[pb] = pa;
+            }
+        }
+        if (!after.empty()) {
+            struct Where {
+                long long piece;
+                long long offset;
+                double s;
+            };
+            std::vector<Where> where(mesh.pieces.size());
+            std::vector<SeamPiece> joined;
+            std::set<JunctionEnd> interior;
+            for (size_t index = 0; index < mesh.pieces.size(); index++) {
+                if (before.count(index)) continue;  // placed with its chain's head
+                std::vector<size_t> chain{index};
+                for (auto it = after.find(chain.back()); it != after.end(); it = after.find(chain.back())) {
+                    if (std::find(chain.begin(), chain.end(), it->second) != chain.end()) break;
+                    chain.push_back(it->second);
+                }
+                const long long next = static_cast<long long>(joined.size());
+                if (chain.size() == 1) {
+                    where[index] = {next, 0, 0.0};
+                    joined.push_back(mesh.pieces[index]);
+                    continue;
+                }
+                long long offset = 0;
+                double s = 0.0;
+                SeamPiece m;
+                const SeamPiece &head = mesh.pieces[chain.front()], &tail = mesh.pieces[chain.back()];
+                m.tag = head.tag;
+                m.first_node = head.first_node;
+                m.last_node = tail.last_node;
+                m.radius = head.radius;
+                m.points.assign(head.start(), head.start() + 3);
+                for (size_t q = 0; q < chain.size(); q++) {
+                    const SeamPiece &member = mesh.pieces[chain[q]];
+                    where[chain[q]] = {next, offset, s};
+                    offset += member.n_elements();
+                    s += member.length();
+                    m.points.insert(m.points.end(), member.end(), member.end() + 3);
+                    m.edge_counts.push_back(member.n_elements());
+                    m.tags.push_back(member.tag);
+                    if (q + 1 < chain.size()) interior.insert({static_cast<long long>(chain[q]), End::end});
+                    if (q > 0) interior.insert({static_cast<long long>(chain[q]), End::start});
+                }
+                joined.push_back(std::move(m));
+            }
+            mesh.pieces = std::move(joined);
+            for (auto &e : mesh.element_of)
+                if (e.first >= 0) {
+                    const Where &w = where[static_cast<size_t>(e.first)];
+                    e = {w.piece, w.offset + e.second};
+                }
+            for (auto it = piece_of_node.begin(); it != piece_of_node.end();) {
+                if (interior.count({it->second.first, it->second.second})) {
+                    it = piece_of_node.erase(it);
+                } else {
+                    it->second.first = where[static_cast<size_t>(it->second.first)].piece;
+                    ++it;
+                }
+            }
+            for (auto &kv : inside_piece) {
+                const Where &w = where[static_cast<size_t>(kv.second.first)];
+                kv.second = {w.piece, w.s + kv.second.second};
+            }
+            for (auto &kv : mesh.split_elements) {
+                kv.second.lower = where[static_cast<size_t>(kv.second.lower)].piece;
+                kv.second.upper = where[static_cast<size_t>(kv.second.upper)].piece;
+                kv.second.centre_piece = where[static_cast<size_t>(kv.second.centre_piece)].piece;
+            }
+        }
     }
     junctions_of(mesh);
 

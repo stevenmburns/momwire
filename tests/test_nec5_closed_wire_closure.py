@@ -14,8 +14,9 @@ two feeds alike to every digit.
 Held here: the mesh (one piece through the closure, elements in deck order),
 the printout (the closure-fed loop prints the interior-fed loop's numbers,
 its current table rotated), the closures that stay pieced (a port on the
-closure, another wire meeting it, an open arc), and the analogue the seam
-keeps on purpose: two collinear cards meeting one segment from the gap.
+closure, another wire meeting it, an open arc), and the analogue: two
+collinear cards meeting one segment from the gap, chained since momwire#2507
+(tests/test_nec5_chain_collinear_2507.py holds the chain).
 """
 
 import math
@@ -142,18 +143,17 @@ def _dipole(two_cards, n, a):
     )
 
 
-def test_two_collinear_cards_beside_the_gap_stay_split():
-    """The analogue the seam keeps: a dipole as two cards meeting at its
-    centre, fed at node 1 of the second, against one card fed at the same
-    point. The junction of two cards is not chained (`build_mesh`), so its
-    C0 split sits one segment from the gap and adds +0.34 omega eps0 a at
-    every mesh N 36 to 972 and both radii 3 mm and 1 cm (Zin 0.2 % at 3 mm,
-    0.7 % at 1 cm); NEC-5 (black box) prints the two spellings alike
-    (107.00 + j28.97 at 1 cm, N 36). A tripwire: chaining collinear cards
-    is a decision of its own, and this moves when it is made."""
+def test_two_collinear_cards_beside_the_gap_print_the_one_card_dipole():
+    """The analogue: a dipole as two cards meeting at its centre, fed at
+    node 1 of the second, against one card fed at the same point. Before
+    momwire#2507 the joint was a C0 junction one segment from the gap and
+    read +0.34 omega eps0 a at every mesh N 36 to 972 and both radii 3 mm
+    and 1 cm; NEC-5 (black box) prints the two spellings alike (107.00 +
+    j28.97 at 1 cm, N 36). Chained (Steve, 2026-12-30, option 1), the two
+    print alike here too. This was the tripwire the decision flipped."""
     a = 0.01
     s = OMEGA * EPS0 * a
     y2 = 1 / _input_z(_printout(_dipole(True, 36, a)))
     y1 = 1 / _input_z(_printout(_dipole(False, 36, a)))
     d = (y2 - y1) / s
-    assert 0.30 < d.imag < 0.42 and abs(d.real) < 0.05, d
+    assert abs(d) < 1e-3, d

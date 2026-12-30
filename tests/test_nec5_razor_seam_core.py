@@ -632,6 +632,7 @@ def test_the_constants_are_the_seams(tools):
     assert k["node_eps"] == _serve._NODE_EPS
     assert k["probe_volts"] == _serve._PROBE_VOLTS
     assert k["epsc_conductivity_factor"] == _serve.EPSC_CONDUCTIVITY_FACTOR
+    assert k["chain_sine"] == _serve._CHAIN_SINE
 
 
 # Default-lane budget is 5 s; CI median 19 s Linux, 16 s Windows, 9.5 s macOS (momwire 0.82.0 release prep).

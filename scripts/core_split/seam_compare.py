@@ -177,6 +177,12 @@ def python_mesh(prepared):
         "feeds": [s.index for s in mesh.feeds],
         "gaps": [s.index for s in mesh.gaps],
         "element_of": [tuple(e) for e in mesh.element_of],
+        # the chained pieces (momwire#2507): index, run edges, cards' tags
+        "chains": [
+            (i, tuple(p.edge_counts), tuple(p.tags))
+            for i, p in enumerate(mesh.pieces)
+            if p.edge_counts
+        ],
         "split_elements": {
             k: (v.lower, v.upper, v.centre_piece, v.centre_s)
             for k, v in mesh.split_elements.items()
