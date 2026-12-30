@@ -408,6 +408,16 @@ _FIXTURE_GROUP_FILES = (
     # momwire#1131: the above-ground route's Sommerfeld cases share one grid
     # through a module fixture (~6 s to build on the laptop, one thread).
     "test_route_above_ground_1131.py",
+    # momwire 0.111.0 release prep, from scripts/test_durations.py's
+    # setup+teardown tables: each of these builds a module fixture that the
+    # per-run module total showed being paid on two or more workers
+    # (transmitted_row0 91 s against 44 s for one build).
+    "test_transmitted_row0_2215.py",
+    "test_refusal_coverage_0800.py",
+    "test_mixed_fill_fused_1224.py",
+    "test_point_sheet_1224.py",
+    "test_sheet_plan_cxx_2289.py",
+    "test_transmitted_fills_568.py",
 )
 
 

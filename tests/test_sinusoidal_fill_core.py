@@ -391,7 +391,11 @@ CASES = [
 # Default-lane budget is 5 s; CI median 7.1 s Linux for crossing_folded_dense
 # (momwire 0.85.0 release prep) and 7.2 s for crossing_folded_sparse (0.87.0
 # prep). The other cases stay as the PR guard.
-_SLOW = {"crossing_folded_dense", "crossing_folded_sparse"}
+_SLOW = {
+    "crossing_folded_dense",
+    "crossing_folded_sparse",
+    "mixed_dense",  # median 5.1 s at 0.111.0; mixed_sparse_ld5 stays
+}
 
 
 @pytest.mark.parametrize(

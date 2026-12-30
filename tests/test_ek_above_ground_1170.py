@@ -386,6 +386,7 @@ def test_razor_crossing_deck_changes_kernel_at_the_node():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.slow  # median 8.3 s on the PR lane at 0.111.0
 def test_sg_far_buried_wire_reproduces_the_above_ground_extended_answer():
     """Gate 4 on Sin-Galerkin's detached route: the above class's own block
     is the above-only deck's, so the extended kernel's shift is the

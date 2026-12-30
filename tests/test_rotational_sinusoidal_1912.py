@@ -563,7 +563,11 @@ def test_the_flag_off_runs_no_route_code(monkeypatch):
     d.compute_impedance_swept(d.k * np.array([0.9, 1.1]))
 
 
-@pytest.mark.parametrize("deck", ["crossing", "detached"])
+@pytest.mark.parametrize(
+    "deck",
+    # detached: median 9.1 s on the PR lane at 0.111.0
+    ["crossing", pytest.param("detached", marks=pytest.mark.slow)],
+)
 def test_the_compact_mixed_fill_rows_are_the_dense_rows(deck):
     """`_assemble_Z_mixed(obs_rows=)` against the square mixed fill's rows:
     the class bands, the transmitted blocks and the crossing rows each

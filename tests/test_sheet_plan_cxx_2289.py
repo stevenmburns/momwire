@@ -220,7 +220,11 @@ def test_the_cxx_census_is_the_python_census(monkeypatch, census_inputs, levers)
         assert all(took.values()), took
 
 
-@pytest.mark.parametrize("deck", list(DECKS))
+@pytest.mark.parametrize(
+    "deck",
+    # radials: median 6.5 s on the PR lane at 0.111.0
+    [pytest.param(d, marks=pytest.mark.slow) if d == "radials" else d for d in DECKS],
+)
 def test_the_fill_through_the_cxx_plan_is_the_python_fill(monkeypatch, deck):
     Zc, _ = _z(monkeypatch, True, deck)
     Zp, _ = _z(monkeypatch, False, deck)

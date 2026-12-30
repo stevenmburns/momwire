@@ -183,6 +183,7 @@ def test_a_radial_field_merges_twins_within_the_drift(monkeypatch):
     assert dzin <= 1e-10, dzin
 
 
+@pytest.mark.slow  # median 5.0 s on the PR lane at 0.111.0
 def test_the_merge_is_what_saves(monkeypatch):
     """The negative control: with every triple its own representative the
     keyed plumbing still runs, but nothing merges, and the memo evaluates
@@ -195,6 +196,7 @@ def test_the_merge_is_what_saves(monkeypatch):
     assert st["evaluated"] > st["classes"]
 
 
+@pytest.mark.slow  # median 6.8 s on the PR lane at 0.111.0
 def test_the_asymmetric_control_merges_nothing(monkeypatch):
     """Each radial 1 % longer than the last: no two triples are congruent.
     Keyed regardless (the decline off), the key merges none of them."""
@@ -205,6 +207,7 @@ def test_the_asymmetric_control_merges_nothing(monkeypatch):
     assert st["merged"] == 0
 
 
+@pytest.mark.slow  # median 12.9 s on the PR lane at 0.111.0
 def test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes(monkeypatch):
     """With the decline as shipped, the same deck's sample finds no class
     smaller than its distinct triples, so every `_main_split` declines and
@@ -219,6 +222,7 @@ def test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes(monkeypatch):
     assert zin1 == zin0
 
 
+@pytest.mark.slow  # median 14.2 s on the PR lane at 0.111.0
 def test_two_radii_and_the_buried_side_key_too(monkeypatch):
     """r_soil 0.002: the two-radius pair evaluates its main per radius, each
     `_main_split` with its own class map."""
@@ -309,6 +313,7 @@ def test_pair_reuse_is_the_switch(monkeypatch):
         make(cross_triple_reuse=True)
 
 
+@pytest.mark.slow  # median 16.3 s on the PR lane at 0.111.0
 def test_the_removed_variable_warns_and_does_nothing(monkeypatch):
     """MOMWIRE_X_CROSS_TRIPLE_REUSE set: a FutureWarning naming
     MOMWIRE_X_PAIR_REUSE, once per process, and the fill is the one with
@@ -343,7 +348,11 @@ def test_the_removed_variable_warns_and_does_nothing(monkeypatch):
     assert np.asarray(Z1).tobytes() == Z0.tobytes()
 
 
-@pytest.mark.parametrize("dialect", ["nec5", "nec4"])
+@pytest.mark.parametrize(
+    "dialect",
+    # nec4: median 14.0 s on the PR lane at 0.111.0; nec5 stays there
+    ["nec5", pytest.param("nec4", marks=pytest.mark.slow)],
+)
 def test_the_served_note_says_the_cross_family_was_keyed(monkeypatch, dialect):
     """Line 3 of the printout (momwire#2186): keyed, `pair_reuse` was used,
     and the note says which reuse inside its one line; declined, it names
@@ -489,6 +498,7 @@ def test_the_triple_key_map_is_the_numpy_route_to_the_bit(monkeypatch, merge):
     assert st_fast["classes"] == n_fast > 0
 
 
+@pytest.mark.slow  # median 5.1 s on the PR lane at 0.111.0
 def test_the_keyed_fill_takes_the_triple_key_map(monkeypatch):
     acc = getattr(_accel, "acc", None)
     if acc is None or not hasattr(acc, "TripleKeyMap"):

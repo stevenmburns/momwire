@@ -69,7 +69,14 @@ def _fill(make, **flags):
     return np.array(Z, copy=True), dict(rz._BELOW_FOLD_ROUTES)
 
 
-@pytest.mark.parametrize("case", sorted(DECKS))
+@pytest.mark.parametrize(
+    "case",
+    # hub_gauss: median 5.9 s on the PR lane at 0.111.0
+    [
+        pytest.param(c, marks=pytest.mark.slow) if c == "hub_gauss" else c
+        for c in sorted(DECKS)
+    ],
+)
 def test_the_fused_fold_is_the_numpy_pair_to_the_bit(case):
     make = DECKS[case]
     ref, r0 = _fill(make, _BELOW_FOLD_FUSED=False)

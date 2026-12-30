@@ -75,6 +75,7 @@ def _same(a, b):
     )
 
 
+@pytest.mark.slow  # median 11.3 s on the PR lane at 0.111.0
 @pytest.mark.skipif(
     acc is not None and _aca.numpy_blas() is None,
     reason="numpy's BLAS not found beside numpy (macOS wheels): the C++ ACA declines",
