@@ -2113,8 +2113,10 @@ def test_bend_exact_kernel_moves_the_answer_where_python_acts(
     deck, tmp_path, monkeypatch
 ):
     """The executable unset (on by default) against "0", every byte: line 2
-    is the same; the rest moves on every deck but the buried ones, where both
-    routes step aside (Python's do too). "1" is the unset printout."""
+    is the same; the rest moves on every deck but bs2's buried one, where
+    both routes step aside (Python's do too). razor2p corrects a buried bend
+    in each medium's own fill on both routes (the #2498 follow-up), so its
+    buried decks move. "1" is the unset printout."""
     monkeypatch.delenv(_BEND, raising=False)
     got = {}
     for state in ("0", "1", None):
@@ -2134,7 +2136,7 @@ def test_bend_exact_kernel_moves_the_answer_where_python_acts(
     ]
     body_on = [ln for i, ln in enumerate(on) if i != 1 and not _TIMED.match(ln)]
     body_off = [ln for i, ln in enumerate(off) if i != 1 and not _TIMED.match(ln)]
-    if deck.stem.startswith("buried"):
+    if deck.stem.startswith("buried") and deck.parent.name.startswith("bend_"):
         assert body_on == body_off
     else:
         assert body_on != body_off
