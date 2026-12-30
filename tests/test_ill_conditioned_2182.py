@@ -76,7 +76,7 @@ def test_the_bar_is_a_decade_under_the_printouts_drift():
 @pytest.mark.parametrize(
     ("rcond", "expect"),
     [
-        (0.5 * EPS, scipy.linalg.LinAlgWarning),
+        (0.5 * EPS, _lapack.NumericallySingular),
         (10 * EPS, _lapack.IllConditioned),
         (0.5 * EPS / _lapack.ROUNDING_BAR, _lapack.IllConditioned),
         (2.0 * EPS / _lapack.ROUNDING_BAR, None),

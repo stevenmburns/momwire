@@ -615,7 +615,9 @@ the only one for the route.
 
 Besides refusals, momwire raises **advisories**: a warning about the mesh,
 the kernel or a feed that does not stop the solve, such as `DuplicateWire`,
-`CoarseCrossingNode` or `GapMeshFloor`. They never go in the printout, so it
+`CoarseCrossingNode` or `GapMeshFloor`, or the condition advisories
+`IllConditioned` and `NumericallySingular`, which say the answer may move
+with rounding and how to check it. They never go in the printout, so it
 stays in the engine's own layout. By default the engine writes none of them.
 To see them, set `MOMWIRE_ADVISORIES` before your program starts:
 

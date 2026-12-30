@@ -107,7 +107,8 @@ contract:
   exactly singular matrix raises ``LinAlgError("singular matrix")``, as
   ``solve`` does, and the condition estimate runs as `solve`'s does.
 - ``solve``: ``check_finite``, ``LinAlgError`` on an exactly singular
-  matrix, and the ill-conditioning ``LinAlgWarning`` when the reciprocal
+  matrix, and the named `NumericallySingular` advisory (a ``LinAlgWarning``,
+  in place of scipy's bare one, momwire#2473) when the reciprocal
   condition estimate (a 1-norm and gecon, scipy's LAPACK reading the
   factors) falls below machine epsilon, or the named `IllConditioned`
   advisory when it is above epsilon but low enough to cost printed digits
@@ -530,7 +531,7 @@ def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
 SINGULAR = "singular matrix"
 
 
-def lu_factor_strict(a, overwrite_a=False, check_finite=True):
+def lu_factor_strict(a, overwrite_a=False, check_finite=True, *, preconditioner=False):
     """`lu_factor`, under the one singular-matrix policy every dense route
     shares (momwire#1981): an exactly zero pivot raises
     ``LinAlgError(SINGULAR)`` instead of returning factors whose solve is
@@ -542,7 +543,15 @@ def lu_factor_strict(a, overwrite_a=False, check_finite=True):
     the matrix norm is taken before getrf can overwrite ``a``, gecon reads
     the factors, and the estimate warns as `solve`'s does (`_warn_ill`).
     Off (``MOMWIRE_CONDITION_CHECK=0``), neither is taken: momwire#1290's
-    saving, memory-bound O(N^2) passes that drive only a warning.
+    saving, memory-bound O(N^2) passes that drive only a warning. With no
+    rcond there is no advisory either: a numerically singular matrix is then
+    factored silently (`NumericallySingular` and `IllConditioned` both need
+    the estimate), and only an exactly singular one refuses.
+
+    ``preconditioner=True`` is for a factor that is not the solve (the
+    array-block preconditioner, whose answer GMRES checks by its residual):
+    below epsilon it keeps scipy's bare ill-conditioning ``LinAlgWarning``,
+    since `NumericallySingular`'s advice is about a solve's answer.
 
     The norm is the threaded in-place pass `solve_transposed` reads
     (`_finite_1norm_c`): ``‖a‖∞`` of an F-ordered ``a`` (the dense fills'
@@ -577,7 +586,7 @@ def lu_factor_strict(a, overwrite_a=False, check_finite=True):
     if anorm is not None:
         gecon = scipy.linalg.get_lapack_funcs("gecon", (lu,))
         rcond, _info = gecon(lu, anorm, norm=norm)
-        _warn_ill(rcond, lu.dtype, None, stacklevel=3)
+        _warn_ill(rcond, lu.dtype, None, stacklevel=3, bare=preconditioner)
     return lu, piv
 
 
@@ -725,7 +734,14 @@ def condition_check() -> bool:
     golden corpora (momwire#2182, ``scratch/2182-condition``) the pivot
     ratio the screen reads sat between 5 and 1.5e5 times gecon's rcond, so
     no screen bar both catches an rcond at `ROUNDING_BAR`'s level and lets
-    ordinary decks (the whip's ratio is 7e-4) skip the estimate."""
+    ordinary decks (the whip's ratio is 7e-4) skip the estimate.
+
+    Off, the advisories go with the estimate (momwire#2473):
+    `lu_factor_strict` / `factor_and_solve` (the Galerkin, B-spline and
+    razor2p solves, the sector and mirror routes) take no rcond, so they
+    warn neither `NumericallySingular` nor `IllConditioned`, while `solve` /
+    `solve_transposed` still estimate, and warn, when the pivot screen flags
+    the factors. The answer is the same bits either way."""
     return os.environ.get(CONDITION_CHECK_ENV, "") != "0"
 
 
@@ -733,9 +749,55 @@ class IllConditioned(UserWarning):
     """The solved matrix is ill-conditioned enough that rounding alone may
     move the printed answer (momwire#2182): gecon's condition estimate kappa
     has kappa * eps above `ROUNDING_BAR`, while rcond is still above machine
-    epsilon (below it, scipy's ``LinAlgWarning`` says the matrix is
-    numerically singular). An advisory: the answer is the same bits with or
-    without it, and nothing is remeshed or refused."""
+    epsilon (below it, `NumericallySingular` says the matrix is numerically
+    singular). An advisory: the answer is the same bits with or without it,
+    and nothing is remeshed or refused."""
+
+
+def _numerically_singular_class():
+    """`NumericallySingular`, built on first use: its base is scipy's
+    ``LinAlgWarning``, and importing scipy.linalg costs more than importing
+    momwire, so the class is made when something first names it (the
+    module's ``__getattr__``, or `_warn_ill`, which imports scipy.linalg
+    anyway) and then kept as a module attribute like any other."""
+    cls = globals().get("NumericallySingular")
+    if cls is not None:
+        return cls
+    from scipy.linalg import LinAlgWarning
+
+    class NumericallySingular(LinAlgWarning):
+        """The solved matrix is numerically singular (momwire#2473): gecon's
+        rcond is below the machine epsilon of the solve's dtype
+        (`numerically_singular`). Emitted in place of scipy's bare
+        ``LinAlgWarning`` ("An ill-conditioned matrix detected"), with the
+        condition number, why the answer at the feed may still hold, and how to
+        check it. An advisory, as `IllConditioned` is: the answer is the same
+        bits with or without it, and nothing is remeshed or refused (Steve,
+        12-30, reversing the 12-29 refusal).
+
+        A ``LinAlgWarning`` subclass, and deliberately NOT an `IllConditioned`
+        one:
+
+        - it replaces scipy's warning one for one, so every filter, ``except``
+          or ``pytest.warns`` on ``LinAlgWarning`` (scipy's users, and this
+          repository's tests) catches it exactly as it caught the bare one;
+        - the two tiers are disjoint by construction (one estimate warns at
+          most one of them), and a filter that silences `IllConditioned` never
+          silenced the below-epsilon warning, so it does not start to now;
+        - defined in ``momwire``, so a consumer that keeps momwire's own
+          advisories by module (antennaknobs' recorder) now keeps this one too,
+          where scipy's bare warning was passed through as foreign.
+        """
+
+    NumericallySingular.__qualname__ = "NumericallySingular"
+    globals()["NumericallySingular"] = NumericallySingular
+    return NumericallySingular
+
+
+def __getattr__(name):
+    if name == "NumericallySingular":
+        return _numerically_singular_class()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 #: The bar on kappa * eps (eps = machine epsilon) above which a solve warns
@@ -765,12 +827,37 @@ def _ill_conditioned_text(rcond: float, eps: float) -> str:
     lost = kappa * eps
     return (
         f"the matrix is ill-conditioned (condition number about {kappa:.0e}): "
-        f"rounding alone may move the answer by about {lost:.0e} of itself, "
-        "so the last printed digits may be numerical noise (a five-figure "
-        f"printout is safe below about {ROUNDING_BAR:.0e}; momwire#2182). "
-        "The usual cause is a segment much shorter than its wire radius, or "
-        "a deck much smaller than the wavelength (near-static). Advisory: "
-        "nothing is remeshed or refused."
+        f"rounding may move the answer by up to about {lost:.0e} of itself, "
+        "so the last printed digits may move (a five-figure printout is safe "
+        f"below about {ROUNDING_BAR:.0e}; momwire#2182). The bound is often "
+        "pessimistic for the answer at the feed: check it by refining the "
+        "mesh, or by lengthening or removing the short segment, and seeing "
+        "that the answer holds. The usual cause is a segment much shorter "
+        "than its wire radius, or a deck much smaller than the wavelength "
+        "(near-static). Advisory: nothing is remeshed or refused."
+    )
+
+
+def numerically_singular(rcond: float, dtype=np.float64) -> bool:
+    """Whether a condition estimate calls the matrix numerically singular
+    (momwire#2473): rcond strictly below the machine epsilon of ``dtype``,
+    scipy's own bar for its ill-conditioning warning. A NaN rcond is not (it
+    says nothing)."""
+    return bool(rcond < np.finfo(dtype).eps)
+
+
+def _numerically_singular_text(rcond: float, eps: float) -> str:
+    kappa = 1.0 / rcond if rcond > 0 else float("inf")
+    return (
+        f"the matrix is numerically singular (condition number about "
+        f"{kappa:.0e}, above 1/epsilon = {1.0 / eps:.0e}). The answer at the "
+        "feed may still hold: a near-null direction that the drive does not "
+        "excite leaves it intact. Check it by refining the mesh, or by "
+        "lengthening or removing the short segment, and seeing that the "
+        "answer holds. The usual cause is a segment much shorter than its "
+        "wire radius, or a deck much smaller than the wavelength "
+        "(near-static). Advisory: nothing is remeshed or refused "
+        "(momwire#2473)."
     )
 
 
@@ -1381,7 +1468,7 @@ def solve_transposed(a, b):
     - an exactly singular ``a`` raises ``LinAlgError("singular matrix")``;
     - the condition estimate runs under :func:`condition_check` or when
       :func:`_pivots_suspect` flags the factors, and an rcond below machine
-      epsilon warns. It estimates `solve`'s quantity, rcond₁(a): on factors
+      epsilon warns `NumericallySingular`. It estimates `solve`'s quantity, rcond₁(a): on factors
       of ``aᵀ`` that is gecon with norm='I' and anorm = ‖aᵀ‖_∞ = ‖a‖₁, the
       maximum column sum of ``a`` read in place (:func:`_finite_1norm_c`,
       the bits `solve` hands its gecon).
@@ -1665,18 +1752,26 @@ def _gecon_beside(gecon, lu, anorm, norm="1"):
     return join
 
 
-def _warn_ill(rcond, dtype, x, stacklevel=4):
+def _warn_ill(rcond, dtype, x, stacklevel=4, bare=False):
     """What one condition estimate warns, named at the dense route's caller
     (``stacklevel`` as `warnings.warn` counts it from here); returns `x`.
 
-    rcond below machine epsilon: the ill-conditioning ``LinAlgWarning``, as
-    scipy.linalg.solve raises it. Above epsilon but with kappa * eps over
-    `ROUNDING_BAR`: the named `IllConditioned` advisory (momwire#2182). A
-    NaN rcond warns neither, as before."""
+    rcond below machine epsilon (`numerically_singular`): the named
+    `NumericallySingular` advisory, in place of scipy's bare
+    ``LinAlgWarning`` (momwire#2473); ``bare=True`` (a factor that is not
+    the solve: the array-block preconditioner) keeps scipy's bare warning.
+    Above epsilon but with kappa * eps over `ROUNDING_BAR`: the named
+    `IllConditioned` advisory (momwire#2182). A NaN rcond warns neither, as
+    before. Exactly one warning or none, and never a value change."""
     from scipy.linalg import LinAlgWarning
 
     eps = np.finfo(dtype).eps
-    if rcond < eps:
+    if numerically_singular(rcond, dtype) and not bare:
+        warnings.warn(
+            _numerically_singular_class()(_numerically_singular_text(rcond, eps)),
+            stacklevel=stacklevel,
+        )
+    elif numerically_singular(rcond, dtype):
         warnings.warn(
             f"An ill-conditioned matrix detected: rcond = {rcond:.6g}.",
             LinAlgWarning,

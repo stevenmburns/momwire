@@ -161,7 +161,7 @@ def test_solve_is_the_unprepared_solve_raises_and_warns_alike(
     # The cases mean something: the warning and the error both occur.
     monkeypatch.setattr(_lapack, "_SOLVE_PREP_ACCEL", True)
     cases = _cases(dtype)
-    assert _outcome(_lapack.solve, *cases["ill"])[2] == ["LinAlgWarning"]
+    assert _outcome(_lapack.solve, *cases["ill"])[2] == ["NumericallySingular"]
     assert _outcome(_lapack.solve, *cases["fine"])[2] == []
     assert _outcome(_lapack.solve, *cases["nan"])[1] is ValueError
 
@@ -206,4 +206,4 @@ def test_gecon_beside_getrs_is_the_serial_solve(case, monkeypatch):
     assert started == [1]
     assert beside[1:] == serial[1:]
     assert beside[0].tobytes() == serial[0].tobytes()
-    assert beside[2] == (["LinAlgWarning"] if case == "ill" else [])
+    assert beside[2] == (["NumericallySingular"] if case == "ill" else [])
