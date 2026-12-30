@@ -502,7 +502,11 @@ const cd *fill_part(const Front &s, SolveContext &ctx, uintptr_t cancel_flag,
     }
     if (s.exact && bm == nullptr) {
         // `Z_a = free; Z_a += exact correction; Z_a -= image` (momwire#1619)
-        ctx.fill(in, [&](cd *z) { add_exact_correction(s, s.exact_plan, z, cancel_flag); });
+        ctx.fill(in, [&](cd *z) {
+            add_exact_correction(s, s.exact_plan, z, cancel_flag);
+            // momwire#2494: the bent pairs of the same fill, after it.
+            if (s.bend) add_bend_correction(s, *s.bend_plan, z, cancel_flag);
+        });
         return ctx.z();
     }
     if (bm != nullptr) {
@@ -524,7 +528,11 @@ const cd *fill_part(const Front &s, SolveContext &ctx, uintptr_t cancel_flag,
         below.k = bm->k_m.real();
         below.c_A = bm->c_a;
         below.c_Phi = bm->c_phi;
-        ctx.fill(in, [&](cd *z) { add_exact_correction(s, s.exact_plan, z, cancel_flag, &below); });
+        ctx.fill(in, [&](cd *z) {
+            add_exact_correction(s, s.exact_plan, z, cancel_flag, &below);
+            // momwire#2494: the bent pairs at the same Re(k_m), c_A, c_Phi.
+            if (s.bend) add_bend_correction(s, *s.bend_plan, z, cancel_flag, &below);
+        });
         return ctx.z();
     }
     ctx.fill(in);
@@ -664,6 +672,11 @@ MediumPart medium_part(const Front &f, bool below) {
         const std::string why = build_exact_plan(s, s.exact_plan);
         if (!why.empty()) throw std::runtime_error(std::string(below ? "buried below" : "buried above") + " medium: " + why);
     }
+    // momwire#2494: the bent pairs of this medium's own fill, where the
+    // coaxial correction runs (`_add_bend_exact_kernel(Z_m, geom_m,
+    // chop=chop_m)`); a pair spanning the interface is in neither plan.
+    s.bend = s.exact && f.bend;
+    s.bend_plan = s.bend ? bend_plan_for(s) : nullptr;
     if (!below && s.compose) {
         const std::string why = s.prepare_compose(s.n_qp_sommerfeld);
         if (!why.empty()) throw std::runtime_error("buried above medium: " + why);

@@ -1820,7 +1820,10 @@ FEATURES: dict[str, Feature] = {
         # carry both halves, bs2's solve on the two bs2 executables
         # (`_bend_bs2_core.h`) and razor2p's front fill on nec5-razor2p
         # (`_razor_bend_core.h`, the same pair loop, Python's bytes on the
-        # seam gate). Its EXE_FEATURES row (reach 9, on by default) has
+        # seam gate), its buried fill included, medium by medium
+        # (`_razor_buried_core.cpp`, held to the launcher on the buried
+        # decks of tests/test_razor_bend_exact_kernel_exe_2494.py). Its
+        # EXE_FEATURES row (reach 9, on by default) has
         # nec5-bs2, nec42-bs2 and nec5-razor2p run it as their launchers do,
         # unless MOMWIRE_X_BEND_EXACT_KERNEL is set off; line 2 names it in
         # neither case (`default_requested` seeds the C++ routes). Both
