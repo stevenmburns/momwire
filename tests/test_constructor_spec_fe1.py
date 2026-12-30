@@ -20,6 +20,7 @@ Specs are invented.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -204,6 +205,15 @@ def _plain(v):
     return [type(v).__name__, repr(v)]
 
 
+def _numpy_neutral(msg):
+    """``msg`` with numpy's casting-rule name blanked. numpy's own TypeError
+    names the rule it checked (``'safe'`` up to 2.5, ``'same_kind'`` from 2.6),
+    which records the installed numpy rather than the spec's refusal."""
+    return re.sub(
+        r"according to the rule '\w+'", "according to the rule <casting>", msg
+    )
+
+
 def _record(name, case):
     cls, fixed = FAMILIES[name]
     kw = {**BASE, **fixed, **case}
@@ -212,7 +222,7 @@ def _record(name, case):
         try:
             s = cls(**kw)
         except Exception as exc:  # noqa: BLE001 - every refusal is the record
-            return {"raises": [type(exc).__name__, str(exc)]}
+            return {"raises": [type(exc).__name__, _numpy_neutral(str(exc))]}
     return {
         "ok": {
             "n_per_edge_per_wire": _plain(s.n_per_edge_per_wire),
