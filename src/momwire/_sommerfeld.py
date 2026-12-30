@@ -176,6 +176,14 @@ _SOMM_NTH0_CAP = 13
 # 2 the soil-keyed grazing band. Bump it with any layout change.
 _SOMM_GRID_LAYOUT = 2
 
+# STUDY HOOK (momwire#2525 item 3, not for merge): scale factors on the steep
+# outer zones' spacings, MOMWIRE_SOMM_STUDY="dth4=0.5,dr4=1,dth6=1,dr6=1".
+# Run with MOMWIRE_SOMM_CACHE=0: the disk key does not carry these.
+_STUDY = {k: 1.0 for k in ("dth4", "dr4", "dth5", "dr5", "dth6", "dr6")}
+for _kv in filter(None, (os.environ.get("MOMWIRE_SOMM_STUDY") or "").split(",")):
+    _k, _v = _kv.split("=")
+    _STUDY[_k.strip()] = float(_v)
+
 # Frequency-axis grid reuse (issue #159, phase 2). In wavelength coordinates
 # the four surfaces obey S = omega * mu * G(eps_t; R1/lambda, theta): omega
 # and mu enter iv_surfaces_direct only through the linear eq-123
@@ -1241,13 +1249,34 @@ class SommerfeldGrid:
             (0.0, self.r_break, dr_graze, 0.0, split, dth_graze),
             (0.0, self.r_break, dr0, split, 90.0, 10.0),
             (self.r_break, self.r_near, min(0.05 * lam, beat / 6.0), 0.0, split, dth2),
-            (self.r_break, self.r_near, min(0.1 * lam, beat / 6.0), split, 90.0, 10.0),
+            (
+                self.r_break,
+                self.r_near,
+                min(0.1 * lam, beat / 6.0) * _STUDY["dr4"],
+                split,
+                90.0,
+                10.0 * _STUDY["dth4"],
+            ),
         ]
         if self.r1_max > self.r_near * (1.0 + 1e-9):
             dr_far = _SOMM_DR_FAR_LAMBDA * lam
             layout += [
-                (self.r_near, self.r1_max, dr_far, 0.0, split, _SOMM_DTH_FAR_DEG),
-                (self.r_near, self.r1_max, dr_far, split, 90.0, 10.0),
+                (
+                    self.r_near,
+                    self.r1_max,
+                    dr_far * _STUDY["dr5"],
+                    0.0,
+                    split,
+                    _SOMM_DTH_FAR_DEG * _STUDY["dth5"],
+                ),
+                (
+                    self.r_near,
+                    self.r1_max,
+                    dr_far * _STUDY["dr6"],
+                    split,
+                    90.0,
+                    10.0 * _STUDY["dth6"],
+                ),
             ]
 
         self._regions = []
