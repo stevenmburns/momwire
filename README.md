@@ -462,6 +462,31 @@ advisories: the B-spline, Sinusoidal-Galerkin and razor2p solves then warn
 neither, while the sinusoidal and pulse solves still take the estimate when
 a free screen on the factorization's pivots says they look near-singular.
 
+### A point-gap feed on thick wire (`PointGapConvention`)
+
+A source of zero width (a delta gap or node gap, which is what an `EX` card
+or a `feeds` entry is) has a gap capacitance that grows without limit as
+the segments at it shrink, in every thin-wire engine: about 4·ωε₀a of
+susceptance for each e-fold, 8·ωε₀a for a base feed on a perfect ground
+(the gap and its image), and 4·ωεa with the soil's permittivity when
+buried. On thick wire that moves the answer: the point-gap impedance never
+converges with mesh, and engines whose gaps differ only in convention
+disagree at the same mesh: on a 1 cm dipole at 300 MHz, nec5-bs2's node gap
+reads about 10 % from razor2p, whose gap NEC-5 agrees with (momwire#2496).
+
+After each solve, momwire estimates the effect at every driven point gap as
+|Z|·κωεa, the relative change of Z for an e-fold of segment length, and
+warns `PointGapConvention` when the largest reaches 2 %: the 1 cm dipole
+reads 8 %, the same dipole of 1 mm wire 0.8 %. The text names the port, the
+estimate and the remedy: draw a finite gap (sources on several adjacent
+segments across a gap of fixed width, each with its share of the voltage),
+with which every engine converges to the same answer, or compare engines
+at the same drawn gap. A drawn gap's sources each read a fraction of its
+impedance, so a gap of enough segments is silent. It is one warning per
+solve, sweep or deck, an advisory only: nothing is changed or refused, and
+the answer is the same bits. The launchers show it on stderr when
+`MOMWIRE_ADVISORIES` asks, never in the printout.
+
 ### The same answer with or without AVX-512
 
 numpy and OpenBLAS switch to AVX-512 code on a processor that has it, and
