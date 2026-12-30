@@ -455,7 +455,9 @@ servers they start, the plain `momwire-nec2c` and `momwire-nec2c-<basis>`
 commands, the Windows drop-in, the Linux razor2p program and the test suite)
 turn it off on such a processor, by setting
 `NPY_DISABLE_CPU_FEATURES` and `OPENBLAS_CORETYPE=Haswell` before numpy
-loads, so the printout doesn't change with the processor. A value you set
+loads, so the printout doesn't change with the processor. On Windows only
+`OPENBLAS_CORETYPE` is set: numpy's Windows builds have no AVX-512 code to
+turn off. A value you set
 yourself is left alone, and on a processor without AVX-512 nothing is set.
 This doesn't cover everything. `python -m momwire...` run by
 hand, a resident server one of those started, and a program that imports

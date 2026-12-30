@@ -1769,7 +1769,8 @@ def obtain(path: str, server_command: list[str], log_path: str):
 # AVX-512 buys momwire nothing today (its own builds stop at avx2, and the
 # LU measured no gain), so on an AVX-512 CPU the entry points momwire owns
 # turn both off before anything imports numpy: NPY_DISABLE_CPU_FEATURES names
-# numpy's AVX-512 dispatch targets, and OPENBLAS_CORETYPE=Haswell holds every
+# numpy's AVX-512 dispatch targets (where it has any; numpy's Windows wheels
+# have none from 2.4), and OPENBLAS_CORETYPE=Haswell holds every
 # OpenBLAS in the process to the kernels an AVX2 CPU runs. On a CPU without
 # AVX-512 nothing is set, so nothing there can move; and a value the user
 # exported is never replaced (an empty NPY_DISABLE_CPU_FEATURES, or a named
@@ -1780,12 +1781,37 @@ def obtain(path: str, server_command: list[str], log_path: str):
 
 
 # numpy's AVX-512 dispatch targets, in the two vocabularies its releases have
-# used. A name the installed numpy does not dispatch earns an ImportWarning
-# (ignored by default, an error under `-W error`), so the list is chosen by
-# version: numpy 2.4 regrouped x86 into microarchitecture levels (X86_V4 is
-# AVX-512's), 2.3 added AVX512_SPR to the per-feature list, and anything older
-# dispatches the per-feature names without it.
+# used. A name the installed numpy does not dispatch earns a warning at import:
+# an ImportWarning (ignored by default) up to numpy 2.5, a printed UserWarning
+# from 2.6 (numpy gh-33027, "Warnings for unconsumed CPU features in
+# environment variables are now UserWarning" in the 2.6.0 release notes). So
+# the list must name exactly what the installed numpy dispatches, and it is
+# chosen by version: numpy 2.4 regrouped x86 into microarchitecture levels
+# (X86_V4 is AVX-512's), 2.3 added AVX512_SPR to the per-feature list, and
+# anything older dispatches the per-feature names without it.
+#
+# From 2.4 the list also depends on the compiler, hence the platform. The
+# dispatch lists below are the ones the PyPI wheels of 2.4.0, 2.5.5 and 2.6.0
+# carry (their own "dispatched optimizations (...)" text, the same in all
+# three), and numpy's meson_cpu/x86/meson.build says why:
+#
+# * Linux, manylinux x86_64 (gcc): X86_V3 X86_V4 AVX512_ICL AVX512_SPR.
+# * macOS x86_64 (Apple clang): X86_V3 X86_V4 AVX512_ICL. AVX512_SPR is
+#   dropped when the compiler fails its test program.
+# * Windows amd64 (MSVC): X86_V3 only. X86_V4 is "Considered broken by
+#   Highway on MSVC" and AVX512_ICL "unsupported by Highway on MSVC", so
+#   there is no AVX-512 dispatch to turn off and nothing is named.
+#
+# Before 2.4 the per-feature lists below serve every platform: a name one of
+# those releases does not dispatch costs only the ignored ImportWarning.
+# A numpy built elsewhere (conda-forge, a source build) can differ;
+# tests/test_avx512_off.py holds the installed numpy's own dispatch list to
+# what the pin names for it.
 _NPY_AVX512_V24 = ("X86_V4", "AVX512_ICL", "AVX512_SPR")
+_NPY_AVX512_V24_BY_PLATFORM = {
+    "win32": (),
+    "darwin": ("X86_V4", "AVX512_ICL"),
+}
 _NPY_AVX512_V23 = (
     "AVX512F",
     "AVX512CD",
@@ -1864,11 +1890,23 @@ def _numpy_version() -> str | None:
     return None
 
 
-def numpy_avx512_features(numpy_version: str | None) -> str:
+def numpy_avx512_features(
+    numpy_version: str | None, platform: str | None = None
+) -> str:
     """The NPY_DISABLE_CPU_FEATURES value naming every AVX-512 target the
-    given numpy release dispatches; both vocabularies when the version is
-    unknown (a frozen bundle without metadata), which costs only the ignored
-    ImportWarning for the names that release does not know."""
+    given numpy release dispatches on ``platform`` (default
+    ``sys.platform``), and nothing else; "" when it dispatches none (numpy
+    2.4 and later on Windows).
+
+    An unknown version (a frozen bundle without numpy's metadata) is taken
+    to be numpy 2.4 or later. Naming both vocabularies, as this once did,
+    is no longer cheap: from numpy 2.6 every name a release does not
+    dispatch prints a UserWarning at import. An older numpy handed the new
+    names keeps its AVX-512 paths, and says so only in an ignored
+    ImportWarning."""
+    import sys
+
+    platform = sys.platform if platform is None else platform
     parts = []
     for piece in (numpy_version or "").split(".")[:2]:
         digits = ""
@@ -1879,10 +1917,8 @@ def numpy_avx512_features(numpy_version: str | None) -> str:
         if not digits:
             break
         parts.append(int(digits))
-    if len(parts) < 2:
-        names = _NPY_AVX512_V24 + _NPY_AVX512_V23[:-2]
-    elif tuple(parts) >= (2, 4):
-        names = _NPY_AVX512_V24
+    if len(parts) < 2 or tuple(parts) >= (2, 4):
+        names = _NPY_AVX512_V24_BY_PLATFORM.get(platform, _NPY_AVX512_V24)
     elif tuple(parts) >= (2, 3):
         names = _NPY_AVX512_V23
     else:
@@ -1896,14 +1932,19 @@ def cpu_env(environ=None, *, avx512: bool | None = None) -> dict[str, str]:
 
     numpy refuses to start when both NPY_DISABLE_CPU_FEATURES and
     NPY_ENABLE_CPU_FEATURES are set, so a user's ENABLE list is left to
-    speak for itself.
+    speak for itself. Where the installed numpy dispatches no AVX-512
+    target (Windows), only OPENBLAS_CORETYPE is added.
     """
     environ = os.environ if environ is None else environ
     if not (cpu_has_avx512() if avx512 is None else avx512):
         return {}
     added = {}
     if NPY_DISABLE_ENV not in environ and NPY_ENABLE_ENV not in environ:
-        added[NPY_DISABLE_ENV] = numpy_avx512_features(_numpy_version())
+        # Nothing to name (numpy on Windows dispatches no AVX-512) sets
+        # nothing: an empty value is how a user opts out, and is identity.
+        names = numpy_avx512_features(_numpy_version())
+        if names:
+            added[NPY_DISABLE_ENV] = names
     if OPENBLAS_CORETYPE_ENV not in environ:
         added[OPENBLAS_CORETYPE_ENV] = OPENBLAS_CORETYPE
     return added

@@ -75,9 +75,13 @@ def test_the_entry_pins_before_numpy_is_imported():
     seen = _run("entry")
     assert seen["rc"] == 0
     disable, coretype = seen["env"]
-    assert disable, "NumPy was imported before the AVX-512 pin"
-    assert "AVX512" in disable or "X86_V4" in disable
-    assert coretype == mech.OPENBLAS_CORETYPE
+    assert coretype == mech.OPENBLAS_CORETYPE, (
+        "NumPy was imported before the AVX-512 pin"
+    )
+    # What the pin names for this numpy and platform; nothing at all where
+    # numpy dispatches no AVX-512 target (Windows, numpy 2.4 on).
+    want = mech.numpy_avx512_features(mech._numpy_version()) or None
+    assert disable == want
 
 
 def test_the_old_entry_could_not_have_pinned_in_time():
