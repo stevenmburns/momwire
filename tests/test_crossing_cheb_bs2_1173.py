@@ -242,10 +242,10 @@ def test_python_declines_as_off(tmp_path):
 
 @_needs_table
 def test_a_forced_decline_is_the_shipped_serve(tmp_path):
-    """A table held to 8 boxes declines midway through its fresh rows (hub8's
-    needs ~260): the boxes and counts it built are dropped before any fold, so
+    """A table held to 8 boxes declines midway through its fresh rows (rod2r's
+    needs more): the boxes and counts it built are dropped before any fold, so
     the matrix is the flag-off serve's, bit for bit."""
-    deck = DECKS / "hub8.nec"
+    deck = DECKS / "rod2r.nec"
     off, y_off, _ = _python(deck, tmp_path / "off", _clean_env(**OFF))
     on, y_on, info = _python(deck, tmp_path / "on", _clean_env(), cap=8)
     assert info["routes"] == {"declined": 1}, info
@@ -254,7 +254,7 @@ def test_a_forced_decline_is_the_shipped_serve(tmp_path):
     assert on == off
 
 
-def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
+def test_no_bundled_blas_serves_the_shipped_way(monkeypatch, request):
     """Where numpy bundles no OpenBLAS (`_aca.numpy_cblas` None), the flag on
     takes the shipped serve: the route says "no-blas", no table is built,
     and Y is the flag-off Y bit for bit. Runs everywhere: the lookup is
@@ -273,7 +273,11 @@ def test_no_bundled_blas_serves_the_shipped_way(monkeypatch):
         if k.startswith(_features.ENV_PREFIX):
             monkeypatch.delenv(k)
     monkeypatch.setattr(_aca, "numpy_cblas", lambda names: None)
-    text = (DECKS / "hub8.nec").read_text(encoding="latin-1")
+    text = (DECKS / "rod2r.nec").read_text(encoding="latin-1")
+    # rod2r is the small deck, under the size scope: lower the bound so the
+    # serve reaches the BLAS lookup.
+    bound = acc.crossing_cheb_set_min_node_pairs(1)
+    request.addfinalizer(lambda: acc.crossing_cheb_set_min_node_pairs(bound))
     pc.python_printout(text, basis="bs2")
     runs_off, runs_on = [], []
     monkeypatch.setenv(ENV, "0")

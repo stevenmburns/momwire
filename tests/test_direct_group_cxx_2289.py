@@ -78,7 +78,11 @@ def _bits(a):
     return np.ascontiguousarray(a).view(np.uint64)
 
 
-@pytest.mark.parametrize("deck", list(DECKS))
+@pytest.mark.parametrize(
+    "deck",
+    # radials: median 8.6 s on the PR lane at 0.111.0
+    [pytest.param(d, marks=pytest.mark.slow) if d == "radials" else d for d in DECKS],
+)
 def test_the_cxx_direct_tables_are_the_python_ones(monkeypatch, deck):
     Zc, mc, rc, sc, cc, kc = _fill(monkeypatch, True, deck)
     Zp, mp, rp, sp, cp, kp = _fill(monkeypatch, False, deck)

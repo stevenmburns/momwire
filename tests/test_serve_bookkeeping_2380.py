@@ -186,7 +186,7 @@ def test_team_sizes_write_one_printout(levers, monkeypatch):
 def test_two_geometries_at_once(levers):
     """Two threads, two geometries, each recording then replaying its plans
     while the other does: the store is shared, the plans are not."""
-    texts = [DECKS["sloping16"], _sloping(12, rot=0.3)]
+    texts = [_sloping(8), _sloping(6, rot=0.3)]
     refs = [_off(t) for t in texts]
     acc.bspline_clear_split_plans()
     acc.bspline_serve_bookkeeping(reset=True)

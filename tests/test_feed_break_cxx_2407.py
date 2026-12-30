@@ -320,7 +320,14 @@ def _fresh(deck, route, off, extra, tmp_path):
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
-@pytest.mark.parametrize("name", sorted(_CACHE_DECKS))
+@pytest.mark.parametrize(
+    "name",
+    # rf8_crossing: median 11.4 s on the PR lane at 0.111.0
+    [
+        pytest.param(n, marks=pytest.mark.slow) if n == "rf8_crossing" else n
+        for n in sorted(_CACHE_DECKS)
+    ],
+)
 def test_no_cache_serves_one_side_of_the_switch_to_the_other(
     name, monkeypatch, tmp_path
 ):

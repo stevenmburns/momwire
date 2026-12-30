@@ -187,6 +187,7 @@ def test_anchors_round_trip_through_the_disk(filled, monkeypatch):
     assert _somm_disk_cache.grid_digest(again) == _somm_disk_cache.grid_digest(g)
 
 
+@pytest.mark.slow  # median 6.1 s on the PR lane at 0.111.0
 def test_an_anchor_past_the_cap_declines_and_the_exact_grid_serves():
     # 2 lambda_p is 84 m at 7.1 MHz but 58 m at the stencil's top anchor.
     r = _req(F0, r_max=70.0)

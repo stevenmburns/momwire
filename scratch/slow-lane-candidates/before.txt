@@ -1,0 +1,539 @@
+== build_wheels / Windows: 2508 tests, 25 run(s)
+   median     p90    n runs  test
+     4.35    5.27   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_pec_limit
+     4.08    5.04   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_tracks_refl_coef
+     4.05    5.12   25   25  tests/test_hmatrix_ek_block_1362.py::test_an_ek_hmatrix_solve_is_the_reference_walk_to_the_bit[ladder]
+     3.85    4.76   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_y_matrix_identity[tikhonov]
+     3.57    5.30   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_y_matrix_identity[stable]
+     3.53    4.51   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_y_matrix_identity[raw]
+     3.52    4.23   25   25  tests/test_hmatrix_ek_block_1362.py::test_an_ek_hmatrix_solve_is_the_reference_walk_to_the_bit[flat]
+     3.35    4.26   25   25  tests/test_hmatrix.py::test_ground_hmatrix_still_compresses
+     3.11    5.49   25   25  tests/test_swept_ek_lanes_ladder_1362.py::test_an_ek_sweep_on_the_ladder_is_the_flat_sweep_within_the_derived_tolerance[junction_pec]
+     3.09    3.88   25   25  tests/test_hmatrix_ek_block_1362.py::test_the_ek_hmatrix_on_the_ladder_is_the_flat_one_within_the_derived_tolerance[None]
+     2.99    4.00   25   25  tests/test_nec5_deck_core.py::test_the_fixtures_include_both_outcomes
+     2.86    5.01   25   25  tests/test_swept_ek_lanes_ladder_1362.py::test_an_ek_sweep_on_the_ladder_is_the_flat_sweep_within_the_derived_tolerance[junction_free]
+     2.71    3.11   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_pec_limit
+     2.65    3.78   25   25  tests/test_exact_kernel_accel_1410.py::test_rows_match_the_numpy_block[graded, symmetric about the centre-False]
+     2.62    3.82   25   25  tests/test_exact_kernel_accel_1410.py::test_rows_match_the_numpy_block[graded, symmetric about the centre-True]
+     2.53    3.10   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_ground_y_matrix_identity[raw]
+     2.53    3.44   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_ground_y_matrix_identity[tikhonov]
+     2.47    3.23   25   25  tests/test_hmatrix.py::test_first_ring_preconditioner_reduces_iterations
+     2.45    2.97   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_far_plane_approaches_free_space
+     2.44    3.08   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_ground_y_matrix_identity[stable]
+     2.37    2.83   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_ground_y_matrix_identity[raw]
+     2.31    2.45   25   25  tests/test_serve_pool.py::test_idle_workers_are_reaped_on_the_idle_rule_keeping_one  [integration]
+     2.30    2.93   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_ground_y_matrix_identity[stable]
+     2.30    2.41   25   25  tests/test_serve_pool.py::test_the_cap_holds  [integration]
+     2.23    2.71   25   25  tests/test_field_galerkin_lanes_1290.py::test_g1290_f4_the_buried_z_with_and_without
+  ... 2483 more
+
+== build_wheels / macOS: 320 tests, 25 run(s)
+   median     p90    n runs  test
+     2.53    3.40   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_pec_limit
+     1.97    2.40   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_y_matrix_identity[tikhonov]
+     1.81    2.31   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_y_matrix_identity[stable]
+     1.51    2.57   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_y_matrix_identity[raw]
+     1.48    2.35   25   25  tests/test_hmatrix.py::test_ground_hmatrix_still_compresses
+     1.47    2.25   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_tracks_refl_coef
+     1.29    1.62   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_pec_limit
+     1.28    1.95   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_ground_y_matrix_identity[raw]
+     1.27    1.88   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_ground_y_matrix_identity[stable]
+     1.23    1.65   25   25  tests/test_momwire.py::test_bspline_d2_hentenna_enrichment_stable_variant
+     1.20    2.09   25   25  tests/test_momwire.py::test_bspline_enrichment_refl_coef_ground_y_matrix_identity[tikhonov]
+     1.13    1.61   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_far_plane_approaches_free_space
+     1.12    1.43   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_ground_y_matrix_identity[stable]
+     1.11    1.45   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_ground_y_matrix_identity[raw]
+     1.08    1.57   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_ground_y_matrix_identity[tikhonov]
+     1.03    1.31   25   25  tests/test_hmatrix.py::test_first_ring_preconditioner_reduces_iterations
+     0.94    1.40   25   25  tests/test_momwire.py::test_swept_dense_dispatch_agrees_with_the_accelerated_route[pec]
+     0.87    1.62   25   25  tests/test_momwire.py::test_bspline_enrichment_sommerfeld_ground_reciprocity
+     0.83    1.08   25   25  tests/test_hmatrix.py::test_ground_iteration_count_near_free_space
+     0.81    1.09   25   25  tests/test_momwire.py::test_sinusoidal_sommerfeld_remainder_replay_is_bit_equal[1]
+     0.68    0.89   25   25  tests/test_hmatrix.py::test_ground_eps_far_block_rank_growth_vs_pec
+     0.64    0.85   25   25  tests/test_momwire.py::test_bspline_d2_hentenna_singular_enrichment
+     0.61    0.83   25   25  tests/test_momwire.py::test_bspline_segment_gap_drive_is_the_exact_cell_average[1]
+     0.52    0.66   25   25  tests/test_momwire.py::test_bspline_enrichment_pec_ground_reciprocity
+     0.52    0.73   25   25  tests/test_momwire.py::test_swept_dense_dispatch_agrees_with_the_accelerated_route[free]
+  ... 295 more
+
+== test / Linux: 19412 tests, 25 run(s)
+   median     p90    n runs  test
+    23.77   30.59   26   25  tests/test_razor_core_standalone.py::test_the_transmitted_plan_and_projection_past_the_old_cap_are_pythons  <-- slow-lane candidate
+    18.25   22.82   26   25  tests/test_crossing_cheb_bs2_1173.py::test_no_bundled_blas_serves_the_shipped_way  <-- slow-lane candidate
+    17.51   25.12   26   25  tests/test_cxx_routes_two_threads_2289.py::test_a_python_fill_and_a_cxx_fill_at_once_neither_leak_nor_cross  <-- slow-lane candidate
+    16.32   19.91   26   25  tests/test_cross_triple_reuse_2237.py::test_the_removed_variable_warns_and_does_nothing  <-- slow-lane candidate
+    14.17   17.71   26   25  tests/test_cross_triple_reuse_2237.py::test_two_radii_and_the_buried_side_key_too  <-- slow-lane candidate
+    14.02   17.92   26   25  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec4]  <-- slow-lane candidate
+    13.77   18.30   26   25  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec5]  <-- slow-lane candidate
+    12.88   16.65   26   25  tests/test_cross_triple_reuse_2237.py::test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes  <-- slow-lane candidate
+    11.43   14.02   26   25  tests/test_feed_break_cxx_2407.py::test_no_cache_serves_one_side_of_the_switch_to_the_other[rf8_crossing]  <-- slow-lane candidate
+    11.36   14.15   26   25  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[shipped]  <-- slow-lane candidate
+    11.32   14.49   26   25  tests/test_aca_far_fixture_2289.py::test_the_deck_takes_the_cxx_aca_and_its_z_is_the_python_fills  <-- slow-lane candidate
+    10.91   14.35   26   25  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[aca-forced]  <-- slow-lane candidate
+    10.36   12.34   26   25  tests/test_crossing_cheb_bs2_1173.py::test_a_forced_decline_is_the_shipped_serve  <-- slow-lane candidate
+    10.21   13.73   26   25  tests/test_aca_far_fixture_2289.py::test_the_executables_crossing_serve_folds_the_same_z  <-- slow-lane candidate
+     9.12   11.59   26   25  tests/test_rotational_sinusoidal_1912.py::test_a_detached_two_media_deck_matches  <-- slow-lane candidate
+     9.11   11.49   26   25  tests/test_rotational_sinusoidal_1912.py::test_the_compact_mixed_fill_rows_are_the_dense_rows[detached]  <-- slow-lane candidate
+     8.79   11.28   26   25  tests/test_detached_range_2214.py::test_the_cached_grid_is_tabulated_to_the_bucket_on_its_own_theta_step[1.97-2.0-3.0]  <-- slow-lane candidate
+     8.61   11.82   26   25  tests/test_direct_group_cxx_2289.py::test_the_cxx_direct_tables_are_the_python_ones[radials]  <-- slow-lane candidate
+     8.31   11.90   26   25  tests/test_ek_above_ground_1170.py::test_sg_far_buried_wire_reproduces_the_above_ground_extended_answer  <-- slow-lane candidate
+     7.60    9.79   26   25  tests/test_razor_core_standalone.py::test_the_transmitted_table_in_cxx_alone_is_pythons[one-rung]  <-- slow-lane candidate
+     7.59    9.29   26   25  tests/test_cross_triple_reuse_2237.py::test_a_radial_field_merges_twins_within_the_drift  <-- slow-lane candidate
+     7.03    9.46   26   25  tests/test_aca_far_cxx_2289.py::test_cxx_route_is_the_python_loop_bit_for_bit  <-- slow-lane candidate
+     7.00    8.83   26   25  tests/test_crossing_cheb_bs2_1173.py::test_python_takes_the_table_within_the_drift[hub8_one]  <-- slow-lane candidate
+     6.99    8.88   26   25  tests/test_crossing_cheb_bs2_1173.py::test_python_takes_the_table_within_the_drift[hub8]  <-- slow-lane candidate
+     6.79    8.78   26   25  tests/test_cross_triple_reuse_2237.py::test_pair_reuse_is_the_switch  <-- slow-lane candidate
+  ... 19387 more
+
+== test-crossgate / Linux: 38 tests, 25 run(s)
+   median     p90    n runs  test
+     7.78   10.67   25   25  tests/test_ble_1937_838.py::test_some_plausible_permittivity_puts_both_screens_on_their_figures  [crossgate,slow]
+     4.45    5.52   25   25  tests/test_crossing_serve_524.py::test_g674_2_soil_a_fan_anchor  [crossgate,slow]
+     3.94    4.83   25   25  tests/test_coated_wire_radius_865.py::test_the_equivalent_radius_closes_the_reactance_and_does_not_worsen_R  [crossgate,slow]
+     2.90    3.61   25   25  tests/test_surface_radials_865.py::test_the_surface_row_sits_within_our_stated_envelope[4]  [crossgate,slow]
+     2.28    4.61   25   25  tests/test_n6lf_elevated_2009.py::test_the_resistance_falls_monotonically_with_radial_height  [crossgate,slow]
+     2.18    3.11   25   25  tests/test_ble_1937_838.py::test_ble_fig36_shape_against_the_1937_measurement  [crossgate,slow]
+     1.52    2.13   25   25  tests/test_ble_1937_838.py::test_ble_fig37_shape_against_the_1937_measurement  [crossgate,slow]
+     1.47    2.01   25   25  tests/test_n6lf_elevated_2009.py::test_each_row_sits_within_our_stated_envelope[48]  [crossgate,slow]
+     0.97    1.44   25   25  tests/test_ble_1937_838.py::test_the_ble_plateau_is_converged_in_quadrature  [crossgate,slow]
+     0.97    1.23   25   25  tests/test_surface_radials_865.py::test_the_surface_row_sits_within_our_stated_envelope[16]  [crossgate,slow]
+     0.72    1.02   25   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[ble45-n15]  [crossgate,slow]
+     0.69    0.98   25   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[fan-n2]  [crossgate,slow]
+     0.59    0.86   25   25  tests/test_ble_1937_838.py::test_the_45_ft_screen_survives_a_high_conductivity_soil  [crossgate,slow]
+     0.41    0.52   25   25  tests/test_surface_radials_865.py::test_the_surface_row_sits_within_our_stated_envelope[8]  [crossgate,slow]
+     0.38    0.49   25   25  tests/test_surface_radials_865.py::test_degree_1_is_the_second_reading  [crossgate,slow]
+     0.36    0.45   25   25  tests/test_surface_radials_865.py::test_the_grass_term_is_why_this_is_indicative_and_not_predictive  [crossgate,slow]
+     0.32    0.43   25   25  tests/test_crossing_aca_688.py::test_g688_5_dense_mesh_engages_low_rank_and_holds_parity  [crossgate,slow]
+     0.24    0.32   25   25  tests/test_crossing_aca_688.py::test_g688_4_split_matches_dense_on_the_adjudication_decks  [crossgate,slow]
+     0.22    0.33   25   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[ble45-n2]  [crossgate,slow]
+     0.21    0.31   25   25  tests/test_ble_1937_838.py::test_the_ble_node_needs_no_coarse_crossing_warning  [crossgate,slow]
+     0.20    0.28   25   25  tests/test_ble_1937_838.py::test_the_135_ft_screen_needs_the_part_2_cap  [crossgate,slow]
+     0.18    0.27   25   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[hub-4]  [crossgate,slow]
+     0.16    0.25   25   25  tests/test_crossing_serve_524.py::test_g674_1_graded_fan_eps1_collapse  [crossgate,slow]
+     0.13    0.19   25   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[crossing-g1]  [crossgate,slow]
+     0.11    2.35   25   25  tests/test_n6lf_elevated_2009.py::test_the_auto_answer_is_inside_its_own_mesh_envelope  [crossgate,slow]
+  ... 13 more
+
+== test-integration / Linux: 4077 tests, 25 run(s)
+   median     p90    n runs  test
+    34.13   39.04   25   25  tests/test_eznec_fr_step_1508.py::test_every_corpus_deck_steps_to_its_one_point_printouts[bs2]  [integration]
+    15.53   22.95   25   25  tests/test_eznec_fr_step_1508.py::test_every_corpus_deck_steps_to_its_one_point_printouts[razor2p]  [integration]
+    10.47   13.79   25   25  tests/test_eznec_client_c.py::test_the_streaming_call_streams_through_the_engine[momwire-eznec]  [integration]
+    10.46   13.80   25   25  tests/test_eznec_client_c.py::test_the_streaming_call_streams_through_the_engine[momwire-nec5]  [integration]
+     9.79   12.78   25   25  tests/test_portal_shared.py::test_a_warm_server_answers_every_deck_exactly_as_a_cold_one[nocache]  [integration]
+     8.70   12.21   25   25  tests/test_advisories_modes_2119.py::test_unset_empty_and_unknown_write_nothing_and_change_no_byte  [integration]
+     8.24   11.00   25   25  tests/test_portal_shared.py::test_a_warm_server_answers_every_deck_exactly_as_a_cold_one[cache]  [integration]
+     5.07    6.70   25   25  tests/test_field_point.py::test_the_point_dyad_and_the_fill_dyad_are_one_algebra  [integration]
+     4.74    6.32   25   25  tests/test_eznec_networks.py::test_a_served_network_printout_is_the_capture_wherever_it_is_not_solved[0011]  [integration]
+     4.60    6.43   25   25  tests/test_field_point.py::test_the_finite_difference_curl_floor_is_measured_away_from_any_ground  [integration]
+     3.57    5.04   25   25  tests/test_portal.py::test_selftest_passes_and_reports  [integration]
+     3.54    4.79   25   25  tests/test_eznec_reproducibility.py::test_the_undefined_current_bar_sits_in_sixteen_empty_decades  [integration]
+     3.42    4.52   25   25  tests/test_eznec_drive_spelling.py::test_razor_nec5_serves_every_capture_but_the_three_named[0033]  [integration]
+     3.13    4.30   25   25  tests/test_quiet_stderr_1673.py::test_a_stream_of_advisory_decks_writes_nothing_on_stderr_when_off  [integration]
+     2.95    4.29   25   25  tests/test_retired_crossing_table_1878.py::test_on_answers_as_off_with_one_notice[bs2]  [integration]
+     2.90    4.04   25   25  tests/test_xdist_warning_import_race.py::test_the_controller_decodes_concurrent_warnings[0]  [integration]
+     2.82    4.45   25   25  tests/test_xdist_warning_import_race.py::test_the_controller_decodes_concurrent_warnings[1]  [integration]
+     2.73    2.96   25   25  tests/test_portal_shared.py::test_the_server_exits_after_its_idle_timeout_and_removes_its_socket  [integration]
+     2.72    3.63   25   25  tests/test_eznec_shell.py::test_every_path_exits_zero  [integration]
+     2.64    3.63   25   25  tests/test_eznec_split_crossing_1281.py::test_dans_split_node_source_is_the_two_card_junction_source[sg]  [integration]
+     2.49    4.46   25   25  tests/test_somm_disk_cache_1224.py::test_g1_the_crossing_hub_deck_too  [integration]
+     2.34    3.33   25   25  tests/test_advisories_modes_2119.py::test_an_undrained_4kb_stderr_pipe_never_stalls_a_stream[all]  [integration]
+     2.32    3.35   25   25  tests/test_advisories_modes_2119.py::test_an_undrained_4kb_stderr_pipe_never_stalls_a_stream[deck]  [integration]
+     2.28    2.34   25   25  tests/test_eznec_client_c.py::test_a_silent_server_costs_the_c_launcher_its_bound_not_forever  [integration]
+     2.20    2.97   25   25  tests/test_advisories_modes_2119.py::test_a_one_shot_writes_its_advisory_under_a_divider_naming_the_deck  [integration]
+  ... 4052 more
+
+== test-macos / macOS: 22658 tests, 25 run(s)
+   median     p90    n runs  test
+    43.98   61.26   25   25  tests/test_eznec_fr_step_1508.py::test_every_corpus_deck_steps_to_its_one_point_printouts[bs2]  [integration]
+    22.90   30.02   25   25  tests/test_eznec_fr_step_1508.py::test_every_corpus_deck_steps_to_its_one_point_printouts[razor2p]  [integration]
+    19.01   20.69   25   25  tests/test_cross_triple_reuse_2237.py::test_the_removed_variable_warns_and_does_nothing  <-- slow-lane candidate
+    17.16   20.51   25   25  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec5]  <-- slow-lane candidate
+    17.11   21.73   25   25  tests/test_snap_congruent_2237.py::test_the_asymmetric_deck_snapped_is_the_deck_to_the_bit  <-- slow-lane candidate
+    17.01   18.61   25   25  tests/test_cross_triple_reuse_2237.py::test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes  <-- slow-lane candidate
+    16.81   19.03   25   25  tests/test_crossing_cheb_bs2_1173.py::test_no_bundled_blas_serves_the_shipped_way  <-- slow-lane candidate
+    16.77   18.83   25   25  tests/test_cross_triple_reuse_2237.py::test_two_radii_and_the_buried_side_key_too  <-- slow-lane candidate
+    16.21   18.26   25   25  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec4]  <-- slow-lane candidate
+    14.20   19.05   25   25  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[shipped]  <-- slow-lane candidate
+    13.35   18.59   25   25  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[aca-forced]  <-- slow-lane candidate
+    12.98   15.38   25   25  tests/test_eznec_client_c.py::test_the_streaming_call_streams_through_the_engine[momwire-eznec]  [integration]
+    12.95   15.31   25   25  tests/test_eznec_client_c.py::test_the_streaming_call_streams_through_the_engine[momwire-nec5]  [integration]
+    10.98   13.03   25   25  tests/test_portal_shared.py::test_a_warm_server_answers_every_deck_exactly_as_a_cold_one[nocache]  [integration]
+    10.47   13.04   25   25  tests/test_two_radius_shared_main_2237.py::test_two_radii_evaluate_twice_as_before  <-- slow-lane candidate
+    10.18   11.64   25   25  tests/test_sheet_plan_cxx_2289.py::test_the_fill_through_the_cxx_plan_is_the_python_fill[radials]  <-- slow-lane candidate
+     9.75   11.74   25   25  tests/test_portal_shared.py::test_a_warm_server_answers_every_deck_exactly_as_a_cold_one[cache]  [integration]
+     9.09   10.04   25   25  tests/test_direct_group_cxx_2289.py::test_the_cxx_direct_tables_are_the_python_ones[radials]  <-- slow-lane candidate
+     8.98   11.02   25   25  tests/test_two_radius_shared_main_2237.py::test_one_radius_evaluates_the_main_once_to_the_bit  <-- slow-lane candidate
+     8.79   10.37   25   25  tests/test_snap_congruent_2237.py::test_the_snapped_deck_keys_as_a_full_precision_one  <-- slow-lane candidate
+     8.71   10.01   25   25  tests/test_cross_triple_reuse_2237.py::test_a_radial_field_merges_twins_within_the_drift  <-- slow-lane candidate
+     8.38    9.72   25   25  tests/test_cross_triple_reuse_2237.py::test_the_asymmetric_control_merges_nothing  <-- slow-lane candidate
+     7.93    9.94   25   25  tests/test_advisories_modes_2119.py::test_unset_empty_and_unknown_write_nothing_and_change_no_byte  [integration]
+     7.88    8.90   25   25  tests/test_cross_triple_reuse_2237.py::test_pair_reuse_is_the_switch  <-- slow-lane candidate
+     7.51   10.07   25   25  tests/test_lapack_seam.py::test_fake_host_printouts_are_byte_identical_end_to_end  [integration]
+  ... 22633 more
+
+== test-memgate / Linux: 52 tests, 25 run(s)
+   median     p90    n runs  test
+    13.38   17.98   25   25  tests/test_momwire.py::test_bspline_enrichment_image_fill_holds_no_n_squared_transient[pec]  [memgate]
+    13.38   17.92   25   25  tests/test_momwire.py::test_bspline_enrichment_image_fill_holds_no_n_squared_transient[refl-coef]  [memgate]
+    13.34   17.98   25   25  tests/test_momwire.py::test_bspline_enrichment_image_fill_holds_no_n_squared_transient[sommerfeld]  [memgate]
+     5.44    6.85   25   25  tests/test_exact_kernel_accel_1410.py::test_graded_wire_peak_is_one_window  [memgate]
+     5.36    6.76   25   25  tests/test_exact_kernel_base_dedup_1421.py::test_graded_wire_base_peak_is_one_window  [memgate]
+     5.25    6.84   25   25  tests/test_extended_kernel_galerkin.py::test_gd8c_the_free_space_ek_assembly_holds_one_fill_not_two  [memgate]
+     3.00    3.84   25   25  tests/test_extended_kernel_galerkin.py::test_gd9b_the_near_correction_holds_one_budget[pec-True]  [memgate]
+     2.99    3.86   25   25  tests/test_extended_kernel_galerkin.py::test_gd9b_the_near_correction_holds_one_budget[free-True]  [memgate]
+     2.99    3.86   25   25  tests/test_extended_kernel_galerkin.py::test_gd9b_the_near_correction_holds_one_budget[refl-True]  [memgate]
+     2.58    3.35   25   25  tests/test_extended_kernel_galerkin.py::test_gc5_the_grounded_accelerated_fold_holds_no_triple[400]  [memgate]
+     2.40    2.79   25   25  tests/test_extended_kernel_galerkin.py::test_gd9b_has_teeth  [memgate]
+     2.23    2.84   25   25  tests/test_sinusoidal_galerkin.py::test_grounded_fill_holds_no_parallel_ground_triple[refl-coef]  [memgate]
+     2.06    2.69   25   25  tests/test_extended_kernel_galerkin.py::test_gc5_the_grounded_accelerated_fold_holds_no_triple[300]  [memgate]
+     1.45    1.96   25   25  tests/test_momwire.py::test_bspline_swept_batched_z_chunks_transient_honors_budget[grounded-pec]  [memgate]
+     1.45    1.95   25   25  tests/test_extended_kernel_galerkin.py::test_gd8b_the_bracket_correction_holds_no_triple[refl-zigzag]  [memgate]
+     1.44    1.94   25   25  tests/test_extended_kernel_galerkin.py::test_gd8b_the_bracket_correction_holds_no_triple[pec-zigzag]  [memgate]
+     1.32    1.76   25   25  tests/test_extended_kernel_galerkin.py::test_gd8b_the_bracket_correction_holds_no_triple[free-zigzag]  [memgate]
+     1.09    1.37   25   25  tests/test_momwire.py::test_bspline_swept_batched_z_chunks_holds_no_n_squared_tangent_table  [memgate]
+     1.04    1.35   25   25  tests/test_exact_kernel_base_dedup_1421.py::test_uniform_wire_base_peak_is_one_window  [memgate]
+     1.03    1.33   25   25  tests/test_exact_kernel_rows_1411.py::test_correction_peak_is_one_window  [memgate]
+     0.84    0.95   25   25  tests/test_momwire.py::test_bspline_swept_same_edge_prep_holds_no_reg_table  [memgate]
+     0.79    0.99   25   25  tests/test_momwire.py::test_sinusoidal_assembly_holds_no_whole_matrix_field_tensor[sommerfeld]  [memgate]
+     0.73    0.97   25   25  tests/test_momwire.py::test_bspline_chunked_image_fill_holds_no_n_squared_transient[refl-coef]  [memgate]
+     0.72    1.03   25   25  tests/test_momwire.py::test_bspline_swept_batched_z_chunks_transient_honors_budget[free-space]  [memgate]
+     0.65    0.78   25   25  tests/test_momwire.py::test_bspline_enrichment_assemble_holds_no_n_squared_tangent_table  [memgate]
+  ... 27 more
+
+== test-pynec / Linux: 10 tests, 25 run(s)
+   median     p90    n runs  test
+     1.11    1.41   25   25  tests/test_pynec_backend.py::test_yagi_agrees_at_n30
+     1.10    1.41   25   25  tests/test_pynec_backend.py::test_inverted_v_agrees_at_n30
+     0.91    1.20   25   25  tests/test_pynec_backend.py::test_sweep_yagi_agrees
+     0.91    1.20   25   25  tests/test_pynec_backend.py::test_sweep_inverted_v_agrees
+     0.69    0.86   25   25  tests/test_pynec_backend.py::test_bowtie_sweep_per_feed_agrees
+     0.31    0.40   25   25  tests/test_pynec_backend.py::test_bowtie_90deg_phase_per_feed_agrees
+     0.31    0.39   25   25  tests/test_pynec_backend.py::test_bowtie_in_phase_per_feed_agrees
+     0.12    0.14   25   25  tests/test_pynec_backend.py::test_bowtie_response_shape_matches
+     0.04    0.05   25   25  tests/test_pynec_backend.py::test_fandipole_two_band_smoke
+     0.01    0.01   25   25  tests/test_pynec_backend.py::test_response_shape_matches
+
+== test-slow / Linux: 966 tests, 25 run(s)
+   median     p90    n runs  test
+   327.05  431.58   25   25  tests/test_razor_detached_1149.py::test_z_converges_onto_bsplines_transmitted_grid_route  [slow]
+   320.99  400.52   25   25  tests/test_razor_core_standalone.py::test_deck_text_to_printout_in_cxx_alone_is_bsplines  [slow]
+   292.38  345.30   25   25  tests/test_razor_detached_1149.py::test_the_shallowest_stand_off_is_within_bsplines_reach[0.0]  [slow]
+   275.58  327.53   25   25  tests/test_razor_detached_1149.py::test_mixed_radii_converge_onto_bspline[mixed]  [slow]
+   259.84  315.18   25   25  tests/test_point_sheet_1224.py::test_the_solve_is_the_exact_solve_at_the_tolerance[invl x8-<lambda>]  [slow]
+   238.57  295.22   25   25  tests/test_razor_detached_1149.py::test_the_shallowest_stand_off_is_within_bsplines_reach[0.5]  [slow]
+   222.22  321.57   25   25  tests/test_razor_detached_1149.py::test_mixed_radii_converge_onto_bspline[mixed_inv]  [slow]
+   218.58  261.79   25   25  tests/test_nec4_printout_core.py::test_every_fixture_deck_prints_the_same[sinusoidal]  [slow]
+   203.45  242.04   25   25  tests/test_razor_core_standalone.py::test_deck_text_to_printout_in_cxx_alone_is_the_launchers  [slow]
+   163.25  199.83   25   25  tests/test_razor_core_standalone.py::test_deck_text_to_currents_in_cxx_alone_is_the_python_seam  [slow]
+   162.26  198.79   25   25  tests/test_eznec_basis_choice.py::test_each_basis_accepts_exactly_the_decks_the_table_names[hmatrix]  [integration,slow]
+   159.39  208.40   25   25  tests/test_nec4_printout_core.py::test_every_fixture_deck_prints_the_same[bs2]  [slow]
+   146.62  186.11   25   25  tests/test_eznec_basis_choice.py::test_each_basis_accepts_exactly_the_decks_the_table_names[arrayblock]  [integration,slow]
+   146.47  211.16   25   25  tests/test_sg_mixed_sign_1159.py::test_detached_1149_deck_converges_on_bspline  [slow]
+   130.83  155.22   25   25  tests/test_razor_detached_1149.py::test_mixed_radii_converge_onto_bspline[hub]  [slow]
+   130.15  155.16   25   25  tests/test_sg_mixed_sign_1159.py::test_detached_hub_one_radius_converges_on_bspline  [slow]
+   120.36  145.32   25   25  tests/test_razor_core_standalone.py::test_the_mixed_decks_print_as_python_on_the_nec42_sinusoidal  [slow]
+   116.42  141.39   25   25  tests/test_sg_mixed_980_d2.py::test_far_apart_diagonal_blocks_reproduce_the_single_class_solves  [slow]
+   114.58  136.27   25   25  tests/test_sg_crossing_980_d3.py::test_connected_is_not_detached  [slow]
+   106.23  130.16   25   25  tests/test_detached_crossing_2354.py::test_the_crossing_form_converges_onto_the_field_form[graded]  [slow]
+   104.69  124.13   25   25  tests/test_eznec_shell.py::test_one_process_answers_the_corpus_exactly_as_a_process_per_deck  [integration,slow]
+   102.01  128.53   25   25  tests/test_detached_crossing_2354.py::test_the_crossing_form_converges_onto_the_field_form[two-radius]  [slow]
+    99.08  128.35   25   25  tests/test_detached_crossing_2354.py::test_sg_keeps_the_field_form  [slow]
+    94.44  112.14   25   25  tests/test_nec5_razor_seam_core.py::test_every_fixture_deck_the_cxx_seam_answers_is_answered_alike  [slow]
+    77.42  104.94   25   25  tests/test_product_grid_1173.py::test_wa7ark_ground_rod_takes_the_below_grouped_product_to_the_bit[exact-default]  [slow]
+  ... 941 more
+
+Slow-lane candidates (default lane, median > 5s, >= 3 run(s)): 79
+    23.77s median (25 runs)  test/Linux  tests/test_razor_core_standalone.py::test_the_transmitted_plan_and_projection_past_the_old_cap_are_pythons
+    19.01s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_the_removed_variable_warns_and_does_nothing
+    18.25s median (25 runs)  test/Linux  tests/test_crossing_cheb_bs2_1173.py::test_no_bundled_blas_serves_the_shipped_way
+    17.51s median (25 runs)  test/Linux  tests/test_cxx_routes_two_threads_2289.py::test_a_python_fill_and_a_cxx_fill_at_once_neither_leak_nor_cross
+    17.16s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec5]
+    17.11s median (25 runs)  test-macos/macOS  tests/test_snap_congruent_2237.py::test_the_asymmetric_deck_snapped_is_the_deck_to_the_bit
+    17.01s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes
+    16.81s median (25 runs)  test-macos/macOS  tests/test_crossing_cheb_bs2_1173.py::test_no_bundled_blas_serves_the_shipped_way
+    16.77s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_two_radii_and_the_buried_side_key_too
+    16.32s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_the_removed_variable_warns_and_does_nothing
+    16.21s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec4]
+    14.20s median (25 runs)  test-macos/macOS  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[shipped]
+    14.17s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_two_radii_and_the_buried_side_key_too
+    14.02s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec4]
+    13.77s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_the_served_note_says_the_cross_family_was_keyed[nec5]
+    13.35s median (25 runs)  test-macos/macOS  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[aca-forced]
+    12.88s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_a_fill_with_nothing_to_merge_declines_to_the_exact_bytes
+    11.43s median (25 runs)  test/Linux  tests/test_feed_break_cxx_2407.py::test_no_cache_serves_one_side_of_the_switch_to_the_other[rf8_crossing]
+    11.36s median (25 runs)  test/Linux  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[shipped]
+    11.32s median (25 runs)  test/Linux  tests/test_aca_far_fixture_2289.py::test_the_deck_takes_the_cxx_aca_and_its_z_is_the_python_fills
+    10.91s median (25 runs)  test/Linux  tests/test_two_radius_shared_main_2237.py::test_every_answer_shape_is_the_two_evaluations[aca-forced]
+    10.47s median (25 runs)  test-macos/macOS  tests/test_two_radius_shared_main_2237.py::test_two_radii_evaluate_twice_as_before
+    10.36s median (25 runs)  test/Linux  tests/test_crossing_cheb_bs2_1173.py::test_a_forced_decline_is_the_shipped_serve
+    10.21s median (25 runs)  test/Linux  tests/test_aca_far_fixture_2289.py::test_the_executables_crossing_serve_folds_the_same_z
+    10.18s median (25 runs)  test-macos/macOS  tests/test_sheet_plan_cxx_2289.py::test_the_fill_through_the_cxx_plan_is_the_python_fill[radials]
+     9.12s median (25 runs)  test/Linux  tests/test_rotational_sinusoidal_1912.py::test_a_detached_two_media_deck_matches
+     9.11s median (25 runs)  test/Linux  tests/test_rotational_sinusoidal_1912.py::test_the_compact_mixed_fill_rows_are_the_dense_rows[detached]
+     9.09s median (25 runs)  test-macos/macOS  tests/test_direct_group_cxx_2289.py::test_the_cxx_direct_tables_are_the_python_ones[radials]
+     8.98s median (25 runs)  test-macos/macOS  tests/test_two_radius_shared_main_2237.py::test_one_radius_evaluates_the_main_once_to_the_bit
+     8.79s median (25 runs)  test/Linux  tests/test_detached_range_2214.py::test_the_cached_grid_is_tabulated_to_the_bucket_on_its_own_theta_step[1.97-2.0-3.0]
+     8.79s median (25 runs)  test-macos/macOS  tests/test_snap_congruent_2237.py::test_the_snapped_deck_keys_as_a_full_precision_one
+     8.71s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_a_radial_field_merges_twins_within_the_drift
+     8.61s median (25 runs)  test/Linux  tests/test_direct_group_cxx_2289.py::test_the_cxx_direct_tables_are_the_python_ones[radials]
+     8.38s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_the_asymmetric_control_merges_nothing
+     8.31s median (25 runs)  test/Linux  tests/test_ek_above_ground_1170.py::test_sg_far_buried_wire_reproduces_the_above_ground_extended_answer
+     7.88s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_pair_reuse_is_the_switch
+     7.60s median (25 runs)  test/Linux  tests/test_razor_core_standalone.py::test_the_transmitted_table_in_cxx_alone_is_pythons[one-rung]
+     7.59s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_a_radial_field_merges_twins_within_the_drift
+     7.03s median (25 runs)  test/Linux  tests/test_aca_far_cxx_2289.py::test_cxx_route_is_the_python_loop_bit_for_bit
+     7.00s median (25 runs)  test/Linux  tests/test_crossing_cheb_bs2_1173.py::test_python_takes_the_table_within_the_drift[hub8_one]
+     6.99s median (25 runs)  test/Linux  tests/test_crossing_cheb_bs2_1173.py::test_python_takes_the_table_within_the_drift[hub8]
+     6.79s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_pair_reuse_is_the_switch
+     6.77s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_the_asymmetric_control_merges_nothing
+     6.72s median (25 runs)  test-macos/macOS  tests/test_snap_congruent_2237.py::test_a_turned_snapped_deck_has_the_full_precision_class_count
+     6.50s median (25 runs)  test/Linux  tests/test_razor_core_standalone.py::test_the_transmitted_projection_and_plan_in_cxx_alone_are_pythons
+     6.46s median (25 runs)  test/Linux  tests/test_sheet_plan_cxx_2289.py::test_the_fill_through_the_cxx_plan_is_the_python_fill[radials]
+     6.42s median (25 runs)  test/Linux  tests/test_stable_path_tripwire.py::test_flags_off_printout_is_byte_identical[stable:eznec_nec42/probes/p9_above_and_buried_gn2.nec[nec4-sinusoidal]]
+     6.34s median (15 runs)  test/Linux  tests/test_bs2_bend_exact_kernel_2497.py::test_the_loop_ladder_converges[Bh]
+     6.30s median (25 runs)  test-macos/macOS  tests/test_partial_rotational_symmetry_2238.py::test_a_radial_moved_1_mm_gets_the_moved_decks_answer
+     6.23s median (25 runs)  test/Linux  tests/test_direct_group_cxx_2289.py::test_the_decks_reach_both_keep_shapes
+     6.16s median (15 runs)  test-macos/macOS  tests/test_bs2_bend_exact_kernel_2497.py::test_the_loop_ladder_converges[B]
+     6.13s median (25 runs)  test-macos/macOS  tests/test_crossing_cheb_1173.py::test_python_takes_the_table_within_the_drift[hub8]
+     6.10s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_the_merge_is_what_saves
+     6.09s median (25 runs)  test-macos/macOS  tests/test_rotational_sinusoidal_1912.py::test_the_compact_mixed_fill_rows_are_the_dense_rows[detached]
+     6.07s median (25 runs)  test-macos/macOS  tests/test_cross_triple_reuse_2237.py::test_the_keyed_fill_takes_the_triple_key_map
+     6.06s median (25 runs)  test/Linux  tests/test_transmitted_anchors_1847.py::test_an_anchor_past_the_cap_declines_and_the_exact_grid_serves
+     6.00s median (15 runs)  test/Linux  tests/test_bs2_bend_exact_kernel_2497.py::test_the_loop_ladder_converges[B]
+     5.94s median (25 runs)  test/Linux  tests/test_nec4_run_core.py::test_a_hand_written_deck_prints_the_same[mixed_vertical_over_buried_pq_rp]
+     5.93s median (25 runs)  test/Linux  tests/test_below_fold_threads_2345.py::test_the_fused_fold_is_the_numpy_pair_to_the_bit[hub_gauss]
+     5.90s median (25 runs)  test/Linux  tests/test_stable_path_tripwire.py::test_flags_off_printout_is_byte_identical[nec5-corpus:eznec/decks/0113_back-yard-dipole.nec[nec5-bs2]]
+     5.89s median (25 runs)  test-macos/macOS  tests/test_rotational_sinusoidal_1912.py::test_a_detached_two_media_deck_matches
+     5.89s median (25 runs)  test-macos/macOS  tests/test_crossing_cheb_1173.py::test_python_places_each_deck_by_the_scope[hub8]
+     5.86s median (25 runs)  test/Linux  tests/test_transmitted_row0_2215.py::test_the_executables_lay_the_same_refined_lattice
+     5.82s median (25 runs)  test/Linux  tests/test_ek_above_ground_1170.py::test_sg_says_which_wires_once
+     5.79s median (4 runs)  test-macos/macOS  tests/test_bs2_bend_exact_kernel_2497.py::test_the_closure_fed_loop_converges_to_a_constant[0.01]
+     5.76s median (25 runs)  test-macos/macOS  tests/test_direct_group_cxx_2289.py::test_the_decks_reach_both_keep_shapes
+     5.74s median (25 runs)  test/Linux  tests/test_couplings.py::test_sg_serves_the_extended_kernel_on_a_buried_deck_in_part
+     5.67s median (15 runs)  test-macos/macOS  tests/test_bs2_bend_exact_kernel_2497.py::test_the_loop_ladder_converges[Bh]
+     5.49s median (25 runs)  test-macos/macOS  tests/test_partial_rotational_symmetry_2238.py::test_over_and_under_ground_matches_dense[True-buried]
+     5.43s median (25 runs)  test/Linux  tests/test_razor_core_standalone.py::test_the_transmitted_table_in_cxx_alone_is_pythons[r-min-extended]
+     5.39s median (4 runs)  test/Linux  tests/test_bs2_bend_exact_kernel_2497.py::test_the_closure_fed_loop_converges_to_a_constant[0.003]
+     5.38s median (25 runs)  test/Linux  tests/test_serve_bookkeeping_2380.py::test_two_geometries_at_once
+     5.37s median (25 runs)  test/Linux  tests/test_cone_census_2234.py::test_the_two_radius_crossing_plans_once
+     5.34s median (4 runs)  test-macos/macOS  tests/test_bs2_bend_exact_kernel_2497.py::test_the_closure_fed_loop_converges_to_a_constant[0.003]
+     5.20s median (25 runs)  test/Linux  tests/test_aca_far_cxx_2289.py::test_a_keyed_fill_declines_the_cxx_route
+     5.11s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_the_keyed_fill_takes_the_triple_key_map
+     5.09s median (25 runs)  test/Linux  tests/test_sinusoidal_fill_core.py::test_a_hand_written_deck_has_the_same_fill[mixed_dense]
+     5.07s median (25 runs)  test-macos/macOS  tests/test_cone_census_2234.py::test_the_two_radius_crossing_plans_once
+     5.01s median (25 runs)  test/Linux  tests/test_cross_triple_reuse_2237.py::test_the_merge_is_what_saves
+
+== setup+teardown by module, summed per run: build_wheels / Windows (top 10)
+   median     p90 runs  where
+     4.82    6.17   25  tests/test_somm_proj_lanes_1290.py
+     4.59    5.29   25  tests/test_below_lanes_1290.py
+     1.88    2.71   25  tests/test_nec5_deck_core.py
+     1.72    2.29   25  tests/test_field_galerkin_lanes_1290.py
+     1.30    1.67   25  tests/test_serve_pool.py  [integration]
+     0.38    0.45   25  tests/test_momwire.py
+     0.18    0.22   25  tests/test_exact_kernel_accel_1410.py  [integration]
+     0.15    0.32   25  tests/test_exact_fma.py
+     0.15    0.16   25  tests/test_array_block.py
+     0.13    0.16   25  tests/test_razor_cxx_front.py
+
+== setup+teardown by test: build_wheels / Windows (top 10)
+   median     p90 runs  where
+     1.56    1.97   25  tests/test_somm_proj_lanes_1290.py::test_live_calls_equal_the_per_pair_loop[array-above]
+     1.19    1.71   25  tests/test_somm_proj_lanes_1290.py::test_synthetic_pairs_on_every_arm[array-above-1]
+     1.17    1.36   25  tests/test_below_lanes_1290.py::test_g1290_l2_every_block_and_span_shape[64]
+     1.15    1.80   25  tests/test_somm_proj_lanes_1290.py::test_live_calls_equal_the_per_pair_loop[hub4]
+     1.04    1.26   25  tests/test_below_lanes_1290.py::test_g1290_l1_the_lanes_are_the_scalar_loop
+     0.91    1.22   25  tests/test_field_galerkin_lanes_1290.py::test_g1290_f1_one_mirror_call_is_the_two_scalar_calls
+     0.90    1.31   25  tests/test_below_lanes_1290.py::test_g1290_l2_every_block_and_span_shape[5]
+     0.86    1.15   25  tests/test_field_galerkin_lanes_1290.py::test_g1290_f2_a_positive_scale_visits_every_column
+     0.82    1.66   25  tests/test_somm_proj_lanes_1290.py::test_synthetic_pairs_on_every_arm[array-above-3]
+     0.81    1.25   25  tests/test_below_lanes_1290.py::test_g1290_l2_every_block_and_span_shape[1]
+
+== setup+teardown by module, summed per run: build_wheels / macOS (top 10)
+   median     p90 runs  where
+     0.20    0.33   25  tests/test_momwire.py
+     0.07    0.10   25  tests/test_array_block.py
+     0.04    0.05   25  tests/test_hmatrix.py
+     0.00    0.00   25  tests/test_glibc_floor.py
+
+== setup+teardown by test: build_wheels / macOS (top 10)
+   median     p90 runs  where
+     0.00    0.00   25  tests/test_momwire.py::test_bspline_swept_fully_batched_matches_per_freq[None-1]
+     0.00    0.00   25  tests/test_hmatrix.py::test_hmatvec_matches_dense[1e-05]
+     0.00    0.00   25  tests/test_momwire.py::test_bspline_enrichment_auto_two_pass_selects_correctly
+     0.00    0.00   25  tests/test_momwire.py::test_sinusoidal_y_matrix_with_junctions_multi_feed
+     0.00    0.00   25  tests/test_momwire.py::test_multifeed_swept_matches_single_k[BSplineSolver]
+     0.00    0.00   25  tests/test_array_block.py::test_array_block_symmetry_uses_transposed_factors
+     0.00    0.00   25  tests/test_hmatrix.py::test_block_partition_is_exact_cover[16-2.0]
+     0.00    0.00   25  tests/test_hmatrix.py::test_hmatrix_accel_matches_numpy_path[1]
+     0.00    0.00   25  tests/test_hmatrix.py::test_zblock_matches_dense_random_subblocks[dipole-2]
+     0.00    0.00   25  tests/test_momwire.py::test_bspline_dense_dispatch_respects_memory_budget
+
+== setup+teardown by module, summed per run: test / Linux (top 10)
+   median     p90 runs  where
+   371.31  484.90   25  tests/test_razor_core_standalone.py
+    91.16  124.24   25  tests/test_transmitted_row0_2215.py
+    25.25   35.95   25  tests/test_mixed_fill_fused_1224.py
+    21.93   28.92   25  tests/test_refusal_coverage_0800.py
+    21.90   27.07   25  tests/test_point_sheet_1224.py
+    18.27   21.45   25  tests/test_transmitted_fills_568.py
+    17.26   25.07   25  tests/test_sheet_plan_cxx_2289.py
+     8.12   10.82   25  tests/test_plane_sheet_1173.py
+     5.84    8.16   25  tests/test_golden_printouts.py
+     4.06    5.95   25  tests/test_below_fills_568.py
+
+== setup+teardown by test: test / Linux (top 10)
+   median     p90 runs  where
+   361.14  481.62   25  tests/test_razor_core_standalone.py::test_the_core_includes_no_python_header
+    44.77   56.36   25  tests/test_transmitted_row0_2215.py::test_the_theta0_row_holds_the_bar_at_28mhz
+    44.45   55.83   25  tests/test_transmitted_row0_2215.py::test_the_issues_cell_is_refined_on_both_axes
+    10.39   13.35   25  tests/test_refusal_coverage_0800.py::test_every_python_refusal_is_printed_by_the_cxx_seam_on_a_fixture
+     9.65   12.82   25  tests/test_refusal_coverage_0800.py::test_every_allowance_holds
+     8.52   13.07   25  tests/test_mixed_fill_fused_1224.py::test_fused_fill_is_the_whole_phi_fill[256-1-invl]
+     6.19   13.79   25  tests/test_mixed_fill_fused_1224.py::test_fused_fill_is_the_whole_phi_fill[256-None-invl]
+     5.50    7.66   25  tests/test_golden_printouts.py::test_the_manifest_is_the_corpus
+     5.09    6.47   25  tests/test_point_sheet_1224.py::test_the_point_rows_came_from_sheets
+     4.98   13.47   25  tests/test_mixed_fill_fused_1224.py::test_fused_fill_is_the_whole_phi_fill[256-7-detached]
+
+== setup+teardown by module, summed per run: test-crossgate / Linux (top 10)
+   median     p90 runs  where
+     0.02    0.02   25  tests/test_ble_1937_838.py  [crossgate,slow]
+     0.02    0.02   25  tests/test_surface_radials_865.py  [crossgate,slow]
+     0.01    0.02   25  tests/test_n6lf_elevated_2009.py  [crossgate,slow]
+     0.01    0.02   25  tests/test_crossing_serve_524.py  [crossgate,slow]
+     0.01    0.01   25  tests/test_bspline_pair_g1b.py  [crossgate,slow]
+     0.00    0.01   25  tests/test_crossing_aca_688.py  [crossgate,slow]
+     0.00    0.00   25  tests/test_coated_wire_radius_865.py  [crossgate,slow]
+
+== setup+teardown by test: test-crossgate / Linux (top 10)
+   median     p90 runs  where
+     0.00    0.00   25  tests/test_ble_1937_838.py::test_ble_fig37_shape_against_the_1937_measurement  [crossgate,slow]
+     0.00    0.00   25  tests/test_surface_radials_865.py::test_the_surface_row_sits_within_our_stated_envelope[4]  [crossgate,slow]
+     0.00    0.01   25  tests/test_ble_1937_838.py::test_the_ble_plateau_is_converged_in_quadrature  [crossgate,slow]
+     0.00    0.00   25  tests/test_ble_1937_838.py::test_the_ble_node_needs_no_coarse_crossing_warning  [crossgate,slow]
+     0.00    0.00   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[hub-4]  [crossgate,slow]
+     0.00    0.00   25  tests/test_ble_1937_838.py::test_the_45_ft_screen_survives_a_high_conductivity_soil  [crossgate,slow]
+     0.00    0.00   25  tests/test_bspline_pair_g1b.py::test_g1b_the_two_degrees_agree_on_every_above_fed_buried_anchor[fan-n2]  [crossgate,slow]
+     0.00    0.00   25  tests/test_crossing_aca_688.py::test_g688_4_split_matches_dense_on_the_adjudication_decks  [crossgate,slow]
+     0.00    0.00   25  tests/test_n6lf_elevated_2009.py::test_each_row_sits_within_our_stated_envelope[48]  [crossgate,slow]
+     0.00    0.00   25  tests/test_ble_1937_838.py::test_ble_fig36_shape_against_the_1937_measurement  [crossgate,slow]
+
+== setup+teardown by module, summed per run: test-integration / Linux (top 10)
+   median     p90 runs  where
+    33.01   44.94   25  tests/test_eznec_nec42_printout_1295.py  [integration]
+    19.08   24.71   25  tests/test_portal_shared.py  [integration]
+     2.53    3.29   25  tests/test_eznec_client_c.py  [integration]
+     2.37    4.23   25  tests/test_dropin_nec2c_frozen_2059.py  [integration]
+     1.91    1.94   25  tests/test_serve_lost_eof_1822.py  [integration]
+     1.47    1.49   25  tests/test_serve_resident.py  [integration]
+     1.43    1.77   25  tests/test_serve_pool.py  [integration]
+     1.05    1.66   25  tests/test_portal.py  [integration]
+     0.98    0.98   25  tests/test_nec2_stream_lost_eof_1831.py  [integration]
+     0.97    0.98   25  tests/test_eznec_ne_spherical_1257.py  [integration]
+
+== setup+teardown by test: test-integration / Linux (top 10)
+   median     p90 runs  where
+     5.79    7.96   25  tests/test_eznec_nec42_printout_1295.py::test_the_served_printout_has_the_licensed_sections_in_order[sinusoidal-0223]  [integration]
+     5.41    7.72   25  tests/test_eznec_nec42_printout_1295.py::test_the_served_printout_has_the_licensed_sections_in_order[bs2-0225]  [integration]
+     5.27    7.22   25  tests/test_eznec_nec42_printout_1295.py::test_the_served_printout_has_the_licensed_sections_in_order[bs2-0223]  [integration]
+     1.20    2.09   25  tests/test_dropin_nec2c_frozen_2059.py::test_the_launcher_answers_the_version_probe_as_the_pip_launcher[momwire-nec2c]  [integration]
+     1.12    2.07   25  tests/test_dropin_nec2c_frozen_2059.py::test_the_launcher_answers_the_version_probe_as_the_pip_launcher[momwire-nec2c-sinusoidal]  [integration]
+     0.71    0.91   25  tests/test_eznec_client_c.py::test_the_c_key_appends_the_pythons_environment_elements[nothing-momwire-nec42-sinusoidal]  [integration]
+     0.67    0.92   25  tests/test_eznec_client_c.py::test_argument_errors_print_and_write_nothing  [integration]
+     0.62    0.87   25  tests/test_serve_pool.py::test_the_daemon_answers_a_crew_in_parallel_with_the_one_shot_bytes  [integration]
+     0.60    0.87   25  tests/test_eznec_client_c.py::test_the_version_probe_answers_without_an_engine[momwire-nec5-razor2p]  [integration]
+     0.36    0.36   25  tests/test_portal_shared.py::test_a_warm_server_answers_every_deck_exactly_as_a_cold_one[cache]  [integration]
+
+== setup+teardown by module, summed per run: test-macos / macOS (top 10)
+   median     p90 runs  where
+    76.45  135.15   25  tests/test_transmitted_row0_2215.py
+    35.87   47.40   25  tests/test_refusal_coverage_0800.py
+    34.53   39.35   25  tests/test_eznec_nec42_printout_1295.py  [integration]
+    22.19   24.59   25  tests/test_portal_shared.py  [integration]
+    22.06   27.51   25  tests/test_point_sheet_1224.py
+    20.53   24.70   25  tests/test_mixed_fill_fused_1224.py
+    19.95   23.31   25  tests/test_sheet_plan_cxx_2289.py
+    15.21   17.26   25  tests/test_golden_printouts.py
+     7.92   11.25   25  tests/test_plane_sheet_1173.py
+     7.69   10.26   25  tests/test_transmitted_fills_568.py
+
+== setup+teardown by test: test-macos / macOS (top 10)
+   median     p90 runs  where
+    36.43   45.60   25  tests/test_transmitted_row0_2215.py::test_the_issues_cell_is_refined_on_both_axes
+    36.26   45.36   25  tests/test_transmitted_row0_2215.py::test_the_theta0_row_holds_the_bar_at_28mhz
+    18.21   20.96   25  tests/test_refusal_coverage_0800.py::test_every_python_refusal_is_printed_by_the_cxx_seam_on_a_fixture
+    15.00   17.06   25  tests/test_golden_printouts.py::test_the_manifest_is_the_corpus
+    14.78   20.30   25  tests/test_refusal_coverage_0800.py::test_every_cxx_printed_refusal_is_a_python_sentence
+     8.29   12.09   25  tests/test_eznec_nec42_printout_1295.py::test_the_served_printout_has_the_licensed_sections_in_order[bs2-0223]  [integration]
+     7.69   11.87   25  tests/test_eznec_nec42_printout_1295.py::test_the_served_printout_has_the_licensed_sections_in_order[bs2-0226]  [integration]
+     6.96    8.17   25  tests/test_sheet_plan_cxx_2289.py::test_the_cxx_census_is_the_python_census[levers_off]
+     6.96    7.89   25  tests/test_mixed_fill_fused_1224.py::test_fused_fill_is_the_whole_phi_fill[256-1-invl]
+     6.70    8.54   25  tests/test_mixed_fill_fused_1224.py::test_fused_fill_is_the_whole_phi_fill[256-None-invl]
+
+== setup+teardown by module, summed per run: test-memgate / Linux (top 10)
+   median     p90 runs  where
+     0.03    0.04   25  tests/test_momwire.py  [memgate]
+     0.03    0.03   25  tests/test_extended_kernel_galerkin.py  [memgate]
+     0.01    0.01   25  tests/test_sinusoidal_galerkin.py  [memgate]
+     0.00    0.00   25  tests/test_exact_kernel_base_dedup_1421.py  [memgate]
+     0.00    0.00   25  tests/test_exact_kernel_accel_1410.py  [memgate]
+     0.00    0.00   25  tests/test_exact_kernel_rows_1411.py  [memgate]
+     0.00    0.00   25  tests/test_lu_factor_finite_scan_1130.py  [memgate]
+     0.00    0.00   25  tests/test_sommerfeld_ground.py  [memgate]
+
+== setup+teardown by test: test-memgate / Linux (top 10)
+   median     p90 runs  where
+     0.00    0.00   25  tests/test_exact_kernel_accel_1410.py::test_graded_wire_peak_is_one_window  [memgate]
+     0.00    0.00   25  tests/test_exact_kernel_base_dedup_1421.py::test_graded_wire_base_peak_is_one_window  [memgate]
+     0.00    0.00   25  tests/test_exact_kernel_rows_1411.py::test_correction_peak_is_one_window  [memgate]
+     0.00    0.00   25  tests/test_extended_kernel_galerkin.py::test_gc5_the_grounded_accelerated_fold_holds_no_triple[300]  [memgate]
+     0.00    0.00   25  tests/test_extended_kernel_galerkin.py::test_gd8b_the_bracket_correction_holds_no_triple[free-bend]  [memgate]
+     0.00    0.00   25  tests/test_extended_kernel_galerkin.py::test_gd9b_the_near_correction_holds_one_budget[pec-False]  [memgate]
+     0.00    0.00   25  tests/test_extended_kernel_galerkin.py::test_gd9b_the_near_correction_holds_one_budget[refl-False]  [memgate]
+     0.00    0.00   25  tests/test_momwire.py::test_bspline_chunked_dense_z_holds_no_n_squared_transient[False]  [memgate]
+     0.00    0.00   25  tests/test_exact_kernel_base_dedup_1421.py::test_uniform_wire_base_peak_is_one_window  [memgate]
+     0.00    0.00   25  tests/test_extended_kernel_galerkin.py::test_gc5_the_grounded_accelerated_fold_holds_no_triple[400]  [memgate]
+
+== setup+teardown by module, summed per run: test-pynec / Linux (top 10)
+   median     p90 runs  where
+     0.01    0.01   25  tests/test_pynec_backend.py
+
+== setup+teardown by test: test-pynec / Linux (top 10)
+   median     p90 runs  where
+     0.00    0.00   25  tests/test_pynec_backend.py::test_sweep_inverted_v_agrees
+     0.00    0.00   25  tests/test_pynec_backend.py::test_yagi_agrees_at_n30
+     0.00    0.00   25  tests/test_pynec_backend.py::test_sweep_yagi_agrees
+     0.00    0.00   25  tests/test_pynec_backend.py::test_inverted_v_agrees_at_n30
+     0.00    0.00   25  tests/test_pynec_backend.py::test_fandipole_two_band_smoke
+     0.00    0.00   25  tests/test_pynec_backend.py::test_bowtie_90deg_phase_per_feed_agrees
+     0.00    0.00   25  tests/test_pynec_backend.py::test_bowtie_in_phase_per_feed_agrees
+     0.00    0.00   25  tests/test_pynec_backend.py::test_response_shape_matches
+     0.00    0.00   25  tests/test_pynec_backend.py::test_bowtie_response_shape_matches
+     0.00    0.00   25  tests/test_pynec_backend.py::test_bowtie_sweep_per_feed_agrees
+
+== setup+teardown by module, summed per run: test-slow / Linux (top 10)
+   median     p90 runs  where
+  1181.43 1383.62   25  tests/test_razor_core_standalone.py  [slow]
+    46.97   55.45   25  tests/test_razor_sommerfeld_ground.py  [slow]
+    22.19   26.13   25  tests/test_razor_refl_coef_ground.py  [slow]
+    18.35   24.76   25  tests/test_somm_store_bound_2014.py  [slow]
+     8.82    9.91   25  tests/test_razor_loading.py  [slow]
+     8.36   10.85   25  tests/test_grazing_band_838.py  [slow]
+     6.95    9.03   25  tests/test_eznec_client_c.py  [integration,slow]
+     4.73    5.75   25  tests/test_grazing_band_lo_935.py  [slow]
+     4.65    5.53   25  tests/test_sommerfeld_below.py  [slow]
+     4.25    6.18   25  tests/test_taper_agreement_floor.py  [slow]
+
+== setup+teardown by test: test-slow / Linux (top 10)
+   median     p90 runs  where
+   433.36  510.58   25  tests/test_razor_core_standalone.py::test_the_nec4_build_in_cxx_alone_is_pythons[bs2]  [slow]
+   387.90  485.29   25  tests/test_razor_core_standalone.py::test_the_nec42_sinusoidal_printout_in_cxx_alone_is_pythons  [slow]
+   377.67  476.40   25  tests/test_razor_core_standalone.py::test_the_nec4_build_in_cxx_alone_is_pythons[sinusoidal]  [slow]
+    15.75   19.55   25  tests/test_razor_sommerfeld_ground.py::test_the_ground_adds_no_cross_formulation_gap[bs2-razor-GL-dipole@0.25]  [slow]
+    15.14   19.43   25  tests/test_razor_sommerfeld_ground.py::test_the_ground_adds_no_cross_formulation_gap[bs2-razor-GL-dipole@0.04]  [slow]
+    14.96   19.50   25  tests/test_razor_sommerfeld_ground.py::test_the_ground_adds_no_cross_formulation_gap[bs2-razor-GL-invvee@0.3]  [slow]
+     8.31   10.01   25  tests/test_razor_refl_coef_ground.py::test_the_ground_adds_no_cross_formulation_gap[bs2-razor-GL-dipole@0.25]  [slow]
+     7.69   10.20   25  tests/test_razor_refl_coef_ground.py::test_the_ground_adds_no_cross_formulation_gap[bs2-razor-GL-invvee@0.3]  [slow]
+     6.52    8.10   25  tests/test_razor_refl_coef_ground.py::test_the_ground_adds_no_cross_formulation_gap[bs2-razor-NEC5-invvee@0.3]  [slow]
+     5.42    7.12   25  tests/test_somm_store_bound_2014.py::test_builds_that_fit_together_leave_each_other_warm  [slow]

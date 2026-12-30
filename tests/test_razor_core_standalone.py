@@ -2909,7 +2909,10 @@ def _check_transmitted_grid(driver, spec):
 
 
 @pytest.mark.parametrize(
-    "spec", _T_GRIDS, ids=["one-rung", "r-min-extended", "past-the-old-cap"]
+    "spec",
+    # one-rung: median 7.6 s on the PR lane at 0.111.0
+    [pytest.param(_T_GRIDS[0], marks=pytest.mark.slow), *_T_GRIDS[1:]],
+    ids=["one-rung", "r-min-extended", "past-the-old-cap"],
 )
 def test_the_transmitted_table_in_cxx_alone_is_pythons(driver, spec, monkeypatch):
     """The below->above table a mixed deck's cross blocks read
@@ -3045,6 +3048,7 @@ def test_the_transmitted_projection_and_plan_in_cxx_alone_are_pythons(driver):
     assert line == "refused buried-depth", line
 
 
+@pytest.mark.slow  # median 23.8 s on the PR lane at 0.111.0
 def test_the_transmitted_plan_and_projection_past_the_old_cap_are_pythons(driver):
     """momwire#2214 in the executables: a detached pair set 3 lambda_p out is
     planned and projected as Python plans and projects it (`r_bucket` keys

@@ -194,7 +194,12 @@ def _shapes(ctx, a_idx, b_idx, A, B):
     return [*out, _bytes(Z)]
 
 
-@pytest.mark.parametrize("aca_guard", [None, 0.0], ids=["shipped", "aca-forced"])
+@pytest.mark.parametrize(
+    "aca_guard",
+    # shipped: median 11.4 s on the PR lane at 0.111.0; aca-forced stays there
+    [pytest.param(None, marks=pytest.mark.slow), 0.0],
+    ids=["shipped", "aca-forced"],
+)
 def test_every_answer_shape_is_the_two_evaluations(pair_args, monkeypatch, aca_guard):
     if aca_guard is not None:
         # Far blocks through ACA: the main then retains every row (no
