@@ -227,6 +227,17 @@ Web UI / server: registered under the `hmatrix` model key.
 > is exactly the shape that can be too big for the fallback, and trading a
 > slow answer for an out-of-memory one is not a fix.
 
+> **`ArrayBlockSolver` judges its OWN operator** (momwire#2486). It builds the
+> cluster tree only when its element partition is degenerate, so only then
+> does the tree's test decide. A lattice the FFT path serves never takes the
+> dense route; the per-pair operator does when its P(P-1) coupling blocks
+> cross the same two thresholds, with an `ArrayBlockFragmented` advisory (a
+> subclass of `HMatrixFragmented`). Inherited whole, the tree's test had sent
+> an invented 20x20 dipole grid (16,400 bases) dense in 45.8 s where the
+> lattice answered in 6.5 s, 2.7e-10 apart. Every dense fallback on either
+> class now reads `"dense"` in `fill_report()["route"]`, and
+> `ArrayBlockSolver.solver_diag()` names it, with the reason.
+
 > **The route says when it cannot resolve R** (momwire#1101). Its compression
 > and solve errors are relative to the structure, so they land on Z_in as an
 > absolute floor: invisible on a 50 ohm antenna, larger than R itself on a
