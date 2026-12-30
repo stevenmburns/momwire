@@ -2608,6 +2608,35 @@ class HMatrixSolver(BSplineSolver):
         only needs `.n`, `.matvec`, and `.near`/`.precond_extra`)."""
         return self.build_hmatrix()
 
+    def _accelerated_operator(self):
+        """`_build_operator`, marking the running fill as this class's own.
+
+        The fill report names a fill's route from the class
+        (`_fill_report_route_name`), and every fallback here runs the dense
+        base's fill on this same solver. Before momwire#2486 a dense fallback
+        therefore reported itself as "hmatrix" or "array-block", and nothing
+        in the result said the dense route had run. Only the fill that built
+        the accelerated operator sets this mark; `_fill_report_end` reads
+        every other fill as "dense".
+        """
+        self._accel_fill = True
+        return self._build_operator()
+
+    def _fill_report_begin(self):
+        self._accel_fill = False
+        return super()._fill_report_begin()
+
+    def _fill_report_end(self, ledger):
+        """Name the route the fill actually took (momwire#2486): this class's
+        own when it built the accelerated operator, "dense" when a fallback
+        (fragmentation, enrichment, the swept size rule, the R-resolution
+        fallback) ran the dense base's fill instead."""
+        super()._fill_report_end(ledger)
+        if ledger.route == self._fill_report_route_name and not self.__dict__.get(
+            "_accel_fill", False
+        ):
+            ledger.route = "dense"
+
     def compute_y_matrix(self):
         """Short-circuit admittance matrix — the `y` field of
         `compute_port_solution()` and nothing else (#232)."""
@@ -2755,7 +2784,7 @@ class HMatrixSolver(BSplineSolver):
         geom = ctx["geom"]
         n = ctx["n_basis"]
         with _fill_report.fill_clock(self):
-            H = self._build_operator()
+            H = self._accelerated_operator()
         # Junction-port columns (#172 dense contract, lifted onto the
         # iterative paths by #234): the ported junction's KCL row leaves the
         # constraint set and becomes a port column, drive vector == readout
@@ -2800,7 +2829,7 @@ class HMatrixSolver(BSplineSolver):
         geom = ctx["geom"]
         n = ctx["n_basis"]
         with _fill_report.fill_clock(self):
-            H = self._build_operator()
+            H = self._accelerated_operator()
 
         # The dense family's drive/readout algebra, called rather than
         # re-spelled (#252): gap feeds, junction ports (#234) and node gaps

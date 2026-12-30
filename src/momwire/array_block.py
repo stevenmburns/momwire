@@ -73,11 +73,13 @@ import warnings
 import numpy as np
 
 from ._aca import aca_partial
-from . import _lapack
+from . import _fill_report, _lapack
 from ._cancel import _Cancelable
+from . import hmatrix as _hm
 from .hmatrix import (
     _HAVE_OFFEDGE_BLOCK_ACCEL,
     _OFFEDGE_BLOCK_ACCEL_MAX_D,
+    HMatrixFragmented,
     HMatrixSolver,
 )
 from ._vec3 import norm3
@@ -872,6 +874,16 @@ class LatticeFFTUnavailable(RuntimeError):
     antennaknobs#613) and how to meet it (antennaknobs#616)."""
 
 
+class ArrayBlockFragmented(HMatrixFragmented):
+    """The per-pair array operator would touch so many coupling blocks that
+    the dense fill is faster, so the solve took the dense route (momwire#2486).
+
+    A subclass of `HMatrixFragmented`, so a filter on that class still catches
+    it: the same advisory, about this class's own operator rather than the
+    H-matrix cluster tree. Raised once per solver.
+    """
+
+
 class ArrayBlockSolver(HMatrixSolver):
     """Element-aware block-low-rank accelerator for arrays of identical (or
     few-shape) elements. Drop-in for `HMatrixSolver` (same constructor, plus
@@ -1110,22 +1122,91 @@ class ArrayBlockSolver(HMatrixSolver):
         )
 
     def _prefers_dense_for_fragmentation(self):
-        """The H-matrix fragmentation check, with the element partition built
-        FIRST so its own advisory still reaches the user (momwire#972).
+        """True when THIS class's operator should yield to the dense fill
+        (momwire#2486). The element partition is built FIRST, so its own
+        advisory still reaches the user (momwire#972).
 
-        Order matters and is the whole point of this override. The base check
-        routes straight to the dense path, and on a fragmented deck that meant
-        `array_partition()` was never called — so `ArrayBlockNoRepeats` never
-        fired and a user of THIS class saw only "the tree fragmented", with no
-        word about why an ArrayBlock solve was on the H-matrix route at all.
+        `HMatrixSolver`'s check judges the H-matrix cluster tree, and this
+        class builds that tree only when the partition is degenerate
+        (`_build_operator`'s fallback, issue #143). Inherited whole, it sent
+        regular arrays dense on the tree's count although the lattice operator
+        would have served them: a 20x20 dipole grid, 16,400 bases, solved in
+        45.8 s dense against 6.5 s on the lattice, 2.7e-10 apart. So:
 
-        `verticals.elt_whip` is the deck that shows it: one connected
-        structure of 4,067 wires, so there is nothing to block AND the tree
-        fragments. Both sentences are true, they read as one story in that
-        order, and exactly one of them — this one — changes the route.
+        * degenerate partition: the tree is what runs, and its own check
+          decides. `verticals.elt_whip` is the deck that shows the order
+          matters: one connected structure of 4,067 wires, so there is nothing
+          to block AND the tree fragments. Both advisories are true and read
+          as one story in that order; only the tree's changes the route.
+        * the lattice-FFT gate passes: never dense. That operator stores one
+          dense block per lattice displacement, about 4 P n_e^2 entries
+          against the dense n^2 = P^2 n_e^2, and its matvec is one FFT.
+        * otherwise the per-pair `ArrayBlock`: it keeps one coupling entry
+          per ordered element pair, P(P-1) of them, each applied on every
+          GMRES matvec, so its cost grows with that count as the tree's grows
+          with far blocks. Judged against the tree's measured thresholds
+          (`_FRAG_MIN_FAR_BLOCKS`, `_FRAG_FAR_PER_BASIS`) and the same
+          dense-memory budget (`_FRAG_DENSE_MAX_GB`).
+
+        `require_lattice_fft=True` never routes dense: the caller asked for an
+        assertion, and the build raises `LatticeFFTUnavailable` naming the
+        unmet gate instead of answering from a route it ruled out.
         """
-        self.array_partition()
-        return super()._prefers_dense_for_fragmentation()
+        part = self.array_partition()
+        self._dense_route_reason = None
+        if self.require_lattice_fft:
+            return False
+        if self._degenerate_partition():
+            dense = super()._prefers_dense_for_fragmentation()
+            if dense:
+                self._dense_route_reason = (
+                    "dense fill: no exploitable element partition, and the "
+                    "H-matrix fallback's cluster tree fragmented"
+                )
+            return dense
+        ctx = self._context()
+        cen, _shp, reps = self._element_layout(part, ctx)
+        lattice, _reason, _hint = self._lattice_gate(part, cen, len(reps))
+        if lattice is not None:
+            return False
+        n_basis = int(ctx["n_basis"])
+        pairs = part.n_elem * (part.n_elem - 1)
+        if n_basis <= 0 or pairs < _hm._FRAG_MIN_FAR_BLOCKS:
+            return False
+        ratio = pairs / n_basis
+        if ratio <= _hm._FRAG_FAR_PER_BASIS:
+            return False
+        dense_gb = _hm._dense_matrix_gb(n_basis)
+        fits = dense_gb <= _hm._FRAG_DENSE_MAX_GB
+        if not getattr(self, "_frag_warned", False):
+            self._frag_warned = True
+            head = (
+                f"the per-pair array operator would apply {pairs} coupling "
+                f"blocks over {n_basis} bases ({ratio:.2f} per basis) on every "
+                f"matvec — the lattice FFT does not serve this array ({_reason})"
+            )
+            if fits:
+                warnings.warn(
+                    head + ", and the dense fill is faster here, so this solve "
+                    "took the DENSE route. The answer is BSplineSolver's.",
+                    ArrayBlockFragmented,
+                    stacklevel=3,
+                )
+            else:
+                warnings.warn(
+                    head + f" — but the dense matrix would need {dense_gb:.1f} "
+                    f"GB, over the {_hm._FRAG_DENSE_MAX_GB:.0f} GB the dense "
+                    "fallback allows, so the array operator ran anyway. Expect "
+                    "it to be slow.",
+                    ArrayBlockFragmented,
+                    stacklevel=3,
+                )
+        if fits:
+            self._dense_route_reason = (
+                f"dense fill: the per-pair array operator would apply {pairs} "
+                f"coupling blocks over {n_basis} bases ({_reason})"
+            )
+        return fits
 
     def _degenerate_partition(self):
         """True when the element partition offers nothing the block solver
@@ -1399,39 +1480,14 @@ class ArrayBlockSolver(HMatrixSolver):
             cancel=self._cancel,
         )
 
-    def build_array_blocks(self, tol=None, k=None):
-        """Assemble the impedance matrix as an `ArrayBlock`.
+    def _element_layout(self, part, ctx):
+        """`(cen, shp, reps)`: each element's centroid, its block-shape class
+        and one representative element per class.
 
-        One dense self-block per shape class (built once from a representative
-        element and reused across same-shape elements), plus a low-rank
-        coupling block per element pair.
-
-        Coupling reuse (block-Toeplitz, generalised): a coupling block depends
-        only on the two elements' shapes and their relative displacement (the
-        free-space kernel is translation-invariant), so all pairs sharing a
-        `(shape_a, shape_b, displacement)` key are the *same* block — ACA runs
-        once per unique key. On a regular grid this collapses the `P(P-1)`
-        pairs to a handful of displacements. Complex symmetry `Z_ba = Z_ab^T`
-        is folded in too: a key whose reverse is already cached reuses the
-        transposed factors instead of a fresh ACA. `self._last_n_coupling_aca`
-        records how many ACA solves actually ran.
+        Shared by `build_array_blocks` and the dense-route test
+        (`_prefers_dense_for_fragmentation`), so the route is judged on the
+        very classes the operator would be built from (momwire#2486).
         """
-        if tol is None:
-            tol = self.aca_tol
-        if k is None:
-            k = self.k
-        self._decline_unread_plan("the array-block operator does not read the hint")
-        part = self.array_partition()
-        ctx = self._context()
-        n = ctx["n_basis"]
-        somm = (
-            self.ground_z is not None
-            and self.ground_eps is not None
-            and self.ground_model == "sommerfeld"
-        )
-        if somm:
-            eps_t, c2 = self._somm_eps_c2()
-
         # Element centroids, from each element's own segment midpoints (translated
         # elements differ by exactly the displacement, so rounding to the grouping
         # tol is safe). Computed from seg_groups, not ctx["basis_centroid"] — the
@@ -1466,6 +1522,106 @@ class ArrayBlockSolver(HMatrixSolver):
                     label_of[key] = lab
                     reps.append(e)
                 shp[e] = lab
+        return cen, shp, reps
+
+    def _lattice_gate(self, part, cen, n_block_shapes):
+        """`(lattice, fft_reason, fft_hint)`: the lattice-FFT gate.
+
+        `lattice` is `_detect_lattice`'s `(coords, basis)` when the FFT path
+        engages, and then the reason and hint are None; otherwise it is None
+        and they name the unmet condition. Shared by `build_array_blocks` and
+        `_prefers_dense_for_fragmentation` (momwire#2486), so the dense-route
+        test predicts the operator the build would choose.
+        """
+        P = part.n_elem
+        disp_tol = 1e-6
+        # Lattice-FFT path (docs/lattice-fft-plan.md): one block-shape class on
+        # a regular lattice ⇒ the coupling is block-Toeplitz per lattice
+        # dimension. Represent it as a dense displacement-block kernel in FFT
+        # form and skip the O(P²) pair loop entirely. "auto" requires enough
+        # elements for the FFT bookkeeping to matter; `lattice_fft=True`
+        # forces it (tests / benchmarks), False disables.
+        #
+        # fft_reason (antennaknobs#613) walks the same gate in the same
+        # order and records, in the gate's own vocabulary, which condition
+        # kept the path from engaging — solver_diag() surfaces it verbatim
+        # so a user can act on it (constant height, 16+ elements, a regular
+        # grid) instead of just seeing `lattice_fft: false`.
+        if not self.lattice_fft:
+            fft_reason = "lattice FFT explicitly disabled"
+            fft_hint = "Pass lattice_fft='auto' or True"
+        elif n_block_shapes > 1:
+            if n_block_shapes > part.n_shapes:
+                # Only ground refinement splits block-shape classes beyond
+                # the geometric shape count (`_element_layout`).
+                fft_reason = (
+                    f"shape classes split by height above ground "
+                    f"({n_block_shapes} classes); the FFT path needs 1"
+                )
+                fft_hint = "Lay the array out at constant height above the ground plane"
+            else:
+                fft_reason = (
+                    f"{n_block_shapes} distinct element shapes; the FFT path needs 1"
+                )
+                fft_hint = "Make every element geometrically identical"
+                if self._feed_break_sites(self._build_geometry()):
+                    # momwire#2407: feed_break breaks every congruent element
+                    # alike (`_congruent_elements`), except beside a port of
+                    # that element's own, which leaves it a shape of its own.
+                    fft_hint = (
+                        "Make every element geometrically identical (feed_break "
+                        "breaks each fed site and the same site on every "
+                        "identical element, but not beside another port on that "
+                        "element's wire, which makes it a shape of its own: put "
+                        "the ports alike on every element, or build the solver "
+                        "with feed_break=False)"
+                    )
+        elif self.lattice_fft is not True and P < 16:
+            fft_reason = f"only {P} elements; the FFT path engages at 16+"
+            fft_hint = "Pass lattice_fft=True to engage below 16 elements"
+        else:
+            lattice = _detect_lattice(cen, disp_tol)
+            if lattice is not None:
+                return lattice, None, None
+            fft_reason = "element centroids don't fit a regular lattice"
+            fft_hint = "Lay the elements out on a regular (possibly sparse) grid"
+        return None, fft_reason, fft_hint
+
+    def build_array_blocks(self, tol=None, k=None):
+        """Assemble the impedance matrix as an `ArrayBlock`.
+
+        One dense self-block per shape class (built once from a representative
+        element and reused across same-shape elements), plus a low-rank
+        coupling block per element pair.
+
+        Coupling reuse (block-Toeplitz, generalised): a coupling block depends
+        only on the two elements' shapes and their relative displacement (the
+        free-space kernel is translation-invariant), so all pairs sharing a
+        `(shape_a, shape_b, displacement)` key are the *same* block — ACA runs
+        once per unique key. On a regular grid this collapses the `P(P-1)`
+        pairs to a handful of displacements. Complex symmetry `Z_ba = Z_ab^T`
+        is folded in too: a key whose reverse is already cached reuses the
+        transposed factors instead of a fresh ACA. `self._last_n_coupling_aca`
+        records how many ACA solves actually ran.
+        """
+        if tol is None:
+            tol = self.aca_tol
+        if k is None:
+            k = self.k
+        self._decline_unread_plan("the array-block operator does not read the hint")
+        part = self.array_partition()
+        ctx = self._context()
+        n = ctx["n_basis"]
+        somm = (
+            self.ground_z is not None
+            and self.ground_eps is not None
+            and self.ground_model == "sommerfeld"
+        )
+        if somm:
+            eps_t, c2 = self._somm_eps_c2()
+
+        cen, shp, reps = self._element_layout(part, ctx)
+        disp_tol = 1e-6
 
         # Dense self-block per distinct block-shape, from a representative element.
         # Cached by the element's translation-invariant geometry signature (plus
@@ -1525,69 +1681,22 @@ class ArrayBlockSolver(HMatrixSolver):
             elem_a.append(float(av[0]) if np.all(av == av[0]) else None)
 
         P = part.n_elem
-        # Lattice-FFT path (docs/lattice-fft-plan.md): one block-shape class on
-        # a regular lattice ⇒ the coupling is block-Toeplitz per lattice
-        # dimension. Represent it as a dense displacement-block kernel in FFT
-        # form and skip the O(P²) pair loop entirely. "auto" requires enough
-        # elements for the FFT bookkeeping to matter; `lattice_fft=True`
-        # forces it (tests / benchmarks), False disables.
-        #
-        # fft_reason (antennaknobs#613) walks the same gate in the same
-        # order and records, in the gate's own vocabulary, which condition
-        # kept the path from engaging — solver_diag() surfaces it verbatim
-        # so a user can act on it (constant height, 16+ elements, a regular
-        # grid) instead of just seeing `lattice_fft: false`.
-        if not self.lattice_fft:
-            fft_reason = "lattice FFT explicitly disabled"
-            fft_hint = "Pass lattice_fft='auto' or True"
-        elif len(shape_blocks) > 1:
-            if len(shape_blocks) > part.n_shapes:
-                # Only ground refinement splits block-shape classes beyond
-                # the geometric shape count (`shp` construction above).
-                fft_reason = (
-                    f"shape classes split by height above ground "
-                    f"({len(shape_blocks)} classes); the FFT path needs 1"
-                )
-                fft_hint = "Lay the array out at constant height above the ground plane"
-            else:
-                fft_reason = (
-                    f"{len(shape_blocks)} distinct element shapes; the FFT path needs 1"
-                )
-                fft_hint = "Make every element geometrically identical"
-                if self._feed_break_sites(self._build_geometry()):
-                    # momwire#2407: feed_break breaks every congruent element
-                    # alike (`_congruent_elements`), except beside a port of
-                    # that element's own, which leaves it a shape of its own.
-                    fft_hint = (
-                        "Make every element geometrically identical (feed_break "
-                        "breaks each fed site and the same site on every "
-                        "identical element, but not beside another port on that "
-                        "element's wire, which makes it a shape of its own: put "
-                        "the ports alike on every element, or build the solver "
-                        "with feed_break=False)"
-                    )
-        elif self.lattice_fft is not True and P < 16:
-            fft_reason = f"only {P} elements; the FFT path engages at 16+"
-            fft_hint = "Pass lattice_fft=True to engage below 16 elements"
-        else:
-            lattice = _detect_lattice(cen, disp_tol)
-            if lattice is not None:
-                op = self._build_lattice_operator(
-                    ctx,
-                    part,
-                    shp,
-                    shape_blocks,
-                    lattice[0],
-                    k,
-                    use_accel,
-                    elem_a,
-                    extra_lowrank,
-                )
-                op._fft_reason = None
-                op.extra_sparse = self._close_pair_sparse(ctx, k, n)
-                return op
-            fft_reason = "element centroids don't fit a regular lattice"
-            fft_hint = "Lay the elements out on a regular (possibly sparse) grid"
+        lattice, fft_reason, fft_hint = self._lattice_gate(part, cen, len(shape_blocks))
+        if lattice is not None:
+            op = self._build_lattice_operator(
+                ctx,
+                part,
+                shp,
+                shape_blocks,
+                lattice[0],
+                k,
+                use_accel,
+                elem_a,
+                extra_lowrank,
+            )
+            op._fft_reason = None
+            op.extra_sparse = self._close_pair_sparse(ctx, k, n)
+            return op
         if self.require_lattice_fft:
             # Raise here, before the O(P²) per-pair coupling build below —
             # the caller asked for an assertion, not a slow fallback.
@@ -1667,6 +1776,23 @@ class ArrayBlockSolver(HMatrixSolver):
         already built and cached on `self._hmatrix` — reading it needs no
         re-solve. Returns None before any solve has run.
         """
+        if _fill_report.ledger_of(self).route == "dense":
+            # momwire#2486: the last solve took the dense route. Before this,
+            # the answer here was the operator of an EARLIER accelerated solve
+            # (or None), so a dense solve read as an array-block one.
+            part = self.array_partition()
+            return {
+                "operator": "dense",
+                "lattice_fft": False,
+                "n_elem": part.n_elem,
+                "n_shapes": part.n_shapes,
+                "reason": getattr(self, "_dense_route_reason", None)
+                or (
+                    "dense fill: singular enrichment forces the dense route"
+                    if self.use_singular_enrichment
+                    else "dense fill: the dense fallback ran"
+                ),
+            }
         op = getattr(self, "_hmatrix", None)
         if op is None:
             return None
