@@ -2811,7 +2811,6 @@ class HMatrixSolver(BSplineSolver):
             ),
         )
 
-    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"))
     def compute_impedance(self, same_edge_prep=None):
         """Driving-point impedance on the accelerated operator.
 
@@ -2825,7 +2824,11 @@ class HMatrixSolver(BSplineSolver):
         """
         self._r_floor_solve = None  # momwire#1101: judge only this solve
         if self._hmatrix_unsupported() or self._prefers_dense_for_fragmentation():
-            return super().compute_impedance(same_edge_prep=same_edge_prep)
+            return _point_gap.advised(
+                self,
+                super().compute_impedance(same_edge_prep=same_edge_prep),
+                ("feeds", "junction_ports", "node_gaps"),
+            )
         refuse_undriven(self._configured_port_voltages())  # momwire#1164
         ctx = self._context()
         geom = ctx["geom"]
@@ -2852,8 +2855,14 @@ class HMatrixSolver(BSplineSolver):
             self.advise_r_resolution([1.0], u @ coeffs[: u.shape[0]], z)
             if self.r_dense_fallback_due:
                 self._r_floor_solve = None
-                return super().compute_impedance(same_edge_prep=same_edge_prep)
-        return z, coeffs
+                return _point_gap.advised(
+                    self,
+                    super().compute_impedance(same_edge_prep=same_edge_prep),
+                    ("feeds", "junction_ports", "node_gaps"),
+                )
+        return _point_gap.advised(
+            self, (z, coeffs), ("feeds", "junction_ports", "node_gaps")
+        )
 
     # ------------------------------------------------------------------
     # Size-based swept dispatch (issue #262)
@@ -2953,7 +2962,6 @@ class HMatrixSolver(BSplineSolver):
             return False
         return self._context()["n_basis"] <= cap
 
-    @_point_gap.advises(("feeds", "junction_ports", "node_gaps"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Frequency sweep on the accelerated operator: rebind k per point and
         reuse the fast `compute_impedance` (which assembles the H-matrix /
@@ -2974,11 +2982,21 @@ class HMatrixSolver(BSplineSolver):
             or self._swept_prefers_dense()
             or self._prefers_dense_for_fragmentation()
         ):
-            return super().compute_impedance_swept(k_array)
+            return _point_gap.advised_swept(
+                self,
+                super().compute_impedance_swept(k_array),
+                k_array,
+                ("feeds", "junction_ports", "node_gaps"),
+            )
         _refuse_complex_k(k_array, "HMatrixSolver.compute_impedance_swept")
         k_array = np.asarray(k_array, dtype=float)
-        return self._impedances_per_k(
-            k_array, self._swept_z_out(k_array, self._port_count())
+        return _point_gap.advised_swept(
+            self,
+            self._impedances_per_k(
+                k_array, self._swept_z_out(k_array, self._port_count())
+            ),
+            k_array,
+            ("feeds", "junction_ports", "node_gaps"),
         )
 
     def _port_solutions_swept(self, k_array):

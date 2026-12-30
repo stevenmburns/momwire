@@ -6798,7 +6798,6 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
             dtype=np.complex128,
         )
 
-    @_point_gap.advises(("feeds", "junction_ports", "node_ports"))
     def compute_impedance(self):
         """Return (Z_drive, alpha). Mirrors `SinusoidalSolver.compute_impedance`
         but assembles the Galerkin matrix and the Galerkin-tested RHS.
@@ -6837,7 +6836,9 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         # whose current reads exactly zero has no V/I, and is refused by name.
         z_per_port = port_impedances(voltages, currents)
         Z_drive = z_per_port[0] if self.n_ports == 1 else z_per_port
-        return Z_drive, alpha
+        return _point_gap.advised(
+            self, (Z_drive, alpha), ("feeds", "junction_ports", "node_ports")
+        )
 
     def compute_y_matrix(self) -> np.ndarray:
         """Short-circuit admittance matrix over [gap feeds…, junction ports…].
@@ -6928,7 +6929,6 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         self._refuse_junction_port_solve()
         yield from self._port_solutions_per_k(k_array)
 
-    @_point_gap.advises(("feeds", "junction_ports", "node_ports"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Driving-point impedance over a batch of wavenumbers — a per-k loop
         over `compute_impedance` itself (the inherited version used the
@@ -6942,4 +6942,9 @@ class SinusoidalGalerkinSolver(SinusoidalSolver):
         # Up front, so an undriven deck refuses even at an empty sweep.
         refuse_undriven(self._port_voltages())
         k_array = np.asarray(k_array, dtype=float)
-        return self._impedances_per_k(k_array, self._swept_z_out(k_array, self.n_ports))
+        return _point_gap.advised_swept(
+            self,
+            self._impedances_per_k(k_array, self._swept_z_out(k_array, self.n_ports)),
+            k_array,
+            ("feeds", "junction_ports", "node_ports"),
+        )

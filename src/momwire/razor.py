@@ -8275,7 +8275,6 @@ class RazorSolver(
                 )
             seen[key] = i
 
-    @_point_gap.advises(("feeds", "node_gaps"))
     def compute_impedance(self):
         """Drive-point impedance(s) and the solved tent coefficients.
 
@@ -8294,7 +8293,9 @@ class RazorSolver(
         """
         refuse_undriven(self._port_voltages())  # momwire#1164
         if self._rotational_map is not None:
-            return _razor_sector.compute_impedance(self)
+            return _point_gap.advised(
+                self, _razor_sector.compute_impedance(self), ("feeds", "node_gaps")
+            )
         geom = self._build_geometry()
         self._checkpoint()
         Z = self._assemble_Z(geom, self.k)
@@ -8318,7 +8319,11 @@ class RazorSolver(
         port_currents = cols.T @ coeffs
         z_per_port = port_impedances(voltages, port_currents)
         n_ports = cols.shape[1]
-        return (z_per_port[0] if n_ports == 1 else z_per_port), coeffs
+        return _point_gap.advised(
+            self,
+            ((z_per_port[0] if n_ports == 1 else z_per_port), coeffs),
+            ("feeds", "node_gaps"),
+        )
 
     def compute_y_matrix(self):
         """Short-circuit admittance matrix [Y_sc] at the configured feeds.
@@ -9229,7 +9234,6 @@ class RazorSolver(
         # algebra's loads and these are the same ½·Re(Z_L)·|I|².
         return _load_power.lumped_load_power(z_l, i_knot)
 
-    @_point_gap.advises(("feeds", "node_gaps"), swept=True)
     def compute_impedance_swept(self, k_array):
         """Drive-point impedance(s) over a batch of wavenumbers.
 
@@ -9254,7 +9258,12 @@ class RazorSolver(
                     self._checkpoint()
                     self._set_k(float(kk))
                     out[i] = np.atleast_1d(_razor_sector.compute_impedance(self)[0])
-            return out[:, 0] if len(self.feeds) == 1 else out
+            return _point_gap.advised_swept(
+                self,
+                out[:, 0] if len(self.feeds) == 1 else out,
+                k_array,
+                ("feeds", "node_gaps"),
+            )
         geom = self._build_geometry()
         self._refuse_coincident_segments(geom)
         self._checkpoint()
@@ -9274,7 +9283,12 @@ class RazorSolver(
             feed_currents[i] = cols.T @ coeffs
 
         z_per_feed = port_impedances(voltages[None, :], feed_currents)
-        return z_per_feed[:, 0] if len(self.feeds) == 1 else z_per_feed
+        return _point_gap.advised_swept(
+            self,
+            z_per_feed[:, 0] if len(self.feeds) == 1 else z_per_feed,
+            k_array,
+            ("feeds", "node_gaps"),
+        )
 
     def _port_solutions_swept(self, k_array):
         """Per-k `PortSolution` generator behind `compute_y_matrix_swept` and

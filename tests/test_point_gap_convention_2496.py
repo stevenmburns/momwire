@@ -143,7 +143,7 @@ def _dipole(cls, radius, nsegs=99, **kw):
 
 
 @pytest.mark.parametrize(("cls", "kw"), _families())
-def test_the_thick_dipole_warns_once_and_the_answer_does_not_move(cls, kw):
+def test_the_thick_dipole_warns_once_and_the_answer_does_not_move(cls, kw, monkeypatch):
     solver = _dipole(cls, 0.01, **kw)
     (z, _coeffs), texts = _caught(solver.compute_impedance)
     (text,) = texts
@@ -155,12 +155,14 @@ def test_the_thick_dipole_warns_once_and_the_answer_does_not_move(cls, kw):
     pct = float(text.split("moves Z by about ")[1].split(" %")[0])
     expected = abs(complex(z)) * 4 * OMEGA * EPS0 * 0.01
     assert pct == pytest.approx(100 * expected, rel=0.05)
-    # The undecorated solve, on a fresh solver: the same bits.
-    plain = type(solver).compute_impedance.__wrapped__(_dipole(cls, 0.01, **kw))
-    assert complex(plain[0]) == complex(z)
     # Once per solver.
     _, again = _caught(solver.compute_impedance)
     assert again == []
+    # With the check made a no-op, a fresh solver: the same bits.
+    monkeypatch.setattr(_point_gap, "advise_solver", lambda *a, **k: None)
+    (plain, _), silent = _caught(_dipole(cls, 0.01, **kw).compute_impedance)
+    assert silent == []
+    assert complex(plain) == complex(z)
 
 
 @pytest.mark.parametrize(("cls", "kw"), _families())
@@ -182,6 +184,45 @@ def test_a_sweep_warns_once_at_its_worst_frequency():
     ]
     worst = [250, 300, 350][int(np.argmax(effects))]
     assert f"at {worst} MHz" in text
+
+
+@pytest.mark.parametrize(
+    ("cls", "kw", "swept"),
+    [
+        pytest.param(*_families()[0].values, False, id="bs2"),
+        pytest.param(*_families()[0].values, True, id="bs2-swept"),
+        pytest.param(*_families()[1].values, False, id="razor2p"),
+        pytest.param(*_families()[1].values, True, id="razor2p-swept"),
+    ],
+)
+def test_the_check_adds_no_frame_to_the_solves_warnings(cls, kw, swept):
+    """The advisory is read at each method's return, not by a wrapper: a
+    wrapper is a frame, and the warnings these methods raise with a
+    `stacklevel` aimed at the caller (as `stacklevel=3` from a helper the
+    method calls) would report the wrapper's file instead of the user's."""
+    solver = _dipole(cls, 0.01, **kw)
+    real = solver._build_geometry
+
+    def probe(*args, **kwargs):
+        # probe <- the solve method <- this test
+        warnings.warn("frame probe", UserWarning, stacklevel=3)
+        return real(*args, **kwargs)
+
+    solver._build_geometry = probe
+    k = np.array([2 * math.pi / LAM])
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        if swept:
+            solver.compute_impedance_swept(k)
+        else:
+            solver.compute_impedance()
+    probes = [w for w in seen if str(w.message) == "frame probe"]
+    # The probe the method calls itself lands here; one a nested helper
+    # calls lands in that helper's caller, never in `_point_gap`.
+    files = {w.filename for w in probes}
+    assert __file__ in files
+    assert not any(f.endswith("_point_gap.py") for f in files)
+    assert any(w.category is PointGapConvention for w in seen)
 
 
 def test_an_empty_sweep_reads_nothing():
