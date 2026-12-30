@@ -821,6 +821,16 @@ _BEND_DECKS = sorted(
 )
 
 
+def _has_buried_wire(deck: Path) -> bool:
+    """A GW card with an end below z = 0 (these decks' ground plane)."""
+    for line in deck.read_text(encoding="latin-1").splitlines():
+        f = [x for x in re.split(r"[,\s]+", line.strip()) if x]
+        if f and f[0] == "GW" and len(f) >= 9:
+            if float(f[5]) < 0.0 or float(f[8]) < 0.0:
+                return True
+    return False
+
+
 @pytest.mark.reach(9)
 @pytest.mark.parametrize(
     "deck", _BEND_DECKS, ids=lambda p: f"{p.parent.name.split('_')[0]}-{p.stem}"
@@ -871,7 +881,8 @@ def test_bend_exact_kernel_answers_as_the_launcher(deck, tmp_path):
     assert r3.returncode == 0, r3
     on_body = _mask(exe)[0].split(b"\n")[2:]
     off_body = _mask(off_out.read_bytes())[0].split(b"\n")[2:]
-    if deck.stem.startswith("buried"):
+    # bs2 steps aside on every buried deck, Python's route as well
+    if _has_buried_wire(deck):
         assert on_body == off_body
     else:
         assert on_body != off_body
