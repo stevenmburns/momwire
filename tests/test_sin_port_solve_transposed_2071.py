@@ -14,7 +14,8 @@ solves with getrs trans='T': one dense matrix through the factor, where
     the factors land in ``a``'s own storage; anything else is copied once
     and gives the same bits;
   * `solve`'s contract: ValueError on a non-finite input, LinAlgError on an
-    exactly singular matrix, the ill-conditioning LinAlgWarning, gecon only
+    exactly singular matrix, the ill-conditioning warning (the named
+    NumericallySingular, a LinAlgWarning, since momwire#2473), gecon only
     under the switch or the pivot screen, with norm 'I' over Zᵀ's factors
     (the quantity rcond₁(Z) `solve` estimates);
   * `compute_port_solution` and `compute_impedance_swept` take the in-place
@@ -209,7 +210,7 @@ _EXPECT = {
     "fine": (None, []),
     "fine, many rhs": (None, []),
     "symmetric": (None, []),
-    "ill": (None, ["LinAlgWarning"]),
+    "ill": (None, ["NumericallySingular"]),
     "nan": (ValueError, []),
     "nan rhs": (ValueError, []),
     "singular": (np.linalg.LinAlgError, []),

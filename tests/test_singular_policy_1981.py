@@ -123,7 +123,7 @@ def test_the_condition_warning_follows_the_switch(monkeypatch):
         warnings.simplefilter("error")
         _lapack.lu_factor_strict(ill)
     monkeypatch.setenv(_lapack.CONDITION_CHECK_ENV, "1")
-    with pytest.warns(scipy.linalg.LinAlgWarning, match="ill-conditioned"):
+    with pytest.warns(_lapack.NumericallySingular, match="numerically singular"):
         _lapack.lu_factor_strict(ill)
 
 

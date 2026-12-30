@@ -182,7 +182,17 @@ def _outcome(fn, *args, **kw):
             exc = None
         except Exception as e:  # noqa: BLE001 - the type IS the observation
             exc = type(e)
-    return exc, sorted({w.category.__name__ for w in seen})
+    return exc, sorted({_as_scipy_names(w.category) for w in seen})
+
+
+def _as_scipy_names(category):
+    """The category as scipy would name it: momwire's named advisory below
+    machine epsilon (momwire#2473) replaces scipy's bare ``LinAlgWarning``
+    one for one, as its subclass, so the replaced call's contract reads it as
+    that. `test_the_named_advisory_replaces_the_bare_warning` holds the name."""
+    if category is _lapack.NumericallySingular:
+        return "LinAlgWarning"
+    return category.__name__
 
 
 def _contract_cases(rng):
@@ -219,6 +229,19 @@ def _contract_cases(rng):
 def test_default_route_raises_and_warns_as_the_replaced_call(no_host):
     for name, seam, ref, args in _contract_cases(np.random.default_rng(3)):
         assert _outcome(seam, *args) == _outcome(ref, *args), name
+
+
+def test_the_named_advisory_replaces_the_bare_warning(no_host):
+    """The one place the seam's warning differs from scipy's: below machine
+    epsilon it is momwire#2473's named advisory, a ``LinAlgWarning``
+    subclass, and never the bare one beside it."""
+    rng = np.random.default_rng(3)
+    a, b = _ill_conditioned(rng), _rand(rng, 12)
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        _lapack.solve(a, b)
+    assert [w.category for w in seen] == [_lapack.NumericallySingular]
+    assert issubclass(_lapack.NumericallySingular, scipy.linalg.LinAlgWarning)
 
 
 @pytest.mark.integration

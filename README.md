@@ -434,17 +434,33 @@ so the engine inherits it: `MOMWIRE_TIMES=1 <the command that starts
 SimNEC>`. The keys are described in the docs site's
 [momwire.dev/reference/standalone/](https://momwire.dev/reference/standalone/#where-the-time-goes).
 
-### The ill-conditioning check (`MOMWIRE_CONDITION_CHECK=1`)
+### The ill-conditioning check (`MOMWIRE_CONDITION_CHECK=0` turns it off)
 
-The sinusoidal and pulse solves warn, with scipy's `LinAlgWarning`, when a
-matrix is so close to singular that the currents are numerical noise. That
-needs LAPACK's condition estimate (gecon). It costs about five single-threaded
-passes over the factors, about 1 s of the ELT whip's 13 frequencies at 4,392
-segments, so it does not run on every solve. A free screen on the
-factorization's pivots runs instead, and the estimate is taken only when the
-pivots look near-singular. Set `MOMWIRE_CONDITION_CHECK=1` to take the
-estimate on every solve. Neither changes a result. The B-spline and
-Sinusoidal-Galerkin solves never run it.
+Every dense solve takes LAPACK's condition estimate (gecon) and, from it,
+may warn one of two advisories. Neither changes a result: the answer is the
+same bits with or without them, and nothing is remeshed or refused.
+
+- `IllConditioned` (momwire#2182): the condition number is high enough
+  (above about 4.5e8) that rounding may move the last printed digits. The
+  bound is often pessimistic for the answer at the feed.
+- `NumericallySingular` (momwire#2473): the condition number is above
+  1/epsilon (about 4.5e15), so the matrix is numerically singular. The
+  answer at the feed may still hold, because a near-null direction that the
+  drive does not excite leaves it intact. It is a `LinAlgWarning`, and takes
+  the place of scipy's bare "ill-conditioned matrix" warning.
+
+Both say how to check the answer: refine the mesh, or lengthen or remove the
+short segment, and see that the answer holds. The usual cause is a segment
+much shorter than its wire radius, or a near-static deck. The launchers show
+them on stderr when `MOMWIRE_ADVISORIES` asks, never in the printout. The
+sinusoidal printout's native route takes no estimate, so it shows neither.
+
+The estimate costs about five single-threaded passes over the factors
+(0.09 s a frequency on the ELT whip at 4,392 segments, against 0.56 s for
+the factorization). `MOMWIRE_CONDITION_CHECK=0` skips it, and with it both
+advisories: the B-spline, Sinusoidal-Galerkin and razor2p solves then warn
+neither, while the sinusoidal and pulse solves still take the estimate when
+a free screen on the factorization's pivots says they look near-singular.
 
 ### The same answer with or without AVX-512
 

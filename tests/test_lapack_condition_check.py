@@ -133,12 +133,12 @@ def test_the_pivot_screen_catches_an_ill_conditioned_matrix_by_default(
     monkeypatch.setenv(_lapack.CONDITION_CHECK_ENV, "0")
     x_off, warned_off = _run(a, b)
     assert gecon_calls == [1]
-    assert warned_off == ["LinAlgWarning"]
+    assert warned_off == ["NumericallySingular"]
 
     monkeypatch.setenv(_lapack.CONDITION_CHECK_ENV, "1")
     x_on, warned_on = _run(a, b)
     assert gecon_calls == [1, 1]
-    assert warned_on == ["LinAlgWarning"]
+    assert warned_on == ["NumericallySingular"]
     assert x_on.tobytes() == x_off.tobytes()
 
 
