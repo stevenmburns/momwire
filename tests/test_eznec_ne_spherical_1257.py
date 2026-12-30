@@ -15,8 +15,8 @@ wrote and the licensed NEC-5's printouts of them. The gates:
   * the LAYOUT — the whole printout from the structure heading down, numbers
     masked, is the licensed one on both decks and on two bases;
   * the VALUES — on razor2p, NEC-5's formulation twin, every cell inside a
-    stated envelope, with the rows that are excluded named and the reason
-    for each asserted where the reason is the oracle's;
+    stated envelope, no row excluded, and the near-zenith rows held point by
+    point (momwire#2524);
   * a point BELOW a finite ground refuses by name, over a perfect ground it
     does not;
   * an ``NE 1`` deck goes end to end through the engine's own file seam
@@ -241,45 +241,19 @@ def _range(point: np.ndarray) -> int:
 _ENVELOPE = {"dipole-ne1-free": 1e-3, "dipole-ne1-ground": 1e-2}
 
 
-def _excluded(point: np.ndarray) -> str | None:
-    """Why a ground-deck row is left out of the envelope, or ``None``.
-
-    One kind, and it is not a tolerance question: the licensed engine's own
-    high-elevation defect. Within a few degrees of the zenith at 1000 m its
-    near field is hundreds of times its own far field (asserted in the test
-    below).
-
-    There used to be a second: momwire's own near field at 1000 m within
-    ~15 degrees of the horizon, off the broadside plane, where the ground
-    remainder was frozen at the edge of the 15-wavelength Sommerfeld table.
-    momwire#1258 continues the remainder past the edge and those four rows
-    are in the envelope now (``test_the_grazing_rows_are_in_the_envelope``).
-    """
-    r = float(np.linalg.norm(point))
-    if r < 100.0:
-        return None
-    elevation = np.degrees(np.arcsin(point[2] / r))
-    if 82.0 < elevation < 90.0 - 1e-9:
-        return "x13-zenith"
-    return None
-
-
 @pytest.mark.parametrize("name", DECKS)
 def test_the_values_sit_inside_the_envelope(name):
     _, ours = _near_block(_served(name).splitlines())
     _, theirs = _near_block(_oracle(name))
     rows = [(_row(a), _row(b)) for a, b in zip(ours, theirs, strict=True)]
-    kept = [(o, t) for o, t in rows if _excluded(t[0]) is None]
     scales: dict[int, float] = {}
-    for _, (point, field) in kept:
+    for _, (point, field) in rows:
         r = _range(point)
         scales[r] = max(scales.get(r, 0.0), float(np.linalg.norm(field)))
     worst = max(
-        np.linalg.norm(of - tf) / scales[_range(tp)] for (_, of), (tp, tf) in kept
+        np.linalg.norm(of - tf) / scales[_range(tp)] for (_, of), (tp, tf) in rows
     )
     assert worst <= _ENVELOPE[name]
-    if name == "dipole-ne1-free":
-        assert len(kept) == len(rows)
 
 
 @pytest.mark.slow
@@ -296,26 +270,27 @@ def test_the_grazing_rows_are_in_the_envelope():
         r = float(np.linalg.norm(tp))
         elevation = np.degrees(np.arcsin(tp[2] / r))
         if r > 100.0 and elevation < 16.0 and abs(tp[1]) > 1e-6 * r:
-            assert _excluded(tp) is None
             grazing.append(np.linalg.norm(of - tf) / np.linalg.norm(tf))
     assert len(grazing) == 4
     assert max(grazing) < 1e-2
 
 
 @pytest.mark.integration
-def test_the_licensed_zenith_defect_is_what_the_exclusion_says():
-    """At R = 1000 m, theta = 5 degrees, the licensed near field is ~290x
-    the field at the zenith one row away; momwire's moves by 0.05 %."""
+def test_the_near_zenith_rows_are_the_licensed_engines():
+    """The rows between the zenith and 8.5 degrees from it (theta = 5 degrees
+    here), at 10 and 1000 m, each within 1 % of the licensed |E| at its own
+    point. Measured worst 2.4e-3, at 1000 m (momwire#2524)."""
     _, ours = _near_block(_served("dipole-ne1-ground").splitlines())
     _, theirs = _near_block(_oracle("dipole-ne1-ground"))
-    by_point = {}
+    cone = []
     for a, b in zip(ours, theirs, strict=True):
         (tp, tf), (_, of) = _row(b), _row(a)
-        by_point[tuple(np.round(tp, 1))] = (np.linalg.norm(of), np.linalg.norm(tf))
-    zenith = by_point[(0.0, 0.0, 1000.0)]
-    cone = by_point[(87.2, 0.0, 996.2)]
-    assert cone[1] > 100.0 * zenith[1]
-    assert abs(cone[0] / zenith[0] - 1.0) < 1e-2
+        r = float(np.linalg.norm(tp))
+        elevation = np.degrees(np.arcsin(tp[2] / r))
+        if 81.5 < elevation < 90.0 - 1e-9:
+            cone.append(np.linalg.norm(of - tf) / np.linalg.norm(tf))
+    assert len(cone) == 4
+    assert max(cone) < 1e-2
 
 
 # -- below a finite ground ------------------------------------------------

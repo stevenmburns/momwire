@@ -22,3 +22,11 @@ On the ground deck, one kind of row is left out of the value gate, and the test 
 Until momwire#1258 a second kind was left out too: at R = 1000 m, off the broadside plane, within about 15° of the horizon, momwire's vertically polarised near field was wrong (56 times too large at the horizon), because its Sommerfeld ground tables stop at 15 wavelengths and the ground remainder past them was frozen at the table's edge. #1258 continues the remainder past the edge; those four rows are in the gate now, each within 1 % of the licensed field at its own point. `../somm_far_1258/` holds the denser grazing decks.
 
 `dipole-ne1-ground.out` carries the licensed engine's own ground-table cache chatter (`GMPINO: Unable to open file NOFILE`, `Will compute Sommerfeld-ground tables`), which momwire does not print. The layout test strips those lines and the blank before them.
+
+## Addendum, 2026-12-29 (momwire#2524)
+
+The "high-elevation defect" described above is not in the current fixture. It was an error in the build that wrote the 2026-09-28 printout. `dipole-ne1-ground.out` was regenerated from the same deck with a privately patched build of our licensed NEC-5 (momwire#2523); details private. `dipole-ne1-free.out` is unchanged.
+
+Before regenerating, the 2026-09-28 build was rerun on the deck and reproduced the committed file byte for byte apart from the `FILL=` and `RUN TIME` lines.
+
+No row is left out of the value gate now. razor2p against the new printout, vector difference over the licensed |E| at the point, in the band 0° < θ < 8.5° (the θ = 5° rows): at most 2.3e-5 at R = 10 m and 2.4e-3 at R = 1000 m. Against the old printout the 1000 m rows were 1.0. The feed impedance moved from 81.601 + 32.986j to 81.629 + 33.017j Ω.

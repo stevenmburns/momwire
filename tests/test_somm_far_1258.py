@@ -13,7 +13,7 @@ The gates, each against something other than the code under test:
   `iv_surfaces_direct` inside the cap and to its own panel-doubling;
 * the textbook geometric-optics limit (the plane-wave Fresnel coefficients);
 * continuity at the edge, and the C++ kernels against the numpy body there;
-* licensed NEC-5 (x13) printouts of decks we wrote, near the horizon at 20,
+* licensed NEC-5 printouts of decks we wrote, near the horizon at 20,
   50 and 1000 wavelengths (tests/fixtures/somm_far_1258/README.md).
 
 Each value gate also shows the FROZEN edge failing it, so none of them can
@@ -291,27 +291,23 @@ def _pairs(name):
     return out
 
 
-def _kept(rows):
-    # The licensed engine's own near-zenith defect (tests/fixtures/
-    # eznec_ne_spherical_1257/README.md): 1 to 8 degrees from the zenith its
-    # near field departs from its far field -- 17 % at 20 m, 64 % at 50 m,
-    # 1100x at 1000 m. The zenith itself is sound and stays in.
-    return [row for row in rows if not 81.5 < row[1] < 90.0 - 1e-9]
-
-
 # Both decks are slow (medians 8.8 s and 8.4 s on Linux CI): the push lane
 # carries the comparison.
 @pytest.mark.slow
 @pytest.mark.parametrize("name", DECKS)
 def test_the_near_field_past_the_table_is_the_licensed_engines(name):
-    """razor2p (NEC-5's formulation twin) against x13, per point. Within 15
-    degrees of the horizon -- where the field is the ground wave and the
-    frozen edge was wrong by up to 58x -- the vector difference is held to
-    1 % of the licensed |E| at that point (measured worst 5.5e-3, most of
-    it a steady ~0.3 degree phase offset between the engines at 1000 m that
-    predates #1258). Higher up, where the pattern has nulls, it is held to
-    1 % of the table's scale at that range, as #1257's envelope is."""
-    rows = _kept(_pairs(name))
+    """razor2p (NEC-5's formulation twin) against the licensed engine, per
+    point. Within 15 degrees of the horizon -- where the field is the ground
+    wave and the frozen edge was wrong by up to 58x -- the vector difference is
+    held to 1 % of the licensed |E| at that point (measured worst 5.2e-3, most
+    of it a steady ~0.3 degree phase offset between the engines at 1000 m that
+    predates #1258). Higher up, where the pattern has nulls, it is held to 1 %
+    of the table's scale at that range, as #1257's envelope is.
+
+    The whole sphere is compared. Between the zenith and 8.5 degrees from it
+    each row is also held to 1 % at its own point (measured worst 4.1e-3, at
+    1000 m; momwire#2524)."""
+    rows = _pairs(name)
     scale = {}
     for r, _, _, et in rows:
         scale[r] = max(scale.get(r, 0.0), float(np.linalg.norm(et)))
@@ -322,3 +318,8 @@ def test_the_near_field_past_the_table_is_the_licensed_engines(name):
         assert rel <= 1e-2, (r, el, rel)
     for r, el, eo, et in rows:
         assert np.linalg.norm(eo - et) / scale[r] <= 1e-2, (r, el)
+    cone = [row for row in rows if 81.5 < row[1] < 90.0 - 1e-9]
+    assert len(cone) >= 16
+    for r, el, eo, et in cone:
+        rel = np.linalg.norm(eo - et) / np.linalg.norm(et)
+        assert rel <= 1e-2, (r, el, rel)
