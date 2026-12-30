@@ -44,8 +44,9 @@ if _mech.pin_cpu_env() and "numpy" in sys.modules:
     # then run AVX-512 numpy and OpenBLAS. Loud, not a quiet half-pin.
     raise _pytest.UsageError(
         "numpy was imported before tests/conftest.py could turn AVX-512 off "
-        "(momwire_serve_client.pin_cpu_env); export NPY_DISABLE_CPU_FEATURES "
-        "and OPENBLAS_CORETYPE yourself, or find the early importer"
+        "(momwire_serve_client.pin_cpu_env); export what "
+        "momwire_serve_client.cpu_env() names (NPY_DISABLE_CPU_FEATURES, "
+        "OPENBLAS_CORETYPE) yourself, or find the early importer"
     )
 
 

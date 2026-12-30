@@ -592,8 +592,9 @@ def main() -> int:
         # numpy's version, read from its `.dist-info` by
         # `momwire_serve_client.pin_cpu_env` (entry.py) to name numpy's
         # AVX-512 targets in that release's own vocabulary. Without it the
-        # pin names both vocabularies and still works, at the cost of an
-        # (ignored) ImportWarning for the names this numpy does not know.
+        # pin assumes numpy 2.4 or later; an older numpy would then keep its
+        # AVX-512 paths, and a name it does not dispatch prints a
+        # UserWarning from numpy 2.6.
         "--copy-metadata",
         "numpy",
         # The baked version (momwire#1277), which the stamp reads BEFORE the

@@ -15,6 +15,8 @@ something imported numpy before the conftest could pin it.
 from __future__ import annotations
 
 import os
+import platform
+import subprocess
 import sys
 
 import pytest
@@ -46,8 +48,10 @@ def _avx512_targets(dispatch) -> list[str]:
 def _ours(name: str) -> bool:
     """Whether the session's value of ``name`` is the pin's, i.e. no user
     exported their own (a user's value is respected, so these checks would
-    measure their choice rather than the pin)."""
-    want = mech.cpu_env({}, avx512=True)[name]
+    measure their choice rather than the pin). A variable the pin does not
+    set here (NPY_DISABLE_CPU_FEATURES where numpy dispatches no AVX-512)
+    is ours when it is unset."""
+    want = mech.cpu_env({}, avx512=True).get(name)
     return os.environ.get(name, want) == want
 
 
@@ -86,12 +90,22 @@ def test_nothing_is_set_on_a_cpu_without_avx512():
     assert mech.cpu_env(environ, avx512=False) == {}
 
 
-def test_both_are_set_on_an_avx512_cpu():
+def test_both_are_set_on_an_avx512_cpu(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
     added = mech.cpu_env({}, avx512=True)
     assert added[mech.OPENBLAS_CORETYPE_ENV] == "Haswell"
     assert "X86_V4" in added[mech.NPY_DISABLE_ENV].split() or "AVX512F" in (
         added[mech.NPY_DISABLE_ENV].split()
     )
+
+
+def test_only_openblas_is_pinned_where_numpy_dispatches_no_avx512(monkeypatch):
+    # numpy's Windows wheels (MSVC) dispatch no AVX-512 target from 2.4: an
+    # empty value would read as the user's opt-out, and any name as a
+    # warning at import, so the variable is left unset.
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(mech, "_numpy_version", lambda: "2.6.0")
+    assert mech.cpu_env({}, avx512=True) == {mech.OPENBLAS_CORETYPE_ENV: "Haswell"}
 
 
 def test_a_user_value_is_never_replaced():
@@ -106,58 +120,90 @@ def test_a_user_value_is_never_replaced():
 
 def test_pin_updates_the_environment_it_is_given(monkeypatch):
     monkeypatch.setattr(mech, "cpu_has_avx512", lambda: True)
+    monkeypatch.setattr(sys, "platform", "linux")
     environ = {mech.OPENBLAS_CORETYPE_ENV: "Zen"}
     added = mech.pin_cpu_env(environ)
     assert list(added) == [mech.NPY_DISABLE_ENV]
     assert environ == {mech.OPENBLAS_CORETYPE_ENV: "Zen", **added}
 
 
+_V23 = (
+    "AVX512F AVX512CD AVX512_KNL AVX512_KNM AVX512_SKX AVX512_CLX "
+    "AVX512_CNL AVX512_ICL AVX512_SPR"
+)
+_OLD = _V23.removesuffix(" AVX512_SPR")
+
+
 @pytest.mark.parametrize(
-    "version, names",
+    "version, platform_, names",
     [
-        ("2.5.4", "X86_V4 AVX512_ICL AVX512_SPR"),
-        ("2.4.0", "X86_V4 AVX512_ICL AVX512_SPR"),
-        ("2.4.0rc1", "X86_V4 AVX512_ICL AVX512_SPR"),
-        ("3.0.0.dev0+git1", "X86_V4 AVX512_ICL AVX512_SPR"),
-        (
-            "2.3.5",
-            "AVX512F AVX512CD AVX512_KNL AVX512_KNM AVX512_SKX AVX512_CLX "
-            "AVX512_CNL AVX512_ICL AVX512_SPR",
-        ),
-        (
-            "2.2.6",
-            "AVX512F AVX512CD AVX512_KNL AVX512_KNM AVX512_SKX AVX512_CLX "
-            "AVX512_CNL AVX512_ICL",
-        ),
-        (
-            "1.26.4",
-            "AVX512F AVX512CD AVX512_KNL AVX512_KNM AVX512_SKX AVX512_CLX "
-            "AVX512_CNL AVX512_ICL",
-        ),
+        ("2.6.0", "linux", "X86_V4 AVX512_ICL AVX512_SPR"),
+        ("2.5.4", "linux", "X86_V4 AVX512_ICL AVX512_SPR"),
+        ("2.4.0", "linux", "X86_V4 AVX512_ICL AVX512_SPR"),
+        ("2.4.0rc1", "linux", "X86_V4 AVX512_ICL AVX512_SPR"),
+        ("3.0.0.dev0+git1", "linux", "X86_V4 AVX512_ICL AVX512_SPR"),
+        ("2.6.0", "darwin", "X86_V4 AVX512_ICL"),
+        ("2.4.0", "darwin", "X86_V4 AVX512_ICL"),
+        ("2.6.0", "win32", ""),
+        ("2.4.0", "win32", ""),
+        ("2.3.5", "linux", _V23),
+        ("2.3.5", "win32", _V23),
+        ("2.2.6", "linux", _OLD),
+        ("1.26.4", "darwin", _OLD),
     ],
 )
-def test_numpy_feature_names_follow_the_release(version, names):
+def test_numpy_feature_names_follow_the_release(version, platform_, names):
     # The dispatch lists measured from numpy 1.26.4, 2.0.2, 2.2.6, 2.3.5,
-    # 2.4.0 and 2.5.4's own __cpu_dispatch__: a name a release does not
-    # dispatch would earn an ImportWarning.
-    assert mech.numpy_avx512_features(version) == names
+    # 2.4.0 and 2.5.4's own __cpu_dispatch__ (Linux), and from the
+    # "dispatched optimizations" text inside the 2.4.0, 2.5.5 and 2.6.0
+    # wheels for manylinux x86_64, macOS x86_64 and win_amd64: a name a
+    # release does not dispatch earns an ImportWarning, a printed UserWarning
+    # from numpy 2.6.
+    assert mech.numpy_avx512_features(version, platform_) == names
 
 
-def test_an_unknown_numpy_gets_both_vocabularies():
-    names = mech.numpy_avx512_features(None).split()
-    assert len(names) == len(set(names))
-    assert {"X86_V4", "AVX512F", "AVX512_SKX", "AVX512_ICL"} <= set(names)
+@pytest.mark.parametrize("platform_", ["linux", "darwin", "win32"])
+def test_an_unknown_numpy_is_taken_as_a_current_one(platform_):
+    assert mech.numpy_avx512_features(None, platform_) == (
+        mech.numpy_avx512_features("2.6.0", platform_)
+    )
 
 
 def test_this_numpy_dispatches_every_name_the_pin_gives_it():
-    """No ImportWarning from the installed numpy: every name the pin would
-    hand it is one of its dispatch targets."""
+    """No warning from the installed numpy: every name the pin would hand it
+    is one of its dispatch targets. And none of its AVX-512 targets is left
+    out, or the pin would leave it running."""
     import numpy
 
     dispatch, _ = _numpy_cpu()
-    _avx512_targets(dispatch)
     names = mech.numpy_avx512_features(numpy.__version__).split()
     assert set(names) <= set(dispatch), (names, dispatch)
+    targets = _avx512_targets(dispatch)
+    assert set(targets) <= set(names), (targets, names)
+
+
+def test_numpy_imports_silently_under_the_pin():
+    """The pin as an AVX-512 CPU would get it, handed to the installed numpy
+    in a fresh interpreter with every warning an error: numpy 2.6 prints a
+    UserWarning for each name it does not dispatch (it was an ignored
+    ImportWarning before). Disabling a dispatched target this CPU lacks is
+    silent, so the check runs on any x86-64 box."""
+    if platform.machine().lower() not in ("x86_64", "amd64"):
+        pytest.skip(f"no AVX-512 on {platform.machine()}")
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in mech.CPU_PIN_ENVS and k != "PYTHONWARNINGS"
+    }
+    env.update(mech.cpu_env({}, avx512=True))
+    done = subprocess.run(
+        [sys.executable, "-W", "error", "-c", "import numpy"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert (done.returncode, done.stderr) == (0, ""), env.get(mech.NPY_DISABLE_ENV)
 
 
 def test_the_pool_hands_its_workers_the_pin(monkeypatch):
