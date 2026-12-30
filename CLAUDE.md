@@ -581,8 +581,12 @@ numpy's ufuncs (exp, log, the inverse trig and hyperbolics, cbrt, ...) and
 OpenBLAS's SkylakeX kernels round differently under AVX-512. On Rocketlake
 they moved 21 of the 108 golden printouts (every one a network deck, BLAS the
 bulk of it). So `momwire_serve_client.pin_cpu_env` sets
-`NPY_DISABLE_CPU_FEATURES` and `OPENBLAS_CORETYPE=Haswell` on an AVX-512 CPU
-(nothing on any other) in the thin clients, the plain `momwire-nec2c*`
+`OPENBLAS_CORETYPE=Haswell` on an AVX-512 CPU (nothing on any other), plus
+`NPY_DISABLE_CPU_FEATURES` naming only the AVX-512 targets the installed numpy
+dispatches on that platform (`numpy_avx512_features`; for numpy 2.4 on: X86_V4 AVX512_ICL
+AVX512_SPR on Linux, X86_V4 AVX512_ICL on macOS, none on Windows, whose
+wheels dispatch none; numpy 2.6 warns on a name it does not dispatch,
+gh-33027) in the thin clients, the plain `momwire-nec2c*`
 console scripts (their entry is `momwire_serve_client.stock_main`, which pins
 and then runs the portal: an entry that imports `momwire` first has already
 read numpy in), `python -m momwire...` (the package's first lines pin when
