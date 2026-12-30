@@ -1,0 +1,68 @@
+study=base
+avg 13/0.005 @28.57    r1   1.0 lam  nodes    482 (z4    98)  fill   0.01 s    0.03 MB
+avg 13/0.005 @28.57    r1   4.0 lam  nodes   3052 (z4   434)  fill   0.08 s    0.20 MB
+avg 13/0.005 @28.57    r1   9.3 lam  nodes   3612 (z4   434, z6   196)  fill   0.09 s    0.23 MB
+avg 13/0.005 @28.57    r1  15.0 lam  nodes   4172 (z4   434, z6   392)  fill   0.10 s    0.27 MB
+avg 13/0.005 @7.1      r1   1.0 lam  nodes    533 (z4   126)  fill   0.05 s    0.03 MB
+avg 13/0.005 @7.1      r1   4.0 lam  nodes   3209 (z4   546)  fill   0.16 s    0.21 MB
+avg 13/0.005 @7.1      r1   9.3 lam  nodes   3769 (z4   546, z6   196)  fill   0.17 s    0.24 MB
+avg 13/0.005 @7.1      r1  15.0 lam  nodes   4329 (z4   546, z6   392)  fill   0.19 s    0.28 MB
+poor 5/0.001 @14.2     r1   1.0 lam  nodes    447 (z4    63)  fill   0.01 s    0.03 MB
+poor 5/0.001 @14.2     r1   4.0 lam  nodes   2891 (z4   273)  fill   0.08 s    0.19 MB
+poor 5/0.001 @14.2     r1   9.3 lam  nodes   3451 (z4   273, z6   196)  fill   0.09 s    0.22 MB
+poor 5/0.001 @14.2     r1  15.0 lam  nodes   4011 (z4   273, z6   392)  fill   0.09 s    0.26 MB
+sea 80/5 @7.1          r1   1.0 lam  nodes   5091 (z4    63)  fill   1.28 s    0.33 MB
+sea 80/5 @7.1          r1   4.0 lam  nodes   7535 (z4   273)  fill   1.50 s    0.48 MB
+sea 80/5 @7.1          r1   9.3 lam  nodes   8095 (z4   273, z6   196)  fill   1.36 s    0.52 MB
+sea 80/5 @7.1          r1  15.0 lam  nodes   8655 (z4   273, z6   392)  fill   1.48 s    0.55 MB
+study=dth4=0.5
+avg 13/0.005 @28.57    r1   1.0 lam  nodes    566 (z4   182)  fill   0.01 s    0.04 MB
+avg 13/0.005 @28.57    r1   4.0 lam  nodes   3424 (z4   806)  fill   0.08 s    0.22 MB
+avg 13/0.005 @28.57    r1   9.3 lam  nodes   3984 (z4   806, z6   196)  fill   0.10 s    0.25 MB
+avg 13/0.005 @28.57    r1  15.0 lam  nodes   4544 (z4   806, z6   392)  fill   0.11 s    0.29 MB
+avg 13/0.005 @7.1      r1   1.0 lam  nodes    641 (z4   234)  fill   0.05 s    0.04 MB
+avg 13/0.005 @7.1      r1   4.0 lam  nodes   3677 (z4  1014)  fill   0.16 s    0.24 MB
+avg 13/0.005 @7.1      r1   9.3 lam  nodes   4237 (z4  1014, z6   196)  fill   0.18 s    0.27 MB
+avg 13/0.005 @7.1      r1  15.0 lam  nodes   4797 (z4  1014, z6   392)  fill   0.17 s    0.31 MB
+poor 5/0.001 @14.2     r1   1.0 lam  nodes    501 (z4   117)  fill   0.01 s    0.03 MB
+poor 5/0.001 @14.2     r1   4.0 lam  nodes   3125 (z4   507)  fill   0.08 s    0.20 MB
+poor 5/0.001 @14.2     r1   9.3 lam  nodes   3685 (z4   507, z6   196)  fill   0.09 s    0.24 MB
+poor 5/0.001 @14.2     r1  15.0 lam  nodes   4245 (z4   507, z6   392)  fill   0.09 s    0.27 MB
+sea 80/5 @7.1          r1   1.0 lam  nodes   5145 (z4   117)  fill   1.26 s    0.33 MB
+sea 80/5 @7.1          r1   4.0 lam  nodes   7769 (z4   507)  fill   1.40 s    0.50 MB
+sea 80/5 @7.1          r1   9.3 lam  nodes   8329 (z4   507, z6   196)  fill   1.40 s    0.53 MB
+sea 80/5 @7.1          r1  15.0 lam  nodes   8889 (z4   507, z6   392)  fill   1.41 s    0.57 MB
+study=dth4=0.5,dth6=0.5
+avg 13/0.005 @28.57    r1   1.0 lam  nodes    566 (z4   182)  fill   0.02 s    0.04 MB
+avg 13/0.005 @28.57    r1   4.0 lam  nodes   3424 (z4   806)  fill   0.09 s    0.22 MB
+avg 13/0.005 @28.57    r1   9.3 lam  nodes   4152 (z4   806, z6   364)  fill   0.11 s    0.27 MB
+avg 13/0.005 @28.57    r1  15.0 lam  nodes   4880 (z4   806, z6   728)  fill   0.12 s    0.31 MB
+avg 13/0.005 @7.1      r1   1.0 lam  nodes    641 (z4   234)  fill   0.05 s    0.04 MB
+avg 13/0.005 @7.1      r1   4.0 lam  nodes   3677 (z4  1014)  fill   0.16 s    0.24 MB
+avg 13/0.005 @7.1      r1   9.3 lam  nodes   4405 (z4  1014, z6   364)  fill   0.18 s    0.28 MB
+avg 13/0.005 @7.1      r1  15.0 lam  nodes   5133 (z4  1014, z6   728)  fill   0.19 s    0.33 MB
+poor 5/0.001 @14.2     r1   1.0 lam  nodes    501 (z4   117)  fill   0.01 s    0.03 MB
+poor 5/0.001 @14.2     r1   4.0 lam  nodes   3125 (z4   507)  fill   0.08 s    0.20 MB
+poor 5/0.001 @14.2     r1   9.3 lam  nodes   3853 (z4   507, z6   364)  fill   0.09 s    0.25 MB
+poor 5/0.001 @14.2     r1  15.0 lam  nodes   4581 (z4   507, z6   728)  fill   0.11 s    0.29 MB
+sea 80/5 @7.1          r1   1.0 lam  nodes   5145 (z4   117)  fill   1.31 s    0.33 MB
+sea 80/5 @7.1          r1   4.0 lam  nodes   7769 (z4   507)  fill   1.33 s    0.50 MB
+sea 80/5 @7.1          r1   9.3 lam  nodes   8497 (z4   507, z6   364)  fill   1.47 s    0.54 MB
+sea 80/5 @7.1          r1  15.0 lam  nodes   9225 (z4   507, z6   728)  fill   1.46 s    0.59 MB
+study=dth4=0.25,dth6=0.5
+avg 13/0.005 @28.57    r1   1.0 lam  nodes    734 (z4   350)  fill   0.02 s    0.05 MB
+avg 13/0.005 @28.57    r1   4.0 lam  nodes   4168 (z4  1550)  fill   0.10 s    0.27 MB
+avg 13/0.005 @28.57    r1   9.3 lam  nodes   4896 (z4  1550, z6   364)  fill   0.11 s    0.31 MB
+avg 13/0.005 @28.57    r1  15.0 lam  nodes   5624 (z4  1550, z6   728)  fill   0.13 s    0.36 MB
+avg 13/0.005 @7.1      r1   1.0 lam  nodes    857 (z4   450)  fill   0.05 s    0.05 MB
+avg 13/0.005 @7.1      r1   4.0 lam  nodes   4613 (z4  1950)  fill   0.17 s    0.30 MB
+avg 13/0.005 @7.1      r1   9.3 lam  nodes   5341 (z4  1950, z6   364)  fill   0.19 s    0.34 MB
+avg 13/0.005 @7.1      r1  15.0 lam  nodes   6069 (z4  1950, z6   728)  fill   0.20 s    0.39 MB
+poor 5/0.001 @14.2     r1   1.0 lam  nodes    609 (z4   225)  fill   0.01 s    0.04 MB
+poor 5/0.001 @14.2     r1   4.0 lam  nodes   3593 (z4   975)  fill   0.08 s    0.23 MB
+poor 5/0.001 @14.2     r1   9.3 lam  nodes   4321 (z4   975, z6   364)  fill   0.11 s    0.28 MB
+poor 5/0.001 @14.2     r1  15.0 lam  nodes   5049 (z4   975, z6   728)  fill   0.10 s    0.32 MB
+sea 80/5 @7.1          r1   1.0 lam  nodes   5253 (z4   225)  fill   1.31 s    0.34 MB
+sea 80/5 @7.1          r1   4.0 lam  nodes   8237 (z4   975)  fill   1.35 s    0.53 MB
+sea 80/5 @7.1          r1   9.3 lam  nodes   8965 (z4   975, z6   364)  fill   1.48 s    0.57 MB
+sea 80/5 @7.1          r1  15.0 lam  nodes   9693 (z4   975, z6   728)  fill   1.46 s    0.62 MB
