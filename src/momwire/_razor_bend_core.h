@@ -11,8 +11,11 @@
 //
 // Scope: the front's (`_razor_front_core.h`): razor2p's two-point path rule,
 // so the observers are the segment centroids (`_observers` with on_cent), and
-// a real k. A buried deck never reaches it: `fill_buried` takes that fill, and
-// the Python route steps aside there too ("a deck with buried wires").
+// a real k. On a buried deck it runs on each medium's own front
+// (`_razor_buried_core.cpp`: `medium_part`, `fill_part`), as Python's
+// `_add_bend_exact_kernel(chop=, medium=, eps=)` does: a chopped row's ghost
+// wing takes no T2 term, and the below medium's correction is at Re(k_m)
+// under its c_A and c_Phi (`ExactMedium`), on the reduced kernel's base.
 #pragma once
 
 #include <complex>
@@ -24,6 +27,7 @@ namespace mw {
 namespace razor {
 
 class Front;
+struct ExactMedium;
 using cd = std::complex<double>;
 
 // One window of `build_plan`'s `windows`: the pairs [e0, e1) of a run of
@@ -67,9 +71,10 @@ void build_bend_plan(const Front &front, BendPlan &plan);
 std::shared_ptr<const BendPlan> bend_plan_for(const Front &front);
 
 // Z (column-major, n_basis x n_basis) += the plan's correction at the
-// front's k, `_add_bend_exact_kernel`'s arithmetic; nothing when the plan
-// has no pair.
-void add_bend_correction(const Front &front, const BendPlan &plan, cd *Z, uintptr_t cancel_flag);
+// front's k, or at `medium`'s (a buried deck's below fill),
+// `_add_bend_exact_kernel`'s arithmetic; nothing when the plan has no pair.
+void add_bend_correction(const Front &front, const BendPlan &plan, cd *Z, uintptr_t cancel_flag,
+                         const ExactMedium *medium = nullptr);
 
 // `_bend_exact_kernel.STATS`, this copy's process totals: corrections
 // applied, pairs corrected, unique pair moments evaluated. The executables'

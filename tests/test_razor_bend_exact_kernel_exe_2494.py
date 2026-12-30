@@ -13,8 +13,13 @@ that branch went with the promotion.
 Held here, on the invented decks of tests/data/bend_exact_kernel_2494, the
 stable-path bends of tests/fixtures/stable_path_bends_2494, and the two of
 tests/data/razor_bend_exact_kernel_exe_2494 (an inverted L over a perfect
-ground, two frequencies; a buried radial bent once, which the Python route
-steps aside on). bs2's executable decks are its own test's, not these:
+ground, two frequencies; a buried radial bent once; a vertical meeting a
+buried bent L at a knot in the plane, whose pair across the knot keeps the
+fill's kernel; an inverted L over a detached bent radial, bends in both
+media), and the buried bends of
+tests/data/razor_bend_exact_kernel_buried_2494 (loops, a V, in soil), which
+the correction serves in each medium's own fill on both routes (the #2498
+follow-up). bs2's executable decks are its own test's, not these:
 
 - in process, the C++ seam with the feature asked for
   (`nec5_razor_seam(features=)`) is the Python seam with it on: every
@@ -67,6 +72,14 @@ DECKS = (
     + sorted(OWN.glob("*.nec"))
 )
 BURIED = OWN / "buried_bent_radial.nec"
+# The buried bends the correction serves medium by medium (the #2498
+# follow-up): the executable answers them as the launcher does; the in-process
+# seam hook has no below table and stops before their fill.
+OWN_BURIED = [BURIED, OWN / "crossing_bent_l.nec", OWN / "detached_bent.nec"]
+BURIED_DECKS = OWN_BURIED + sorted(
+    (ROOT / "tests" / "data" / "razor_bend_exact_kernel_buried_2494").glob("*.nec")
+)
+DECKS = DECKS + BURIED_DECKS[len(OWN_BURIED) :]
 
 _needs_hook = pytest.mark.skipif(
     acc is None
@@ -128,10 +141,11 @@ def test_the_cxx_seam_is_pythons_with_it_on(deck, seam, monkeypatch):
     row, bad = sc.compare(text, acc, fc, features=["bend_exact_kernel"])
     py_corr, py_pairs = B.STATS["corrections"], B.STATS["pairs"]
     c1, p1, _ = acc.razor_bend_counts()
-    if deck == BURIED:
-        # the seam hook has no below table: it stops before the buried fill
+    if deck in BURIED_DECKS:
+        # the seam hook has no below table: it stops before the buried fill,
+        # which the Python seam corrects (the executable's gate is below)
         assert row["route"] == "declined", row
-        assert (py_corr, c1 - c0) == (0, 0)
+        assert c1 - c0 == 0 and py_corr >= 1 and py_pairs > 0
         return
     assert row["route"] == "served" and row.get("solves", 0) >= 1, row
     assert bad == [], bad
@@ -321,10 +335,7 @@ def test_the_executable_answers_as_its_launcher(deck, tmp_path, seam):
     body_on = _mask(a).split(b"\n")[2:]
     body_off = _mask(off.read_bytes()).split(b"\n")[2:]
     assert (body_on != body_off) == (pairs > 0), (pairs, deck.name)
-    if deck == BURIED:
-        # the Python route steps aside on a buried deck, and so does this one
-        assert (corr, pairs) == (0, 0)
-    elif acc is not None:
+    if acc is not None:
         _fc, sc = seam
         with pytest.MonkeyPatch.context() as mp:
             mp.delenv(ENV, raising=False)

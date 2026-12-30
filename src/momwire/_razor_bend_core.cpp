@@ -285,9 +285,12 @@ void build_bend_plan(const Front &f, BendPlan &p) {
 
     // Rows by observer (`_observers`' entries, `_csr` over r_o): per wing
     // w = 0 then 1, bases ascending; T2's sign -1 / +1, 0 for a grounded
-    // row's plane end.
+    // row's plane end and for a chopped row's ghost wing (a medium front's
+    // knot end, sigma 0: the knot observer keeps the fill's kernel).
     std::vector<char> grounded(static_cast<size_t>(n_basis), 0);
     for (int64_t b : f.grounded_bases) grounded[static_cast<size_t>(b)] = 1;
+    std::vector<char> chopped(static_cast<size_t>(n_basis), 0);
+    for (int64_t b : f.chop_rows) chopped[static_cast<size_t>(b)] = 1;
     struct Row {
         int64_t m;
         double W, s;
@@ -302,7 +305,9 @@ void build_bend_plan(const Front &f, BendPlan &p) {
         std::vector<int64_t> at(row_ptr.begin(), row_ptr.end() - 1);
         for (int w = 0; w < 2; w++)
             for (int64_t b = 0; b < n_basis; b++) {
-                const double s = (w == 0 && grounded[static_cast<size_t>(b)]) ? 0.0 : (w == 0 ? -1.0 : 1.0);
+                const bool ghost = chopped[static_cast<size_t>(b)] && f.wing_sigma[2 * b + w] == 0.0;
+                const double s =
+                    ((w == 0 && grounded[static_cast<size_t>(b)]) || ghost) ? 0.0 : (w == 0 ? -1.0 : 1.0);
                 rows[static_cast<size_t>(at[static_cast<size_t>(f.wing_seg[2 * b + w])]++)] =
                     Row{b, f.wts[2 * b + w], s, &f.tans[6 * b + 3 * w]};
             }
@@ -489,6 +494,7 @@ std::shared_ptr<const BendPlan> bend_plan_for(const Front &f) {
     key_add(key, f.grounded_bases.data(), f.grounded_bases.size());
     key_add(key, f.tans.data(), f.tans.size());
     key_add(key, f.wts.data(), f.wts.size());
+    key_add(key, f.chop_rows.data(), f.chop_rows.size());
     {
         std::lock_guard<std::mutex> lock(g_plans_mu);
         for (auto it = g_plans.begin(); it != g_plans.end(); ++it)
@@ -505,11 +511,15 @@ std::shared_ptr<const BendPlan> bend_plan_for(const Front &f) {
     return plan;
 }
 
-void add_bend_correction(const Front &f, const BendPlan &p, cd *Z, uintptr_t cancel_flag) {
+void add_bend_correction(const Front &f, const BendPlan &p, cd *Z, uintptr_t cancel_flag,
+                         const ExactMedium *medium) {
     const int64_t P = p.n_pairs;
     if (P == 0) return;
-    const double k = f.k;
-    const cd c_A(0.0, f.c_a_imag), c_Phi(0.0, f.c_phi_imag);
+    // The front's medium, or the below fill's (`medium="below"`: Re(k_m),
+    // c_A = jw mu, c_Phi = jw eps_m).
+    const double k = medium ? medium->k : f.k;
+    const cd c_A = medium ? medium->c_A : cd(0.0, f.c_a_imag);
+    const cd c_Phi = medium ? medium->c_Phi : cd(0.0, f.c_phi_imag);
     // `exact_moments`: one evaluation per key, then each pair its key's.
     const int64_t U = static_cast<int64_t>(p.u_first.size());
     std::vector<double> uc(U), uh(U), ua1(U), ua2(U);

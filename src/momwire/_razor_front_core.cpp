@@ -1679,7 +1679,11 @@ std::string Front::build(const FrontInputs &in_raw) {
     // `_assemble_Z_below_plane`, `_razor_buried_core.h`): the full geometry
     // keeps only its loading; each medium's front is built at the fill.
     // Served end to end once the below table has a source (B5's fill, or the
-    // gates' bridge); until then the deck declines here.
+    // gates' bridge); until then the deck declines here. The bent pairs
+    // are planned per medium too (`medium_part`), so the whole geometry
+    // keeps only the switch.
+    bend = exact && in.bend_exact_kernel;
+    bend_plan = nullptr;
     if (buried != Buried::none) return somm_below::source() != nullptr ? "" : BURIED_FILL_PENDING;
     if (compose) {
         const std::string why_c = prepare_compose(in.n_qp_sommerfeld);
