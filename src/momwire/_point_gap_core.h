@@ -96,9 +96,7 @@ inline std::string message(double value, const Gap &gap, double freq_mhz, int n_
 
 struct Ledger {
     int armed = 0;
-    // `_shell.advisory_text` of each advisory, in order; an empty one is
-    // where the launcher's once-only display memory is forgotten
-    // (`forget`).
+    // `_advisories.advisory_text` of each advisory, in order
     std::vector<std::string> lines;
 };
 
@@ -146,14 +144,6 @@ inline void advise(const std::vector<Gap> &gaps, double omega, double freq_mhz, 
     if (worst == nullptr) return;
     spoken = true;
     ledger().lines.push_back("PointGapConvention: " + message(best, *worst, freq_mhz, firing) + "\n");
-}
-
-// A network was solved: Python's `MnaCircuit.solve` enters
-// `warnings.catch_warnings`, after which a warning already shown at its
-// location shows again. Only the NEC-2 portal's bare stdin form displays
-// through that memory; the other forms keep their own per deck.
-inline void forget() {
-    if (armed()) ledger().lines.emplace_back();
 }
 
 }  // namespace point_gap

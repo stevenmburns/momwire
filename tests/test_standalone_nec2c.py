@@ -45,7 +45,6 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from _standalone_point_gap import without_location
 from _standalone_version import assert_standalone_line
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,9 +128,7 @@ def _same(exe, ref, de=None, dl=None):
         exe.stdout[-2000:],
         ref.stdout[-2000:],
     )
-    # The point-gap advisory included (momwire#2539), the launcher's without
-    # the script path and line Python's warning display puts around it.
-    assert exe.stderr == without_location(ref.stderr), (exe.stderr, ref.stderr)
+    assert exe.stderr == ref.stderr, (exe.stderr, ref.stderr)
     if de is not None:
         assert _files(de) == _files(dl)
 
