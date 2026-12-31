@@ -636,7 +636,7 @@ different when their text is: under `deck`, a deck that raises the same
 advisory at each of its frequencies shows it once, and `all` shows each.
 
 Every route honours the setting: a one-shot run, the stdin form, SimNEC's
-stream mode, and a deck the warm engine answers, whose advisories travel back
+stream mode, the NEC-2 commands with decks on plain stdin, and a deck the warm engine answers, whose advisories travel back
 to the launcher that sent it. Before the first advisory of each deck the
 launcher writes a line naming the deck, so you can tell which deck raised it:
 
