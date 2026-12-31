@@ -123,7 +123,8 @@ struct SeamPiece {  // `_Piece`: a run of one GW, or a chain of collinear cards'
     bool cut_start = false, cut_end = false;  // an end at a z = 0 cut
     // `_Piece.edge_counts` / `_Piece.tags`: a chain of collinear cards
     // (`_chain_collinear`, momwire#2507), one edge per card run with its own
-    // element count, and the cards' tags in chain order; empty otherwise
+    // element count, and the cards' tags in chain order; empty otherwise. A
+    // run may go against its card (`SeamMesh::reversed_elements`)
     std::vector<long long> edge_counts;
     std::vector<Int> tags;
     long long n_elements() const {
@@ -187,6 +188,9 @@ struct SeamMesh {  // `_Mesh`
     std::vector<long long> feeds, gaps;                     // site indices
     std::vector<std::pair<long long, long long>> element_of;  // (piece, element)
     std::map<long long, SplitElement> split_elements;  // by element index
+    // `_Mesh.reversed_elements` (momwire#2535): the elements whose card runs
+    // against the chained piece holding them; their current is minus its
+    std::set<long long> reversed_elements;
     long long n_columns() const { return static_cast<long long>(feeds.size() + gaps.size()); }
 };
 

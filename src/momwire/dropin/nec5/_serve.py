@@ -2238,9 +2238,11 @@ class _Piece:
     # `points` is each card run's start and the last one's end, and this is
     # each run's element count, so the piece is one polyline whose edges are
     # the runs. Empty for every other piece. `tags` are the chained cards'
-    # tags in chain order (`tag` is the first); `first_node` is the first
-    # run's first node on its card and `last_node` the last run's last node
-    # on its own, so `n_elements` reads `edge_counts` instead.
+    # tags in chain order (`tag` is the first); `first_node` is the node of
+    # the first run's card at the piece's start and `last_node` that of the
+    # last run's card at its end, so `n_elements` reads `edge_counts` instead.
+    # A run may go against its own card (momwire#2535): the elements that do
+    # are `_Mesh.reversed_elements`.
     edge_counts: tuple[int, ...] = ()
     tags: tuple[int, ...] = ()
 
@@ -2332,7 +2334,9 @@ class _Site:
     # end-1 -> end-2 sense.  A node gap named through a wire's END sees the
     # node's outflow the other way round (momwire's sigma), and that sign is
     # the only thing standing between a served current table and one printed
-    # 180 degrees out.
+    # 180 degrees out.  The start and end meant are the CARD's: on a chained
+    # piece that runs against the card (momwire#2535) the card's end 1 is a
+    # piece END and its sigma is still +1 (:func:`_site_for`).
     sign: float
     # Where along :attr:`piece` a "gap" spelling sits, in metres from that
     # piece's first point.  Unread by "node", which names an END and not a
@@ -2398,6 +2402,10 @@ class _Mesh:
     # of it (momwire#1281).  `element_of` still names the piece holding the
     # element's centre; this is what the current and charge tables read.
     split_elements: dict[int, _SplitElement] = field(default_factory=dict)
+    # The deck elements (0-based, global) whose card runs AGAINST the chained
+    # piece that holds them (:func:`_chain_collinear`, momwire#2535): their
+    # current is minus the piece's, their charge density the same.
+    reversed_elements: set[int] = field(default_factory=set)
 
     @property
     def n_columns(self) -> int:
@@ -2552,7 +2560,8 @@ def build_mesh(
 
     A ``GW`` is NOT chained onto its neighbours, with one exception: on the
     node-gap spelling, two cards that continue one straight line through a
-    joint nothing else touches are one piece (:func:`_chain_collinear`).
+    joint nothing else touches are one piece (:func:`_chain_collinear`),
+    whichever way each is drawn.
     Everywhere else the joint stays a junction of two piece ends — a bend, a
     radius step, three or more ends, a port, load or network end on the
     joint, the ground plane — and the junction's KCL row carries the current
@@ -2656,7 +2665,9 @@ def build_mesh(
     branches = _join_branches(deck, structure, joins)
     crossings = _plane_crossings(deck)
     crossing_nodes = frozenset(_crossing_nodes(deck))
-    piece_of_node: dict[tuple[int, int], tuple[int, str]] = {}
+    # (tag, node) -> (piece, which end, +1 or -1: whether the card runs along
+    # the piece or, on a chained one only, against it)
+    piece_of_node: dict[tuple[int, int], tuple[int, str, int]] = {}
     # (tag, node) -> (piece, metres along it), for an addressed node STRICTLY
     # inside a piece.  Only the delta-gap spelling leaves one there; under the
     # node-gap spelling the cut has already turned every one into a piece end.
@@ -2745,9 +2756,9 @@ def build_mesh(
             # later piece win at a cut.  The end at a z = 0 cut is no deck
             # node, so it claims nothing.
             if owner and not cut_start:
-                piece_of_node[(wire.tag, a)] = (index, "start")
+                piece_of_node[(wire.tag, a)] = (index, "start", 1)
             if owner and not cut_end:
-                piece_of_node.setdefault((wire.tag, node_b), (index, "end"))
+                piece_of_node.setdefault((wire.tag, node_b), (index, "end", 1))
                 ending_at[node_b] = index
             for k in addressed_inside:
                 if a < k < b:
@@ -2779,7 +2790,7 @@ def build_mesh(
         if owner:
             for k in wire_joins:
                 if branches.get((wire.tag, k), "end") == "end" and k in ending_at:
-                    piece_of_node[(wire.tag, k)] = (ending_at[k], "end")
+                    piece_of_node[(wire.tag, k)] = (ending_at[k], "end", 1)
 
     if cut:
         _chain_collinear(
@@ -2875,6 +2886,9 @@ def _closure_runs(runs, last: int):
 _CHAIN_SINE = 1e-6
 
 
+_OTHER_END = {"start": "end", "end": "start"}
+
+
 def _chain_link(
     deck: Nec5Deck,
     structure: Structure,
@@ -2884,11 +2898,12 @@ def _chain_link(
     addressed: dict[int, set[int]],
     crossings: dict[int, _PlaneCrossing],
     crossing_nodes: frozenset,
-    p: int,
-    q: int,
+    one: tuple[int, str],
+    two: tuple[int, str],
 ) -> bool:
-    """Whether piece ``p``'s END and piece ``q``'s START, which meet at one
-    fused node, chain (:func:`_chain_collinear`)."""
+    """Whether the piece ends ``one`` and ``two``, each ``(piece, "start" |
+    "end")``, which meet at one fused node, chain (:func:`_chain_collinear`)."""
+    (p, p_end), (q, q_end) = one, two
     first, second = mesh.pieces[p], mesh.pieces[q]
     wa, wb = piece_wire[p], piece_wire[q]
     if wa == wb or wa not in owners or wb not in owners:
@@ -2902,24 +2917,34 @@ def _chain_link(
         return False
     if first.cut_start or first.cut_end or second.cut_start or second.cut_end:
         return False
-    # the joint is end 2 of card a and end 1 of card b, and no card names it
-    if first.last_node != a.segment_count or second.first_node != 0:
-        return False
-    if a.segment_count in addressed.get(a.tag, ()) or 0 in addressed.get(b.tag, ()):
-        return False
+    # the joint is an end of each card, not a cut inside one, and no card
+    # names it
+    for piece, wire, which in ((first, a, p_end), (second, b, q_end)):
+        node, end = (
+            (piece.first_node, 0)
+            if which == "start"
+            else (piece.last_node, wire.segment_count)
+        )
+        if node != end or end in addressed.get(wire.tag, ()):
+            return False
     if a.radius != b.radius:
         return False
     if deck.wire_conductivity.get(a.tag) != deck.wire_conductivity.get(b.tag):
         return False
     if deck.wire_distributed_rlc.get(a.tag) != deck.wire_distributed_rlc.get(b.tag):
         return False
-    joint = np.asarray(first.points[-1], dtype=float)
+    # the line through the joint: far end of `one`, joint, far end of `two`
+    from_, joint = first.points[0], first.points[-1]
+    if p_end == "start":
+        from_, joint = joint, from_
+    near, to = second.points[0], second.points[-1]
+    if q_end == "end":
+        near, to = to, near
     # neither piece touches a crossing junction: a card the seam splits at
     # z = 0 keeps its runs either side of the cut unjoined, and the hand-split
     # deck has to stay that deck's twin (momwire#1281)
     if crossing_nodes and any(
-        _node_key(point) in crossing_nodes
-        for point in (first.points[0], joint, second.points[-1])
+        _node_key(point) in crossing_nodes for point in (from_, joint, to)
     ):
         return False
     if (
@@ -2929,8 +2954,8 @@ def _chain_link(
     ):
         return False
     # scalar arithmetic, the executable's own (`_nec5_seam_core.cpp`)
-    ax, ay, az = (float(v) for v in first.points[-1] - first.points[0])
-    bx, by, bz = (float(v) for v in second.points[-1] - second.points[0])
+    ax, ay, az = (float(v) for v in joint - from_)
+    bx, by, bz = (float(v) for v in to - near)
     la = math.sqrt((ax * ax + ay * ay) + az * az)
     lb = math.sqrt((bx * bx + by * by) + bz * bz)
     if not (la > 0.0 and lb > 0.0):
@@ -2942,6 +2967,43 @@ def _chain_link(
     return dot > 0.0 and math.sqrt((cx * cx + cy * cy) + cz * cz) <= _CHAIN_SINE
 
 
+def _chain_runs(
+    links: dict[tuple[int, str], tuple[int, str]], n_pieces: int
+) -> dict[int, list[tuple[int, bool]]]:
+    """The chains ``links`` makes, keyed by their first piece: each a list of
+    ``(piece, reversed)`` in the order the chain runs, ``reversed`` when it
+    runs from the piece's end to its start.
+
+    A chain runs the way its LOWEST-numbered piece does. So a chain of cards
+    all drawn one way runs their way with nothing reversed, which is the
+    chain momwire#2507 made of them, number for number."""
+
+    def follow(piece: int, backwards: bool) -> list[tuple[int, bool]]:
+        """From ``piece``, leaving by its start if ``backwards``: each piece
+        met and whether the walk crosses it from its end to its start."""
+        met, leave = [(piece, backwards)], "start" if backwards else "end"
+        while (piece, leave) in links:
+            piece, enter = links[(piece, leave)]
+            if any(piece == seen for seen, _ in met):  # pragma: no cover
+                break  # straight joints cannot close a ring
+            met.append((piece, enter == "end"))
+            leave = _OTHER_END[enter]
+        return met
+
+    chains: dict[int, list[tuple[int, bool]]] = {}
+    placed: set[int] = set()
+    for index in range(n_pieces):
+        if index in placed:
+            continue
+        # the walk back to the chain's first piece, turned round
+        back = [(p, not reverse) for p, reverse in follow(index, True)]
+        chain = back[:0:-1] + follow(index, False)
+        placed.update(p for p, _ in chain)
+        if len(chain) > 1:
+            chains[chain[0][0]] = chain
+    return chains
+
+
 def _chain_collinear(
     deck: Nec5Deck,
     structure: Structure,
@@ -2951,14 +3013,14 @@ def _chain_collinear(
     addressed: dict[int, set[int]],
     crossings: dict[int, _PlaneCrossing],
     crossing_nodes: frozenset,
-    piece_of_node: dict[tuple[int, int], tuple[int, str]],
+    piece_of_node: dict[tuple[int, int], tuple[int, str, int]],
     inside_piece: dict[tuple[int, int], tuple[int, float]],
 ) -> None:
     """Join, in place, the pieces of cards that continue one straight line
     through a joint into one piece (momwire#2507; Steve, 2026-12-30).
 
-    The condition, every part of it required, at a fused node where card
-    ``a``'s end 2 meets card ``b``'s end 1:
+    The condition, every part of it required, at a fused node where an end of
+    card ``a`` meets an end of card ``b`` (either end of each, momwire#2535):
 
     - exactly those two element ends meet there (:attr:`Structure.degree`
       2, so no third wire, no ground image, no phantom), and the two pieces
@@ -2967,11 +3029,9 @@ def _chain_collinear(
       z = 0 or has an end on a crossing node (a hand-split crossing card
       stays the twin of the seam's own split, momwire#1281), and the joint
       is not in a ground plane;
-    - ``b`` continues ``a``'s direction: unit directions with a positive dot
-      product and a cross product at most :data:`_CHAIN_SINE`; a card
-      running the other way (end 2 to end 2, or end 1 to end 1) is not
-      chained, because a chain runs in one card order and the printout
-      reads every card along its own end-1 -> end-2 sense;
+    - the line goes straight on through the joint: the unit directions into
+      it along ``a`` and out of it along ``b`` have a positive dot product
+      and a cross product at most :data:`_CHAIN_SINE`;
     - the same radius, bit for bit, and the same ``LD 5`` conductivity and
       ``LD 2`` / ``LD 3`` per-metre loading (one radius and one loading per
       solver wire);
@@ -2980,29 +3040,39 @@ def _chain_collinear(
     - distinct tags, each wire its tag's owner (momwire#1695).
 
     Called on the node-gap spelling only (``_CUT_SPELLING``): there every
-    addressed node is already a run end, so a chained run never holds one,
-    and the delta-gap bases (razor2p, sg) keep every joint as before.
+    addressed node is already a run end, so a chained run never holds one
+    (``inside_piece`` has no entry on one), and the delta-gap bases (razor2p,
+    sg) keep every joint as before.
 
     The chain is one polyline whose edges are the cards' runs, each with its
     own element count, so every knot sits where it sat and the joint becomes
     an interior knot, C1 across it. Element numbering is the deck's: each
     deck element maps to the chained piece at its run's offset, and the
     pieces after a chain move down by the pieces it absorbed.
+
+    A chain has one direction and its cards may have two (momwire#2535). A
+    run against its card (:func:`_chain_runs`) carries the card's points and
+    elements last to first, and two things keep the deck's convention, each
+    card's quantities along its own end 1 -> end 2:
+
+    - the element current, minus the piece's (:attr:`_Mesh.reversed_elements`);
+    - the port sign, which stays the card's when the card's start becomes a
+      piece end (the -1 in ``piece_of_node``, :func:`_site_for`).
+
+    The two halves of one card cut at a port can sit in two chains that run
+    opposite ways, so the direction is a run's and not a card's.
     """
     pieces = mesh.pieces
     ends: dict[tuple[int, int, int], list[tuple[int, str]]] = {}
     for index, piece in enumerate(pieces):
         ends.setdefault(_node_key(piece.points[0]), []).append((index, "start"))
         ends.setdefault(_node_key(piece.points[-1]), []).append((index, "end"))
-    after: dict[int, int] = {}
+    links: dict[tuple[int, str], tuple[int, str]] = {}
     for key, members in ends.items():
         if len(members) != 2 or structure.degree.get(key) != 2:
             continue
-        by_end = dict((which, index) for index, which in members)
-        if set(by_end) != {"start", "end"}:
-            continue
-        p, q = by_end["end"], by_end["start"]
-        if p != q and _chain_link(
+        one, two = members
+        if _chain_link(
             deck,
             structure,
             mesh,
@@ -3011,61 +3081,65 @@ def _chain_collinear(
             addressed,
             crossings,
             crossing_nodes,
-            p,
-            q,
+            one,
+            two,
         ):
-            after[p] = q
-    if not after:
+            links[one] = two
+            links[two] = one
+    if not links:
         return
-    before = {q: p for p, q in after.items()}
-    # old piece -> (new piece, element offset, arclength offset)
-    where: dict[int, tuple[int, int, float]] = {}
+    chains = _chain_runs(links, len(pieces))
+    heads = {k: head for head, chain in chains.items() for k, _ in chain}
+    # old piece -> (new piece, element offset, whether it is reversed there)
+    where: dict[int, tuple[int, int, bool]] = {}
     joined: list[_Piece] = []
-    interior: set[tuple[int, str]] = set()
     for index in range(len(pieces)):
-        if index in before:
-            continue  # placed with its chain's head
-        chain = [index]
-        while chain[-1] in after and after[chain[-1]] not in chain:
-            chain.append(after[chain[-1]])
+        if heads.get(index, index) != index:
+            continue  # placed with its chain's first piece
         new = len(joined)
-        if len(chain) == 1:
-            where[index] = (new, 0, 0.0)
+        if index not in chains:
+            where[index] = (new, 0, False)
             joined.append(pieces[index])
             continue
-        members = [pieces[k] for k in chain]
-        offset, s = 0, 0.0
-        for k, member in zip(chain, members, strict=True):
-            where[k] = (new, offset, s)
+        chain = chains[index]
+        offset = 0
+        points = []
+        for k, reverse in chain:
+            member = pieces[k]
+            where[k] = (new, offset, reverse)
             offset += member.n_elements
-            s += member.length
-        interior |= {(k, "end") for k in chain[:-1]} | {(k, "start") for k in chain[1:]}
-        head, tail = members[0], members[-1]
+            run = member.points[::-1] if reverse else member.points
+            points += [run[-1]] if points else [run[0], run[-1]]
+        head, tail = pieces[chain[0][0]], pieces[chain[-1][0]]
         joined.append(
             _Piece(
                 tag=head.tag,
-                first_node=head.first_node,
-                last_node=tail.last_node,
-                points=np.array(
-                    [head.points[0], *(m.points[-1] for m in members)], dtype=float
-                ),
+                first_node=head.last_node if chain[0][1] else head.first_node,
+                last_node=tail.first_node if chain[-1][1] else tail.last_node,
+                points=np.array(points, dtype=float),
                 radius=head.radius,
-                edge_counts=tuple(m.n_elements for m in members),
-                tags=tuple(m.tag for m in members),
+                edge_counts=tuple(pieces[k].n_elements for k, _ in chain),
+                tags=tuple(pieces[k].tag for k, _ in chain),
             )
         )
+    for index, (pi, e) in enumerate(mesh.element_of):
+        if pi == _NO_PIECE:
+            continue
+        new, offset, reverse = where[pi]
+        if reverse:
+            mesh.reversed_elements.add(index)
+            e = pieces[pi].n_elements - 1 - e
+        mesh.element_of[index] = (new, offset + e)
     mesh.pieces[:] = joined
-    mesh.element_of[:] = [
-        (pi, e) if pi == _NO_PIECE else (where[pi][0], where[pi][1] + e)
-        for pi, e in mesh.element_of
-    ]
-    for at, (pi, which) in list(piece_of_node.items()):
-        if (pi, which) in interior:
-            del piece_of_node[at]
+    for at, (pi, which, sense) in list(piece_of_node.items()):
+        if (pi, which) in links:
+            del piece_of_node[at]  # inside a chain now, and no card names it
+        elif where[pi][2]:
+            piece_of_node[at] = (where[pi][0], _OTHER_END[which], -sense)
         else:
-            piece_of_node[at] = (where[pi][0], which)
+            piece_of_node[at] = (where[pi][0], which, sense)
     for at, (pi, s) in list(inside_piece.items()):
-        inside_piece[at] = (where[pi][0], where[pi][2] + s)
+        inside_piece[at] = (where[pi][0], s)
     for k, split in list(mesh.split_elements.items()):
         mesh.split_elements[k] = _SplitElement(
             lower=where[split.lower][0],
@@ -3461,7 +3535,7 @@ def _crossing_site(
 def _site_for(
     structure: Structure,
     mesh: _Mesh,
-    piece_of_node: dict[tuple[int, int], tuple[int, str]],
+    piece_of_node: dict[tuple[int, int], tuple[int, str, int]],
     inside_piece: dict[tuple[int, int], tuple[int, float]],
     tag: int,
     node: int,
@@ -3485,6 +3559,14 @@ def _site_for(
     not there.  Every geometric refusal below is skipped with it, and that is
     the point rather than a leak — a card landing on a free END of a phantom
     is the idiom's datum pin, not an address with no current path.
+
+    The sign is the CARD's, not the piece's (momwire#2535). With ``sense`` -1
+    the card runs against its chained piece, so its end 1 stands at a piece
+    end. A node gap's port current is the outflow from the node into the
+    named wire: along the card at its start and against it at its end,
+    whichever way the piece runs, so the sign is ``sense`` times the piece
+    end's sigma. A contact gap's port current runs along the piece, so its
+    sign is ``sense``. The EMF takes the same sign (:func:`_transform`).
     """
     if tag in phantom:
         return _Site(
@@ -3500,7 +3582,7 @@ def _site_for(
     where = piece_of_node.get((tag, node))
     if where is None:  # pragma: no cover - the parser bounds-checks the node
         raise ServeRefusal(f"no wire piece carries node {node} of tag {tag}")
-    piece_index, which = where
+    piece_index, which, sense = where
     piece = mesh.pieces[piece_index]
     point = piece.points[0 if which == "start" else -1]
     key = _node_key(point)
@@ -3543,7 +3625,7 @@ def _site_for(
             spelling="node" if node_gaps or meeting >= 3 else "gap",
             piece=piece_index,
             end=which,
-            sign=1.0 if which == "start" else -1.0,
+            sign=float(sense if which == "start" else -sense),
             arclength=0.0 if which == "start" else piece.length,
         )
     # momwire#2222: a BURIED wire's lone end in the plane is no contact. The
@@ -3556,7 +3638,7 @@ def _site_for(
             spelling="gap",
             piece=piece_index,
             end=which,
-            sign=1.0,
+            sign=float(sense),
             arclength=0.0 if which == "start" else piece.length,
             contact=True,
         )
@@ -4973,10 +5055,12 @@ def _element_currents_and_charges(
     the basis rather than around it, so the printed C/m is the one this
     expansion actually carries rather than a difference of two samples of it.
 
-    Both are read along each piece's own arc, and every piece runs in its
-    ``GW``'s end-1 → end-2 direction because :func:`build_mesh` never
-    reverses one; so no re-signing is needed and NEC's current convention is
-    already this one.
+    Both are read along each piece's own arc, which is its ``GW``'s end-1 →
+    end-2 direction for every element but those of a card a chain runs
+    against (:attr:`_Mesh.reversed_elements`, momwire#2535).  Such an element
+    prints MINUS the piece's current, NEC's convention being the card's own
+    direction.  Its charge needs no sign: ``dI/ds`` is unchanged when ``I``
+    and ``s`` both turn round.
 
     An element of a PHANTOM wire has no piece to read along, and its row is
     exactly zero (momwire#1139): the wire is not in the solve, so it carries
@@ -5002,6 +5086,7 @@ def _element_currents_and_charges(
     knot_currents = [np.asarray(k) for k in knot_currents]
     jw = 1j * omega
     split_elements = mesh.split_elements
+    reversed_elements = mesh.reversed_elements
     currents, charges = [], []
     for index, (piece_index, element) in enumerate(mesh.element_of):
         if piece_index == _NO_PIECE:
@@ -5016,7 +5101,8 @@ def _element_currents_and_charges(
             charges.append(-slopes[split.centre_piece][-1] / jw)
             continue
         knots = knot_currents[piece_index]
-        currents.append(0.5 * (knots[element] + knots[element + 1]))
+        current = 0.5 * (knots[element] + knots[element + 1])
+        currents.append(-current if index in reversed_elements else current)
         charges.append(-slopes[piece_index][element] / jw)
     return currents, charges
 

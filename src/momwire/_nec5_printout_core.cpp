@@ -2866,6 +2866,9 @@ RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const Nump
             const int64_t el = pe.second;
             const cd sum(k[el].real() + k[el + 1].real(), k[el].imag() + k[el + 1].imag());
             current = np_scalar_cmul(cd(0.5, 0.0), sum);
+            // a card its chain runs against (momwire#2535); the charge below
+            // is the same either way
+            if (p.mesh.reversed_elements.count(static_cast<long long>(index))) current = -current;
             const cd sl = slopes[static_cast<std::size_t>(pe.first)][static_cast<std::size_t>(el)];
             charge = np_cdiv(cd(-sl.real(), -sl.imag()), jw);
         }
