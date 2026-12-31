@@ -96,6 +96,8 @@ struct Span {
     double tol = 0;
 };
 
+// Node `k` of a wire of `n` segments (`_wire_nodes(wire)[0][k]`).
+void node_point(const Wire &w, long long n, long long k, double *out);
 std::vector<PlaneCrossing> plane_crossings(const Deck &d);
 std::vector<Span> span_table(const Deck &d);
 std::set<NodeKey> crossing_nodes(const Deck &d);

@@ -72,6 +72,7 @@
 #if MW_EXE_DIALECT_NEC2
 #include "_nec2_printout_core.h"
 #endif
+#include "advisories.h"  // what of its advisories this process writes (momwire#2539)
 #include "exe_name.h"
 #include "_deck_pragmas.h"  // the deck's `CM momwire:` cards (`DeckPragmas`)
 #include "route.h"
@@ -120,6 +121,7 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
     MW_PICK(mws, mwas, reuse_plans(built, declined, found));
 }
 inline std::string reuse_outcome() { return MW_PICK(mws, mwas, reuse_outcome()); }
+inline std::vector<std::string> take_advisories() { return MW_PICK(mws, mwas, take_advisories()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mws, mwas, kcl_routes(reduced, schur)); }
 inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mws, mwas, cross_keyed(keyed, declined)); }
 inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w, long long &s) {
@@ -165,6 +167,7 @@ inline void reuse_plans(long long &built, long long &declined, long long &found)
     MW_PICK(mw, mwa, reuse_plans(built, declined, found));
 }
 inline std::string reuse_outcome() { return MW_PICK(mw, mwa, reuse_outcome()); }
+inline std::vector<std::string> take_advisories() { return MW_PICK(mw, mwa, take_advisories()); }
 inline void kcl_routes(long long &reduced, long long &schur) { MW_PICK(mw, mwa, kcl_routes(reduced, schur)); }
 inline void cross_keyed(long long &keyed, long long &declined) { MW_PICK(mw, mwa, cross_keyed(keyed, declined)); }
 inline void crossing_cheb_rows(long long &f, long long &d, long long &t, long long &w, long long &s) {
@@ -472,6 +475,9 @@ std::string env(const char *name) {
     const char *v = std::getenv(name);
     return v == nullptr ? std::string() : std::string(v);
 }
+
+// The advisories this process writes on stderr (advisories.h, momwire#2539).
+mw::advisories::Stderr g_advisories;
 
 // Experimental features (`momwire._features`). This executable's C++ route
 // carries the features whose reach covers an executable (EXE_FEATURES, each
@@ -1748,6 +1754,7 @@ int main(int argc, char **argv) {
         }
         const std::string arrays_dir = env("MW_EXE_ARRAYS");
         std::string printout;
+        std::vector<std::string> advisories;
         bool printed;
         if (threads == 1 && env("MW_EXE_COPY") != "threads") {
             // The fill on one thread with no OpenMP; OpenBLAS on two when the
@@ -1760,10 +1767,12 @@ int main(int argc, char **argv) {
             set_threads(blas, false);
             times_threads(1, blas);
             printed = rt_serial::answer(text, VERSION, EXE_VARIANT, arrays_dir, printout, why);
+            advisories = rt_serial::take_advisories();
         } else {
             set_threads(threads, true);
             times_threads(threads, threads);
             printed = rt_threads::answer(text, VERSION, EXE_VARIANT, arrays_dir, printout, why);
+            advisories = rt_threads::take_advisories();
         }
         if (printed) {
             const Clock::time_point tw = Clock::now();
@@ -1771,6 +1780,10 @@ int main(int argc, char **argv) {
             if (w != nullptr) {
                 std::fwrite(printout.data(), 1, printout.size(), w);
                 if (std::fclose(w) == 0) {
+                    // here, once the fallback, which shows its own, is out
+                    g_advisories.set_mode(mw::advisories::mode_asked());
+                    g_advisories.begin_deck(deck);
+                    g_advisories.show(advisories);
                     times_line("cxx", threads, 0.0, ms_since(tw));
                     log_route(threads == 1 && env("MW_EXE_COPY") != "threads" ? "cxx:serial"
                                                                     : "cxx:threads",
@@ -2091,7 +2104,9 @@ std::string render(const std::string &deck_path, const std::string &text, int fo
         printed = rt_threads::answer(text, VERSION, EXE_VARIANT, arrays_dir, printout, why, &failed, &kind,
                                   &message, &raised_kind, open_end, served);
     }
+    const std::vector<std::string> advisories = serial ? rt_serial::take_advisories() : rt_threads::take_advisories();
     if (printed) {
+        g_advisories.show(advisories);  // a declined deck's are dropped: its refusal says nothing of an answer
         // An exception Python's render raises (the INTERNAL ERROR printout
         // the route wrote): `run` then writes no .GMO.
         raised = !raised_kind.empty();
@@ -2172,6 +2187,7 @@ int run_deck_inner(const std::string &deck, const std::string &out, bool en_opti
 }
 
 int run_deck(const std::string &deck, const std::string &out, bool en_optional, int forced_threads) {
+    g_advisories.begin_deck(deck);
     const int rc = run_deck_inner(deck, out, en_optional, forced_threads);
     times_line("cxx", g_render_threads, 0.0, g_write_ms);
     return rc;
@@ -2184,6 +2200,7 @@ int run_deck(const std::string &deck, const std::string &out, bool en_optional, 
 // decline, an exception).
 std::string stream_piece(const std::string &piece, bool cut_at_nx, int forced_threads,
                          bool &go_on) {
+    g_advisories.begin_structure();
     // the piece's pragma cards hold for its refusals too (`_shell._stream_piece`)
     const DeckPragmas pragmas(piece);
     go_on = false;
@@ -2404,6 +2421,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     const int forced_threads = std::atoi(env("MOMWIRE_THREADS").c_str());
+    g_advisories.set_mode(mw::advisories::mode_asked());
     if (args[0] == "-" && args[1] == "-") return stream(forced_threads);
     if (args[0] == "-" || args[1] == "-") {
         std::fprintf(stderr, "%s\n", STREAMING_REFUSAL);

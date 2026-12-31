@@ -77,6 +77,7 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
             bool open_end, bool *served) {
     // the solves this answer makes, for the headers it prints (momwire#2186)
     const served::Armed armed;
+    const point_gap::Armed advising;  // and its advisories (momwire#2539)
     (void)arrays_dir;
     if (served) *served = false;
     if (failed) *failed = false;
@@ -122,6 +123,7 @@ class SinEngines : public nec4::EngineFactory {
 bool nec2_render(const std::string &latin1_body, int end_cap, std::vector<std::string> &out,
                  std::vector<std::string> &err, std::string &reason, bool *failed, std::string *failure_kind,
                  std::string *failure_message) {
+    const point_gap::Armed advising;  // this deck's advisories (momwire#2539)
     if (failed) *failed = false;
     const sinusoidal::FillLinalg la = linalg();
     nec2::DeckOptions options;
