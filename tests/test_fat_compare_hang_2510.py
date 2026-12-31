@@ -74,13 +74,15 @@ def test_a_hang_names_each_thread_and_what_it_waits_on(tmp_path, monkeypatch, ca
     threads = [x for x in out if x.startswith("  pid ")]
     assert len(threads) == 3, out
     # the blocked lock and the waiting main thread sleep in futex, using no
-    # CPU; the spinning thread is running and burns its second
+    # CPU; the spinning thread is running and burns what the scheduler gives it
     futex = [x for x in threads if " syscall futex " in x]
     assert len(futex) == 2, threads
     assert all(x.endswith("cpu 0.00s/1s") for x in futex), threads
     (spin,) = [x for x in threads if x not in futex]
     assert " state R " in spin, spin
-    assert float(spin.rsplit("cpu ", 1)[1].split("s/")[0]) > 0.5, spin
+    # told apart from the sleepers' 0.00, not held to a share of a core: a busy
+    # runner gave it exactly half (#2546)
+    assert float(spin.rsplit("cpu ", 1)[1].split("s/")[0]) > 0.05, spin
     assert out[-1] == "  stderr: b'stage: fill\\n'"
 
 
