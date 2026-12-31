@@ -558,7 +558,33 @@ def sheet_modes(request, monkeypatch):
         assert stats["sheet_rows"] > 0, "a fill planned a sheet and served no row"
 
 
+# The above Sommerfeld grid's outer theta steps before momwire#2525 (10 / 2.5 /
+# 10 deg in zones 4 / 5 / 6). The #973 ACA stagnation that
+# test_somm_aca_stagnation_973 and test_aca_tol_default_971 measure on
+# loops.skyloop_lmatch was a property of the operator on that lattice; the
+# tests of the guard against it run there. The in-process grid caches are
+# emptied around the test so no grid of the other lattice is read (the disk
+# store is off in the session, and its key reads these constants anyway).
+@_pytest.fixture
+def pre_2525_lattice(monkeypatch):
+    from momwire import _sommerfeld as som
+
+    saved = (dict(som._GRID_CACHE), dict(som._NORM_CACHE))
+    som._GRID_CACHE.clear()
+    som._NORM_CACHE.clear()
+    monkeypatch.setattr(som, "_SOMM_DTH_NEAR_STEEP_DEG", 10.0)
+    monkeypatch.setattr(som, "_SOMM_DTH_FAR_DEG", 2.5)
+    monkeypatch.setattr(som, "_SOMM_DTH_FAR_STEEP_DEG", 10.0)
+    yield
+    som._GRID_CACHE.clear()
+    som._NORM_CACHE.clear()
+    som._GRID_CACHE.update(saved[0])
+    som._NORM_CACHE.update(saved[1])
+
+
 # The win32 lane gate's measurements (tests/_lane_gate.py, momwire#1371):
+
+
 # with MOMWIRE_LANE_GATE_LOG set, print each test's worst lanes-vs-walk ratio
 # at the end of the run. Inert without the variable, and off Windows (the
 # gate logs only there).

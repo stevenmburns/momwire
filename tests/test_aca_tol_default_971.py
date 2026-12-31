@@ -21,6 +21,12 @@ needs a tolerance two orders tighter to take the extra iteration. `aca_eta`
 moves it not at all. Tightening the default far enough to catch it would cost
 9.4x dense on that deck, so it is filed separately rather than paid for here,
 and gated below as UNCHANGED — this PR neither fixes nor breaks it.
+
+momwire#2525's outer theta steps (Steve 12-30) took the step out of this
+design: on the new lattice its ACA converges at 1e-6 (4.6e-7 from dense with
+the check off; 1e-4 still leaves 4.7e-3, as an ordinary tolerance would). The
+step was the operator's on the coarse zone-4 lattice, so the two tests that
+measure it run there (`pre_2525_lattice`, conftest).
 """
 
 from __future__ import annotations
@@ -126,6 +132,7 @@ def test_the_old_default_fails_that_bar(mult):
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("pre_2525_lattice")
 @pytest.mark.parametrize("mult", [1, 2], ids=["default", "refined"])
 def test_the_step_design_is_unchanged_by_this_default(mult):
     """`loops.skyloop_lmatch` is not fixed by the TOLERANCE — and since #979 it
@@ -160,6 +167,7 @@ def test_the_step_design_is_unchanged_by_this_default(mult):
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("pre_2525_lattice")
 def test_the_step_really_is_a_step_and_not_slow_convergence():
     """The claim #973's separate filing rests on: flat, then a cliff — and
     that #979's check removes it rather than tightening into it.
