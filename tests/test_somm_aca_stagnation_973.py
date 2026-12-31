@@ -27,7 +27,6 @@ was a property of the operator on the coarse zone-4 lattice (10 deg), not of
 the geometry alone. The guard is still what these tests are about, and it
 needs an operator that stagnates, so the tests that measure the stagnation
 run on the lattice they were measured on (`pre_2525_lattice`, conftest); the catalog
-
 verdicts below run on the live lattice.
 """
 
