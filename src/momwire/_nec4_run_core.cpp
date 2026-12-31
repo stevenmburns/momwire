@@ -10,6 +10,7 @@
 #endif
 
 #include "_nec4_run_core.h"
+#include "_point_gap_core.h"
 
 #include <algorithm>
 #include <chrono>
@@ -742,6 +743,9 @@ struct Ctx {
     // the NEC-2 portal's run (momwire#2065, `PortalSolve`): its GD card is a
     // far-field cliff only an RP 2 / RP 3 reads, never this slot's ground
     bool nec2 = false;
+    // `_portal._advise_point_gaps`' memory (momwire#2496): this deck has
+    // been told once
+    bool point_gap_spoken = false;
     std::map<std::size_t, Walk> walks;
     std::map<std::size_t, std::vector<std::size_t>> matches;
     const Walk &walk(std::size_t point) {
@@ -945,7 +949,33 @@ std::vector<std::pair<ll, std::pair<ll, ll>>> network_connection_points(const Ct
     return out;
 }
 
-// `DeckSolver.solve_group(group, freq, group_index)`
+// `_portal._advise_point_gaps(solver, result, aip_rows, freq_mhz)`: each
+// driven segment, a gap of zero width at its centre, on its own printed V/I
+// (`ground_z` is 0.0 in these dialects).
+void advise_point_gaps(Ctx &c, const RunResult &r, double freq) {
+    if (!point_gap::armed()) return;
+    if (r.networked) point_gap::forget();
+    const point_gap::Under under = r.pec      ? point_gap::Under::pec
+                                   : r.finite ? point_gap::Under::medium
+                                              : point_gap::Under::none;
+    const double omega_f = 2.0 * kPi * freq * 1e6;
+    const cd medium(r.eps_r, -r.sigma / (omega_f * point_gap::EPS0));
+    std::vector<point_gap::Gap> gaps;
+    for (const auto &d : r.driven) {
+        const SegmentRow &seg = c.sb->tables.segments.at(static_cast<std::size_t>(d.second.first - 1));
+        const cd current = r.i_source[static_cast<std::size_t>(d.first)];
+        point_gap::Gap gap;
+        gap.label = "the source on segment " + std::to_string(d.second.first) + " (tag " + seg.tag.str() + ")";
+        gap.radius = seg.radius;
+        gap.impedance = current != cd(0.0, 0.0) ? cdiv(d.second.second, current) : cd(0.0, 0.0);
+        point_gap::place(gap, seg.centre[2], norm3(seg.direction), under, medium);
+        gaps.push_back(gap);
+    }
+    point_gap::advise(gaps, 2.0 * kPi * kCLight / r.wavelength, freq, c.point_gap_spoken);
+}
+
+// `DeckSolver.solve_group(group, freq, group_index)`, and the advisory
+// `_run_records` reads off it
 RunResult solve_group(Ctx &c, const PortalGroup &group, double freq, ll group_index) {
     const BuildTables &bt = c.sb->tables;
     const PortalDeck &deck = c.ss->deck;
@@ -1185,6 +1215,7 @@ RunResult solve_group(Ctx &c, const PortalGroup &group, double freq, ll group_in
         r.network_points = network_connection_points(c, live, sourced);
     }
     r.efficiency = r.p_in > 0 ? (100.0 * r.p_radiated) / r.p_in : 0.0;
+    advise_point_gaps(c, r, freq);
     return r;
 }
 

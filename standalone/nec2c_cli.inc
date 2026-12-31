@@ -37,6 +37,9 @@ const char *const BANNER_SUFFIX = "+sin";  // `_BANNER_SUFFIXES["sinusoidal"]`
 int g_end_cap = 2;
 int g_forced_threads = 0;
 std::string g_save_dir;
+// The launcher's shell answers (`- -` and the file forms), whose advisories
+// follow MOMWIRE_ADVISORIES; false on bare stdin, which displays each once.
+bool g_shell = false;
 long long g_decks_saved = 0;
 
 // MOMWIRE_X_NEC2_END_CAP as the launcher reads it (`_features.requested`):
@@ -103,6 +106,7 @@ void deck_frame(const std::string &body, const std::string &terminator, std::str
     save_deck(body);
     std::vector<std::string> out, err;
     std::string why, kind, message;
+    std::vector<std::string> advisories;
     bool failed = false, printed = false;
     if (!cxx_variant_ok()) {
         why = "this processor lacks AVX2 and FMA, which this build's kernels need";
@@ -116,12 +120,15 @@ void deck_frame(const std::string &body, const std::string &terminator, std::str
         if (threads == 1 && env("MW_EXE_COPY") != "threads") {
             set_threads(g_forced_threads > 0 ? 1 : std::min(2, hardware_threads()), false);
             printed = rt_serial::nec2_render(body, g_end_cap, out, err, why, &failed, &kind, &message);
+            advisories = rt_serial::take_advisories();
         } else {
             set_threads(threads, true);
             printed = rt_threads::nec2_render(body, g_end_cap, out, err, why, &failed, &kind, &message);
+            advisories = rt_threads::take_advisories();
         }
     }
     if (printed) {
+        g_advisories.show(advisories);
         log_route(g_render_threads == 1 && env("MW_EXE_COPY") != "threads" ? "cxx:serial" : "cxx:threads", "-");
         // the gates' proof that a requested reuse ran (momwire#1911)
         if (env("MW_EXE_TIMES") == "1") reuse_line();
@@ -271,6 +278,7 @@ int session(Lines &lines, bool utf8_in, Sink sink) {
     bool body_ok = true;
     auto emit = [&](const std::string &terminator) {
         std::string text = join(body), out, err;
+        if (utf8_in && g_shell) g_advisories.begin_structure();  // `_shell.deck_scoped`
         if (!body_ok) {
             std::vector<std::string> frame(3, std::string());
             mw::nec2::append_error(frame, "not served by this build: deck text that is not UTF-8 or not latin-1");
@@ -351,6 +359,7 @@ std::string file_refusal(const std::string &reason) {
 // `_shell.run` for the nec2 front end, inside `_shell.main`'s last line of
 // defence (`_report_internal_error`)
 int run_file(const std::string &deck, const std::string &out, bool en_optional) {
+    g_advisories.begin_deck(deck);
     std::string text, printout;
     if (!read_deck(deck, text)) {
         printout = file_refusal("UNABLE TO READ INPUT FILE " + ml::os_bytes_to_utf8(ml::path_str(deck)));
@@ -378,6 +387,8 @@ int shell_forms(const std::vector<std::string> &args, StdinLines &in, bool en_op
         std::printf("%s\n", ARG_ERROR_OUTPUT);
         return 0;
     }
+    g_shell = true;
+    g_advisories.set_mode(mw::advisories::mode_asked());
     if (args[0] == "-" || args[1] == "-") {
         if (args[0] == "-" && args[1] == "-") return resident(in);
         std::fprintf(stderr, "%s\n", STREAMING_REFUSAL);
@@ -532,6 +543,7 @@ int nec2c_main(std::vector<std::string> rest) {
         rt_serial::configure_grid_cache(tag);
         rt_threads::configure_grid_cache(tag);
     }
+    g_advisories.set_mode(mw::advisories::Mode::direct);  // until a shell form is read
     std::vector<std::string> positional;
     for (const std::string &a : rest)
         if (a == "-" || a.empty() || a[0] != '-') positional.push_back(a);

@@ -138,6 +138,7 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
             bool open_end, bool *served) {
     // the solves this answer makes, for the headers it prints (momwire#2186)
     const served::Armed armed;
+    const point_gap::Armed advising;  // and its advisories (momwire#2539)
     if (served) *served = false;
     razor::Lapack lp;
     lp.getrf = reinterpret_cast<razor::zgetrf_fn>(&MWX(zgetrf_));

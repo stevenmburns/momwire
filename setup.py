@@ -430,6 +430,9 @@ _ACCEL_HEADERS = [
     # The printout's served notes (momwire#2186): the printout cores read
     # it, the fill cores record into it.
     "src/momwire/_served_note.h",
+    # The point-gap advisory (momwire#2496), recorded by the two run halves for
+    # the no-Python executables (momwire#2539).
+    "src/momwire/_point_gap_core.h",
     # Python's repr of a float / str (the refusals' and argument errors' text).
     "src/momwire/_py_text.h",
     "src/momwire/_mw_binding.h",

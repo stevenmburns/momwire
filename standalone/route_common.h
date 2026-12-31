@@ -25,6 +25,7 @@
 // includes it once per namespace), so it is not included again here.
 #include "_near_interface_eval.h"
 #include "_nec5_printout_core.h"
+#include "_point_gap_core.h"
 #include "_razor_bend_core.h"
 #include "_somm_below_fill_core.h"
 #include "_somm_grid_core.h"
@@ -84,6 +85,8 @@ bool withdraw_features(const std::vector<std::string> &names) {
 }
 
 void stamp_uncertified(bool on) { ni_eval::stamp_uncertified(on); }
+
+std::vector<std::string> take_advisories() { return point_gap::take(); }
 
 // Line 2's last note (a deprecated executable name's, momwire#2090), after
 // the features' tail. Function-local, so no avx2 copy gains a start-up entry.

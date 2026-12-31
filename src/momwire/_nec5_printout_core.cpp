@@ -6,6 +6,7 @@
 // exception escapes where Python's does). What the solver answers is its
 // `PrintoutEngine`'s (razor2p: `_nec5_razor_printout_core.cpp`).
 #include "_nec5_printout_core.h"
+#include "_point_gap_core.h"
 #include "_served_note.h"
 #include "_fma_inline.h"
 // `max_image_distance` (`_sommerfeld.max_image_distance`, which every basis'
@@ -2526,8 +2527,44 @@ NearBlockC near_block(const Request &rq, const PrintoutEngine &engine,
     return near_block_of(rq, points, el, k, radius, pec, compose, omega, eps0, p.medium_eps_r, p.medium_sigma);
 }
 
+// `_serve._advise_point_gaps(deck, prepared, source_rows)`: each EX, a gap
+// of zero width at a node, on its own printed V/I. `spoken`: the deck's
+// memory (`_Prepared.advisories`).
+void advise_point_gaps(const Deck &deck, const Prepared &p, const std::vector<PortRowC> &rows, bool &spoken) {
+    if (!point_gap::armed() || spoken) return;
+    // MININEC's ground is solved as the perfect plane's image
+    const point_gap::Under under =
+        deck.ground.kind == Ground::perfect || deck.ground.kind == Ground::mininec ? point_gap::Under::pec
+        : p.has_medium                                                             ? point_gap::Under::medium
+                                                                                   : point_gap::Under::none;
+    const cd medium(p.medium_eps_c[0], p.medium_eps_c[1]);
+    std::vector<point_gap::Gap> gaps;
+    for (std::size_t k = 0; k < deck.sources.size(); k++) {
+        const Node &at = deck.sources[k].at;
+        const Wire *wire = deck.wire(at.tag);
+        if (wire == nullptr) throw std::logic_error("no GW card declares tag " + at.tag.str());  // the seam checked
+        const long long n = wire->segment_count.i64(), node = at.node.i64();
+        double here[3], next[3];
+        node_point(*wire, n, node, here);
+        double shortest = std::numeric_limits<double>::infinity();
+        for (const long long other : {node - 1, node + 1}) {
+            if (other < 0 || other > n) continue;
+            node_point(*wire, n, other, next);
+            const double dx = next[0] - here[0], dy = next[1] - here[1], dz = next[2] - here[2];
+            shortest = std::min(shortest, std::sqrt((dx * dx + dy * dy) + dz * dz));
+        }
+        point_gap::Gap gap;
+        gap.label = "the source on tag " + at.tag.str() + ", node " + at.node.str();
+        gap.radius = wire->radius;
+        gap.impedance = rows[k].impedance;
+        point_gap::place(gap, here[2], shortest, under, medium);
+        gaps.push_back(gap);
+    }
+    point_gap::advise(gaps, p.omega, p.frequency_mhz, spoken);
+}
+
 RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const NumpyLinalg &np,
-                std::vector<RunArrays> *arrays, const PrintoutEngine &engine) {
+                std::vector<RunArrays> *arrays, const PrintoutEngine &engine, bool &point_gap_spoken) {
     const PortState st = port_state(deck, p, s, np);
     // `coeffs = solution.coeffs @ (_transform(mesh) @ state.v_gap)`
     const int64_t nc = p.mesh.n_columns(), ns = static_cast<int64_t>(p.mesh.sites.size());
@@ -2716,6 +2753,7 @@ RunDataC finish(const Deck &deck, const Prepared &p, const Solved &s, const Nump
         data.sources.push_back(row);
     }
     const double p_in = py_sum(powers);
+    advise_point_gaps(deck, p, data.sources, point_gap_spoken);
     // `lumped_load_power(state.z_load, state.i_port)[0]` (`_load_power.py`,
     // momwire#1340), i.e. `0.5 * float(np.sum(np.real(z) * np.abs(i) ** 2))`:
     // numpy's hypot, its square, its product, and np.sum's identity plus
@@ -4031,14 +4069,14 @@ PrintoutResult printout(const std::string &text, const std::string &basis,
             }
             return solved[i];
         };
-        auto timed_finish = [&](const Deck &run, Prepared &p, const Solved &sol, std::size_t i) {
+        auto timed_finish = [&](const Deck &run, Prepared &p, const Solved &sol, std::size_t i, bool &spoken) {
             RunDataC data;
             const bool timing = mw_times::active();
             mw_times::Snap before;
             if (timing) before = mw_times::snap();
             {
                 const mw_times::Scope timed(mw_times::run);
-                data = finish(run, p, sol, np, arrays, engine);
+                data = finish(run, p, sol, np, arrays, engine, spoken);
             }
             if (timing) {
                 // the ground tables counted since the last run (its seam's
@@ -4076,6 +4114,10 @@ PrintoutResult printout(const std::string &text, const std::string &basis,
             const bool last = !s.chained ||
                               (k + 1 == n_structures && !s.structures[k].ends_on_nx());
             std::vector<RunDataC> runs;
+            // the point-gap advisory's memory, as Python shares it: one for a
+            // stepping FR and for each run of a sequence (`serve`'s
+            // `shared`), one per preparation otherwise (`serve_runs`)
+            std::map<std::size_t, bool> spoken;
             for (std::size_t j = 0; j < so.runs.size() && !stopped; j++) {
                 const RunOutcome &o = so.runs[j];
                 if (o.kind == RunOutcome::refused) {
@@ -4108,7 +4150,8 @@ PrintoutResult printout(const std::string &text, const std::string &basis,
                         Deck step = a.groups[step_at.first].parsed.deck;
                         step.frequency_mhz = step_at.second;
                         runs.push_back(
-                            timed_finish(step, p, sol, static_cast<std::size_t>(o.prepared_index)));
+                            timed_finish(step, p, sol, static_cast<std::size_t>(o.prepared_index),
+                                         spoken[step_at.first]));
                         engine.release(p);
                         solved[static_cast<std::size_t>(o.prepared_index)] = Solved();
                     } else if (a.kind == Answer::stepped) {
@@ -4117,12 +4160,13 @@ PrintoutResult printout(const std::string &text, const std::string &basis,
                         Deck step = a.deck;
                         step.frequency_mhz = a.deck.frequencies_mhz[j];
                         runs.push_back(
-                            timed_finish(step, p, sol, static_cast<std::size_t>(o.prepared_index)));
+                            timed_finish(step, p, sol, static_cast<std::size_t>(o.prepared_index), spoken[0]));
                         engine.release(p);
                         solved[static_cast<std::size_t>(o.prepared_index)] = Solved();
                     } else {
                         runs.push_back(timed_finish(a.kind == Answer::multi ? a.runs[j] : a.deck, p,
-                                                    sol, static_cast<std::size_t>(o.prepared_index)));
+                                                    sol, static_cast<std::size_t>(o.prepared_index),
+                                                    spoken[static_cast<std::size_t>(o.prepared_index)]));
                     }
                 }
             }

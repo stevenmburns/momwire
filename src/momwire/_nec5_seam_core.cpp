@@ -758,6 +758,8 @@ std::string internal_error_reason(const std::string &error_kind, const std::stri
     return "INTERNAL ERROR IN MOMWIRE ENGINE - " + error_kind + ": " + message;
 }
 
+void node_point(const Wire &w, long long n, long long k, double *out) { grid_point(w, n, k, out); }
+
 bool names_a_grazing_floor(const std::string &message) {
     // `_below_interface._is_grazing_refusal`: each template up to its first
     // field (BURIED_GRAZING_REFUSAL, BURIED_CROSS_GRAZING_REFUSAL)
