@@ -322,6 +322,14 @@ exists) is the input file's name, with the output file's on the next line, as
 4nec2 writes `nec2d.tmp`. 4nec2 itself reads only the NEC-2D layout, so its
 NEC-2 engine is `momwire-nec2d`, which takes the same forms.
 
+SimNEC never reads the engine's standard error, so in every one of these
+forms the NEC-2 commands write none of momwire's advisories there unless
+`MOMWIRE_ADVISORIES` asks, and then no more than a pipe can hold
+([advisories](/reference/eznec-nec5/#advisories-on-stderr-when-you-ask)).
+Each structure on stdin counts as one deck. `momwire-nec2c-shared` answering
+decks on stdin writes none in any setting: they go to
+[its server's log](#one-resident-engine-momwire-nec2c-shared).
+
 ## Saving the decks SimNEC sends
 
 A SimNEC circuit whose antenna is written in SimNEC's own script language
@@ -534,8 +542,7 @@ in every sector, as a source on the axis is. Free space, a perfect ground
 and a finite ground all qualify, with the screen above the ground, or below
 it through the NEC-2 and NEC-4.2 drop-ins. A deck that does not qualify is
 solved the ordinary way, with the ordinary answer to the bit, and the reason
-is written to stderr as an advisory (on the NEC-5 and NEC-4.2 drop-ins when
-`MOMWIRE_ADVISORIES` is on). The reason names the deck's own wires by their
+is written to stderr as an advisory when `MOMWIRE_ADVISORIES` is on. The reason names the deck's own wires by their
 `GW` tags, and when the wires are N copies of a sector but a load or source
 sits on only some of them, it says so and names that wire.
 

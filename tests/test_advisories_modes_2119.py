@@ -285,10 +285,12 @@ _NEC2_STEP = (
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("argv", [["-", "-"], []], ids=["- -", "bare stdin"])
 @pytest.mark.parametrize("setting", ["deck", "all"])
-def test_the_nec2_stream_divides_its_structures_too(setting):
-    """NEC-2's ``- -`` is a session over its own seam (``deck_scoped``):
-    each structure is one deck of the process's advisories."""
+def test_the_nec2_stream_divides_its_structures_too(setting, argv):
+    """NEC-2's ``- -``, and its bare stdin (momwire#2551), is a session over
+    its own seam (``deck_scoped``): each structure is one deck of the
+    process's advisories."""
     launcher = Path(sys.executable).parent / "momwire-nec2c-sinusoidal"
     if not launcher.exists():
         pytest.skip("momwire-nec2c-sinusoidal is not installed beside this interpreter")
@@ -296,7 +298,7 @@ def test_the_nec2_stream_divides_its_structures_too(setting):
     runs = {}
     for value in (setting, "off"):
         runs[value] = subprocess.run(
-            [str(launcher), "-", "-"],
+            [str(launcher), *argv],
             input=stream.encode(),
             capture_output=True,
             env=_env(**{ENV: value}),

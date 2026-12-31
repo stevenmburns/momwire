@@ -286,6 +286,7 @@ from ..._near_readout import (
     rectangular_grid,
 )
 from ..._vec3 import norm3, dot3
+from .._advisories import _advisories_routed, deck_scoped
 
 # --basis choices (mirrors the CLI's MOMWIRE_BASES/VARIANTS subset that makes
 # sense behind SimNEC): name -> (solver class, solver kwargs, banner suffix).
@@ -4605,9 +4606,10 @@ def _render_deck(body: str) -> tuple[list[str], list[str]]:
         return out, err
 
     if deck.reduced_field is not None:
-        # The ONLY thing this engine may ever write to stderr: NEC2Daemon
+        # The ONLY thing this engine may write to stderr unasked: NEC2Daemon
         # never drains the child's stderr, so anything more can fill the pipe
-        # buffer and deadlock the UI (grammar doc §10.9).
+        # buffer and deadlock the UI (grammar doc §10.9). The advisories the
+        # solve raises are warnings, routed by `main` (momwire#2551).
         err.append(f"reducedField:{deck.reduced_field}")
 
     out.append(_COMMENTS_HEADER)
@@ -5249,10 +5251,10 @@ def resident_loop(stdin, stdout, stderr, solve_lock=None, scope=None) -> int:
     it has (#458, observed live in the #413 4nec2 capture); a body of
     nothing but blank lines still runs nothing.
 
-    ``scope`` wraps the seam, and changes no printout byte: the launcher
-    shell's ``- -`` passes :func:`momwire.dropin.nec5._shell.deck_scoped`,
-    which makes each structure one deck of the process's advisories
-    (momwire#2119).
+    ``scope`` wraps the seam, and changes no printout byte: this process's
+    own stdin, bare or ``- -``, passes
+    :func:`momwire.dropin._advisories.deck_scoped`, which makes each structure
+    one deck of the process's advisories (momwire#2119, #2551).
     """
     the_seam = portal_seam() if scope is None else scope(portal_seam())
     return run_session(the_seam, stdin, stdout, stderr, solve_lock)
@@ -5318,7 +5320,7 @@ def _shell_forms(args: list[str], stdin, stdout, stderr, en_optional=False) -> i
                 render=_nec2d.file_printout,
                 refusal=_nec2d.file_refusal,
                 stream=lambda: _nec2d.resident_loop(
-                    stdin, stdout, stderr, scope=_shell.deck_scoped
+                    stdin, stdout, stderr, scope=deck_scoped
                 ),
             ),
         )
@@ -5330,9 +5332,7 @@ def _shell_forms(args: list[str], stdin, stdout, stderr, en_optional=False) -> i
         _shell.FrontEnd(
             render=file_printout,
             refusal=file_refusal,
-            stream=lambda: resident_loop(
-                stdin, stdout, stderr, scope=_shell.deck_scoped
-            ),
+            stream=lambda: resident_loop(stdin, stdout, stderr, scope=deck_scoped),
         ),
     )
     return _shell.main(
@@ -5419,8 +5419,12 @@ def main(
                 names.append(second)
             return _shell_forms(names, stdin, stdout, stderr, en_optional=True)
         stdin = itertools.chain([first], stdin)
+    # The loop writes `stderr` itself only the deck's own line (`FF`'s
+    # ``reducedField``); its advisories follow MOMWIRE_ADVISORIES, as in every
+    # other call form (momwire#2551).
+    loop = resident_loop
     if _active_layout == "nec2d":
         from . import _nec2d
 
-        return _nec2d.resident_loop(stdin, stdout, stderr)
-    return resident_loop(stdin, stdout, stderr)
+        loop = _nec2d.resident_loop
+    return _advisories_routed(loop)(stdin, stdout, stderr, scope=deck_scoped)
