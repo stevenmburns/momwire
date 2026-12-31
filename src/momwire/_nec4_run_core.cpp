@@ -954,7 +954,6 @@ std::vector<std::pair<ll, std::pair<ll, ll>>> network_connection_points(const Ct
 // (`ground_z` is 0.0 in these dialects).
 void advise_point_gaps(Ctx &c, const RunResult &r, double freq) {
     if (!point_gap::armed()) return;
-    if (r.networked) point_gap::forget();
     const point_gap::Under under = r.pec      ? point_gap::Under::pec
                                    : r.finite ? point_gap::Under::medium
                                               : point_gap::Under::none;

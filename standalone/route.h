@@ -107,8 +107,8 @@ void razor_bend_pairs(long long &corrections, long long &pairs, long long &evalu
 
 // The advisories the last `answer` or `nec2_render` of this copy raised, and
 // forgets them (`point_gap::take`, momwire#2539): each the launcher's stderr
-// line, newline included, in order; an empty one marks a network solve
-// (`point_gap::forget`). A declined deck's are the caller's to drop.
+// line, newline included, in order. A declined deck's are the caller's to
+// drop.
 std::vector<std::string> take_advisories();
 
 // The NEC-2 portal (momwire#2065; route_sin.cpp, MW_ROUTE_NEC2 only): one

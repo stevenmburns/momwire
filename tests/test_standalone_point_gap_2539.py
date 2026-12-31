@@ -11,19 +11,11 @@ two empty streams by accident. The answers are held in the same runs: stdout,
 the printout file and the exit code are the launcher's, and the executable's
 do not depend on whether the advisory was shown.
 
-What a launcher prints, and when:
-
-- the NEC-5 and NEC-4.2 launchers, and the NEC-2 one's `in out` and `- -`
-  forms: nothing unless MOMWIRE_ADVISORIES asks (`deck`, or `all`, which
-  repeats a repeated line), then `PointGapConvention: <text>` under a line
-  naming the deck, or the structure of the stream;
-- the NEC-2 launcher on bare stdin, which is SimNEC's call: always, each text
-  once a process, by the interpreter's own warning display. That display puts
-  the warning's source location in front (the launcher script's path and line
-  number) and echoes that source line after. An executable has no script, so
-  it prints the same `PointGapConvention: <text>` line without them;
-  `without_location` removes the location, and nothing else, from the
-  launcher's before the comparison.
+A launcher prints nothing unless MOMWIRE_ADVISORIES asks (`deck`, or `all`,
+which repeats a repeated line), then `PointGapConvention: <text>` under a line
+naming the deck, or the structure of the stream; at most 3072 bytes a process.
+That holds for every call form, the NEC-2 portal's bare stdin included
+(momwire#2551, tests/test_nec2c_undrained_stderr_2551.py).
 
 Two other advisories a launcher raises on these decks are not in the
 executables (razor2p's note on its own mesh class, and the reduced kernel of
@@ -45,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from _standalone_point_gap import advisories, without_location
+from _standalone_point_gap import advisories
 
 _RAZOR = os.environ.get("MOMWIRE_RAZOR2P_STANDALONE_EXE")
 _RAZOR_BASIS = os.environ.get("MOMWIRE_STANDALONE_BASIS", "razor2p")
@@ -431,36 +423,18 @@ def test_a_repeat_within_one_deck(build, mode, shown, tmp_path):
 # The NEC-2 portal's bare stdin
 # --------------------------------------------------------------------------
 
-_LINE = "TL 1 11 2 11 300.0 0.25 0 0 0 0"
 
-
-def _networked(radius, close="NX"):
-    wires = "\n".join(
-        f"GW {t} 21 {0.4 * t} 0 -0.25 {0.4 * t} 0 0.25 {radius!r}" for t in (1, 2)
-    )
-    return _deck(wires, _LINE + "\nEX 0 1 11 0 1.0 0", close=close)
-
-
-@pytest.mark.parametrize("mode", [None, "off", "deck", "all"])
 @pytest.mark.parametrize(
-    ("decks", "shown"),
-    [
-        (lambda: [_dipole(0.01), _dipole(0.001)], 1),
-        # each text once a process
-        (lambda: [_dipole(a) for a in (0.01, 0.006, 0.01, 0.006)], 2),
-        # and again after a network solve, which resets the interpreter's
-        # memory of what it has shown
-        (lambda: [_dipole(0.01), _networked(0.0005), _dipole(0.01)], 2),
-        (lambda: [_networked(0.01), _networked(0.01), _dipole(0.006)], 3),
-        (lambda: [_dipole(0.001)], 0),
-    ],
-    ids=["thick and thin", "repeats", "after a network", "networked", "thin"],
+    ("mode", "shown"), [(None, 0), ("off", 0), ("deck", 3), ("all", 3)]
 )
-def test_bare_stdin_always_shows_each_text_once(build, decks, shown, mode, tmp_path):
+def test_bare_stdin_is_the_stream(build, mode, shown, tmp_path):
+    """SimNEC's NEC-2 call: thick, thin, the same thick deck again, another;
+    the bytes `- -` writes, on both sides."""
     if build.dialect != "nec2":
         pytest.skip("bare stdin is the NEC-2 portal's")
-    text = "".join(d.replace("\nEN\n", "\nNX\n") for d in decks()).encode()
-    exe, ref = _pair(build, [], tmp_path, mode=mode, stdin=text)
-    want = without_location(ref.stderr)
-    assert exe.stderr == want, (exe.stderr, ref.stderr)
-    assert len(advisories(want)) == shown
+    text = _stream(_dipole(a, close="NX") for a in (0.01, 0.001, 0.01, 0.006))
+    exe, ref = _pair(build, [], tmp_path / "bare", mode=mode, stdin=text)
+    assert exe.stderr == ref.stderr, (exe.stderr, ref.stderr)
+    assert len(advisories(ref.stderr)) == shown
+    streamed, _ = _pair(build, ["-", "-"], tmp_path / "dashes", mode=mode, stdin=text)
+    assert exe.stderr == streamed.stderr

@@ -37,9 +37,6 @@ const char *const BANNER_SUFFIX = "+sin";  // `_BANNER_SUFFIXES["sinusoidal"]`
 int g_end_cap = 2;
 int g_forced_threads = 0;
 std::string g_save_dir;
-// The launcher's shell answers (`- -` and the file forms), whose advisories
-// follow MOMWIRE_ADVISORIES; false on bare stdin, which displays each once.
-bool g_shell = false;
 long long g_decks_saved = 0;
 
 // MOMWIRE_X_NEC2_END_CAP as the launcher reads it (`_features.requested`):
@@ -278,7 +275,7 @@ int session(Lines &lines, bool utf8_in, Sink sink) {
     bool body_ok = true;
     auto emit = [&](const std::string &terminator) {
         std::string text = join(body), out, err;
-        if (utf8_in && g_shell) g_advisories.begin_structure();  // `_shell.deck_scoped`
+        if (utf8_in) g_advisories.begin_structure();  // stdin's (`_advisories.deck_scoped`)
         if (!body_ok) {
             std::vector<std::string> frame(3, std::string());
             mw::nec2::append_error(frame, "not served by this build: deck text that is not UTF-8 or not latin-1");
@@ -387,8 +384,6 @@ int shell_forms(const std::vector<std::string> &args, StdinLines &in, bool en_op
         std::printf("%s\n", ARG_ERROR_OUTPUT);
         return 0;
     }
-    g_shell = true;
-    g_advisories.set_mode(mw::advisories::mode_asked());
     if (args[0] == "-" || args[1] == "-") {
         if (args[0] == "-" && args[1] == "-") return resident(in);
         std::fprintf(stderr, "%s\n", STREAMING_REFUSAL);
@@ -543,7 +538,7 @@ int nec2c_main(std::vector<std::string> rest) {
         rt_serial::configure_grid_cache(tag);
         rt_threads::configure_grid_cache(tag);
     }
-    g_advisories.set_mode(mw::advisories::Mode::direct);  // until a shell form is read
+    g_advisories.set_mode(mw::advisories::mode_asked());
     std::vector<std::string> positional;
     for (const std::string &a : rest)
         if (a == "-" || a.empty() || a[0] != '-') positional.push_back(a);

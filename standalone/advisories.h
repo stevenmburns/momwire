@@ -5,10 +5,8 @@
 // `AdvisoryBudget` and `CappedStderr` (momwire#2119): nothing unless
 // MOMWIRE_ADVISORIES asks, then each deck's under a line naming it, a deck's
 // repeats once (`deck`) or each time (`all`), at most CAP bytes a process.
-//
-// The NEC-2 portal's bare stdin form is the one that does not go through
-// that shell: its warnings are the interpreter's own display, always on and
-// once per text a process (`direct`).
+// Every call form, the NEC-2 portal's bare stdin included: its host never
+// reads stderr, and a full pipe there hangs the session (momwire#2551).
 #pragma once
 
 #include <cctype>
@@ -31,7 +29,7 @@ constexpr const char *CAPPED =
     "momwire: further advisories not shown (one process writes at most 3072 bytes of them); "
     "MOMWIRE_ADVISORIES=off turns them off\n";
 
-enum class Mode { off, deck, all, direct };
+enum class Mode { off, deck, all };
 
 // `advisories_mode()`
 inline Mode mode_asked() {
@@ -116,19 +114,11 @@ class Stderr {
     }
     // `stream_label(number)`, of the stream's next structure
     void begin_structure() { begin_deck("structure " + std::to_string(++structures_) + " of the stream"); }
-    // One answer's lines, in order; an empty one is where the once-only
-    // memory of the `direct` mode is forgotten (`point_gap::forget`).
+    // One answer's lines, in order
     void show(const std::vector<std::string> &lines) {
         if (mode_ == Mode::off) return;
-        for (const std::string &line : lines) {
-            if (line.empty()) {
-                if (mode_ == Mode::direct) seen_.clear();
-            } else if (mode_ == Mode::direct) {
-                if (seen_.insert(line).second) write(line);
-            } else if (mode_ == Mode::all || seen_.count(line) == 0) {
-                capped(line);
-            }
-        }
+        for (const std::string &line : lines)
+            if (mode_ == Mode::all || seen_.count(line) == 0) capped(line);
     }
 
   private:
