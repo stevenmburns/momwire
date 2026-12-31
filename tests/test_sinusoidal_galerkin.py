@@ -1829,13 +1829,19 @@ M4_REFS = {
     # exact-ladder answer (MOMWIRE_SOMM_EPS_IM_BUCKET=0: gal_161
     # 56.409343-8.707922j). With the 10 % pair blend they sit 3e-7 from it.
     # The vertical and lshape somm rows moved 2.5e-6 and < 3e-6 and stay.
+    # Re-pinned 2026-12-31 (momwire#2525): the finer Sommerfeld lattice
+    # (near-steep 2.5, far 1.25, far-steep 5.0 deg) moved all six by 1.35e-5;
+    # were gal_161 56.409328-8.707945j, rich_gal 56.408768-8.634340j,
+    # coll_161 56.399629-8.797216j, rich_coll 56.406834-8.660275j,
+    # bspl_161 56.405171-8.718268j, rich_bspl 56.409098-8.637198j. The
+    # vertical rows moved 2.1e-6 and lshape <= 2.4e-6, and stay.
     ("m4_dipole", "somm"): dict(
-        gal_161=56.409328 - 8.707945j,
-        rich_gal=56.408768 - 8.634340j,
-        coll_161=56.399629 - 8.797216j,
-        rich_coll=56.406834 - 8.660275j,
-        bspl_161=56.405171 - 8.718268j,
-        rich_bspl=56.409098 - 8.637198j,
+        gal_161=56.408603 - 8.708210j,
+        rich_gal=56.408043 - 8.634604j,
+        coll_161=56.398904 - 8.797481j,
+        rich_coll=56.406110 - 8.660537j,
+        bspl_161=56.404446 - 8.718533j,
+        rich_bspl=56.408374 - 8.637462j,
     ),
     ("m4_vertical", "pec"): dict(
         gal_161=75.632971 - 26.411502j,
