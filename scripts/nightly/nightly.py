@@ -1271,9 +1271,15 @@ def agent_report(night: Path, base: Path, sha: str, cells) -> None:
     except (OSError, subprocess.TimeoutExpired) as exc:
         log(f"report agent: {type(exc).__name__}: {exc}")
         return
-    (night / "report-agent.log").write_text(p.stderr)
-    if p.returncode != 0 or not p.stdout.strip():
-        log(f"report agent: rc={p.returncode}, no report (report-agent.log)")
+    failed = p.returncode != 0 or not p.stdout.strip()
+    # `claude -p` reports its own failures (an expired login) on stdout (#2548)
+    said = p.stderr + p.stdout if failed else p.stderr
+    (night / "report-agent.log").write_text(said)
+    if failed:
+        why = next((ln.strip() for ln in said.splitlines() if ln.strip()), "no output")
+        log(
+            f"report agent: rc={p.returncode}, no report: {why[:200]} (report-agent.log)"
+        )
         return
     (night / "report.md").write_text(p.stdout)
     log(f"report agent: report.md in {time.time() - t0:.0f} s")

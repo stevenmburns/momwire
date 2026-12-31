@@ -419,6 +419,22 @@ def test_the_report_agent_never_fails_the_night(tmp_path, monkeypatch):
     assert not (night / "report.md").exists()
 
 
+def test_a_failed_report_agent_says_why_wherever_it_printed_it(tmp_path, monkeypatch):
+    """`claude -p` prints an expired login on stdout, and the log was empty
+    (#2548)."""
+    _fake_claude(monkeypatch, tmp_path / "bin", "echo 'Failed to authenticate'; exit 1")
+    monkeypatch.setattr(nightly, "TMP", tmp_path / "tmp")
+    lines: list[str] = []
+    monkeypatch.setattr(nightly, "log", lines.append)
+    night = tmp_path / "night"
+    night.mkdir()
+    nightly.agent_report(night, tmp_path, "c" * 40, ["avx2-T1"])
+    assert not (night / "report.md").exists()
+    assert "Failed to authenticate" in (night / "report-agent.log").read_text()
+    assert len(lines) == 1 and "rc=1" in lines[0], lines
+    assert "Failed to authenticate" in lines[0]
+
+
 def test_report_tools_read_and_never_write(tmp_path):
     base = _night(tmp_path / "base", [_row("e", "d", key="kb", py_sha="b")])
     night = _night(tmp_path / "night", [_row("e", "d", key="kn", py_sha="n")])
