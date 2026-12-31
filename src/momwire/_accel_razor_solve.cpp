@@ -1442,6 +1442,10 @@ py::dict seam_mesh(const mw::nec5::Prepared &p) {
         split[py::int_(kv.first)] = py::make_tuple(kv.second.lower, kv.second.upper,
                                                     kv.second.centre_piece, kv.second.centre_s);
     d["split_elements"] = split;
+    // the elements a chain runs against (momwire#2535), ascending
+    py::list reversed;
+    for (long long k : m.reversed_elements) reversed.append(k);
+    d["reversed_elements"] = reversed;
     d["node_count"] = p.structure.node_count;
     d["wire_element_count"] = p.structure.wire_element_count;
     d["unknown_count"] = p.structure.unknown_count;

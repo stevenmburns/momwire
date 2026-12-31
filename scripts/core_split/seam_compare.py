@@ -187,6 +187,8 @@ def python_mesh(prepared):
             k: (v.lower, v.upper, v.centre_piece, v.centre_s)
             for k, v in mesh.split_elements.items()
         },
+        # the elements a chain runs against (momwire#2535)
+        "reversed_elements": sorted(mesh.reversed_elements),
         "node_count": structure.node_count,
         "wire_element_count": structure.wire_element_count,
         "unknown_count": structure.unknown_count,
