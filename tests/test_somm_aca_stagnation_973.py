@@ -19,6 +19,16 @@ magnitude, so the two are anti-correlated and no threshold on the tested one
 separates "converged" from "stuck". At `aca_tol=1e-8` it stays frozen for forty
 further ranks before a pivot escapes. That is why the fix is a sampled residual
 checked from outside the loop, not a tighter tolerance.
+
+momwire#2525's outer theta steps (Steve 12-30) removed this stagnation from
+this geometry: on the new lattice the remainder's ACA converges, the old rule
+reads the dense currents to 4.2e-7 and the probe is 1.1e-6. The stagnation
+was a property of the operator on the coarse zone-4 lattice (10 deg), not of
+the geometry alone. The guard is still what these tests are about, and it
+needs an operator that stagnates, so the tests that measure the stagnation
+run on the lattice they were measured on (`pre_2525_lattice`, conftest); the catalog
+
+verdicts below run on the live lattice.
 """
 
 import pathlib
@@ -66,8 +76,8 @@ def _z(solver_cls, **extra):
     return s, np.asarray(s.compute_impedance()[1])
 
 
-@pytest.fixture(scope="module")
-def dense_currents():
+@pytest.fixture
+def dense_currents(pre_2525_lattice):
     _s, c = _z(BSplineSolver)
     return c
 
@@ -105,6 +115,7 @@ def test_the_old_rule_misses_the_stagnation_and_the_new_check_catches_it(
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("pre_2525_lattice")
 def test_the_fallback_fires_on_this_geometry_and_says_so():
     s, _ = _z(HMatrixSolver, aca_tol=1e-6)
     assert s._last_somm_fallback is True
@@ -147,6 +158,7 @@ def test_g984_the_threshold_catches_the_missed_cell_and_no_healthy_deck():
     )
 
 
+@pytest.mark.usefixtures("pre_2525_lattice")
 def test_g984_a_healthy_geometry_still_does_not_fall_back():
     """The absence assertion. Without it the threshold could 'work' by
     falling back everywhere, which is a dense fill wearing a check."""
@@ -177,11 +189,26 @@ def test_g984_a_healthy_geometry_still_does_not_fall_back():
 #                                                   9.735e-01 on the old gap-wire feed)
 #     rhombic                probe 3.002e-05  ->  served   (rel dZ 2.66e-07)
 #     diamond_loop_turnstile probe 1.205e-04  ->  served   (rel dZ 1.64e-06)
+#
+# Re-measured on momwire#2525's outer theta steps; rel dZ is the low-rank
+# answer with the check off against the dense fill, so it is what a served
+# verdict would print:
+#     triangular_skyloop     probe 2.544e-03 -> 2.537e-03   served (2.54e-06)
+#     skyloop_lmatch         probe 1.205e+00 -> 1.106e-06   served (4.56e-07;
+#                                                   4.68e-03 on the old lattice)
+#     dipole_turnstile       probe 1.000e+00 -> 1.000e+00   fallback (6.00e-02)
+#     horizontal_loop        probe 9.999e-01 -> 2.232e-07   served (2.18e-06;
+#                                                   1.06e-04 on the old lattice)
+#     rhombic                probe 3.002e-05 -> 4.016e-06   served (1.73e-06)
+#     diamond_loop_turnstile probe 8.989e-04 -> 1.206e-05   served (1.44e-07)
+# Two verdicts flip because the two decks stopped stagnating, not because a
+# healthy probe drifted across the threshold: their low-rank answers now
+# match the dense fill. The threshold's window is unchanged.
 FALLBACK_VERDICTS = {
     "loops.triangular_skyloop": False,
-    "loops.skyloop_lmatch": True,
+    "loops.skyloop_lmatch": False,
     "dipoles.dipole_turnstile": True,
-    "loops.horizontal_loop": True,
+    "loops.horizontal_loop": False,
     "wire.rhombic": False,
     "loops.diamond_loop_turnstile": False,
 }
