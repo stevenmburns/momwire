@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from _standalone_point_gap import advisories
 from _standalone_version import assert_standalone_line
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +96,26 @@ def test_a_covered_deck_never_starts_python(tmp_path):
     ref = _run([_launcher(), str(DIPOLE), str(tmp_path / "ref.out")], cwd=tmp_path)
     assert ref.returncode == 0
     assert (tmp_path / "x.out").read_bytes() == (tmp_path / "ref.out").read_bytes()
+
+
+@pytest.mark.parametrize(("mode", "shown"), [("deck", 1), ("off", 0)])
+def test_the_cxx_route_prints_the_point_gap_advisory(mode, shown, tmp_path):
+    """momwire#2539: a thick dipole the C++ route answers advises as the
+    launcher does, and once (the fallback's Python would say it itself)."""
+    deck = tmp_path / "thick.nec"
+    deck.write_text(
+        "CM invented thick dipole (momwire#2539)\nCE\nGW 1 21 0 0 -.25 0 0 .25 .01\n"
+        "GE 0\nFR 0 1 0 0 300.\nEX 0 1 11 0 1. 0.\nXQ\nEN\n"
+    )
+    env = dict(os.environ, MOMWIRE_ADVISORIES=mode)
+    routes = tmp_path / "routes"
+    exe = _run([EXE, "thick.nec", "x.out"], cwd=tmp_path, env=env, routes=routes)
+    ref = _run([_launcher(), "thick.nec", "ref.out"], cwd=tmp_path, env=env)
+    assert exe.returncode == ref.returncode == 0
+    assert routes.read_text().startswith("cxx"), routes.read_text()
+    assert advisories(exe.stderr) == advisories(ref.stderr)
+    assert len(advisories(ref.stderr)) == shown
+    assert (exe.stderr != b"") == bool(shown)
 
 
 def test_a_deck_asking_for_a_gmo_file_writes_it_as_the_launcher_does(tmp_path):
