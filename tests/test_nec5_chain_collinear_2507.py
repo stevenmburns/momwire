@@ -16,9 +16,11 @@ Held here: the chained mesh (one polyline whose edges are the cards' runs,
 elements in deck order), the two spellings printing alike, a tripwire that
 the split comes back with the chain disabled, every joint that stays a
 junction (a bend, a radius step, three ends, a port, load or network end on
-the joint, cards running opposite ways, different wire loading, a ground
-plane, a crossing junction on either card, a delta-gap basis), and the C++
-seam agreeing with the Python one.
+the joint, different wire loading, a ground plane, a crossing junction on
+either card, a delta-gap basis), and the C++ seam agreeing with the Python
+one. The cards here all run one way;
+tests/test_nec5_chain_opposite_2535.py holds the ones drawn against each
+other.
 """
 
 from __future__ import annotations
@@ -206,12 +208,6 @@ _KEPT = {
     "TL end on the joint": (
         _A + _B + "GW 3 3 1 0 0 1 0 0.1 0.01\n",
         "EX 0 3 2 0 1.0 0\nTL 1 9 3 2 50 0.5 0 0 0 0\n",
-        TAIL,
-    ),
-    "end 2 to end 2": (_A + "GW 2 9 0 0 0.25 0 0 0 0.01\n", "EX 0 2 8 0 1.0 0\n", TAIL),
-    "end 1 to end 1": (
-        "GW 1 9 0 0 0 0 0 -0.25 0.01\n" + _B,
-        "EX 0 2 1 0 1.0 0\n",
         TAIL,
     ),
     "a bend of 4e-4 rad": (
