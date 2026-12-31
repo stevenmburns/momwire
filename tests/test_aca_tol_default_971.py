@@ -25,8 +25,10 @@ and gated below as UNCHANGED — this PR neither fixes nor breaks it.
 momwire#2525's outer theta steps (Steve 12-30) took the step out of this
 design: on the new lattice its ACA converges at 1e-6 (4.6e-7 from dense with
 the check off; 1e-4 still leaves 4.7e-3, as an ordinary tolerance would). The
-step was the operator's on the coarse zone-4 lattice, so the two tests that
-measure it run there (`pre_2525_lattice`, conftest).
+step was the operator's on the coarse zone-4 lattice. The same two claims are
+made first on the invented decks of `_stagnation_decks` (momwire#2543), which
+stagnate on the shipped lattice; the two skyloop tests that measured the step
+follow on the lattice they were measured on (`pre_2525_lattice`, conftest).
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ import numpy as np
 import pytest
 
 from _catalog_fixture import catalog_cell
+from _stagnation_decks import STAGNANT
 from momwire import ArrayBlockSolver, BSplineSolver, HMatrixSolver
 from momwire.hmatrix import DEFAULT_ACA_TOL
 
@@ -129,6 +132,56 @@ def test_the_old_default_fails_that_bar(mult):
         f"the old 1e-4 default now passes the bar at x{mult} ({rel:.3e}) — the "
         f"gate above no longer demonstrates anything"
     )
+
+
+def _deck_currents(deck, cls, **kw):
+    """The whole current vector: one port of these decks does not see what the
+    stagnated factorisation drops (see `_stagnation_decks`)."""
+    solver = cls(**STAGNANT[deck], **kw)
+    return np.asarray(solver.compute_impedance()[1])
+
+
+def _deck_rel(a, ref):
+    return float(np.linalg.norm(a - ref) / np.linalg.norm(ref))
+
+
+@pytest.mark.parametrize("deck", sorted(STAGNANT))
+def test_a_stagnating_deck_is_fixed_by_the_check_not_by_this_default(deck):
+    """Both arms, on the shipped lattice. With the check off the tolerance is
+    irrelevant between the old default and this one; with it on the deck agrees
+    with dense."""
+    ref = _deck_currents(deck, BSplineSolver)
+    off_old = _deck_currents(deck, HMatrixSolver, aca_tol=1e-4, **_NO_CHECK)
+    off_new = _deck_currents(deck, HMatrixSolver, **_NO_CHECK)
+    rel_off = _deck_rel(off_new, ref)
+    moved = float(np.linalg.norm(off_new - off_old) / np.linalg.norm(ref))
+    assert moved < rel_off * 1e-4, (
+        f"{deck}: with the check disabled the tolerance moves the answer by "
+        f"{moved:.3e} against an error of {rel_off:.3e}"
+    )
+    assert 1e-2 < rel_off < 2e-1, f"{deck} moved: {rel_off:.3e}"
+
+    rel_on = _deck_rel(_deck_currents(deck, HMatrixSolver), ref)
+    assert rel_on < 1e-5, f"{deck}: the sampled check should fix this, {rel_on:.3e}"
+    assert rel_on < rel_off / 100.0
+
+
+@pytest.mark.parametrize("deck", sorted(STAGNANT))
+def test_a_stagnating_deck_shows_a_step_and_the_check_removes_it(deck):
+    """Flat, then a cliff, on the shipped lattice. Flat over 1e-4..1e-6 on both
+    decks. Where the cliff falls differs (the crossed deck escapes at 1e-7, the
+    tee only at 1e-10), so the far rung asserted is the one past both."""
+    ref = _deck_currents(deck, BSplineSolver)
+    off, on = {}, {}
+    for tol in (1e-4, 1e-5, 1e-6, 1e-10):
+        off[tol] = _deck_rel(
+            _deck_currents(deck, HMatrixSolver, aca_tol=tol, **_NO_CHECK), ref
+        )
+        on[tol] = _deck_rel(_deck_currents(deck, HMatrixSolver, aca_tol=tol), ref)
+    flat = [off[t] for t in (1e-4, 1e-5, 1e-6)]
+    assert max(flat) / min(flat) < 1.01, f"the plateau is not flat: {off}"
+    assert off[1e-10] < flat[0] / 1e3, f"no cliff by 1e-10: {off}"
+    assert max(on.values()) < 1e-5, f"the check should flatten all rungs: {on}"
 
 
 @pytest.mark.slow
