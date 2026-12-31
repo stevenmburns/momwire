@@ -562,7 +562,10 @@ def sheet_modes(request, monkeypatch):
 # 10 deg in zones 4 / 5 / 6). The #973 ACA stagnation that
 # test_somm_aca_stagnation_973 and test_aca_tol_default_971 measure on
 # loops.skyloop_lmatch was a property of the operator on that lattice; the
-# tests of the guard against it run there. The in-process grid caches are
+# SECONDARY tests of the guard against it run there. The primary ones use decks
+# that stagnate on the shipped lattice (`_stagnation_decks`, momwire#2543), so
+# this fixture can go with the old-lattice route without leaving the fallback
+# unexercised. The in-process grid caches are
 # emptied around the test so no grid of the other lattice is read (the disk
 # store is off in the session, and its key reads these constants anyway).
 @_pytest.fixture
