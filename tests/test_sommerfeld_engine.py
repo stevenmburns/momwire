@@ -417,7 +417,10 @@ def test_grid_far_zone_layout(far_grid):
     # 30-deg grazing band -> 31 columns.
     assert near2["n_th"] == 31
     # Far regions: [r_near, r1_max] on the coarse lattice.
-    for reg, dth_deg in ((far2, som._SOMM_DTH_FAR_DEG), (far3, 10.0)):
+    for reg, dth_deg in (
+        (far2, som._SOMM_DTH_FAR_DEG),
+        (far3, som._SOMM_DTH_FAR_STEEP_DEG),
+    ):
         assert reg["r0"] == pytest.approx(g.r_near)
         assert reg["dr"] == pytest.approx(som._SOMM_DR_FAR_LAMBDA)
         assert reg["dth"] == pytest.approx(np.radians(dth_deg))
@@ -426,8 +429,10 @@ def test_grid_far_zone_layout(far_grid):
     # The point of the split: far fewer nodes than the near-keyed layout
     # (~6.6k at 7 lambda) and the count now grows linearly with extent.
     # (3300 since momwire#443's theta split moved to 30 deg — the outer
-    # grazing bands carry a third more columns than at 20.)
-    assert sum(r["n_r"] * r["n_th"] for r in g._regions) < 3300
+    # grazing bands carry a third more columns than at 20; 4600 since
+    # momwire#2525's outer theta steps, 4501 nodes against 9879 keyed to the
+    # full extent on the same steps.)
+    assert sum(r["n_r"] * r["n_th"] for r in g._regions) < 4600
 
 
 def test_grid_far_zone_accuracy(far_grid):

@@ -110,8 +110,33 @@ _SOMM_R1_CAP_LAMBDA = float(os.environ.get("MOMWIRE_SOMM_R1_CAP_LAMBDA") or "15.
 _SOMM_R1_NEAR_LAMBDA = float(os.environ.get("MOMWIRE_SOMM_R1_NEAR_LAMBDA") or "4.0")
 
 # Far-zone lattice (wavelengths / degrees) — see the calibration note above.
+# Its theta steps are momwire#2525's (the block below).
 _SOMM_DR_FAR_LAMBDA = 0.2
-_SOMM_DTH_FAR_DEG = 2.5
+
+# The outer zones' theta steps, degrees (Steve 12-30, momwire#2525 option 1):
+# zone 4 (R1 in [0.2 lambda, r_near], theta >= 30), zone 5 (past r_near,
+# theta <= 30) and zone 6 (past r_near, theta >= 30), in `SommerfeldGrid`'s
+# numbering. They were 10 / 2.5 / 10. Theta, not R1, limits these zones
+# (halving zone 4's dR1 moved nothing), and the 4x4 Lagrange stencil's error
+# falls about as dtheta^4. The #2525 gate's known current against its direct
+# Sommerfeld integral (soil 13 / 0.005 at 28.57 MHz, through
+# `_near_readout.near_field_at`), worst pointwise |d| / max|ref| per band,
+# before -> after, and with all three steps at 1 / 0.625 / 1 deg:
+#
+#   rho 30 m,  h 1.5-2.75 lambda (zone 4)    1.3e-3 -> 1.9e-5   (7.8e-6)
+#   rho 30 m,  h 2.75-4.75 lambda (zone 6)   5.6e-4 -> 2.9e-5   (2.9e-6)
+#   rho 100 m, h 0.75-4.75 lambda (zone 5)   2.6e-4 -> 2.3e-5   (1.7e-5)
+#
+# (1.7e-5 is the reference's own floor in Hphi; zone 3, untouched, reads it
+# too.) The same table serves the matrix fill, so Sommerfeld Z moves with it,
+# each moved golden towards the finer lattice to its printed digit. Cost, one
+# thread, an eager fill to 9.3 lambda: average soil at 28.57 MHz 3612 ->
+# 5232 nodes, 0.40 -> 0.50 s (7.1 MHz 0.77 -> 0.87 s); sea water at 7.1 MHz
+# 6.8 -> 7.0 s, where the steep near band's keyed rows dominate; tables
+# 0.23 -> 0.33 MB and 0.52 -> 0.60 MB.
+_SOMM_DTH_NEAR_STEEP_DEG = 2.5
+_SOMM_DTH_FAR_DEG = 1.25
+_SOMM_DTH_FAR_STEEP_DEG = 5.0
 
 # Steep-band R1 node-count cap for the momwire#443 boundary-layer keying:
 # its dr never goes below r_break/(cap - 1), so the eps~ -> infinity decks
@@ -173,8 +198,9 @@ _SOMM_NTH0_CAP = 13
 # The lattice's generation, carried in every disk key of the above masters
 # (`_layout_key`, and the executable's store), so a table filled on another
 # lattice is never read as this one: 1 was the layout before momwire#2298,
-# 2 the soil-keyed grazing band. Bump it with any layout change.
-_SOMM_GRID_LAYOUT = 2
+# 2 the soil-keyed grazing band, 3 momwire#2525's outer theta steps. Bump it
+# with any layout change.
+_SOMM_GRID_LAYOUT = 3
 
 # Frequency-axis grid reuse (issue #159, phase 2). In wavelength coordinates
 # the four surfaces obey S = omega * mu * G(eps_t; R1/lambda, theta): omega
@@ -1089,46 +1115,57 @@ _SURF_KEYS = ("IrhoV", "IzV", "IrhoH", "IphiH")
 class SommerfeldGrid:
     """NEC-style bivariate interpolation grid over `iv_surfaces_direct`.
 
-    Uniform (R₁, θ) near regions per theory-manual fig 12, spacings in
-    wavelengths of k₂ (Δθ in degrees), with `r_near` = min(r1_max,
-    `_SOMM_R1_NEAR_LAMBDA`·λ) and every zone split at `_SOMM_TH_SPLIT_DEG`
-    = 30° so the inner zone's two bands can carry different R₁ lattices
-    (momwire#443):
+       Uniform (R₁, θ) near regions per theory-manual fig 12, spacings in
+       wavelengths of k₂ (Δθ in degrees), with `r_near` = min(r1_max,
+       `_SOMM_R1_NEAR_LAMBDA`·λ) and every zone split at `_SOMM_TH_SPLIT_DEG`
+       = 30° so the inner zone's two bands can carry different R₁ lattices
+       (momwire#443):
 
-      1: R₁ ∈ [0, 0.2λ],      θ ∈ [0°, 30°],  ΔR₁ = 0.01λ‡, Δθ = 10°
-      2: R₁ ∈ [0, 0.2λ],      θ ∈ [30°, 90°], ΔR₁ = 0.01λ‡, Δθ = 10°
-      3: R₁ ∈ [0.2λ, r_near], θ ∈ [0°, 30°],  ΔR₁ = 0.05λ†, Δθ = 5°
-      4: R₁ ∈ [0.2λ, r_near], θ ∈ [30°, 90°], ΔR₁ = 0.1λ†,  Δθ = 10°
+         1: R₁ ∈ [0, 0.2λ],      θ ∈ [0°, 30°],  ΔR₁ = 0.01λ‡, Δθ = 10°
+         2: R₁ ∈ [0, 0.2λ],      θ ∈ [30°, 90°], ΔR₁ = 0.01λ‡, Δθ = 10°
+         3: R₁ ∈ [0.2λ, r_near], θ ∈ [0°, 30°],  ΔR₁ = 0.05λ†, Δθ = 5°
+         4: R₁ ∈ [0.2λ, r_near], θ ∈ [30°, 90°], ΔR₁ = 0.1λ†,  Δθ = 2.5°§
 
-    († capped at one sixth of the lateral-wave beat length 2π/|k₁ − k₂| —
-    the manual's own caveat that grid 2 needs finer ΔR₁ for high-εr
-    low-loss grounds, applied to both outer near regions.)
-    (‡ keyed down to the near-interface boundary layer width 1/(4|k₁|),
-    floored at 0.2λ/(`_SOMM_N0_CAP` − 1) — the momwire#443 contact fix,
-    see the layout comment in `__init__`. Since momwire#2298 region 1
-    takes the same keyed spacing, floored at 0.01λ/16, on a layer thinner
-    than 0.01λ or a ground wave undamped across the band, and its Δθ follows
-    the undamped wave;
-    every other ground keeps 0.01λ and 10° there, `_SOMM_NEAR_GRAZE_KEYED`.)
+       († capped at one sixth of the lateral-wave beat length 2π/|k₁ − k₂| —
+       the manual's own caveat that grid 2 needs finer ΔR₁ for high-εr
+       low-loss grounds, applied to both outer near regions.)
+       (‡ keyed down to the near-interface boundary layer width 1/(4|k₁|),
+       floored at 0.2λ/(`_SOMM_N0_CAP` − 1) — the momwire#443 contact fix,
+       see the layout comment in `__init__`. Since momwire#2298 region 1
+       takes the same keyed spacing, floored at 0.01λ/16, on a layer thinner
+       than 0.01λ or a ground wave undamped across the band, and its Δθ follows
+       the undamped wave;
+       every other ground keeps 0.01λ and 10° there, `_SOMM_NEAR_GRAZE_KEYED`.)
 
-    When the geometry extends past `r_near`, two coarse far regions cover
-    the rest (issue #159 — the surfaces' fine lateral-wave structure has
-    decayed out there, see the `_SOMM_R1_NEAR_LAMBDA` note):
+       When the geometry extends past `r_near`, two coarse far regions cover
+       the rest (issue #159 — the surfaces' fine lateral-wave structure has
+       decayed out there, see the `_SOMM_R1_NEAR_LAMBDA` note):
 
-      5: R₁ ∈ [r_near, r1_max], θ ∈ [0°, 30°],  ΔR₁ = 0.2λ, Δθ = 2.5°
-      6: R₁ ∈ [r_near, r1_max], θ ∈ [30°, 90°], ΔR₁ = 0.2λ, Δθ = 10°
+         5: R₁ ∈ [r_near, r1_max], θ ∈ [0°, 30°],  ΔR₁ = 0.2λ, Δθ = 1.25°§
+         6: R₁ ∈ [r_near, r1_max], θ ∈ [30°, 90°], ΔR₁ = 0.2λ, Δθ = 5°§
 
-    Two modernizations vs NEC: `r1_max` is sized to the geometry that
-    will query the grid (instead of a hard 1λ plus Norton asymptotics
-    beyond), and the spacing keying above. Values at R₁ = 0 come from
-    the analytic eqs 169–172 limits via `iv_surfaces_direct`.
+       (§ momwire#2525, Steve 12-30; they were 10°, 2.5° and 10°. The
+       `_SOMM_DTH_NEAR_STEEP_DEG` comment has the measurements.)
 
-    `eval(R1, theta)` interpolates all four surfaces with a 4×4 Lagrange
-    (bivariate cubic) stencil, vectorized over query batches; measured
-    accuracy vs direct evaluation is ~1e−4 (unit-tested at 1e−3, NEC's
-    own bar). Queries need R₁ ≥ 0 and 0 ≤ θ ≤ π/2; past r1_max the table is
-    continued by the matched large-R₁ asymptotic (momwire#1258,
-    `far_surfaces`), which is continuous with it at the edge.
+       Two modernizations vs NEC: `r1_max` is sized to the geometry that
+       will query the grid (instead of a hard 1λ plus Norton asymptotics
+       beyond), and the spacing keying above. Values at R₁ = 0 come from
+       the analytic eqs 169–172 limits via `iv_surfaces_direct`.
+
+       `eval(R1, theta)` interpolates all four surfaces with a 4×4 Lagrange
+       (bivariate cubic) stencil, vectorized over query batches. Its error
+       against direct evaluation, as the worst |Δ| over a zone's largest
+       surface value (momwire#2525: random points, grounds from 5/0.001 to sea
+       water, 7 to 28.57 MHz) is ≤ 5e−5 in zone 5 and ≤ 3e−4 in zone 6 (sea
+       water; ≤ 1.4e−4 on soil); in zones 3 and 4 it is ≤ 1.1e−4 past R₁ = 1λ
+       but reaches 4.5e−3 at R₁ < 0.5λ, where ΔR₁, not Δθ, limits it. The
+       unit tests hold 2e−3 to 4e−3 of scale; the near field over a known
+       current is held to 1e−4 rel L2 against a direct Sommerfeld integral
+       (tests/test_near_field_direct_sommerfeld_2525.py). Queries need R₁ ≥ 0
+       and 0 ≤ θ ≤ π/2; past r1_max the table is
+       continued by
+    the matched large-R₁ asymptotic (momwire#1258,
+       `far_surfaces`), which is continuous with it at the edge.
     """
 
     def __init__(
@@ -1241,13 +1278,27 @@ class SommerfeldGrid:
             (0.0, self.r_break, dr_graze, 0.0, split, dth_graze),
             (0.0, self.r_break, dr0, split, 90.0, 10.0),
             (self.r_break, self.r_near, min(0.05 * lam, beat / 6.0), 0.0, split, dth2),
-            (self.r_break, self.r_near, min(0.1 * lam, beat / 6.0), split, 90.0, 10.0),
+            (
+                self.r_break,
+                self.r_near,
+                min(0.1 * lam, beat / 6.0),
+                split,
+                90.0,
+                _SOMM_DTH_NEAR_STEEP_DEG,
+            ),
         ]
         if self.r1_max > self.r_near * (1.0 + 1e-9):
             dr_far = _SOMM_DR_FAR_LAMBDA * lam
             layout += [
                 (self.r_near, self.r1_max, dr_far, 0.0, split, _SOMM_DTH_FAR_DEG),
-                (self.r_near, self.r1_max, dr_far, split, 90.0, 10.0),
+                (
+                    self.r_near,
+                    self.r1_max,
+                    dr_far,
+                    split,
+                    90.0,
+                    _SOMM_DTH_FAR_STEEP_DEG,
+                ),
             ]
 
         self._regions = []

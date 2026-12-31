@@ -616,7 +616,7 @@ def test_an_above_master_of_another_layout_is_not_read(tmp_path):
         assert b.startswith(magic), b[:16]
         tl = int.from_bytes(b[len(magic) : len(magic) + 8], "little")
         k = len(magic) + 8 + tl
-        assert int.from_bytes(b[k : k + 8], "little") == 2  # GRID_LAYOUT
+        assert int.from_bytes(b[k : k + 8], "little") == 3  # GRID_LAYOUT
         at.append(k)
     assert exe_run("warm")["ground_built"] == 0
 

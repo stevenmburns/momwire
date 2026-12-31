@@ -53,7 +53,11 @@ const double K2_REF = 2.0 * PI;
 constexpr double R1_CAP_LAMBDA = 15.0;
 constexpr double R1_NEAR_LAMBDA = 4.0;
 constexpr double DR_FAR_LAMBDA = 0.2;
-constexpr double DTH_FAR_DEG = 2.5;
+// The outer zones' theta steps (momwire#2525): `_SOMM_DTH_NEAR_STEEP_DEG`,
+// `_SOMM_DTH_FAR_DEG`, `_SOMM_DTH_FAR_STEEP_DEG`; their comment has why.
+constexpr double DTH_NEAR_STEEP_DEG = 2.5;
+constexpr double DTH_FAR_DEG = 1.25;
+constexpr double DTH_FAR_STEEP_DEG = 5.0;
 constexpr double N0_CAP = 513;
 constexpr double TH_SPLIT_DEG = 30.0;
 // `_SOMM_NEAR_GRAZE_KEYED` (momwire#2298): the near grazing band on the steep
@@ -65,8 +69,9 @@ constexpr long long NTH0_CAP = 13;
 constexpr double GRAZE_DR_FLOOR_LAMBDA = 0.01 / 16.0;
 // `_SOMM_GRID_LAYOUT`: the lattice's generation, in the store's key
 // (`master_path`, `serialize`), so a master filled on another lattice is
-// another file and never read as this one. 1 was the layout before #2298.
-constexpr uint64_t GRID_LAYOUT = 2;
+// another file and never read as this one. 1 was the layout before #2298,
+// 2 the soil-keyed grazing band, 3 momwire#2525's outer theta steps.
+constexpr uint64_t GRID_LAYOUT = 3;
 constexpr double EPS_IM_BUCKET = 0.02;  // `_SOMM_EPS_IM_BUCKET` (momwire#2298)
 constexpr double R1_SWEEP_SLACK = 0.05;
 constexpr double DEG_TO_RAD = PI / 180.0;  // np.radians
@@ -300,12 +305,12 @@ Grid layout_grid(cd eps_t, double k2, double r1_max, double omega, double mu, cd
          dth_graze},
         {0.0, g.r_break, dr0, split, 90.0, 10.0},
         {g.r_break, g.r_near, py_min(0.05 * lam, beat / 6.0), 0.0, split, dth2},
-        {g.r_break, g.r_near, py_min(0.1 * lam, beat / 6.0), split, 90.0, 10.0},
+        {g.r_break, g.r_near, py_min(0.1 * lam, beat / 6.0), split, 90.0, DTH_NEAR_STEEP_DEG},
     };
     if (g.r1_max > g.r_near * (1.0 + 1e-9)) {
         const double dr_far = DR_FAR_LAMBDA * lam;
         layout.push_back({g.r_near, g.r1_max, dr_far, 0.0, split, DTH_FAR_DEG});
-        layout.push_back({g.r_near, g.r1_max, dr_far, split, 90.0, 10.0});
+        layout.push_back({g.r_near, g.r1_max, dr_far, split, 90.0, DTH_FAR_STEEP_DEG});
     }
     for (std::size_t reg_idx = 0; reg_idx < layout.size(); reg_idx++) {
         const Lay &L = layout[reg_idx];

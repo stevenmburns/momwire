@@ -32,6 +32,12 @@ Measured when written (3ded6f80): the ground-part rel L2 is 5.1e-5 to 6.6e-4
 over rho = 6 and 30 m and z up to 4 lambda, against a 1e-3 bar. Dropping the
 remainder reads 0.55 to 1.65 and flipping its sign 1.10 to 3.30, in every component
 (``test_the_gate_fails_without_the_remainder``), so the bar is not vacuous.
+
+The bar is 1e-4 since momwire#2525's outer theta steps (Steve 12-30, option
+1), and rho = 100 m joins the gate so the far grazing zone is held too. Rel L2
+on the lattice before (10 / 2.5 / 10 deg in zones 4 / 5 / 6) and after
+(2.5 / 1.25 / 5), worst component: rho 6 m 2.3e-4 -> 3.2e-6, 30 m 6.6e-4 ->
+1.5e-5, 100 m 2.0e-4 -> 2.8e-5. Every rho failed 1e-4 before.
 The study that produced the method is ``scratch/nearfield-sommerfeld-truth``
 on the ``study/nearfield-sommerfeld-truth`` branch.
 """
@@ -64,8 +70,9 @@ RADIUS = 5e-4
 WIRE = (7.0, 9.65)
 N_ELEMENTS = 400
 Z_OBS = np.arange(0.25, 33.0, 0.25)
-RHOS = (6.0, 30.0)
-BAR = 1e-3
+RHOS = (6.0, 30.0, 100.0)
+BAR = 1e-4
+
 COMPONENTS = ("Ez", "Erho", "Hphi")
 
 
@@ -167,6 +174,12 @@ def test_the_observers_cross_the_band_the_licensed_engine_got_wrong():
     assert h.max() > 3.5 * LAM
 
 
+# The quadrature's own bar per rho. At 100 m the Bessel factor runs over
+# three times as many periods on the same nodes: Ez 1.2e-10, Erho 2.4e-9,
+# Hphi 1.6e-10 (6 and 30 m: 3.2e-13 at worst), still four decades under BAR.
+REFERENCE_BAR = {6.0: 1e-10, 30.0: 1e-10, 100.0: 1e-8}
+
+
 @pytest.mark.parametrize("rho", RHOS)
 def test_the_reference_reproduces_the_image_at_unit_r(rho):
     _, z_src, p = _elements()
@@ -174,7 +187,7 @@ def test_the_reference_reproduces_the_image_at_unit_r(rho):
     image = image_closed_form(Z_OBS, rho, z_src, p)
     for name, a, b in zip(COMPONENTS, unit, image, strict=True):
         err = np.max(np.abs(a - b)) / np.max(np.abs(b))
-        assert err <= 1e-10, f"{name} at rho={rho}: {err:.2e}"
+        assert err <= REFERENCE_BAR[rho], f"{name} at rho={rho}: {err:.2e}"
 
 
 @pytest.mark.parametrize("rho", RHOS)
