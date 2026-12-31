@@ -154,6 +154,10 @@ time (20.2 s vs 0.97 s at N=1600 free space) for a 0.001 Ω difference from
 by constructing `RazorSolver(nec5_quadrature=False, ...)` directly rather
 than through `--basis` or a portal name.
 
+The GL lane is deprecated for new work and will be removed in a later release
+(momwire#2429). Use `bs1` for a linear basis and `razor2p` for a NEC-5
+comparison.
+
 | | `razor2p` | GL quadrature (`RazorSolver` constructed directly) |
 | --- | --- | --- |
 | Role | Interactive lane | Convergence / certification lane |
