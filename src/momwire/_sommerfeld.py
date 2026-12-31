@@ -1115,57 +1115,56 @@ _SURF_KEYS = ("IrhoV", "IzV", "IrhoH", "IphiH")
 class SommerfeldGrid:
     """NEC-style bivariate interpolation grid over `iv_surfaces_direct`.
 
-       Uniform (R₁, θ) near regions per theory-manual fig 12, spacings in
-       wavelengths of k₂ (Δθ in degrees), with `r_near` = min(r1_max,
-       `_SOMM_R1_NEAR_LAMBDA`·λ) and every zone split at `_SOMM_TH_SPLIT_DEG`
-       = 30° so the inner zone's two bands can carry different R₁ lattices
-       (momwire#443):
+    Uniform (R₁, θ) near regions per theory-manual fig 12, spacings in
+    wavelengths of k₂ (Δθ in degrees), with `r_near` = min(r1_max,
+    `_SOMM_R1_NEAR_LAMBDA`·λ) and every zone split at `_SOMM_TH_SPLIT_DEG`
+    = 30° so the inner zone's two bands can carry different R₁ lattices
+    (momwire#443):
 
-         1: R₁ ∈ [0, 0.2λ],      θ ∈ [0°, 30°],  ΔR₁ = 0.01λ‡, Δθ = 10°
-         2: R₁ ∈ [0, 0.2λ],      θ ∈ [30°, 90°], ΔR₁ = 0.01λ‡, Δθ = 10°
-         3: R₁ ∈ [0.2λ, r_near], θ ∈ [0°, 30°],  ΔR₁ = 0.05λ†, Δθ = 5°
-         4: R₁ ∈ [0.2λ, r_near], θ ∈ [30°, 90°], ΔR₁ = 0.1λ†,  Δθ = 2.5°§
+      1: R₁ ∈ [0, 0.2λ],      θ ∈ [0°, 30°],  ΔR₁ = 0.01λ‡, Δθ = 10°
+      2: R₁ ∈ [0, 0.2λ],      θ ∈ [30°, 90°], ΔR₁ = 0.01λ‡, Δθ = 10°
+      3: R₁ ∈ [0.2λ, r_near], θ ∈ [0°, 30°],  ΔR₁ = 0.05λ†, Δθ = 5°
+      4: R₁ ∈ [0.2λ, r_near], θ ∈ [30°, 90°], ΔR₁ = 0.1λ†,  Δθ = 2.5°§
 
-       († capped at one sixth of the lateral-wave beat length 2π/|k₁ − k₂| —
-       the manual's own caveat that grid 2 needs finer ΔR₁ for high-εr
-       low-loss grounds, applied to both outer near regions.)
-       (‡ keyed down to the near-interface boundary layer width 1/(4|k₁|),
-       floored at 0.2λ/(`_SOMM_N0_CAP` − 1) — the momwire#443 contact fix,
-       see the layout comment in `__init__`. Since momwire#2298 region 1
-       takes the same keyed spacing, floored at 0.01λ/16, on a layer thinner
-       than 0.01λ or a ground wave undamped across the band, and its Δθ follows
-       the undamped wave;
-       every other ground keeps 0.01λ and 10° there, `_SOMM_NEAR_GRAZE_KEYED`.)
+    († capped at one sixth of the lateral-wave beat length 2π/|k₁ − k₂| —
+    the manual's own caveat that grid 2 needs finer ΔR₁ for high-εr
+    low-loss grounds, applied to both outer near regions.)
+    (‡ keyed down to the near-interface boundary layer width 1/(4|k₁|),
+    floored at 0.2λ/(`_SOMM_N0_CAP` − 1) — the momwire#443 contact fix,
+    see the layout comment in `__init__`. Since momwire#2298 region 1
+    takes the same keyed spacing, floored at 0.01λ/16, on a layer thinner
+    than 0.01λ or a ground wave undamped across the band, and its Δθ follows
+    the undamped wave;
+    every other ground keeps 0.01λ and 10° there, `_SOMM_NEAR_GRAZE_KEYED`.)
 
-       When the geometry extends past `r_near`, two coarse far regions cover
-       the rest (issue #159 — the surfaces' fine lateral-wave structure has
-       decayed out there, see the `_SOMM_R1_NEAR_LAMBDA` note):
+    When the geometry extends past `r_near`, two coarse far regions cover
+    the rest (issue #159 — the surfaces' fine lateral-wave structure has
+    decayed out there, see the `_SOMM_R1_NEAR_LAMBDA` note):
 
-         5: R₁ ∈ [r_near, r1_max], θ ∈ [0°, 30°],  ΔR₁ = 0.2λ, Δθ = 1.25°§
-         6: R₁ ∈ [r_near, r1_max], θ ∈ [30°, 90°], ΔR₁ = 0.2λ, Δθ = 5°§
+      5: R₁ ∈ [r_near, r1_max], θ ∈ [0°, 30°],  ΔR₁ = 0.2λ, Δθ = 1.25°§
+      6: R₁ ∈ [r_near, r1_max], θ ∈ [30°, 90°], ΔR₁ = 0.2λ, Δθ = 5°§
 
-       (§ momwire#2525, Steve 12-30; they were 10°, 2.5° and 10°. The
-       `_SOMM_DTH_NEAR_STEEP_DEG` comment has the measurements.)
+    (§ momwire#2525, Steve 12-30; they were 10°, 2.5° and 10°. The
+    `_SOMM_DTH_NEAR_STEEP_DEG` comment has the measurements.)
 
-       Two modernizations vs NEC: `r1_max` is sized to the geometry that
-       will query the grid (instead of a hard 1λ plus Norton asymptotics
-       beyond), and the spacing keying above. Values at R₁ = 0 come from
-       the analytic eqs 169–172 limits via `iv_surfaces_direct`.
+    Two modernizations vs NEC: `r1_max` is sized to the geometry that
+    will query the grid (instead of a hard 1λ plus Norton asymptotics
+    beyond), and the spacing keying above. Values at R₁ = 0 come from
+    the analytic eqs 169–172 limits via `iv_surfaces_direct`.
 
-       `eval(R1, theta)` interpolates all four surfaces with a 4×4 Lagrange
-       (bivariate cubic) stencil, vectorized over query batches. Its error
-       against direct evaluation, as the worst |Δ| over a zone's largest
-       surface value (momwire#2525: random points, grounds from 5/0.001 to sea
-       water, 7 to 28.57 MHz) is ≤ 5e−5 in zone 5 and ≤ 3e−4 in zone 6 (sea
-       water; ≤ 1.4e−4 on soil); in zones 3 and 4 it is ≤ 1.1e−4 past R₁ = 1λ
-       but reaches 4.5e−3 at R₁ < 0.5λ, where ΔR₁, not Δθ, limits it. The
-       unit tests hold 2e−3 to 4e−3 of scale; the near field over a known
-       current is held to 1e−4 rel L2 against a direct Sommerfeld integral
-       (tests/test_near_field_direct_sommerfeld_2525.py). Queries need R₁ ≥ 0
-       and 0 ≤ θ ≤ π/2; past r1_max the table is
-       continued by
-    the matched large-R₁ asymptotic (momwire#1258,
-       `far_surfaces`), which is continuous with it at the edge.
+    `eval(R1, theta)` interpolates all four surfaces with a 4×4 Lagrange
+    (bivariate cubic) stencil, vectorized over query batches. Its error
+    against direct evaluation, as the worst |Δ| over a zone's largest
+    surface value (momwire#2525: random points, grounds from 5/0.001 to sea
+    water, 7 to 28.57 MHz) is ≤ 5e−5 in zone 5 and ≤ 3e−4 in zone 6 (sea
+    water; ≤ 1.4e−4 on soil); in zones 3 and 4 it is ≤ 1.1e−4 past R₁ = 1λ
+    but reaches 4.5e−3 at R₁ < 0.5λ, where ΔR₁, not Δθ, limits it. The
+    unit tests hold 2e−3 to 4e−3 of scale; the near field over a known
+    current is held to 1e−4 rel L2 against a direct Sommerfeld integral
+    (tests/test_near_field_direct_sommerfeld_2525.py). Queries need R₁ ≥ 0
+    and 0 ≤ θ ≤ π/2; past r1_max the table is continued by the matched
+    large-R₁ asymptotic (momwire#1258, `far_surfaces`), which is continuous
+    with it at the edge.
     """
 
     def __init__(

@@ -583,8 +583,6 @@ def pre_2525_lattice(monkeypatch):
 
 
 # The win32 lane gate's measurements (tests/_lane_gate.py, momwire#1371):
-
-
 # with MOMWIRE_LANE_GATE_LOG set, print each test's worst lanes-vs-walk ratio
 # at the end of the run. Inert without the variable, and off Windows (the
 # gate logs only there).

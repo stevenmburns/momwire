@@ -72,7 +72,6 @@ N_ELEMENTS = 400
 Z_OBS = np.arange(0.25, 33.0, 0.25)
 RHOS = (6.0, 30.0, 100.0)
 BAR = 1e-4
-
 COMPONENTS = ("Ez", "Erho", "Hphi")
 
 
