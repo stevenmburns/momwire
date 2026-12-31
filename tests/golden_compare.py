@@ -3,7 +3,8 @@
 `undefined_blanked` is the boundary of what the golden corpus claims across
 machines: momwire#578's four rules (`eznec_reproducibility.blank_undefined`)
 plus a fifth, measured here, for the same cancellation crumb in a network
-row's VOLTAGE and CURRENT cells.
+row's VOLTAGE and CURRENT cells, and a sixth for the leak of a 1e10 ohm pin
+into the rest of its network table.
 
 `moved_cells` is the review artifact: every printed number that differs
 between a golden printout and a fresh render, with how far it moved in units
@@ -60,8 +61,29 @@ def number(token: str) -> Decimal | None:
 VI_CRUMB = 1e-14
 _V_RE, _V_IM = 0, 1
 
+# Rule 6. A network table that carries a pin (a row whose impedance is a 1e10
+# ohm probe or open, real part >= PIN_OHMS) leaks about V / 1e10 into the other
+# rows: a part ~1e-9 of its partner, carried as the residue of the solve at the
+# partner's scale, so its last printed digits are the solve's own
+# cross-machine noise (~1e-12 of the partner). The one such pair in the corpus,
+# synthetic_ld5_virtual's feed row `2 22` on both bases (1.8e-9 / 1.9e-9 of
+# 0.707 A), printed 1.2992E-09 on the Linux runners and 1.3007E-09 on the
+# macOS arm64 runner after momwire#2525's lattice. In both corpora no other V or I
+# pair sits between 1e-16 and 1e-6 of its partner, so the bar below blanks
+# those two cells and nothing else here.
+PIN_OHMS = 1e9
+VI_PIN_LEAK = 1e-8
 
-def _vi_crumbs(line: str) -> str:
+
+def _pinned(rows: list[str]) -> bool:
+    for line in rows:
+        v = [R._f(c) for c in R._cells(line)]
+        if len(v) > R._Z_RE and v[R._Z_RE] is not None and abs(v[R._Z_RE]) >= PIN_OHMS:
+            return True
+    return False
+
+
+def _vi_crumbs(line: str, bar: float = VI_CRUMB) -> str:
     cells = R._cells(line)
     v = [R._f(c) for c in cells]
     if any(x is None for x in v[:4]):
@@ -70,7 +92,7 @@ def _vi_crumbs(line: str) -> str:
     for re_, im in ((_V_RE, _V_IM), (R._I_RE, R._I_IM)):
         big = max(abs(v[re_]), abs(v[im]))
         for k in (re_, im):
-            if big and abs(v[k]) < VI_CRUMB * big:
+            if big and abs(v[k]) < bar * big:
                 blank.append(k)
     if not blank:
         return line
@@ -80,16 +102,18 @@ def _vi_crumbs(line: str) -> str:
 
 def undefined_blanked(text: str) -> str:
     """``text`` with every cell the arithmetic does not define replaced by a
-    marker: momwire#578's rules, then rule 5 on the network rows. Applied to
+    marker: momwire#578's rules, then rules 5 and 6 on the network rows. Applied to
     both sides of a comparison, so it can only narrow what is asserted."""
     lines = R.blank_undefined(text).split("\n")
     for i, line in enumerate(lines):
         if R._NETWORK_HEAD not in line:
             continue
-        j = i + R._SKIP[R._NETWORK_HEAD] + 1
+        j = start = i + R._SKIP[R._NETWORK_HEAD] + 1
         while j < len(lines) and lines[j].strip():
-            lines[j] = _vi_crumbs(lines[j])
             j += 1
+        bar = VI_PIN_LEAK if _pinned(lines[start:j]) else VI_CRUMB
+        for k in range(start, j):
+            lines[k] = _vi_crumbs(lines[k], bar)
     return "\n".join(lines)
 
 
