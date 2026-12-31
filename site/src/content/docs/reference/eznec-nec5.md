@@ -663,6 +663,10 @@ saying the rest were not shown, then nothing more. So a host that never
 reads the engine's stderr cannot stall it on a full pipe (momwire#1673): the
 smallest pipe a host is known to hand over holds about 4 KB.
 
+The programs that need no Python honour the same setting and write the same
+lines, but of these advisories they carry `PointGapConvention` alone
+(momwire#2539). For the others, run the deck through the pip launcher.
+
 EZNEC does not show stderr, so under EZNEC no setting changes anything you
 can see. Writing advisories to that unseen console cost each EZNEC launch
 about 15-21 ms on Windows, which is why they are off unless asked for

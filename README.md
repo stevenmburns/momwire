@@ -485,7 +485,9 @@ at the same drawn gap. A drawn gap's sources each read a fraction of its
 impedance, so a gap of enough segments is silent. It is one warning per
 solve, sweep or deck, an advisory only: nothing is changed or refused, and
 the answer is the same bits. The launchers show it on stderr when
-`MOMWIRE_ADVISORIES` asks, never in the printout.
+`MOMWIRE_ADVISORIES` asks, never in the printout, and so do the programs
+that need no Python, with the same line (momwire#2539). The NEC-2 portal's
+bare stdin form, launcher and program alike, always shows it.
 
 ### The same answer with or without AVX-512
 
