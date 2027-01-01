@@ -162,9 +162,15 @@ def test_feed_model_option_reproduces_section_6(flag_off):
     The segment-gap default at the same meshes is 2.47e-4 / 1.45e-4, so the
     option buys 879× / 1116× — which is also the guard that it is not a no-op.
 
+    momwire#2471 puts bs2's same-edge k^2 term in closed form, and ptgap↔bs2
+    reads 3.901e-7 / 1.544e-7 (632× / 941×). The pairing got WIDER, and bs2
+    better: its old grid walks there by itself, 2.805e-7, 3.630e-7 and
+    3.892e-7 at same-edge orders 4, 8 and 32 (N=161), so 1.1e-7 of the basis
+    gap was being cancelled by bs2's quadrature error.
+
     ~7 s: three solves at each of two fine meshes.
     """
-    pinned = {161: 2.806e-7, 321: 1.303e-7}
+    pinned = {161: 3.901e-7, 321: 1.544e-7}
     seen = {}
     for n in (161, 321):
         kw = _dipole_kwargs(n)
@@ -210,13 +216,14 @@ def test_section_6_mirrors_with_the_oracle_on_the_segment_gap(flag_off):
 
     The fully matched pairing collapses to 2.845e-7 / 1.308e-7 — the same
     numbers §6/§15's point-gap pairing reads (2.806e-7 / 1.303e-7), to 1.4 %
-    and 0.4 %. Matching the SOURCE alone (centre readout) buys only ~1.2×, so
+    and 0.4 %. (Since momwire#2471: 3.940e-7 / 1.550e-7 against 3.901e-7 /
+    1.544e-7, wider for the reason the test above gives.) Matching the SOURCE alone (centre readout) buys only ~1.2×, so
     §6's residual is a source difference AND a functional difference, and the
     basis difference underneath is the same size under either feed model.
 
     ~7 s: five solves at each of two fine meshes.
     """
-    pinned_matched = {161: 2.845e-7, 321: 1.308e-7}
+    pinned_matched = {161: 3.940e-7, 321: 1.550e-7}
     pinned_centre = {161: 2.052e-4, 321: 1.203e-4}
     matched, mirrored_point = {}, {}
     for n in (161, 321):
