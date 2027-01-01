@@ -91,7 +91,9 @@ REF_12 = complex(60.1548163851667, 15.474765639720081)
 # The close-pair rule moved it by 3.0e-4, from 37.87220659092616 +
 # 5.691964927775975j, by the same recipe as REF_12 with the rule on
 # (scratch/2296-close-parallel/refs1201_48_4.log).
-REF_48 = complex(37.88245315650753, 5.687150065968799)
+# momwire#2471 (the same-edge k^2 term in closed form) moved it by 3.0e-6, from
+# 37.88245315650753 + 5.687150065968799j, by the recipe of REF_12's new value.
+REF_48 = complex(37.882464587184096, 5.687265565679874)
 # The keyed rule as shipped in 0.63.0 (c = 1, cap 192) is 1.5e-3 from
 # REF_GRAZE, 3.3e-2 from REF_12 and 1.1e-2 from REF_48; the graded rule lands
 # within 1e-6 of all three.
