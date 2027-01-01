@@ -2796,7 +2796,7 @@ class HMatrixSolver(BSplineSolver):
         )
         X = self._solve_hmatrix(H, kcl_con, B)
         self._hmatrix = H
-        Y = B.T @ X
+        Y = self._gapped(B.T @ X)
         return PortSolution(
             y=Y,
             coeffs=X,

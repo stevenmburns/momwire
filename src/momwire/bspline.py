@@ -96,6 +96,7 @@ from . import _crossing_fill
 from . import _exact_kernel
 from . import _exact_kernel_base
 from . import _exact_kernel_seam
+from . import _feed_gap
 from . import _feed_snap
 from . import _fill_report
 from . import _kcl_nullspace
@@ -1638,6 +1639,17 @@ class BSplineSolver(
         is part of a load spread along the wire (an LD over a range of
         segments) and is left smooth. `momwire.deck` passes it; without it
         every feed is a point and is broken.
+    feed_gap : None, True or False (momwire#2407, #2496, an opt-in feature,
+        `MOMWIRE_X_FEED_GAP`). A point port has no width, so the mesh gives
+        it one, from 12 wire radii down to a fraction of one as the segments
+        shorten. On, each port stands for a gap `feed_gap_radii` wire radii
+        wide at every mesh: its self-admittance is moved by the difference of
+        the two gaps' capacitance, a formula with nothing fitted
+        (`momwire._feed_gap`). Z and the port currents move; the current along
+        the wire, per volt at the ports, does not. It turns `feed_break` on
+        unless that is explicitly off, and acts on the ports that broke, on
+        node gaps and on a base feed. Degree 2 only.
+    feed_gap_radii : the width, in wire radii (None: 2, one diameter).
     junctions : list of [(wire_idx, "start"|"end"), ...] tuples, each entry
         one junction node where K wire endpoints meet.
     n_qp_pair : Gauss-Legendre nodes per segment per axis for CROSS-EDGE and
@@ -2129,6 +2141,8 @@ class BSplineSolver(
         mixed_lu=None,
         feed_break=None,
         feed_loads=None,
+        feed_gap=None,
+        feed_gap_radii=None,
         bend_exact_kernel=None,
         factored_columns=None,
         height_sheet_recal=None,
@@ -2219,6 +2233,7 @@ class BSplineSolver(
             snap_congruent=snap_congruent,
             mixed_lu=mixed_lu,
             feed_break=feed_break,
+            feed_gap=feed_gap,
             bend_exact_kernel=bend_exact_kernel,
             rotational_symmetry=(
                 None if rotational_symmetry is None else bool(rotational_symmetry)
@@ -2338,6 +2353,16 @@ class BSplineSolver(
                 f"feed_loads needs one entry per feed: got "
                 f"{len(self._feed_loads)} for {len(feeds or ())} feeds"
             )
+        # momwire#2407, #2496: each port stands for a gap of a stated width, in
+        # wire radii (`_feed_gap`). It is the C0 port's correction, so it
+        # turns `feed_break` on where that was not asked either way; with the
+        # break explicitly off only the node gaps, C0 already, are corrected.
+        # Off, `_feed_gap_offsets` is empty and no answer is touched.
+        self._feed_gap = bound["feed_gap"]
+        self._feed_gap_radii = _feed_gap.checked_width(feed_gap_radii)
+        self._feed_gap_cache = None
+        if self._feed_gap and _features.requested("feed_break", feed_break) is None:
+            self._feed_break = True
         self._feed_break_cache = None
         # the sibling breaks `_feed_refine_sites` places (momwire#2407)
         self._feed_break_siblings = ()
@@ -2856,6 +2881,8 @@ class BSplineSolver(
         # drop-in's `_served.scope`, and only with the feature on.
         if self._feed_break:
             _served.record_feature(self, "feed_break", self._feed_break_acts())
+        if self._feed_gap:
+            _served.record_feature(self, "feed_gap", bool(self._feed_gap_offsets()))
 
     # -- the exact-kernel option's hooks (`_exact_kernel_seam`, momwire#1433)
     def _exact_kernel_family_refusals(self):
@@ -2939,11 +2966,16 @@ class BSplineSolver(
                 [(int(w), end)],
             )
             groups.append(group)
+        n_gaps = len(groups)
         for j, _v in self.junction_ports or []:
             if len(self.junctions[j]) >= 2:
                 groups.append(self.junctions[j])
-        for group in groups:
-            segs.extend((int(m), end_seg(int(m), e), False) for m, e in group)
+        gapped = set()
+        for i, group in enumerate(groups):
+            ends = [(int(m), end_seg(int(m), e), False) for m, e in group]
+            segs.extend(ends)
+            if i < n_gaps:
+                gapped.update(ends)
         for w, knots in self._feed_break_sites(geom).items():
             for kk in knots:
                 segs.extend(
@@ -2956,9 +2988,20 @@ class BSplineSolver(
         for w, q, at_break in segs:
             if w in skip:
                 continue
-            if at_break and not _exact_kernel_seam.break_segment_asked(
+            asked = _exact_kernel_seam.break_segment_asked(
                 h_all[q], self._radius_per_wire[w], below[q]
+            )
+            if at_break and not asked:
+                continue
+            if (
+                self._feed_gap
+                and self.degree == 2
+                and asked
+                and (at_break or (w, q, at_break) in gapped)
             ):
+                # `feed_gap`'s offset is the exact ring kernel's, and neither
+                # thin-wire kernel's: 0.15 of a unit at h/a 3.4 (momwire#2410)
+                est[int(bool(below[q]))] = np.inf
                 continue
             if below[q]:
                 if k_below is None:
@@ -4045,6 +4088,8 @@ class BSplineSolver(
             self._cached_geometry = None
             self._feed_break_cache = None
         out = self._feed_refine_commit(clear, placed)
+        # left smooth by the guard: `feed_gap` corrects them as such
+        self._feed_break_short = frozenset(i for i, *_rest in short)
         if short and asked:
             warnings.warn(
                 "feed_break: "
@@ -4237,6 +4282,28 @@ class BSplineSolver(
                         "or segment centre."
                     )
         return None
+
+    def _feed_gap_offsets(self):
+        """What `feed_gap` corrects (`_feed_gap.offsets`), built once: empty
+        with it off, and at any degree but 2, the splines its tables are
+        for."""
+        if not self._feed_gap or self.degree != 2:
+            return []
+        if self._feed_gap_cache is None:
+            self._feed_gap_cache = _feed_gap.offsets(self, self._feed_gap_radii)
+        return self._feed_gap_cache
+
+    def _gapped(self, y, k=None):
+        """The short-circuit admittance matrix `y` of this solver's ports (and
+        any extra columns past them) with each port's gap of the stated width
+        (`_feed_gap`), at wavenumber `k` (None: the solver's own): `y` itself,
+        the same object, where nothing acts."""
+        if not self._feed_gap_offsets():
+            return y
+        d = _feed_gap.admittances(self, self.k if k is None else k)[0]
+        y = np.array(y)
+        y[np.arange(d.size), np.arange(d.size)] += d
+        return y
 
     def _far_halved(self):
         """Per solved wire, the caller's mesh segments `feed_break` halved
@@ -11863,6 +11930,7 @@ class BSplineSolver(
 
     def _compute_port_solution_rotational(self):
         Y, X, pieces = _rotational_symmetry.compute_port_solution(self)
+        Y = self._gapped(Y)
         geom, supp_seg, polys, wire_knots, wire_basis_global, n_basis_total = pieces
         return PortSolution(
             y=Y,
@@ -11888,6 +11956,8 @@ class BSplineSolver(
             [u_i @ coeffs_full[: u_i.shape[0]] for u_i in port_vectors],
             dtype=np.complex128,
         )
+        if self._feed_gap_offsets():
+            currents = currents + all_voltages * _feed_gap.admittances(self, self.k)[0]
         z_per = port_impedances(all_voltages, currents)
         return z_per[0] if len(port_vectors) == 1 else z_per
 
@@ -12148,6 +12218,7 @@ class BSplineSolver(
             """Wrap a (Y, columns) pair without touching either — the Y
             expressions below are the ones `compute_y_matrix` has always
             evaluated, spelled identically so no reduction order moves."""
+            Y = self._gapped(Y)
             return PortSolution(
                 y=Y,
                 coeffs=X,
@@ -12521,7 +12592,7 @@ class BSplineSolver(
                     # Read out inside the scope; the yields stay outside it.
                     Ys = [B.T @ X[i] for i in range(ks.shape[0])]
                 for i in range(ks.shape[0]):
-                    yield _solution(Ys[i], X[i])
+                    yield _solution(self._gapped(Ys[i], ks[i]), X[i])
             return
 
         # k-independent static + reg-geometry, shared across the sweep; the
@@ -12875,6 +12946,8 @@ class BSplineSolver(
         for c0, ks, Z in self._swept_batched_z_chunks(k_array, geom, supp_seg, polys):
             coeffs = self._solve_with_kcl_batch(Z, v, kcl_con)
             currents = coeffs @ vpf_T  # (chunk, n_total)
+            if self._feed_gap_offsets():
+                currents = currents + all_voltages * _feed_gap.admittances(self, ks)
             z_per = port_impedances(all_voltages[None, :], currents)
             z_out[c0 : c0 + ks.shape[0]] = z_per[:, 0] if n_total == 1 else z_per
 

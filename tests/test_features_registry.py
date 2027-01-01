@@ -109,10 +109,12 @@ def test_the_corrections_are_the_maintainers_calls():
     assert {n: f.corrects for n, f in F.FEATURES.items() if f.corrects} == {
         "crossing_above_rule": 2298,
         "feed_break": 2407,
+        "feed_gap": 2407,
         "bend_exact_kernel": 2494,
     }
     assert F.FEATURES["bend_exact_kernel"].default
     assert not F.FEATURES["feed_break"].default
+    assert not F.FEATURES["feed_gap"].default
     assert F.FEATURES["crossing_above_rule"].drift > F.DEFAULT_DRIFT_MAX
     assert F.FEATURES["bend_exact_kernel"].drift > F.DEFAULT_DRIFT_MAX
 
