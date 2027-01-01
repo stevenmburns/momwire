@@ -27,9 +27,8 @@ typedef std::complex<double> cd;
 
 }  // namespace
 
-nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &a) {
+nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &a, int degree) {
     if (a.has_insulation) throw nec4::Declined("an insulated wire (bs2's front takes no jacket here)");
-    if (!a.exact_kernel_auto) throw nec4::Declined("bs2 without exact_kernel='auto'");
     if (a.ground.kind == nec4::Ground::finite_fast) throw nec4::Declined("a reflection-coefficient ground");
     nec5::BSplineFrontInputs in;
     for (std::size_t w = 0; w < a.wires.size(); w++) {
@@ -53,6 +52,8 @@ nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &a) {
     }
     in.wavelength = a.wavelength;
     in.extended_kernel = a.extended_kernel;
+    in.degree = degree;
+    in.exact_kernel_auto = a.exact_kernel_auto;
     if (a.has_conductivity) {
         in.has_conductivity = true;
         in.conductivity = a.conductivity;
@@ -83,9 +84,11 @@ nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &a) {
     return in;
 }
 
-Engine::Engine(const nec4::StructureBuild &structure, const Linalg &la, std::vector<SolveArrays> *arrays)
+Engine::Engine(const nec4::StructureBuild &structure, const Linalg &la, int degree,
+               std::vector<SolveArrays> *arrays)
     : structure_(structure),
       la_(la),
+      degree_(degree),
       arrays_(arrays),
       preps_(structure.points.size()),
       solves_(structure.points.size()),
@@ -95,7 +98,7 @@ const nec5::BSplineFront &Engine::front_at(std::size_t index) {
     if (!preps_.at(index)) {
         std::unique_ptr<nec5::Prepared> p(new nec5::Prepared);
         auto part = std::make_shared<nec5::BSplinePrepared>();
-        part->inputs = front_inputs(structure_.points[index].args);
+        part->inputs = front_inputs(structure_.points[index].args, degree_);
         p->wavelength = structure_.points[index].args.wavelength;
         p->engine = part;
         const nec5::BSplineSeamEngine engine;
@@ -224,21 +227,26 @@ const nec4::WireDedup *Engine::dedup(std::size_t index) {
     return dedups_[index].get();
 }
 
+Engines::Engines(const Linalg &la, std::vector<SolveArrays> *arrays, const std::string &basis)
+    : la_(la), arrays_(arrays), degree_(nec5::bspline_degree(basis)) {
+    if (degree_ == 0) throw nec4::Declined("basis '" + basis + "' is not a B-spline basis");
+}
+
 nec4::RunEngine &Engines::engine_for(const nec4::StructureBuild &structure) {
-    engines_.emplace_back(new Engine(structure, la_, arrays_));
+    engines_.emplace_back(new Engine(structure, la_, degree_, arrays_));
     return *engines_.back();
 }
 
 bool printout(const std::string &text, const nec5::EngineStamp &stamp, const Linalg &la, std::string &out,
-              std::string &why, std::vector<SolveArrays> *arrays) {
-    Engines engines(la, arrays);
-    return nec4::render(text, "bs2", stamp, engines, la.np, out, why);
+              std::string &why, std::vector<SolveArrays> *arrays, const std::string &basis) {
+    Engines engines(la, arrays, basis);
+    return nec4::render(text, basis, stamp, engines, la.np, out, why);
 }
 
 bool printout_piece(const std::string &text, const nec5::EngineStamp &stamp, const Linalg &la, std::string &out,
-                    std::string &why, bool &go_on) {
-    Engines engines(la);
-    return nec4::render_piece(text, "bs2", stamp, engines, la.np, out, why, go_on);
+                    std::string &why, bool &go_on, const std::string &basis) {
+    Engines engines(la, nullptr, basis);
+    return nec4::render_piece(text, basis, stamp, engines, la.np, out, why, go_on);
 }
 
 }  // namespace bspline_nec4

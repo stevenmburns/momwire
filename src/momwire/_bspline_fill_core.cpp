@@ -2007,6 +2007,14 @@ PortSolve solve_ports(std::vector<cdouble> Z, int64_t n_b, const std::vector<dou
     using nec5::Op;
     PortSolve out;
     const size_t nb = static_cast<size_t>(n_b), np_ = static_cast<size_t>(n_p), nc = static_cast<size_t>(n_c);
+    if (n_b == 0) {
+        // no basis function at all (bs1 on one-segment wires with free ends):
+        // SciPy factors the empty matrix, LAPACK's own xGETRF refuses its
+        // LDA of 0. Every port admittance is zero.
+        out.Y.assign(np_ * np_, cdouble(0.0, 0.0));
+        out.x_c_order = false;
+        return out;
+    }
     // `lu_factor`: Z's Fortran copy. Python's is a copy; here it is the
     // same values transposed IN PLACE in the buffer this call owns, then
     // moved into the context, so the solve holds one n_basis^2 matrix where

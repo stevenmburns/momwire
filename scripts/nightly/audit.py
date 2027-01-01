@@ -87,6 +87,16 @@ EXES = {
         "nec42",
     ),
 }
+# The B-spline executables at their other degrees (momwire#1782): the same two
+# files, told the degree by MOMWIRE_BSPLINE_BASIS. Asked for by name
+# (`--exe-names nec5-bs1,...`), never in a night's run: each costs what its
+# bs2 row does.
+DEGREES = {
+    f"{dialect}-{basis}": (*EXES[f"{dialect}-bs2"][:2], basis, dialect)
+    for dialect in ("nec5", "nec42")
+    for basis in ("bs1", "bs3")
+}
+ROWS = {**EXES, **DEGREES}
 DECK_SUFFIXES = (".nec", ".deck")
 TIMEOUT_S = 900
 ERR = b"NEC ERROR - "
@@ -275,7 +285,7 @@ def _python(text: str, basis: str, dialect: str) -> tuple[bytes, str | None]:
 
 def one(job: dict) -> dict:
     exe_name, deck, exe = job["exe"], job["deck"], job["exe_path"]
-    _, _, basis, dialect = EXES[exe_name]
+    _, _, basis, dialect = ROWS[exe_name]
     rec = {"exe": exe_name, "deck": deck["label"], "group": deck["group"]}
     if deck.get("local"):
         rec["local_path"] = deck["path"]
@@ -283,6 +293,8 @@ def one(job: dict) -> dict:
     with tempfile.TemporaryDirectory() as t:
         route, out = Path(t) / "route", Path(t) / "exe.out"
         env = dict(os.environ, MW_EXE_ROUTE_LOG=str(route))
+        if exe_name in DEGREES:
+            env["MOMWIRE_BSPLINE_BASIS"] = basis
         t0 = time.perf_counter()
         try:
             p = subprocess.run(
@@ -380,7 +392,7 @@ def main() -> int:
     jobs = []
     targets = dict(t.split("=", 1) for t in a.exe_target)
     for name in a.exe_names.split(","):
-        cmake_basis, target, _, dialect = EXES[name]
+        cmake_basis, target, _, dialect = ROWS[name]
         target = targets.get(name, target)
         exe = a.exes / f"{cmake_basis}-{variant}" / target
         if not exe.is_file():

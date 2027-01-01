@@ -799,7 +799,8 @@ OperatingPoint build_point(const Model &model, const Prepared &prep, const std::
                                     reason + " (momwire#1326)");
         }
     }
-    if (ek && (basis == "bs2" || basis == "sg")) {  // both declare the buried partial
+    const bool bspline = basis == "bs1" || basis == "bs2" || basis == "bs3";
+    if (ek && (bspline || basis == "sg")) {  // both families declare the buried partial
         std::vector<ll> below = wires_below(a.wires, a.ground);
         if (!below.empty()) {
             if (fallback_default && below.size() == a.wires.size()) {

@@ -92,8 +92,8 @@ __all__ = [
 
 _C_LIGHT = C_LIGHT  # momwire#456: one owner, in `momwire._constants`
 
-# The basis roster: six solver FAMILIES, eight entries, the extra two a
-# degree and a quadrature rule rather than new code paths.  It was nine until momwire#654 collapsed the two
+# The basis roster: a few solver FAMILIES, the entries past one each a
+# degree rather than new code paths.  It lost one when momwire#654 collapsed the two
 # Galerkin spellings into one — the third extra was a FEED MODEL, and a menu
 # with two spellings of one dish is what that issue was about.  "bs2" is
 # the degree-2 B-spline — the default here as it is there.
@@ -108,7 +108,7 @@ _C_LIGHT = C_LIGHT  # momwire#456: one owner, in `momwire._constants`
 # testing, the formulation NEC-5 identifies with; the measurements retreated
 # from calling it a twin (momwire#785) — see ``docs/razor-solver.md``. It is
 # `nec5_quadrature=True` on that class (momwire#316), the same "one class,
-# one extra kwarg" shape `bs1` set for a degree axis. Plain `razor` —
+# one extra kwarg" shape `bs1` and `bs3` have for a degree axis. Plain `razor` —
 # the Gauss-Legendre testing-path lane of the same class — retired from this
 # roster at momwire#753; it is still reached by constructing
 # `RazorSolver(...)` directly, whose `nec5_quadrature` kwarg defaults to
@@ -130,10 +130,14 @@ BASES = MappingProxyType(
         # and EZNEC's `momwire-nec5-bs2`), the nec2 portal and
         # `build_solver` -- solves the deck antennaknobs' bs2 solves
         # (antennaknobs#1965 passes "auto" there by default). Not on
-        # `bs1`, whose degree the exact kernel was never gated at, nor
+        # `bs1` or `bs3`, whose degrees the exact kernel was never gated at, nor
         # on the H-matrix / array-block subclasses, which do not serve it.
         "bs2": (BSplineSolver, MappingProxyType({"exact_kernel": "auto"})),
         "bs1": (BSplineSolver, MappingProxyType({"degree": 1})),
+        # The degree axis's third point (momwire#1782): the highest degree the
+        # same-edge moment tables cover, and like bs1 a convergence check
+        # against bs2 rather than a recommended basis.
+        "bs3": (BSplineSolver, MappingProxyType({"degree": 3})),
         "hmatrix": (HMatrixSolver, MappingProxyType({})),
         "arrayblock": (ArrayBlockSolver, MappingProxyType({})),
         "sinusoidal": (SinusoidalSolver, MappingProxyType({})),

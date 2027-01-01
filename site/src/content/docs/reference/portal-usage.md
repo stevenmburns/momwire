@@ -90,6 +90,7 @@ directly, no arguments and no wrapper scripts:
 ```text
 momwire-nec2c                                # the default — degree-2 B-spline (bs2)
 momwire-nec2c-bs1                     # the same physics at degree 1 (tent basis)
+momwire-nec2c-bs3                     # the same physics at degree 3 (cubic)
 momwire-nec2c-sinusoidal                     # NEC-2's own formulation
 momwire-nec2c-sg            # the same basis, tested variationally
 momwire-nec2c-hmatrix                        # same physics, hierarchical (ACA) solve
@@ -114,9 +115,9 @@ does a better-converged basis say". There is one Galerkin name, with one
 feed model: a feed model is not a choice a portal dialog can put to you
 meaningfully, so `sg` uses the better of the two measured (momwire#654). There is no `sinusoidal-converged`: a
 zero-width gap has no collocation right-hand side, so the flag does not offer
-a name the solver refuses. `bs1` is the **degree** axis — the same
-B-spline physics at degree 1, so pairing it with the default is the cheapest
-convergence check available. `hmatrix` and `arrayblock` are the **solve**
+a name the solver refuses. `bs1` and `bs3` are the **degree** axis — the same
+B-spline physics at degree 1 and degree 3, so pairing either with the default
+is the cheapest convergence check available. `hmatrix` and `arrayblock` are the **solve**
 axis, not a physics choice: the same B-spline operator held compressed and
 solved iteratively, so a large array answers without a dense fill.
 `arrayblock` is the one to reach for on a large repeated-element array —
@@ -227,6 +228,7 @@ of commands, and the `momwire-nec2c` names above will not work there:
 momwire-nec5                        # the default — degree-2 B-spline (nec5-bs2)
 momwire-nec5-razor2p               # NEC-5's own formulation (tent basis, razor testing)
 momwire-nec5-bs1             # degree-1 B-spline
+momwire-nec5-bs3             # degree-3 B-spline
 momwire-nec5-sg    # sinusoidal basis, tested variationally
 momwire-nec5-hmatrix                # nec5-bs2, hierarchical (ACA) solve
 momwire-nec5-arrayblock             # nec5-bs2, element-block/FFT solve

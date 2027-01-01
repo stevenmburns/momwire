@@ -193,6 +193,41 @@ thread variables is [on the EZNEC page](/reference/eznec-nec5/#threads).
 - **A chain of related decks**: stream it through one process (`- -`)
   rather than launching the program once per deck.
 
+## The B-spline degree
+
+nec5-bs2 and nec42-bs2 are degree-2 B-splines unless told otherwise. The same
+program also answers at degree 1 and degree 3, as the Python engines
+`momwire-nec5-bs1` and `momwire-nec5-bs3` (and their `nec42` twins) do. Say
+which on the command line:
+
+```bash
+./momwire-nec5-bs2-linux --basis bs1 deck.nec deck.out
+```
+
+or, for a host that passes two file names and nothing else (EZNEC), in the
+environment:
+
+```bash
+export MOMWIRE_BSPLINE_BASIS=bs3
+```
+
+- The values are `bs1`, `bs2` and `bs3`. The command line wins over the
+  variable, and with neither the answer is bs2's.
+- The second line of the printout and the `-version` line name the degree
+  that answers: `momwire-nec5-bs1-standalone-avx2`. The program's own file
+  name does not change.
+- Any other value is refused: the printout says so where its answer would
+  be, and `-version` fails.
+- Only these two programs read the variable. nec5-razor2p and
+  nec42-sinusoidal have no degree, and the Python engines take theirs from
+  the name they are run by.
+
+Degrees 1 and 3 are for checking convergence: three answers that agree are
+evidence that the mesh is fine enough. They differ from bs2 in two corrections it makes: the
+exact thin-wire kernel, which bs2 turns on where segments are short and fat,
+and the correction for bends that follows it, run on bs2 alone. So on such a
+deck the three differ by more than the degree.
+
 ## Fill reuse
 
 Set `MOMWIRE_X_PAIR_REUSE=1` to fill each class of repeated segment pairs

@@ -32,6 +32,8 @@ Where it applies:
   printout is the trapezoid's, and not the Gauss sources'. The C++ seams
   build degree 2 only (a literal in their `build_basis` call), so bs1 never
   reaches a C++ far field; the C++ `degree >= 2` gate is defensive.
+  (Since momwire#1782 the B-spline executables also answer as bs1 and bs3,
+  and that gate decides their far fields.)
 - **feed_break's fed segment** (bs2, momwire#2407) is integrated as its two
   halves, the rule on each, because the basis breaks at its centre (a knot of
   multiplicity 2, so the current has a slope kink there). See oracle 1b.

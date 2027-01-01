@@ -4,7 +4,8 @@
 // decides, so a parsed deck comes out as the keyword arguments the Python seam
 // hands `BSplineSolver` (`construct_solver`), with no Python anywhere:
 //
-//   * `basis()`: "bs2", the CUT spelling (`_CUT_SPELLING` is
+//   * `basis()`: "bs2" ("bs1" / "bs3" on an engine of that degree,
+//     momwire#1782: the same row, `BSplineSolver` at another degree), the CUT spelling (`_CUT_SPELLING` is
 //     `(BSplineSolver,)`: a GW is cut at every node a card addresses inside
 //     it, and a series EMF at a two-wire node is a node gap), and a node gap
 //     on a crossing node (`_crossing_spelling`: node gaps AND junction ports);
@@ -60,6 +61,12 @@ struct BSplineFrontInputs {
     bool radius_per_wire = false;
     double wavelength = 0;
     bool extended_kernel = false;
+    // The roster row's own keywords (`momwire.deck.BASES`, momwire#1782):
+    // `degree`, and whether it binds `exact_kernel="auto"` (bs2 alone: the
+    // exact kernel was never gated at another degree, so bs1 and bs3 run
+    // with it off, as the constructor's default has it).
+    int degree = 2;
+    bool exact_kernel_auto = true;
     // `wire_conductivity` (NaN: none on that piece) and `distributed_rlc`
     // (kind 0: None, 1 series, 2 parallel), one entry per piece
     bool has_conductivity = false;
@@ -125,8 +132,15 @@ BSplinePrepared &bspline_part(Prepared &p);
 constexpr double BSPLINE_EPS = 8.8541878188e-12;
 constexpr double BSPLINE_MU = 1.25663706127e-6;
 
+// The degree a B-spline basis name selects ("bs1", "bs2", "bs3"), 0 for any
+// other name.
+int bspline_degree(const std::string &basis);
+
 class BSplineSeamEngine final : public SeamEngine {
   public:
+    // `basis`: "bs1", "bs2" or "bs3"; any other name throws
+    // std::invalid_argument, never answers as bs2.
+    explicit BSplineSeamEngine(const std::string &basis = "bs2");
     const SeamBasis &basis() const override;
     void check_can_host(const Deck &d, const Prepared &p, bool has_ground) const override;
     void solver_arguments(const Deck &d, Prepared &p, bool has_ground) const override;
@@ -134,9 +148,14 @@ class BSplineSeamEngine final : public SeamEngine {
     // TEST HOOK (momwire#1517 step 4): build the front of a buried deck the
     // fill does not serve yet, for the stage gates
     bool partial_buried = false;
+
+  private:
+    SeamBasis row_;
+    int degree_;
 };
 
-SeamResult bspline_seam(const std::string &latin1_text, bool open_end = false, bool partial_buried = false);
+SeamResult bspline_seam(const std::string &latin1_text, bool open_end = false, bool partial_buried = false,
+                        const std::string &basis = "bs2");
 
 }  // namespace nec5
 }  // namespace mw

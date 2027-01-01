@@ -304,7 +304,8 @@ from .._advisories import _advisories_routed, deck_scoped
 # constraint the CLI's MOMWIRE_BASIS_VARIANTS records.
 # `bs1` (issue #821) is the degree axis instead: same BSplineSolver
 # class as `bs2`, degree=1 bound — a d1-vs-d2 convergence check a SimNEC
-# user can run as two portal entries, zero new physics.
+# user can run as two portal entries, zero new physics. `bs3` (momwire#1782)
+# is that axis's degree 3.
 # `hmatrix` and `arrayblock` (issue #830, on Ward's ask for large arrays) are
 # a third axis again: the SAME B-spline physics as `bs2`, solved by an
 # accelerated operator instead of a dense fill — hierarchical ACA compression
@@ -334,6 +335,7 @@ from .._advisories import _advisories_routed, deck_scoped
 _BANNER_SUFFIXES = {
     "bs2": "",
     "bs1": "+bs1",
+    "bs3": "+bs3",
     "hmatrix": "+hm",
     "arrayblock": "+ab",
     "sinusoidal": "+sin",

@@ -104,7 +104,7 @@ struct Seam {
 };
 
 // `_nec4.render(text, basis=...)` up to the solve. `basis` must be one this
-// copy serves ("sinusoidal", "bs2", "sg"); any other
+// copy serves ("sinusoidal", "bs1", "bs2", "bs3", "sg"); any other
 // name is Declined. `refuse_duplicates=false` skips the slot's two geometry
 // refusals, of a wire listed twice (`_nec4._REFUSES_DUPLICATES`,
 // momwire#2107) and of intersecting segments

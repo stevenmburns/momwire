@@ -570,10 +570,10 @@ StructureSeam structure_seam(const std::string &text, const std::string &echo, b
         }
         further_tables(text, s.deck, s);
         served_shape(text, s.deck, s);
-        // `_REFUSES_DUPLICATES` (momwire#2107): sinusoidal, bs2 and sg (bs1,
-        // hmatrix and arrayblock have no C++ seam on this slot and build in
+        // `_REFUSES_DUPLICATES` (momwire#2107): every basis this copy serves
+        // (hmatrix and arrayblock have no C++ seam on this slot and build in
         // Python)
-        if (refuse_duplicates && (basis == "sinusoidal" || basis == "bs2" || basis == "sg")) {
+        if (refuse_duplicates) {
             const std::string why = duplicate_wire_refusal(s.deck.structure);
             if (!why.empty()) refuse(why);
         }
@@ -846,7 +846,7 @@ void dump_structure_seam(Out &o, const std::string &p, const StructureSeam &s) {
 std::string portal_duplicate_wire_refusal(const Geometry &g) { return duplicate_wire_refusal(g, true); }
 
 Seam seam(const std::string &text, const std::string &basis, bool refuse_duplicates) {
-    if (basis != "sinusoidal" && basis != "bs2" && basis != "sg")
+    if (basis != "sinusoidal" && basis != "sg" && basis != "bs1" && basis != "bs2" && basis != "bs3")
         throw Declined("basis '" + basis + "' is not one this copy of the NEC-4.2 seam serves");
     Seam out;
     out.basis = basis;

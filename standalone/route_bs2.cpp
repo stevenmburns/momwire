@@ -15,6 +15,11 @@
 // the NEC-4.2 slot's default basis: bs2 on the slot's run half
 // (`_bspline_nec4_run_core.h`, `_nec4.render(text, basis="bs2")`), on the
 // same adapters.
+//
+// THE DEGREE is the run's (`configure_basis`, momwire#1782): bs1, bs2 or bs3,
+// the roster's `BSplineSolver` rows. bs2 is the default and the only one that
+// binds `exact_kernel="auto"`; every core below reads the degree from the
+// front it built.
 #include "route.h"
 
 #include "_near_interface_eval.h"  // the features this run asked for (momwire#1860)
@@ -93,15 +98,29 @@ std::string reuse_outcome() {
     return out;
 }
 
+namespace {
+// The run's basis (`configure_basis`), set before any deck is read.
+std::string &route_basis() {
+    static std::string name = "bs2";
+    return name;
+}
+}  // namespace
+
+bool configure_basis(const std::string &basis) {
+    if (nec5::bspline_degree(basis) == 0) return false;
+    route_basis() = basis;
+    return true;
+}
+
 long long largest_solve(const std::string &latin1_text, bool open_end, long long *crossing_pairs,
                         long long *below_pairs) {
     if (crossing_pairs) *crossing_pairs = 0;
     if (below_pairs) *below_pairs = 0;
 #if MW_ROUTE_NEC4
     // the size policy reads n_basis alone here
-    return nec4::largest_solve(latin1_text, "bs2", open_end);
+    return nec4::largest_solve(latin1_text, route_basis(), open_end);
 #endif
-    const nec5::SeamResult r = nec5::bspline_seam(latin1_text, open_end);
+    const nec5::SeamResult r = nec5::bspline_seam(latin1_text, open_end, false, route_basis());
     if (r.route != nec5::SeamResult::served) return -1;
     long long n = 0;
     for (const nec5::Prepared &p : r.prepared) {
@@ -172,8 +191,8 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
     const bool ok = classify_failure(
         [&] {
             std::string why;
-            const bool done = open_end ? bspline_nec4::printout_piece(latin1_text, stamp, la, out, why, go_on)
-                                       : bspline_nec4::printout(latin1_text, stamp, la, out, why);
+            const bool done = open_end ? bspline_nec4::printout_piece(latin1_text, stamp, la, out, why, go_on, route_basis())
+                                       : bspline_nec4::printout(latin1_text, stamp, la, out, why, nullptr, route_basis());
             if (!done) reason = why;
             return done;
         },
@@ -184,7 +203,7 @@ bool answer(const std::string &latin1_text, const std::string &version, const st
     return true;
 #else
     std::vector<nec5::RunArrays> arrays;
-    const nec5::PrintoutResult r = nec5::bspline_printout(latin1_text, "bs2", stamp, lp, sym, np,
+    const nec5::PrintoutResult r = nec5::bspline_printout(latin1_text, route_basis(), stamp, lp, sym, np,
                                                           arrays_dir.empty() ? nullptr : &arrays, open_end);
     return take_printout(r, arrays, arrays_dir, printout, reason, failed, failure_kind, failure_message,
                          raised_kind, served);

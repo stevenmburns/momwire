@@ -281,7 +281,7 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
         // the tensor route (`_compute_Z_operator`); under a plan its Z is
         // assembled from the class values, the tensor never written
         // (`_tensor_reuse_Z`, momwire#2063)
-        if (fp.plan && fp.degree <= 2) {
+        if (fp.plan) {
             Z = bspline::compute_Z_tensor_reuse(fr.geom, fr.basis, fr.radii, fp, fr.omega, BSPLINE_EPS, BSPLINE_MU);
         } else {
             const bspline::CArray J = bspline::build_J_blocks(fr.geom, fr.radii, fp);
@@ -471,7 +471,7 @@ PrintoutResult bspline_printout(const std::string &latin1_text, const std::strin
                                 const EngineStamp &stamp, const razor::Lapack &lapack,
                                 const bspline::SymLapack &sym, const NumpyLinalg &np,
                                 std::vector<RunArrays> *arrays, bool open_end) {
-    BSplinePrintoutEngine engine(lapack, sym);
+    BSplinePrintoutEngine engine(lapack, sym, basis);
     return printout(latin1_text, basis, stamp, engine, np, arrays, open_end);
 }
 

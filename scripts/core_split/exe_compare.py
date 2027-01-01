@@ -267,8 +267,11 @@ def main(argv=None):
     launcher = _arg(args, "--launcher")
     workers = int(_arg(args, "--workers", "4"))
     # `--basis bs2` (momwire#1517 Phase A): the bs2 executable, against
-    # `momwire-nec5-bs2` (pass it as --launcher) and bs2's python route
+    # `momwire-nec5-bs2` (pass it as --launcher) and bs2's python route;
+    # `bs1` / `bs3` the same executable told that degree (momwire#1782)
     basis = _arg(args, "--basis", pc.BASIS)
+    if basis in ("bs1", "bs3"):
+        os.environ["MOMWIRE_BSPLINE_BASIS"] = basis  # read by it alone
     standalone = "--standalone" in args
     if standalone:
         args.remove("--standalone")

@@ -464,7 +464,9 @@ def _exe_bases():
     names = set(re.findall(r'MW_EXE_BASIS_NAME="([a-z0-9-]+)"', cmake))
     src = EXE_SOURCE.read_text(encoding="utf-8")
     names |= set(re.findall(r'#define MW_EXE_BASIS_NAME "([a-z0-9-]+)"', src))
-    return names
+    # the B-spline executables' other degrees, picked at run time (momwire#1782)
+    assert "choices: bs1, bs2, bs3" in src
+    return names | {"bs1", "bs3"}
 
 
 def test_the_executables_stamp_only_what_their_formulation_honours():
@@ -496,6 +498,8 @@ def test_the_executables_stamp_only_what_their_formulation_honours():
     shallowest = {
         "razor2p": F._level("exe-nec5-bs2-razor2p-windows"),
         "bs2": F._level("exe-nec5-bs2-razor2p-windows"),
+        "bs1": F._level("exe-nec5-bs2-razor2p-windows"),
+        "bs3": F._level("exe-nec5-bs2-razor2p-windows"),
         "sinusoidal": F._level("exe-nec42-sinusoidal"),
     }
     assert set(shallowest) == bases
@@ -509,7 +513,7 @@ def test_the_executables_stamp_only_what_their_formulation_honours():
             if only_on.get(name, basis) != basis:
                 assert (basis, name) not in ignored, "refused and ignored"
                 continue
-            if not F.honours(name, kind):
+            if not F.honours(name, kind) or basis in F.FEATURES[name].inert:
                 expected.add((basis, name))
     assert ignored == expected
     # What keeps nec5-bs2's refusal: the razor2p-only row stays

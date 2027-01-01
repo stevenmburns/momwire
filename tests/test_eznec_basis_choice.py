@@ -759,6 +759,7 @@ def test_every_basis_that_answers_at_all_accepts_the_same_59():
     assert len(bspline) == 77
     for basis in (
         "bs1",
+        "bs3",
         "hmatrix",
         "arrayblock",
         "razor2p",
@@ -823,6 +824,7 @@ def test_the_crossing_source_spelling_is_read_off_the_capability_row():
     assert {name: _crossing_spelling(cls) for name, (cls, _) in BASES.items()} == {
         "bs2": "node",
         "bs1": "node",
+        "bs3": "node",
         "hmatrix": "node",
         "arrayblock": "node",
         "sinusoidal": "gap",

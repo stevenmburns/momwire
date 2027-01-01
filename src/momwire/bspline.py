@@ -381,14 +381,6 @@ _HAVE_BSPLINE_W_WINDOWED_ASSEMBLE_ACCEL = _acc is not None and hasattr(
     _acc, "assemble_Z_bspline_weighted_windowed"
 )
 
-# The C++ same-edge dispatch is a hard 9-case `p*3 + q` switch over the
-# generated inline moments (`_accel_bspline.cpp`), so it stops at degree 2 even
-# though the generated headers now carry degree 3 (momwire#883). Degree 3 falls
-# to the numpy twin through the `d <= _BSPLINE_ASSEMBLE_ACCEL_MAX_D` guards
-# below, which is correct and slower; extending the switch to 4x4 (and checking
-# the far multipole series at p, q = 3) is its own unit. The switch's `default`
-# throws rather than returning a wrong number, so a guard that ever leaked
-# would be loud.
 # The highest degree the generated same-edge moment tables cover. Read from
 # the generated file so that raising `MAX_D` in
 # scripts/derive_bspline_static_moments.py and re-running is the whole of
@@ -501,7 +493,13 @@ _EXACT_KERNEL_ROWS_OVERRIDE = None
 # against; for gates, not callers.
 _EXACT_KERNEL_BASE_DEDUP = True
 
-_BSPLINE_ASSEMBLE_ACCEL_MAX_D = 2
+# The highest degree the C++ assemblers are instantiated at: every one of them
+# (direct, weighted, windowed, tiled, swept) and the same-edge moment switch
+# carry D = 3 since momwire#999. It was 2 until momwire#1782, so degree 3
+# assembled in numpy, on the dense tensor at any size; the no-Python executable
+# has only the C++ route, and the two must sum in the same order to print the
+# same bytes. An assembler's `default` throws, so a degree past this is loud.
+_BSPLINE_ASSEMBLE_ACCEL_MAX_D = 3
 
 # Constant Vandermonde inverses for uniform sample points [0, 1/d, ..., 1].
 # Used by `_build_basis_polynomials` to convert per-segment basis values at
@@ -9468,8 +9466,10 @@ class BSplineSolver(
         )
         # Global segment index -> position on each axis; -1 means "not on
         # this axis", which is how a wing that belongs to the other medium
-        # drops out of the block rather than being clamped into it.
-        n_seg_total = int(np.max(supp_seg)) + 1
+        # drops out of the block rather than being clamped into it. Sized by
+        # the axes too: at degree 1 a one-segment wire with two free ends has
+        # no basis function, so its segment can be past every support's.
+        n_seg_total = int(max(np.max(supp_seg), np.max(obs_idx), np.max(src_idx))) + 1
         pos_o = np.full(n_seg_total, -1, dtype=np.int64)
         pos_o[obs_idx] = np.arange(n_obs)
         pos_s = np.full(n_seg_total, -1, dtype=np.int64)
