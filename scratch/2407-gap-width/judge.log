@@ -1,0 +1,81 @@
+reference uncertainty: median 1.7e-04 worst 6.6e-03 ('endfed', 0.003, 10)
+
+meshes (1, 3), reference gap 1 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     25   0.60/  2.6  0.78/  2.8  0.78/  2.8  0.80/  2.9   6/6   +1.53 +0.15
+high-Z h/a>=8       20  29.50/171.7  3.53/ 51.6  3.53/ 51.6  0.50/ 49.0   20/19   -2.18 +0.16
+buried h/a>=8        9  20.98/ 54.4  2.85/  9.3  2.85/  9.3  0.23/  1.3   9/8   -5.22 +1.00
+ordinary h/a<8      25   2.18/  7.8  3.90/ 26.2  2.18/  7.8  0.85/  3.0   16/25   +1.17 -0.01
+high-Z h/a<8        20  17.17/123.4 24.90/ 73.0 17.17/123.4  0.46/ 34.3   20/16   -0.53 +7.27
+buried h/a<8         5  19.83/ 32.9 38.43/ 58.9 19.83/ 32.9  0.32/  0.9   5/5   -0.39 -15.28
+
+meshes (1, 3), reference gap 2 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     25   0.63/  2.1  0.78/  3.0  0.78/  3.0  0.80/  2.9   6/14   +1.41 +0.06
+high-Z h/a>=8       20  26.91/124.9  3.13/ 48.2  3.13/ 48.2  0.52/ 47.1   20/16   -2.03 +2.87
+buried h/a>=8        5  37.65/ 46.9  3.34/ 12.1  3.34/ 12.1  0.62/  1.4   5/5   -19.42 -1.82
+ordinary h/a<8      25   1.42/ 13.7  5.39/ 32.0  1.42/ 13.7  0.86/  2.9   17/25   +1.77 -0.24
+high-Z h/a<8        20  18.01/ 76.9 33.16/ 88.9 18.01/ 76.9  0.62/ 25.5   19/18   +1.24 +15.55
+buried h/a<8         5  18.21/ 51.8 50.55/ 70.9 18.21/ 51.8  0.54/  1.1   5/5   -5.18 -25.97
+
+meshes (1, 3), reference gap 5 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     25   0.72/  2.2  0.82/  3.5  0.82/  3.5  0.80/  2.9   6/18   +0.96 +0.01
+high-Z h/a>=8       20  23.39/102.6  5.30/ 45.9  5.30/ 45.9  0.54/ 45.6   20/15   -1.81 +9.50
+buried h/a>=8        5  17.83/ 40.1  4.97/ 29.2  4.97/ 29.2  0.64/  1.6   5/5   -11.66 -0.02
+ordinary h/a<8      25   2.52/ 21.7  7.52/ 39.7  2.52/ 21.7  1.12/  4.0   17/25   +1.31 -0.47
+high-Z h/a<8        18  23.07/144.2 48.98/114.6 23.07/144.2  0.73/ 10.2   16/18   +2.09 -3.51
+buried h/a<8         5  44.13/ 78.5 67.42/ 87.8 44.13/ 78.5  1.20/  4.2   5/5   -13.27 -40.81
+
+meshes (1, 3), reference gap 10 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     25   0.72/  2.4  0.84/  4.1  0.84/  4.1  0.80/  2.9   6/22   +0.51 +0.00
+high-Z h/a>=8       20  13.69/ 86.1  6.71/ 63.1  6.71/ 63.1  0.54/ 45.0   19/15   +0.00 +15.16
+buried h/a>=8        5  16.15/ 38.5 12.59/ 44.9 12.59/ 44.9  0.67/  1.7   5/4   -3.39 +0.14
+ordinary h/a<8      25   4.16/ 28.3  9.49/ 46.1  4.16/ 28.3  2.55/ 12.5   19/25   +0.41 -0.84
+high-Z h/a<8        18  47.81/227.1 65.85/140.9 47.81/227.1  1.36/ 10.9   18/18   -10.15 -21.70
+buried h/a<8         5  68.04/101.3 82.97/102.2 68.04/101.3  1.69/ 12.5   5/5   -31.26 -54.49
+
+meshes (9,), reference gap 1 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     10   0.12/  0.3  0.17/  0.5  0.17/  0.5  0.18/  0.5   2/6   +0.40 +0.01
+high-Z h/a>=8        8  10.27/ 21.4  1.51/  9.6  1.51/  9.6  0.14/  9.4   8/7   -1.11 +0.26
+buried h/a>=8        2   6.73/ 10.7  1.26/  2.0  1.26/  2.0  0.08/  0.1   2/2   -2.73 -0.47
+ordinary h/a<8      15   1.09/ 17.1  5.14/ 34.6  1.09/ 17.1  0.19/  1.7   12/15   +0.16 -0.31
+high-Z h/a<8        12  11.47/ 63.8 33.79/ 78.6 11.47/ 63.8  0.58/  9.7   12/11   -0.40 +2.88
+buried h/a<8         5  13.63/ 49.1 29.47/ 65.8 13.63/ 49.1  0.28/  0.5   5/5   -0.25 -3.46
+
+meshes (9,), reference gap 2 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     10   0.14/  0.3  0.18/  0.6  0.18/  0.6  0.18/  0.5   2/6   +0.30 +0.01
+high-Z h/a>=8        8   8.21/ 13.2  2.74/  9.6  2.74/  9.6  0.15/  8.8   8/6   -0.96 +1.76
+buried h/a>=8        1   9.41/  9.4  0.74/  0.7  0.74/  0.7  0.15/  0.1   1/1   -9.26 -0.60
+ordinary h/a<8      15   2.31/ 23.0  6.38/ 40.3  2.31/ 23.0  0.28/  1.8   15/15   -0.03 -0.54
+high-Z h/a<8        12  21.35/ 85.1 43.91/ 91.2 21.35/ 85.1  0.58/ 13.9   11/12   +0.67 -10.34
+buried h/a<8         4  25.16/ 63.7 49.02/ 75.9 25.16/ 63.7  0.34/  1.1   4/4   -7.21 -9.41
+
+meshes (9,), reference gap 5 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     10   0.13/  0.4  0.24/  0.7  0.24/  0.7  0.18/  0.5   2/10   +0.17 -0.00
+high-Z h/a>=8        8   3.14/ 10.3  2.43/ 18.7  2.43/ 18.7  0.15/  8.3   7/6   +0.10 +3.79
+buried h/a>=8        1   7.59/  7.6  1.05/  1.1  1.05/  1.1  0.15/  0.1   1/1   -7.45 -0.90
+ordinary h/a<8      15   3.98/ 30.9  8.08/ 47.8  3.98/ 30.9  0.38/  2.6   15/15   -0.49 -1.02
+high-Z h/a<8        11  37.66/114.5 54.67/108.6 37.66/114.5  0.78/ 20.2   11/11   -10.05 -22.37
+buried h/a<8         4  43.95/ 84.4 62.54/ 90.0 43.95/ 84.4  0.54/  4.4   4/4   -0.68 -17.10
+
+meshes (9,), reference gap 10 radii, segment-centre feed: |dZ|/|Z| % median / worst
+                     n        today       break h/a>=8 rule    feed_gap   cells better than today / than break / worst loss to each
+ordinary h/a>=8     10   0.14/  0.4  0.32/  0.8  0.32/  0.8  0.18/  0.5   2/10   +0.10 -0.00
+high-Z h/a>=8        8   2.81/  9.4  4.84/ 27.0  4.84/ 27.0  0.15/  7.7   7/7   +0.96 +0.45
+buried h/a>=8        1   5.93/  5.9  2.70/  2.7  2.70/  2.7  0.15/  0.1   1/1   -5.78 -2.55
+ordinary h/a<8      15   5.41/ 37.4  9.53/ 54.0  5.41/ 37.4  0.40/ 11.1   15/15   -0.91 -1.56
+high-Z h/a<8        11  61.67/140.5 71.04/124.1 61.67/140.5  1.45/ 22.5   11/11   -16.10 -27.73
+buried h/a<8         4  61.26/102.0 75.00/102.1 61.26/102.0  1.03/ 12.3   4/4   -8.47 -24.17
+
+same antenna drawn three ways (centre, knot, split), spread % , x1 and x3; and x1->x3 step
+ordinary h/a>=8    drawing: today  0.76/  3.1 break  0.09/  1.5 gap  0.10/  1.3   step: today  0.55/  1.5 brk  0.59/  1.4 guard  0.61/  2.8 gap  0.60/  1.5
+high-Z h/a>=8      drawing: today 36.43/255.2 break  3.25/ 52.0 gap  0.46/ 53.0   step: today 24.39/ 86.6 brk  6.23/ 30.8 guard  7.23/ 29.6 gap  0.46/ 27.5
+buried h/a>=8      drawing: today 27.80/ 60.2 break  1.57/  9.1 gap  0.02/  0.1   step: today 24.14/ 30.9 brk  6.13/ 18.3 guard  6.13/ 17.1 gap  0.47/  0.9
+ordinary h/a<8     drawing: today  5.34/ 17.8 break  2.03/  9.1 gap  0.12/  1.6   step: today  4.34/  9.5 brk  4.61/  8.9 guard  4.34/  9.5 gap  1.66/  2.1
+high-Z h/a<8       drawing: today 42.42/250.2 break 19.85/ 36.1 gap  0.33/ 25.9   step: today 34.07/109.8 brk 27.51/ 37.9 guard 34.07/109.8 gap  0.61/ 23.4
+buried h/a<8       drawing: today 48.35/ 63.2 break 14.59/ 18.1 gap  0.06/  0.1   step: today 37.49/ 42.6 brk 24.92/ 25.7 guard 37.49/ 42.6 gap  0.92/  1.1

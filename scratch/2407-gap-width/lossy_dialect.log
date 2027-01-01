@@ -1,0 +1,23 @@
+R'        0 n   11  bs2 today   1.02%  bs2 feed_gap   1.25%  offset left 2.534-1.909j  bs2-razor2p today  16.70%
+R'        0 n   33  bs2 today   1.13%  bs2 feed_gap   1.12%  offset left -0.579-2.808j  bs2-razor2p today   4.65%
+R'        0 n   99  bs2 today   0.64%  bs2 feed_gap   0.69%  offset left -0.525-1.671j  bs2-razor2p today   1.93%
+R'        0 n  297  bs2 today   0.58%  bs2 feed_gap   0.31%  offset left -0.253-0.745j  bs2-razor2p today   1.02%
+R'        0 n  891  bs2 today   0.97%  bs2 feed_gap   0.11%  offset left -0.093-0.274j  bs2-razor2p today   0.60%
+R'    10000 n   11  bs2 today   3.27%  bs2 feed_gap   0.71%  offset left 0.004-0.174j  bs2-razor2p today  10.23%
+R'    10000 n   33  bs2 today   0.59%  bs2 feed_gap   0.09%  offset left 0.003-0.021j  bs2-razor2p today   5.81%
+R'    10000 n   99  bs2 today   2.17%  bs2 feed_gap   0.02%  offset left -0.001-0.004j  bs2-razor2p today   4.49%
+R'    10000 n  297  bs2 today   6.08%  bs2 feed_gap   0.01%  offset left -0.001-0.002j  bs2-razor2p today   4.88%
+R'    10000 n  891  bs2 today   9.60%  bs2 feed_gap   0.01%  offset left 0.002-0.001j  bs2-razor2p today   4.52%
+R'   100000 n   11  bs2 today  13.62%  bs2 feed_gap   8.07%  offset left -0.293-0.766j  bs2-razor2p today  29.96%
+R'   100000 n   33  bs2 today   1.78%  bs2 feed_gap   0.95%  offset left -0.004-0.094j  bs2-razor2p today  15.13%
+R'   100000 n   99  bs2 today   5.20%  bs2 feed_gap   0.17%  offset left 0.000-0.017j  bs2-razor2p today  10.86%
+R'   100000 n  297  bs2 today  13.87%  bs2 feed_gap   0.09%  offset left -0.001-0.008j  bs2-razor2p today  11.14%
+R'   100000 n  891  bs2 today  20.97%  bs2 feed_gap   0.08%  offset left 0.002-0.007j  bs2-razor2p today   9.87%
+razor2p at 100000 less its offset at 10000, n 33: 1.03% off the drawn gap, 0.91% from bs2 feed_gap
+razor2p at 100000 less its offset at 10000, n 99: 0.16% off the drawn gap, 0.12% from bs2 feed_gap
+razor2p at 100000 less its offset at 10000, n 297: 0.05% off the drawn gap, 0.04% from bs2 feed_gap
+razor2p at 100000 less its offset at 10000, n 891: 0.05% off the drawn gap, 0.03% from bs2 feed_gap
+razor2p at 10000 less its offset at 100000, n 33: 0.42% off the drawn gap, 0.46% from bs2 feed_gap
+razor2p at 10000 less its offset at 100000, n 99: 0.06% off the drawn gap, 0.08% from bs2 feed_gap
+razor2p at 10000 less its offset at 100000, n 297: 0.02% off the drawn gap, 0.03% from bs2 feed_gap
+razor2p at 10000 less its offset at 100000, n 891: 0.02% off the drawn gap, 0.03% from bs2 feed_gap

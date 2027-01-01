@@ -1,0 +1,13 @@
+n 84 h/a 11.90 one auto -0.001-0.021j  one True -0.001-0.021j  two auto -0.001-0.021j  two True -0.001-0.021j  cen auto -0.001-0.009j
+n 126 h/a  7.94 one auto -0.001-0.013j  one True -0.001-0.013j  two auto -0.001-0.013j  two True -0.001-0.013j  cen auto 0.000-0.008j
+n 168 h/a  5.95 one auto -0.001-0.011j  one True -0.001-0.011j  two auto -0.001-0.011j  two True -0.001-0.011j  cen auto 0.000-0.008j
+n 200 h/a  5.00 one auto -0.002-0.010j  one True -0.002-0.010j  two auto -0.002-0.010j  two True -0.002-0.010j  cen auto 0.000-0.008j
+n 240 h/a  4.17 one auto 0.000-0.009j  one True 0.000-0.009j  two auto 0.000-0.009j  two True 0.000-0.009j  cen auto 0.002-0.008j
+n 250 h/a  4.00 one auto -0.001-0.009j  one True -0.001-0.009j  two auto -0.001-0.009j  two True -0.001-0.009j  cen auto 0.001-0.008j
+n 260 h/a  3.85 one auto -0.001-0.009j  one True -0.001-0.009j  two auto -0.001-0.009j  two True -0.001-0.009j  cen auto 0.001-0.008j
+n 296 h/a  3.38 one auto -0.001-0.009j  one True -0.001-0.009j  two auto -0.001-0.009j  two True -0.001-0.009j  cen auto 0.001-0.008j
+n 332 h/a  3.01 one auto -0.000-0.008j  one True -0.000-0.008j  two auto -0.000-0.008j  two True -0.000-0.008j  cen auto 0.002-0.008j
+n 400 h/a  2.50 one auto -0.000-0.008j  one True -0.000-0.008j  two auto -0.000-0.008j  two True -0.000-0.008j  cen auto 0.002-0.008j
+n 500 h/a  2.00 one auto 0.000-0.008j  one True 0.000-0.008j  two auto 0.000-0.008j  two True 0.000-0.008j  cen auto 0.003-0.007j
+n 700 h/a  1.43 one auto 0.001-0.008j  one True 0.001-0.008j  two auto 0.001-0.008j  two True 0.001-0.008j  cen auto 0.003-0.007j
+n 900 h/a  1.11 one auto 0.002-0.007j  one True 0.002-0.007j  two auto 0.002-0.007j  two True 0.002-0.007j  cen auto 0.003-0.007j

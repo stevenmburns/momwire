@@ -1,0 +1,63 @@
+
+R' 0  g 2a  Zref 87.04+79.67j  coarser reference off 3.4e-04
+  n   11 h/a  90.91  Z err% today   3.32 break   2.18 gap   2.13 mesh alone   2.22   offset left (Yp-Yref)/4jwea -1.68-5.26j
+  n   33 h/a  30.30  Z err% today   1.75 break   1.28 gap   1.30 mesh alone   1.30   offset left (Yp-Yref)/4jwea -1.05-3.18j
+  n   99 h/a  10.10  Z err% today   0.73 break   0.67 gap   0.68 mesh alone   0.68   offset left (Yp-Yref)/4jwea -0.55-1.66j
+  n  297 h/a   3.37  Z err% today   0.11 break   0.77 gap   0.29 mesh alone   0.29   offset left (Yp-Yref)/4jwea -0.23-0.69j
+  n  891 h/a   1.12  Z err% today   0.38 break   1.24 gap   0.09   offset left (Yp-Yref)/4jwea -0.07-0.22j
+
+R' 0  g 5a  Zref 86.61+79.71j  coarser reference off 3.4e-04
+  n   11 h/a  90.91  Z err% today   3.04 break   2.07 gap   2.13 mesh alone   2.21   offset left (Yp-Yref)/4jwea -1.68-5.26j
+  n   33 h/a  30.30  Z err% today   1.49 break   1.24 gap   1.30 mesh alone   1.30   offset left (Yp-Yref)/4jwea -1.06-3.18j
+  n   99 h/a  10.10  Z err% today   0.50 break   0.85 gap   0.68 mesh alone   0.68   offset left (Yp-Yref)/4jwea -0.56-1.66j
+  n  297 h/a   3.37  Z err% today   0.45 break   1.12 gap   0.29 mesh alone   0.29   offset left (Yp-Yref)/4jwea -0.24-0.70j
+  n  891 h/a   1.12  Z err% today   0.74 break   1.61 gap   0.09   offset left (Yp-Yref)/4jwea -0.07-0.22j
+
+R' 0  g 10a  Zref 86.22+79.74j  coarser reference off 3.4e-04
+  n   11 h/a  90.91  Z err% today   2.81 break   2.03 gap   2.13 mesh alone   2.21   offset left (Yp-Yref)/4jwea -1.70-5.27j
+  n   33 h/a  30.30  Z err% today   1.30 break   1.30 gap   1.30 mesh alone   1.30   offset left (Yp-Yref)/4jwea -1.07-3.19j
+  n   99 h/a  10.10  Z err% today   0.48 break   1.10 gap   0.69 mesh alone   0.68   offset left (Yp-Yref)/4jwea -0.57-1.67j
+  n  297 h/a   3.37  Z err% today   0.78 break   1.45 gap   0.29 mesh alone   0.29   offset left (Yp-Yref)/4jwea -0.25-0.71j
+  n  891 h/a   1.12  Z err% today   1.08 break   1.94 gap   0.10   offset left (Yp-Yref)/4jwea -0.09-0.23j
+
+R' 10000  g 2a  Zref 835.43-901.35j  coarser reference off 4.6e-05
+  n   11 h/a  90.91  Z err% today  25.15 break   1.41 gap   0.22 mesh alone   0.05   offset left (Yp-Yref)/4jwea 0.05-0.02j
+  n   33 h/a  30.30  Z err% today  11.31 break   0.96 gap   0.02 mesh alone   0.03   offset left (Yp-Yref)/4jwea -0.00-0.00j
+  n   99 h/a  10.10  Z err% today   4.55 break   4.00 gap   0.01 mesh alone   0.02   offset left (Yp-Yref)/4jwea 0.00-0.00j
+  n  297 h/a   3.37  Z err% today   0.49 break   7.93 gap   0.01 mesh alone   0.01   offset left (Yp-Yref)/4jwea 0.00-0.00j
+  n  891 h/a   1.12  Z err% today   4.01 break  11.89 gap   0.02   offset left (Yp-Yref)/4jwea 0.00-0.00j
+
+R' 10000  g 5a  Zref 883.98-903.89j  coarser reference off 4.7e-05
+  n   11 h/a  90.91  Z err% today  20.65 break   2.48 gap   0.22 mesh alone   0.05   offset left (Yp-Yref)/4jwea 0.05-0.02j
+  n   33 h/a  30.30  Z err% today   7.16 break   4.78 gap   0.03 mesh alone   0.03   offset left (Yp-Yref)/4jwea -0.00-0.01j
+  n   99 h/a  10.10  Z err% today   0.57 break   7.73 gap   0.02 mesh alone   0.01   offset left (Yp-Yref)/4jwea -0.00-0.01j
+  n  297 h/a   3.37  Z err% today   4.32 break  11.54 gap   0.02 mesh alone   0.01   offset left (Yp-Yref)/4jwea 0.00-0.00j
+  n  891 h/a   1.12  Z err% today   7.74 break  15.38 gap   0.02   offset left (Yp-Yref)/4jwea 0.00-0.00j
+
+R' 10000  g 10a  Zref 930.94-904.21j  coarser reference off 4.6e-05
+  n   11 h/a  90.91  Z err% today  16.53 break   6.03 gap   0.23 mesh alone   0.05   offset left (Yp-Yref)/4jwea 0.04-0.03j
+  n   33 h/a  30.30  Z err% today   3.36 break   8.27 gap   0.08 mesh alone   0.03   offset left (Yp-Yref)/4jwea -0.01-0.02j
+  n   99 h/a  10.10  Z err% today   3.06 break  11.15 gap   0.07 mesh alone   0.01   offset left (Yp-Yref)/4jwea -0.01-0.01j
+  n  297 h/a   3.37  Z err% today   7.83 break  14.85 gap   0.06 mesh alone   0.01   offset left (Yp-Yref)/4jwea -0.00-0.01j
+  n  891 h/a   1.12  Z err% today  11.15 break  18.58 gap   0.06   offset left (Yp-Yref)/4jwea -0.00-0.01j
+
+R' 100000  g 2a  Zref 1802.69-2428.40j  coarser reference off 1.0e-04
+  n   11 h/a  90.91  Z err% today  88.41 break   4.29 gap   2.09 mesh alone   0.32   offset left (Yp-Yref)/4jwea 0.03-0.21j
+  n   33 h/a  30.30  Z err% today  32.11 break   2.41 gap   0.24 mesh alone   0.03   offset left (Yp-Yref)/4jwea 0.01-0.02j
+  n   99 h/a  10.10  Z err% today  11.84 break   9.38 gap   0.09 mesh alone   0.02   offset left (Yp-Yref)/4jwea 0.00-0.01j
+  n  297 h/a   3.37  Z err% today   1.18 break  17.68 gap   0.08 mesh alone   0.01   offset left (Yp-Yref)/4jwea 0.00-0.01j
+  n  891 h/a   1.12  Z err% today   9.37 break  25.26 gap   0.08   offset left (Yp-Yref)/4jwea 0.00-0.01j
+
+R' 100000  g 5a  Zref 2100.64-2505.05j  coarser reference off 1.1e-04
+  n   11 h/a  90.91  Z err% today  72.99 break   6.28 gap   2.42 mesh alone   0.34   offset left (Yp-Yref)/4jwea 0.02-0.22j
+  n   33 h/a  30.30  Z err% today  20.42 break  11.62 gap   0.43 mesh alone   0.04   offset left (Yp-Yref)/4jwea -0.00-0.04j
+  n   99 h/a  10.10  Z err% today   1.57 break  18.06 gap   0.28 mesh alone   0.01   offset left (Yp-Yref)/4jwea -0.00-0.03j
+  n  297 h/a   3.37  Z err% today  10.49 break  25.70 gap   0.27 mesh alone   0.00   offset left (Yp-Yref)/4jwea -0.00-0.02j
+  n  891 h/a   1.12  Z err% today  18.06 break  32.65 gap   0.26   offset left (Yp-Yref)/4jwea -0.00-0.02j
+
+R' 100000  g 10a  Zref 2418.89-2558.31j  coarser reference off 1.1e-04
+  n   11 h/a  90.91  Z err% today  59.07 break  14.70 gap   3.07 mesh alone   0.33   offset left (Yp-Yref)/4jwea -0.00-0.27j
+  n   33 h/a  30.30  Z err% today   9.91 break  19.92 gap   1.00 mesh alone   0.04   offset left (Yp-Yref)/4jwea -0.02-0.08j
+  n   99 h/a  10.10  Z err% today   7.71 break  25.88 gap   0.85 mesh alone   0.01   offset left (Yp-Yref)/4jwea -0.03-0.07j
+  n  297 h/a   3.37  Z err% today  18.89 break  32.92 gap   0.84 mesh alone   0.00   offset left (Yp-Yref)/4jwea -0.03-0.07j
+  n  891 h/a   1.12  Z err% today  25.88 break  39.30 gap   0.83   offset left (Yp-Yref)/4jwea -0.03-0.07j
