@@ -190,10 +190,12 @@ def test_the_image_route_ran_and_agrees_with_reuse_off(layout, ground):
     assert abs(a - b) / abs(b) <= DRIFT
 
 
-def test_a_tensor_image_fill_plans_no_image():
+def test_a_tensor_image_fill_plans_no_image(monkeypatch):
     """Past the chunked image fill's degree (`_BSPLINE_ASSEMBLE_ACCEL_MAX_D`)
     the image is the tensor route's, which reads no plan: none is built for
-    it, and the report says why."""
+    it, and the report says why. Every degree the solver takes is within it
+    since momwire#1782, so the bound is lowered to reach the route."""
+    monkeypatch.setattr(bspline_mod, "_BSPLINE_ASSEMBLE_ACCEL_MAX_D", 2)
     s = bs2(**row(), **PEC, pair_reuse=True, toeplitz=False, degree=3)
     (_r, fills, _c) = ran(s.compute_impedance)
     assert fills == 0
