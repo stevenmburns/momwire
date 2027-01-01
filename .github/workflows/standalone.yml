@@ -878,7 +878,7 @@ jobs:
               --arrays ${{ matrix.mask }} || fail=1
           done
           exit $fail
-      - uses: petarpetrovt/setup-sde@v6.0
+      - uses: petarpetrovt/setup-sde@v7.0
         with:
           environmentVariableName: SDE_PATH
           sdeVersion: 10.13.1
@@ -1619,7 +1619,7 @@ jobs:
       # live -- and not the DLLs', which are the one-variant builds' own and
       # fault under -wsm on their own (windows-fat.yml run 44010094276: the
       # VC++ runtime's memcpy).
-      - uses: petarpetrovt/setup-sde@v6.0
+      - uses: petarpetrovt/setup-sde@v7.0
         with:
           environmentVariableName: SDE_PATH
           sdeVersion: 10.13.1
@@ -2237,7 +2237,7 @@ jobs:
           msystem: UCRT64
           update: false
           install: mingw-w64-ucrt-x86_64-gdb
-      - uses: petarpetrovt/setup-sde@v6.0
+      - uses: petarpetrovt/setup-sde@v7.0
         with:
           environmentVariableName: SDE_PATH
           sdeVersion: 10.13.1
