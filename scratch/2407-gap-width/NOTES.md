@@ -10,6 +10,7 @@ mesh graded to it. The rule is `src/momwire/_feed_gap.py` (opt-in `feed_gap`).
 | bends, joints, radius steps | `lab.py`, `topo.py` | `topo.log` |
 | near feeds, uneven knots | `off.py`, `uneven.py` | |
 | drawn references, arms, the table | `common.py`, `refs_more.py`, `arms.py`, `judge.py` | `ref*_*.csv`, `arms_*.csv`, `judge.csv` |
+| the report table | `final_table.py` | `final_table.log` |
 | width sensitivity | `sens.py` | |
 | loads, near feeds, currents, sweep, ladder | `ports.py` | `ports.log` |
 | no exact kernel | `noek.py` | |
@@ -19,5 +20,5 @@ mesh graded to it. The rule is `src/momwire/_feed_gap.py` (opt-in `feed_gap`).
 
 `lossy_dialect.py` is what found that `exact_kernel="auto"` left a fed knot to
 the thin-wire kernels between h/a 3 and 20 when the extended kernel was asked
-for; `ekband.log` holds both sides of that change. `arms_*.csv`, `judge.csv`
-and `ports.log` used the default (reduced) kernel's "auto".
+for; `ekband.log` holds both sides of that change. The arms and references ran
+with `exact_kernel=True`, `ports.py` with "auto", `noek.py` with False.
