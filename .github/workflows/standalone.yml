@@ -394,7 +394,7 @@ jobs:
           bash scripts/linux_fat/check_pick.sh $R momwire-nec5-bs2-linux $D
       - name: contract tests
         if: matrix.part == 'razor2p'
-        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ github.workspace }}/build-avx2/momwire-nec5-razor2p-standalone
           OPENBLAS_NUM_THREADS: "1"
@@ -456,7 +456,7 @@ jobs:
           OMP_NUM_THREADS: "1"
       - name: bs2 contract tests
         if: matrix.part == 'bs2'
-        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_bs2_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ github.workspace }}/build-avx2/momwire-nec5-bs2-standalone
           MOMWIRE_STANDALONE_BASIS: bs2
@@ -604,13 +604,13 @@ jobs:
             -DPython3_EXECUTABLE="$(command -v python)"
           cmake --build build-nec42-hybrid
       - name: no-Python build against the launcher (avx2)
-        run: pytest -q -n 4 tests/test_standalone_nec42.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py -rs
         env:
           MOMWIRE_NEC42_SIN_STANDALONE_EXE: ${{ github.workspace }}/build-nec42-avx2/momwire-nec42-sinusoidal-standalone
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: no-Python build against the launcher (sse2)
-        run: pytest -q -n 4 tests/test_standalone_nec42.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py -rs
         env:
           MOMWIRE_NEC42_SIN_STANDALONE_EXE: ${{ github.workspace }}/build-nec42-sse2/momwire-nec42-sinusoidal-standalone
           MOMWIRE_FORCE_VARIANT: sse2
@@ -693,13 +693,13 @@ jobs:
           done
           ldd build-nec2c-avx2/momwire-nec2c-sinusoidal-standalone
       - name: no-Python build against the launcher (avx2)
-        run: pytest -q -n 4 tests/test_standalone_nec2c.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec2c.py tests/test_standalone_point_gap_2539.py tests/test_nec2c_undrained_stderr_2551.py -rs
         env:
           MOMWIRE_NEC2C_SIN_STANDALONE_EXE: ${{ github.workspace }}/build-nec2c-avx2/momwire-nec2c-sinusoidal-standalone
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: no-Python build against the launcher (sse2)
-        run: pytest -q -n 4 tests/test_standalone_nec2c.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec2c.py tests/test_standalone_point_gap_2539.py tests/test_nec2c_undrained_stderr_2551.py -rs
         env:
           MOMWIRE_NEC2C_SIN_STANDALONE_EXE: ${{ github.workspace }}/build-nec2c-sse2/momwire-nec2c-sinusoidal-standalone
           MOMWIRE_FORCE_VARIANT: sse2
@@ -767,13 +767,13 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: no-Python build against the launcher (avx2)
-        run: pytest -q -n 4 tests/test_standalone_nec42.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py -rs
         env:
           MOMWIRE_NEC42_STANDALONE_EXE: ${{ github.workspace }}/build-nec42-bs-avx2/momwire-nec42-bs2-standalone
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: no-Python build against the launcher (sse2)
-        run: pytest -q -n 4 tests/test_standalone_nec42.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py -rs
         env:
           MOMWIRE_NEC42_STANDALONE_EXE: ${{ github.workspace }}/build-nec42-bs-sse2/momwire-nec42-bs2-standalone
           MOMWIRE_FORCE_VARIANT: sse2
@@ -1014,13 +1014,13 @@ jobs:
           echo "R=$R" >> "$GITHUB_ENV"
           for e in razor2p bs2; do ldd $R/momwire-nec5-$e-linux; done
       - name: contract tests (razor2p)
-        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ env.R }}/momwire-nec5-razor2p-linux
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: contract tests (bs2)
-        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_bs2_1173.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ env.R }}/momwire-nec5-bs2-linux
           MOMWIRE_STANDALONE_BASIS: bs2
@@ -1728,7 +1728,7 @@ jobs:
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-$env:GATE_BASIS.exe"
           $cheb = 'tests/test_crossing_cheb_1173.py'
           if ($env:GATE_BASIS -eq 'bs2') { $env:MOMWIRE_STANDALONE_BASIS = "bs2"; $cheb = 'tests/test_crossing_cheb_bs2_1173.py' }
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py $cheb -rs
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py $cheb -rs
           if ($LASTEXITCODE) { exit 1 }
       # Every fixture deck and the NX chains, as the launcher answers them,
       # within PRINTOUT_RTOL_WIN32; a deck a build does not serve refused by
@@ -2170,7 +2170,7 @@ jobs:
           $cheb = 'tests/test_crossing_cheb_1173.py'
           $env:MOMWIRE_RAZOR2P_STANDALONE_EXE = "$D\momwire-nec5-$env:GATE_BASIS.exe"
           if ($env:GATE_BASIS -eq 'bs2') { $env:MOMWIRE_STANDALONE_BASIS = "bs2"; $cheb = 'tests/test_crossing_cheb_bs2_1173.py' }
-          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py $cheb -rs -p no:cacheprovider
+          venv\Scripts\python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py $cheb -rs -p no:cacheprovider
           if ($LASTEXITCODE) { $fail = 1 }
           exit $fail
       # The shipped files themselves, each path forced in turn, within
@@ -2384,9 +2384,9 @@ jobs:
         run: |
           D=$PWD/dist/momwire-nec5-macos-arm64
           export PATH=$PWD/venv/bin:$PATH OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-          MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-razor2p-macos venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_1173.py -rs
+          MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-razor2p-macos venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_1173.py -rs
           MOMWIRE_RAZOR2P_STANDALONE_EXE=$D/momwire-nec5-bs2-macos MOMWIRE_STANDALONE_BASIS=bs2 \
-            venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_crossing_cheb_bs2_1173.py -rs
+            venv/bin/python -m pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_bs2_1173.py -rs
       # Every fixture deck and the NX chains, as the launcher answers them,
       # within PRINTOUT_RTOL_MACOS; a deck a build does not serve refused by
       # name.
