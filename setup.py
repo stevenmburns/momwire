@@ -379,6 +379,7 @@ _ACCEL_HEADERS = [
     # BINARY that is stale and not the tree. tests/test_accel_header_deps.py
     # now enforces the whole list against the sources' own #includes.
     "src/momwire/_bspline_static_far_inline.h",
+    "src/momwire/_bspline_same_edge_k2_inline.h",
     "src/momwire/_stable_inline.h",
     # The explicit fused multiply-adds (momwire#1194), included by
     # `_accel_common.h` (so every TU above) and `_contour_engine_inline.h`.
