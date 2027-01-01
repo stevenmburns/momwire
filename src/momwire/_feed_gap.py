@@ -82,6 +82,7 @@ from functools import lru_cache
 import numpy as np
 
 from . import _medium_spec, _point_gap
+from ._quadrature import leggauss
 
 #: The stated width when none is given: one wire diameter.
 WIDTH_RADII = 2.0
@@ -126,7 +127,7 @@ _SMOOTH_KNOT = (
 )
 # fmt: on
 
-_XG, _WG = np.polynomial.legendre.leggauss(8)
+_XG, _WG = leggauss(8)
 # Past this h/a the image term is flat (-0.03) and its integral oscillates.
 _IMAGE_MAX = 50.0
 
