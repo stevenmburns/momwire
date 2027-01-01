@@ -38,9 +38,14 @@ the same files, byte for byte.
 A run that HANGS (no exit within TIMEOUT) is reported before it is killed
 (`hang_report`, momwire#2510): every thread of it and of its children, from
 /proc, with its state, the syscall it sits in and the CPU it used over one
-second (a deadlock sleeps in futex; a spin or a slow run burns CPU), then a
-gdb backtrace of every thread where gdb can attach, and the stderr the run
-had written. Linux only; elsewhere the HANG line stands alone.
+second (a deadlock sleeps in futex; a spin or a slow run burns CPU), the
+file its futex word lies in, where its PC is and the program's own return
+addresses on its stack (`thread_site`), then a gdb backtrace of every thread
+where gdb can attach, and the stderr the run had written. Under SDE these
+tell the program from the emulator: a futex word in the program's or its
+libraries' data is the program's wait, one in Pin's is the emulator's.
+Linux only (the PC and the stack x86-64 only); elsewhere the HANG line
+stands alone.
 
 A printout that differs is followed by its first differing lines, fat's
 then the one-variant build's (`differing_lines`), so an intermittent
@@ -65,7 +70,9 @@ script too: it names no platform, only the two executables.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -76,6 +83,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TIMEOUT = 900
+# the wait for a killed run's pipes to close (a process that outlives it may
+# hold them: `_pipe_holders`)
+KILL_WAIT = 30
 # a hung run's gdb backtraces (`hang_report`); MW_HANG_GDB=0 turns them off
 HANG_GDB = os.environ.get("MW_HANG_GDB", "1") != "0"
 
@@ -203,6 +213,28 @@ def _descendants(pid: int) -> list[int]:
     return out
 
 
+def _pipe_holders(pid: int, files: tuple) -> list[int]:
+    """The other processes holding the write end of a pipe this one reads
+    from: a wait for a run's output ends only when the last of them is gone.
+    SDE's `pind` is one, and no descendant of the run (its parent is init)."""
+    links = set()
+    for f in files:
+        try:
+            links.add(os.readlink(f"/proc/self/fd/{f.fileno()}"))
+        except (OSError, ValueError):
+            continue
+    out = []
+    for d in Path("/proc").glob("[0-9]*"):
+        if int(d.name) in (pid, os.getpid()):
+            continue
+        try:
+            if any(os.readlink(x) in links for x in (d / "fd").iterdir()):
+                out.append(int(d.name))
+        except OSError:
+            continue
+    return sorted(out)
+
+
 def _read(path: Path) -> str:
     try:
         return path.read_text(errors="replace").strip()
@@ -218,18 +250,118 @@ def _cpu_ticks(task: Path) -> int:
         return -1
 
 
-def hang_report(pid: int, *, gdb: bool = True) -> list[str]:
+# (start, end, permissions, file offset, name) of each mapping
+Maps = list[tuple[int, int, str, int, str]]
+
+
+def _maps(pid: int) -> Maps:
+    out = []
+    for line in _read(Path(f"/proc/{pid}/maps")).splitlines():
+        f = line.split(None, 5)
+        if len(f) >= 5:
+            a, b = (int(x, 16) for x in f[0].split("-"))
+            out.append((a, b, f[1], int(f[2], 16), f[5] if len(f) > 5 else "anon"))
+    return out
+
+
+def _place(addr: int, maps: Maps) -> str:
+    """`addr` as `<file>+<offset from the file's first mapping>`: the offset
+    `addr2line -e` takes for a position-independent program."""
+    for a, b, perms, _, name in maps:
+        if a <= addr < b:
+            if name.startswith("/"):
+                base = min(m[0] for m in maps if m[4] == name)
+                return f"{Path(name).name}+{addr - base:#x}"
+            return f"{name}({perms})"
+    return f"{addr:#x}(unmapped)"
+
+
+def _registers(tid: int) -> tuple[int, int] | None:
+    """A thread's (PC, SP), stopped for the read and let go again. ptrace by
+    this process, not by a gdb it starts: Yama's ptrace_scope=1 allows a
+    process its own descendants only, and gdb is a sibling of the hung run."""
+    if platform.machine() != "x86_64":
+        return None
+    seize, interrupt, getregs, detach = 0x4206, 0x4207, 12, 17
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.ptrace.restype = ctypes.c_long
+    word, ptr = ctypes.c_long, ctypes.c_void_p
+    libc.ptrace.argtypes = [word, word, ptr, ptr]
+    if libc.ptrace(seize, tid, None, None) != 0:
+        return None
+    regs = (ctypes.c_ulonglong * 27)()  # struct user_regs_struct
+    got = False
+    try:
+        libc.ptrace(interrupt, tid, None, None)
+        for _ in range(200):
+            # WNOHANG: a thread in an uninterruptible sleep never stops
+            if os.waitpid(tid, os.WNOHANG | 0x40000000)[0] == tid:  # __WALL
+                got = libc.ptrace(getregs, tid, None, regs) == 0
+                break
+            time.sleep(0.005)
+    except OSError:
+        pass
+    libc.ptrace(detach, tid, None, None)
+    return (regs[16], regs[19]) if got else None
+
+
+def thread_site(pid: int, tid: int, syscall: list[str], maps: Maps, exe: str) -> str:
+    """Where a hung thread is: its futex word and the word's value, its PC,
+    and the first few words of its stack that point into the program's code.
+    Those are return addresses, the live ones and some stale ones: a hint for
+    addr2line on an unstripped build, not an unwound backtrace. A thread
+    blocked under SDE is on Pin's own stack, which holds none."""
+    out = []
+    try:
+        mem = os.open(f"/proc/{pid}/mem", os.O_RDONLY)
+    except OSError:
+        return ""
+    try:
+        if len(syscall) > 1 and syscall[0] == "202":
+            word = int(syscall[1], 16)
+            try:
+                value = str(int.from_bytes(os.pread(mem, 4, word), "little"))
+            except OSError:
+                value = "?"
+            out.append(f"futex word {_place(word, maps)} = {value}")
+        regs = _registers(tid)
+        if regs is not None:
+            pc, sp = regs
+            out.append(f"pc {_place(pc, maps)}")
+            code = [(a, b) for a, b, perms, _, n in maps if n == exe and "x" in perms]
+            top = next((b for a, b, *_ in maps if a <= sp < b), sp)
+            try:
+                raw = os.pread(mem, min(32768, top - sp), sp)
+            except OSError:
+                raw = b""
+            words = (
+                int.from_bytes(raw[i : i + 8], "little") for i in range(0, len(raw), 8)
+            )
+            hits = [w for w in words if any(a <= w < b for a, b in code)]
+            if hits:
+                out.append("stack " + " ".join(_place(w, maps) for w in hits[:16]))
+    finally:
+        os.close(mem)
+    return "; ".join(out)
+
+
+def hang_report(pid: int, *, gdb: bool = True, pipes: tuple = ()) -> list[str]:
     """What a hung run's threads are doing, read before it is killed
     (momwire#2510: the bs2 fat program's threads copy hung once under SDE
-    -wsm and the job's log said only that it hung)."""
-    if not Path(f"/proc/{pid}").is_dir():
+    -wsm and the job's log said only that it hung). With `pipes`, the run's
+    stdout and stderr as this process reads them, the processes outside its
+    tree that hold them too."""
+    if not Path(f"/proc/{pid}").is_dir() and not pipes:
         return []
     pids = _descendants(pid)
+    program = pids[1:] or pids  # under a launcher, its children
+    pids += [p for p in _pipe_holders(pid, pipes) if p not in pids]
     tasks = [t for p in pids for t in sorted(Path(f"/proc/{p}/task").glob("*"))]
     before = {t: _cpu_ticks(t) for t in tasks}
     time.sleep(1.0)
     hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
     lines = []
+    maps = {p: _maps(p) for p in pids}
     for t in tasks:
         stat = _read(t / "stat")
         comm = stat[stat.find("(") + 1 : stat.rfind(")")]
@@ -242,10 +374,18 @@ def hang_report(pid: int, *, gdb: bool = True) -> list[str]:
             f" {state[0] if state else '?'} syscall {call} wchan {_read(t / 'wchan')}"
             f" cpu {spent:.2f}s/1s"
         )
+        p = int(t.parent.parent.name)
+        try:
+            exe = os.readlink(f"/proc/{p}/exe")
+            site = thread_site(p, int(t.name), sc, maps[p], exe)
+        except OSError:  # gone between the reads
+            continue
+        if site:
+            lines.append(f"    {site}")
     if gdb and shutil.which("gdb"):
         # where gdb may attach (Yama's ptrace_scope=1 refuses a process that
         # is not gdb's own descendant; the /proc lines above stand anyway)
-        for p in pids[1:] or pids:
+        for p in program:
             cmd = ["gdb", "-p", str(p), "-batch", "-ex", "thread apply all bt 25"]
             try:
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
@@ -271,9 +411,20 @@ def run(
         stdout, stderr = p.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         text = out.read_text(errors="replace") if out.exists() else ""
-        report = hang_report(p.pid, gdb=HANG_GDB)
+        # None: the program is still there. Else it ended, and the wait was
+        # for a process that kept its pipes
+        ended = p.poll()
+        report = hang_report(p.pid, gdb=HANG_GDB, pipes=(p.stdout, p.stderr))
+        if ended is not None:
+            report += [
+                f"  the program had exited ({ended}); its pipes are held by {q}"
+                for q in _pipe_holders(p.pid, (p.stdout, p.stderr))
+            ]
         p.kill()
-        _, stderr = p.communicate()
+        try:
+            _, stderr = p.communicate(timeout=KILL_WAIT)
+        except subprocess.TimeoutExpired as e:
+            stderr = e.stderr or b""
         out.unlink(missing_ok=True)
         print(
             f"HANG {cmd[-1]} {deck}: printout"
