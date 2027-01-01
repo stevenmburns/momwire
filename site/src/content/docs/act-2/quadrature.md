@@ -98,20 +98,27 @@ for nq in (2, 4, 8):
         feed_arclength=5.291,
     ).compute_impedance()
     print(f"n_qp_pair={nq}:  {Z.real:.4f} {Z.imag:+.4f}j")
-# n_qp_pair=2:  69.6635 -18.3652j
-# n_qp_pair=4:  69.6635 -18.3652j
-# n_qp_pair=8:  69.6635 -18.3652j   — bit-identical: no cross-edge pairs to integrate
+# n_qp_pair=2:  69.6635 -18.3647j
+# n_qp_pair=4:  69.6635 -18.3647j
+# n_qp_pair=8:  69.6635 -18.3647j   — bit-identical: no cross-edge pairs to integrate
 ```
 
-The knob that does move on this deck is the other one, and it moves by
-two-thousandths of an ohm across the whole range — swap `n_qp_pair=nq` for
+The other knob barely moves this deck either — swap `n_qp_pair=nq` for
 `n_qp_pair_same_edge=nq` above:
 
 ```
-# n_qp_pair_same_edge=2:  69.6634 -18.3665j
-# n_qp_pair_same_edge=4:  69.6635 -18.3652j
-# n_qp_pair_same_edge=8:  69.6635 -18.3648j
+# n_qp_pair_same_edge=2:  69.6635 -18.3647j
+# n_qp_pair_same_edge=4:  69.6635 -18.3647j
+# n_qp_pair_same_edge=8:  69.6635 -18.3647j
 ```
+
+It used to move by two-thousandths of an ohm, and the reason is this chapter's
+lesson once more. Take the `1/R` singularity out and the remainder is not quite
+smooth: its `k²` term is proportional to `R`, and `R` has a kink where the
+source passes under the observation point, rounded only over a wire radius. A
+Gauss grid resolves that as `1/n²`. So that term is now in closed form too
+([momwire#2471](https://github.com/stevenmburns/momwire/issues/2471)), and the
+grid is left with what a grid is good at. Orders 4 and 8 agree here to 1e-9 Ω.
 
 ## Where it is *not* inert
 

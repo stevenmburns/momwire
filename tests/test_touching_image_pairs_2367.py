@@ -31,8 +31,12 @@ SLANT = (
 # shipped base 128 without the rule 5.3e-3). momwire#2418 turns "auto" on
 # here (a buried node gap), which moves Z by 1.1e-4; re-measured then
 # (`scratch/2418-fix/slant_limit.txt`, Haswell): 128, 256 and 384 agree to
-# 1e-9, and the base 8 sits 4e-9 from them.
-SLANT_LIMIT = complex(86.611828840, -18.928219736)
+# 1e-9, and the base 8 sits 4e-9 from them. momwire#2471 puts the same-edge
+# k^2 term in closed form, which moves every base by 5.6e-5 relative, toward
+# the old grid's own same-edge order 32 (5.7e-7 from it); re-measured then
+# (`scratch/2471-same-edge-k2/slant_limit.txt`): 64 and 128 agree to 1e-9, the
+# base 8 sits 4e-9 from them. Before it: 86.611828840 - j18.928219736.
+SLANT_LIMIT = complex(86.610690613, -18.923421992)
 
 
 def _sloper(**kw):

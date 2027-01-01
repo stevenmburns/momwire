@@ -52,9 +52,11 @@ DEPTH = 0.15
 # answer, where it sat 1.1e-2 off). Before that fix the pin read
 # 32.94864673320206 - 337.2324201391893j, the pre-#1042 Z to the bit; this is
 # the same fill with those pairs' quadrature error removed, measured on
-# Haswell.
+# Haswell. momwire#2471 (the same-edge k^2 term in closed form) moved it
+# 3.2e-6 relative, from 32.80593297119767-340.95034899000456j, to within
+# 2.3e-11 of its own same-edge order 16.
 PRE_1042 = {
-    BSplineSolver: 32.80593297119767 - 340.95034899000456j,
+    BSplineSolver: 32.80592033433641 - 340.9492452497722j,
 }
 
 

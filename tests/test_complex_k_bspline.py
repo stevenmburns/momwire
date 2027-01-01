@@ -1111,17 +1111,17 @@ def test_gu1_6_sigma_ladder_monotone_extinction(ek, record_property):
 # the in-medium quadrature error must not exceed the free-space one by more
 # than a small factor, because that (and not the medium per se) is what
 # would force an escalation. Measured worsts on this gate's own grid
-# (|k|h in {0.05 ... 2.0} x the six SPEC media): 1.075 reduced (at |k|h = 2,
-# soil A / 7 MHz) and 3.284 EK (at |k|h = 1, soil B / 7 MHz, where the EK
-# remainder's ABSOLUTE error is 4.2e-05 against the reduced kernel's
-# 3.6e-03). The wider measurement grid behind the docstring reads 1.15 and
-# 3.3. A ratio pinned at "5x the measured worst" would be a bound of 5.4 —
-# meaningless for a quantity whose correct value is 1 — so these are pinned
-# at a factor of two above the measurement instead.
-NQP_PARITY_REDUCED = 2.0  # measured worst 1.075 here, 1.15 on the wider grid
-NQP_PARITY_EK = 8.0  # measured worst 3.284 here, 3.3 on the wider grid
-# Measured 2.535e-04 at 20 segments per quarter lambda_m; ~5.9x margin.
-NQP4_ABS_AT_U4_MESH = 1.5e-3
+# (|k|h in {0.05 ... 2.0} x the six SPEC media), since momwire#2471 took the
+# k^2 term's kink off the grid: 1.062 reduced (at |k|h = 2, soil B / 7 MHz) and
+# 1.042 EK (at |k|h = 1, soil C / 7 MHz). Before it they were 1.075 and 3.284.
+# A ratio pinned at "5x the measured worst" would be meaningless for a
+# quantity whose correct value is 1, so these are pinned at a factor of two
+# above the measurement instead.
+NQP_PARITY_REDUCED = 2.0  # measured worst 1.062
+NQP_PARITY_EK = 2.0  # measured worst 1.042 (8.0 before momwire#2471)
+# Measured 2.455e-09 at 20 segments per quarter lambda_m (2.535e-04 before
+# momwire#2471, under a bound of 1.5e-3); ~6x margin.
+NQP4_ABS_AT_U4_MESH = 1.5e-8
 
 
 def _reg_gl_error(k, kh, n_qp, ek=None, da=24.0, n=5, ref_nqp=20):
@@ -1158,23 +1158,38 @@ def test_gu1_7_nqp4_is_adequate_at_the_u4_in_medium_mesh(record_property):
     assert worst <= NQP4_ABS_AT_U4_MESH, worst
 
 
-def test_gu1_7_the_free_space_mesh_is_the_defect_u4_fixes(record_property):
+def test_gu1_7_the_free_space_mesh_is_the_defect_u4_fixes(record_property, monkeypatch):
     """Documented, not tolerated: a deck meshed against lambda_0 runs the
     in-medium kernel at |n| times the panel phase, and the n_qp=4 error
-    rises with it. The fix is U4's meshing rule, not a quadrature order —
-    this gate pins the SIZE of the effect so U4 can be checked against it."""
+    rises with it. The fix is U4's meshing rule, not a quadrature order.
+
+    Until momwire#2471 the error that rose was the k^2 term's kink, which the
+    grid carried: 2.535e-04 correctly meshed, 2.416e-03 under-meshed, a ratio
+    of 9.53, one power of |n|. That term is now in closed form, and what is
+    left is the next kinked one, k^4 R^3, three powers of k past the leading
+    -jk: the ratio is |n|^3 (710) and both ends are far smaller. Both states
+    are held, so the closed form dropping out of this route, or the remaining
+    effect quietly vanishing, fails here."""
     k0, _et, km = MEDIA[WORST]
     n_index = abs(km) / k0
     assert n_index == pytest.approx(8.9213, rel=1e-4)
     kh_lam0 = 2.0 * np.pi / 80.0
-    good = _reg_gl_error(km, kh_lam0, 4)
-    bad = _reg_gl_error(km, kh_lam0 * n_index, 4)
+
+    def both():
+        good = _reg_gl_error(km, kh_lam0, 4)
+        bad = _reg_gl_error(km, kh_lam0 * n_index, 4)
+        return good, bad
+
+    good, bad = both()
     record_property("g7_under_mesh", (good, bad, bad / good))
-    # Measured: 2.535e-04 correctly meshed, 2.416e-03 under-meshed, ratio
-    # 9.53. Bracketed on both sides — a gate that only capped the number
-    # would pass if U4 (or anything else) quietly made the effect vanish,
-    # and the effect is real physics: it must be FIXED by meshing, not by
-    # this file stopping to notice it.
+    # Measured: 2.455e-09 and 1.862e-06, ratio 759. Bracketed on both sides,
+    # the exponent within a quarter power of 3.
+    assert n_index**2.75 < bad / good < n_index**3.25, (good, bad)
+    assert 1e-6 < bad < 4e-6, bad
+
+    monkeypatch.setattr(_bk, "_SAME_EDGE_K2", False)
+    good, bad = both()
+    record_property("g7_under_mesh_grid_k2", (good, bad, bad / good))
     assert 5.0 < bad / good < 20.0, (good, bad)
     assert 1e-3 < bad < 1e-2, bad
 

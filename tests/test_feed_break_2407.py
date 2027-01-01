@@ -31,8 +31,11 @@ WL = 299.792458 / 14.0
 A = 5e-4
 P0, PC, P1 = (0.0, -L, 10.0), (0.0, 0.0, 10.0), (0.0, L, 10.0)
 # The flag-off answer of the one-wire dipole at 10 segments a half, measured
-# on main at 8ce19f7e before this feature (Rocketlake, avx2).
-OFF_10 = 64.08780480110943 - 64.32553153543459j
+# on main at 8ce19f7e before this feature (Rocketlake, avx2), and re-measured
+# when momwire#2471 put the same-edge k^2 term in closed form: 1.0e-5 relative
+# from 64.08780480110943 - 64.32553153543459j, and 1.9e-10 from its own
+# same-edge order 16.
+OFF_10 = 64.08784096910345 - 64.32461456102132j
 
 
 @pytest.fixture(autouse=True)

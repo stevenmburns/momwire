@@ -1,0 +1,39 @@
+16 16
+1 grid avg13_5m_14 0.5 base 0.09553 new 0.09584 ratio of medians 1.003 min/min 1.005 paired 1.001-1.006
+1 grid avg13_5m_14 5 base 1.06 new 1.063 ratio of medians 1.003 min/min 1.004 paired 1.000-1.004
+1 grid poor4_1m_28 0.5 base 0.08761 new 0.08783 ratio of medians 1.003 min/min 1.003 paired 0.999-1.005
+1 grid poor4_1m_28 5 base 1.039 new 1.041 ratio of medians 1.002 min/min 1.003 paired 0.996-1.003
+1 grid wet80_30m_3.5 0.5 base 2.128 new 2.129 ratio of medians 1.001 min/min 1.001 paired 0.999-1.002
+1 grid wet80_30m_3.5 5 base 5.841 new 5.851 ratio of medians 1.002 min/min 1.001 paired 1.000-1.003
+1 grid lowloss80_1m_28 0.5 base 0.3418 new 0.3444 ratio of medians 1.008 min/min 1.008 paired 1.004-1.009
+1 grid lowloss80_1m_28 5 base 3.18 new 3.197 ratio of medians 1.005 min/min 1.006 paired 1.002-1.008
+1 grid g13_30m_3.5 0.5 base 4.043 new 4.046 ratio of medians 1.001 min/min 1.001 paired 0.998-1.003
+1 grid g13_30m_3.5 5 base 13.2 new 13.22 ratio of medians 1.001 min/min 1.001 paired 0.999-1.002
+1 eval_us 1e-05 base 459.6 new 560.8 ratio of medians 1.220 min/min 1.220 paired 1.215-1.227
+1 eval_us 3e-05 base 474.3 new 552.7 ratio of medians 1.165 min/min 1.165 paired 1.160-1.171
+1 eval_us 0.0001 base 492.4 new 538.7 ratio of medians 1.094 min/min 1.093 paired 1.090-1.099
+1 eval_us 0.0003 base 503.1 new 535.6 ratio of medians 1.065 min/min 1.063 paired 1.060-1.070
+1 eval_us 0.001 base 511.5 new 529.4 ratio of medians 1.035 min/min 1.034 paired 1.031-1.040
+1 eval_us 0.003 base 519.2 new 527.5 ratio of medians 1.016 min/min 1.015 paired 1.013-1.021
+1 eval_us 0.01 base 525.6 new 528.1 ratio of medians 1.005 min/min 1.004 paired 1.002-1.010
+1 eval_us 0.03 base 569.6 new 571.8 ratio of medians 1.004 min/min 1.003 paired 1.002-1.006
+1 eval_us 0.1 base 541.9 new 547.1 ratio of medians 1.010 min/min 1.008 paired 1.007-1.013
+4 grid avg13_5m_14 0.5 base 0.02543 new 0.02556 ratio of medians 1.005 min/min 1.004 paired 0.989-1.231
+4 grid avg13_5m_14 5 base 0.2678 new 0.269 ratio of medians 1.005 min/min 1.004 paired 0.992-1.006
+4 grid poor4_1m_28 0.5 base 0.0229 new 0.02303 ratio of medians 1.006 min/min 1.005 paired 0.997-1.010
+4 grid poor4_1m_28 5 base 0.262 new 0.2631 ratio of medians 1.004 min/min 1.004 paired 1.002-1.006
+4 grid wet80_30m_3.5 0.5 base 0.5567 new 0.5576 ratio of medians 1.002 min/min 1.001 paired 0.969-1.008
+4 grid wet80_30m_3.5 5 base 1.483 new 1.486 ratio of medians 1.002 min/min 1.002 paired 1.001-1.007
+4 grid lowloss80_1m_28 0.5 base 0.0869 new 0.08762 ratio of medians 1.008 min/min 1.008 paired 0.921-1.011
+4 grid lowloss80_1m_28 5 base 0.8001 new 0.8057 ratio of medians 1.007 min/min 1.006 paired 1.006-1.010
+4 grid g13_30m_3.5 0.5 base 1.074 new 1.075 ratio of medians 1.001 min/min 1.001 paired 0.997-1.002
+4 grid g13_30m_3.5 5 base 3.349 new 3.357 ratio of medians 1.002 min/min 1.002 paired 1.000-1.013
+4 eval_us 1e-05 base 497.7 new 614.2 ratio of medians 1.234 min/min 1.234 paired 1.205-1.245
+4 eval_us 3e-05 base 511.3 new 637.4 ratio of medians 1.247 min/min 1.184 paired 1.168-1.285
+4 eval_us 0.0001 base 673.1 new 722.7 ratio of medians 1.074 min/min 0.879 paired 0.867-1.289
+4 eval_us 0.0003 base 972.7 new 632.2 ratio of medians 0.650 min/min 1.066 paired 0.581-2.498
+4 eval_us 0.001 base 1579 new 598.9 ratio of medians 0.379 min/min 1.039 paired 0.355-2.955
+4 eval_us 0.003 base 846.7 new 582.5 ratio of medians 0.688 min/min 1.012 paired 0.237-1.351
+4 eval_us 0.01 base 1082 new 588.6 ratio of medians 0.544 min/min 0.983 paired 0.237-1.640
+4 eval_us 0.03 base 1245 new 1023 ratio of medians 0.822 min/min 0.993 paired 0.234-2.129
+4 eval_us 0.1 base 948.7 new 1036 ratio of medians 1.092 min/min 0.994 paired 0.415-4.081

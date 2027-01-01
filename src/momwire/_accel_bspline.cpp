@@ -594,6 +594,29 @@ seg_seg_reg_moments_bspline_cplx(
     return ndb::out(mw::bspline::seg_seg_reg_moments_bspline_cplx(ndb::in(R), ndb::in(wu_pow), k));
 }
 
+static int64_t same_edge_k2_add(
+    py::array_t<std::complex<double>, py::array::c_style> J,
+    py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> ks,
+    py::array_t<double, py::array::c_style | py::array::forcecast> arc,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> rows,
+    py::array_t<int64_t, py::array::c_style | py::array::forcecast> cols,
+    double a, bool ek,
+    py::array_t<double, py::array::c_style | py::array::forcecast> t01,
+    py::array_t<double, py::array::c_style | py::array::forcecast> w01) {
+    if (J.ndim() != 5 || J.shape(1) != J.shape(2) || J.shape(0) != ks.size() || J.shape(3) != rows.size() ||
+        J.shape(4) != cols.size() || t01.size() != w01.size() || arc.size() < 2)
+        throw std::runtime_error("same_edge_k2_add: J must be (n_k, nd, nd, n_row, n_col)");
+    for (py::ssize_t x = 0; x < rows.size(); x++)
+        if (rows.data()[x] < 0 || rows.data()[x] + 1 >= arc.size())
+            throw std::runtime_error("same_edge_k2_add: a row past the edge");
+    for (py::ssize_t x = 0; x < cols.size(); x++)
+        if (cols.data()[x] < 0 || cols.data()[x] + 1 >= arc.size())
+            throw std::runtime_error("same_edge_k2_add: a column past the edge");
+    return mw::bspline::same_edge_k2_add(J.mutable_data(), ks.data(), (size_t)J.shape(0), (int)J.shape(1), arc.data(),
+                                         (size_t)arc.size(), rows.data(), (size_t)rows.size(), cols.data(), (size_t)cols.size(), a, ek,
+                                         t01.data(), w01.data(), (size_t)t01.size());
+}
+
 static py::array_t<std::complex<double>>
 same_edge_corr_combine(
     py::array_t<double, py::array::c_style | py::array::forcecast> A_st,
@@ -1593,6 +1616,15 @@ void register_bspline(py::module_ &m) {
           "_seg_seg_reg_moments_from_geometry at a complex k on the square "
           "geometry: numpy's expm1_neg_jkR / (4 pi R) and its einsum, bit for "
           "bit, in parallel (momwire#1752).");
+    m.def("same_edge_k2_add", &same_edge_k2_add,
+          py::arg("J").noconvert(), py::arg("ks"), py::arg("arc"), py::arg("rows"), py::arg("cols"),
+          py::arg("a"), py::arg("ek"), py::arg("t01"), py::arg("w01"),
+          "Add the same-edge k^2 term's defect, exact less grid, to the "
+          "remainder's moments J (n_k, nd, nd, n_row, n_col) in place; the "
+          "twin of _bspline_same_edge_k2.add_k2 (momwire#2471).");
+    m.def("same_edge_k2_pairs", &mw::bspline::same_edge_k2_pairs,
+          "Segment pairs same_edge_k2_add has moved in this process, every "
+          "C++ route included (momwire#2471).");
     m.def("same_edge_corr_combine", &same_edge_corr_combine,
           py::arg("A_st"), py::arg("A_reg"), py::arg("J"),
           "(A_st + A_reg) - J with numpy's float-to-complex promotion, in "

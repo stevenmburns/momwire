@@ -1,0 +1,5 @@
+closed form on  order  4 sector (52.69280295346217-2.682319569280196j) 6.4e-05 from the test's value (19 s)
+closed form on  order  4 dense  (52.69280295345922-2.6823195692803665j) 6.4e-05 from the test's value (57 s)
+closed form on  order 16 sector (52.69280360475222-2.682319491451313j) 6.4e-05 from the test's value (15 s)
+closed form off order  4 sector (52.689473508968746-2.6827824868549577j) 8.0e-15 from the test's value (16 s)
+closed form off order 32 sector (52.692765048003096-2.6823249042478032j) 6.3e-05 from the test's value (16 s)

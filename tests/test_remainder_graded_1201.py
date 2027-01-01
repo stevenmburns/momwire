@@ -54,8 +54,16 @@ needs_acc = pytest.mark.skipif(
 # to 4e-14):
 #   c = 4  : 67.97386935403175 - 249.1425212507035j
 #   c = 8  : 67.97386256002396 - 249.1425214666745j
+#   c = 16 : 67.97388951995458 - 249.14251820284073j
+#                                       (c = 4..16 spread 1.1e-7 of |Z|)
+# momwire#2471 puts the same-edge k^2 term in closed form, for every rule here
+# alike. The same recipe with it on (scratch/2471-same-edge-k2/refs1201.py,
+# which reads the old c = 16 to 2.6e-8 with it off, momwire#2477's Hankel tails
+# being the rest) moves the ladder by 3.7e-6:
+#   c = 4  : 67.97376367574743 - 249.14156172087806j
+#   c = 8  : 67.97375688150568 - 249.14156193774684j
 #   c = 16 : REF_GRAZE                  (c = 4..16 spread 1.1e-7 of |Z|)
-REF_GRAZE = complex(67.97388951995458, -249.14251820284073)
+REF_GRAZE = complex(67.97378384148101, -249.14155867376832)
 # The screens' references are re-derived on the 2 % eps ladder too (momwire
 # #2298); the same recipe on the 10 % ladder reproduces the old REF_12,
 # 60.11669137863695 + 15.395928071490694j, to 4e-13. The ladder moved REF_12
@@ -69,8 +77,13 @@ REF_GRAZE = complex(67.97388951995458, -249.14251820284073)
 # from it (probe5_screen12.log).
 # The 12-radial surface screen (N6LF's vertical at h = 2a, momwire#1131):
 #   c = 4  : 60.15478254278222 + 15.47475334852228j
+#   c = 8  : 60.15478760970994 + 15.47474974867526j
+#                                       (c = 4..8 spread 1.0e-7 of |Z|)
+# and with the same-edge k^2 term in closed form (momwire#2471, as REF_GRAZE;
+# with it off c = 8 reads the old value to 1.2e-7):
+#   c = 4  : 60.15481131861307 + 15.474769239510112j
 #   c = 8  : REF_12                     (c = 4..8 spread 1.0e-7 of |Z|)
-REF_12 = complex(60.15478760970994, 15.47474974867526)
+REF_12 = complex(60.1548163851667, 15.474765639720081)
 # The 48-radial surface screen, the deck #1201 was filed on:
 #   c = 4  : REF_48                     (3980 s; on the 10 % ladder the
 #            strict-guard c = 4, the issue's 37.87219022578941 +
@@ -78,7 +91,9 @@ REF_12 = complex(60.15478760970994, 15.47474974867526)
 # The close-pair rule moved it by 3.0e-4, from 37.87220659092616 +
 # 5.691964927775975j, by the same recipe as REF_12 with the rule on
 # (scratch/2296-close-parallel/refs1201_48_4.log).
-REF_48 = complex(37.88245315650753, 5.687150065968799)
+# momwire#2471 (the same-edge k^2 term in closed form) moved it by 3.0e-6, from
+# 37.88245315650753 + 5.687150065968799j, by the recipe of REF_12's new value.
+REF_48 = complex(37.882464587184096, 5.687265565679874)
 # The keyed rule as shipped in 0.63.0 (c = 1, cap 192) is 1.5e-3 from
 # REF_GRAZE, 3.3e-2 from REF_12 and 1.1e-2 from REF_48; the graded rule lands
 # within 1e-6 of all three.

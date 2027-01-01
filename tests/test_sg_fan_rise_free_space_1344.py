@@ -54,8 +54,10 @@ SG_4 = 32.79917557605253 - 341.1313453694269j
 # rises meet the radials, on the graded rule) moved it 1.1e-2, from
 # 32.940338670789885 - 337.41988732042205j, onto its n_qp_pair = 128 answer
 # (32.8005246922 - 341.0716854325j, 1.5e-6 away) and to 1.7e-4 of SG_4;
-# measured on Haswell.
-BSPLINE_4 = 32.800505618854395 - 341.0721837221138j
+# measured on Haswell. momwire#2471 (the same-edge k^2 term in closed form)
+# moved it 3.2e-6 relative, from 32.800505618854395 - 341.0721837221138j, to
+# within 2.3e-11 of its own same-edge order 16.
+BSPLINE_4 = 32.80049296624234 - 341.0710797711927j
 
 
 def _free(n_radials=4, lift=0.0, **more):

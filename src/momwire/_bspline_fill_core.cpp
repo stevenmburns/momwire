@@ -486,10 +486,25 @@ void reg_nodes(const std::vector<double> &arc, int64_t n_qp, int nd, std::vector
         }
 }
 
+// `_add_same_edge_k2` (momwire#2471): the k^2 term of a remainder block J
+// (nd, nd, hi - lo, c1 - c0) on rows [lo, hi) against columns [c0, c1) of the
+// edge `arc`, its grid sum replaced by the closed form. Every remainder in
+// this file passes through it once, where it is formed.
+void add_same_edge_k2(cdouble *J, const std::vector<double> &arc, size_t lo, size_t hi, size_t c0, size_t c1, int nd,
+                      double a_w, cdouble k, bool ek, int64_t n_qp) {
+    std::vector<double> t01, w01;
+    gl01(n_qp, t01, w01);
+    std::vector<int64_t> rows(hi - lo), cols(c1 - c0);
+    for (size_t i = lo; i < hi; i++) rows[i - lo] = static_cast<int64_t>(i);
+    for (size_t j = c0; j < c1; j++) cols[j - c0] = static_cast<int64_t>(j);
+    same_edge_k2_add(J, &k, 1, nd, arc.data(), arc.size(), rows.data(), rows.size(), cols.data(), cols.size(), a_w, ek,
+                     t01.data(), w01.data(), t01.size());
+}
+
 // Rows [lo, hi) of the windowed dense reg geometry's moments at a real k
 // (`_seg_seg_reg_geometry(..., rows=)` read by
 // `_seg_seg_reg_moments_from_geometry`): (nd, nd, hi - lo, n), the k axis off.
-std::vector<cdouble> reg_rows_dense(const std::vector<double> &s_q, const std::vector<double> &wu, size_t q,
+std::vector<cdouble> reg_rows_dense(const std::vector<double> &arc, const std::vector<double> &s_q, const std::vector<double> &wu, size_t q,
                                     size_t n, int nd, double a_w, double k, bool ek, size_t lo, size_t hi) {
     const CF sq_all = borrow(s_q, {static_cast<nd::ssize_t>(n * q)});
     const CF wu_col = borrow(wu, {nd, static_cast<nd::ssize_t>(n), static_cast<nd::ssize_t>(q)});
@@ -507,14 +522,16 @@ std::vector<cdouble> reg_rows_dense(const std::vector<double> &s_q, const std::v
     const CF Rv = CF::borrow(R.buffer());
     const nd::array_t<std::complex<double>> A_reg = ek ? seg_seg_reg_moments_bspline_swept_ek_window(Rv, wu_row, wu_col, ka, a_w)
                                                        : seg_seg_reg_moments_bspline_swept_window(Rv, wu_row, wu_col, ka);
-    return std::vector<cdouble>(A_reg.data(), A_reg.data() + A_reg.size());
+    std::vector<cdouble> out(A_reg.data(), A_reg.data() + A_reg.size());
+    add_same_edge_k2(out.data(), arc, lo, hi, 0, n, nd, a_w, k, ek, static_cast<int64_t>(q));
+    return out;
 }
 
 // Rows [lo, hi) against columns [c0, c1) of the dense reg geometry's moments
 // at a real k (`_seg_seg_reg_geometry_pairs(nodes, a, n_qp, rows, cols)` read
 // by `_seg_seg_reg_moments_from_geometry`): (nd, nd, hi - lo, c1 - c0). Each
 // entry is the square table's for its pair.
-std::vector<cdouble> reg_window_dense(const std::vector<double> &s_q, const std::vector<double> &wu, size_t q,
+std::vector<cdouble> reg_window_dense(const std::vector<double> &arc, const std::vector<double> &s_q, const std::vector<double> &wu, size_t q,
                                       size_t n, int nd, double a_w, double k, bool ek, size_t lo, size_t hi,
                                       size_t c0, size_t c1) {
     const size_t m = hi - lo, nc = c1 - c0;
@@ -539,7 +556,9 @@ std::vector<cdouble> reg_window_dense(const std::vector<double> &s_q, const std:
     const CF Rv = CF::borrow(R.buffer());
     const nd::array_t<std::complex<double>> A_reg = ek ? seg_seg_reg_moments_bspline_swept_ek_window(Rv, wu_row, wu_col, ka, a_w)
                                                        : seg_seg_reg_moments_bspline_swept_window(Rv, wu_row, wu_col, ka);
-    return std::vector<cdouble>(A_reg.data(), A_reg.data() + A_reg.size());
+    std::vector<cdouble> out(A_reg.data(), A_reg.data() + A_reg.size());
+    add_same_edge_k2(out.data(), arc, lo, hi, c0, c1, nd, a_w, k, ek, static_cast<int64_t>(q));
+    return out;
 }
 
 // `_same_edge_band` (momwire#2187): the largest |j - i| of a near same-edge
@@ -570,7 +589,7 @@ std::vector<cdouble> reg_rows_toeplitz(double h, size_t n, int64_t n_qp, int nd,
     std::vector<double> s_q, wu;
     size_t q = 0;
     reg_nodes(off, n_qp, nd, s_q, wu, q);
-    const std::vector<cdouble> row = reg_rows_dense(s_q, wu, q, M, nd, a_w, k, ek, n - 1, n);  // (nd, nd, 1, M)
+    const std::vector<cdouble> row = reg_rows_dense(off, s_q, wu, q, M, nd, a_w, k, ek, n - 1, n);  // (nd, nd, 1, M)
     const size_t m = r1 - r0;
     std::vector<cdouble> out(static_cast<size_t>(nd * nd) * m * n);
     for (size_t pq = 0; pq < static_cast<size_t>(nd * nd); pq++)
@@ -881,7 +900,7 @@ int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEd
     // its regularised part, which every window of the edge reads.
     struct Prep {
         nd::array_t<double> table;
-        std::vector<double> s_q, wu;
+        std::vector<double> arc, s_q, wu;
         size_t q = 0, n = 0;
     };
     std::vector<Prep> prep(used.size());
@@ -936,7 +955,8 @@ int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEd
             try {
                 const SameEdgeArc &ed = edges[used[static_cast<size_t>(u)]];
                 Prep &P = prep[static_cast<size_t>(u)];
-                const std::vector<double> arc(ed.arc, ed.arc + ed.n_arc);
+                P.arc.assign(ed.arc, ed.arc + ed.n_arc);
+                const std::vector<double> &arc = P.arc;
                 P.n = arc.size() - 1;
                 const double a_w = ed.a_w;
                 const double h = arc[1] - arc[0];
@@ -962,7 +982,7 @@ int64_t same_edge_class_values(const reuse::Plan &plan, const std::vector<SameEd
                 const size_t T = 2 * n - 1;
                 const size_t m = static_cast<size_t>(W.hi - W.lo), nc = static_cast<size_t>(W.c1 - W.c0);
                 const std::vector<cdouble> rg = reg_window_dense(
-                    P.s_q, P.wu, P.q, n, nd, ed.a_w, k, ek, static_cast<size_t>(W.lo), static_cast<size_t>(W.hi),
+                    P.arc, P.s_q, P.wu, P.q, n, nd, ed.a_w, k, ek, static_cast<size_t>(W.lo), static_cast<size_t>(W.hi),
                     static_cast<size_t>(W.c0), static_cast<size_t>(W.c1));
                 formed[w] = static_cast<int64_t>(m * nc);
                 for (size_t a : W.at) {
@@ -1230,10 +1250,13 @@ CArray build_J_blocks(const Geometry &g, const std::vector<double> &radius_per_w
             const std::vector<cdouble> A_reg_t =
                 toep ? reg_rows_toeplitz(h, n, fp.n_qp_same_edge, nd, a_w, fp.k, fp.extended_kernel, 0, n)
                      : std::vector<cdouble>();
-            const nd::array_t<std::complex<double>> A_reg =
+            nd::array_t<std::complex<double>> A_reg =
                 toep ? nd::array_t<std::complex<double>>()
                 : fp.extended_kernel ? seg_seg_reg_moments_bspline_swept_ek(Rv, wua, ka, a_w)
                                      : seg_seg_reg_moments_bspline_swept(Rv, wua, ka);
+            if (!toep)  // the Toeplitz form's row carries its own
+                add_same_edge_k2(A_reg.mutable_data(), arc, 0, n, 0, n, nd, a_w, fp.k, fp.extended_kernel,
+                                 fp.n_qp_same_edge);
             // J[:, :, sl, sl] = A_st + A_reg[0]
             const double *st = A_st.data();
             const std::complex<double> *rg = toep ? A_reg_t.data() : A_reg.data();
@@ -1628,7 +1651,7 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
                             for (size_t j = 0; j < nb; j++)
                                 st[(pq * m + i) * nb + j] = sp[pq * T + (l0 + j + n - 1 - (lo + i))];
                     std::vector<cdouble> rg =
-                        reg_window_dense(s_q, wu, q, n, nd, a_w, fp.k, fp.extended_kernel, lo, hi, l0, l1);
+                        reg_window_dense(arc, s_q, wu, q, n, nd, a_w, fp.k, fp.extended_kernel, lo, hi, l0, l1);
                     const Block J_win = moments(r0, r1, c0, c1);
                     using CC = nd::array_t<std::complex<double>, nd::array::c_style | nd::array::forcecast>;
                     const CF stw = borrow(st, {nd, nd, static_cast<nd::ssize_t>(m), static_cast<nd::ssize_t>(nb)});
@@ -1718,7 +1741,7 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
                                           full.begin() + static_cast<std::ptrdiff_t>((pq * m + i) * n + l1),
                                           rg.begin() + static_cast<std::ptrdiff_t>((pq * m + i) * nb));
                     } else {
-                        rg = reg_window_dense(s_q, wu, q, n, nd, a_w, fp.k, fp.extended_kernel, lo, hi, l0, l1);
+                        rg = reg_window_dense(arc, s_q, wu, q, n, nd, a_w, fp.k, fp.extended_kernel, lo, hi, l0, l1);
                     }
                     const Block J_win = moments(r0, r1, c0, c1);
                     using CC = nd::array_t<std::complex<double>, nd::array::c_style | nd::array::forcecast>;
@@ -1776,6 +1799,8 @@ std::vector<cdouble> compute_Z_chunked(const Geometry &g, const Basis &b,
                                        : seg_seg_reg_moments_bspline_swept_window(Rv, wu_row, wu_col, ka);
                 // `[0]`: the k axis off (a contiguous leading slice)
                 std::vector<cdouble> reg0(A_reg.data(), A_reg.data() + A_reg.size());
+                add_same_edge_k2(reg0.data(), arc, lo, hi, 0, n, nd, a_w, fp.k, fp.extended_kernel,
+                                 fp.n_qp_same_edge);
                 const nd::array_t<std::complex<double>, nd::array::c_style | nd::array::forcecast> regw =
                     borrow(reg0, {nd, nd, static_cast<nd::ssize_t>(hi - lo), static_cast<nd::ssize_t>(n)});
                 const nd::array_t<std::complex<double>, nd::array::c_style | nd::array::forcecast> Jw =
@@ -2879,6 +2904,16 @@ class BaseRows {
         b.nr = static_cast<int64_t>(nr);
         b.nc = static_cast<int64_t>(nc);
         b.v.assign(A.data(), A.data() + static_cast<size_t>(nd_ * nd_) * nr * nc);
+        {  // the k^2 term, as the fill this base reproduces has it (momwire#2471)
+            std::vector<double> t01, w01;
+            gl01(fp_.n_qp_same_edge, t01, w01);
+            std::vector<int64_t> lr(nr), lc(nc);
+            for (size_t i = 0; i < nr; i++) lr[i] = rows[i] - l0;
+            for (size_t j = 0; j < nc; j++) lc[j] = cols[j] - l0;
+            const cdouble k(fp_.k, 0.0);
+            same_edge_k2_add(b.v.data(), &k, 1, nd_, arc.data(), arc.size(), lr.data(), nr, lc.data(), nc, a_w,
+                             fp_.extended_kernel, t01.data(), w01.data(), t01.size());
+        }
         return b;
     }
 
@@ -3753,7 +3788,8 @@ void accumulate_image(std::vector<cdouble> &Z, const Geometry &g, const Basis &b
             const std::vector<double> kv{fp.k};
             const CF ka = borrow(kv, {1});
             const CF Rv = CF::borrow(R.buffer());
-            const nd::array_t<std::complex<double>> A_reg = seg_seg_reg_moments_bspline_swept(Rv, wua, ka);
+            nd::array_t<std::complex<double>> A_reg = seg_seg_reg_moments_bspline_swept(Rv, wua, ka);
+            add_same_edge_k2(A_reg.mutable_data(), arc, 0, n, 0, n, nd, a_eff, fp.k, false, fp.n_qp_same_edge);
             Block corr(static_cast<size_t>(nd * nd) * n * n);
             const double *st = A_st.data();
             const std::complex<double> *rg = A_reg.data();
@@ -4818,7 +4854,9 @@ Block reg_moments_cplx(const std::vector<double> &arc, double a_w, cdouble k, in
     // the kernel and the einsum: the extension's own (momwire#1752 L4)
     const CF Rv = CF::borrow(R.buffer());
     const CF wua = borrow(wu, {nd, static_cast<nd::ssize_t>(n), static_cast<nd::ssize_t>(q)});
-    return Block::adopt(seg_seg_reg_moments_bspline_cplx(Rv, wua, k));
+    Block out = Block::adopt(seg_seg_reg_moments_bspline_cplx(Rv, wua, k));
+    add_same_edge_k2(out.data(), arc, 0, n, 0, n, nd, a_w, k, false, n_qp);
+    return out;
 }
 
 // `_seg_seg_reg_moments(arc, a, k, ...)` at a complex k under
@@ -4882,6 +4920,7 @@ Block reg_moments_cplx_toeplitz(double h, size_t n, double a_w, cdouble k, int d
                 }
                 row[(static_cast<size_t>(p) * nd + P) * M + j] = cdouble(ar, ai);
             }
+    add_same_edge_k2(row.data(), off, n - 1, n, 0, M, nd, a_w, k, false, n_qp);
     Block out(static_cast<size_t>(nd * nd) * n * n, false);
     for (size_t pq = 0; pq < static_cast<size_t>(nd * nd); pq++)
         for (size_t i = 0; i < n; i++)
@@ -4919,8 +4958,10 @@ Block reg_moments_real(const std::vector<double> &arc, double a_w, double k, int
     const std::vector<double> kv{k};
     const CF ka = borrow(kv, {1});
     const CF Rv = CF::borrow(R.buffer());
-    return Block::adopt(ek ? seg_seg_reg_moments_bspline_swept_ek(Rv, wua, ka, a_w)
-                           : seg_seg_reg_moments_bspline_swept(Rv, wua, ka));
+    Block out = Block::adopt(ek ? seg_seg_reg_moments_bspline_swept_ek(Rv, wua, ka, a_w)
+                                : seg_seg_reg_moments_bspline_swept(Rv, wua, ka));
+    add_same_edge_k2(out.data(), arc, 0, n, 0, n, nd, a_w, k, ek, n_qp);
+    return out;
 }
 
 // `numpy.searchsorted`-free `_schedule.runs`: a sorted index set's runs

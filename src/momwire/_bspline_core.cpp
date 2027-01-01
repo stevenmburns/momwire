@@ -43,12 +43,14 @@
 namespace py = mw::nd;
 
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <vector>
 #include "_stable_inline.h"
 
 #include "_bspline_static_moments_inline.h"
 #include "_bspline_static_far_inline.h"
+#include "_bspline_same_edge_k2_inline.h"
 // The extended-thin-wire static correction D_pq^EK (momwire#249's codegen,
 // wired in by #270 unit 1). Pulls in the J header itself; the duplicate
 // include above is harmless (`#pragma once`) and kept for legibility.
@@ -9087,6 +9089,19 @@ py::array_t<std::complex<double>> seg_seg_reg_moments_bspline_cplx(
     std::complex<double> k) {
     return ::seg_seg_reg_moments_bspline_cplx(R, wu_pow, k);
 }
+
+static std::atomic<int64_t> g_same_edge_k2_pairs{0};
+
+int64_t same_edge_k2_add(std::complex<double> *J, const std::complex<double> *ks, size_t n_k, int nd,
+                         const double *arc, size_t n_ends, const int64_t *rows, size_t nr, const int64_t *cols,
+                         size_t nc, double a, bool ek, const double *t01, const double *w01, size_t nq) {
+    const int64_t moved =
+        ::same_edge_k2::add(J, ks, n_k, nd, arc, n_ends, rows, nr, cols, nc, a, ek, t01, w01, nq);
+    g_same_edge_k2_pairs.fetch_add(moved, std::memory_order_relaxed);
+    return moved;
+}
+
+int64_t same_edge_k2_pairs() { return g_same_edge_k2_pairs.load(); }
 
 py::array_t<std::complex<double>> same_edge_corr_combine(
     py::array_t<double, py::array::c_style | py::array::forcecast> A_st,

@@ -131,6 +131,7 @@ from ._vec3 import dot3, norm3
 
 from ._bspline_static_moments import MAX_D as _BSPLINE_MOMENTS_MAX_D
 from ._bspline_ek_moments import D_ek_moment
+from ._bspline_same_edge_k2 import add_k2 as _add_k2_numpy
 from ._bspline_static_far import J_static_stable as J_static_moment
 from ._quadrature import leggauss
 from ._stable import expm1_neg_jkR as _expm1_neg_jkR
@@ -176,6 +177,14 @@ _HAVE_SAME_EDGE_GLUE_ACCEL = _acc is not None and all(
     hasattr(_acc, f)
     for f in ("toeplitz_gather_rows", "reg_distance_table", "same_edge_corr_combine")
 )
+# momwire#2471: the remainder's k^2 term on the pairs that hold its kink, its
+# grid sum replaced by the closed form (`_bspline_same_edge_k2`). The C++ twin
+# serves where the extension has it; `_HAVE_SAME_EDGE_K2_ACCEL = False` takes
+# the numpy reference, and `_SAME_EDGE_K2 = False` leaves the term to the
+# grid, which is the fill before #2471. Tests flip them, nothing else should:
+# the C++ fills read neither.
+_SAME_EDGE_K2 = True
+_HAVE_SAME_EDGE_K2_ACCEL = _acc is not None and hasattr(_acc, "same_edge_k2_add")
 # The extended-kernel twins of the two SAME-EDGE kernels (momwire#270 unit 1).
 # Separate capability flags, following the module's existing one-flag-per-
 # symbol pattern: an extension built before #270 lacks these symbols and the
@@ -300,14 +309,15 @@ MAX_D_SUPPORTED = _BSPLINE_MOMENTS_MAX_D
 # measurement (#553 U1 gate G-U1-7), not a hope. The GL rule's difficulty is
 # set by |k|·h, and at EQUAL |k|·h the in-medium remainder costs what the
 # free-space one costs: n_qp=4 relative error over |k|h ∈ [0.05, 5],
-# reduced kernel at Δ/a = 24, is 1.6e-04 → 2.3e-02 at real k₀ and
-# 1.6e-04 → 2.7e-02 at the worst SPEC k_m (soil B / 7 MHz, |k_m|/k₀ = 8.92)
-# — a spread of ≤1.15×, in both directions. The EK remainder is two to three
-# decades below that throughout (worst 3.4e-04 at |k|h = 5), so it never
-# sets the rule. What DOES change in the medium is h: a deck meshed against
-# the free-space wavelength runs at |k_m|h = |n|·|k₀|h — 8.9× the panel
-# phase at soil B / 7 MHz, i.e. ~0.70 rad on a 20-per-quarter-λ₀ mesh,
-# where n_qp=4 reads 2.5e-03 instead of 2.5e-04. That is the under-meshing
+# reduced kernel at Δ/a = 24, is 6e-10 → 8.5e-04 at real k₀ and
+# 6e-10 → 8.7e-04 at the worst SPEC k_m (|k_m|/k₀ up to 8.92) — a spread of
+# ≤1.07×, in both directions. (Before momwire#2471 took the k² term's kink off
+# the grid it was 1.6e-04 → 2.7e-02, ≤1.15×.) The EK remainder is at or below
+# that throughout (worst 3.9e-04 at |k|h = 5), so it never sets the rule. What
+# DOES change in the medium is h: a deck meshed against the free-space
+# wavelength runs at |k_m|h = |n|·|k₀|h — 8.9× the panel phase at soil B /
+# 7 MHz, i.e. ~0.70 rad on a 20-per-quarter-λ₀ mesh, where n_qp=4 reads
+# 1.9e-06 instead of 2.5e-09 (|n|³, the k⁴R³ kink). That is the under-meshing
 # U4 fixes by judging segment length against λ_m; it is a MESHING defect,
 # not a quadrature-order one, and escalating n_qp here would paper over it.
 # (It also could not live here: `n_qp` sizes the k-INDEPENDENT geometry
@@ -952,6 +962,7 @@ def _seg_seg_reg_geometry(
     wu_pow = w_q[None, :, :] * u_pow
 
     geo = {"R": R, "wu_pow": wu_pow, "N": N, "n_qp": n_qp, "a": a, "ek": ek}
+    geo["k2"] = (seg_endpoints, np.arange(r0, r1), np.arange(N))
     if rows is not None:
         # `wu_pow` stays the COLUMN side so every existing reader keeps its
         # meaning; the row side is additive. `_seg_seg_reg_moments_from_geometry`
@@ -1033,8 +1044,9 @@ def _toeplitz_reg_gather(table, geo):
 
 
 def _seg_seg_reg_nodes(seg_endpoints, max_d, n_qp):
-    """(s_q, wu_pow): one edge's quadrature nodes in arc length, (N, n_qp),
-    and weight-folded local powers, (max_d+1, N, n_qp) -- the O(N) half of
+    """(s_q, wu_pow, ends): one edge's quadrature nodes in arc length,
+    (N, n_qp), weight-folded local powers, (max_d+1, N, n_qp), and the segment
+    ends they came from -- the O(N) half of
     `_seg_seg_reg_geometry`, element for element its arithmetic, for a caller
     that pairs the segments itself (`_seg_seg_reg_geometry_pairs`)."""
     gl_xi, gl_w = leggauss(n_qp)
@@ -1047,7 +1059,7 @@ def _seg_seg_reg_nodes(seg_endpoints, max_d, n_qp):
     u_q = (t01[None, :] * h_seg[:, None]) * np.ones((N, 1))
     w_q = (w01[None, :] * h_seg[:, None]) * np.ones((N, 1))
     u_pow = np.stack([_upow(u_q, p) for p in range(max_d + 1)], axis=0)
-    return s_q, w_q[None, :, :] * u_pow
+    return s_q, w_q[None, :, :] * u_pow, seg_endpoints
 
 
 def _seg_seg_reg_geometry_pairs(nodes, a, n_qp, rows, cols, *, ek=None):
@@ -1058,7 +1070,7 @@ def _seg_seg_reg_geometry_pairs(nodes, a, n_qp, rows, cols, *, ek=None):
     one the square table holds for that pair, so a pair's moment does not
     depend on which other pairs share the call (the exact-kernel base dedup,
     momwire#1421, evaluates its representative pairs this way)."""
-    s_q, wu_pow = nodes
+    s_q, wu_pow, seg_endpoints = nodes
     R = s_q[rows].ravel()[:, None] - s_q[cols].ravel()[None, :]
     R *= R
     R += a * a
@@ -1072,6 +1084,7 @@ def _seg_seg_reg_geometry_pairs(nodes, a, n_qp, rows, cols, *, ek=None):
         "ek": ek,
         "wu_row": np.ascontiguousarray(wu_pow[:, rows, :]),
         "n_row": len(rows),
+        "k2": (seg_endpoints, rows, cols),
     }
 
 
@@ -1172,17 +1185,52 @@ def _reg_cplx_einsum(wu_row, G_block, wu_pow):
     return out
 
 
+@lru_cache(maxsize=None)
+def _unit_rule(n_qp):
+    """Gauss-Legendre nodes and weights on [0, 1]."""
+    gl_xi, gl_w = leggauss(n_qp)
+    return 0.5 * (gl_xi + 1.0), 0.5 * gl_w
+
+
+def _add_same_edge_k2(J, ks, geo):
+    """Put the closed-form k^2 term into the remainder's moments `J`, shape
+    (n_k, nd, nd, n_row, n_col), in place (momwire#2471).
+
+    Every remainder a Python fill forms passes here once, whichever kernel
+    evaluated its grid. The Toeplitz form's offset row does too, before it is
+    gathered."""
+    if not _SAME_EDGE_K2:
+        return J
+    ek = geo.get("ek")
+    a = geo["a"]
+    if ek is not None and _ek_radius(ek, a) != a:
+        return J  # two radii in one factor: no closed form here, no caller
+    arc, rows, cols = geo["k2"]
+    add = _acc.same_edge_k2_add if _HAVE_SAME_EDGE_K2_ACCEL else _add_k2_numpy
+    # The binding casts ks, arc, rows and cols itself; J it takes as it is.
+    add(J, ks, arc, rows, cols, a, ek is not None, *_unit_rule(geo["n_qp"]))
+    return J
+
+
 def _seg_seg_reg_moments_from_geometry(geo, k):
-    """Per-k smooth-kernel moment block from a `_seg_seg_reg_geometry` dict.
+    """Per-k smooth-kernel moment block: the grid's
+    (`_seg_seg_reg_grid_moments`) with the k^2 term in closed form
+    (`_add_same_edge_k2`)."""
+    if geo.get("toeplitz"):
+        return _toeplitz_reg_gather(
+            _seg_seg_reg_moments_from_geometry(geo["row"], k), geo
+        )
+    J = np.ascontiguousarray(_seg_seg_reg_grid_moments(geo, k))
+    return _add_same_edge_k2(J[None], [k], geo)[0]
+
+
+def _seg_seg_reg_grid_moments(geo, k):
+    """Per-k smooth-kernel grid sum from a dense `_seg_seg_reg_geometry` dict.
 
     `k` may be the in-medium complex wavenumber (momwire#553 unit 1); the
     geometry dict is k-independent and so serves both. A complex k takes
     the numpy branches below — the C++ twins are `double`-typed.
     """
-    if geo.get("toeplitz"):
-        return _toeplitz_reg_gather(
-            _seg_seg_reg_moments_from_geometry(geo["row"], k), geo
-        )
     R = geo["R"]
     wu_pow = geo["wu_pow"]
     N = geo["N"]
@@ -1285,7 +1333,23 @@ def _seg_seg_reg_moments_from_geometry(geo, k):
 
 
 def _seg_seg_reg_moments_from_geometry_swept(geo, k_array, max_chunk_bytes=256 << 20):
-    """Batched `_seg_seg_reg_moments_from_geometry` over a vector of k.
+    """Batched `_seg_seg_reg_moments_from_geometry` over a vector of k: the
+    swept grid (`_seg_seg_reg_grid_moments_swept`) with each k's k^2 term in
+    closed form (`_add_same_edge_k2`)."""
+    k_array = _k_array_asarray(k_array)
+    if geo.get("toeplitz"):
+        # One O(N) row per k (the swept kernels take no window); the gather
+        # makes each k's (N, N) block.
+        rows = [_seg_seg_reg_moments_from_geometry(geo["row"], kk) for kk in k_array]
+        return _toeplitz_reg_gather(np.stack(rows), geo)
+    J = np.ascontiguousarray(
+        _seg_seg_reg_grid_moments_swept(geo, k_array, max_chunk_bytes)
+    )
+    return _add_same_edge_k2(J, k_array, geo)
+
+
+def _seg_seg_reg_grid_moments_swept(geo, k_array, max_chunk_bytes):
+    """Batched `_seg_seg_reg_grid_moments` over a vector of k.
 
     Returns (n_k, max_d+1, max_d+1, N, N). The only k-dependent factor is the
     phase `exp(-jkR)`, so R and the weighted powers are reused across the
@@ -1298,14 +1362,6 @@ def _seg_seg_reg_moments_from_geometry_swept(geo, k_array, max_chunk_bytes=256 <
     it for the whole sweep is cheap relative to the per-k full-J the caller
     already materializes.
     """
-    if geo.get("toeplitz"):
-        # One O(N) row per k (the swept kernels take no window); the gather
-        # makes each k's (N, N) block.
-        rows = [
-            _seg_seg_reg_moments_from_geometry(geo["row"], kk)
-            for kk in _k_array_asarray(k_array)
-        ]
-        return _toeplitz_reg_gather(np.stack(rows), geo)
     R = geo["R"]
     wu_pow = geo["wu_pow"]
     N = geo["N"]

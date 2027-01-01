@@ -350,7 +350,11 @@ SYM4 = Path(__file__).parent / "fixtures" / "elt_whip_sym4_1897.json.gz"
 # re-integrated on the graded rule. Was 52.69660490031302 -
 # 2.6800239511717168j; the dense and sector routes agree on the new value
 # to the tenth digit (Haswell, scratch/2296-close-parallel/probe4_sym4_r2.log).
-SYM4_DENSE = complex(52.68947350896863, -2.6827824868553627)
+# momwire#2471 (the same-edge k^2 term in closed form) moved it 6.4e-5, from
+# 52.68947350896863 - 2.6827824868553627j: dense and sector agree to 6e-14
+# again, same-edge order 16 is 1.2e-8 away and the old grid at order 32 is
+# 7.3e-7 away (scratch/2471-same-edge-k2/sym4.txt).
+SYM4_DENSE = complex(52.69280295345922, -2.6823195692803665)
 
 
 @pytest.mark.slow
@@ -388,4 +392,4 @@ def test_sym4_solves_on_the_route_and_matches_the_dense_answer():
     omega = 2 * math.pi * 299792458.0 / doc["wavelength"]
     z = loaded_zin(Y, 1 / (1j * omega * doc["post_c_farad"]))
     assert abs(z - SYM4_DENSE) / abs(SYM4_DENSE) <= Z_TOL, z
-    assert f"{z.real:.4f} {z.imag:.4f}" == "52.6895 -2.6828"
+    assert f"{z.real:.4f} {z.imag:.4f}" == "52.6928 -2.6823"
