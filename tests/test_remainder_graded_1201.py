@@ -77,8 +77,13 @@ REF_GRAZE = complex(67.97378384148101, -249.14155867376832)
 # from it (probe5_screen12.log).
 # The 12-radial surface screen (N6LF's vertical at h = 2a, momwire#1131):
 #   c = 4  : 60.15478254278222 + 15.47475334852228j
+#   c = 8  : 60.15478760970994 + 15.47474974867526j
+#                                       (c = 4..8 spread 1.0e-7 of |Z|)
+# and with the same-edge k^2 term in closed form (momwire#2471, as REF_GRAZE;
+# with it off c = 8 reads the old value to 1.2e-7):
+#   c = 4  : 60.15481131861307 + 15.474769239510112j
 #   c = 8  : REF_12                     (c = 4..8 spread 1.0e-7 of |Z|)
-REF_12 = complex(60.15478760970994, 15.47474974867526)
+REF_12 = complex(60.1548163851667, 15.474765639720081)
 # The 48-radial surface screen, the deck #1201 was filed on:
 #   c = 4  : REF_48                     (3980 s; on the 10 % ladder the
 #            strict-guard c = 4, the issue's 37.87219022578941 +
