@@ -1516,13 +1516,12 @@ NE coordinate system <c> (spherical) is not supported by this engine; rectangula
 NE over the GN 0 reflection-coefficient ground is not supported by this engine (a reflection coefficient is a far-field construction); GN 2, the Sommerfeld ground, serves the near field
 ```
 
-Over `GN 2` three more cells refuse at solve time, each by name, because each
-needs the geometry: a grid point **below** the ground (the field in the soil is
-the transmitted one, which this composition is not); a grid point **on a wire's
-ground contact** (the field there is singular — the image cancels the contact
-charge only by `2/(1+ε̃)` — and no sampling of it converges); and any grid on a
-deck with a **buried** wire (the point evaluator serves sources above the
-interface only, momwire#524 phase 3).
+Over `GN 2` a grid point **below** the ground is answered, and so is any grid on
+a deck with a **buried** wire (momwire#1659). One cell refuses at solve time, by
+name: a grid point **on a wire's ground contact**. The field there is singular,
+because the image cancels the contact charge only by `2/(1+ε̃)`, and no sampling
+of it converges. The standalone executable, which runs without Python, declines
+a point below the ground as not served by that build.
 
 ## NH — near magnetic field
 
