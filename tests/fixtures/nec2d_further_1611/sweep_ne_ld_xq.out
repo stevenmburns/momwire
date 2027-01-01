@@ -1,0 +1,290 @@
+1
+
+
+
+                                 *********************************************
+
+                                    NUMERICAL ELECTROMAGNETICS CODE (NEC-2D)
+
+                                 *********************************************
+
+
+
+
+                                     - - - - COMMENTS - - - -
+
+
+                          further tables, NEC-2D                                                     
+
+
+
+
+                                 - - - STRUCTURE SPECIFICATION - - -
+
+                                     COORDINATES MUST BE INPUT IN
+                                     METERS OR BE SCALED TO METERS
+                                     BEFORE STRUCTURE INPUT IS ENDED
+
+
+  WIRE                                                                               NO. OF    FIRST  LAST     TAG
+  NO.        X1         Y1         Z1          X2         Y2         Z2      RADIUS   SEG.     SEG.   SEG.     NO.
+     1    0.00000    0.00000   -2.50000     0.00000    0.00000    2.50000    0.00100      9        1     9       1
+
+   TOTAL SEGMENTS USED=    9     NO. SEG. IN A SYMMETRIC CELL=    9     SYMMETRY FLAG=  0
+
+
+         - MULTIPLE WIRE JUNCTIONS -
+ JUNCTION    SEGMENTS  (- FOR END 1, + FOR END 2)
+  NONE
+
+
+
+
+                                 - - - - SEGMENTATION DATA - - - -
+
+                                        COORDINATES IN METERS
+
+                         I+ AND I- INDICATE THE SEGMENTS BEFORE AND AFTER I
+
+
+  SEG.   COORDINATES OF SEG. CENTER     SEG.     ORIENTATION ANGLES    WIRE    CONNECTION DATA   TAG
+  NO.       X         Y         Z       LENGTH     ALPHA     BETA      RADIUS    I-   I    I+    NO.
+     1   0.00000   0.00000  -2.22222   0.55556   90.00000   0.00000   0.00100     0    1    2      1
+     2   0.00000   0.00000  -1.66667   0.55556   90.00000   0.00000   0.00100     1    2    3      1
+     3   0.00000   0.00000  -1.11111   0.55556   90.00000   0.00000   0.00100     2    3    4      1
+     4   0.00000   0.00000  -0.55556   0.55556   90.00000   0.00000   0.00100     3    4    5      1
+     5   0.00000   0.00000   0.00000   0.55556   90.00000   0.00000   0.00100     4    5    6      1
+     6   0.00000   0.00000   0.55556   0.55556   90.00000   0.00000   0.00100     5    6    7      1
+     7   0.00000   0.00000   1.11111   0.55556   90.00000   0.00000   0.00100     6    7    8      1
+     8   0.00000   0.00000   1.66667   0.55556   90.00000   0.00000   0.00100     7    8    9      1
+     9   0.00000   0.00000   2.22222   0.55556   90.00000   0.00000   0.00100     8    9    0      1
+
+
+
+
+
+
+ ***** DATA CARD NO.  1   EX   0     1     5     0  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** DATA CARD NO.  2   FR   0     3     0     0  2.80000E+01  1.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** DATA CARD NO.  3   NE   0     2     1     1 -1.00000E+00  0.00000E+00  0.00000E+00  2.00000E+00  0.00000E+00  0.00000E+00
+ ***** DATA CARD NO.  4   LD   4     1     5     5  5.00000E+01  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+ ***** DATA CARD NO.  5   XQ   0     0     0     0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 2.8000E+01 MHZ
+                                    WAVELENGTH= 1.0707E+01 METERS
+
+
+
+
+                    APPROXIMATE INTEGRATION EMPLOYED FOR SEGMENTS MORE THAN   1.000 WAVELENGTHS APART
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+
+       LOCATION          RESISTANCE   INDUCTANCE  CAPACITANCE       IMPEDANCE (OHMS)     CONDUCTIVITY    TYPE
+    ITAG FROM THRU          OHMS        HENRYS       FARADS        REAL      IMAGINARY    MHOS/METER
+
+       1    5    5                                             5.0000E+01                             FIXED IMPEDANCE 
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                            FREE SPACE
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+     1     5 1.00000E+00 0.00000E+00 7.40473E-03 3.06863E-03 1.15255E+02-4.77633E+01 7.40473E-03 3.06863E-03 3.70237E-03
+
+
+
+                             - - - CURRENTS AND LOCATION - - -
+
+                                 DISTANCES IN WAVELENGTHS
+
+
+  SEG.  TAG    COORD. OF SEG. CENTER     SEG.            - - - CURRENT (AMPS) - - -
+  NO.   NO.     X        Y        Z      LENGTH     REAL        IMAG.       MAG.        PHASE
+     1    1   0.0000   0.0000  -0.2075  0.05189   1.4360E-03  4.9379E-04  1.5185E-03   18.976
+     2    1   0.0000   0.0000  -0.1557  0.05189   3.8553E-03  1.3771E-03  4.0939E-03   19.656
+     3    1   0.0000   0.0000  -0.1038  0.05189   5.7308E-03  2.1382E-03  6.1167E-03   20.461
+     4    1   0.0000   0.0000  -0.0519  0.05189   6.9538E-03  2.7373E-03  7.4731E-03   21.487
+     5    1   0.0000   0.0000   0.0000  0.05189   7.4047E-03  3.0686E-03  8.0154E-03   22.510
+     6    1   0.0000   0.0000   0.0519  0.05189   6.9538E-03  2.7373E-03  7.4731E-03   21.487
+     7    1   0.0000   0.0000   0.1038  0.05189   5.7308E-03  2.1382E-03  6.1167E-03   20.461
+     8    1   0.0000   0.0000   0.1557  0.05189   3.8553E-03  1.3771E-03  4.0939E-03   19.656
+     9    1   0.0000   0.0000   0.2075  0.05189   1.4360E-03  4.9379E-04  1.5185E-03   18.976
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 3.7024E-03 WATTS
+                                           RADIATED POWER= 2.0962E-03 WATTS
+                                           STRUCTURE LOSS= 1.6062E-03 WATTS
+                                           NETWORK LOSS  = 0.0000E+00 WATTS
+                                           EFFICIENCY    =  56.62 PERCENT
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 2.9000E+01 MHZ
+                                    WAVELENGTH= 1.0338E+01 METERS
+
+
+
+
+                    APPROXIMATE INTEGRATION EMPLOYED FOR SEGMENTS MORE THAN   1.000 WAVELENGTHS APART
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+
+       LOCATION          RESISTANCE   INDUCTANCE  CAPACITANCE       IMPEDANCE (OHMS)     CONDUCTIVITY    TYPE
+    ITAG FROM THRU          OHMS        HENRYS       FARADS        REAL      IMAGINARY    MHOS/METER
+
+       1    5    5                                             5.0000E+01                             FIXED IMPEDANCE 
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                            FREE SPACE
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+     1     5 1.00000E+00 0.00000E+00 8.20036E-03 6.50491E-05 1.21938E+02-9.67270E-01 8.20036E-03 6.50491E-05 4.10018E-03
+
+
+
+                             - - - CURRENTS AND LOCATION - - -
+
+                                 DISTANCES IN WAVELENGTHS
+
+
+  SEG.  TAG    COORD. OF SEG. CENTER     SEG.            - - - CURRENT (AMPS) - - -
+  NO.   NO.     X        Y        Z      LENGTH     REAL        IMAG.       MAG.        PHASE
+     1    1   0.0000   0.0000  -0.2150  0.05374   1.6006E-03 -9.6546E-05  1.6035E-03   -3.452
+     2    1   0.0000   0.0000  -0.1612  0.05374   4.3055E-03 -2.0434E-04  4.3103E-03   -2.717
+     3    1   0.0000   0.0000  -0.1075  0.05374   6.3974E-03 -2.0538E-04  6.4007E-03   -1.839
+     4    1   0.0000   0.0000  -0.0537  0.05374   7.7378E-03 -9.4843E-05  7.7384E-03   -0.702
+     5    1   0.0000   0.0000   0.0000  0.05374   8.2004E-03  6.5049E-05  8.2006E-03    0.454
+     6    1   0.0000   0.0000   0.0537  0.05374   7.7378E-03 -9.4843E-05  7.7384E-03   -0.702
+     7    1   0.0000   0.0000   0.1075  0.05374   6.3974E-03 -2.0538E-04  6.4007E-03   -1.839
+     8    1   0.0000   0.0000   0.1612  0.05374   4.3055E-03 -2.0434E-04  4.3103E-03   -2.717
+     9    1   0.0000   0.0000   0.2150  0.05374   1.6006E-03 -9.6546E-05  1.6035E-03   -3.452
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 4.1002E-03 WATTS
+                                           RADIATED POWER= 2.4189E-03 WATTS
+                                           STRUCTURE LOSS= 1.6813E-03 WATTS
+                                           NETWORK LOSS  = 0.0000E+00 WATTS
+                                           EFFICIENCY    =  59.00 PERCENT
+
+
+
+
+                                 - - - - - - FREQUENCY - - - - - -
+
+                                    FREQUENCY= 3.0000E+01 MHZ
+                                    WAVELENGTH= 9.9933E+00 METERS
+
+
+
+
+                    APPROXIMATE INTEGRATION EMPLOYED FOR SEGMENTS MORE THAN   1.000 WAVELENGTHS APART
+
+
+
+                               - - - STRUCTURE IMPEDANCE LOADING - - -
+
+
+       LOCATION          RESISTANCE   INDUCTANCE  CAPACITANCE       IMPEDANCE (OHMS)     CONDUCTIVITY    TYPE
+    ITAG FROM THRU          OHMS        HENRYS       FARADS        REAL      IMAGINARY    MHOS/METER
+
+       1    5    5                                             5.0000E+01                             FIXED IMPEDANCE 
+
+
+
+                                  - - - ANTENNA ENVIRONMENT - - -
+
+                                            FREE SPACE
+
+
+
+                                - - - MATRIX TIMING - - -
+
+                        FILL=    0.000 SEC.,  FACTOR=    0.000 SEC.
+
+
+
+                                          - - - ANTENNA INPUT PARAMETERS - - -
+
+   TAG   SEG.    VOLTAGE (VOLTS)         CURRENT (AMPS)         IMPEDANCE (OHMS)        ADMITTANCE (MHOS)      POWER
+   NO.   NO.    REAL        IMAG.       REAL        IMAG.       REAL        IMAG.       REAL        IMAG.     (WATTS)
+     1     5 1.00000E+00 0.00000E+00 6.88881E-03-2.41802E-03 1.29240E+02 4.53640E+01 6.88881E-03-2.41802E-03 3.44440E-03
+
+
+
+                             - - - CURRENTS AND LOCATION - - -
+
+                                 DISTANCES IN WAVELENGTHS
+
+
+  SEG.  TAG    COORD. OF SEG. CENTER     SEG.            - - - CURRENT (AMPS) - - -
+  NO.   NO.     X        Y        Z      LENGTH     REAL        IMAG.       MAG.        PHASE
+     1    1   0.0000   0.0000  -0.2224  0.05559   1.3515E-03 -5.9174E-04  1.4754E-03  -23.646
+     2    1   0.0000   0.0000  -0.1668  0.05559   3.6437E-03 -1.5358E-03  3.9542E-03  -22.856
+     3    1   0.0000   0.0000  -0.1112  0.05559   5.4137E-03 -2.1764E-03  5.8348E-03  -21.901
+     4    1   0.0000   0.0000  -0.0556  0.05559   6.5293E-03 -2.4602E-03  6.9774E-03  -20.646
+     5    1   0.0000   0.0000   0.0000  0.05559   6.8888E-03 -2.4180E-03  7.3009E-03  -19.341
+     6    1   0.0000   0.0000   0.0556  0.05559   6.5293E-03 -2.4602E-03  6.9774E-03  -20.646
+     7    1   0.0000   0.0000   0.1112  0.05559   5.4137E-03 -2.1764E-03  5.8348E-03  -21.901
+     8    1   0.0000   0.0000   0.1668  0.05559   3.6437E-03 -1.5358E-03  3.9542E-03  -22.856
+     9    1   0.0000   0.0000   0.2224  0.05559   1.3515E-03 -5.9174E-04  1.4754E-03  -23.646
+
+
+
+                                        - - - POWER BUDGET - - -
+
+                                           INPUT POWER   = 3.4444E-03 WATTS
+                                           RADIATED POWER= 2.1118E-03 WATTS
+                                           STRUCTURE LOSS= 1.3326E-03 WATTS
+                                           NETWORK LOSS  = 0.0000E+00 WATTS
+                                           EFFICIENCY    =  61.31 PERCENT
+ ***** DATA CARD NO.  6   EN   0     0     0     0  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00
+
+ RUN TIME =     0.001
