@@ -1,0 +1,9 @@
+201 shipped breaks 0 unknowns 201 1.00 s 75 MB
+201 tagged breaks 1 unknowns 203 0.60 s 76 MB
+201 all breaks 201 unknowns 603 2.10 s 85 MB
+1001 shipped breaks 0 unknowns 1001 6.38 s 532 MB
+1001 tagged breaks 1 unknowns 1003 5.22 s 313 MB
+1001 all breaks 1001 unknowns 3003 28.20 s 454 MB
+2001 shipped breaks 0 unknowns 2001 26.55 s 372 MB
+2001 tagged breaks 1 unknowns 2003 19.01 s 400 MB
+2001 all breaks 2001 unknowns 6003 106.04 s 1160 MB
