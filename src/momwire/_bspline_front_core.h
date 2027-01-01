@@ -62,6 +62,10 @@ struct WireArgs {
     struct Feed {
         int64_t wire = 0;
         double arc = 0;
+        // `feed_loads` (momwire#2407): equal for equal loads, -1 with none;
+        // whether the load is all the feed is for
+        int64_t load = -1;
+        bool load_only = false;
     };
     std::vector<Feed> feeds;
     struct Gap {
@@ -144,13 +148,15 @@ Geometry build_geometry(const std::vector<std::vector<double>> &polylines,
 // 2: `_feed_refine_sites`, per wire the caller's segments whose centre
 // carries a kept point port (read off `args`' wires, counts and feeds
 // alone). Every feed is a port: a source, a lumped load, a TL / NT end.
-// `ports[i]` is `_feed_break_ports`: feed i is broken. A port within one
-// segment of another on its wire (a RUN: an LD over a range, a spread feed)
-// is not, silently; nor is a port on neither a knot nor a segment centre,
-// or on a wire's end, or one whose solved segments beside the break are
-// under FEED_BREAK_MIN_H_OVER_A radii: `declined` (Python solves it as
-// off, with a FeedBreakDeclined warning when the feature was asked for). `on_knot` is set when a kept port sits on an
-// interior knot (broken there with no halving).
+// `ports[i]` is `_feed_break_ports`: feed i is broken, whatever its
+// neighbours are. A port that is only a load with an equal load within one
+// segment of it on its wire (a SPREAD LOAD: an LD over a range,
+// `_feed_spread_loads`) is not, silently; nor is a port on neither a knot nor
+// a segment centre, or on a wire's end, or one whose solved segments beside
+// the break are under FEED_BREAK_MIN_H_OVER_A radii: `declined` (Python
+// solves it as off, with a FeedBreakDeclined warning when the feature was
+// asked for). `on_knot` is set when a kept port sits on an interior knot
+// (broken there with no halving).
 // The guard holds only where the exact kernel does not run on the deck as
 // broken (`_feed_break_kernel_runs`), which the caller decides: with
 // `keep_short` a port under the guard is kept and `short_kept` set, so the

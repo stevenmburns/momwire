@@ -1621,14 +1621,23 @@ class BSplineSolver(
         that segment solved as two halves with the break between them;
         `currents_at_knots`, `current_slopes` and the printouts still answer
         on the caller's segments (at the break the slope reads as the mean
-        of its two sides). A port within one segment of another on its wire
-        (a run: an LD over a range of segments, a spread feed) is not
-        broken. A port on neither a knot nor a centre is solved as off,
+        of its two sides). Every port is broken whatever its neighbours are,
+        so a port added to a wire never takes the break from another; the
+        one exception is a spread load, which `feed_loads` names. A port on
+        neither a knot nor a centre is solved as off,
         with a `FeedBreakDeclined` warning; the segment and smoothed feed
         models, and degree 1, are unchanged. A distributed load
         (`distributed_rlc`, `wire_conductivity`) is a material, not a port,
         and is never broken. A deck it breaks declines the
         rotational-symmetry sector route, and `port_sites` refuses it.
+    feed_loads : None, or one entry per feed (momwire#2407), read by
+        `feed_break` alone: None for a feed with no lumped load, else
+        ``(key, only)`` -- `key` equal for equal loads, `only` True when the
+        load is all the feed is for (no source and no TL / NT end). An
+        `only` load with an equal load within one segment of it on its wire
+        is part of a load spread along the wire (an LD over a range of
+        segments) and is left smooth. `momwire.deck` passes it; without it
+        every feed is a point and is broken.
     junctions : list of [(wire_idx, "start"|"end"), ...] tuples, each entry
         one junction node where K wire endpoints meet.
     n_qp_pair : Gauss-Legendre nodes per segment per axis for CROSS-EDGE and
@@ -1970,6 +1979,9 @@ class BSplineSolver(
     # This family's name in the feature registry (`_features.SOLVERS`,
     # `Feature.solvers`): which features it honours (momwire#1980).
     FEATURE_SOLVER = "bspline"
+    # `momwire.deck` names the ports that carry a lumped load (`feed_loads`,
+    # momwire#2407) to a family that says so here; the subclasses inherit it.
+    takes_feed_loads = True
 
     # momwire#396: everything is served on its own — three of the four
     # refusals are `use_singular_enrichment` combinations (`__init__`'s
@@ -2116,6 +2128,7 @@ class BSplineSolver(
         pair_reuse=None,
         mixed_lu=None,
         feed_break=None,
+        feed_loads=None,
         bend_exact_kernel=None,
         factored_columns=None,
         height_sheet_recal=None,
@@ -2317,6 +2330,14 @@ class BSplineSolver(
         # Asked for (keyword True or variable on), not merely on by default:
         # only then is a decline worth a warning (`FeedBreakDeclined`).
         self._feed_break_asked = _features.requested("feed_break", feed_break) is True
+        # Which feeds carry a deck's lumped load, for the spread-load rule of
+        # `_feed_refine_sites`; read nowhere else.
+        self._feed_loads = None if feed_loads is None else tuple(feed_loads)
+        if self._feed_loads is not None and len(self._feed_loads) != len(feeds or ()):
+            raise ValueError(
+                f"feed_loads needs one entry per feed: got "
+                f"{len(self._feed_loads)} for {len(feeds or ())} feeds"
+            )
         self._feed_break_cache = None
         # the sibling breaks `_feed_refine_sites` places (momwire#2407)
         self._feed_break_siblings = ()
@@ -3906,16 +3927,21 @@ class BSplineSolver(
         centre-addressed paths a lumped load (LD 0, 1, 4) or a TL / NT end,
         each of which the deck front ends hand over as a 0 V feed. Each is a
         delta gap with a voltage jump, so the charge jumps there as at a
-        source. A port on a knot needs no refinement. Two kinds are solved
-        without the break (`_feed_break_ports` leaves them out):
+        source, whatever sits on the next segment: a port's neighbours do
+        not decide its break, or adding a port (a 0 V source, electrically
+        nothing) would move the answer at another. A port on a knot needs no
+        refinement. Two kinds are solved without the break
+        (`_feed_break_ports` leaves them out):
 
-        - a RUN: a port within one segment of another port on the same wire
-          (half-segment positions at most 2 apart). An LD over a range of
-          segments (one lumped load per segment, NEC's reading) or a feed
-          spread over sub-feeds is a distributed excitation, not a point
-          discontinuity, and breaking every member doubles the unknowns for
-          no measured gain (scratch/2407-sites/PLAN.md). Silent: it is the
-          rule, not a refusal.
+        - a SPREAD LOAD: a port that is only a load, with an equal load
+          within one segment of it on its wire (half-segment positions at
+          most 2 apart), as `feed_loads` says. That is how NEC spells a load
+          over a range of segments, one lumped load on each; it stands for
+          an impedance along the wire, whose charge does not jump, and
+          smooth it is nearer that limit than broken, at a third of the
+          unknowns (scratch/2407-neighbour/NOTES.md). A source or a TL / NT
+          end in or beside one is still a point. Silent: it is the rule,
+          not a refusal.
         - a port neither on a knot nor on a segment centre, or on a wire's
           end, and a port whose solved segments beside the break would be
           under `FEED_BREAK_MIN_H_OVER_A` radii where the exact ring kernel
@@ -3978,15 +4004,13 @@ class BSplineSolver(
         # guard reads under FEED_BREAK_MIN_H_OVER_A radii, with that ratio.
         clear = []
         short = []
+        spread = self._feed_spread_loads(placed)
         for i, p in enumerate(placed):
             if p is None:
                 continue
             w, u, h = p
-            if any(
-                j != i and q is not None and q[0] == w and abs(q[1] - u) <= 2
-                for j, q in enumerate(placed)
-            ):
-                continue  # a run
+            if i in spread:
+                continue
             # the guard: the solved segments beside the break
             a = float(self._radius_per_wire[w])
             h_s = (
@@ -4037,13 +4061,38 @@ class BSplineSolver(
             )
         return out
 
+    def _feed_spread_loads(self, placed):
+        """The feeds that are members of a load spread along a wire
+        (`_feed_refine_sites`; `placed` as there): only a load, with an
+        equal load within one segment on the same wire. The neighbour may
+        carry a source too: a source inside a range does not make points of
+        the loads beside it."""
+        loads = self._feed_loads
+        if loads is None:
+            return frozenset()
+        at: dict[tuple, list] = {}
+        for i, (p, load) in enumerate(zip(placed, loads, strict=True)):
+            if p is not None and load is not None:
+                at.setdefault((p[0], p[1]), []).append(i)
+        return frozenset(
+            i
+            for (w, u), here in at.items()
+            for i in here
+            if loads[i][1]
+            and any(
+                j != i and loads[j][0] == loads[i][0]
+                for v in range(u - 2, u + 3)
+                for j in at.get((w, v), ())
+            )
+        )
+
     def _feed_refine_commit(self, broken, placed):
         """`_feed_refine_sites`' result for the ports `broken` (``[(feed
         index, wire, u)]``), kept as this solver's: `_feed_break_ports`,
         `_feed_break_at`, `_feed_on_knot`, the sibling breaks of exactly
         these ports (`_feed_break_siblings`; `placed` is every feed's
-        placement, for the rule that keeps a sibling break off a port of the
-        sibling's own) and the cache. Called again when the short ports are
+        placement, for the rule that keeps a sibling break off a wire fed
+        on no site) and the cache. Called again when the short ports are
         declined, so a declined port's siblings are not broken."""
         ports = set()
         kept: dict[int, int] = {}
@@ -4141,8 +4190,8 @@ class BSplineSolver(
         lone fed radial under the split or a mirror group is too, since
         `_feed_refine_commit` breaks every break's images under the deck's
         own symmetry alike (`_congruent_elements.image_sites`); it steps
-        aside where an image cannot take its break (a port of its own beside
-        the site), which leaves the images all unbroken.
+        aside where an image cannot take its break (a wire fed on no knot
+        or centre), which leaves the images all unbroken.
 
         The breaks were placed on the deck's own wires, before the map was
         read. A map that solves a symmetric idealisation moves each wire by up

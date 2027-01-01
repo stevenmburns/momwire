@@ -1,0 +1,16 @@
+CM momwire#2407 invented: a feed inside a load range (segments 9-13, fed 11),
+CM a coil (4) beside an unequal load (5) and a TL end (17) beside a load (18)
+CE
+GW 1,21,0.,-5.,10.,0.,5.,10.,.001
+GW 2,15,3.,-4.,10.,3.,4.,10.,.001
+GE 0,-1
+LD 0,1,9,13,20.,0.,0.
+LD 0,1,4,4,0.,2.E-5,0.
+LD 0,1,5,5,30.,0.,0.
+LD 0,1,18,18,50.,0.,0.
+TL 1,17,2,8,450.,3.,0.,0.,0.,0.
+FR 0,1,0,0,14.2
+GN -1
+EX 0,1,11,0,1.,0.
+XQ 0
+EN

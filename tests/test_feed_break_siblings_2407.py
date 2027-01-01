@@ -116,14 +116,26 @@ def test_an_element_of_another_shape_is_not_a_sibling():
     assert {w for w, _u in _siblings(s)} == {1}
 
 
-def test_no_sibling_break_beside_a_port_of_its_own():
-    """A 0 V port (a load's spelling) one segment from the corresponding
-    site on wire 2: that site is not broken there (the run rule's reach), and
-    the port's own break is carried to wire 1 but not beside the feed."""
+def test_a_port_of_its_own_does_not_stop_a_sibling_break():
+    """A 0 V port one segment from the corresponding site on wire 2: both
+    sites are broken there, and on every other wire, the feed's included, as
+    the two ports would be on one wire (momwire#2407, a neighbour decides no
+    break). Every wire ends with segments 9, 10 and 11 halved (the mirror
+    image of 11 is 9)."""
     h = 10.0 / 21
     s = _solver(**_dipoles(feeds=((0, 10.5 * h), (2, 11.5 * h))))
     # wire 1 is reversed: centre 10 maps to 10, segment 11 to 9
-    assert _siblings(s) == [(1, 19), (1, 21)]
+    assert sorted(_siblings(s)) == [
+        (0, 19), (0, 23), (1, 19), (1, 21), (1, 23), (2, 19), (2, 21)
+    ]  # fmt: skip
+    assert s._feed_refine_sites() == {w: (9, 10, 11) for w in range(3)}
+
+
+def test_a_wire_fed_off_any_site_takes_no_sibling_break():
+    h = 10.0 / 21
+    with pytest.warns(bs.FeedBreakDeclined):
+        s = _solver(**_dipoles(feeds=((0, 10.5 * h), (2, 11.3 * h))))
+    assert _siblings(s) == [(1, 21)]
 
 
 def test_the_extra_breaks_barely_move_the_fed_port():

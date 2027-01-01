@@ -836,10 +836,10 @@ std::vector<SiblingSite> sibling_sites(const WireArgs &args, const std::vector<s
                     u = 2 * (q2 - g.seg_offsets[static_cast<size_t>(w)]);
                 }
                 if (have.count({w, u})) continue;
-                bool near = false;
+                bool off_site = false;  // a feed on no knot or centre
                 for (const auto &p : placed)
-                    near = near || (p.first == w && (p.second < 0 || std::llabs(p.second - u) <= 2));
-                if (near) continue;
+                    off_site = off_site || (p.first == w && p.second < 0);
+                if (off_site) continue;
                 out.insert({w, u});
             }
         }
@@ -1098,7 +1098,7 @@ std::vector<SiblingSite> image_sites(const WireArgs &args, const std::vector<std
         const int64_t w = wu.first, u = wu.second;
         if (!(0 < u && u < 2 * n_seg[static_cast<size_t>(w)])) return {};
         for (const auto &p : placed)
-            if (p.first == w && (p.second < 0 || std::llabs(p.second - u) <= 2)) return {};
+            if (p.first == w && p.second < 0) return {};
         const std::vector<double> arc = caller_arc(args, static_cast<size_t>(w));
         const size_t k = static_cast<size_t>(u / 2);
         result.push_back({w, u, u % 2 == 0 ? arc[k] : 0.5 * (arc[k] + arc[k + 1])});
@@ -1161,10 +1161,13 @@ FeedRefine feed_refine_sites(const WireArgs &args, bool keep_short) {
     for (size_t i = 0; i < placed.size(); i++) {
         const int64_t w = placed[i].first, u = placed[i].second;
         if (w < 0) continue;
-        bool in_run = false;
-        for (size_t j = 0; j < placed.size() && !in_run; j++)
-            in_run = j != i && placed[j].first == w && std::llabs(placed[j].second - u) <= 2;
-        if (in_run) continue;  // a run: an LD over a range, a spread feed
+        // `_feed_spread_loads`: only a load, an equal one within a segment
+        bool spread = false;
+        if (args.feeds[i].load >= 0 && args.feeds[i].load_only)
+            for (size_t j = 0; j < placed.size() && !spread; j++)
+                spread = j != i && args.feeds[j].load == args.feeds[i].load && placed[j].first == w &&
+                         std::llabs(placed[j].second - u) <= 2;
+        if (spread) continue;
         // the guard (`FEED_BREAK_MIN_H_OVER_A`): the solved segments beside
         // the break, half the caller's at a centre port, both neighbours at
         // a knot port

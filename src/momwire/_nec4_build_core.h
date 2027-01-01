@@ -42,6 +42,10 @@ struct SolverFeed {  // (polyline, arclength, volts)
     long long polyline = 0;
     double arclength = 0;
     std::complex<double> volts;
+    // `_solver._feed_loads`: the first port with an equal load (-1: none),
+    // and whether the load is all the port is for
+    long long load = -1;
+    bool load_only = false;
 };
 
 // The keyword arguments `construct_solver` hands the solver class, in order.

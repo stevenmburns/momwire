@@ -37,7 +37,7 @@ nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &a) {
         in.wire_points.push_back(static_cast<int64_t>(a.wires[w].size()));
         in.n_per_edge.emplace_back(a.n_per_edge[w].begin(), a.n_per_edge[w].end());
     }
-    for (const nec4::SolverFeed &f : a.feeds) in.feeds.push_back({f.polyline, f.arclength});
+    for (const nec4::SolverFeed &f : a.feeds) in.feeds.push_back({f.polyline, f.arclength, f.load, f.load_only});
     // momwire#2111: the deck's GW tags per polyline, for the front's refusals
     for (const auto &t : a.labels) in.labels.emplace_back(t.begin(), t.end());
     for (const auto &g : a.junctions) {

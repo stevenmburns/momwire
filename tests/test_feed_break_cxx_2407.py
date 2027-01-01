@@ -12,7 +12,9 @@ apex wire, a yagi, a loaded dipole over a Sommerfeld ground, a wire fed at two
 segment centres, one its end segment, two dipoles carrying a trap, a TL
 end and a run of loads, three identical dipoles fed on one, whose
 siblings are broken alike, and an eight-radial vertical loaded on one
-radial, whose load's images are broken alike on the seven others):
+radial, whose load's images are broken alike on the seven others, and two
+decks of ports on neighbouring segments: a feed beside a 1 nV card, and a feed
+inside a load range with unequal loads and a TL end beside others):
 
 - in every lane, through the in-process hook the executables' route is built
   from (`bspline_nec4_printout(features=["feed_break"])`), the NEC-4.2 slot's
@@ -52,7 +54,10 @@ DECKS = sorted(DATA.glob("*.nec"))
 # LD 0 card adds a second halved centre. The trap, TL and run deck: the feed,
 # the single-segment trap (LD 1) and the TL's far end each add a halved
 # centre (the TL's near end is the feed's site); the LD 0 over segments
-# 15-17 is a run (ports one segment apart) and adds none. Each element
+# 15-17 is a spread load (equal loads on neighbouring segments) and adds
+# none. Any other neighbours are each broken: the 1 nV card beside the feed,
+# and in the loads-and-TL deck the feed (the other four of its range are
+# not), the coil, the load beside it, both TL ends and the load beside one. Each element
 # congruent to a broken one (a translate, `_congruent_elements`) is broken
 # alike with no source there, two more per halved centre: the parasitic wire
 # beside the two-feed wire takes both its breaks, the trap deck's second
@@ -75,6 +80,8 @@ GROWTH = {
     "two_feeds_end_seg.nec": 8,
     "sites_trap_tl_run.nec": 8,
     "lone_loaded_radial.nec": 18,
+    "undriven_neighbour.nec": 4,
+    "neighbours_loads_tl.nec": 12,
 }
 
 acc = _accel.acc
