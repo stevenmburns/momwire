@@ -54,8 +54,16 @@ needs_acc = pytest.mark.skipif(
 # to 4e-14):
 #   c = 4  : 67.97386935403175 - 249.1425212507035j
 #   c = 8  : 67.97386256002396 - 249.1425214666745j
+#   c = 16 : 67.97388951995458 - 249.14251820284073j
+#                                       (c = 4..16 spread 1.1e-7 of |Z|)
+# momwire#2471 puts the same-edge k^2 term in closed form, for every rule here
+# alike. The same recipe with it on (scratch/2471-same-edge-k2/refs1201.py,
+# which reads the old c = 16 to 2.6e-8 with it off, momwire#2477's Hankel tails
+# being the rest) moves the ladder by 3.7e-6:
+#   c = 4  : 67.97376367574743 - 249.14156172087806j
+#   c = 8  : 67.97375688150568 - 249.14156193774684j
 #   c = 16 : REF_GRAZE                  (c = 4..16 spread 1.1e-7 of |Z|)
-REF_GRAZE = complex(67.97388951995458, -249.14251820284073)
+REF_GRAZE = complex(67.97378384148101, -249.14155867376832)
 # The screens' references are re-derived on the 2 % eps ladder too (momwire
 # #2298); the same recipe on the 10 % ladder reproduces the old REF_12,
 # 60.11669137863695 + 15.395928071490694j, to 4e-13. The ladder moved REF_12

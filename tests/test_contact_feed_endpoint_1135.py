@@ -72,10 +72,13 @@ def test_the_grounded_endpoint_is_the_certified_contact_drive():
 
     momwire#2367 grades the foot segment against its own image (a touching
     pair the product rule took at q = 8): was 39.201378866 + j22.566288940,
-    0.021 ohm off the q = 128 answer, which this now matches to 1.8e-12."""
+    0.021 ohm off the q = 128 answer, which this matched to 1.8e-12.
+    momwire#2471 puts the same-edge k^2 term in closed form: 1.7e-7 relative
+    from 39.20133165519356 + j22.586872482854517, and 7.8e-13 from its own
+    same-edge order 16."""
     z, _ = _monopole(0.0, grounded=True).compute_impedance()
     assert complex(z) == pytest.approx(
-        complex(39.20133165519356, 22.586872482854517), rel=1e-9
+        complex(39.2013386119607, 22.58687600117104), rel=1e-9
     )
 
 

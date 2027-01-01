@@ -140,13 +140,18 @@ DECKS = {
 # 3.5e-5 ohm off their graded q = 384 limits (148.635051159 - 30.460985967j,
 # 105.070795435 - 54.250603736j: scratch/2367-touching-image/sweep1), which
 # they now read to 4e-9; crossing has no touching pair and did not move.
+# momwire#2471 (the same-edge k^2 term in closed form) moved all three onto
+# their own n_qp_pair_same_edge = 16 answers, by 2.6e-5, 2.3e-5 and 4.8e-6
+# relative: hub 148.635051155−30.460985971j, crossing 169.777122293−
+# 82.280117049j, screen12 105.070795432−54.250603745j before it. The old grid
+# at order 32 is within 4.0e-7, 3.4e-7 and 7.1e-8 of the new values.
 Z_PINNED = {
-    "hub": 148.635051155 - 30.460985971j,
-    "crossing": 169.777122293 - 82.280117049j,
+    "hub": 148.631431748 - 30.459327515j,
+    "crossing": 169.777688178 - 82.275890131j,
     # Measured on the NUMPY path at f537080 and asserted equal on both here;
     # this deck is new with these tests, so the pin is a same-commit record of
     # the reference's answer rather than a value inherited from before it.
-    "screen12": 105.070795432 - 54.250603745j,
+    "screen12": 105.070446124 - 54.250163447j,
 }
 
 

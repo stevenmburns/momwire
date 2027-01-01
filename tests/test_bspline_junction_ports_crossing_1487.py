@@ -167,10 +167,15 @@ def test_the_g8hul_stake_end_drive_matches_the_gap_feed_model():
 # graded rule) moved raised by 4.7e-5 (9.80 m) and 5.6e-5 (0.25 m) relative
 # from 82.15326712929895-19.691616675431938j and
 # 1891.0717104418572-7749.049249769515j.
+# momwire#2471 (the same-edge k^2 term in closed form) moved them by 1.6e-6,
+# 1.6e-6 and 1.1e-6 relative, each to within 1e-11 of its own same-edge order
+# 16, from 82.15322771123527-19.687638867829463j,
+# 82.15329722622138-19.687931357526697j and
+# 1890.6481648320914-7748.915619529426j.
 _UNCHANGED = {
-    ("raised", 9.80): 82.15322771123527 - 19.687638867829463j,
-    ("raised_buried", 9.80): 82.15329722622138 - 19.687931357526697j,
-    ("raised", 0.25): 1890.6481648320914 - 7748.915619529426j,
+    ("raised", 9.80): 82.1532426873203 - 19.687504960573897j,
+    ("raised_buried", 9.80): 82.1533121935062 - 19.687797463488316j,
+    ("raised", 0.25): 1890.6397404769505 - 7748.915152709839j,
 }
 
 
