@@ -46,6 +46,8 @@ struct BSplineFrontInputs {
     struct Feed {
         int64_t wire = 0;
         double arc = 0;
+        int64_t load = -1;  // `feed_loads` (`WireArgs::Feed`)
+        bool load_only = false;
     };
     std::vector<Feed> feeds;  // `feeds`: (wire, arclength, 0j)
     struct Gap {

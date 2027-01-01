@@ -175,30 +175,49 @@ def test_a_partly_fed_array_breaks_every_element_alike_and_keeps_the_lattice():
 
 
 def _unalike():
-    """`_array(3, 16)` with a 0 V port (a load's spelling) on element 4 one
-    segment past its centre: the sibling break is not placed beside it, and
-    that port's own break (kept: it is no run) is placed on every other
-    element but the fed ones, beside whose feed it would sit."""
+    """`_array(3, 16)` with a 0 V port on element 4 a third of a segment off
+    its centre, on no knot and no centre: that port is declined
+    (`FeedBreakDeclined`) and no sibling break is placed on its wire."""
     kw = _array(3, 16)
-    kw["feeds"] = kw["feeds"] + [(4, 5.0 + 10.0 / 21, 0j)]
+    kw["feeds"] = kw["feeds"] + [(4, 5.0 + 10.0 / 21 / 3, 0j)]
     return kw
 
 
+def test_a_port_beside_a_sibling_break_keeps_the_lattice():
+    """A 0 V port on element 4 one segment past its centre: it is broken
+    there, so is the centre beside it, and every element takes both sites
+    alike, the fed ones beside their feeds too. One shape, the lattice FFT,
+    four more bases an element. Until momwire#2407's neighbour fix the two
+    breaks excluded each other and the array had three shapes."""
+    kw = _array(3, 16)
+    kw["feeds"] = kw["feeds"] + [(4, 5.0 + 10.0 / 21, 0j)]
+    s = ArrayBlockSolver(feed_break=True, require_lattice_fft=True, **kw)
+    dense = BSplineSolver(feed_break=True, **kw)
+    assert _rel(_y(s), _y(dense)) <= ARRAY_BLOCK_VS_DENSE
+    assert s.solver_diag()["operator"] == "LatticeArrayBlock"
+    sites = dense._feed_break_sites(dense._build_geometry())
+    assert len(sites) == 16 and len(set(sites.values())) == 1
+    # the array is its own mirror image too, so segments 9, 10 and 11
+    assert {len(v) for v in sites.values()} == {3}
+
+
+@pytest.mark.filterwarnings("ignore::momwire.bspline.FeedBreakDeclined")
 def test_an_element_broken_unalike_is_a_shape_of_its_own():
     s = ArrayBlockSolver(feed_break=True, **_unalike())
     dense = _y(BSplineSolver(feed_break=True, **_unalike()))
     assert _rel(_y(s), dense) <= ARRAY_BLOCK_VS_DENSE
     diag = s.solver_diag()
     assert diag["operator"] == "ArrayBlock"
-    assert diag["reason"] == "3 distinct element shapes; the FFT path needs 1"
+    assert diag["reason"] == "2 distinct element shapes; the FFT path needs 1"
 
 
+@pytest.mark.filterwarnings("ignore::momwire.bspline.FeedBreakDeclined")
 def test_require_lattice_fft_names_the_break_that_split_the_shapes():
     """`require_lattice_fft=True` is an assertion, so an array broken unalike
     is still refused, and the sentence names `feed_break` as the cause."""
     s = ArrayBlockSolver(feed_break=True, require_lattice_fft=True, **_unalike())
     with pytest.raises(
-        array_block.LatticeFFTUnavailable, match="3 distinct element shapes"
+        array_block.LatticeFFTUnavailable, match="2 distinct element shapes"
     ) as exc:
         s.compute_y_matrix()
     assert "the same site on every identical element" in str(exc.value)
@@ -476,24 +495,36 @@ def test_the_images_are_flag_on_only():
     assert _rel(_y(served), _y(flag_off)) <= SECTOR_VS_DENSE
 
 
+@pytest.mark.filterwarnings("ignore::momwire.bspline.FeedBreakDeclined")
 def test_an_image_that_cannot_take_its_break_leaves_every_image_unbroken():
-    """Radial 1's own port one segment from its image site: that image
-    cannot take the break (the sibling rule), so none is broken: the dense
-    solve breaks the two ports' sites alone."""
-    s = BSplineSolver(**_lone(feed_break=True, own=2))
+    """Radial 1's own port on no knot and no centre: its wire takes no break,
+    so no image is broken: the dense solve breaks the other ports alone."""
+    s = BSplineSolver(**_lone(feed_break=True, own=2.3))
     assert s._feed_break_siblings == ()
 
 
+def test_an_image_beside_a_port_of_its_own_is_broken_and_the_route_serves():
+    """Radial 1's own port one segment from its image site: both are broken,
+    on every radial alike, so the sector route carries the deck. Until
+    momwire#2407's neighbour fix no image was broken and it stepped aside."""
+    dense = BSplineSolver(**_lone(feed_break=True, own=2))
+    sites = dense._feed_break_sites(dense._build_geometry())
+    assert {sites[w] for w in range(1, 9)} == {(3, 5)}
+    s = _built(_lone(feed_break=True, own=2), partial_rotational_symmetry=True)
+    assert s._rotational_map is not None
+    assert _rel(_y(s), _y(dense)) <= SECTOR_VS_DENSE
+
+
 STEPS_ASIDE = {
-    # radial 1's own port at its segment 2's centre, one segment from the
-    # image site (segment 3's): breaking beside it is what the run rule
-    # declines, so the images cannot all be broken
-    "an image beside a port of its own": (_lone, {"own": 2}, "not broken alike"),
+    # radial 1's own port on no knot and no centre: that port is declined
+    # and its wire takes no break, so the images cannot all be broken
+    "an image on a wire fed off any site": (_lone, {"own": 2.3}, "not broken alike"),
     # each radial's own centre, 1e-7 m from the idealised radial's
     "a break the idealisation moves": (_jittered, {}, "idealisation moves"),
 }
 
 
+@pytest.mark.filterwarnings("ignore::momwire.bspline.FeedBreakDeclined")
 @pytest.mark.parametrize("deck", list(STEPS_ASIDE))
 def test_the_sector_route_steps_aside_where_the_break_does_not_map(deck):
     """Served flag off; flag on, solved densely, bit for bit, with the note.
@@ -511,7 +542,8 @@ def test_the_sector_route_steps_aside_where_the_break_does_not_map(deck):
         s = BSplineSolver(
             **make(feed_break=True, **kw), partial_rotational_symmetry=True
         )
-    assert "partial_rotational_symmetry=True: solved densely" in str(rec[0].message)
+    notes = [str(r.message) for r in rec if r.category is RotationalSymmetryDeclined]
+    assert "partial_rotational_symmetry=True: solved densely" in notes[0]
     assert s._rotational_map is None
     assert "feed_break" in s.rotational_symmetry_declined
     dense = BSplineSolver(**make(feed_break=True, **kw))

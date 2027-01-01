@@ -162,11 +162,12 @@ def sibling_sites(polylines, n_per_edge, radius_per_wire, kept, placed, tol=1e-6
     segment s's centre) and `arc` its arclength along the wire.
 
     `kept` is the kept ports' ``(wire, u)``; `placed` every feed's
-    ``(wire, u)`` with u None when it sits on no site. A corresponding site
-    is NOT added on a wire where some feed lies within one segment of it
-    (half positions at most 2 apart, the run rule's reach) or where a feed
-    sits on no site: that feed is the wire's own, kept, part of a run or
-    declined, and breaking beside it is what the run rule declines. Nor where
+    ``(wire, u)`` with u None when it sits on no site. A port of the sibling's
+    own, at the corresponding site or beside it, does not stop the break
+    (`_feed_refine_sites`: neighbours decide no break), a spread load
+    included, so an array loaded alike and fed on one element stays one
+    shape. A corresponding site is NOT added on a wire where a feed sits on
+    no site: that one is declined, off any knot or centre. Nor where
     the two segments of a knot break do not land adjacent on one wire of the
     sibling. Either leaves that sibling a shape of its own, as before."""
     if not kept:
@@ -203,9 +204,7 @@ def sibling_sites(polylines, n_per_edge, radius_per_wire, kept, placed, tol=1e-6
                 tuple(sorted((rank[int(off[w]) + k - 1], rank[int(off[w]) + k]))),
             )
         wanted.setdefault(canon[e][0], set()).add(site)
-    near = {}
-    for w, u in placed:
-        near.setdefault(int(w), []).append(u)
+    off_site = {int(w) for w, u in placed if u is None}
     have = {(int(w), int(u)) for w, u in kept}
     out = set()
     for sig, sites in wanted.items():
@@ -225,9 +224,7 @@ def sibling_sites(polylines, n_per_edge, radius_per_wire, kept, placed, tol=1e-6
                     if int(wire_of_seg[g2]) != w or g2 != g1 + 1:
                         continue
                     u = 2 * (g2 - int(off[w]))
-                if (w, u) in have:
-                    continue
-                if any(q is None or abs(q - u) <= 2 for q in near.get(w, ())):
+                if (w, u) in have or w in off_site:
                     continue
                 out.add((w, u))
     result = []
@@ -323,8 +320,7 @@ def image_sites(polylines, n_per_edge, radius_per_wire, breaks, placed):
     The actions are a group, so one pass reaches every image.
 
     `placed` is as for `sibling_sites`, and so is the rule: an image site
-    on a wire with a feed of its own within one segment of it, or a feed on
-    no site, cannot take the break. Then NO image is broken (an empty
+    on a wire with a feed on no site cannot take the break. Then NO image is broken (an empty
     result): breaking some images and not others would leave the breaks
     unlike under the symmetry, which is what the images are for."""
     if not breaks:
@@ -341,14 +337,10 @@ def image_sites(polylines, n_per_edge, radius_per_wire, breaks, placed):
             v = 2 * n_seg[w] - u if bool(flip[w]) else u
             if (img, v) not in have:
                 new.add((img, v))
-    near: dict[int, list] = {}
-    for w, u in placed:
-        near.setdefault(int(w), []).append(u)
+    off_site = {int(w) for w, u in placed if u is None}
     result = []
     for w, u in sorted(new):
-        if not 0 < u < 2 * n_seg[w]:
-            return ()
-        if any(q is None or abs(q - u) <= 2 for q in near.get(w, ())):
+        if not 0 < u < 2 * n_seg[w] or w in off_site:
             return ()
         arc = _wire_arc(np.asarray(polylines[w], dtype=float), n_per_edge[w])
         s = (

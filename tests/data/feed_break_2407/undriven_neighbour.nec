@@ -1,0 +1,11 @@
+CM momwire#2407 invented: a full-wave dipole, a second card on the next segment
+CM at 1 nV (a 0 V EX 0 is read as 1 V)
+CE
+GW 1,21,0.,-5.,10.,0.,5.,10.,.0005
+GE 0,-1
+FR 0,1,0,0,28.2
+GN -1
+EX 0,1,11,0,1.,0.
+EX 0,1,12,0,1.E-9,0.
+XQ 0
+EN

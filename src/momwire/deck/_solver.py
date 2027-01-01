@@ -835,6 +835,31 @@ def _sites(model: DeckModel) -> tuple[list[PortSite], list[int], list[int]]:
     return sites, feed_ports, load_ports
 
 
+def _feed_loads(
+    model: DeckModel, sites: Sequence[PortSite]
+) -> list[tuple[int, bool] | None] | None:
+    """Per site, what bs2's `feed_break` asks of its load (momwire#2407,
+    `BSplineSolver`'s ``feed_loads``): None for a site with no load, else the
+    index of the first site with an equal load and whether the load is all
+    the site is for (no source, no network end). Equal is every ``LoadSpec``
+    at the position, in card order. None when no site carries a load."""
+    specs: dict[tuple[int, float], list[LoadSpec]] = {}
+    for wire, arclength, spec in model.loads:
+        specs.setdefault((wire, arclength), []).append(spec)
+    if not specs:
+        return None
+    first: dict[tuple[LoadSpec, ...], int] = {}
+    return [
+        None
+        if site.load is None
+        else (
+            first.setdefault(tuple(specs[(site.wire, site.arclength)]), index),
+            site.feed is None and not site.network,
+        )
+        for index, site in enumerate(sites)
+    ]
+
+
 def group_loads(model: DeckModel) -> tuple[tuple[int, ...], ...]:
     """Per execute group that ran, the indices into ``model.loads`` in force
     there (momwire#1069); a group whose :attr:`ExecuteGroup.loads` is
@@ -1407,6 +1432,15 @@ def build_solver(
         for index, (polyline, arclength) in enumerate(built_mesh.ports)
         if _has_port[index]
     ]
+
+    if getattr(solver_class, "takes_feed_loads", False):
+        # momwire#2407: which ports are loads, for the one family whose
+        # `feed_break` tells a load spread over segments from a point. Passed
+        # only when the deck has a load, so every other deck's call is the
+        # one it was.
+        feed_loads = _feed_loads(model, plan.sites)
+        if feed_loads is not None:
+            basis_kwargs = MappingProxyType({**basis_kwargs, "feed_loads": feed_loads})
 
     loading_kwargs = _wire_loading(built_mesh.materials)
 

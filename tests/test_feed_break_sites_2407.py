@@ -17,8 +17,12 @@ What the measurement behind it found (scratch/2407-sites/PLAN.md):
   load or a TL end on a low-impedance point;
 - the cut spelling is the hand cut: the wire split at the site into two
   wires with a node-gap port there, to 1e-13;
-- a RUN of ports (an LD over a range of segments, one lumped load per
-  segment) gains nothing and doubles the unknowns, so it is not cut;
+- a load SPREAD over segments (an LD over a range, one equal lumped load per
+  segment) gains nothing and triples the unknowns, so it is not cut; the
+  front end says which ports those are (`feed_loads`);
+- a port's NEIGHBOURS do not decide its cut: a second port on the next
+  segment, a 0 V one above all, leaves the first one's answer alone
+  (`test_feed_break_neighbour_2407.py`);
 - a distributed load (LD 2 / LD 3 / LD 5, `distributed_rlc`) is a material
   in the fill, never a port, so it is never cut.
 
@@ -183,18 +187,26 @@ def test_a_load_site_is_the_hand_cut():
     assert _rel(zo, zc) <= 1e-12
 
 
-def test_a_run_of_loads_is_not_cut():
-    """An LD over every segment (one lumped load per segment) is a run: no
-    port is cut, the feed inside it included, so on is off bit for bit."""
+def test_a_spread_load_is_not_cut_and_the_feed_inside_it_is():
+    """An LD over every segment (one equal lumped load per segment), named by
+    `feed_loads`: only the fed segment is cut."""
     n = 11
     feeds = [(0, 5.0, 1.0 + 0j)] + [
         (0, (k - 0.5) * 10.0 / n, 0j) for k in range(1, n + 1) if k != 6
     ]
-    args = ([np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])], [[n]], feeds, F14)
-    assert np.array_equal(_y(*args, True), _y(*args, False))
+    s = BSplineSolver(
+        wires=[np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
+        n_per_edge_per_wire=[[n]],
+        feeds=feeds,
+        feed_loads=[(0, False)] + [(0, True)] * (n - 1),
+        wavelength=C0 / F14,
+        wire_radius=A,
+        feed_break=True,
+    )
+    assert s._feed_refine_sites() == {0: (5,)}
 
 
-def test_two_ports_one_segment_apart_are_a_run_and_two_apart_are_not():
+def test_ports_are_cut_whatever_their_spacing():
     def solver(arcs):
         return BSplineSolver(
             wires=[np.array([(0.0, -5.0, 0.0), (0.0, 5.0, 0.0)])],
@@ -206,7 +218,7 @@ def test_two_ports_one_segment_apart_are_a_run_and_two_apart_are_not():
         )
 
     h = 10.0 / 11
-    assert solver([5.5 * h, 4.5 * h])._feed_refine_sites() == {}
+    assert solver([5.5 * h, 4.5 * h])._feed_refine_sites() == {0: (4, 5)}
     assert solver([5.5 * h, 3.5 * h])._feed_refine_sites() == {0: (3, 5)}
 
 
@@ -266,25 +278,23 @@ def test_no_interior_port_is_bit_identical_on_or_off():
 
 
 _LD_RANGE_DECK = (
-    "CM momwire#2407 invented dipole, LD 0 over every segment\n"
+    "CM momwire#2407 invented dipole, LD 0 over segments 3 to 9, the fed 6 in it\n"
     "CE\nGW 1,11,0.,-5.,10.,0.,5.,10.,.001\nGE 0,-1\n"
-    "LD 0,1,1,11,9.,0.,0.\nFR 0,1,0,0,14.2\nGN -1\nEX 0,1,6,0,1.,0.\nXQ 0\nEN\n"
+    "LD 0,1,3,9,9.,0.,0.\nFR 0,1,0,0,14.2\nGN -1\nEX 0,1,6,0,1.,0.\nXQ 0\nEN\n"
 )
 
 
-def test_an_ld_range_in_the_nec4_slot_is_not_cut(monkeypatch):
-    """The deck front end expands the range into eleven point loads, a run:
-    on, the printout's numbers are off's."""
-    from momwire.dropin.nec5 import _shell
+def test_an_ld_range_in_a_deck_is_not_cut(monkeypatch):
+    """The deck front end expands the range into seven equal point loads and
+    says so: the fed segment alone is cut."""
+    from momwire import deck
 
-    off = _shell.render(_LD_RANGE_DECK, basis="bs2", dialect="nec4")
     monkeypatch.setenv("MOMWIRE_X_FEED_BREAK", "1")
-    on = _shell.render(_LD_RANGE_DECK, basis="bs2", dialect="nec4")
-
-    def body(t):
-        return [ln for ln in t.splitlines()[2:] if "TIME" not in ln and "SEC" not in ln]
-
-    assert body(on) == body(off)
+    b = deck.build_solver(deck.parse(_LD_RANGE_DECK), basis="bs2")
+    assert b.solver._feed_loads.count((0, True)) == 6
+    s = b.solver
+    sites = s._feed_break_sites(s._build_geometry())
+    assert sum(len(v) for v in sites.values()) == 1
 
 
 # The coordinator's high-impedance feeds (0.108.0, Haswell): a 10.4 m dipole,

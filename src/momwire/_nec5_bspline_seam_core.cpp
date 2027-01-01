@@ -163,7 +163,7 @@ bspline::WireArgs wire_args(const BSplineFrontInputs &in) {
     wa.conductivity = in.conductivity;
     wa.has_rlc = in.has_rlc;
     for (const auto &e : in.rlc) wa.rlc.push_back({e.kind, e.r, e.l, e.c, e.skin});
-    for (const auto &f : in.feeds) wa.feeds.push_back({f.wire, f.arc});
+    for (const auto &f : in.feeds) wa.feeds.push_back({f.wire, f.arc, f.load, f.load_only});
     for (const auto &g : in.node_gaps) wa.node_gaps.push_back({g.wire, g.end == End::start});
     wa.labels = in.labels;
     wa.junctions_given = !in.junctions.empty();

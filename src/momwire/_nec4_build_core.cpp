@@ -721,6 +721,18 @@ OperatingPoint build_point(const Model &model, const Prepared &prep, const std::
         if (have_drive) f.volts = prep.ports.voltages[static_cast<std::size_t>(group)][i];
         a.feeds.push_back(f);
     }
+    // `_solver._feed_loads` (momwire#2407)
+    std::vector<std::vector<LoadSpec>> specs(a.feeds.size());
+    for (std::size_t l = 0; l < model.loads.size(); l++)
+        specs[static_cast<std::size_t>(prep.ports.load_ports[l])].push_back(model.loads[l].spec);
+    for (std::size_t i = 0; i < a.feeds.size(); i++) {
+        if (specs[i].empty()) continue;
+        std::size_t first = 0;
+        while (specs[first] != specs[i]) first++;
+        const PortSite &site = prep.ports.sites[i];
+        a.feeds[i].load = static_cast<ll>(first);
+        a.feeds[i].load_only = site.feed < 0 && !site.network;
+    }
     a.wavelength = kC / (frequency_mhz * 1e6);
     a.radii = prep.mesh.radii;
     a.uniform_radius = std::all_of(a.radii.begin(), a.radii.end(), [&](double r) { return r == a.radii[0]; });
@@ -1104,6 +1116,23 @@ void dump_args(Out &o, const std::string &p, const SolverArgs &a) {
     if (a.exact_kernel_auto) kw.push_back({"exact_kernel", [&](const std::string &q) { o.str(q, "auto"); }});
     if (a.junction_rule_nec42)
         kw.push_back({"junction_rule", [&](const std::string &q) { o.str(q, "nec42"); }});
+    // `feed_loads` (momwire#2407): bs2 alone takes it, and only from a deck
+    // with a load.
+    if (a.exact_kernel_auto &&
+        std::any_of(a.feeds.begin(), a.feeds.end(), [](const SolverFeed &f) { return f.load >= 0; }))
+        kw.push_back({"feed_loads", [&](const std::string &q) {
+                          o.seq(q, "list", a.feeds.size());
+                          for (std::size_t i = 0; i < a.feeds.size(); i++) {
+                              std::string r = at(q, i);
+                              if (a.feeds[i].load < 0) {
+                                  o.none(r);
+                                  continue;
+                              }
+                              o.seq(r, "tuple", 2);
+                              o.i(at(r, 0), a.feeds[i].load);
+                              o.b(at(r, 1), a.feeds[i].load_only);
+                          }
+                      }});
     o.line(p + " : mapping " + std::to_string(kw.size()));
     for (std::size_t k = 0; k < kw.size(); k++) {
         std::string r = p + "{" + std::to_string(k) + "}";

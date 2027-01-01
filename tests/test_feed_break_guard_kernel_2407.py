@@ -17,7 +17,7 @@ together when it stays off. The executables' C++ front decides the same way
 
 Line 2 names `feed_break` only where a solve since the last header broke the
 basis (`Feature.stamp_acted`, `_served.acted`; the executables'
-`served::line2_marker`): a declined break, a run of ports and the NEC-5
+`served::line2_marker`): a declined break and the NEC-5
 seam's knot feeds are the off answer bit for bit, and their printout is the
 off printout, line 2 included.
 
@@ -170,14 +170,14 @@ _DECKS = {
         "GW 1,29,0.,-.5,10.,0.,.5,10.,.005\nGE 0\nFR 0,1,0,0,140.\n"
         "EX 0,1,15,0,1.,0.\nXQ 0\nEN\n"
     ),
-    # a run: two feeds on adjacent segments, which no break serves
-    "run21": (
+    # two feeds on adjacent segments, each broken
+    "pair21": (
         "CM momwire#2407 invented dipole fed on two adjacent segments\nCE\n"
         "GW 1,21,0.,-.5,10.,0.,.5,10.,.001\nGE 0\nFR 0,1,0,0,140.\n"
         "EX 0,1,10,0,.5,0.\nEX 0,1,11,0,.5,0.\nXQ 0\nEN\n"
     ),
 }
-_ACTS = {"kept61": True, "declined29": False, "run21": False}
+_ACTS = {"kept61": True, "declined29": False, "pair21": True}
 
 
 def _only_feed_break(monkeypatch, on):
@@ -215,7 +215,7 @@ def _slot(text, monkeypatch, on, dialect="nec4"):
 @pytest.mark.parametrize("name", sorted(_DECKS))
 def test_line_2_names_feed_break_only_where_it_acts(name, monkeypatch):
     """The NEC-4.2 slot, on against off: where the break acts line 2 names
-    it and the answer moves; where it does not (declined, a run) the
+    it and the answer moves; where it does not (declined) the
     printout is the off printout byte for byte, line 2 included."""
     on = _slot(_DECKS[name], monkeypatch, True)
     off = _slot(_DECKS[name], monkeypatch, False)
@@ -279,8 +279,8 @@ def test_the_cxx_route_decides_the_guard_and_line_2_as_python(name, monkeypatch)
     the tried tail Python composes outside a printout (`+feed_break`),
     prints what the Python slot prints inside one: line 2 dropping the
     feature where the break does not act, and every byte and every solve's
-    arrays to the bit; the basis grows by two where it acts (the break ran
-    on the C++ side) and not at all where it is declined."""
+    arrays to the bit; the basis grows by two a port where it acts (the break
+    ran on the C++ side) and not at all where it is declined."""
     acc, blas = _blas()
     text = _DECKS[name]
     _only_feed_break(monkeypatch, True)
@@ -299,9 +299,9 @@ def test_the_cxx_route_decides_the_guard_and_line_2_as_python(name, monkeypatch)
     assert rc.first_difference(a, b) is None, rc.first_difference(a, b)
     assert na == nb
     assert rc.arrays_difference(py_solves, cxx_solves) is None
-    n_seg = {"kept61": 61, "declined29": 29, "run21": 21}[name]
+    n_seg = {"kept61": 61, "declined29": 29, "pair21": 21}[name]
     grew = {s[0].shape[0] - n_seg for s in cxx_solves}
-    assert grew == {2 if _ACTS[name] else 0}, grew
+    assert grew == {{"kept61": 2, "declined29": 0, "pair21": 4}[name]}, grew
 
 
 @pytest.mark.parametrize(

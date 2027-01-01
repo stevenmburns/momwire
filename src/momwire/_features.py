@@ -436,9 +436,8 @@ class Feature:
     # recorded it acting (`_served.record_feature`, `_served.acted`), not
     # wherever it was tried: a feature that acts or not by the deck itself,
     # and whose not acting is the off answer bit for bit, as `inert` is per
-    # basis. feed_break (momwire#2407): a port the guard declines, a run of
-    # ports, or the NEC-5 seam's knot feeds (already node gaps) break
-    # nothing. Outside a drop-in's record (`_served.scope`) nothing is known
+    # basis. feed_break (momwire#2407): a port the guard declines, or the
+    # NEC-5 seam's knot feeds (already node gaps), break nothing. Outside a drop-in's record (`_served.scope`) nothing is known
     # and it is named as tried.
     stamp_acted: bool = False
 
@@ -1661,9 +1660,12 @@ FEATURES: dict[str, Feature] = {
         # 3 kohm point 2.2e-1 -> 1.3e-2, an NT port there 1.2e-1 -> 1.7e-2;
         # at a 50 ohm load or a low-impedance TL / NT end it moves Zin
         # <= 1.5e-3, below what a ladder resolves (scratch/2407-sites/PLAN.md).
-        # A RUN of ports (within one segment of each other: an LD over a
-        # range, one lumped load per segment) is not broken: no measured gain,
-        # twice the unknowns. LD 2 / 3 / 5 are materials, never ports.
+        # A port's neighbours do not decide its break (a 0 V card on the next
+        # segment took it from the feed until 2027-01). A SPREAD LOAD is not
+        # broken: a port that is only a load with an equal load within one
+        # segment, as an LD over a range is read; no measured gain, three
+        # times the unknowns (scratch/2407-neighbour/NOTES.md). LD 2 / 3 / 5
+        # are materials, never ports.
         #
         # bs2's degree-2 spline is C1 along a wire, so a delta gap inside one wire
         # forces dI/ds continuous across the gap: on a symmetric drive the
@@ -1689,9 +1691,8 @@ FEATURES: dict[str, Feature] = {
         # above it the kernel's move at a break is a tenth or less of the
         # rung's own mesh error, so an ordinary mesh keeps the sector route
         # and the reduced-kernel cost. Line 2 names the feature only where a
-        # solve broke the basis (`stamp_acted`): a declined break, a run of
-        # ports and the NEC-5 seam's knot feeds print the off printout,
-        # line 2 included (tests/test_feed_break_guard_kernel_2407.py).
+        # solve broke the basis (`stamp_acted`): a declined break and
+        # the NEC-5 seam's knot feeds print the off printout, line 2 included (tests/test_feed_break_guard_kernel_2407.py).
         # Steps 2 and 3a of the promotion path (every route gives the dense
         # broken answer): the H-matrix and array-block routes carry the break
         # (they fill the same basis; the array-block operator cache keys it,
