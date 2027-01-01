@@ -9468,8 +9468,10 @@ class BSplineSolver(
         )
         # Global segment index -> position on each axis; -1 means "not on
         # this axis", which is how a wing that belongs to the other medium
-        # drops out of the block rather than being clamped into it.
-        n_seg_total = int(np.max(supp_seg)) + 1
+        # drops out of the block rather than being clamped into it. Sized by
+        # the axes too: at degree 1 a one-segment wire with two free ends has
+        # no basis function, so its segment can be past every support's.
+        n_seg_total = int(max(np.max(supp_seg), np.max(obs_idx), np.max(src_idx))) + 1
         pos_o = np.full(n_seg_total, -1, dtype=np.int64)
         pos_o[obs_idx] = np.arange(n_obs)
         pos_s = np.full(n_seg_total, -1, dtype=np.int64)
