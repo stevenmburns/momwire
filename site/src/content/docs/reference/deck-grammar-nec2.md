@@ -277,6 +277,19 @@ before the `GD` card, or repeat an `EX` card after it so the pattern runs.
 
 The first execute card of a deck always runs.
 
+#### A near field under a frequency sweep
+
+This is the nec2c layout's rule (`momwire-nec2c`). After an `FR` card with more
+than one frequency, an `NE` or `NH` card leaves
+the sweep to the next execute card. That card runs it, under the loads, ground,
+kernel and drive in force there, and prints the near field and then its own
+table at every frequency. So `NE` then `RP` prints both at each frequency, as
+nec2c does (momwire#2557). Only one near-field card can wait: a second one
+takes its place, and the printout says so.
+
+With no execute card before the next `FR` or the end of the deck, the `NE` or
+`NH` card runs the sweep itself. nec2c prints no answer for such a card.
+
 #### What a re-armed group rebuilds
 
 Three of the seven arming cards move the **operator** as NEC sees it — the
