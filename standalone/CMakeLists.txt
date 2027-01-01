@@ -140,10 +140,11 @@ elseif(MW_EXE_VARIANT STREQUAL "fat")
   # for a symbol no object defines. Each avx2 TU's dynamic initializers are
   # moved out of the C runtime's start-up list (fat_avx2_init.h) and run by
   # main() only once it has picked avx2.
-  # MinGW-w64 (the single-file experiment, windows-static.yml) instead links
-  # the avx2 copies as one --whole-archive library whose `.ctors` sections
-  # defer_ctors.cmake renames (PE grouped-section sort), and keeps the shared
-  # names: its gate (fat_compare.py) holds fat == one-variant byte for byte.
+  # MinGW-w64 (the single-file zip, standalone.yml `windows-single`) instead
+  # links the avx2 copies as one --whole-archive library, its functions
+  # renamed `mwa$<name>` with their COMDAT sections (fat_pe_avx2.py,
+  # momwire#2277) and its `.ctors` sections renamed by defer_ctors.cmake (PE
+  # grouped-section sort).
   # Linux (gcc, momwire#2228) does what MSVC does in ELF terms: the avx2
   # copies' functions renamed `mwa$<name>` and their `.init_array` deferred,
   # both by fat_elf_avx2.py, which says why. No-Python builds only.
@@ -668,17 +669,22 @@ foreach(_mw_f IN LISTS MW_EXE_CERTIFY)
   message(FATAL_ERROR "MW_EXE_CERTIFY: ${_mw_f} has no certification route on MW_EXE_BASIS=${MW_EXE_BASIS}")
 endforeach()
 if(MW_EXE_FAT AND MINGW)
-  # The avx2 copies as one archive whose constructors are moved out of the
-  # start-up list (defer_ctors.cmake), linked whole, after the sse2 copies
-  # (see MW_EXE_VARIANT=fat) and before OpenBLAS, which they call.
+  # The avx2 copies as one archive whose functions are made their own
+  # (fat_pe_avx2.py) and whose constructors are moved out of the start-up
+  # list (defer_ctors.cmake), linked whole, after the sse2 copies (see
+  # MW_EXE_VARIANT=fat) and before OpenBLAS, which they call.
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(_mw_avx2_lib "${CMAKE_CURRENT_BINARY_DIR}/libmw_avx2_deferred.a")
   add_custom_command(OUTPUT "${_mw_avx2_lib}"
     COMMAND ${CMAKE_COMMAND} -E rm -f "${_mw_avx2_lib}"
     COMMAND ${CMAKE_AR} qc "${_mw_avx2_lib}" $<TARGET_OBJECTS:mw_core_mwa> $<TARGET_OBJECTS:mw_core_mwas>
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fat_pe_avx2.py"
+            --objcopy "${CMAKE_OBJCOPY}" --nm "${CMAKE_NM}" --objdump "${CMAKE_OBJDUMP}" "${_mw_avx2_lib}"
     COMMAND ${CMAKE_COMMAND} "-DARCHIVE=${_mw_avx2_lib}" "-DOBJCOPY=${CMAKE_OBJCOPY}" "-DOBJDUMP=${CMAKE_OBJDUMP}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/defer_ctors.cmake"
     COMMAND ${CMAKE_RANLIB} "${_mw_avx2_lib}"
     DEPENDS mw_core_mwa mw_core_mwas $<TARGET_OBJECTS:mw_core_mwa> $<TARGET_OBJECTS:mw_core_mwas>
+            "${CMAKE_CURRENT_SOURCE_DIR}/fat_pe_avx2.py" "${CMAKE_CURRENT_SOURCE_DIR}/fat_elf_avx2.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/defer_ctors.cmake"
     COMMAND_EXPAND_LISTS VERBATIM)
   add_custom_target(mw_avx2_deferred DEPENDS "${_mw_avx2_lib}")

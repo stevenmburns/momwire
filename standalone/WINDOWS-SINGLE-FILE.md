@@ -86,12 +86,14 @@ runs it again).
 | no libquadmath / libgfortran linked (licensing) | 0 symbols in each exe | 0 |
 | CI registry (`test_every_ci_job_is_placed_once_or_unassigned`) | the seven `windows-static.yml` jobs are placed as unassigned (60732c4b); it failed on this branch before | |
 
-Unlike the MSVC fat port, the MinGW fat build does not rename its shared
-template and inline bodies (`fat_private_comdats.py`). The avx2 copies may
-therefore call an sse2-compiled `std::` body. Under gcc, fat == one-variant
-still holds for every deck (1404/1404 x 4, UCRT64). The MSVC port saw three
-decks differ before it added the renaming. The fat-vs-one-variant gate is
-what holds the MinGW build to it.
+Like the MSVC and Linux fat builds, the MinGW fat build now renames its avx2
+copies' shared template and inline functions (`fat_pe_avx2.py`,
+momwire#2277). The runs in this table, and the releases up to v0.112.0, did
+not. Measured on v0.112.0's zip, the avx2 path called 96 sse2-compiled bodies
+in bs2 and 75 in razor2p, the Sommerfeld lanes `SixBelow::lanes_at` among
+them. fat == one-variant still held there for every deck (2146/2146 on each
+path), so that gate cannot see it. `check_fat_link.py` reads the link, and
+fails on one such call.
 
 ## 2. Performance vs MSVC
 
