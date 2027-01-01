@@ -70,6 +70,7 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-libgomp
             mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-python
             mingw-w64-x86_64-ninja
       - name: toolchain
         shell: msys2 {0}
@@ -157,6 +158,8 @@ jobs:
             done
             cfg "build-$b-fat" $basis fat
             cp "build-$b-fat/$target.exe" "dist-fat/$name.exe"
+            python scripts/windows_static/check_fat_link.py "build-$b-fat/$target.exe" "build-$b-fat/libmw_avx2_deferred.a" \
+              "build-$b-fat/CMakeFiles/mw_core.dir" "build-$b-fat/CMakeFiles/mw_core_serial.dir"
             # the deferred avx2 constructors ran (this runner has AVX2), and not on sse2
             MW_EXE_TIMES=1 MOMWIRE_FORCE_VARIANT=avx2 "dist-fat/$name.exe" -version 2> ctors.txt; cat ctors.txt
             grep -q "avx2 initializers [1-9]" ctors.txt || { echo "::error::$name ran no avx2 constructors"; exit 1; }
@@ -202,6 +205,7 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-libgomp
             mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-ninja
       - name: toolchain + libm microbench (UCRT64)
         continue-on-error: true
@@ -265,6 +269,8 @@ jobs:
             done
             cfg "build-$b-fat" $basis fat
             cp "build-$b-fat/$target.exe" "dist-ucrt-fat/$name.exe"
+            python scripts/windows_static/check_fat_link.py "build-$b-fat/$target.exe" "build-$b-fat/libmw_avx2_deferred.a" \
+              "build-$b-fat/CMakeFiles/mw_core.dir" "build-$b-fat/CMakeFiles/mw_core_serial.dir"
             MW_EXE_TIMES=1 MOMWIRE_FORCE_VARIANT=avx2 "dist-ucrt-fat/$name.exe" -version 2> ctors.txt; cat ctors.txt
             grep -q "avx2 initializers [1-9]" ctors.txt || { echo "::error::$name ran no avx2 constructors"; exit 1; }
             MW_EXE_TIMES=1 MOMWIRE_FORCE_VARIANT=sse2 "dist-ucrt-fat/$name.exe" -version 2> ctors.txt; cat ctors.txt
@@ -283,6 +289,8 @@ jobs:
             cp "build-$b-sse2/$target.exe" "dist-ucrt-shim/momwire-nec5-$b-sse2-shim.exe"
             cfg "build-$b-fat-shim" $basis fat -DMW_EXE_VMATH_SHIM=ON
             cp "build-$b-fat-shim/$target.exe" "dist-ucrt-shim-fat/$name.exe"
+            python scripts/windows_static/check_fat_link.py "build-$b-fat-shim/$target.exe" "build-$b-fat-shim/libmw_avx2_deferred.a" \
+              "build-$b-fat-shim/CMakeFiles/mw_core.dir" "build-$b-fat-shim/CMakeFiles/mw_core_serial.dir"
             cfg "build-$b-avx2-shimcount" $basis avx2 -DMW_EXE_VMATH_SHIM=ON -DMW_EXE_VMATH_SHIM_COUNT=ON
             cp "build-$b-avx2-shimcount/$target.exe" "dist-ucrt-shim-count/momwire-nec5-$b-avx2-shimcount.exe"
           done

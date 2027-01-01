@@ -1812,6 +1812,7 @@ jobs:
             mingw-w64-ucrt-x86_64-libgomp
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-gdb
       # Windows 7 SP1: mingw-w64 r777 (2026-12-16 on the runner image) made
       # winpthreads import GetSystemTimePreciseAsFileTime, which Windows 7
@@ -1892,6 +1893,10 @@ jobs:
             cp "build-$b-sse2/$target.exe" "single-one/momwire-nec5-$b-sse2.exe"
             cfg "build-$b-fat" $basis fat "${shim[@]}"
             cp "build-$b-fat/$target.exe" "single-fat/$name.exe"
+            # the avx2 path calls no sse2-compiled body (momwire#2277): read
+            # from the link, before the strip; the printouts do not show it
+            python scripts/windows_static/check_fat_link.py "build-$b-fat/$target.exe" "build-$b-fat/libmw_avx2_deferred.a" \
+              "build-$b-fat/CMakeFiles/mw_core.dir" "build-$b-fat/CMakeFiles/mw_core_serial.dir"
             # the deferred avx2 constructors run on the avx2 path, and only there
             MW_EXE_TIMES=1 MOMWIRE_FORCE_VARIANT=avx2 "single-fat/$name.exe" -version 2> ctors.txt; cat ctors.txt
             grep -q "avx2 initializers [1-9]" ctors.txt || { echo "::error::$name ran no avx2 constructors"; exit 1; }
