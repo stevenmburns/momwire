@@ -313,10 +313,11 @@ MAX_D_SUPPORTED = _BSPLINE_MOMENTS_MAX_D
 # 6e-10 → 8.7e-04 at the worst SPEC k_m (|k_m|/k₀ up to 8.92) — a spread of
 # ≤1.07×, in both directions. (Before momwire#2471 took the k² term's kink off
 # the grid it was 1.6e-04 → 2.7e-02, ≤1.15×.) The EK remainder is at or below
-# that throughout (worst 3.9e-04 at |k|h = 5), so it never sets the rule. What DOES change in the medium is h: a deck meshed against
-# the free-space wavelength runs at |k_m|h = |n|·|k₀|h — 8.9× the panel
-# phase at soil B / 7 MHz, i.e. ~0.70 rad on a 20-per-quarter-λ₀ mesh,
-# where n_qp=4 reads 1.9e-06 instead of 2.5e-09 (|n|³, the k⁴R³ kink). That is the under-meshing
+# that throughout (worst 3.9e-04 at |k|h = 5), so it never sets the rule. What
+# DOES change in the medium is h: a deck meshed against the free-space
+# wavelength runs at |k_m|h = |n|·|k₀|h — 8.9× the panel phase at soil B /
+# 7 MHz, i.e. ~0.70 rad on a 20-per-quarter-λ₀ mesh, where n_qp=4 reads
+# 1.9e-06 instead of 2.5e-09 (|n|³, the k⁴R³ kink). That is the under-meshing
 # U4 fixes by judging segment length against λ_m; it is a MESHING defect,
 # not a quadrature-order one, and escalating n_qp here would paper over it.
 # (It also could not live here: `n_qp` sizes the k-INDEPENDENT geometry
@@ -1184,6 +1185,13 @@ def _reg_cplx_einsum(wu_row, G_block, wu_pow):
     return out
 
 
+@lru_cache(maxsize=None)
+def _unit_rule(n_qp):
+    """Gauss-Legendre nodes and weights on [0, 1]."""
+    gl_xi, gl_w = leggauss(n_qp)
+    return 0.5 * (gl_xi + 1.0), 0.5 * gl_w
+
+
 def _add_same_edge_k2(J, ks, geo):
     """Put the closed-form k^2 term into the remainder's moments `J`, shape
     (n_k, nd, nd, n_row, n_col), in place (momwire#2471).
@@ -1198,19 +1206,9 @@ def _add_same_edge_k2(J, ks, geo):
     if ek is not None and _ek_radius(ek, a) != a:
         return J  # two radii in one factor: no closed form here, no caller
     arc, rows, cols = geo["k2"]
-    gl_xi, gl_w = leggauss(geo["n_qp"])
     add = _acc.same_edge_k2_add if _HAVE_SAME_EDGE_K2_ACCEL else _add_k2_numpy
-    add(
-        J,
-        np.asarray(ks, dtype=np.complex128),
-        np.ascontiguousarray(arc, dtype=np.float64),
-        np.ascontiguousarray(rows, dtype=np.int64),
-        np.ascontiguousarray(cols, dtype=np.int64),
-        float(a),
-        ek is not None,
-        0.5 * (gl_xi + 1.0),
-        0.5 * gl_w,
-    )
+    # The binding casts ks, arc, rows and cols itself; J it takes as it is.
+    add(J, ks, arc, rows, cols, a, ek is not None, *_unit_rule(geo["n_qp"]))
     return J
 
 
