@@ -28,7 +28,10 @@ Which sections print, and when, is NEC-2D's main program's own state machine
 load or ground card at STRUCTURE IMPEDANCE LOADING, an excitation or network
 card at the excitation, and a pattern card after a completed run prints its
 table alone.  The solve behind each execute card is the portal's group for
-that card (:attr:`~._portal.PortalDeck.groups`).
+that card (:attr:`~._portal.PortalDeck.groups`); a card the deck reader found
+nothing new for prints off the solve before it, and under a frequency sweep an
+``NE``/``NH`` card runs nothing itself: the next execute card runs the sweep
+and prints the near field at each frequency (momwire#1611).
 
 What the layout shares with momwire's NEC-4.2 printout
 (:mod:`momwire.dropin.nec5._nec4_printout`, the same Fortran family) it
@@ -1195,6 +1198,15 @@ class _Printer:
         flow = _Flow()
         group_index = 0
         number = 0
+        # The run an execute card armed and left for the next one, as an NE/NH
+        # card of a sweep does: (group index, group).
+        waiting: tuple[int, _p.ExecuteGroup] | None = None
+        # The run a card with nothing new reads its table off: (group index,
+        # group, the last frequency's records).  None after a refused run.
+        solved: tuple[int, _p.ExecuteGroup, _p.RunRecords] | None = None
+        # A GD card read since the group in force was: the second medium a
+        # cliff pattern would need is not the one that group carries.
+        gd_since = False
         for card in deck.data_cards:
             number += 1
             ints, reals = _card_fields(card)
@@ -1203,6 +1215,7 @@ class _Printer:
             if m == "FR":
                 flow.nfrq = max(card.i(1), 1)
                 flow.igo, flow.iflow = 1, 1
+                waiting = None
             elif m in ("KH", "EK"):
                 if m == "KH":
                     flow.rkh = card.f(4)
@@ -1224,10 +1237,26 @@ class _Printer:
                     flow.igo = min(flow.igo, 3)
             elif m == "GD":
                 flow.iflow = 9
+                gd_since = True
+            elif m in ("PT", "PQ"):
+                if waiting is not None:
+                    # Read before the waiting run prints, so it governs it.
+                    control = (
+                        {"pt": _p.PrintControl.from_card(card)}
+                        if m == "PT"
+                        else {"pq": _p.ChargePrintControl.from_card(card)}
+                    )
+                    waiting = (waiting[0], replace(waiting[1], **control))
             elif m in _p._EXECUTE_CARDS:
                 group = deck.groups[group_index]
                 index = group_index
                 group_index += 1
+                if group is not None:
+                    gd_since = False
+                    if waiting is not None:
+                        # The sweep is still to run, under this card's state.
+                        group = replace(group, freqs_mhz=waiting[1].freqs_mhz)
+                        waiting = (index, group)
                 if m in ("NE", "NH"):
                     if flow.iflow == 8 and flow.nfrq != 1:
                         # 143
@@ -1242,22 +1271,46 @@ class _Printer:
                     flow.near = card
                     flow.iflow = 8
                     if flow.nfrq != 1:
+                        # The next execute card runs the sweep.
+                        if waiting is None and group is not None:
+                            waiting = (index, group)
                         continue
                     far = None
                 elif m == "RP":
                     flow.iflow = 10
                     far = card
                 else:  # XQ
-                    if flow.iflow == 10 and card.i(0) == 0:
-                        continue
-                    if flow.nfrq == 1 and card.i(0) == 0 and flow.iflow > 7:
+                    if card.i(0) == 0 and (
+                        flow.iflow == 10 or (flow.nfrq == 1 and flow.iflow > 7)
+                    ):
+                        # NEC-2D passes this XQ over (a GD card before the
+                        # first run does it), and the next card runs for it.
+                        if group is not None:
+                            waiting = (index, group)
                         continue
                     flow.iflow = 11 if flow.iflow > 7 else 7
                     far = None
+                records = None
                 if group is None:
-                    continue
+                    if waiting is not None:
+                        index, group = waiting
+                    elif solved is not None and m != "XQ":
+                        # Nothing new since the run before it: that run's
+                        # solve, one more table (momwire#1611).
+                        index, group, records = solved
+                    else:
+                        continue
+                waiting = None
                 try:
-                    out += self._execute(deck, solver, group, index, flow, far)
+                    if far is not None and gd_since and far.i(0) in _p._CLIFF_KIND:
+                        raise _p.PortalError(
+                            _p._FURTHER_CLIFF_AFTER_GD.format(mode=far.i(0))
+                        )
+                    lines, last = self._execute(
+                        deck, solver, group, index, flow, far, records
+                    )
+                    out += lines
+                    solved = (index, group, last)
                 except (
                     _p.PortalError,
                     ValueError,
@@ -1267,18 +1320,30 @@ class _Printer:
                 ) as exc:
                     out += _error(exc)
                     out += _blank(_RUN_GAP)
+                    # The refused card is done with: neither its near field
+                    # nor its sweep is the next card's.  A run that failed
+                    # leaves no solve to read; a further table that did
+                    # leaves the run's.
+                    flow.near = None
+                    flow.nfrq = 1
+                    if records is None:
+                        solved = None
         return number
 
-    def _execute(self, deck, solver, group, index, flow: _Flow, far) -> list[str]:
-        """``GO TO (41,46,53,71,78), IGO``, through the frequency loop."""
+    def _execute(
+        self, deck, solver, group, index, flow: _Flow, far, solved=None
+    ) -> tuple[list[str], _p.RunRecords]:
+        """``GO TO (41,46,53,71,78), IGO``, through the frequency loop: the
+        lines, and the last frequency's records.  Given ``solved``, those of a
+        run already made, nothing is solved and its last frequency prints."""
         out: list[str] = []
-        freqs = group.freqs_mhz
+        freqs = group.freqs_mhz if solved is None else group.freqs_mhz[-1:]
         start = flow.igo
         last = len(freqs) - 1
         for step, freq in enumerate(freqs):
             if step:
                 start = 1
-            records = _p._run_records(solver, group, freq, index)
+            records = solved or _p._run_records(solver, group, freq, index)
             result = records.result
             if start <= 1:
                 out += _frequency(freq, flow.rkh, group.ek)
@@ -1294,7 +1359,9 @@ class _Printer:
                     if flow.nfrq == 1:
                         out += _blank(_RUN_GAP)
                     continue
-            if start <= 4 and flow.near is not None:
+            # An NE/NH card enters here (72) whatever ran before it; an RP card
+            # after a completed run goes past it, to the pattern (78).
+            if (start <= 4 or far is None) and flow.near is not None:
                 out += _near_field(flow.near, solver, result)
                 if step == last:
                     flow.near = None
@@ -1309,7 +1376,7 @@ class _Printer:
                 out += _blank(_RUN_GAP)
         if flow.nfrq != 1:
             flow.nfrq = 1
-        return out
+        return out, records
 
 
 # --------------------------------------------------------------------------
