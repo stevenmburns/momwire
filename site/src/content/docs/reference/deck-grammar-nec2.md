@@ -258,6 +258,13 @@ execute card with nothing new between it and the first runs nothing:
   momwire#1611. Such a card is read as strictly as one that runs: a form
   refused on a running card is refused here too.
 
+The NEC-2D layout (`momwire-nec2d`, for 4nec2) prints the same tables. Under a
+frequency sweep it also follows NEC-2D's own rule: an `NE` or `NH` card runs
+nothing itself, and the next execute card runs the sweep and prints the near
+field at every frequency. So `NE` then `RP` prints both at each frequency, and
+a sweep that ends at its `NE` card, with no `XQ` or `RP` after it, prints no
+answer, as in NEC-2D.
+
 Explicitly **not** arming: `GD`, `MP` and `PT`. `GD` moves nothing outside the
 far field's cliff modes; `MP` is advisory; `PT` changes what a run prints, not
 what it computes. None of them can turn a bare `XQ` into a fresh run.
