@@ -1,0 +1,848 @@
+
+fw/alone: refined x27 broken 4812.98-515.19j unbroken 4849.69-299.38j
+  off          4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  shipped       4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+  all           4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+  chain3        4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+  tagged        4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+  driven        4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+
+fw/0V next: refined x27 broken 4812.98-515.19j unbroken 4849.69-299.38j
+  off          4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  shipped      4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  all           4842.073-342.088j breaks  2 n  25 cond 5.2e+02 err%   0.893   3.626
+  chain3        4842.073-342.088j breaks  2 n  25 cond 5.2e+02 err%   0.893   3.626
+  tagged        4842.073-342.088j breaks  2 n  25 cond 5.2e+02 err%   0.893   3.626
+  driven        4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+
+fw/50 ohm next: refined x27 broken 4681.80-644.34j unbroken 4729.49-440.95j
+  off          4432.655+1213.712j breaks  0 n  21 cond 1.3e+02 err%  35.391  39.668
+  shipped      4432.655+1213.712j breaks  0 n  21 cond 1.3e+02 err%  35.391  39.668
+  all           4718.808-481.568j breaks  2 n  25 cond 5.2e+02 err%   0.884   3.532
+  chain3        4718.808-481.568j breaks  2 n  25 cond 5.2e+02 err%   0.884   3.532
+  tagged        4718.808-481.568j breaks  2 n  25 cond 5.2e+02 err%   0.884   3.532
+  driven        4720.278-480.846j breaks  1 n  23 cond 4.9e+02 err%   0.862   3.554
+
+fw/1k+j2k next: refined x27 broken 2008.30-1328.73j unbroken 2053.77-1327.13j
+  off          2455.916-1247.262j breaks  0 n  21 cond 1.3e+02 err%  16.767  18.893
+  shipped      2455.916-1247.262j breaks  0 n  21 cond 1.3e+02 err%  16.767  18.893
+  all          2032.092-1323.686j breaks  2 n  25 cond 5.2e+02 err%   0.898   1.010
+  chain3       2032.092-1323.686j breaks  2 n  25 cond 5.2e+02 err%   0.898   1.010
+  tagged       2032.092-1323.686j breaks  2 n  25 cond 5.2e+02 err%   0.898   1.010
+  driven       2005.881-1505.525j breaks  1 n  23 cond 4.9e+02 err%   7.554   7.342
+
+fw/both driven: refined x27 broken 1482.51+1199.98j unbroken 1449.73+1206.51j
+  off          1184.839+1225.714j breaks  0 n  21 cond 1.3e+02 err%  14.081  15.665
+  shipped      1184.839+1225.714j breaks  0 n  21 cond 1.3e+02 err%  14.081  15.665
+  all          1452.473+1205.445j breaks  2 n  25 cond 5.2e+02 err%   0.156   1.601
+  chain3       1452.473+1205.445j breaks  2 n  25 cond 5.2e+02 err%   0.156   1.601
+  tagged       1452.473+1205.445j breaks  2 n  25 cond 5.2e+02 err%   0.156   1.601
+  driven       1452.473+1205.445j breaks  2 n  25 cond 5.2e+02 err%   0.156   1.601
+
+fw/0V one apart: refined x27 broken 4812.98-515.19j unbroken 4849.69-299.38j
+  off          4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  shipped       4842.206-341.117j breaks  2 n  25 cond 5.2e+02 err%   0.873   3.646
+  all           4842.206-341.117j breaks  2 n  25 cond 5.2e+02 err%   0.873   3.646
+  chain3        4842.206-341.117j breaks  2 n  25 cond 5.2e+02 err%   0.873   3.646
+  tagged        4842.206-341.117j breaks  2 n  25 cond 5.2e+02 err%   0.873   3.646
+  driven        4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+
+fw/0V both sides: refined x27 broken 4812.98-515.19j unbroken 4849.69-299.38j
+  off          4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  shipped      4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  all           4841.907-343.123j breaks  3 n  27 cond 5.4e+02 err%   0.914   3.605
+  chain3       4430.407+1389.522j breaks  0 n  21 cond 1.3e+02 err%  35.814  40.136
+  tagged        4841.907-343.123j breaks  3 n  27 cond 5.4e+02 err%   0.914   3.605
+  driven        4842.238-341.059j breaks  1 n  23 cond 4.9e+02 err%   0.871   3.648
+
+fw/trap pair, feed away: refined x27 broken 2872.88+843.87j unbroken 2824.43+910.92j
+  off          2351.618+1323.397j breaks  0 n  21 cond 1.3e+02 err%  21.143  23.655
+  shipped       2811.464+895.060j breaks  1 n  23 cond 4.9e+02 err%   0.690   2.670
+  all           2827.082+904.050j breaks  3 n  27 cond 6.9e+02 err%   0.248   2.526
+  chain3        2827.082+904.050j breaks  3 n  27 cond 6.9e+02 err%   0.248   2.526
+  tagged        2811.464+895.060j breaks  1 n  23 cond 4.9e+02 err%   0.690   2.670
+  driven        2811.464+895.060j breaks  1 n  23 cond 4.9e+02 err%   0.690   2.670
+
+fw/trap, 20 ohm beside: refined x27 broken 2951.59+868.39j unbroken 2900.35+939.70j
+  off          2398.342+1372.076j breaks  0 n  21 cond 1.3e+02 err%  21.731  24.318
+  shipped       2886.234+926.018j breaks  1 n  23 cond 4.9e+02 err%   0.645   2.832
+  all           2904.165+932.066j breaks  3 n  27 cond 6.9e+02 err%   0.280   2.580
+  chain3        2904.165+932.066j breaks  3 n  27 cond 6.9e+02 err%   0.280   2.580
+  tagged        2904.165+932.066j breaks  3 n  27 cond 6.9e+02 err%   0.280   2.580
+  driven        2886.234+926.018j breaks  1 n  23 cond 4.9e+02 err%   0.645   2.832
+
+fw/run 3 clear: refined x27 broken 3494.26-763.67j unbroken 3540.84-653.36j; spread x9 broken 3510.90-747.85j unbroken 3587.90-543.53j
+  off           3627.350+350.450j breaks  0 n  21 cond 1.3e+02 err%  27.982  31.370  24.659  30.768
+  shipped       3530.671-679.103j breaks  1 n  23 cond 4.9e+02 err%   0.769   2.574   4.055   1.993
+  all           3529.804-676.885j breaks  4 n  29 cond 7.8e+02 err%   0.722   2.622   4.008   2.046
+  chain3        3530.671-679.103j breaks  1 n  23 cond 4.9e+02 err%   0.769   2.574   4.055   1.993
+  tagged        3530.671-679.103j breaks  1 n  23 cond 4.9e+02 err%   0.769   2.574   4.055   1.993
+  driven        3530.671-679.103j breaks  1 n  23 cond 4.9e+02 err%   0.769   2.574   4.055   1.993
+
+fw/run 3 beside feed: refined x27 broken 4293.88-1081.02j unbroken 4374.72-915.42j; spread x9 broken 4309.86-1044.14j unbroken 4440.83-736.16j
+  off           4474.962+636.771j breaks  0 n  21 cond 1.3e+02 err%  34.801  39.010  30.509  38.087
+  shipped       4474.962+636.771j breaks  0 n  21 cond 1.3e+02 err%  34.801  39.010  30.509  38.087
+  all           4357.033-949.783j breaks  4 n  29 cond 6.2e+02 err%   0.865   3.289   5.098   2.379
+  chain3        4474.962+636.771j breaks  0 n  21 cond 1.3e+02 err%  34.801  39.010  30.509  38.087
+  tagged        4359.411-949.106j breaks  1 n  23 cond 4.9e+02 err%   0.828   3.327   5.065   2.417
+  driven        4359.411-949.106j breaks  1 n  23 cond 4.9e+02 err%   0.828   3.327   5.065   2.417
+
+fw/run 10 clear: refined x27 broken 122.60-80.91j unbroken 122.78-80.81j; spread x9 broken 122.54-81.09j unbroken 122.88-80.94j
+  off             124.138-81.046j breaks  0 n  21 cond 1.3e+02 err%   0.940   1.053   0.860   1.084
+  shipped         122.556-81.729j breaks  1 n  23 cond 5.8e+02 err%   0.641   0.559   0.576   0.437
+  all             122.633-81.718j breaks 11 n  43 cond 1.1e+03 err%   0.623   0.551   0.551   0.434
+  chain3          122.556-81.729j breaks  1 n  23 cond 5.8e+02 err%   0.641   0.559   0.576   0.437
+  tagged          122.556-81.729j breaks  1 n  23 cond 5.8e+02 err%   0.641   0.559   0.576   0.437
+  driven          122.556-81.729j breaks  1 n  23 cond 5.8e+02 err%   0.641   0.559   0.576   0.437
+
+fw/run all: refined x27 broken 3666.36-1370.89j unbroken 3757.59-1259.24j; spread x9 broken 3686.28-1355.22j unbroken 3845.90-1141.03j
+  off            4182.066-56.555j breaks  0 n  21 cond 1.3e+02 err%  32.183  36.070  28.303  35.394
+  shipped        4182.066-56.555j breaks  0 n  21 cond 1.3e+02 err%  32.183  36.070  28.303  35.394
+  all          3735.347-1286.802j breaks 21 n  63 cond 1.6e+03 err%   0.894   2.779   4.561   2.144
+  chain3         4182.066-56.555j breaks  0 n  21 cond 1.3e+02 err%  32.183  36.070  28.303  35.394
+  tagged       3740.165-1281.114j breaks  1 n  23 cond 4.9e+02 err%   0.706   2.969   4.375   2.333
+  driven       3740.165-1281.114j breaks  1 n  23 cond 4.9e+02 err%   0.706   2.969   4.375   2.333
+
+fw/run all 100: refined x27 broken 1070.24-628.20j unbroken 1081.67-623.36j; spread x9 broken 1061.09-648.51j unbroken 1084.11-636.56j
+  off           1175.960-574.547j breaks  0 n  21 cond 1.3e+02 err%   8.505   9.553   8.815  10.986
+  shipped       1175.960-574.547j breaks  0 n  21 cond 1.3e+02 err%   8.505   9.553   8.815  10.986
+  all           1078.483-624.781j breaks 21 n  63 cond 1.6e+03 err%   0.279   0.719   1.039   2.366
+  chain3        1175.960-574.547j breaks  0 n  21 cond 1.3e+02 err%   8.505   9.553   8.815  10.986
+  tagged        1079.481-628.165j breaks  1 n  23 cond 4.9e+02 err%   0.423   0.745   0.763   2.205
+  driven        1079.481-628.165j breaks  1 n  23 cond 4.9e+02 err%   0.423   0.745   0.763   2.205
+
+fw/coil 2 segs clear: refined x27 broken 3744.83-550.98j unbroken 3791.37-293.90j
+  off          3075.255+1418.884j breaks  0 n  21 cond 1.3e+02 err%  48.819  54.966
+  shipped       3628.771+605.963j breaks  1 n  23 cond 5.8e+02 err%  24.047  30.719
+  all           3781.450-366.903j breaks  3 n  27 cond 7.7e+02 err%   1.937   4.958
+  chain3        3781.450-366.903j breaks  3 n  27 cond 7.7e+02 err%   1.937   4.958
+  tagged        3628.771+605.963j breaks  1 n  23 cond 5.8e+02 err%  24.047  30.719
+  driven        3628.771+605.963j breaks  1 n  23 cond 5.8e+02 err%  24.047  30.719
+
+fw/coil 3 segs clear: refined x27 broken 3207.39+1520.85j unbroken 2970.03+1657.62j; spread x9 broken 2150.14+1823.16j unbroken 2005.65+1838.62j
+  off          1558.596+1812.234j breaks  0 n  21 cond 1.3e+02 err%  41.745  47.169  16.459  20.987
+  shipped      2079.514+1816.225j breaks  1 n  23 cond 5.8e+02 err%  26.594  32.845   2.837   2.517
+  all          3032.464+1624.598j breaks  4 n  29 cond 8.7e+02 err%   2.077   5.729  38.549  32.082
+  chain3       2079.514+1816.225j breaks  1 n  23 cond 5.8e+02 err%  26.594  32.845   2.837   2.517
+  tagged       2079.514+1816.225j breaks  1 n  23 cond 5.8e+02 err%  26.594  32.845   2.837   2.517
+  driven       2079.514+1816.225j breaks  1 n  23 cond 5.8e+02 err%  26.594  32.845   2.837   2.517
+
+fw/coil 5 segs clear: refined x27 broken 29.09-829.27j unbroken 34.53-882.14j; spread x9 broken 188.96-1553.01j unbroken 206.89-1615.10j
+  off           196.187-1631.420j breaks  0 n  21 cond 1.3e+02 err%  86.828  98.746   1.199   5.033
+  shipped       153.957-1447.462j breaks  1 n  23 cond 5.8e+02 err%  65.450  76.006  10.796   7.108
+  all             33.135-869.727j breaks  6 n  33 cond 1.0e+03 err%   1.414   4.900  47.003  44.796
+  chain3        153.957-1447.462j breaks  1 n  23 cond 5.8e+02 err%  65.450  76.006  10.796   7.108
+  tagged        153.957-1447.462j breaks  1 n  23 cond 5.8e+02 err%  65.450  76.006  10.796   7.108
+  driven        153.957-1447.462j breaks  1 n  23 cond 5.8e+02 err%  65.450  76.006  10.796   7.108
+
+fw/coil 10 segs clear: refined x27 broken 19.65-523.06j unbroken 19.75-528.78j; spread x9 broken 18.75-559.19j unbroken 19.08-565.21j
+  off             20.597-582.912j breaks  0 n  21 cond 1.3e+02 err%  10.232  11.436   3.142   4.252
+  shipped         18.825-557.338j breaks  1 n  23 cond 5.8e+02 err%   5.400   6.550   1.392   0.332
+  all             19.673-527.942j breaks 11 n  43 cond 1.1e+03 err%   0.159   0.933   6.590   5.588
+  chain3          18.825-557.338j breaks  1 n  23 cond 5.8e+02 err%   5.400   6.550   1.392   0.332
+  tagged          18.825-557.338j breaks  1 n  23 cond 5.8e+02 err%   5.400   6.550   1.392   0.332
+  driven          18.825-557.338j breaks  1 n  23 cond 5.8e+02 err%   5.400   6.550   1.392   0.332
+
+hw/alone: refined x27 broken 66.40-41.82j unbroken 66.43-41.80j
+  off              66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  shipped          66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+  all              66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+  chain3           66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+  tagged           66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+  driven           66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+
+hw/0V next: refined x27 broken 66.40-41.82j unbroken 66.43-41.80j
+  off              66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  shipped          66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  all              66.350-42.306j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.625
+  chain3           66.350-42.306j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.625
+  tagged           66.350-42.306j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.625
+  driven           66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+
+hw/50 ohm next: refined x27 broken 114.57-43.90j unbroken 114.62-43.83j
+  off             114.922-43.832j breaks  0 n  21 cond 5.3e+02 err%   0.250   0.295
+  shipped         114.922-43.832j breaks  0 n  21 cond 5.3e+02 err%   0.250   0.295
+  all             114.525-44.350j breaks  2 n  25 cond 2.8e+03 err%   0.434   0.369
+  chain3          114.525-44.350j breaks  2 n  25 cond 2.8e+03 err%   0.434   0.369
+  tagged          114.525-44.350j breaks  2 n  25 cond 2.8e+03 err%   0.434   0.369
+  driven          114.533-44.252j breaks  1 n  23 cond 2.3e+03 err%   0.354   0.289
+
+hw/1k+j2k next: refined x27 broken 4785.03+387.32j unbroken 4736.02+597.95j
+  off          3903.525+1839.747j breaks  0 n  21 cond 5.3e+02 err%  31.318  35.391
+  shipped      3903.525+1839.747j breaks  0 n  21 cond 5.3e+02 err%  31.318  35.391
+  all           4751.992+533.843j breaks  2 n  25 cond 2.8e+03 err%   1.384   3.129
+  chain3        4751.992+533.843j breaks  2 n  25 cond 2.8e+03 err%   1.384   3.129
+  tagged        4751.992+533.843j breaks  2 n  25 cond 2.8e+03 err%   1.384   3.129
+  driven       4370.415+1319.543j breaks  1 n  23 cond 2.3e+03 err%  16.946  21.253
+
+hw/both driven: refined x27 broken 33.63-20.90j unbroken 33.63-20.89j
+  off              33.660-21.116j breaks  0 n  21 cond 5.3e+02 err%   0.582   0.564
+  shipped          33.660-21.116j breaks  0 n  21 cond 5.3e+02 err%   0.582   0.564
+  all              33.600-21.145j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.634
+  chain3           33.600-21.145j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.634
+  tagged           33.600-21.145j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.634
+  driven           33.600-21.145j breaks  2 n  25 cond 2.8e+03 err%   0.657   0.634
+
+hw/0V one apart: refined x27 broken 66.40-41.82j unbroken 66.43-41.80j
+  off              66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  shipped          66.350-42.306j breaks  2 n  25 cond 2.6e+03 err%   0.657   0.625
+  all              66.350-42.306j breaks  2 n  25 cond 2.6e+03 err%   0.657   0.625
+  chain3           66.350-42.306j breaks  2 n  25 cond 2.6e+03 err%   0.657   0.625
+  tagged           66.350-42.306j breaks  2 n  25 cond 2.6e+03 err%   0.657   0.625
+  driven           66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+
+hw/0V both sides: refined x27 broken 66.40-41.82j unbroken 66.43-41.80j
+  off              66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  shipped          66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  all              66.350-42.307j breaks  3 n  27 cond 3.2e+03 err%   0.658   0.626
+  chain3           66.574-42.201j breaks  0 n  21 cond 5.3e+02 err%   0.549   0.537
+  tagged           66.350-42.307j breaks  3 n  27 cond 3.2e+03 err%   0.658   0.626
+  driven           66.350-42.306j breaks  1 n  23 cond 2.3e+03 err%   0.657   0.625
+
+hw/trap pair, feed away: refined x27 broken 19.34-777.28j unbroken 19.37-783.08j
+  off             19.519-835.849j breaks  0 n  21 cond 5.3e+02 err%   6.737   7.533
+  shipped         18.283-808.985j breaks  1 n  23 cond 2.3e+03 err%   3.311   4.080
+  all             19.343-781.724j breaks  3 n  27 cond 2.8e+03 err%   0.173   0.572
+  chain3          19.343-781.724j breaks  3 n  27 cond 2.8e+03 err%   0.173   0.572
+  tagged          18.283-808.985j breaks  1 n  23 cond 2.3e+03 err%   3.311   4.080
+  driven          18.283-808.985j breaks  1 n  23 cond 2.3e+03 err%   3.311   4.080
+
+hw/trap, 20 ohm beside: refined x27 broken 25.95-603.30j unbroken 25.91-608.84j
+  off             25.552-658.785j breaks  0 n  21 cond 5.3e+02 err%   8.197   9.190
+  shipped         24.264-641.986j breaks  1 n  23 cond 2.3e+03 err%   5.447   6.413
+  all             25.902-607.466j breaks  3 n  27 cond 2.8e+03 err%   0.225   0.691
+  chain3          25.902-607.466j breaks  3 n  27 cond 2.8e+03 err%   0.225   0.691
+  tagged          25.902-607.466j breaks  3 n  27 cond 2.8e+03 err%   0.225   0.691
+  driven          24.264-641.986j breaks  1 n  23 cond 2.3e+03 err%   5.447   6.413
+
+hw/run 3 clear: refined x27 broken 94.61-20.71j unbroken 94.63-20.66j; spread x9 broken 94.53-20.75j unbroken 94.57-20.67j
+  off              94.631-20.857j breaks  0 n  21 cond 5.3e+02 err%   0.201   0.150   0.201   0.152
+  shipped          94.473-21.196j breaks  1 n  23 cond 2.3e+03 err%   0.573   0.518   0.547   0.468
+  all              94.517-21.204j breaks  4 n  29 cond 2.9e+03 err%   0.570   0.515   0.549   0.473
+  chain3           94.473-21.196j breaks  1 n  23 cond 2.3e+03 err%   0.573   0.518   0.547   0.468
+  tagged           94.473-21.196j breaks  1 n  23 cond 2.3e+03 err%   0.573   0.518   0.547   0.468
+  driven           94.473-21.196j breaks  1 n  23 cond 2.3e+03 err%   0.573   0.518   0.547   0.468
+
+hw/run 3 beside feed: refined x27 broken 124.62+8.87j unbroken 124.60+8.96j; spread x9 broken 124.33+8.76j unbroken 124.31+8.89j
+  off              124.344+9.027j breaks  0 n  21 cond 5.3e+02 err%   0.212   0.252   0.109   0.211
+  shipped          124.344+9.027j breaks  0 n  21 cond 5.3e+02 err%   0.212   0.252   0.109   0.211
+  all              124.516+8.412j breaks  4 n  29 cond 3.5e+03 err%   0.441   0.378   0.419   0.318
+  chain3           124.344+9.027j breaks  0 n  21 cond 5.3e+02 err%   0.212   0.252   0.109   0.211
+  tagged           124.420+8.425j breaks  1 n  23 cond 2.3e+03 err%   0.450   0.393   0.386   0.281
+  driven           124.420+8.425j breaks  1 n  23 cond 2.3e+03 err%   0.450   0.393   0.386   0.281
+
+hw/run 10 clear: refined x27 broken 267.27-8.77j unbroken 267.29-8.41j; spread x9 broken 266.89-8.77j unbroken 266.92-8.17j
+  off              266.957-6.528j breaks  0 n  21 cond 5.3e+02 err%   0.716   0.847   0.613   0.839
+  shipped          266.788-9.359j breaks  1 n  23 cond 2.1e+03 err%   0.401   0.285   0.450   0.224
+  all              266.886-9.420j breaks 11 n  43 cond 4.9e+03 err%   0.406   0.282   0.470   0.244
+  chain3           266.788-9.359j breaks  1 n  23 cond 2.1e+03 err%   0.401   0.285   0.450   0.224
+  tagged           266.788-9.359j breaks  1 n  23 cond 2.1e+03 err%   0.401   0.285   0.450   0.224
+  driven           266.788-9.359j breaks  1 n  23 cond 2.1e+03 err%   0.401   0.285   0.450   0.224
+
+hw/run all: refined x27 broken 123.34+7.23j unbroken 123.33+7.31j; spread x9 broken 123.37+7.19j unbroken 123.34+7.24j
+  off              123.188+7.307j breaks  0 n  21 cond 5.3e+02 err%   0.119   0.135   0.133   0.175
+  shipped          123.188+7.307j breaks  0 n  21 cond 5.3e+02 err%   0.119   0.135   0.133   0.175
+  all              123.272+6.983j breaks 21 n  63 cond 6.3e+03 err%   0.268   0.208   0.213   0.181
+  chain3           123.188+7.307j breaks  0 n  21 cond 5.3e+02 err%   0.119   0.135   0.133   0.175
+  tagged           123.202+6.755j breaks  1 n  23 cond 2.3e+03 err%   0.460   0.401   0.405   0.373
+  driven           123.202+6.755j breaks  1 n  23 cond 2.3e+03 err%   0.460   0.401   0.405   0.373
+
+hw/run all 100: refined x27 broken 926.75-400.33j unbroken 930.11-397.62j; spread x9 broken 926.07-405.30j unbroken 932.32-399.49j
+  off            956.570-374.389j breaks  0 n  21 cond 5.3e+02 err%   3.481   3.915   3.441   4.296
+  shipped        956.570-374.389j breaks  0 n  21 cond 5.3e+02 err%   3.481   3.915   3.441   4.296
+  all            928.882-398.464j breaks 21 n  63 cond 6.3e+03 err%   0.148   0.281   0.354   0.731
+  chain3         956.570-374.389j breaks  0 n  21 cond 5.3e+02 err%   3.481   3.915   3.441   4.296
+  tagged         931.078-396.192j breaks  1 n  23 cond 2.3e+03 err%   0.170   0.593   0.348   1.028
+  driven         931.078-396.192j breaks  1 n  23 cond 2.3e+03 err%   0.170   0.593   0.348   1.028
+
+hw/coil 2 segs clear: refined x27 broken 24.44-548.14j unbroken 24.45-550.62j
+  off             24.467-572.947j breaks  0 n  21 cond 5.3e+02 err%   4.051   4.521
+  shipped         23.389-560.205j breaks  1 n  23 cond 2.1e+03 err%   1.750   2.208
+  all             24.432-550.389j breaks  3 n  27 cond 2.5e+03 err%   0.042   0.410
+  chain3          24.432-550.389j breaks  3 n  27 cond 2.5e+03 err%   0.042   0.410
+  tagged          23.389-560.205j breaks  1 n  23 cond 2.1e+03 err%   1.750   2.208
+  driven          23.389-560.205j breaks  1 n  23 cond 2.1e+03 err%   1.750   2.208
+
+hw/coil 3 segs clear: refined x27 broken 19.70-602.81j unbroken 19.74-605.31j; spread x9 broken 18.75-613.99j unbroken 18.93-617.36j
+  off             20.032-627.614j breaks  0 n  21 cond 5.3e+02 err%   3.683   4.113   1.669   2.228
+  shipped         19.068-612.346j breaks  1 n  23 cond 2.1e+03 err%   1.167   1.585   0.813   0.273
+  all             19.712-605.082j breaks  4 n  29 cond 2.7e+03 err%   0.038   0.377   1.993   1.459
+  chain3          19.068-612.346j breaks  1 n  23 cond 2.1e+03 err%   1.167   1.585   0.813   0.273
+  tagged          19.068-612.346j breaks  1 n  23 cond 2.1e+03 err%   1.167   1.585   0.813   0.273
+  driven          19.068-612.346j breaks  1 n  23 cond 2.1e+03 err%   1.167   1.585   0.813   0.273
+
+hw/coil 5 segs clear: refined x27 broken 12.90-701.12j unbroken 12.95-704.07j; spread x9 broken 12.46-709.15j unbroken 12.61-713.56j
+  off             13.335-730.218j breaks  0 n  21 cond 5.3e+02 err%   3.713   4.150   2.336   2.972
+  shipped         12.593-709.618j breaks  1 n  23 cond 2.1e+03 err%   0.789   1.213   0.553   0.068
+  all             12.926-703.742j breaks  6 n  33 cond 3.4e+03 err%   0.047   0.374   1.377   0.766
+  chain3          12.593-709.618j breaks  1 n  23 cond 2.1e+03 err%   0.789   1.213   0.553   0.068
+  tagged          12.593-709.618j breaks  1 n  23 cond 2.1e+03 err%   0.789   1.213   0.553   0.068
+  driven          12.593-709.618j breaks  1 n  23 cond 2.1e+03 err%   0.789   1.213   0.553   0.068
+
+hw/coil 10 segs clear: refined x27 broken 4.87-805.89j unbroken 4.89-810.32j; spread x9 broken 4.78-820.15j unbroken 4.84-826.16j
+  off              5.134-850.085j breaks  0 n  21 cond 5.3e+02 err%   4.908   5.484   2.896   3.650
+  shipped          4.804-822.234j breaks  1 n  23 cond 2.1e+03 err%   1.471   2.028   0.475   0.254
+  all              4.878-809.877j breaks 11 n  43 cond 5.2e+03 err%   0.055   0.495   1.971   1.253
+  chain3           4.804-822.234j breaks  1 n  23 cond 2.1e+03 err%   1.471   2.028   0.475   0.254
+  tagged           4.804-822.234j breaks  1 n  23 cond 2.1e+03 err%   1.471   2.028   0.475   0.254
+  driven           4.804-822.234j breaks  1 n  23 cond 2.1e+03 err%   1.471   2.028   0.475   0.254
+
+soil/alone: refined x9 broken 4954.06-1847.90j unbroken 5237.42-1458.07j
+  off           5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  shipped      5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+  all          5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+  chain3       5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+  tagged       5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+  driven       5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+
+soil/0V next: refined x9 broken 4954.06-1847.90j unbroken 5237.42-1458.07j
+  off           5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  shipped       5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  all          5051.535-1726.729j breaks  2 n  25 cond 5.8e+02 err%   6.009   2.941
+  chain3       5051.535-1726.729j breaks  2 n  25 cond 5.8e+02 err%   6.009   2.941
+  tagged       5051.535-1726.729j breaks  2 n  25 cond 5.8e+02 err%   6.009   2.941
+  driven       5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+
+soil/50 ohm next: refined x9 broken 4794.54-1892.69j unbroken 5078.99-1533.21j
+  off           5506.682+400.565j breaks  0 n  21 cond 1.5e+02 err%  37.330  46.585
+  shipped       5506.682+400.565j breaks  0 n  21 cond 1.5e+02 err%  37.330  46.585
+  all          4890.799-1781.108j breaks  2 n  25 cond 5.8e+02 err%   5.866   2.859
+  chain3       4890.799-1781.108j breaks  2 n  25 cond 5.8e+02 err%   5.866   2.859
+  tagged       4890.799-1781.108j breaks  2 n  25 cond 5.8e+02 err%   5.866   2.859
+  driven       4892.574-1780.972j breaks  1 n  23 cond 5.5e+02 err%   5.844   2.884
+
+soil/1k+j2k next: refined x9 broken 2311.37-1558.07j unbroken 2417.62-1535.55j
+  off          2849.391-1342.851j breaks  0 n  21 cond 1.5e+02 err%  16.509  20.789
+  shipped      2849.391-1342.851j breaks  0 n  21 cond 1.5e+02 err%  16.509  20.789
+  all          2334.480-1544.873j breaks  2 n  25 cond 5.8e+02 err%   2.921   0.955
+  chain3       2334.480-1544.873j breaks  2 n  25 cond 5.8e+02 err%   2.921   0.955
+  tagged       2334.480-1544.873j breaks  2 n  25 cond 5.8e+02 err%   2.921   0.955
+  driven       2268.233-1697.733j breaks  1 n  23 cond 5.5e+02 err%   7.699   5.244
+
+soil/both driven: refined x9 broken 1936.47+1326.80j unbroken 1851.25+1356.73j
+  off          1509.710+1419.687j breaks  0 n  21 cond 1.5e+02 err%  15.131  18.606
+  shipped      1509.710+1419.687j breaks  0 n  21 cond 1.5e+02 err%  15.131  18.606
+  all          1903.695+1338.529j breaks  2 n  25 cond 5.8e+02 err%   2.419   1.483
+  chain3       1903.695+1338.529j breaks  2 n  25 cond 5.8e+02 err%   2.419   1.483
+  tagged       1903.695+1338.529j breaks  2 n  25 cond 5.8e+02 err%   2.419   1.483
+  driven       1903.695+1338.529j breaks  2 n  25 cond 5.8e+02 err%   2.419   1.483
+
+soil/0V one apart: refined x9 broken 4954.06-1847.90j unbroken 5237.42-1458.07j
+  off           5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  shipped      5052.256-1725.788j breaks  2 n  25 cond 5.8e+02 err%   5.987   2.964
+  all          5052.256-1725.788j breaks  2 n  25 cond 5.8e+02 err%   5.987   2.964
+  chain3       5052.256-1725.788j breaks  2 n  25 cond 5.8e+02 err%   5.987   2.964
+  tagged       5052.256-1725.788j breaks  2 n  25 cond 5.8e+02 err%   5.987   2.964
+  driven       5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+
+soil/0V both sides: refined x9 broken 4954.06-1847.90j unbroken 5237.42-1458.07j
+  off           5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  shipped       5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  all          5050.741-1727.724j breaks  3 n  27 cond 6.0e+02 err%   6.033   2.917
+  chain3        5581.696+578.814j breaks  0 n  21 cond 1.5e+02 err%  37.998  47.406
+  tagged       5050.741-1727.724j breaks  3 n  27 cond 6.0e+02 err%   6.033   2.917
+  driven       5052.324-1725.739j breaks  1 n  23 cond 5.5e+02 err%   5.986   2.965
+
+soil/trap pair, feed away: refined x9 broken 3591.89+423.31j unbroken 3524.81+629.83j
+  off          3063.290+1304.414j breaks  0 n  21 cond 1.5e+02 err%  22.827  28.410
+  shipped       3549.039+497.551j breaks  1 n  23 cond 5.5e+02 err%   3.756   2.370
+  all           3567.359+502.181j breaks  3 n  27 cond 7.8e+02 err%   3.758   2.284
+  chain3        3567.359+502.181j breaks  3 n  27 cond 7.8e+02 err%   3.758   2.284
+  tagged        3549.039+497.551j breaks  1 n  23 cond 5.5e+02 err%   3.756   2.370
+  driven        3549.039+497.551j breaks  1 n  23 cond 5.5e+02 err%   3.756   2.370
+
+soil/trap, 20 ohm beside: refined x9 broken 3683.31+423.60j unbroken 3613.59+642.07j
+  off          3125.387+1349.599j breaks  0 n  21 cond 1.5e+02 err%  23.422  29.159
+  shipped       3637.792+506.159j breaks  1 n  23 cond 5.5e+02 err%   3.761   2.543
+  all           3658.856+506.411j breaks  3 n  27 cond 7.8e+02 err%   3.897   2.329
+  chain3        3658.856+506.411j breaks  3 n  27 cond 7.8e+02 err%   3.897   2.329
+  tagged        3658.856+506.411j breaks  3 n  27 cond 7.8e+02 err%   3.897   2.329
+  driven        3637.792+506.159j breaks  1 n  23 cond 5.5e+02 err%   3.761   2.543
+
+soil/run 3 clear: refined x9 broken 3569.78-1407.44j unbroken 3730.40-1213.31j; spread x9 broken 3573.11-1416.75j unbroken 3735.03-1222.09j
+  off           4114.853-194.095j breaks  0 n  21 cond 1.5e+02 err%  27.769  34.665  27.887  34.792
+  shipped      3621.234-1349.468j breaks  1 n  23 cond 5.5e+02 err%   4.449   2.020   4.346   2.152
+  all          3621.472-1347.016j breaks  4 n  29 cond 8.7e+02 err%   4.397   2.072   4.296   2.208
+  chain3       3621.234-1349.468j breaks  1 n  23 cond 5.5e+02 err%   4.449   2.020   4.346   2.152
+  tagged       3621.234-1349.468j breaks  1 n  23 cond 5.5e+02 err%   4.449   2.020   4.346   2.152
+  driven       3621.234-1349.468j breaks  1 n  23 cond 5.5e+02 err%   4.449   2.020   4.346   2.152
+
+soil/run 3 beside feed: refined x9 broken 4214.55-2071.84j unbroken 4499.50-1817.25j; spread x9 broken 4213.32-2068.24j unbroken 4497.40-1813.46j
+  off           5219.863-261.698j breaks  0 n  21 cond 1.5e+02 err%  35.326  44.090  35.298  44.061
+  shipped       5219.863-261.698j breaks  0 n  21 cond 1.5e+02 err%  35.326  44.090  35.298  44.061
+  all          4307.738-1994.539j breaks  4 n  29 cond 6.9e+02 err%   5.382   2.578   5.408   2.552
+  chain3        5219.863-261.698j breaks  0 n  21 cond 1.5e+02 err%  35.326  44.090  35.298  44.061
+  tagged       4310.157-1994.983j breaks  1 n  23 cond 5.5e+02 err%   5.351   2.612   5.378   2.587
+  driven       4310.157-1994.983j breaks  1 n  23 cond 5.5e+02 err%   5.351   2.612   5.378   2.587
+
+soil/run 10 clear: refined x9 broken 118.96-65.26j unbroken 119.21-65.09j; spread x9 broken 118.89-65.31j unbroken 119.15-65.14j
+  off             120.118-65.170j breaks  0 n  21 cond 1.5e+02 err%   0.671   0.852   0.714   0.910
+  shipped         118.884-65.963j breaks  1 n  23 cond 6.5e+02 err%   0.684   0.523   0.637   0.485
+  all             118.962-65.953j breaks 11 n  43 cond 1.3e+03 err%   0.659   0.513   0.615   0.481
+  chain3          118.884-65.963j breaks  1 n  23 cond 6.5e+02 err%   0.684   0.523   0.637   0.485
+  tagged          118.884-65.963j breaks  1 n  23 cond 6.5e+02 err%   0.684   0.523   0.637   0.485
+  driven          118.884-65.963j breaks  1 n  23 cond 6.5e+02 err%   0.684   0.523   0.637   0.485
+
+soil/run all: refined x9 broken 3458.04-2090.18j unbroken 3700.84-1944.81j; spread x9 broken 3456.59-2097.05j unbroken 3702.46-1949.35j
+  off           4533.858-935.989j breaks  0 n  21 cond 1.5e+02 err%  31.293  39.049  31.326  39.175
+  shipped       4533.858-935.989j breaks  0 n  21 cond 1.5e+02 err%  31.293  39.049  31.326  39.175
+  all          3531.607-2049.824j breaks 21 n  63 cond 1.8e+03 err%   4.764   2.077   4.737   2.193
+  chain3        4533.858-935.989j breaks  0 n  21 cond 1.5e+02 err%  31.293  39.049  31.326  39.175
+  tagged       3538.661-2046.256j breaks  1 n  23 cond 5.5e+02 err%   4.576   2.272   4.549   2.387
+  driven       3538.661-2046.256j breaks  1 n  23 cond 5.5e+02 err%   4.576   2.272   4.549   2.387
+
+soil/run all 100: refined x9 broken 1091.20-650.95j unbroken 1112.93-641.86j; spread x9 broken 1078.88-672.64j unbroken 1103.17-660.56j
+  off           1200.434-597.110j breaks  0 n  21 cond 1.5e+02 err%   7.650   9.585   9.032  11.256
+  shipped       1200.434-597.110j breaks  0 n  21 cond 1.5e+02 err%   7.650   9.585   9.032  11.256
+  all           1097.483-648.461j breaks 21 n  63 cond 1.8e+03 err%   1.308   0.532   1.040   2.399
+  chain3        1200.434-597.110j breaks  0 n  21 cond 1.5e+02 err%   7.650   9.585   9.032  11.256
+  tagged        1098.095-651.994j breaks  1 n  23 cond 5.5e+02 err%   1.398   0.549   0.775   2.218
+  driven        1098.095-651.994j breaks  1 n  23 cond 5.5e+02 err%   1.398   0.549   0.775   2.218
+
+soil/coil 2 segs clear: refined x9 broken 3815.62-1502.65j unbroken 4127.02-1034.69j
+  off          3967.353+1169.862j breaks  0 n  21 cond 1.5e+02 err%  51.950  65.275
+  shipped       4303.471-195.777j breaks  1 n  23 cond 6.5e+02 err%  20.148  34.016
+  all          3916.354-1377.662j breaks  3 n  27 cond 8.6e+02 err%   9.460   3.915
+  chain3       3916.354-1377.662j breaks  3 n  27 cond 8.6e+02 err%   9.460   3.915
+  tagged        4303.471-195.777j breaks  1 n  23 cond 6.5e+02 err%  20.148  34.016
+  driven        4303.471-195.777j breaks  1 n  23 cond 6.5e+02 err%  20.148  34.016
+
+soil/coil 3 segs clear: refined x9 broken 4085.87+1330.01j unbroken 3573.14+1777.04j; spread x9 broken 2753.20+2048.87j unbroken 2544.89+2096.89j
+  off          1902.637+2111.238j breaks  0 n  21 cond 1.5e+02 err%  42.690  53.965  19.482  24.851
+  shipped      2653.504+2055.262j breaks  1 n  23 cond 6.5e+02 err%  24.076  37.364   3.527   2.911
+  all          3937.594+1486.731j breaks  4 n  29 cond 9.8e+02 err%  11.676   5.021  46.111  38.201
+  chain3       2653.504+2055.262j breaks  1 n  23 cond 6.5e+02 err%  24.076  37.364   3.527   2.911
+  tagged       2653.504+2055.262j breaks  1 n  23 cond 6.5e+02 err%  24.076  37.364   3.527   2.911
+  driven       2653.504+2055.262j breaks  1 n  23 cond 6.5e+02 err%  24.076  37.364   3.527   2.911
+
+soil/coil 5 segs clear: refined x9 broken 39.82-816.10j unbroken 51.08-911.26j; spread x9 broken 180.77-1479.45j unbroken 196.52-1535.69j
+  off           190.674-1549.748j breaks  0 n  21 cond 1.5e+02 err%  71.608  91.669   0.983   4.763
+  shipped       151.355-1382.909j breaks  1 n  23 cond 6.5e+02 err%  52.831  70.702  10.291   6.771
+  all             42.897-844.776j breaks  6 n  33 cond 1.1e+03 err%   7.340   3.530  45.716  43.576
+  chain3        151.355-1382.909j breaks  1 n  23 cond 6.5e+02 err%  52.831  70.702  10.291   6.771
+  tagged        151.355-1382.909j breaks  1 n  23 cond 6.5e+02 err%  52.831  70.702  10.291   6.771
+  driven        151.355-1382.909j breaks  1 n  23 cond 6.5e+02 err%  52.831  70.702  10.291   6.771
+
+soil/coil 10 segs clear: refined x9 broken 22.65-513.98j unbroken 22.91-524.20j; spread x9 broken 22.05-548.75j unbroken 22.45-554.56j
+  off             24.116-571.526j breaks  0 n  21 cond 1.5e+02 err%   9.022  11.190   3.071   4.164
+  shipped         22.080-546.933j breaks  1 n  23 cond 6.5e+02 err%   4.335   6.407   1.376   0.331
+  all             22.681-517.588j breaks 11 n  43 cond 1.2e+03 err%   1.261   0.702   6.662   5.675
+  chain3          22.080-546.933j breaks  1 n  23 cond 6.5e+02 err%   4.335   6.407   1.376   0.331
+  tagged          22.080-546.933j breaks  1 n  23 cond 6.5e+02 err%   4.335   6.407   1.376   0.331
+  driven          22.080-546.933j breaks  1 n  23 cond 6.5e+02 err%   4.335   6.407   1.376   0.331
+
+buried/alone: refined x9 broken 233.27+53.86j unbroken 234.59+58.09j
+  off             238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  shipped         233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+  all             233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+  chain3          233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+  tagged          233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+  driven          233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+
+buried/0V next: refined x9 broken 233.27+53.86j unbroken 234.59+58.09j
+  off             238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  shipped         238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  all             233.643+55.092j breaks  2 n  25 cond 7.7e+01 err%   1.299   0.539
+  chain3          233.643+55.092j breaks  2 n  25 cond 7.7e+01 err%   1.299   0.539
+  tagged          233.643+55.092j breaks  2 n  25 cond 7.7e+01 err%   1.299   0.539
+  driven          233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+
+buried/50 ohm next: refined x9 broken 253.33+30.76j unbroken 255.92+35.14j
+  off             264.966+54.371j breaks  0 n  21 cond 1.6e+01 err%   8.227  10.316
+  shipped         264.966+54.371j breaks  0 n  21 cond 1.6e+01 err%   8.227  10.316
+  all             254.054+32.020j breaks  2 n  25 cond 7.7e+01 err%   1.407   0.571
+  chain3          254.054+32.020j breaks  2 n  25 cond 7.7e+01 err%   1.407   0.571
+  tagged          254.054+32.020j breaks  2 n  25 cond 7.7e+01 err%   1.407   0.571
+  driven          254.611+32.012j breaks  1 n  23 cond 6.3e+01 err%   1.313   0.703
+
+buried/1k+j2k next: refined x9 broken 326.63-155.36j unbroken 341.74-160.12j
+  off            414.786-177.962j breaks  0 n  21 cond 1.6e+01 err%  19.926  25.162
+  shipped        414.786-177.962j breaks  0 n  21 cond 1.6e+01 err%  19.926  25.162
+  all            330.656-156.623j breaks  2 n  25 cond 7.7e+01 err%   3.079   1.167
+  chain3         330.656-156.623j breaks  2 n  25 cond 7.7e+01 err%   3.079   1.167
+  tagged         330.656-156.623j breaks  2 n  25 cond 7.7e+01 err%   3.079   1.167
+  driven         355.907-175.323j breaks  1 n  23 cond 6.3e+01 err%   5.507   9.797
+
+buried/both driven: refined x9 broken 122.33+52.65j unbroken 122.26+54.01j
+  off             121.636+59.932j breaks  0 n  21 cond 1.6e+01 err%   4.457   5.496
+  shipped         121.636+59.932j breaks  0 n  21 cond 1.6e+01 err%   4.457   5.496
+  all             122.298+53.065j breaks  2 n  25 cond 7.7e+01 err%   0.705   0.316
+  chain3          122.298+53.065j breaks  2 n  25 cond 7.7e+01 err%   0.705   0.316
+  tagged          122.298+53.065j breaks  2 n  25 cond 7.7e+01 err%   0.705   0.316
+  driven          122.298+53.065j breaks  2 n  25 cond 7.7e+01 err%   0.705   0.316
+
+buried/0V one apart: refined x9 broken 233.27+53.86j unbroken 234.59+58.09j
+  off             238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  shipped         233.648+55.101j breaks  2 n  25 cond 7.5e+01 err%   1.295   0.543
+  all             233.648+55.101j breaks  2 n  25 cond 7.5e+01 err%   1.295   0.543
+  chain3          233.648+55.101j breaks  2 n  25 cond 7.5e+01 err%   1.295   0.543
+  tagged          233.648+55.101j breaks  2 n  25 cond 7.5e+01 err%   1.295   0.543
+  driven          233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+
+buried/0V both sides: refined x9 broken 233.27+53.86j unbroken 234.59+58.09j
+  off             238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  shipped         238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  all             233.636+55.084j breaks  3 n  27 cond 8.9e+01 err%   1.303   0.535
+  chain3          238.610+76.226j breaks  0 n  21 cond 1.6e+01 err%   7.688   9.606
+  tagged          233.636+55.084j breaks  3 n  27 cond 8.9e+01 err%   1.303   0.535
+  driven          233.649+55.101j breaks  1 n  23 cond 6.3e+01 err%   1.295   0.543
+
+buried/trap pair, feed away: refined x9 broken 185.11+30.53j unbroken 186.42+32.50j
+  off             191.844+40.917j breaks  0 n  21 cond 1.6e+01 err%   5.292   6.597
+  shipped         186.540+28.657j breaks  1 n  23 cond 6.3e+01 err%   2.032   1.255
+  all             185.477+31.111j breaks  3 n  27 cond 9.3e+01 err%   0.886   0.366
+  chain3          185.477+31.111j breaks  3 n  27 cond 9.3e+01 err%   0.886   0.366
+  tagged          186.540+28.657j breaks  1 n  23 cond 6.3e+01 err%   2.032   1.255
+  driven          186.540+28.657j breaks  1 n  23 cond 6.3e+01 err%   2.032   1.255
+
+buried/trap, 20 ohm beside: refined x9 broken 188.35+48.00j unbroken 188.88+50.43j
+  off             190.510+60.455j breaks  0 n  21 cond 1.6e+01 err%   5.194   6.505
+  shipped         187.477+46.850j breaks  1 n  23 cond 6.3e+01 err%   1.968   0.742
+  all             188.502+48.715j breaks  3 n  27 cond 9.3e+01 err%   0.900   0.377
+  chain3          188.502+48.715j breaks  3 n  27 cond 9.3e+01 err%   0.900   0.377
+  tagged          188.502+48.715j breaks  3 n  27 cond 9.3e+01 err%   0.900   0.377
+  driven          187.477+46.850j breaks  1 n  23 cond 6.3e+01 err%   1.968   0.742
+
+buried/run 3 clear: refined x9 broken 218.41+43.08j unbroken 219.81+46.63j; spread x9 broken 218.66+42.82j unbroken 220.05+46.40j
+  off             224.500+61.898j breaks  0 n  21 cond 1.6e+01 err%   7.110   8.885   7.170   8.953
+  shipped         218.884+43.996j breaks  1 n  23 cond 6.3e+01 err%   1.241   0.463   1.188   0.535
+  all             218.823+44.114j breaks  4 n  29 cond 1.1e+02 err%   1.201   0.501   1.153   0.583
+  chain3          218.884+43.996j breaks  1 n  23 cond 6.3e+01 err%   1.241   0.463   1.188   0.535
+  tagged          218.884+43.996j breaks  1 n  23 cond 6.3e+01 err%   1.241   0.463   1.188   0.535
+  driven          218.884+43.996j breaks  1 n  23 cond 6.3e+01 err%   1.241   0.463   1.188   0.535
+
+buried/run 3 beside feed: refined x9 broken 259.76+30.09j unbroken 262.47+34.72j; spread x9 broken 260.12+31.25j unbroken 262.75+35.89j
+  off             272.226+55.149j breaks  0 n  21 cond 1.6e+01 err%   8.550  10.701   8.095  10.225
+  shipped         272.226+55.149j breaks  0 n  21 cond 1.6e+01 err%   8.550  10.701   8.095  10.225
+  all             260.538+31.421j breaks  4 n  29 cond 1.0e+02 err%   1.445   0.588   1.879   0.173
+  chain3          272.226+55.149j breaks  0 n  21 cond 1.6e+01 err%   8.550  10.701   8.095  10.225
+  tagged          260.798+31.670j breaks  1 n  23 cond 6.3e+01 err%   1.315   0.721   1.752   0.305
+  driven          260.798+31.670j breaks  1 n  23 cond 6.3e+01 err%   1.315   0.721   1.752   0.305
+
+buried/run 10 clear: refined x9 broken 164.65+27.88j unbroken 165.54+29.83j; spread x9 broken 164.78+27.84j unbroken 165.67+29.80j
+  off             168.785+38.068j breaks  0 n  21 cond 1.6e+01 err%   5.263   6.587   5.250   6.575
+  shipped         164.914+28.359j breaks  1 n  23 cond 7.2e+01 err%   0.951   0.330   0.965   0.323
+  all             164.900+28.376j breaks 11 n  43 cond 1.6e+02 err%   0.945   0.335   0.961   0.331
+  chain3          164.914+28.359j breaks  1 n  23 cond 7.2e+01 err%   0.951   0.330   0.965   0.323
+  tagged          164.914+28.359j breaks  1 n  23 cond 7.2e+01 err%   0.951   0.330   0.965   0.323
+  driven          164.914+28.359j breaks  1 n  23 cond 7.2e+01 err%   0.951   0.330   0.965   0.323
+
+buried/run all: refined x9 broken 242.65+35.89j unbroken 244.78+39.80j; spread x9 broken 242.85+34.52j unbroken 245.00+38.66j
+  off             252.492+56.874j breaks  0 n  21 cond 1.6e+01 err%   7.555   9.450   7.941   9.923
+  shipped         252.492+56.874j breaks  0 n  21 cond 1.6e+01 err%   7.555   9.450   7.941   9.923
+  all             243.258+36.989j breaks 21 n  63 cond 1.8e+02 err%   1.288   0.513   0.972   1.018
+  chain3          252.492+56.874j breaks  0 n  21 cond 1.6e+01 err%   7.555   9.450   7.941   9.923
+  tagged          243.331+37.047j breaks  1 n  23 cond 6.3e+01 err%   1.254   0.549   0.935   1.047
+  driven          243.331+37.047j breaks  1 n  23 cond 6.3e+01 err%   1.254   0.549   0.935   1.047
+
+buried/run all 100: refined x9 broken 361.08-97.12j unbroken 367.79-96.67j; spread x9 broken 342.00-108.51j unbroken 351.50-106.82j
+  off             396.567-93.447j breaks  0 n  21 cond 1.6e+01 err%   7.615   9.542  12.797  15.776
+  shipped         396.567-93.447j breaks  0 n  21 cond 1.6e+01 err%   7.615   9.542  12.797  15.776
+  all             362.908-97.007j breaks 21 n  63 cond 1.8e+02 err%   1.286   0.491   4.097   6.650
+  chain3          396.567-93.447j breaks  0 n  21 cond 1.6e+01 err%   7.615   9.542  12.797  15.776
+  tagged          366.459-97.663j breaks  1 n  23 cond 6.3e+01 err%   0.437   1.447   4.775   7.456
+  driven          366.459-97.663j breaks  1 n  23 cond 6.3e+01 err%   0.437   1.447   4.775   7.456
+
+buried/coil 2 segs clear: refined x9 broken 182.94+38.92j unbroken 183.75+41.67j
+  off             186.138+53.200j breaks  0 n  21 cond 1.6e+01 err%   6.250   7.823
+  shipped         182.598+40.618j breaks  1 n  23 cond 7.2e+01 err%   0.827   0.925
+  all             183.172+39.649j breaks  3 n  27 cond 9.3e+01 err%   1.115   0.408
+  chain3          183.172+39.649j breaks  3 n  27 cond 9.3e+01 err%   1.115   0.408
+  tagged          182.598+40.618j breaks  1 n  23 cond 7.2e+01 err%   0.827   0.925
+  driven          182.598+40.618j breaks  1 n  23 cond 7.2e+01 err%   0.827   0.925
+
+buried/coil 3 segs clear: refined x9 broken 178.63+46.89j unbroken 179.03+49.50j; spread x9 broken 175.98+46.62j unbroken 176.58+49.09j
+  off             179.911+60.206j breaks  0 n  21 cond 1.6e+01 err%   5.781   7.244   6.332   7.771
+  shipped         177.589+47.828j breaks  1 n  23 cond 7.2e+01 err%   1.191   0.760   0.883   1.105
+  all             178.744+47.583j breaks  4 n  29 cond 1.1e+02 err%   1.046   0.381   1.441   1.607
+  chain3          177.589+47.828j breaks  1 n  23 cond 7.2e+01 err%   1.191   0.760   0.883   1.105
+  tagged          177.589+47.828j breaks  1 n  23 cond 7.2e+01 err%   1.191   0.760   0.883   1.105
+  driven          177.589+47.828j breaks  1 n  23 cond 7.2e+01 err%   1.191   0.760   0.883   1.105
+
+buried/coil 5 segs clear: refined x9 broken 158.36+49.29j unbroken 158.60+51.15j; spread x9 broken 158.02+46.74j unbroken 158.40+48.77j
+  off             159.258+58.760j breaks  0 n  21 cond 1.6e+01 err%   4.581   5.737   6.046   7.332
+  shipped         158.053+48.698j breaks  1 n  23 cond 7.2e+01 err%   1.511   0.400   0.216   1.187
+  all             158.420+49.767j breaks  6 n  33 cond 1.4e+02 err%   0.840   0.291   0.598   1.852
+  chain3          158.053+48.698j breaks  1 n  23 cond 7.2e+01 err%   1.511   0.400   0.216   1.187
+  tagged          158.053+48.698j breaks  1 n  23 cond 7.2e+01 err%   1.511   0.400   0.216   1.187
+  driven          158.053+48.698j breaks  1 n  23 cond 7.2e+01 err%   1.511   0.400   0.216   1.187
+
+buried/coil 10 segs clear: refined x9 broken 171.14-22.56j unbroken 173.53-21.21j; spread x9 broken 175.65-20.12j unbroken 177.72-18.77j
+  off             183.447-15.037j breaks  0 n  21 cond 1.6e+01 err%   6.679   8.354   3.826   5.262
+  shipped         173.843-21.514j breaks  1 n  23 cond 7.2e+01 err%   0.248   1.677   2.658   1.294
+  all             171.824-22.235j breaks 11 n  43 cond 1.6e+02 err%   1.141   0.436   3.827   2.475
+  chain3          173.843-21.514j breaks  1 n  23 cond 7.2e+01 err%   0.248   1.677   2.658   1.294
+  tagged          173.843-21.514j breaks  1 n  23 cond 7.2e+01 err%   0.248   1.677   2.658   1.294
+  driven          173.843-21.514j breaks  1 n  23 cond 7.2e+01 err%   0.248   1.677   2.658   1.294
+
+open end buried/alone: refined x9 broken 437.21-350.86j unbroken 458.64-363.95j
+  off            559.222-421.509j breaks  0 n  21 cond 1.6e+01 err%  19.792  25.151
+  shipped        444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  all            444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  chain3         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  tagged         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  driven         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+
+open end buried/0V next: refined x9 broken 437.21-350.86j unbroken 458.64-363.95j
+  off            559.222-421.509j breaks  0 n  21 cond 1.6e+01 err%  19.792  25.151
+  shipped        559.222-421.509j breaks  0 n  21 cond 1.6e+01 err%  19.792  25.151
+  all            444.631-355.984j breaks  2 n  25 cond 6.2e+01 err%   2.753   1.609
+  chain3         444.631-355.984j breaks  2 n  25 cond 6.2e+01 err%   2.753   1.609
+  tagged         444.631-355.984j breaks  2 n  25 cond 6.2e+01 err%   2.753   1.609
+  driven         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+
+end seg fed 2nd buried/alone: refined x9 broken 231.57-111.22j unbroken 236.70-111.68j
+  off            259.918-113.365j breaks  0 n  21 cond 1.6e+01 err%   8.895  11.067
+  shipped        233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  all            233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  chain3         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  tagged         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  driven         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+
+end seg fed 2nd buried/0V next: refined x9 broken 231.57-111.22j unbroken 236.70-111.68j
+  off            259.918-113.365j breaks  0 n  21 cond 1.6e+01 err%   8.895  11.067
+  shipped        259.918-113.365j breaks  0 n  21 cond 1.6e+01 err%   8.895  11.067
+  all            233.110-111.482j breaks  2 n  25 cond 6.2e+01 err%   1.373   0.608
+  chain3         233.110-111.482j breaks  2 n  25 cond 6.2e+01 err%   1.373   0.608
+  tagged         233.110-111.482j breaks  2 n  25 cond 6.2e+01 err%   1.373   0.608
+  driven         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+
+bend, across it buried/alone: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  all             223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  chain3          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  tagged          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+bend, across it buried/0V next: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  all             223.426+57.642j breaks  2 n  26 cond 8.6e+01 err%   1.203   0.516
+  chain3          223.426+57.642j breaks  2 n  26 cond 8.6e+01 err%   1.203   0.516
+  tagged          223.426+57.642j breaks  2 n  26 cond 8.6e+01 err%   1.203   0.516
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+bend, before it buried/alone: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  all             223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  chain3          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  tagged          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+bend, before it buried/0V next: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  all             223.432+57.662j breaks  2 n  26 cond 8.7e+01 err%   1.194   0.525
+  chain3          223.432+57.662j breaks  2 n  26 cond 8.7e+01 err%   1.194   0.525
+  tagged          223.432+57.662j breaks  2 n  26 cond 8.7e+01 err%   1.194   0.525
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+3-wire joint buried/alone: refined x9 broken 161.90+61.17j unbroken 161.98+63.41j
+  off             161.800+71.940j breaks  0 n  32 cond 6.5e+01 err%   4.904   6.224
+  shipped         161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  all             161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  chain3          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  tagged          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  driven          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+
+3-wire joint buried/0V next: refined x9 broken 161.90+61.17j unbroken 161.98+63.41j
+  off             161.800+71.940j breaks  0 n  32 cond 6.5e+01 err%   4.904   6.224
+  shipped         161.800+71.940j breaks  0 n  32 cond 6.5e+01 err%   4.904   6.224
+  all             161.898+61.792j breaks  2 n  36 cond 1.3e+02 err%   0.932   0.360
+  chain3          161.898+61.792j breaks  2 n  36 cond 1.3e+02 err%   0.932   0.360
+  tagged          161.898+61.792j breaks  2 n  36 cond 1.3e+02 err%   0.932   0.360
+  driven          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+
+open end/alone: refined x27 broken 332.50-1732.32j unbroken 343.53-1759.37j
+  off           445.018-2008.002j breaks  0 n  21 cond 1.3e+02 err%  14.981  16.881
+  shipped       339.178-1764.255j breaks  1 n  23 cond 4.6e+02 err%   0.365   1.850
+  all           339.178-1764.255j breaks  1 n  23 cond 4.6e+02 err%   0.365   1.850
+  chain3        339.178-1764.255j breaks  1 n  23 cond 4.6e+02 err%   0.365   1.850
+  tagged        339.178-1764.255j breaks  1 n  23 cond 4.6e+02 err%   0.365   1.850
+  driven        339.178-1764.255j breaks  1 n  23 cond 4.6e+02 err%   0.365   1.850
+
+open end/0V next: refined x27 broken 332.50-1732.32j unbroken 343.53-1759.37j
+  off           445.018-2008.002j breaks  0 n  21 cond 1.3e+02 err%  14.981  16.881
+  shipped       445.018-2008.002j breaks  0 n  21 cond 1.3e+02 err%  14.981  16.881
+  all           339.131-1764.157j breaks  2 n  25 cond 5.2e+02 err%   0.363   1.844
+  chain3        339.131-1764.157j breaks  2 n  25 cond 5.2e+02 err%   0.363   1.844
+  tagged        339.131-1764.157j breaks  2 n  25 cond 5.2e+02 err%   0.363   1.844
+  driven        339.178-1764.255j breaks  1 n  23 cond 4.6e+02 err%   0.365   1.850
+
+open end buried/alone: refined x9 broken 437.21-350.86j unbroken 458.64-363.95j
+  off            559.222-421.509j breaks  0 n  21 cond 1.6e+01 err%  19.792  25.151
+  shipped        444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  all            444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  chain3         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  tagged         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+  driven         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+
+open end buried/0V next: refined x9 broken 437.21-350.86j unbroken 458.64-363.95j
+  off            559.222-421.509j breaks  0 n  21 cond 1.6e+01 err%  19.792  25.151
+  shipped        559.222-421.509j breaks  0 n  21 cond 1.6e+01 err%  19.792  25.151
+  all            444.631-355.984j breaks  2 n  25 cond 6.2e+01 err%   2.753   1.609
+  chain3         444.631-355.984j breaks  2 n  25 cond 6.2e+01 err%   2.753   1.609
+  tagged         444.631-355.984j breaks  2 n  25 cond 6.2e+01 err%   2.753   1.609
+  driven         444.683-356.018j breaks  1 n  23 cond 5.4e+01 err%   2.743   1.620
+
+end seg fed 2nd/alone: refined x27 broken 167.91-444.68j unbroken 169.32-446.21j
+  off            181.202-463.424j breaks  0 n  21 cond 1.3e+02 err%   4.384   4.835
+  shipped        168.373-448.511j breaks  1 n  23 cond 5.1e+02 err%   0.522   0.812
+  all            168.373-448.511j breaks  1 n  23 cond 5.1e+02 err%   0.522   0.812
+  chain3         168.373-448.511j breaks  1 n  23 cond 5.1e+02 err%   0.522   0.812
+  tagged         168.373-448.511j breaks  1 n  23 cond 5.1e+02 err%   0.522   0.812
+  driven         168.373-448.511j breaks  1 n  23 cond 5.1e+02 err%   0.522   0.812
+
+end seg fed 2nd/0V next: refined x27 broken 167.91-444.68j unbroken 169.32-446.21j
+  off            181.202-463.424j breaks  0 n  21 cond 1.3e+02 err%   4.384   4.835
+  shipped        181.202-463.424j breaks  0 n  21 cond 1.3e+02 err%   4.384   4.835
+  all            168.430-447.761j breaks  2 n  25 cond 5.2e+02 err%   0.375   0.658
+  chain3         168.430-447.761j breaks  2 n  25 cond 5.2e+02 err%   0.375   0.658
+  tagged         168.430-447.761j breaks  2 n  25 cond 5.2e+02 err%   0.375   0.658
+  driven         168.373-448.511j breaks  1 n  23 cond 5.1e+02 err%   0.522   0.812
+
+end seg fed 2nd buried/alone: refined x9 broken 231.57-111.22j unbroken 236.70-111.68j
+  off            259.918-113.365j breaks  0 n  21 cond 1.6e+01 err%   8.895  11.067
+  shipped        233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  all            233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  chain3         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  tagged         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+  driven         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+
+end seg fed 2nd buried/0V next: refined x9 broken 231.57-111.22j unbroken 236.70-111.68j
+  off            259.918-113.365j breaks  0 n  21 cond 1.6e+01 err%   8.895  11.067
+  shipped        259.918-113.365j breaks  0 n  21 cond 1.6e+01 err%   8.895  11.067
+  all            233.110-111.482j breaks  2 n  25 cond 6.2e+01 err%   1.373   0.608
+  chain3         233.110-111.482j breaks  2 n  25 cond 6.2e+01 err%   1.373   0.608
+  tagged         233.110-111.482j breaks  2 n  25 cond 6.2e+01 err%   1.373   0.608
+  driven         233.192-111.588j breaks  1 n  23 cond 6.0e+01 err%   1.340   0.648
+
+bend, across it/alone: refined x27 broken 3710.92-1893.32j unbroken 3837.62-1794.39j
+  off           4614.535-563.290j breaks  0 n  22 cond 1.0e+02 err%  34.363  38.597
+  shipped      3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  all          3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  chain3       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  tagged       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  driven       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+
+bend, across it/0V next: refined x27 broken 3710.92-1893.32j unbroken 3837.62-1794.39j
+  off           4614.535-563.290j breaks  0 n  22 cond 1.0e+02 err%  34.363  38.597
+  shipped       4614.535-563.290j breaks  0 n  22 cond 1.0e+02 err%  34.363  38.597
+  all          3819.611-1815.893j breaks  2 n  26 cond 4.0e+02 err%   0.662   3.203
+  chain3       3819.611-1815.893j breaks  2 n  26 cond 4.0e+02 err%   0.662   3.203
+  tagged       3819.611-1815.893j breaks  2 n  26 cond 4.0e+02 err%   0.662   3.203
+  driven       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+
+bend, before it/alone: refined x27 broken 3710.92-1893.32j unbroken 3837.62-1794.39j
+  off           4614.535-563.290j breaks  0 n  22 cond 1.0e+02 err%  34.363  38.597
+  shipped      3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  all          3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  chain3       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  tagged       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+  driven       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+
+bend, before it/0V next: refined x27 broken 3710.92-1893.32j unbroken 3837.62-1794.39j
+  off           4614.535-563.290j breaks  0 n  22 cond 1.0e+02 err%  34.363  38.597
+  shipped       4614.535-563.290j breaks  0 n  22 cond 1.0e+02 err%  34.363  38.597
+  all          3821.168-1814.858j breaks  2 n  26 cond 4.1e+02 err%   0.620   3.248
+  chain3       3821.168-1814.858j breaks  2 n  26 cond 4.1e+02 err%   0.620   3.248
+  tagged       3821.168-1814.858j breaks  2 n  26 cond 4.1e+02 err%   0.620   3.248
+  driven       3821.643-1814.401j breaks  1 n  24 cond 3.8e+02 err%   0.604   3.264
+
+bend, across it buried/alone: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  all             223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  chain3          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  tagged          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+bend, across it buried/0V next: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  all             223.426+57.642j breaks  2 n  26 cond 8.6e+01 err%   1.203   0.516
+  chain3          223.426+57.642j breaks  2 n  26 cond 8.6e+01 err%   1.203   0.516
+  tagged          223.426+57.642j breaks  2 n  26 cond 8.6e+01 err%   1.203   0.516
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+bend, before it buried/alone: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  all             223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  chain3          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  tagged          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+bend, before it buried/0V next: refined x9 broken 223.13+56.49j unbroken 224.16+60.34j
+  off             227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  shipped         227.125+76.347j breaks  0 n  22 cond 1.7e+01 err%   7.014   8.799
+  all             223.432+57.662j breaks  2 n  26 cond 8.7e+01 err%   1.194   0.525
+  chain3          223.432+57.662j breaks  2 n  26 cond 8.7e+01 err%   1.194   0.525
+  tagged          223.432+57.662j breaks  2 n  26 cond 8.7e+01 err%   1.194   0.525
+  driven          223.438+57.670j breaks  1 n  24 cond 7.1e+01 err%   1.190   0.529
+
+3-wire joint/alone: refined x27 broken 1436.71+1702.69j unbroken 1392.94+1694.65j
+  off          1101.558+1609.530j breaks  0 n  32 cond 1.1e+02 err%  13.838  15.614
+  shipped      1397.944+1695.035j breaks  1 n  34 cond 1.8e+02 err%   0.229   1.774
+  all          1397.944+1695.035j breaks  1 n  34 cond 1.8e+02 err%   0.229   1.774
+  chain3       1397.944+1695.035j breaks  1 n  34 cond 1.8e+02 err%   0.229   1.774
+  tagged       1397.944+1695.035j breaks  1 n  34 cond 1.8e+02 err%   0.229   1.774
+  driven       1397.944+1695.035j breaks  1 n  34 cond 1.8e+02 err%   0.229   1.774
+
+3-wire joint/0V next: refined x27 broken 1436.71+1702.69j unbroken 1392.94+1694.65j
+  off          1101.558+1609.530j breaks  0 n  32 cond 1.1e+02 err%  13.838  15.614
+  shipped      1101.558+1609.530j breaks  0 n  32 cond 1.1e+02 err%  13.838  15.614
+  all          1398.201+1695.072j breaks  2 n  36 cond 1.9e+02 err%   0.240   1.762
+  chain3       1398.201+1695.072j breaks  2 n  36 cond 1.9e+02 err%   0.240   1.762
+  tagged       1398.201+1695.072j breaks  2 n  36 cond 1.9e+02 err%   0.240   1.762
+  driven       1397.944+1695.035j breaks  1 n  34 cond 1.8e+02 err%   0.229   1.774
+
+3-wire joint buried/alone: refined x9 broken 161.90+61.17j unbroken 161.98+63.41j
+  off             161.800+71.940j breaks  0 n  32 cond 6.5e+01 err%   4.904   6.224
+  shipped         161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  all             161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  chain3          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  tagged          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+  driven          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+
+3-wire joint buried/0V next: refined x9 broken 161.90+61.17j unbroken 161.98+63.41j
+  off             161.800+71.940j breaks  0 n  32 cond 6.5e+01 err%   4.904   6.224
+  shipped         161.800+71.940j breaks  0 n  32 cond 6.5e+01 err%   4.904   6.224
+  all             161.898+61.792j breaks  2 n  36 cond 1.3e+02 err%   0.932   0.360
+  chain3          161.898+61.792j breaks  2 n  36 cond 1.3e+02 err%   0.932   0.360
+  tagged          161.898+61.792j breaks  2 n  36 cond 1.3e+02 err%   0.932   0.360
+  driven          161.901+61.797j breaks  1 n  34 cond 1.1e+02 err%   0.929   0.362
+
+fw/coil 2 segs clear: refined x27 broken 3744.83-550.98j unbroken 3791.37-293.90j; spread x9 broken 3631.91+648.05j unbroken 3529.07+873.57j
+  off          3075.255+1418.884j breaks  0 n  21 cond 1.3e+02 err%  48.819  54.966  19.514  25.772
+  shipped       3628.771+605.963j breaks  1 n  23 cond 5.8e+02 err%  24.047  30.719   7.855   1.144
+  all           3781.450-366.903j breaks  3 n  27 cond 7.7e+02 err%   1.937   4.958  34.819  27.808
+  chain3        3781.450-366.903j breaks  3 n  27 cond 7.7e+02 err%   1.937   4.958  34.819  27.808
+  tagged        3628.771+605.963j breaks  1 n  23 cond 5.8e+02 err%  24.047  30.719   7.855   1.144
+  driven        3628.771+605.963j breaks  1 n  23 cond 5.8e+02 err%  24.047  30.719   7.855   1.144
+
+hw/coil 2 segs clear: refined x27 broken 24.44-548.14j unbroken 24.45-550.62j; spread x9 broken 22.78-564.35j unbroken 22.98-567.29j
+  off             24.467-572.947j breaks  0 n  21 cond 5.3e+02 err%   4.051   4.521   1.030   1.551
+  shipped         23.389-560.205j breaks  1 n  23 cond 2.1e+03 err%   1.750   2.208   1.251   0.741
+  all             24.432-550.389j breaks  3 n  27 cond 2.5e+03 err%   0.042   0.410   2.988   2.489
+  chain3          24.432-550.389j breaks  3 n  27 cond 2.5e+03 err%   0.042   0.410   2.988   2.489
+  tagged          23.389-560.205j breaks  1 n  23 cond 2.1e+03 err%   1.750   2.208   1.251   0.741
+  driven          23.389-560.205j breaks  1 n  23 cond 2.1e+03 err%   1.750   2.208   1.251   0.741
+
+soil/coil 2 segs clear: refined x9 broken 3815.62-1502.65j unbroken 4127.02-1034.69j; spread x9 broken 4327.40-139.86j unbroken 4319.82+205.67j
+  off          3967.353+1169.862j breaks  0 n  21 cond 1.5e+02 err%  51.950  65.275  23.738  31.372
+  shipped       4303.471-195.777j breaks  1 n  23 cond 6.5e+02 err%  20.148  34.016   9.290   1.405
+  all          3916.354-1377.662j breaks  3 n  27 cond 8.6e+02 err%   9.460   3.915  37.781  30.124
+  chain3       3916.354-1377.662j breaks  3 n  27 cond 8.6e+02 err%   9.460   3.915  37.781  30.124
+  tagged        4303.471-195.777j breaks  1 n  23 cond 6.5e+02 err%  20.148  34.016   9.290   1.405
+  driven        4303.471-195.777j breaks  1 n  23 cond 6.5e+02 err%  20.148  34.016   9.290   1.405
+
+buried/coil 2 segs clear: refined x9 broken 182.94+38.92j unbroken 183.75+41.67j; spread x9 broken 180.77+40.66j unbroken 181.57+43.19j
+  off             186.138+53.200j breaks  0 n  21 cond 1.6e+01 err%   6.250   7.823   5.896   7.360
+  shipped         182.598+40.618j breaks  1 n  23 cond 7.2e+01 err%   0.827   0.925   1.485   0.988
+  all             183.172+39.649j breaks  3 n  27 cond 9.3e+01 err%   1.115   0.408   2.083   1.407
+  chain3          183.172+39.649j breaks  3 n  27 cond 9.3e+01 err%   1.115   0.408   2.083   1.407
+  tagged          182.598+40.618j breaks  1 n  23 cond 7.2e+01 err%   0.827   0.925   1.485   0.988
+  driven          182.598+40.618j breaks  1 n  23 cond 7.2e+01 err%   0.827   0.925   1.485   0.988

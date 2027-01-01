@@ -1,0 +1,39 @@
+== nec2, feed_break 0, a24db1b2 against this branch
+123 decks, 120 with a bs2 solve, 0 with a break in B; 0 differ in bits, 0 counting breaks
+== nec42, feed_break 0, a24db1b2 against this branch
+734 decks, 502 with a bs2 solve, 0 with a break in B; 0 differ in bits, 0 counting breaks
+== nec5, feed_break 0, a24db1b2 against this branch
+542 decks, 427 with a bs2 solve, 0 with a break in B; 0 differ in bits, 0 counting breaks
+== nec2, feed_break 1, a24db1b2 against this branch
+123 decks, 120 with a bs2 solve, 120 with a break in B; 0 differ in bits, 0 counting breaks
+== nec42, feed_break 1, a24db1b2 against this branch
+734 decks, 502 with a bs2 solve, 490 with a break in B; 13 differ in bits, 13 counting breaks
+ 1.18e-01 breaks 0->4 [395.784, -442.731] -> [327.433, -426.708]  tests/fixtures/eznec_load_probes_1110/N2_mixed_three.nec
+ 1.18e-01 breaks 0->4 [395.784, -442.731] -> [327.433, -426.708]  tests/fixtures/eznec_load_probes_1110/N42_mixed_three.nec
+ 1.68e-02 breaks 0->2 [89.6906, 48.7577] -> [91.1142, 47.8087]  tests/fixtures/eznec_nec42/probes/p8_two_runs.nec
+ 7.33e-03 breaks 0->2 [82.994, 47.3783] -> [83.5946, 47.0178]  tests/fixtures/eznec_nec42/probes/p89_pt_minus1_between_runs.nec
+ 6.30e-03 breaks 0->6 [0.0216115, 0.0112303] -> [0.0216254, 0.011383]  tests/fixtures/eznec_gyrator_1134/Cardioidmodnec2.nec
+ 6.28e-03 breaks 0->4 [36.4336, -18.9325] -> [36.2094, -19.0598]  tests/fixtures/eznec_gyrator_1134/Cardioidmodnec4.nec
+ 2.30e-03 breaks 2->4 [51.751, 106.75] -> [51.9508, 106.936]  tests/fixtures/eznec_one_field_ge_1116/WA7ARK-OCF-Load-Xfmr-TL.nec
+ 7.60e-04 breaks 2->4 [17.8364, -406.529] -> [17.8093, -406.221]  tests/fixtures/bspline_printout_ek/fat_collinear_pair.nec
+ 0.00e+00 breaks 2->4 [31.4402, 25.9588] -> [31.4402, 25.9588]  tests/fixtures/eznec_nec42/0234_cardioid-l-network.nec
+ 0.00e+00 breaks 2->4 [31.4402, 25.9588] -> [31.4402, 25.9588]  tests/fixtures/eznec_nec42/probes/p6_voltage_source_on_network.nec
+ 0.00e+00 breaks 4->7 [53.8193, 1.32492] -> [53.8193, 1.32492]  tests/fixtures/razor_printout_wl/wl_ld5_tag0_nt_pins_free_0215.nec
+== nec5, feed_break 1, a24db1b2 against this branch
+542 decks, 427 with a bs2 solve, 0 with a break in B; 0 differ in bits, 0 counting breaks
+
+(The nec42 counts with feed_break on include two decks added to
+tests/data/feed_break_2407 here, left off the list.)
+
+The movers refined (movers.py), feed_break on and off; the last of several
+source impedances where a deck prints more than one:
+
+deck                              main x1          branch x1        on, refined             off, refined
+N42_mixed_three (= N2_)           395.78-442.73j   327.43-426.71j   310.25-420.57j (x9)     337.50-428.75j (x9)
+p8_two_runs                       89.691+48.758j   91.114+47.809j   92.112+49.466j (x9)     91.453+49.896j (x9)
+p89_pt_minus1_between_runs        82.994+47.378j   83.595+47.018j   83.958+47.906j (x9)     83.719+48.046j (x9)
+Cardioidmodnec2 (siemens)         .021611+.01123j  .021625+.011383j .021829+.011219j (x9)   .021825+.011175j (x9)
+Cardioidmodnec4                   36.434-18.933j   36.209-19.060j   36.238-18.623j (x9)     36.302-18.587j (x9)
+WA7ARK-OCF-Load-Xfmr-TL           51.751+106.75j   51.951+106.94j   52.014+107.00j (x3)     51.669+106.56j (x3)
+fat_collinear_pair                17.836-406.53j   17.809-406.22j   16.497-390.11j (x5)     18.400-411.95j (x5)
+0234_cardioid, p6, wl_ld5_tag0    no printed impedance moves (network wires' own ports)
