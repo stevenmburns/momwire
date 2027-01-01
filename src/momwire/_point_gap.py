@@ -313,8 +313,12 @@ def solver_gaps(solver, impedances, omega, order=("feeds",)):
     npe = solver.n_per_edge_per_wire
     radii = solver._radius_per_wire
     gaps = []
-    for site, value in zip(sites, z, strict=True):
-        if site is None or value == 0:
+    # A port that stands for a gap of a stated width (`feed_gap`, momwire#2407)
+    # has no convention to warn about.
+    stated = getattr(solver, "_feed_gap_offsets", list)()
+    stated = {port for port, *_rest in stated}
+    for i, (site, value) in enumerate(zip(sites, z, strict=True)):
+        if site is None or value == 0 or i in stated:
             continue
         label, w, where = site
         w = int(w)

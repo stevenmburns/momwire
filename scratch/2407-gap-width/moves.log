@@ -1,0 +1,12 @@
+nec2 new refusals 0 ports 190 corrected 190 decks with an uncorrected port 0 []
+nec2 today -> break          decks 120 moved 120  median 1.04 p90 14.8 worst 182 %  top: n07_gh_taper.nec 182, catalog_dipoles_short_dipole_loaded.deck 138, n05_gh_b_default.nec 33, n06_gh_left_hand.nec 33, n02_ga_wide.nec 31, n11_gh_issue_layout.nec 29
+nec2 today -> gap            decks 120 moved 120  median 1.13 p90 12.7 worst 234 %  top: n07_gh_taper.nec 234, catalog_dipoles_short_dipole_loaded.deck 152, n05_gh_b_default.nec 34, n06_gh_left_hand.nec 34, n02_ga_wide.nec 33, n11_gh_issue_layout.nec 31
+nec2 break -> gap            decks 120 moved 120  median 0.09 p90 0.8 worst 20 %  top: n07_gh_taper.nec 20, catalog_dipoles_short_dipole_loaded.deck 10, n11_gh_issue_layout.nec 3, split_dipole_qq.deck 2, split_dipole_qq_daemon_framed.deck 2, n12_ga_full_loop.nec 2
+nec42 new refusals 0 ports 712 corrected 712 decks with an uncorrected port 0 []
+nec42 today -> break         decks 491 moved 479  median 1.53 p90 11.8 worst 138 %  top: catalog_dipoles_short_dipole_loaded.deck 138, p52_gh_flat_spiral.nec 87, p77_gx_then_gs_up.nec 80, 0239_dipole-buried-gn3.nec 57, n10_gh_gw_lead.nec 53, p43_gm_then_gs.nec 52
+nec42 today -> gap           decks 491 moved 491  median 1.39 p90 10.5 worst 193 %  top: n10_gh_gw_lead.nec 193, n07_gh_taper.nec 177, catalog_dipoles_short_dipole_loaded.deck 152, n13_gh_taper_left.nec 96, p77_gx_then_gs_up.nec 83, p52_gh_flat_spiral.nec 83
+nec42 break -> gap           decks 491 moved 491  median 0.14 p90 1.7 worst 435 %  top: n10_gh_gw_lead.nec 435, n07_gh_taper.nec 331, n13_gh_taper_left.nec 211, p83_gh_nec2_layout.nec 177, n11_gh_issue_layout.nec 177, n04_gh_constant.nec 134
+nec5 new refusals 0 ports 672 corrected 671 decks with an uncorrected port 1 ['random_kcl_sym_h3537.nec']
+nec5 today -> break          decks 388 moved 0
+nec5 today -> gap            decks 388 moved 385  median 0.13 p90 1.7 worst 442 %  top: n10_gh_gw_lead.nec 442, n07_gh_taper.nec 285, n13_gh_taper_left.nec 176, n11_gh_issue_layout.nec 144, n04_gh_constant.nec 112, n14_gh_constant_km.nec 112
+nec5 break -> gap            decks 388 moved 385  median 0.13 p90 1.7 worst 442 %  top: n10_gh_gw_lead.nec 442, n07_gh_taper.nec 285, n13_gh_taper_left.nec 176, n11_gh_issue_layout.nec 144, n04_gh_constant.nec 112, n14_gh_constant_km.nec 112

@@ -1797,6 +1797,45 @@ FEATURES: dict[str, Feature] = {
             inert=("bs1",),
             stamp_acted=True,
         ),
+        # A point port that stands for a gap of a stated width, in wire radii
+        # (`feed_gap_radii`, 2 unless given), at every mesh (momwire#2407,
+        # #2496; `_feed_gap` has the derivation). A point port's own width is
+        # the mesh's: with `feed_break`, 12 radii at h/a 1140 and 0.17 at 2.3,
+        # so on segments under about 8 radii the break is narrower than any
+        # real gap and its answer worse than the smooth one. This takes the
+        # mesh's gap capacitance out and puts the stated width's in, by one
+        # formula from the tube's static ring kernel and the basis, with no
+        # constant fitted and no h/a threshold. Z and the port currents move;
+        # the current along the wire, per volt at the ports, does not. It
+        # turns `feed_break` on where that is asked neither way.
+        #
+        # Python only (reach 1): the executables' C++ has no twin yet.
+        Feature(
+            name="feed_gap",
+            reach=1,
+            env="MOMWIRE_X_FEED_GAP",
+            solvers=("bspline",),
+            kind="python",
+            issue=2407,
+            since="2027-01-01",
+            kwarg="feed_gap",
+            paths=("src/momwire/_feed_gap.py", "tests/test_feed_gap_2407.py"),
+            label="bs2: a feed gap of stated width",
+            summary=(
+                "Makes every point feed, lumped load and TL / NT end on bs2 "
+                "stand for a gap of one stated width, two wire radii unless "
+                "given, whatever the mesh. Without it the gap's width follows "
+                "the segment length, so a thick-wire or high-impedance feed "
+                "drifts as the mesh is refined. Not an approximation."
+            ),
+            # The off route's error against a drawn 2-radius gap, as
+            # `feed_break`'s drift is the off route's.
+            drift=0.8,
+            offer=True,
+            corrects=2407,
+            inert=("bs1",),
+            stamp_acted=True,
+        ),
         # razor2p's exact ring kernel on the near NON-coaxial pairs, the bent
         # neighbour (momwire#2494, `_bend_exact_kernel`): an observer near a
         # source's axis and ends takes the ring kernel at NEC-2 Theory Manual

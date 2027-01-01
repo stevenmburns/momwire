@@ -1,0 +1,56 @@
+A. loaded dipoles and near feeds, |dZ|/|Z| % of Zin: today, break, gap. Ports stay in place as the mesh refines
+a=0.0002 h/a   71.4 coils 20+800j at 1/4, 3/4    ref 373.3+1711.3j  x1  27.31   2.00   0.04   x3  14.93   3.12   0.04   x9   5.81  10.84   0.23
+a=0.0002 h/a  223.8 traps 20 kohm at 1/4, 3/4    ref 80.5-76.0j  x1  36.65   3.27   0.15   x3  17.43   0.83   0.22   x9   8.40   1.37   0.02
+a=0.0002 h/a  223.8 trap (L||C) 30-3000j         ref 99.7+29.1j  x1  38.18   3.52   0.14   x3  18.41   0.89   0.23   x9   8.92   1.48   0.03
+a=0.0002 h/a  114.3 50 ohm on the next segment   ref 119.9-7.5j  x1   0.57   0.45   0.54   x3   0.51   0.11   0.10   x9   0.54   0.05   0.21
+a=0.0002 h/a  223.8 3 kohm on the next segment   ref 1709.2-966.2j  x1  22.17   2.00   0.42   x3  10.43   0.49   0.12   x9   4.91   0.83   0.14
+a=0.0002 h/a  223.8 0 V next segment             ref 2986.6-1103.1j  x1  43.44   4.10   0.18   x3  20.58   0.99   0.20   x9   9.54   1.69   0.17
+a=0.0002 h/a  223.8 0 V, 2 segments away         ref 2986.6-1103.2j  x1  43.45   4.14   0.23   x3  20.58   0.99   0.20   x9   9.54   1.69   0.17
+a=0.003  h/a    4.8 coils 20+800j at 1/4, 3/4    ref 25.9-940.9j  x1  10.56  36.82   0.10   x3  19.00  48.67   0.26   x9  37.54  56.32   0.30
+a=0.003  h/a   14.9 traps 20 kohm at 1/4, 3/4    ref 84.1-21.7j  x1  37.37  17.15   0.13   x3   7.77  40.60   0.08   x9  15.27  69.43   0.16
+a=0.003  h/a   14.9 trap (L||C) 30-3000j         ref 102.2+12.5j  x1  32.28  15.21   0.18   x3   6.81  36.83   0.05   x9  13.66  64.19   0.16
+a=0.003  h/a    7.6 50 ohm on the next segment   ref 129.1+9.0j  x1   1.55   5.24   1.72   x3   0.89   7.13   0.25   x9   3.51   9.92   0.34
+a=0.003  h/a   14.9 3 kohm on the next segment   ref 437.2-671.5j  x1  28.13  10.12   1.32   x3   4.85  20.36   0.21   x9   8.88  30.33   0.29
+a=0.003  h/a   14.9 0 V next segment             ref 668.6-694.8j  x1  37.01  11.93   0.54   x3   6.06  25.52   0.09   x9  11.36  37.65   0.42
+a=0.003  h/a   14.9 0 V, 2 segments away         ref 668.6-694.8j  x1  37.01  11.62   0.91   x3   6.06  25.51   0.10   x9  11.36  37.65   0.42
+a=0.01   h/a    1.4 coils 20+800j at 1/4, 3/4    ref 4.8-447.6j  x1  27.71  57.58   0.72   x3  46.97  64.50   0.70   x9  57.72  69.30   0.70
+a=0.01   h/a    4.5 traps 20 kohm at 1/4, 3/4    ref 84.9-18.2j  x1   7.89  67.90   0.45   x3  27.66 111.42   0.26   x9  70.59 142.64   0.23
+a=0.01   h/a    4.5 trap (L||C) 30-3000j         ref 98.5-4.9j  x1   7.33  64.88   0.49   x3  25.90 107.72   0.20   x9  67.72 137.81   0.16
+a=0.01   h/a    2.3 50 ohm on the next segment   ref 138.4+7.3j  x1   5.37  26.20   2.39   x3  14.78  34.79   0.64   x9  25.00  43.23   0.26
+a=0.01   h/a    4.5 3 kohm on the next segment   ref 182.4-425.8j  x1   3.76  36.36   3.12   x3  19.37  47.56   0.70   x9  36.59  55.56   0.60
+a=0.01   h/a    4.5 0 V next segment             ref 293.6-387.8j  x1   6.86  38.29   0.31   x3  19.71  51.13   0.14   x9  39.15  59.62   0.47
+a=0.01   h/a    4.5 0 V, 2 segments away         ref 293.6-387.8j  x1   6.85  37.86   0.82   x3  19.72  51.13   0.14   x9  39.16  59.63   0.48
+B. coupling: max |dY_ij|/|Y_11| %, two ports one segment apart
+a=0.0002 h/a 223.8 today  dY11 40.86 dY12 2.44
+a=0.0002 h/a 223.8 break  dY11 4.05 dY12 0.52
+a=0.0002 h/a 223.8 gap    dY11 0.18 dY12 0.52
+a=0.003 h/a 14.9 today  dY11 30.04 dY12 2.88
+a=0.003 h/a 14.9 break  dY11 13.11 dY12 1.83
+a=0.003 h/a 14.9 gap    dY11 0.54 dY12 1.83
+a=0.01 h/a 4.5 today  dY11 6.51 dY12 4.72
+a=0.01 h/a 4.5 break  dY11 57.41 dY12 3.38
+a=0.01 h/a 4.5 gap    dY11 0.31 dY12 3.38
+C. current along the wire for 1 V at the feed, max |dI|/max|I| % over knots farther than d from the feed, against the drawn gap on a x3 mesh
+a=0.0002 L=0.48 h/a 114.3 today  Iport err  0.19  >0.4h 0.90  >1h 0.73  >2h 0.73  >4h 0.61
+a=0.0002 L=0.48 h/a 114.3 break  Iport err  0.72  >0.4h 0.75  >1h 0.75  >2h 0.71  >4h 0.61
+a=0.0002 L=0.48 h/a 114.3 gap    Iport err  0.76  >0.4h 0.75  >1h 0.75  >2h 0.71  >4h 0.61
+a=0.003 L=0.48 h/a   7.6 today  Iport err  0.96  >0.4h 1.25  >1h 0.69  >2h 0.69  >4h 0.55
+a=0.003 L=0.48 h/a   7.6 break  Iport err  3.83  >0.4h 2.14  >1h 2.14  >2h 1.96  >4h 1.69
+a=0.003 L=0.48 h/a   7.6 gap    Iport err  2.14  >0.4h 2.14  >1h 2.14  >2h 1.96  >4h 1.69
+a=0.01 L=0.48 h/a   2.3 today  Iport err  3.27  >0.4h 2.62  >1h 1.88  >2h 1.88  >4h 1.51
+a=0.01 L=0.48 h/a   2.3 break  Iport err 15.95  >0.4h 2.91  >1h 1.98  >2h 1.70  >4h 1.48
+a=0.01 L=0.48 h/a   2.3 gap    Iport err  1.97  >0.4h 2.91  >1h 1.98  >2h 1.70  >4h 1.48
+a=0.003 L=0.94 h/a  14.9 today  Iport err 29.91  >0.4h 4.86  >1h 1.80  >2h 0.44  >4h 0.44
+a=0.003 L=0.94 h/a  14.9 break  Iport err 12.88  >0.4h 3.32  >1h 0.56  >2h 0.56  >4h 0.55
+a=0.003 L=0.94 h/a  14.9 gap    Iport err  0.77  >0.4h 3.32  >1h 0.56  >2h 0.56  >4h 0.55
+D. sweep, 0.2 to 2.2 wavelengths/L in 400 steps: largest jump of Z between neighbours over the local trend, and swept == single
+a=0.003 today  max second difference 0.543 %  swept-single 1.6e-15  Y swept 3.6e-16
+a=0.003 break  max second difference 0.537 %  swept-single 1.4e-15  Y swept 2.0e-16
+a=0.003 gap    max second difference 0.539 %  swept-single 1.2e-15  Y swept 2.3e-16
+a=0.01 today  max second difference 0.313 %  swept-single 1.9e-15  Y swept 1.6e-16
+a=0.01 break  max second difference 0.302 %  swept-single 9.2e-16  Y swept 1.9e-16
+a=0.01 gap    max second difference 0.315 %  swept-single 9.9e-16  Y swept 1.6e-16
+E. mesh ladder, 11..201 segments (odd), dipole .48 a=3e-3 (h/a 14.5 to 0.8): Z and the largest step
+today 78.0+17.4j 80.1+18.9j 79.9+17.5j 80.2+17.4j 80.4+17.2j 80.6+17.0j 80.7+16.9j  range past n=51: 2.74 %, largest step 2.10 %
+break 78.7+14.0j 80.4+14.9j 81.0+14.8j 81.3+14.6j 81.5+14.4j 81.7+14.3j 81.8+14.1j  range past n=51: 1.74 %, largest step 0.65 %
+gap 78.4+14.9j 79.4+17.3j 79.7+17.9j 79.8+18.2j 79.9+18.3j 79.9+18.4j 79.9+18.5j  range past n=51: 1.26 %, largest step 0.89 %

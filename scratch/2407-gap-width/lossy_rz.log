@@ -1,0 +1,16 @@
+bs2 seam feeds [] node gaps [(1, 'start', 0j)] wires [2, 2, 2]
+R'        0 n   11 h/a  90.91 razor2p err  14.88% offset -12.248-41.994j   bs2 (dialect) err   1.02% offset 1.769-1.910j
+R'        0 n   33 h/a  30.30 razor2p err   5.52% offset -5.621-13.697j   bs2 (dialect) err   1.13% offset -0.724-2.809j
+R'        0 n   99 h/a  10.10 razor2p err   2.45% offset -2.475-5.864j   bs2 (dialect) err   0.64% offset 0.031-1.622j
+R'        0 n  297 h/a   3.37 razor2p err   0.97% offset -0.510-2.440j   bs2 (dialect) err   0.58% offset 1.342-0.622j
+R'        0 n  891 h/a   1.12 razor2p err   0.54% offset 1.032-0.893j   bs2 (dialect) err   0.97% offset 2.428-0.275j
+R'    10000 n   11 h/a  90.91 razor2p err  14.41% offset -3.210-0.309j   bs2 (dialect) err   3.27% offset -0.763-0.174j
+R'    10000 n   33 h/a  30.30 razor2p err   6.67% offset -1.553-0.057j   bs2 (dialect) err   0.59% offset -0.141-0.021j
+R'    10000 n   99 h/a  10.10 razor2p err   2.40% offset -0.576-0.012j   bs2 (dialect) err   2.17% offset 0.538-0.004j
+R'    10000 n  297 h/a   3.37 razor2p err   1.24% offset 0.306-0.004j   bs2 (dialect) err   6.08% offset 1.554-0.002j
+R'    10000 n  891 h/a   1.12 razor2p err   5.26% offset 1.337-0.001j   bs2 (dialect) err   9.60% offset 2.525-0.001j
+R'   100000 n   11 h/a  90.91 razor2p err  52.60% offset -3.905-0.348j   bs2 (dialect) err  13.62% offset -1.060-0.766j
+R'   100000 n   33 h/a  30.30 razor2p err  18.81% offset -1.638-0.113j   bs2 (dialect) err   1.78% offset -0.148-0.094j
+R'   100000 n   99 h/a  10.10 razor2p err   6.20% offset -0.586-0.024j   bs2 (dialect) err   5.20% offset 0.539-0.017j
+R'   100000 n  297 h/a   3.37 razor2p err   3.01% offset 0.306-0.008j   bs2 (dialect) err  13.87% offset 1.554-0.010j
+R'   100000 n  891 h/a   1.12 razor2p err  12.13% offset 1.337-0.006j   bs2 (dialect) err  20.97% offset 2.524-0.007j

@@ -1,0 +1,20 @@
+# before the engagement change
+n 40 h/a 25.00  centre 0.018-0.018j  0.26% exact 0   knot 0.002-0.067j  0.67% exact 0   two 0.002-0.067j  0.67% exact 0
+n 84 h/a 11.90  centre 0.044-0.010j  0.45% exact 0   knot 0.015-0.021j  0.26% exact 0   two 0.015-0.021j  0.26% exact 0
+n 126 h/a  7.94  centre 0.001+0.001j  0.01% exact 0   knot 0.029-0.014j  0.32% exact 0   two 0.029-0.014j  0.32% exact 0
+n 168 h/a  5.95  centre 0.000-0.008j  0.08% exact 1   knot 0.047-0.011j  0.48% exact 0   two 0.047-0.011j  0.48% exact 0
+n 240 h/a  4.17  centre 0.002-0.008j  0.08% exact 1   knot 0.094-0.010j  0.95% exact 0   two 0.094-0.010j  0.95% exact 0
+n 296 h/a  3.38  centre 0.001-0.008j  0.08% exact 1   knot 0.002+0.001j  0.02% exact 0   two 0.143-0.010j  1.43% exact 0
+n 332 h/a  3.01  centre 0.002-0.008j  0.08% exact 1   knot 0.002-0.000j  0.02% exact 0   two 0.184-0.010j  1.83% exact 0
+n 500 h/a  2.00  centre 0.003-0.007j  0.08% exact 1   knot 0.000-0.008j  0.08% exact 1   two 0.000-0.008j  0.08% exact 1
+n 900 h/a  1.11  centre 0.003-0.007j  0.08% exact 1   knot 0.002-0.007j  0.08% exact 1   two 0.002-0.007j  0.08% exact 1
+# after: a corrected port under 20 radii engages the exact kernel
+n 40 h/a 25.00  centre 0.004-0.017j  0.18% exact 1   knot 0.002-0.067j  0.67% exact 0   two 0.002-0.067j  0.67% exact 0
+n 84 h/a 11.90  centre -0.001-0.009j  0.10% exact 1   knot -0.001-0.021j  0.21% exact 1   two -0.001-0.021j  0.21% exact 1
+n 126 h/a  7.94  centre 0.000-0.008j  0.08% exact 1   knot -0.001-0.013j  0.13% exact 1   two -0.001-0.013j  0.13% exact 1
+n 168 h/a  5.95  centre 0.000-0.008j  0.08% exact 1   knot -0.001-0.011j  0.11% exact 1   two -0.001-0.011j  0.11% exact 1
+n 240 h/a  4.17  centre 0.002-0.008j  0.08% exact 1   knot 0.000-0.009j  0.09% exact 1   two 0.000-0.009j  0.09% exact 1
+n 296 h/a  3.38  centre 0.001-0.008j  0.08% exact 1   knot -0.001-0.009j  0.09% exact 1   two -0.001-0.009j  0.09% exact 1
+n 332 h/a  3.01  centre 0.002-0.008j  0.08% exact 1   knot -0.000-0.008j  0.08% exact 1   two -0.000-0.008j  0.08% exact 1
+n 500 h/a  2.00  centre 0.003-0.007j  0.08% exact 1   knot 0.000-0.008j  0.08% exact 1   two 0.000-0.008j  0.08% exact 1
+n 900 h/a  1.11  centre 0.003-0.007j  0.08% exact 1   knot 0.002-0.007j  0.08% exact 1   two 0.002-0.007j  0.08% exact 1
