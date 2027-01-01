@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 from _standalone_version import assert_standalone_line
+from test_portal_swept_near_2557 import DECKS as SWEPT_NEAR
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_DIR = ROOT / "tests" / "fixtures" / "nec_portal"
@@ -168,6 +169,16 @@ def test_a_corpus_deck_answers_as_the_launcher(deck, tmp_path):
         pytest.skip("not served by this build: " + why.decode())
     ref = _run(_launcher(), [], text, tmp_path, _env())
     _same(exe, ref)
+
+
+@pytest.mark.parametrize("name", sorted(SWEPT_NEAR))
+def test_a_swept_near_field_answers_as_the_launcher(name, tmp_path):
+    """A sweep an NE/NH card leaves to the next execute card (momwire#2557),
+    a kernel change between them included: served, never declined."""
+    text = (SWEPT_NEAR[name] + "NX\n").encode()
+    exe = _run(EXE, [], text, tmp_path, _env())
+    assert NOT_SERVED not in exe.stdout, exe.stdout[-500:]
+    _same(exe, _run(_launcher(), [], text, tmp_path, _env()))
 
 
 def test_the_corpus_is_mostly_served(tmp_path):

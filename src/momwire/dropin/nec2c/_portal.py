@@ -170,7 +170,8 @@ import sys
 import time
 import weakref
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Callable
 
@@ -4476,6 +4477,16 @@ _FURTHER_CLIFF_AFTER_GD = (
 )
 
 
+# What a run or a table can refuse with, printed as the deck's ERROR.
+_RUN_REFUSALS = (
+    PortalError,
+    ValueError,
+    NotImplementedError,
+    np.linalg.LinAlgError,
+    _features.FeatureNotCertified,
+)
+
+
 def _further_table(
     card: Card,
     solver: DeckSolver,
@@ -4508,6 +4519,20 @@ def _further_table(
     ) as exc:
         _append_error(out, exc)
     return [*out, "", "", ""]
+
+
+def _swept_pattern(
+    card: Card, solver: DeckSolver, result: GroupResult, freq_mhz: float
+) -> list[str]:
+    """The pattern under a swept near field, at one frequency of the sweep
+    (momwire#2557), spaced as a run's own report.  A pattern that refuses
+    says so here and takes neither the near field nor the sweep with it."""
+    out = ["", ""]
+    try:
+        return [*out, *_report_lines(card, solver, result, freq_mhz), ""]
+    except _RUN_REFUSALS as exc:
+        _append_error(out, exc)
+        return out
 
 
 @_features.in_context("dropin")
@@ -4570,7 +4595,128 @@ def _refuse_duplicate_wires(deck: PortalDeck) -> None:
         raise PortalError(sentence)
 
 
-def _further_cards(deck: PortalDeck) -> dict[int, int]:
+@dataclass(frozen=True)
+class _PlannedRun:
+    """What one execute card runs: the group, the group index its solve is
+    answered under, and the ``RP`` card whose pattern prints after a swept
+    near field at every frequency (momwire#2557)."""
+
+    group: ExecuteGroup
+    index: int
+    pattern: Card | None = None
+    # A GD card was read after the card that armed the group, so the group
+    # does not carry the medium a cliff pattern would need.
+    gd_since: bool = False
+
+
+# nec2c's own two lines (1.3.1), under the echo of an NE/NH card that takes
+# the place of one still waiting for its sweep.
+_ONE_NEAR_FIELD_CARD = (
+    "",
+    "  WHEN MULTIPLE FREQUENCIES ARE REQUESTED, ONLY ONE NEAR FIELD CARD CAN BE USED -",
+    "  LAST CARD READ WILL BE USED",
+)
+
+# The cards that set what a run prints, by the group field they set: read
+# while a sweep waits, they govern it.
+_PRINT_STATE = {
+    "PT": ("pt", PrintControl.from_card),
+    "PQ": ("pq", ChargePrintControl.from_card),
+    "MP": ("mp", Multiprocessing.from_card),
+}
+
+
+def _sweep_waits(
+    cards: tuple[Card, ...], groups: tuple[ExecuteGroup | None, ...], gd_since: bool
+) -> bool:
+    """Whether the sweep of an ``NE``/``NH`` card waits for a later card:
+    ``cards`` are the data cards after it, ``groups`` its later groups.
+
+    It waits for the next execute card, unless an ``FR`` card (a new sweep)
+    or the end of the deck comes first: nec2c then prints no answer for the
+    card, and this engine runs it at once and prints it.  Nor does it wait
+    for an ``RP 2``/``RP 3`` whose ``GD`` card its group did not read: that
+    pattern is refused (`_FURTHER_CLIFF_AFTER_GD`), and the near field is not
+    to be lost with it.
+    """
+    for card in cards:
+        if card.mnemonic == "FR":
+            return False
+        if card.mnemonic == "GD":
+            gd_since = True
+        if card.mnemonic in _EXECUTE_CARDS:
+            stale = gd_since and groups[0] is None
+            return not (stale and card.mnemonic == "RP" and card.i(0) in _CLIFF_KIND)
+    return False
+
+
+def _plan_runs(
+    deck: PortalDeck,
+) -> tuple[list[_PlannedRun | None], set[int], set[int]]:
+    """``(runs, waiting, replaced)``: what each execute card runs, parallel to
+    ``deck.groups``; the echo numbers of the ``NE``/``NH`` cards that leave
+    their sweep to the next execute card; and of those that take the place of
+    one waiting.
+
+    Under a multi-frequency ``FR`` an ``NE``/``NH`` card runs nothing in
+    nec2c.  The next execute card runs the sweep, under the state in force
+    there, and prints the near field and then its own table at every
+    frequency (momwire#2557).  :func:`_sweep_waits` says when this engine
+    does the same.  Every other card runs its own group.
+    """
+    runs: list[_PlannedRun | None] = []
+    waiting: set[int] = set()
+    replaced: set[int] = set()
+    held: _PlannedRun | None = None
+    for number, card in enumerate(deck.data_cards, start=1):
+        m = card.mnemonic
+        if held is not None and m == "GD":
+            held = replace(held, gd_since=True)
+        elif held is not None and m in _PRINT_STATE:
+            name, read = _PRINT_STATE[m]
+            held = replace(held, group=replace(held.group, **{name: read(card)}))
+        if m not in _EXECUTE_CARDS:
+            continue
+        k = len(runs)
+        group = deck.groups[k]
+        near = m in ("NE", "NH")
+        run = None if group is None else _PlannedRun(group, k)
+        if held is not None:
+            report = card if near else held.group.report
+            if near:
+                replaced.add(number)
+            if run is None:
+                run = replace(held, group=replace(held.group, report=report))
+            else:
+                # New state since the near-field card: the sweep runs under it.
+                swept = replace(
+                    run.group,
+                    freqs_mhz=held.group.freqs_mhz,
+                    refilled=True,
+                    refilled_partial=False,
+                    report=report,
+                )
+                run = replace(run, group=swept)
+            if m == "RP":
+                run = replace(run, pattern=card)
+            held = None
+        if (
+            run is not None
+            and near
+            and len(run.group.freqs_mhz) > 1
+            and _sweep_waits(
+                deck.data_cards[number:], deck.groups[k + 1 :], run.gd_since
+            )
+        ):
+            held, run = run, None
+            waiting.add(number)
+        runs.append(run)
+    return runs, waiting, replaced
+
+
+def _further_cards(
+    deck: PortalDeck, runs: Sequence[object | None] | None = None
+) -> dict[int, int]:
     """``{echo number: run}`` for every further ``RP``/``NE``/``NH`` card of
     the deck, ``run`` the group index of the run it prints one more table of
     (momwire#1611).
@@ -4580,8 +4726,10 @@ def _further_cards(deck: PortalDeck) -> dict[int, int]:
     printout's echo numbering, the ``DATA CARD No:`` ordinals.  It is asked
     only of a deck with an execute card that runs nothing: the NEC-5 drop-in
     package it lives in is not this launcher's to load for every deck.
+    ``runs`` is :func:`_plan_runs`'s list, the deck's own groups by default.
     """
-    if all(group is not None for group in deck.groups):
+    groups = deck.groups if runs is None else runs
+    if all(group is not None for group in groups):
         return {}
     # Imported on use (see above).
     from ..nec5._nec4_printout import further_tables
@@ -4591,7 +4739,7 @@ def _further_cards(deck: PortalDeck) -> dict[int, int]:
         for number, card in enumerate(deck.data_cards, start=1)
         if card.mnemonic in _EXECUTE_CARDS
     ]
-    _echo_at, further = further_tables(executes, deck.groups)
+    _echo_at, further = further_tables(executes, groups)
     return {number: run for run, cards in further.items() for number, _c in cards}
 
 
@@ -4652,7 +4800,8 @@ def _render_deck(body: str) -> tuple[list[str], list[str]]:
         out += ["", ""]
     out.append("")
 
-    reports = _further_cards(deck)
+    runs, waiting, replaced = _plan_runs(deck)
+    reports = _further_cards(deck, runs)
     # The run each further card reads: group index -> (frequency, records) of
     # its last frequency. A run that failed leaves no entry, and a further
     # card of it prints its echo alone: there is no solve to read.
@@ -4667,9 +4816,14 @@ def _render_deck(body: str) -> tuple[list[str], list[str]]:
             gd_since_run = True
         if card.mnemonic not in _EXECUTE_CARDS:
             continue
-        group = deck.groups[group_index]
+        planned = runs[group_index]
         group_index += 1
-        if group is None:
+        if number in replaced:
+            out += _ONE_NEAR_FIELD_CARD
+        if number in waiting:
+            # The next execute card runs this card's sweep.
+            continue
+        if planned is None:
             # An execute card with nothing new since the run before it. An
             # XQ is echoed and prints nothing, not even the blank lines a
             # real run is wrapped in; an RP/NE/NH prints its table of that
@@ -4679,16 +4833,19 @@ def _render_deck(body: str) -> tuple[list[str], list[str]]:
                 freq, records = solved[run]
                 out += _further_table(card, solver, records.result, freq, gd_since_run)
             continue
-        gd_since_run = False
+        group = planned.group
+        gd_since_run = planned.gd_since
         out += ["", ""]
         try:
             for i, freq in enumerate(group.freqs_mhz):
                 if i:
                     out += ["", ""]
-                records = _run_records(solver, group, freq, group_index - 1)
+                records = _run_records(solver, group, freq, planned.index)
                 out += _render_run_block(
-                    deck, solver, group, freq, records, group_index - 1
+                    deck, solver, group, freq, records, planned.index
                 )
+                if planned.pattern is not None:
+                    out += _swept_pattern(planned.pattern, solver, records.result, freq)
             if reports:
                 solved[group_index - 1] = (freq, records)
         except (

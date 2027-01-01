@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1009,9 +1010,114 @@ std::vector<std::string> further_table(const Card &card, nec4::PortalSolve &ps, 
     return out;
 }
 
-// `_further_cards(deck)`: {echo number: run} for every further RP / NE / NH
+// `_PlannedRun` (momwire#2557): what one execute card runs
+struct PlannedRun {
+    bool runs = false;
+    nec4::PortalGroup group;
+    std::size_t index = 0;  // the group index its solve is answered under
+    bool has_pattern = false;
+    Card pattern;  // the RP printed after a swept near field
+    bool gd_since = false;
+};
+
+// `_plan_runs(deck)`: parallel to `deck.groups`, with the echo numbers of the
+// NE / NH cards that leave their sweep to the next execute card, and of those
+// that take the place of one waiting
+struct RunPlan {
+    std::vector<PlannedRun> runs;
+    std::set<ll> waiting, replaced;
+};
+
+// `_sweep_waits(cards, groups, gd_since)`: `from` is the first data card after
+// the NE / NH, `next` the next execute card's group
+bool sweep_waits(const nec4::PortalDeck &deck, std::size_t from, std::size_t next, bool gd_since) {
+    for (std::size_t i = from; i < deck.data_cards.size(); i++) {
+        const Card &card = deck.data_cards[i];
+        if (card.mnemonic == "FR") return false;
+        if (card.mnemonic == "GD") gd_since = true;
+        if (!is_execute(card.mnemonic)) continue;
+        if (!gd_since || next >= deck.group_ran.size() || deck.group_ran[next] || card.mnemonic != "RP") return true;
+        const ll mode = i64(card.i(0));
+        return mode != 2 && mode != 3;
+    }
+    return false;
+}
+
+RunPlan plan_runs(const nec4::PortalDeck &deck) {
+    RunPlan plan;
+    bool have_held = false;
+    PlannedRun held;
+    for (std::size_t at = 0; at < deck.data_cards.size(); at++) {
+        const Card &card = deck.data_cards[at];
+        const ll number = static_cast<ll>(at) + 1;
+        const std::string &m = card.mnemonic;
+        if (have_held && m == "GD") held.gd_since = true;
+        if (have_held && (m == "PT" || m == "PQ")) {  // read before the sweep runs, so it governs it
+            const nec4::CardFields4 fields{card.i(0), card.i(1), card.i(2), card.i(3)};
+            (m == "PT" ? held.group.has_pt : held.group.has_pq) = true;
+            (m == "PT" ? held.group.pt : held.group.pq) = fields;
+        }
+        if (have_held && m == "MP") {
+            held.group.has_mp = true;
+            held.group.mp_processors = card.i(0);
+            held.group.mp_block_size = card.i(1);
+        }
+        if (!is_execute(m)) continue;
+        const std::size_t k = plan.runs.size();
+        if (k >= deck.groups.size()) break;  // the walk declines it
+        const bool near = m == "NE" || m == "NH";
+        PlannedRun run;
+        if (deck.group_ran[k]) {
+            run.runs = true;
+            run.group = deck.groups[k];
+            run.index = k;
+        }
+        if (have_held) {
+            const Card report = near ? card : held.group.report;
+            if (near) plan.replaced.insert(number);
+            if (!run.runs) {
+                run = held;
+            } else {  // new state since the near-field card: the sweep runs under it
+                run.group.freqs_mhz = held.group.freqs_mhz;
+                run.group.refilled = true;
+                run.group.refilled_partial = false;
+            }
+            run.group.has_report = true;
+            run.group.report = report;
+            if (m == "RP") {
+                run.has_pattern = true;
+                run.pattern = card;
+            }
+            have_held = false;
+        }
+        if (run.runs && near && run.group.freqs_mhz.size() > 1 && sweep_waits(deck, at + 1, k + 1, run.gd_since)) {
+            held = run;
+            have_held = true;
+            run = PlannedRun();
+            plan.waiting.insert(number);
+        }
+        plan.runs.push_back(run);
+    }
+    return plan;
+}
+
+// `_swept_pattern(card, solver, result, freq_mhz)`
+std::vector<std::string> swept_pattern(const Card &card, nec4::PortalSolve &ps, const nec4::PortalRun &r,
+                                       const nec4::PortalGroup &group, double freq_mhz) {
+    std::vector<std::string> out(2, std::string());
+    try {
+        const std::vector<std::string> body = report_lines(card, ps, r, group, freq_mhz);
+        out.insert(out.end(), body.begin(), body.end());
+        out.emplace_back("");
+    } catch (const nec4::Refusal &x) {
+        append_error(out, x.message);
+    }
+    return out;
+}
+
+// `_further_cards(deck, runs)`: {echo number: run} for every further RP / NE / NH
 // card, the plan `_nec4_printout.further_tables` shares with the NEC-4.2 slot
-std::map<ll, std::size_t> further_cards(const nec4::PortalDeck &deck) {
+std::map<ll, std::size_t> further_cards(const nec4::PortalDeck &deck, const RunPlan &plan) {
     std::map<ll, std::size_t> reports;
     bool have_run = false;
     std::size_t run = 0, index = 0;
@@ -1020,8 +1126,8 @@ std::map<ll, std::size_t> further_cards(const nec4::PortalDeck &deck) {
         number++;
         if (!is_execute(card.mnemonic)) continue;
         const std::size_t g = index++;
-        if (g >= deck.group_ran.size()) break;  // the walk declines it
-        if (deck.group_ran[g]) {
+        if (g >= plan.runs.size()) break;  // the walk declines it
+        if (plan.runs[g].runs) {
             have_run = true;
             run = g;
         } else if (have_run && card.mnemonic != "XQ") {
@@ -1104,6 +1210,11 @@ bool render_deck(const std::string &body, const DeckOptions &options, nec4::Engi
         ss.kind = nec4::StructureSeam::served;
         for (std::size_t g = 0; g < deck.group_ran.size(); g++)
             if (deck.group_ran[g]) ss.plan.push_back(static_cast<ll>(g));
+        // A sweep left to a later group is that group's: the build makes its
+        // operating points under the kernel and ground in force there.
+        const RunPlan plan = plan_runs(deck);
+        for (std::size_t g = 0; g < plan.runs.size(); g++)
+            if (plan.runs[g].runs && plan.runs[g].index == g) ss.deck.groups[g].freqs_mhz = plan.runs[g].group.freqs_mhz;
         nec4::StructureBuild sb;
         nec4::build_portal_structure(ss, options.basis, sb);
         if (sb.kind == nec4::StructureBuild::refused) {
@@ -1155,7 +1266,7 @@ bool render_deck(const std::string &body, const DeckOptions &options, nec4::Engi
         }
         out.emplace_back("");
 
-        const std::map<ll, std::size_t> reports = further_cards(deck);
+        const std::map<ll, std::size_t> reports = further_cards(deck, plan);
         // the run each further card reads: its last frequency's solve
         std::map<std::size_t, std::pair<double, nec4::PortalRun>> solved;
         bool gd_since_run = false;
@@ -1168,19 +1279,27 @@ bool render_deck(const std::string &body, const DeckOptions &options, nec4::Engi
             if (!is_execute(card.mnemonic)) continue;
             if (group_index >= deck.groups.size()) decline("an execute card the walk did not record");
             const std::size_t index = group_index++;
-            if (!deck.group_ran[index]) {
+            if (plan.replaced.count(number)) {
+                out.emplace_back("");
+                out.emplace_back(
+                    "  WHEN MULTIPLE FREQUENCIES ARE REQUESTED, ONLY ONE NEAR FIELD CARD CAN BE USED -");
+                out.emplace_back("  LAST CARD READ WILL BE USED");
+            }
+            if (plan.waiting.count(number)) continue;  // the next execute card runs this card's sweep
+            const PlannedRun &planned = plan.runs.at(index);
+            if (!planned.runs) {
                 const auto report = reports.find(number);
                 if (report == reports.end()) continue;
                 const auto run = solved.find(report->second);
                 if (run == solved.end()) continue;
                 const std::vector<std::string> ft = further_table(card, ps, run->second.second,
-                                                                  deck.groups[report->second], run->second.first,
+                                                                  plan.runs[report->second].group, run->second.first,
                                                                   gd_since_run);
                 out.insert(out.end(), ft.begin(), ft.end());
                 continue;
             }
-            gd_since_run = false;
-            const nec4::PortalGroup &group = deck.groups[index];
+            gd_since_run = planned.gd_since;
+            const nec4::PortalGroup &group = planned.group;
             out.emplace_back("");
             out.emplace_back("");
             try {
@@ -1188,8 +1307,13 @@ bool render_deck(const std::string &body, const DeckOptions &options, nec4::Engi
                 for (std::size_t i = 0; i < group.freqs_mhz.size(); i++) {
                     if (i) out.insert(out.end(), 2, std::string());
                     const std::vector<std::string> rb =
-                        run_block(ps, bt, group, group.freqs_mhz[i], static_cast<ll>(index), last);
+                        run_block(ps, bt, group, group.freqs_mhz[i], static_cast<ll>(planned.index), last);
                     out.insert(out.end(), rb.begin(), rb.end());
+                    if (planned.has_pattern) {
+                        const std::vector<std::string> sp =
+                            swept_pattern(planned.pattern, ps, last, group, group.freqs_mhz[i]);
+                        out.insert(out.end(), sp.begin(), sp.end());
+                    }
                 }
                 if (!reports.empty() && !group.freqs_mhz.empty())
                     solved[index] = std::make_pair(group.freqs_mhz.back(), std::move(last));
