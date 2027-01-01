@@ -506,13 +506,55 @@ def _tail(f, z0, direction, panel, rtol, ref_scale, panel0=None, max_panels=800)
     return total
 
 
+def _tail_pair(f, head, right, left, panel, rtol, max_panels=800):
+    """The Hankel contour's head plus its two tails, `right` and `left` each a
+    (start, direction, first step); returns head + ∫right − ∫left.
+
+    The head peaks at ~1/(kρ²) while the answer is ~1/R₁, so the tails cancel
+    a factor ~1/(kR₁) of it, and `_tail`'s stop at rtol × the head's peak
+    leaves rtol/(kR₁) of the answer behind (momwire#2477: 3.7 digits at
+    rtol 1e−6, R₁ = 1e−5 λ). Both tails therefore march together against
+    their joint sum, which IS the answer once they have cancelled the head: a
+    tail steps while either of its last two panels is over rtol × that sum.
+
+    The scale is capped at `_tail`'s own max(head, tail): a tail never stops
+    earlier than it would alone, and where nothing cancels it stops at the
+    same panel."""
+    ref = np.max(np.abs(head))
+    z = [right[0], left[0]]
+    direction = (right[1], left[1])
+    step = [min(right[2], panel), min(left[2], panel)]
+    tails = [0.0, 0.0]
+    last = [(np.inf, np.inf), (np.inf, np.inf)]
+    live = [True, True]
+    total = head
+    for _ in range(max_panels):
+        for i in (0, 1):
+            if live[i]:
+                z_next = z[i] + step[i] * direction[i]
+                contrib = _gauss_segment(f, z[i], z_next)
+                tails[i] = tails[i] + contrib
+                z[i] = z_next
+                step[i] = min(2.0 * step[i], panel)
+                last[i] = (last[i][1], np.max(np.abs(contrib)))
+        total = head + tails[0] - tails[1]
+        joint = np.max(np.abs(total))
+        for i in (0, 1):
+            scale = min(joint, max(np.max(np.abs(tails[i])), ref))
+            worst = max(last[i])
+            live[i] = worst != 0.0 and worst >= rtol * scale
+        if not (live[0] or live[1]):
+            break
+    return total
+
+
 def _tail_first_step(p0, z, k1, k2):
     """A Hankel tail's first step: `p0`, cut to the distance from its start
     `z` to the nearest singular point of the integrand, {k₁, k₂, 0}
     (momwire#2309). Waypoint d sits ~1.6 % of |k₁| from the k₁ branch point,
     and one 24-point rule 0.5·kmax long beside it was the Hankel form's 1/R₁
     error floor (integrands 0 and 3 carry H₁⁽²⁾(x)/x ~ 1/x²). The doubling
-    ramp in `_tail` takes it from there."""
+    ramp in `_tail_pair` takes it from there."""
     return min(p0, abs(z - k1), abs(z - k2), abs(z))
 
 
@@ -633,17 +675,17 @@ def _six_integrals(eps_t, k2, rho, h, rtol=1e-9, form=None):
     total = _adaptive_segment(f, a, b, qtol)
     total = total + _adaptive_segment(f, b, c, qtol)
     total = total + _adaptive_segment(f, c, d, qtol)
-    ref = np.max(np.abs(total))
     p0 = 0.5 * kmax
-    total = total + _tail(
-        f, d, dir_right, panel, rtol, ref, panel0=_tail_first_step(p0, d, k1, k2)
-    )
-    # The left tail runs −∞ → a on the contour; _tail integrates outward
+    # The left tail runs −∞ → a on the contour; _tail_pair integrates outward
     # from a, so its contribution enters with a minus sign.
-    total = total - _tail(
-        f, a, dir_left, panel, rtol, ref, panel0=_tail_first_step(p0, a, k1, k2)
+    return _tail_pair(
+        f,
+        total,
+        (d, dir_right, _tail_first_step(p0, d, k1, k2)),
+        (a, dir_left, _tail_first_step(p0, a, k1, k2)),
+        panel,
+        rtol,
     )
-    return total
 
 
 _FORM_CODE = {None: 0, "J": 1, "H": 2}

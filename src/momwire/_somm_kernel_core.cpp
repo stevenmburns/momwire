@@ -17,6 +17,7 @@
 #include <cmath>
 #include <complex>
 #include <cstring>
+#include <limits>
 
 namespace somm {
 
@@ -362,27 +363,69 @@ static Six adaptive_segment(const SommCtx &c, cd z0, cd z1, double rtol,
            adaptive_segment(c, mid, z1, rtol, depth - 1, &right);
 }
 
-// Panel tail with geometric ramp from panel0 (<= 0 means "none") — see
-// _tail's docstring for the ramp rationale and the `== 0.0` quiet trigger.
+// The Bessel form's panel tail (= _sommerfeld._tail with no ramp); see its
+// docstring for the `== 0.0` quiet trigger.
 static Six tail(const SommCtx &c, cd z0, cd direction, double panel,
-                double rtol, double ref_scale, double panel0) {
+                double rtol, double ref_scale) {
     const int max_panels = 800;
     Six total;
     int quiet = 0;
     cd z = z0;
-    double step = (panel0 > 0.0) ? std::min(panel0, panel) : panel;
     for (int i = 0; i < max_panels; ++i) {
-        const cd z_next = z + step * direction;
+        const cd z_next = z + panel * direction;
         Six contrib = gauss_segment(c, z, z_next);
         total += contrib;
         z = z_next;
-        step = std::min(2.0 * step, panel);
         const double scale = std::max(absmax(total), ref_scale);
         const double cmax = absmax(contrib);
         if (cmax == 0.0 || cmax < rtol * scale) {
             if (++quiet >= 2) break;
         } else {
             quiet = 0;
+        }
+    }
+    return total;
+}
+
+// = _sommerfeld._tail_pair: head + the right tail - the left one, both
+// marched against their joint sum. The tails cancel ~1/(k R1) of the head, so
+// a stop relative to the head's peak leaves rtol/(k R1) of the answer behind
+// (momwire#2477). The scale is capped at tail()'s own, so neither stops
+// earlier than that walk would.
+struct TailEnd {
+    cd z, direction;
+    double step;
+};
+static Six tail_pair(const SommCtx &c, const Six &head, const TailEnd &right,
+                     const TailEnd &left, double panel, double rtol) {
+    const int max_panels = 800;
+    const double ref = absmax(head);
+    const double INF = std::numeric_limits<double>::infinity();
+    TailEnd end[2] = {right, left};
+    for (TailEnd &t : end) t.step = std::min(t.step, panel);
+    Six tails[2];
+    double prev[2] = {INF, INF}, last[2] = {INF, INF};
+    bool live[2] = {true, true};
+    Six total = head;
+    for (int n = 0; n < max_panels && (live[0] || live[1]); ++n) {
+        for (int i = 0; i < 2; ++i) {
+            if (!live[i]) continue;
+            const cd z_next = end[i].z + end[i].step * end[i].direction;
+            const Six contrib = gauss_segment(c, end[i].z, z_next);
+            tails[i] += contrib;
+            end[i].z = z_next;
+            end[i].step = std::min(2.0 * end[i].step, panel);
+            prev[i] = last[i];
+            last[i] = absmax(contrib);
+        }
+        total = head;
+        total += tails[0];
+        total -= tails[1];
+        const double joint = absmax(total);
+        for (int i = 0; i < 2; ++i) {
+            const double scale = std::min(joint, std::max(absmax(tails[i]), ref));
+            const double worst = std::max(prev[i], last[i]);
+            live[i] = worst != 0.0 && worst >= rtol * scale;
         }
     }
     return total;
@@ -423,7 +466,7 @@ static void six_integrals(cd eps_t, double k2d, double rho, double h,
             total += adaptive_segment(c, brk, end_adapt, qtol, ADAPT_DEPTH, nullptr);
             tail_start = end_adapt;
         }
-        total += tail(c, tail_start, cd(1.0, 0.0), panel, rtol, absmax(total), -1.0);
+        total += tail(c, tail_start, cd(1.0, 0.0), panel, rtol, absmax(total));
     } else {
         const double r1 = std::hypot(rho, h);
         const cd dir_right = cd(c.h, -c.rho) / r1;
@@ -453,15 +496,14 @@ static void six_integrals(cd eps_t, double k2d, double rho, double h,
         total = adaptive_segment(c, a, b, qtol, ADAPT_DEPTH, nullptr);
         total += adaptive_segment(c, b, cc, qtol, ADAPT_DEPTH, nullptr);
         total += adaptive_segment(c, cc, d, qtol, ADAPT_DEPTH, nullptr);
-        const double ref = absmax(total);
         // Each tail's first step is graded to its start's distance from the
         // nearest singular point, {k1, k2, 0} (momwire#2309): d sits ~1.6 %
         // of |k1| from the k1 branch point, and one 24-point rule 0.5 kmax
         // long beside it was the Hankel form's 1/R1 error floor (integrands
         // 0 and 3 carry H1(2)(x)/x ~ 1/x^2). The doubling ramp follows.
         const double p0 = 0.5 * kmax;
-        total += tail(c, d, dir_right, panel, rtol, ref, first_step(p0, d, k1, k2));
-        total -= tail(c, a, dir_left, panel, rtol, ref, first_step(p0, a, k1, k2));
+        total = tail_pair(c, total, {d, dir_right, first_step(p0, d, k1, k2)},
+                          {a, dir_left, first_step(p0, a, k1, k2)}, panel, rtol);
     }
     for (int i = 0; i < 6; ++i) out[i] = total.v[i];
 }
