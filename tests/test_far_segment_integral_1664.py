@@ -362,9 +362,9 @@ def test_bs1_keeps_the_trapezoid_at_the_seam(monkeypatch):
     # integral and its printout is the one before momwire#1664. Held at the
     # seam, through the production readout: the served printout is the one
     # the trapezoid prints, and NOT the one the Gauss sources would (so the
-    # comparison can see the gate). The C++ seams build degree 2 only (the
-    # literal in `_nec5_bspline_seam_core.cpp`'s `build_basis` call), so bs1
-    # never reaches a C++ far field to gate.
+    # comparison can see the gate). The executables' C++ far field takes the
+    # same degree rule (`far_integrates`); their bs1 printouts are held to
+    # this route's in tests/test_standalone_degree_1782.py.
     from momwire import _element_currents as EC
     from momwire.dropin.nec5 import _nec4
 

@@ -19,7 +19,7 @@ are held to the bit too, against the ones `BSplineSolver` hands its port
 solve (`_solve_with_kcl_ports`) and returns (`compute_port_solution`).
 
     python scripts/core_split/nec4_run_compare.py DIR [DIR ...] [--show 3] [--out FILE]
-        [--basis sinusoidal|bspline] [--arrays]
+        [--basis sinusoidal|bs1|bs2|bs3] [--arrays]
 """
 
 from __future__ import annotations
@@ -43,7 +43,10 @@ BASIS = "sinusoidal"
 BINDINGS = {
     "sinusoidal": "sinusoidal_nec4_printout",
     "bs2": "bspline_nec4_printout",
+    "bs1": "bspline_nec4_printout",
+    "bs3": "bspline_nec4_printout",
 }
+BSPLINES = ("bs1", "bs2", "bs3")
 
 # The two measured-time lines, exactly (`_printout._timing`, `_closing`).
 FILL_LINE = re.compile(r"^ {24}FILL=[ 0-9.]{9} SEC\.,  FACTOR=[ 0-9.]{9} SEC\.$")
@@ -104,7 +107,7 @@ def blas_addresses(basis: str = BASIS) -> list[int]:
         (npl, "scipy_cblas_ddot64_"),
         (spl, "scipy_zgesvx_"),
     )
-    if basis == "bs2":
+    if basis in BSPLINES:
         names += (
             (npl, "scipy_cblas_dsyrk64_"),
             (npl, "scipy_cblas_zdotc_sub64_"),
@@ -127,8 +130,14 @@ def cxx_printout(
 ) -> tuple[bool, str]:
     acc = acc or pc.accel()
     version, variant, marker = pc.stamp()
+    kw = {"basis": basis} if basis in BSPLINES else {}
     r = getattr(acc, BINDINGS[basis])(
-        text.encode("latin-1"), blas or blas_addresses(basis), version, variant, marker
+        text.encode("latin-1"),
+        blas or blas_addresses(basis),
+        version,
+        variant,
+        marker,
+        **kw,
     )
     return r[0], r[1]
 

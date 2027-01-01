@@ -447,6 +447,10 @@ elseif(MW_EXE_BASIS STREQUAL "razor2p" AND MW_EXE_NO_PYTHON)
   # which never see the executable's MW_EXE_NO_PYTHON.
   set(MW_ROUTE_DEFS MW_ROUTE_NUMPY_CALLS=1)
 endif()
+if(MW_EXE_BASIS STREQUAL "bspline_nec5" OR MW_EXE_BASIS STREQUAL "bspline_nec42")
+  # the run-time degree, `configure_basis` in route.h (every copy)
+  list(APPEND MW_ROUTE_DEFS MW_EXE_BSPLINE=1)
+endif()
 target_compile_definitions(mw_core PRIVATE ${MW_ROUTE_DEFS})
 add_library(mw_core_serial OBJECT ${MW_CORE_SOURCES} ${MW_ROUTE})
 target_include_directories(mw_core_serial PUBLIC ${MW_SRC} ${CMAKE_CURRENT_SOURCE_DIR} ${MW_ROOT}/extern/xsf/include)
@@ -561,6 +565,7 @@ if(MW_EXE_NO_PYTHON AND MW_EXE_BASIS STREQUAL "bspline_nec5")
     MW_EXE_NO_PYTHON=1
     MW_EXE_VARIANT="${MW_EXE_VARIANT}"
     MW_EXE_BASIS_NAME="bs2"
+    MW_EXE_BSPLINE=1
     MW_EXE_PROGRAM="momwire-bs2"
     MW_EXE_LAUNCHER="momwire-nec5-bs2"
     MW_BLAS_PREFIX=${MW_BLAS_PREFIX}
@@ -576,6 +581,7 @@ elseif(MW_EXE_NO_PYTHON AND MW_EXE_BASIS STREQUAL "bspline_nec42")
     MW_EXE_DIALECT_NEC4=1
     MW_EXE_VARIANT="${MW_EXE_VARIANT}"
     MW_EXE_BASIS_NAME="bs2"
+    MW_EXE_BSPLINE=1
     MW_EXE_PROGRAM="momwire-nec42"
     MW_EXE_LAUNCHER="momwire-nec42"
     MW_BLAS_PREFIX=${MW_BLAS_PREFIX}

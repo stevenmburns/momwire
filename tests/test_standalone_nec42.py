@@ -85,8 +85,8 @@ def _mask(printout: bytes) -> tuple[bytes, int]:
     return b"".join(out), n
 
 
-def _launcher() -> str:
-    found = shutil.which(LAUNCHER) or str(Path(sys.executable).parent / LAUNCHER)
+def _launcher(name: str = LAUNCHER) -> str:
+    found = shutil.which(name) or str(Path(sys.executable).parent / name)
     assert Path(found).exists(), found
     return found
 
@@ -165,11 +165,17 @@ def test_no_python_anywhere_in_the_executable():
 
 
 def test_the_version_line_marks_the_executable():
-    """The launcher's line, NAME suffixed `-standalone-<variant>` (momwire#1831)."""
+    """The launcher's line, NAME suffixed `-standalone-<variant>`
+    (momwire#1831). The launcher named is the one of the basis that answers
+    (momwire#1782): bs2's line says `momwire-nec42-bs2`, not the slot default's
+    bare `momwire-nec42`, because the executable answers other degrees too."""
+    named = f"momwire-nec42-{BASIS}"
     exe = subprocess.run([EXE, "-version"], capture_output=True, check=True)
-    ref = subprocess.run([_launcher(), "-version"], capture_output=True, check=True)
+    ref = subprocess.run(
+        [_launcher(named), "-version"], capture_output=True, check=True
+    )
     assert_standalone_line(exe.stdout, ref.stdout)
-    assert exe.stdout.startswith(f"NEC42 {LAUNCHER}-standalone-".encode())
+    assert exe.stdout.startswith(f"NEC42 {named}-standalone-".encode())
 
 
 def _decks(root: Path):

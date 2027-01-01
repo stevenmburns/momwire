@@ -48,8 +48,9 @@ Solved bspline_solve_front(const BSplineFront &fr, const razor::Lapack &lapack, 
 
 class BSplinePrintoutEngine final : public PrintoutEngine {
   public:
-    BSplinePrintoutEngine(const razor::Lapack &lapack, const bspline::SymLapack &sym)
-        : lapack_(lapack), sym_(sym) {}
+    BSplinePrintoutEngine(const razor::Lapack &lapack, const bspline::SymLapack &sym,
+                          const std::string &basis = "bs2")
+        : seam_(basis), lapack_(lapack), sym_(sym) {}
     const SeamEngine &seam() const override { return seam_; }
     Solved solve(const Prepared &p, const NumpyLinalg &np) override;
     void release(Prepared &p) override;

@@ -57,7 +57,7 @@ struct SolveArrays {
 
 class Engine : public nec4::RunEngine {
   public:
-    Engine(const nec4::StructureBuild &structure, const Linalg &la, std::vector<SolveArrays> *arrays);
+    Engine(const nec4::StructureBuild &structure, const Linalg &la, int degree, std::vector<SolveArrays> *arrays);
     const nec4::EngineSolve &solve(std::size_t index) override;
     std::vector<std::vector<std::complex<double>>> currents_at_knots(
         std::size_t index, const std::vector<std::complex<double>> &coeffs) override;
@@ -82,6 +82,7 @@ class Engine : public nec4::RunEngine {
     const nec5::BSplineFront &front_at(std::size_t index);
     const nec4::StructureBuild &structure_;
     const Linalg &la_;
+    const int degree_;
     std::vector<SolveArrays> *arrays_;
     std::vector<std::unique_ptr<nec5::Prepared>> preps_;
     std::vector<std::unique_ptr<nec4::EngineSolve>> solves_;
@@ -90,29 +91,34 @@ class Engine : public nec4::RunEngine {
 
 class Engines : public nec4::EngineFactory {
   public:
-    Engines(const Linalg &la, std::vector<SolveArrays> *arrays = nullptr) : la_(la), arrays_(arrays) {}
+    // `basis`: "bs1", "bs2" or "bs3" (momwire#1782); any other is Declined
+    Engines(const Linalg &la, std::vector<SolveArrays> *arrays = nullptr, const std::string &basis = "bs2");
     nec4::RunEngine &engine_for(const nec4::StructureBuild &structure) override;
 
   private:
     const Linalg &la_;
     std::vector<SolveArrays> *arrays_;
+    const int degree_;
     std::vector<std::unique_ptr<Engine>> engines_;
 };
 
 // `BSplineSolver(...)`'s keyword arguments, from the slot's build, as the
 // NEC-5 seam spells them (`BSplineFrontInputs`). Throws nec4::Declined for an
-// argument bs2's front does not take here.
-nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &args);
+// argument bs2's front does not take here. `degree`: the basis's.
+nec5::BSplineFrontInputs front_inputs(const nec4::SolverArgs &args, int degree = 2);
 
 // `_nec4.render(text, basis="bs2")`: true with the printout (UTF-8, LF),
 // or false with the reason this copy declines. `arrays`, when given,
-// receives each solve's arrays in solve order.
+// receives each solve's arrays in solve order. `basis` "bs1" / "bs3" render
+// that degree's (momwire#1782).
 bool printout(const std::string &latin1_text, const nec5::EngineStamp &stamp, const Linalg &la,
-              std::string &utf8_printout, std::string &why, std::vector<SolveArrays> *arrays = nullptr);
+              std::string &utf8_printout, std::string &why, std::vector<SolveArrays> *arrays = nullptr,
+              const std::string &basis = "bs2");
 // `_shell._stream_piece(text, basis="bs2", dialect="nec4")`
 // (`nec4::render_piece`).
 bool printout_piece(const std::string &latin1_text, const nec5::EngineStamp &stamp, const Linalg &la,
-                    std::string &utf8_printout, std::string &why, bool &go_on);
+                    std::string &utf8_printout, std::string &why, bool &go_on,
+                    const std::string &basis = "bs2");
 
 }  // namespace bspline_nec4
 }  // namespace mw

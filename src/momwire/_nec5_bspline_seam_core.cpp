@@ -33,16 +33,18 @@ BSplinePrepared &bspline_part(Prepared &p) {
     return *b;
 }
 
-const SeamBasis &BSplineSeamEngine::basis() const {
-    static const SeamBasis row = [] {
-        SeamBasis b;
-        b.name = "bs2";
-        b.cut_spelling = true;            // `_CUT_SPELLING = (BSplineSolver,)`
-        b.crossing_node_spelling = true;  // node gaps and junction ports
-        return b;
-    }();
-    return row;
+int bspline_degree(const std::string &basis) {
+    return basis == "bs1" ? 1 : basis == "bs2" ? 2 : basis == "bs3" ? 3 : 0;
 }
+
+BSplineSeamEngine::BSplineSeamEngine(const std::string &basis) : degree_(bspline_degree(basis)) {
+    if (degree_ == 0) throw std::invalid_argument("'" + basis + "' is not a B-spline basis");
+    row_.name = basis;
+    row_.cut_spelling = true;            // `_CUT_SPELLING = (BSplineSolver,)`
+    row_.crossing_node_spelling = true;  // node gaps and junction ports
+}
+
+const SeamBasis &BSplineSeamEngine::basis() const { return row_; }
 
 // BSplineSolver's row refuses none of `_check_basis_can_host`'s four.
 void BSplineSeamEngine::check_can_host(const Deck &d, const Prepared &p, bool has_ground) const {
@@ -98,6 +100,8 @@ void BSplineSeamEngine::solver_arguments(const Deck &d, Prepared &p, bool has_gr
         in.radius_per_wire = true;
     }
     in.wavelength = p.wavelength;
+    in.degree = degree_;
+    in.exact_kernel_auto = degree_ == 2;
     // the extended kernel by default; over a buried wire served in part
     // (`extended_kernel_partial`), and the reduced kernel when EVERY wire is
     // below the plane
@@ -218,6 +222,7 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
     // segments asked where `break_segment_asked`, momwire#2407). A coaxial line
     // across a radius step takes its cross job in `add_exact_correction`.
     const auto auto_kernel = [&in](const BSplineFront &f) {
+        if (!in.exact_kernel_auto) return false;  // `exact_kernel=False`
         // `_solved_wires`: the skipped seam pieces as solved wires
         std::vector<uint8_t> skip(f.args.polylines.size(), 0);
         for (size_t w = 0; w < skip.size(); w++) {
@@ -253,7 +258,9 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         // point feed on an interior knot of the solved mesh puts a C0 break
         // in the basis there (`_feed_break_sites`). Off, neither is formed:
         // the geometry and the basis of the flag-off route, bit for bit.
-        const bool feed_break = ::ni_eval::requested_features().feed_break;
+        // At degree 1 a knot is C0 already and Python forms neither
+        // (`_feed_break_runs`' `degree >= 2`).
+        const bool feed_break = ::ni_eval::requested_features().feed_break && in.degree >= 2;
         bspline::FeedRefine refine;
         if (feed_break) {
             // every short port kept for now: the guard is decided below, on
@@ -274,7 +281,7 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
             fr->feed_breaks =
                 feed_break ? bspline::feed_break_sites(fr->args, fr->geom, r) : bspline::WireSites();
             fr->basis = bspline::build_basis(fr->geom, fr->args.polylines, fr->args.junctions, fr->radii,
-                                             in.has_ground, in.ground_z, 2, in.has_ground && in.ground_eps_given,
+                                             in.has_ground, in.ground_z, in.degree, in.has_ground && in.ground_eps_given,
                                              gap_members, fr->args.labels.empty() ? nullptr : &fr->args.labels,
                                              fr->feed_breaks.empty() ? nullptr : &fr->feed_breaks);
             // a wire below the interface (momwire#1517 step 4): the buried
@@ -287,7 +294,8 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
         // the exact kernel does not run: with short ports kept, "auto" is
         // asked on that front, and when it stays off they are declined
         // together and the front formed again without them
-        // (`_feed_break_kernel_runs`; this route's kernel is always "auto").
+        // (`_feed_break_kernel_runs`; at degree 3 the kernel is off and every
+        // short port is declined).
         if (refine.short_kept && !auto_kernel(*fr)) {
             refine = bspline::feed_refine_sites(fr->args, /*keep_short=*/false);
             form(refine);
@@ -413,8 +421,9 @@ SeamEngine::Built BSplineSeamEngine::build(Prepared &p) const {
     return b;
 }
 
-SeamResult bspline_seam(const std::string &latin1_text, bool open_end, bool partial_buried) {
-    BSplineSeamEngine engine;
+SeamResult bspline_seam(const std::string &latin1_text, bool open_end, bool partial_buried,
+                        const std::string &basis) {
+    BSplineSeamEngine engine(basis);
     engine.partial_buried = partial_buried;
     return seam(latin1_text, engine, open_end);
 }

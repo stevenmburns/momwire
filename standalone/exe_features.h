@@ -59,11 +59,13 @@ const char *const EXE_FEATURE_BASES[][2] = {
 };
 
 // {basis, feature}: carried, within the basis's reach, not kept to another
-// basis, and not honoured by its solver family (`_features.honours`).
+// basis, and not honoured by its solver family (`_features.honours`) or
+// inert on it (`Feature.inert`).
 const char *const EXE_IGNORED[][2] = {
     {"razor2p", "crossing_above_rule"},
     {"razor2p", "kcl_nullspace"},
     {"razor2p", "feed_break"},
+    {"bs1", "feed_break"},
 };
 
 // `Feature.pragma`: what a deck's `CM momwire:` card may ask for.

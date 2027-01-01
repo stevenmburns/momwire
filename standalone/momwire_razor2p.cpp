@@ -39,6 +39,10 @@
 // OMP_NUM_THREADS before CPython starts so the embedded numpy and scipy read
 // it.
 //
+// THE B-SPLINE DEGREE. `--basis bs1|bs2|bs3`, anywhere on the command line, or
+// MOMWIRE_BSPLINE_BASIS: the degree a B-spline executable answers with
+// (`pick_basis`, momwire#1782). bs2 when neither is given.
+//
 // Gate hooks (environment; never set in use):
 //   MW_EXE_ROUTE_LOG=FILE    append "<route> <deck>" (cxx | fallback:<why>)
 //   MW_EXE_FORCE_FALLBACK=1  answer every deck through the fallback
@@ -74,6 +78,7 @@
 #endif
 #include "advisories.h"  // what of its advisories this process writes (momwire#2539)
 #include "exe_name.h"
+#include "_py_text.h"  // `py_repr`
 #include "_deck_pragmas.h"  // the deck's `CM momwire:` cards (`DeckPragmas`)
 #include "route.h"
 #define mw mws
@@ -105,6 +110,9 @@ inline long long largest_solve(const std::string &t, bool open_end = false, long
                                long long *below = nullptr) {
     return MW_PICK(mws, mwas, largest_solve(t, open_end, pairs, below));
 }
+#if MW_EXE_BSPLINE
+inline bool configure_basis(const std::string &basis) { return MW_PICK(mws, mwas, configure_basis(basis)); }
+#endif
 inline void configure_grid_cache(const std::string &tag) { MW_PICK(mws, mwas, configure_grid_cache(tag)); }
 inline bool configure_features(const std::vector<std::string> &names, bool stamped = true) {
     return MW_PICK(mws, mwas, configure_features(names, stamped));
@@ -151,6 +159,9 @@ inline long long largest_solve(const std::string &t, bool open_end = false, long
                                long long *below = nullptr) {
     return MW_PICK(mw, mwa, largest_solve(t, open_end, pairs, below));
 }
+#if MW_EXE_BSPLINE
+inline bool configure_basis(const std::string &basis) { return MW_PICK(mw, mwa, configure_basis(basis)); }
+#endif
 inline void configure_grid_cache(const std::string &tag) { MW_PICK(mw, mwa, configure_grid_cache(tag)); }
 inline bool configure_features(const std::vector<std::string> &names, bool stamped = true) {
     return MW_PICK(mw, mwa, configure_features(names, stamped));
@@ -343,7 +354,12 @@ namespace {
 #else
 #define MW_EXE_VERSION_DIALECT "NEC5"
 #endif
+#if MW_EXE_BSPLINE
+// The run's basis: bs2, or the degree `pick_basis` read (momwire#1782).
+const char *BASIS = MW_EXE_BASIS_NAME;
+#else
 const char *const BASIS = MW_EXE_BASIS_NAME;
+#endif
 const char *const VERSION = MW_VERSION;
 // The C++ core's variant, as the printout's stamp names it (CMakeLists.txt).
 #ifndef MW_EXE_VARIANT
@@ -1856,18 +1872,25 @@ mw::nec5::EngineStamp refusal_stamp() {
     return mw::nec5::EngineStamp{VERSION, EXE_VARIANT, g_feature_stamp, g_pragma_note, g_rename_note};
 }
 
+// The launcher this run stands in for. A B-spline executable's is the
+// Python launcher of the degree it answers with (momwire#1782):
+// `momwire-nec5-bs1`, `momwire-nec42-bs2`.
+std::string launcher_name() {
+#if MW_EXE_BSPLINE
+    return std::string(MW_EXE_DIALECT_NEC4 ? "momwire-nec42-" : "momwire-nec5-") + BASIS;
+#else
+    return MW_EXE_LAUNCHER;
+#endif
+}
+
 // `probe_version`: `momwire_serve_client.version_line`'s line (momwire#1606),
 // the dialect, this executable's name (MW_EXE_VERSION_NAME), its interface
 // modes and this build's full release, e.g.
 // `NEC5 momwire-nec5-razor2p-standalone-avx2 [sb] 0.82.0`.
 std::string probe_version() {
-#if MW_EXE_FAT
-    // the variant this run picked, as a one-variant build names its own
-    return std::string(MW_EXE_VERSION_DIALECT " ") + MW_EXE_LAUNCHER "-standalone-" + EXE_VARIANT +
+    // EXE_VARIANT: a fat build's is the variant this run picked
+    return std::string(MW_EXE_VERSION_DIALECT " ") + launcher_name() + "-standalone-" + EXE_VARIANT +
            MW_EXE_TOOLCHAIN_TAG " [sb] " + VERSION;
-#else
-    return std::string(MW_EXE_VERSION_DIALECT " ") + MW_EXE_VERSION_NAME + " [sb] " + VERSION;
-#endif
 }
 
 // `_shell.read_deck`: the file's bytes, false for anything open/read refuses
@@ -2022,6 +2045,63 @@ std::string not_served(std::string why) {
 int g_render_threads = 1;
 double g_write_ms = 0.0;
 
+#if MW_EXE_BSPLINE
+// --- the B-spline degree (momwire#1782) ----------------------------------------
+//
+// `--basis bs1|bs2|bs3` (or `--basis=...`) on the command line, in the
+// Python drop-ins' spelling, or MOMWIRE_BSPLINE_BASIS for a host that passes
+// two paths and nothing else (EZNEC). The command line wins; neither, or a
+// blank variable, is bs2. The variable is named for the B-spline executables
+// because only they read it: no other engine has the axis.
+//
+// A name that is none of the three is refused where a deck's answer would
+// be, and by a failing status at `-version`, so a host's probe says it
+// first. It never answers as bs2.
+const char *const BASIS_ENV = "MOMWIRE_BSPLINE_BASIS";
+std::string g_basis_name = MW_EXE_BASIS_NAME;
+std::string g_basis_refusal;
+
+void pick_basis(std::vector<std::string> &args) {
+    static const std::string flag = "--basis";
+    std::string asked = env(BASIS_ENV), source = BASIS_ENV;
+    bool given = asked.find_first_not_of(" \t\r\n") != std::string::npos;
+    for (std::size_t k = 0; k < args.size();) {
+        std::size_t used = 0;
+        if (args[k] == flag) {
+            asked = k + 1 < args.size() ? args[k + 1] : std::string();
+            used = k + 1 < args.size() ? 2 : 1;
+        } else if (args[k].compare(0, flag.size() + 1, flag + "=") == 0) {
+            asked = args[k].substr(flag.size() + 1);
+            used = 1;
+        }
+        if (used == 0) {
+            k++;
+            continue;
+        }
+        given = true;
+        source = flag;
+        args.erase(args.begin() + static_cast<std::ptrdiff_t>(k),
+                   args.begin() + static_cast<std::ptrdiff_t>(k + used));
+    }
+    if (!given) return;
+    const std::size_t b = asked.find_first_not_of(" \t\r\n"), e = asked.find_last_not_of(" \t\r\n");
+    std::string name = b == std::string::npos ? std::string() : asked.substr(b, e - b + 1);
+    for (char &c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (rt_serial::configure_basis(name) && rt_threads::configure_basis(name)) {
+        g_basis_name = name;
+    } else {
+        g_basis_refusal = "basis " + mw::pytext::py_repr(name) + " (" + source +
+                          ") is not one this executable answers; choices: bs1, bs2, bs3";
+        // line 2 stamps the name that was asked, as the launcher's refusal
+        // of an unknown basis does
+        const bool plain = !name.empty() && name.size() <= 24 &&
+                           name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_.") == std::string::npos;
+        g_basis_name = plain ? name : "unknown";
+    }
+    BASIS = g_basis_name.c_str();
+}
+#endif
+
 // What a failed allocation reports: libstdc++'s what(), spelled out so the
 // MSVC build (whose what() is "bad allocation") prints the same line.
 const char *const BAD_ALLOC = "std::bad_alloc";
@@ -2057,6 +2137,13 @@ std::string render(const std::string &deck_path, const std::string &text, int fo
     const DeckPragmas pragmas(text);
     raised = false;
     if (served) *served = false;
+#if MW_EXE_BSPLINE
+    if (!g_basis_refusal.empty()) {
+        raised = true;  // no .GMO beside it
+        log_route("refused:basis", deck_path);
+        return refusal(&text, g_basis_refusal);
+    }
+#endif
     if (!cxx_variant_ok())
         return refusal(&text,
                        "not served by this build: this processor lacks AVX2 and FMA, which this "
@@ -2390,16 +2477,25 @@ int main(int argc, char **argv) {
         if (!g_name_variant.empty()) std::fprintf(stderr, "cxx: the name asks %s\n", g_name_variant.c_str());
     }
 #endif
+    std::vector<std::string> args(argv + 1, argv + argc);
+#if MW_EXE_BSPLINE
+    pick_basis(args);  // before the features: some are one degree's
+#endif
     if (const int refused = feature_refusal()) return refused;
     times_begin();
 #if defined(_WIN32)
     blas_env_before_load();
 #endif
-    std::vector<std::string> args(argv + 1, argv + argc);
 #if MW_EXE_DIALECT_NEC2
     return nec2cli::nec2c_main(args);  // nec2c's command line (nec2c_cli.inc)
 #endif
     if (args.size() == 1 && args[0] == "-version") {
+#if MW_EXE_BSPLINE
+        if (!g_basis_refusal.empty()) {
+            std::fprintf(stderr, "%s\n", g_basis_refusal.c_str());
+            return 2;
+        }
+#endif
         std::printf("%s\n", probe_version().c_str());
         return 0;
     }

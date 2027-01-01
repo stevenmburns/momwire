@@ -456,7 +456,7 @@ jobs:
           OMP_NUM_THREADS: "1"
       - name: bs2 contract tests
         if: matrix.part == 'bs2'
-        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_bs2_1173.py -rs
+        run: pytest -q -n 0 tests/test_standalone_nopython.py tests/test_standalone_point_gap_2539.py tests/test_crossing_cheb_bs2_1173.py tests/test_standalone_degree_1782.py -rs
         env:
           MOMWIRE_RAZOR2P_STANDALONE_EXE: ${{ github.workspace }}/build-avx2/momwire-nec5-bs2-standalone
           MOMWIRE_STANDALONE_BASIS: bs2
@@ -479,6 +479,21 @@ jobs:
             --exe build-sse2/momwire-nec5-bs2-standalone --launcher "$L" \
             --workers 4 tests/fixtures scripts/core_split/nx_decks \
             scripts/core_split/bs2_stream_decks
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+      # The same executable at its other degrees (momwire#1782), told by
+      # MOMWIRE_BSPLINE_BASIS, against the Python route in this process (no
+      # launcher: the bs2 pass holds that the two Pythons agree). The fixture
+      # decks alone, avx2: the degree is one argument to cores the passes
+      # above gate on both variants.
+      - name: bs2 executable at degrees 1 and 3, every fixture deck (avx2)
+        if: matrix.part == 'bs2'
+        run: |
+          for b in bs1 bs3; do
+            python scripts/core_split/exe_compare.py exe-linux-$b-avx2.jsonl --standalone \
+              --basis $b --exe build-avx2/momwire-nec5-bs2-standalone --workers 4 tests/fixtures
+          done
         env:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
@@ -767,13 +782,13 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: no-Python build against the launcher (avx2)
-        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py tests/test_standalone_degree_1782.py -rs
         env:
           MOMWIRE_NEC42_STANDALONE_EXE: ${{ github.workspace }}/build-nec42-bs-avx2/momwire-nec42-bs2-standalone
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
       - name: no-Python build against the launcher (sse2)
-        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py -rs
+        run: pytest -q -n 4 tests/test_standalone_nec42.py tests/test_standalone_point_gap_2539.py tests/test_standalone_degree_1782.py -rs
         env:
           MOMWIRE_NEC42_STANDALONE_EXE: ${{ github.workspace }}/build-nec42-bs-sse2/momwire-nec42-bs2-standalone
           MOMWIRE_FORCE_VARIANT: sse2

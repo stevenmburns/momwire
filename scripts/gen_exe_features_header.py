@@ -20,7 +20,8 @@ The tables, each in the registry's order (EXE_FEATURES's is line 2's order):
 - EXE_FEATURE_BASES `_features.EXE_FEATURE_BASES`: a carried feature only one
                     basis's route runs, refused on the others at its level;
 - EXE_IGNORED       a carried feature a basis reaches, may run, and whose
-                    solver family does not honour it (`_features.honours`):
+                    solver family does not honour it (`_features.honours`) or on
+                    which it is inert (`Feature.inert`):
                     accepted unread and left off line 2;
 - PRAGMA_FEATURES   the features a deck's pragma card may ask for
                     (`Feature.pragma`).
@@ -47,10 +48,13 @@ EXE_MAIN = ROOT / "standalone" / "momwire_razor2p.cpp"
 
 # Each BASIS an executable is built as, and the shallowest level it is built
 # at: "bs2" names both B-spline executables, nec5's (the Windows level) and
-# nec42's (deeper); "sinusoidal" names nec42's and nec2c's.
+# nec42's (deeper), and "bs1" / "bs3" the same two at their run-time degree
+# (momwire#1782); "sinusoidal" names nec42's and nec2c's.
 SHALLOWEST = {
     "razor2p": "exe-nec5-bs2-razor2p-windows",
     "bs2": "exe-nec5-bs2-razor2p-windows",
+    "bs1": "exe-nec5-bs2-razor2p-windows",
+    "bs3": "exe-nec5-bs2-razor2p-windows",
     "sinusoidal": "exe-nec42-sinusoidal",
 }
 
@@ -60,7 +64,10 @@ def exe_bases() -> set[str]:
     MW_EXE_BASIS_NAME, and the main's default)."""
     names = set(re.findall(r'MW_EXE_BASIS_NAME="([a-z0-9-]+)"', CMAKE.read_text()))
     default = r'#define MW_EXE_BASIS_NAME "([a-z0-9-]+)"'
-    return names | set(re.findall(default, EXE_MAIN.read_text()))
+    names |= set(re.findall(default, EXE_MAIN.read_text()))
+    # the degrees a B-spline executable answers at run time (`pick_basis`)
+    choices = re.search(r'choices: (bs1, bs2, bs3)"', EXE_MAIN.read_text())
+    return names | set(choices.group(1).split(", ") if choices else ())
 
 
 def first_exe_level() -> int:
@@ -91,7 +98,7 @@ def ignored() -> list[tuple[str, str]]:
                 continue
             if F.EXE_FEATURE_BASES.get(name, basis) != basis:
                 continue
-            if not F.honours(name, solver):
+            if not F.honours(name, solver) or basis in F.FEATURES[name].inert:
                 rows.append((basis, name))
     return rows
 
@@ -186,7 +193,8 @@ def render() -> str:
         *_table("const char *const EXE_FEATURE_BASES[][2]", bases, "EXE_FEATURE_BASES"),
         "\n",
         "// {basis, feature}: carried, within the basis's reach, not kept to another\n",
-        "// basis, and not honoured by its solver family (`_features.honours`).\n",
+        "// basis, and not honoured by its solver family (`_features.honours`) or\n",
+        "// inert on it (`Feature.inert`).\n",
         *_table("const char *const EXE_IGNORED[][2]", ignore, "EXE_IGNORED"),
         "\n",
         "// `Feature.pragma`: what a deck's `CM momwire:` card may ask for.\n",

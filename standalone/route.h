@@ -24,6 +24,13 @@ namespace exe {
 long long largest_solve(const std::string &latin1_text, bool open_end = false,
                         long long *crossing_pairs = nullptr, long long *below_pairs = nullptr);
 
+#if MW_EXE_BSPLINE
+// The B-spline degree this copy answers with from now on, as its basis name
+// ("bs1", "bs2", "bs3"; momwire#1782). "bs2" until called. A name that is
+// none of the three leaves it as it was and returns false.
+bool configure_basis(const std::string &basis);
+#endif
+
 // The Sommerfeld grid's persistent store for this copy (serial or threaded):
 // `tag` is the executable's identity, its version and build
 // (`somm_core::configure_disk_cache`).
