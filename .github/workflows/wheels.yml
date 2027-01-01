@@ -225,7 +225,7 @@ jobs:
         # value would OVERRIDE pyproject's build spec instead of falling back
         # to it. A main push builds cp312 only, the post-merge compiler
         # canary (all 3 red runs in 30 days were MSVC), not a release (#220).
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_BUILD: ${{ matrix.build }}
           MOMWIRE_DURATIONS_OUT: ${{ github.workspace }}/durations/durations.jsonl
@@ -298,12 +298,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build wheels (every Python)
         if: inputs.full_matrix
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_ARCHS_LINUX: aarch64
       - name: Build wheels (cp312 only)
         if: "!inputs.full_matrix"
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_ARCHS_LINUX: aarch64
           CIBW_BUILD: "cp312-*"
