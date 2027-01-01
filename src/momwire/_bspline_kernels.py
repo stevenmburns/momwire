@@ -309,14 +309,14 @@ MAX_D_SUPPORTED = _BSPLINE_MOMENTS_MAX_D
 # measurement (#553 U1 gate G-U1-7), not a hope. The GL rule's difficulty is
 # set by |k|·h, and at EQUAL |k|·h the in-medium remainder costs what the
 # free-space one costs: n_qp=4 relative error over |k|h ∈ [0.05, 5],
-# reduced kernel at Δ/a = 24, is 1.6e-04 → 2.3e-02 at real k₀ and
-# 1.6e-04 → 2.7e-02 at the worst SPEC k_m (soil B / 7 MHz, |k_m|/k₀ = 8.92)
-# — a spread of ≤1.15×, in both directions. The EK remainder is two to three
-# decades below that throughout (worst 3.4e-04 at |k|h = 5), so it never
-# sets the rule. What DOES change in the medium is h: a deck meshed against
+# reduced kernel at Δ/a = 24, is 6e-10 → 8.5e-04 at real k₀ and
+# 6e-10 → 8.7e-04 at the worst SPEC k_m (|k_m|/k₀ up to 8.92) — a spread of
+# ≤1.07×, in both directions. (Before momwire#2471 took the k² term's kink off
+# the grid it was 1.6e-04 → 2.7e-02, ≤1.15×.) The EK remainder is at or below
+# that throughout (worst 3.9e-04 at |k|h = 5), so it never sets the rule. What DOES change in the medium is h: a deck meshed against
 # the free-space wavelength runs at |k_m|h = |n|·|k₀|h — 8.9× the panel
 # phase at soil B / 7 MHz, i.e. ~0.70 rad on a 20-per-quarter-λ₀ mesh,
-# where n_qp=4 reads 2.5e-03 instead of 2.5e-04. That is the under-meshing
+# where n_qp=4 reads 1.9e-06 instead of 2.5e-09 (|n|³, the k⁴R³ kink). That is the under-meshing
 # U4 fixes by judging segment length against λ_m; it is a MESHING defect,
 # not a quadrature-order one, and escalating n_qp here would paper over it.
 # (It also could not live here: `n_qp` sizes the k-INDEPENDENT geometry
