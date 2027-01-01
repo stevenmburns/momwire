@@ -1,0 +1,8 @@
+graze c=4 closed form off: complex(67.97386611041212, -249.14251529862952)  9.1e-08 from the test's value (5 s)
+graze c=16 closed form off: complex(67.97388627614002, -249.14251225151853)  2.6e-08 from the test's value (28 s)
+graze c=4 closed form on: complex(67.97376367574743, -249.14156172087806)  3.7e-06 from the test's value (4 s)
+graze c=8 closed form on: complex(67.97375688150568, -249.14156193774684)  3.7e-06 from the test's value (12 s)
+graze c=16 closed form on: complex(67.97378384148101, -249.14155867376832)  3.7e-06 from the test's value (30 s)
+12 c=8 closed form off: complex(60.15479481235169, 15.474748324262023)  1.2e-07 from the test's value (751 s)
+12 c=4 closed form on: complex(60.15481131861307, 15.474769239510112)  4.9e-07 from the test's value (298 s)
+12 c=8 closed form on: complex(60.1548163851667, 15.474765639720081)  5.3e-07 from the test's value (751 s)

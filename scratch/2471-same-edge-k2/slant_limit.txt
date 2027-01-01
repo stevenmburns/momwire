@@ -1,0 +1,6 @@
+closed form off q=default n_qp_pair=8 ladder=((4.0, 4),) Z=86.611828841-18.928219740j
+closed form off q=64 n_qp_pair=64 ladder=() Z=86.611828840-18.928219736j
+closed form off q=128 n_qp_pair=128 ladder=() Z=86.611828840-18.928219736j
+closed form on q=default n_qp_pair=8 ladder=((4.0, 4),) Z=86.610690614-18.923421996j
+closed form on q=64 n_qp_pair=64 ladder=() Z=86.610690613-18.923421992j
+closed form on q=128 n_qp_pair=128 ladder=() Z=86.610690613-18.923421992j
