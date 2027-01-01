@@ -497,8 +497,8 @@ void add_same_edge_k2(cdouble *J, const std::vector<double> &arc, size_t lo, siz
     std::vector<int64_t> rows(hi - lo), cols(c1 - c0);
     for (size_t i = lo; i < hi; i++) rows[i - lo] = static_cast<int64_t>(i);
     for (size_t j = c0; j < c1; j++) cols[j - c0] = static_cast<int64_t>(j);
-    same_edge_k2_add(J, &k, 1, nd, arc.data(), rows.data(), rows.size(), cols.data(), cols.size(), a_w, ek,
-                     t01.data(), w01.data(), t01.size(), is_toeplitz(arc));
+    same_edge_k2_add(J, &k, 1, nd, arc.data(), arc.size(), rows.data(), rows.size(), cols.data(), cols.size(), a_w, ek,
+                     t01.data(), w01.data(), t01.size());
 }
 
 // Rows [lo, hi) of the windowed dense reg geometry's moments at a real k
@@ -2911,8 +2911,8 @@ class BaseRows {
             for (size_t i = 0; i < nr; i++) lr[i] = rows[i] - l0;
             for (size_t j = 0; j < nc; j++) lc[j] = cols[j] - l0;
             const cdouble k(fp_.k, 0.0);
-            same_edge_k2_add(b.v.data(), &k, 1, nd_, arc.data(), lr.data(), nr, lc.data(), nc, a_w,
-                             fp_.extended_kernel, t01.data(), w01.data(), t01.size(), is_toeplitz(arc));
+            same_edge_k2_add(b.v.data(), &k, 1, nd_, arc.data(), arc.size(), lr.data(), nr, lc.data(), nc, a_w,
+                             fp_.extended_kernel, t01.data(), w01.data(), t01.size());
         }
         return b;
     }

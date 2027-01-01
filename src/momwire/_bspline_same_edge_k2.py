@@ -326,7 +326,7 @@ def k2_pair_moments(hi, hj, c, a, max_d, ek, t01, w01):
     )
 
 
-def add_k2(J, ks, arc, rows, cols, a, ek, t01, w01, uniform):
+def add_k2(J, ks, arc, rows, cols, a, ek, t01, w01):
     """Add the k^2 term's defect to the remainder's moments `J`, in place.
 
     `J` is (n_k, nd, nd, n_row, n_col) complex, at the wavenumbers `ks`, for
@@ -339,6 +339,8 @@ def add_k2(J, ks, arc, rows, cols, a, ek, t01, w01, uniform):
     max_d = nd - 1
     if not a > 0.0 or nd > len(_FACT):
         return 0
+    h_seg = np.diff(arc)
+    uniform = bool(np.allclose(h_seg, h_seg[0], rtol=1e-12, atol=1e-15))
     at = {int(s): x for x, s in enumerate(cols)}
     k2 = [complex(k) * complex(k) for k in ks]
     memo = {}

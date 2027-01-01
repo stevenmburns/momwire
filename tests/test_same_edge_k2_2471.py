@@ -144,7 +144,7 @@ def test_outside_the_served_range_the_grid_stands():
         t, w = _rule(4)
         idx = np.arange(4)
         for add in (k2.add_k2, acc.same_edge_k2_add) if acc else (k2.add_k2,):
-            assert add(J, np.array([0.3 + 0j]), arc, idx, idx, a, True, t, w, True) == 0
+            assert add(J, np.array([0.3 + 0j]), arc, idx, idx, a, True, t, w) == 0
             assert np.all(J == 1.0)
 
 

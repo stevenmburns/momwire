@@ -358,14 +358,14 @@ nd::array_t<std::complex<double>> seg_seg_reg_moments_bspline_cplx(
 
 // The k^2 term of the same-edge remainder, exact less grid, added in place to
 // its moments J (n_k, nd, nd, nr, nc) at the wavenumbers ks (momwire#2471,
-// `_bspline_same_edge_k2_inline.h`). `arc` holds the edge's segment ends;
+// `_bspline_same_edge_k2_inline.h`). `arc` holds the edge's n_ends segment ends;
 // rows / cols are the window's segments, local to it; t01 / w01 the
 // remainder's own [0, 1] rule of nq points. Returns the pairs moved, which
 // `same_edge_k2_pairs` totals over the process (a gate's evidence of the
 // route that ran).
 int64_t same_edge_k2_add(std::complex<double> *J, const std::complex<double> *ks, size_t n_k, int nd,
-                         const double *arc, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double a,
-                         bool ek, const double *t01, const double *w01, size_t nq, bool uniform);
+                         const double *arc, size_t n_ends, const int64_t *rows, size_t nr, const int64_t *cols,
+                         size_t nc, double a, bool ek, const double *t01, const double *w01, size_t nq);
 int64_t same_edge_k2_pairs();
 
 nd::array_t<std::complex<double>> same_edge_corr_combine(

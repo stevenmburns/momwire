@@ -1210,7 +1210,6 @@ def _add_same_edge_k2(J, ks, geo):
         ek is not None,
         0.5 * (gl_xi + 1.0),
         0.5 * gl_w,
-        _static_is_toeplitz(arc),
     )
     return J
 

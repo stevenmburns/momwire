@@ -155,11 +155,21 @@ static inline bool pair_moments(double hi, double hj, double c, double a, int nd
     return true;
 }
 
+// `_bspline_kernels._static_is_toeplitz`, np.allclose's rule: whether the
+// edge's segments are one length, so a pair reads the same value anywhere.
+static inline bool is_uniform(const double *arc, size_t n_ends) {
+    const double h0 = arc[1] - arc[0];
+    for (size_t i = 1; i + 1 < n_ends; i++)
+        if (!(std::fabs((arc[i + 1] - arc[i]) - h0) <= 1e-15 + 1e-12 * std::fabs(h0))) return false;
+    return true;
+}
+
 // `add_k2`. J is (n_k, nd, nd, nr, nc). Returns the pairs moved.
 static inline int64_t add(std::complex<double> *J, const std::complex<double> *ks, size_t n_k, int nd,
-                          const double *arc, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double a,
-                          bool ek, const double *t01, const double *w01, size_t nq, bool uniform) {
-    if (nr == 0 || nc == 0 || !(a > 0.0) || nd > MAX_ND) return 0;
+                          const double *arc, size_t n_ends, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double a,
+                          bool ek, const double *t01, const double *w01, size_t nq) {
+    if (nr == 0 || nc == 0 || n_ends < 2 || !(a > 0.0) || nd > MAX_ND) return 0;
+    const bool uniform = is_uniform(arc, n_ends);
     // where each source segment sits in the window: by difference when the
     // columns are consecutive, which is every caller but a scattered group's
     bool run = true;

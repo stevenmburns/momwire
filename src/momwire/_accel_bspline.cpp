@@ -602,8 +602,7 @@ static int64_t same_edge_k2_add(
     py::array_t<int64_t, py::array::c_style | py::array::forcecast> cols,
     double a, bool ek,
     py::array_t<double, py::array::c_style | py::array::forcecast> t01,
-    py::array_t<double, py::array::c_style | py::array::forcecast> w01,
-    bool uniform) {
+    py::array_t<double, py::array::c_style | py::array::forcecast> w01) {
     if (J.ndim() != 5 || J.shape(1) != J.shape(2) || J.shape(0) != ks.size() || J.shape(3) != rows.size() ||
         J.shape(4) != cols.size() || t01.size() != w01.size() || arc.size() < 2)
         throw std::runtime_error("same_edge_k2_add: J must be (n_k, nd, nd, n_row, n_col)");
@@ -614,8 +613,8 @@ static int64_t same_edge_k2_add(
         if (cols.data()[x] < 0 || cols.data()[x] + 1 >= arc.size())
             throw std::runtime_error("same_edge_k2_add: a column past the edge");
     return mw::bspline::same_edge_k2_add(J.mutable_data(), ks.data(), (size_t)J.shape(0), (int)J.shape(1), arc.data(),
-                                         rows.data(), (size_t)rows.size(), cols.data(), (size_t)cols.size(), a, ek,
-                                         t01.data(), w01.data(), (size_t)t01.size(), uniform);
+                                         (size_t)arc.size(), rows.data(), (size_t)rows.size(), cols.data(), (size_t)cols.size(), a, ek,
+                                         t01.data(), w01.data(), (size_t)t01.size());
 }
 
 static py::array_t<std::complex<double>>
@@ -1619,7 +1618,7 @@ void register_bspline(py::module_ &m) {
           "bit, in parallel (momwire#1752).");
     m.def("same_edge_k2_add", &same_edge_k2_add,
           py::arg("J").noconvert(), py::arg("ks"), py::arg("arc"), py::arg("rows"), py::arg("cols"),
-          py::arg("a"), py::arg("ek"), py::arg("t01"), py::arg("w01"), py::arg("uniform"),
+          py::arg("a"), py::arg("ek"), py::arg("t01"), py::arg("w01"),
           "Add the same-edge k^2 term's defect, exact less grid, to the "
           "remainder's moments J (n_k, nd, nd, n_row, n_col) in place; the "
           "twin of _bspline_same_edge_k2.add_k2 (momwire#2471).");

@@ -9093,10 +9093,10 @@ py::array_t<std::complex<double>> seg_seg_reg_moments_bspline_cplx(
 static std::atomic<int64_t> g_same_edge_k2_pairs{0};
 
 int64_t same_edge_k2_add(std::complex<double> *J, const std::complex<double> *ks, size_t n_k, int nd,
-                         const double *arc, const int64_t *rows, size_t nr, const int64_t *cols, size_t nc, double a,
-                         bool ek, const double *t01, const double *w01, size_t nq, bool uniform) {
+                         const double *arc, size_t n_ends, const int64_t *rows, size_t nr, const int64_t *cols,
+                         size_t nc, double a, bool ek, const double *t01, const double *w01, size_t nq) {
     const int64_t moved =
-        ::same_edge_k2::add(J, ks, n_k, nd, arc, rows, nr, cols, nc, a, ek, t01, w01, nq, uniform);
+        ::same_edge_k2::add(J, ks, n_k, nd, arc, n_ends, rows, nr, cols, nc, a, ek, t01, w01, nq);
     g_same_edge_k2_pairs.fetch_add(moved, std::memory_order_relaxed);
     return moved;
 }
