@@ -93,6 +93,7 @@ BASIS_NAMES = (
     "arrayblock",
     "bs1",
     "bs2",
+    "bs3",
     "hmatrix",
     "pulse",
     "sg",

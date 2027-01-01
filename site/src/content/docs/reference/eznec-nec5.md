@@ -431,9 +431,9 @@ ships two per slot because that is what the parity work was about; the rest
 are a copy away:
 
 ```text
-NEC-5 slot:    bs2  bs1  hmatrix  arrayblock  razor2p
+NEC-5 slot:    bs2  bs1  bs3  hmatrix  arrayblock  razor2p
                sg
-NEC-4.2 slot:  bs2  bs1  hmatrix  arrayblock  sinusoidal
+NEC-4.2 slot:  bs2  bs1  bs3  hmatrix  arrayblock  sinusoidal
                sg  pulse
 ```
 

@@ -74,6 +74,7 @@ def test_the_roster_is_canonical_and_dash_free():
     assert set(BASES) == {
         "bs2",
         "bs1",
+        "bs3",
         "hmatrix",
         "arrayblock",
         "sinusoidal",
@@ -520,7 +521,7 @@ ALLOWED = {
     "site/src/content/docs/reference/eznec-nec5.md": 8,  # the rename and REMOVED tables
     "site/src/content/docs/reference/portal-usage.md": 2,  # history: retired nec2c razor names
     "src/momwire/_basis_names.py": 6,  # the alias table
-    "src/momwire/_features.py": 24,  # the solver family `bspline`
+    "src/momwire/_features.py": 25,  # the solver family `bspline`
     "src/momwire/bspline.py": 1,  # FEATURE_SOLVER, the family name
     "src/momwire/dropin/nec5/_printout.py": 1,  # the deprecation note's example
     "src/momwire/dropin/nec5/_serve.py": 1,  # a dated measurement in the module docstring

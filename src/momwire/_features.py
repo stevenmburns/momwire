@@ -2473,6 +2473,7 @@ def _os(platform: str | None) -> str:
 _BASIS_SOLVERS = {
     "bs2": "bspline",
     "bs1": "bspline",
+    "bs3": "bspline",
     "hmatrix": "bspline",
     "arrayblock": "bspline",
     "nec5-bs2": "bspline",

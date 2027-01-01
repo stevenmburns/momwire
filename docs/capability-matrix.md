@@ -29,6 +29,7 @@ dialect (`momwire.dropin.nec5`) addresses nodes and reads the whole roster.
 | ------------ | -------------------------- | ------------------------------------------- | ------ |
 | `bs2`        | `BSplineSolver`            | `exact_kernel='auto'`                       | yes    |
 | `bs1`        | `BSplineSolver`            | `degree=1`                                  | yes    |
+| `bs3`        | `BSplineSolver`            | `degree=3`                                  | yes    |
 | `hmatrix`    | `HMatrixSolver`            | —                                           | yes    |
 | `arrayblock` | `ArrayBlockSolver`         | —                                           | yes    |
 | `sinusoidal` | `SinusoidalSolver`         | —                                           | yes    |
@@ -52,16 +53,16 @@ antennaknobs catalog's 103 designs carry a repeated shape, so
 refusing would take working capability off the rest, the Yagi class
 included).
 
-| class                      | `--basis`                                             | `wire_loading` | `extended_kernel` | `junction_ports` | `node_gaps` | `knot_feeds` | `per_wire_radius` | `singular_enrichment` | `centre_feeds` |
-| -------------------------- | ----------------------------------------------------- | -------------- | ----------------- | ---------------- | ----------- | ------------ | ----------------- | --------------------- | -------------- |
-| `BSplineSolver`            | `bs2 (exact_kernel='auto')`, `bs1 (degree=1)`         | yes            | yes               | yes              | yes         | yes          | yes               | yes                   | yes            |
-| `HMatrixSolver`            | `hmatrix`                                             | yes            | yes               | yes              | yes         | yes          | yes               | yes                   | yes            |
-| `ArrayBlockSolver`         | `arrayblock`                                          | yes            | yes               | yes              | yes         | yes          | yes               | yes                   | yes            |
-| `SinusoidalSolver`         | `sinusoidal`                                          | yes            | yes               | **no**           | **no**      | **no**       | yes               | **no**                | yes            |
-| `SinusoidalGalerkinSolver` | `sg`                                                  | yes            | yes               | yes              | yes         | yes          | yes               | **no**                | yes            |
-| `RazorSolver`              | `razor2p (exact_kernel='auto', nec5_quadrature=True)` | yes            | yes               | **no**           | yes         | yes          | yes               | **no**                | **no**         |
-| `HarringtonSolver`         | `pulse`                                               | **no**         | **no**            | **no**           | **no**      | **no**       | **no**            | **no**                | yes            |
-| `PulseSolver`              | —                                                     | **no**         | **no**            | **no**           | **no**      | **no**       | **no**            | **no**                | yes            |
+| class                      | `--basis`                                                       | `wire_loading` | `extended_kernel` | `junction_ports` | `node_gaps` | `knot_feeds` | `per_wire_radius` | `singular_enrichment` | `centre_feeds` |
+| -------------------------- | --------------------------------------------------------------- | -------------- | ----------------- | ---------------- | ----------- | ------------ | ----------------- | --------------------- | -------------- |
+| `BSplineSolver`            | `bs2 (exact_kernel='auto')`, `bs1 (degree=1)`, `bs3 (degree=3)` | yes            | yes               | yes              | yes         | yes          | yes               | yes                   | yes            |
+| `HMatrixSolver`            | `hmatrix`                                                       | yes            | yes               | yes              | yes         | yes          | yes               | yes                   | yes            |
+| `ArrayBlockSolver`         | `arrayblock`                                                    | yes            | yes               | yes              | yes         | yes          | yes               | yes                   | yes            |
+| `SinusoidalSolver`         | `sinusoidal`                                                    | yes            | yes               | **no**           | **no**      | **no**       | yes               | **no**                | yes            |
+| `SinusoidalGalerkinSolver` | `sg`                                                            | yes            | yes               | yes              | yes         | yes          | yes               | **no**                | yes            |
+| `RazorSolver`              | `razor2p (exact_kernel='auto', nec5_quadrature=True)`           | yes            | yes               | **no**           | yes         | yes          | yes               | **no**                | **no**         |
+| `HarringtonSolver`         | `pulse`                                                         | **no**         | **no**            | **no**           | **no**      | **no**       | **no**            | **no**                | yes            |
+| `PulseSolver`              | —                                                               | **no**         | **no**            | **no**           | **no**      | **no**       | **no**            | **no**                | yes            |
 
 ## Grounds, contact and buried
 
