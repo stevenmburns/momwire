@@ -41,7 +41,7 @@ import warnings
 import numpy as np
 
 from . import _medium_spec
-from ._bspline_kernels import _ek_axis_groups_coaxial
+from ._bspline_kernels import _ek_coaxial_group_labels, _ek_coaxial_line_labels
 from ._vec3 import dot3, norm3
 
 # What `exact_kernel=` accepts. Public on every serving class (re-exported as
@@ -304,8 +304,14 @@ def coaxial_groups(seg_l, seg_r, tangents, seg_a):
     """``(labels, [(label, segment indices)])`` per coaxial equal-radius
     group, in label order: the segments the one-radius exact ring kernel
     covers. Every segment is in one (its own, at least). The pairs between
-    groups on one line are `coaxial_lines`'."""
-    labels = _ek_axis_groups_coaxial(seg_l, seg_r, tangents, seg_a)
+    groups on one line are `coaxial_lines`'.
+
+    The groups split `coaxial_lines`' lines by radius (momwire#2565), so the
+    two cannot disagree: no group straddles two lines, and equal radii on
+    one line share a group."""
+    labels = _ek_coaxial_group_labels(
+        _ek_coaxial_line_labels(seg_l, seg_r, tangents, seg_a), seg_a
+    )
     return labels, [(int(g), np.flatnonzero(labels == g)) for g in np.unique(labels)]
 
 
@@ -325,15 +331,16 @@ def coaxial_lines(seg_l, seg_r, tangents, seg_a, labels):
     ones touching the step, where the fat side's h/a is small and the
     thin-wire kernel's error is O(1).
 
-    A line is the one-radius rule with the radius test dropped
-    (`_ek_axis_groups_coaxial` with every radius set to the largest, so its
-    perpendicular tolerance is tol·a_max): same line in NEC's thresholds. A
-    line holding one radius group has no cross pairs and is not listed, so
-    a deck without a radius step never enters the two-radius path."""
+    A line is the one-radius rule with the radius test dropped and each
+    pair's perpendicular tolerance taken against the larger of its two radii
+    (`_ek_coaxial_line_labels`): same line in NEC's thresholds. A line
+    holding one radius group has no cross pairs and is not listed, so a deck
+    without a radius step never enters the two-radius path. `labels` must be
+    `coaxial_groups`' for the same segments: those split these lines by
+    radius, which is what keeps equal radii out of the two-radius kernel
+    (momwire#2565)."""
     seg_a = np.asarray(seg_a, dtype=float)
-    line = _ek_axis_groups_coaxial(
-        seg_l, seg_r, tangents, np.full(seg_a.shape, float(np.max(seg_a)))
-    )
+    line = _ek_coaxial_line_labels(seg_l, seg_r, tangents, seg_a)
     out = []
     for g in np.unique(line):
         S = np.flatnonzero(line == g)

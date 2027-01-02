@@ -3332,13 +3332,11 @@ void add_exact_correction(std::vector<cdouble> &Z, const Geometry &g, const Basi
             seg_a.push_back(radius_per_wire[w]);
             if (below_wire != nullptr) below[static_cast<size_t>(g.seg_offsets[w] + q)] = (*below_wire)[w];
         }
-    const std::vector<int64_t> labels = razor::coaxial_labels(g.seg_l, g.seg_r, g.tangents, seg_a);
-    // the coaxial lines (`coaxial_lines`: the one-radius rule with every
-    // radius the largest)
-    double amax = seg_a.empty() ? 0.0 : seg_a[0];
-    for (double v : seg_a) amax = std::max(amax, v);
-    const std::vector<int64_t> line =
-        razor::coaxial_labels(g.seg_l, g.seg_r, g.tangents, std::vector<double>(seg_a.size(), amax));
+    // the one-radius groups and the coaxial lines (`coaxial_groups`,
+    // `coaxial_lines`), from one pass
+    const razor::CoaxialLabels coax = razor::coaxial_labels(g.seg_l, g.seg_r, g.tangents, seg_a);
+    const std::vector<int64_t> &labels = coax.group;
+    const std::vector<int64_t> &line = coax.line;
     // the fill's EK spec
     EK ek;
     if (fp.extended_kernel) {

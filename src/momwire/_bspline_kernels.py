@@ -636,6 +636,80 @@ def _ek_axis_groups_coaxial(seg_l, seg_r, tangents, seg_a, tol=1e-6):
     return labels
 
 
+def _ek_coaxial_line_labels(seg_l, seg_r, tangents, seg_a, tol=1e-6):
+    """Per-segment coaxial LINE labels, at any radius: the first pass of the
+    exact-kernel correction's labels (`_ek_coaxial_group_labels` refines it
+    by radius), momwire#2565.
+
+    `_ek_axis_groups_coaxial`'s first-match rule with the radius test
+    dropped and the perpendicular tolerance taken per pair against the
+    LARGER of the two radii, tol·max(a_r, a_i): a thin pair is held to its
+    own radius, a pair across a step to the fat side's, whatever else the
+    deck holds. On a deck of one radius it is `_ek_axis_groups_coaxial`, in
+    the same arithmetic, to the bit.
+
+    The reference radius is the pair's and not the deck's. The rule this
+    replaces took tol·max(a) over the whole deck, so a fat wire anywhere
+    loosened every line while the one-radius groups stayed at tol·a: a
+    straight thin wire written as rounded pieces a few nm off one line came
+    out one line and several groups, and its equal-radius pairs reached the
+    two-radius kernel, whose graded chunks start at |a1 - a2| = 0
+    (momwire#2565).
+
+    The C++ twin is `razor::coaxial_labels` (`_razor_exact_core.cpp`), the
+    same passes in the same `dot3` order.
+    """
+    seg_l = np.asarray(seg_l, dtype=np.float64)
+    seg_r = np.asarray(seg_r, dtype=np.float64)
+    tangents = np.asarray(tangents, dtype=np.float64)
+    seg_a = np.asarray(seg_a, dtype=np.float64)
+    n = seg_l.shape[0]
+    centers = 0.5 * (seg_l + seg_r)
+
+    line = np.full(n, -1, dtype=np.int64)
+    open_ = np.arange(n)
+    group = 0
+    while open_.size:
+        r, rest = open_[0], open_[1:]
+        line[r] = group
+        collinear = np.abs(dot3(tangents[r][None, :], tangents[rest])) >= 1.0 - tol
+        dvec = centers[rest] - centers[r][None, :]
+        axial = dot3(dvec, tangents[rest])
+        perp = dvec - axial[:, None] * tangents[rest]
+        coaxial = norm3(perp) <= tol * np.maximum(seg_a[rest], seg_a[r])
+        hit = collinear & coaxial
+        line[rest[hit]] = group
+        open_ = rest[~hit]
+        group += 1
+    return line
+
+
+def _ek_coaxial_group_labels(line, seg_a, tol=1e-6):
+    """Per-segment one-radius group labels: `line` (`_ek_coaxial_line_labels`)
+    split by radius, first match first, `|a_i/a_r - 1| <= tol` as
+    `_ek_axis_groups_coaxial`'s radius test. Groups are numbered by their
+    lowest segment, as that function's are.
+
+    A group never straddles two lines, and two segments of one line with the
+    same radius are always in one group (each tests the same representatives
+    in the same order), so a line's cross-radius pairs never pair equal
+    radii. That is the two-radius kernel's precondition (a1 != a2), held by
+    construction (momwire#2565)."""
+    line = np.asarray(line, dtype=np.int64)
+    seg_a = np.asarray(seg_a, dtype=np.float64)
+    labels = np.full(line.shape[0], -1, dtype=np.int64)
+    open_ = np.arange(line.shape[0])
+    group = 0
+    while open_.size:
+        r, rest = open_[0], open_[1:]
+        labels[r] = group
+        hit = (line[rest] == line[r]) & (np.abs(seg_a[rest] / seg_a[r] - 1.0) <= tol)
+        labels[rest[hit]] = group
+        open_ = rest[~hit]
+        group += 1
+    return labels
+
+
 def _ek_pair_mask(ek, n_i, n_j):
     """The (N_i, N_j) boolean "extend this pair" mask of an `_EK` spec."""
     if ek.group_i is None or ek.group_j is None:

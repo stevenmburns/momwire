@@ -23,12 +23,18 @@ namespace razor {
 class Front;
 using cd = std::complex<double>;
 
-// `_exact_kernel_seam.coaxial_groups`' labels (`_ek_axis_groups_coaxial`,
-// tol 1e-6): per segment (l, r, unit tangent t, radius a; (n, 3) row-major)
-// its coaxial equal-radius group, first met first. Shared with bs2's
-// correction (momwire#1517 step 2).
-std::vector<int64_t> coaxial_labels(const std::vector<double> &l, const std::vector<double> &r,
-                                    const std::vector<double> &t, const std::vector<double> &a);
+// `_exact_kernel_seam.coaxial_groups`' and `coaxial_lines`' labels
+// (`_ek_coaxial_group_labels`, `_ek_coaxial_line_labels`, tol 1e-6): per
+// segment (l, r, unit tangent t, radius a; (n, 3) row-major) its coaxial
+// equal-radius group and its coaxial line at any radius, each first met
+// first. One pass makes both, so a group never straddles two lines and equal
+// radii on one line share a group (momwire#2565). Shared with bs2's
+// correction (momwire#1517 step 2) and both bend corrections.
+struct CoaxialLabels {
+    std::vector<int64_t> group, line;
+};
+CoaxialLabels coaxial_labels(const std::vector<double> &l, const std::vector<double> &r,
+                             const std::vector<double> &t, const std::vector<double> &a);
 
 }  // namespace razor
 namespace ek {

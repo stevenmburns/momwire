@@ -112,7 +112,7 @@ import numpy as np
 
 from . import _exact_kernel
 from ._accel import acc as _acc
-from ._bspline_kernels import _EK, _ek_axis_groups_coaxial
+from ._bspline_kernels import _EK, _ek_coaxial_group_labels, _ek_coaxial_line_labels
 from ._vec3 import dot3
 
 
@@ -232,17 +232,12 @@ class Plan:
 def _owner_labels(seg_p0, seg_r, seg_t, seg_a):
     """Per segment, the coaxial correction's one-radius group label
     (`_exact_kernel_seam.coaxial_groups`) and its line label (`coaxial_lines`'
-    rule: the same grouping with every radius the largest). A pair is that
-    correction's exactly when the two share either: a listed line owns its
-    cross-radius pairs, and on an unlisted line (one radius group) a shared
-    line is a shared group."""
-    labels = np.asarray(_ek_axis_groups_coaxial(seg_p0, seg_r, seg_t, seg_a))
-    if np.all(seg_a == seg_a[0]):
-        return labels, labels
-    line = _ek_axis_groups_coaxial(
-        seg_p0, seg_r, seg_t, np.full(seg_a.shape, float(np.max(seg_a)))
-    )
-    return labels, np.asarray(line)
+    rule, `_ek_coaxial_line_labels`). A pair is that correction's exactly
+    when the two share either: a listed line owns its cross-radius pairs,
+    and on an unlisted line (one radius group) a shared line is a shared
+    group. On one radius the two label sets are equal."""
+    line = _ek_coaxial_line_labels(seg_p0, seg_r, seg_t, seg_a)
+    return _ek_coaxial_group_labels(line, seg_a), line
 
 
 def _observers(geom, pts, tans, wts, on_cent, chop=None):

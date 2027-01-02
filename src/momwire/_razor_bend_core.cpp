@@ -186,17 +186,10 @@ void build_bend_plan(const Front &f, BendPlan &p) {
     std::vector<double> seg_r(3 * ns);
     for (size_t s = 0; s < ns; s++)
         for (int c = 0; c < 3; c++) seg_r[3 * s + c] = f.seg_p0[3 * s + c] + f.seg_h[s] * f.seg_t[3 * s + c];
-    // `_owner_labels`: the one-radius group, and the line (every radius the
-    // largest) where the radii differ.
-    const std::vector<int64_t> labels = coaxial_labels(f.seg_p0, seg_r, f.seg_t, seg_a);
-    bool one_radius = true;
-    double amax = ns ? seg_a[0] : 0.0;
-    for (double v : seg_a) {
-        one_radius = one_radius && v == seg_a[0];
-        amax = std::max(amax, v);
-    }
-    const std::vector<int64_t> line =
-        one_radius ? labels : coaxial_labels(f.seg_p0, seg_r, f.seg_t, std::vector<double>(ns, amax));
+    // `_owner_labels`: the one-radius group and the line
+    const CoaxialLabels coax = coaxial_labels(f.seg_p0, seg_r, f.seg_t, seg_a);
+    const std::vector<int64_t> &labels = coax.group;
+    const std::vector<int64_t> &line = coax.line;
 
     // `select_pairs` over the centroid observers (`_observers` with
     // on_cent: observer o is segment o). Any observer with weight lies within

@@ -754,15 +754,9 @@ Pairs selected(const double *L, const double *R, const double *T, const double *
     if (n == 0) return out;
     // `_bend_exact_kernel._owner_labels`
     const std::vector<double> vl(L, L + 3 * n), vr(R, R + 3 * n), vt(T, T + 3 * n), va(A, A + n);
-    const std::vector<int64_t> labels = razor::coaxial_labels(vl, vr, vt, va);
-    bool one_radius = true;
-    double amax = A[0];
-    for (int64_t s = 0; s < n; s++) {
-        one_radius = one_radius && A[s] == A[0];
-        amax = std::max(amax, A[s]);
-    }
-    const std::vector<int64_t> line =
-        one_radius ? labels : razor::coaxial_labels(vl, vr, vt, std::vector<double>((size_t)n, amax));
+    const razor::CoaxialLabels coax = razor::coaxial_labels(vl, vr, vt, va);
+    const std::vector<int64_t> &labels = coax.group;
+    const std::vector<int64_t> &line = coax.line;
     const Runs rn = runs(L, T, H, line);
     const Joints joints = run_joints(L, T, H, line, rn);
     // `observer_rule`: the plain nodes
