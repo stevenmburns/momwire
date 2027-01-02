@@ -18,7 +18,8 @@
 // qround, resolve_threads); MW_EK_RELEASE_GIL is the scope's GIL release.
 // It includes only `_exact_kernel_line_plan_inline.h`: the TU has
 // <algorithm>, <cstring>, <limits>, <list>, <map>, <memory>, <mutex>,
-// <stdexcept> and <vector>.
+// <stdexcept> and <vector>, and `_omp_first_error.h` at file scope (a
+// kernel's throw leaves each evaluation region as a caller's exception).
 
 #include "_exact_kernel_line_plan_inline.h"
 
@@ -352,16 +353,19 @@ class CoaxialCrossRowsCore {
         const int64_t U = S1 - S0;
         NpVec<cd> wvals;
         wvals.resize(static_cast<size_t>(U * nd2));
+        ::mw::OmpFirstError err;
         {
             MW_EK_RELEASE_GIL
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-            for (int64_t u = 0; u < U; ++u) {
-                const int64_t i = P.rep[static_cast<size_t>(2 * (S0 + u))];
-                const int64_t j = P.rep[static_cast<size_t>(2 * (S0 + u) + 1)];
-                const double G[7] = {h_[i], h_[j], x0_[j] - x0_[i], sgn_[i], sgn_[j], a_[i], a_[j]};
-                cross_value(G, nd, k_, &R_, &wvals[static_cast<size_t>(u * nd2)]);
-            }
+            for (int64_t u = 0; u < U; ++u)
+                err.run(u, [&] {
+                    const int64_t i = P.rep[static_cast<size_t>(2 * (S0 + u))];
+                    const int64_t j = P.rep[static_cast<size_t>(2 * (S0 + u) + 1)];
+                    const double G[7] = {h_[i], h_[j], x0_[j] - x0_[i], sgn_[i], sgn_[j], a_[i], a_[j]};
+                    cross_value(G, nd, k_, &R_, &wvals[static_cast<size_t>(u * nd2)]);
+                });
         }
+        err.rethrow();
         evaluated_ += U;
         // the plan holds at most max_cached keys, so every new key is kept
         for (int64_t t = 0; t < U * nd2; ++t) vals_.push_back(wvals[static_cast<size_t>(t)]);
@@ -443,12 +447,16 @@ class CoaxialCrossRowsCore {
         const int64_t U = static_cast<int64_t>(wkeys.size());
         NpVec<cd> wvals;
         wvals.resize(static_cast<size_t>(U * nd2));
+        ::mw::OmpFirstError err;
         {
             MW_EK_RELEASE_GIL
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
             for (int64_t u = 0; u < U; ++u)
-                cross_value(&wgeo[static_cast<size_t>(7 * u)], nd, k_, &R_, &wvals[static_cast<size_t>(u * nd2)]);
+                err.run(u, [&] {
+                    cross_value(&wgeo[static_cast<size_t>(7 * u)], nd, k_, &R_, &wvals[static_cast<size_t>(u * nd2)]);
+                });
         }
+        err.rethrow();
         evaluated_ += U;
         for (int64_t u = 0; u < U; ++u) {
             if (max_cached_ >= 0 && static_cast<int64_t>(cache_.size()) >= max_cached_) break;

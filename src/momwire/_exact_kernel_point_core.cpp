@@ -2,6 +2,7 @@
 // TU sees (`_mw_core.h`'s libmvec declarations, `_fma_inline.h`), with the
 // numpy-backed buffers replaced by plain vectors and no GIL to release.
 #include "_exact_kernel_point_core.h"
+#include "_omp_first_error.h"  // a kernel's throw leaves a parallel region as an exception (momwire#2565)
 
 #include <algorithm>
 #include <atomic>

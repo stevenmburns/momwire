@@ -22,13 +22,16 @@ static void bend_pair_moments(const double *C, const double *H, const double *A1
                               cd *O, int n_threads) {
     const int nt = resolve_threads(n_threads);
     (void)nt;  // a copy built without OpenMP runs the loop serially
+    ::mw::OmpFirstError err;
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-    for (int64_t i = 0; i < P; ++i) {
-        cd M[MAXND];
-        if (A1[i] == A2[i])
-            point_moments(C[i], H[i], nq, A2[i], k, R, M);
-        else
-            point_moments2(C[i], H[i], A1[i], A2[i], k, nq, R, M);
-        for (int q = 0; q < nq; ++q) O[q * P + i] = M[q];
-    }
+    for (int64_t i = 0; i < P; ++i)
+        err.run(i, [&] {
+            cd M[MAXND];
+            if (A1[i] == A2[i])
+                point_moments(C[i], H[i], nq, A2[i], k, R, M);
+            else
+                point_moments2(C[i], H[i], A1[i], A2[i], k, nq, R, M);
+            for (int q = 0; q < nq; ++q) O[q * P + i] = M[q];
+        });
+    err.rethrow();
 }

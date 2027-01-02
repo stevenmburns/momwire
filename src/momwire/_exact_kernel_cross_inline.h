@@ -14,7 +14,9 @@
 // `_exact_kernel_table_inline.h` (Key, KeyTable, NpVec) and the point
 // moments' qround / resolve_threads; MW_EK_RELEASE_GIL is the scope's GIL
 // release (empty where there is no GIL). The TU has <algorithm>, <cstring>,
-// <limits>, <list>, <memory>, <mutex>, <stdexcept> and <vector>.
+// <limits>, <list>, <memory>, <mutex>, <stdexcept> and <vector>, and
+// `_omp_first_error.h` at file scope (a kernel's throw leaves each
+// evaluation region as a caller's exception).
 
 #include "_exact_kernel_ring2_inline.h"
 #include "_exact_kernel_line_plan_inline.h"
@@ -338,23 +340,26 @@ class PointCrossRowsCore {
         const int64_t U = S1 - S0, US = static_cast<int64_t>(stale.size());
         NpVec<cd> wvals;
         wvals.resize(static_cast<size_t>((U + US) * nq));
+        ::mw::OmpFirstError err;
         {
             MW_EK_RELEASE_GIL
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-            for (int64_t u = 0; u < U + US; ++u) {
-                int64_t o, j;
-                if (u < U) {
-                    o = P.rep[static_cast<size_t>(2 * (S0 + u))];
-                    j = P.rep[static_cast<size_t>(2 * (S0 + u) + 1)];
-                } else {
-                    const int64_t t = stale[static_cast<size_t>(u - U)];
-                    o = r0 + t / n;
-                    j = t % n;
-                }
-                point_moments2(sgn_[j] * (x0_[j] - obs_x_[o]), h_[j], obs_a_[o], a_[j], k_, nq, R_,
-                               &wvals[static_cast<size_t>(u * nq)]);
-            }
+            for (int64_t u = 0; u < U + US; ++u)
+                err.run(u, [&] {
+                    int64_t o, j;
+                    if (u < U) {
+                        o = P.rep[static_cast<size_t>(2 * (S0 + u))];
+                        j = P.rep[static_cast<size_t>(2 * (S0 + u) + 1)];
+                    } else {
+                        const int64_t t = stale[static_cast<size_t>(u - U)];
+                        o = r0 + t / n;
+                        j = t % n;
+                    }
+                    point_moments2(sgn_[j] * (x0_[j] - obs_x_[o]), h_[j], obs_a_[o], a_[j], k_, nq, R_,
+                                   &wvals[static_cast<size_t>(u * nq)]);
+                });
         }
+        err.rethrow();
         evaluated_ += U + US;
         // a re-met key means the cache was already full: only new keys join
         for (int64_t u = 0; u < U; ++u) {
@@ -426,13 +431,17 @@ class PointCrossRowsCore {
         const int64_t U = static_cast<int64_t>(wkeys.size());
         NpVec<cd> wvals;
         wvals.resize(static_cast<size_t>(U * nq));
+        ::mw::OmpFirstError err;
         {
             MW_EK_RELEASE_GIL
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
             for (int64_t u = 0; u < U; ++u)
-                point_moments2(wgeo[4 * u], wgeo[4 * u + 1], wgeo[4 * u + 2], wgeo[4 * u + 3], k_,
-                               nq, R_, &wvals[static_cast<size_t>(u * nq)]);
+                err.run(u, [&] {
+                    point_moments2(wgeo[4 * u], wgeo[4 * u + 1], wgeo[4 * u + 2], wgeo[4 * u + 3], k_,
+                                   nq, R_, &wvals[static_cast<size_t>(u * nq)]);
+                });
         }
+        err.rethrow();
         evaluated_ += U;
         // 4. remember them, up to the cap
         for (int64_t u = 0; u < U; ++u) {

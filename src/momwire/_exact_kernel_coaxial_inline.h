@@ -429,27 +429,30 @@ class CoaxialRowsCore {
         const int nd2 = nd * nd;
         NpVec<cd> wvals;
         wvals.resize(static_cast<size_t>(U * nd2));
+        ::mw::OmpFirstError err;
         {
             MW_EK_RELEASE_GIL
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-            for (int64_t u = 0; u < U; ++u) {
-                const double *G = &wgeo[static_cast<size_t>(5 * u)];
-                Geo g;
-                g.hi = G[0];
-                g.hj = G[1];
-                g.si = G[3];
-                g.sj = G[4];
-                g.nd = nd;
-                g.a = a_;
-                g.k = k_;
-                g.R = &R_;
-                cd M[NM];
-                pair_moments(g, G[2], M);
-                for (int p = 0; p < nd; ++p)
-                    for (int qq = 0; qq < nd; ++qq)
-                        wvals[u * nd2 + p * nd + qq] = M[p * MAXND + qq];
-            }
+            for (int64_t u = 0; u < U; ++u)
+                err.run(u, [&] {
+                    const double *G = &wgeo[static_cast<size_t>(5 * u)];
+                    Geo g;
+                    g.hi = G[0];
+                    g.hj = G[1];
+                    g.si = G[3];
+                    g.sj = G[4];
+                    g.nd = nd;
+                    g.a = a_;
+                    g.k = k_;
+                    g.R = &R_;
+                    cd M[NM];
+                    pair_moments(g, G[2], M);
+                    for (int p = 0; p < nd; ++p)
+                        for (int qq = 0; qq < nd; ++qq)
+                            wvals[u * nd2 + p * nd + qq] = M[p * MAXND + qq];
+                });
         }
+        err.rethrow();
         evaluated_ += U;
         // 4. remember them, first met first, up to the cap
         for (int64_t u = 0; u < U; ++u) {
