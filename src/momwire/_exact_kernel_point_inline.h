@@ -214,13 +214,17 @@ class PointRowsCore {
         const int64_t U = static_cast<int64_t>(wkeys.size());
         NpVec<cd> wvals;
         wvals.resize(static_cast<size_t>(U * nq));
+        ::mw::OmpFirstError err;
         {
             MW_EK_RELEASE_GIL
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
             for (int64_t u = 0; u < U; ++u)
-                point_moments(wgeo[2 * u], wgeo[2 * u + 1], nq, a_, k_, R_,
-                              &wvals[static_cast<size_t>(u * nq)]);
+                err.run(u, [&] {
+                    point_moments(wgeo[2 * u], wgeo[2 * u + 1], nq, a_, k_, R_,
+                                  &wvals[static_cast<size_t>(u * nq)]);
+                });
         }
+        err.rethrow();
         evaluated_ += U;
         // 4. remember them, up to the cap
         for (int64_t u = 0; u < U; ++u) {

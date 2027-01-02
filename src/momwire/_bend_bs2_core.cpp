@@ -9,6 +9,7 @@
 // Its own TU so that no existing kernel's codegen can move with it
 // (momwire#1187).
 #include "_bend_bs2_core.h"
+#include "_omp_first_error.h"  // a kernel's throw leaves a parallel region as an exception (momwire#2565)
 
 #include <algorithm>
 #include <array>
@@ -1158,16 +1159,19 @@ std::vector<cd> moment_difference(const Plan &p, double k, bool ek, int n_thread
     // `_bend_exact_kernel.pair_moments`: one radius where a1 equals a2
     std::vector<cd> exact((size_t)(nq * U));
     const int nt = resolve_threads(n_threads);
+    OmpFirstError err;
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-    for (int64_t i = 0; i < U; i++) {
-        const int64_t f = p.u_first[(size_t)i];
-        cd M[ekd::MAXND];
-        if (p.a1[f] == p.b[f])
-            ekd::point_moments(p.c[f], p.h[f], (int)nq, p.b[f], k, R, M);
-        else
-            ekd::point_moments2(p.c[f], p.h[f], p.a1[f], p.b[f], k, (int)nq, R, M);
-        for (int64_t q = 0; q < nq; q++) exact[(size_t)(q * U + i)] = M[q];
-    }
+    for (int64_t i = 0; i < U; i++)
+        err.run(i, [&] {
+            const int64_t f = p.u_first[(size_t)i];
+            cd M[ekd::MAXND];
+            if (p.a1[f] == p.b[f])
+                ekd::point_moments(p.c[f], p.h[f], (int)nq, p.b[f], k, R, M);
+            else
+                ekd::point_moments2(p.c[f], p.h[f], p.a1[f], p.b[f], k, (int)nq, R, M);
+            for (int64_t q = 0; q < nq; q++) exact[(size_t)(q * U + i)] = M[q];
+        });
+    err.rethrow();
     const std::vector<cd> base = base_point_moments(p, k, ek, n_threads);
     std::vector<cd> out((size_t)(nq * P));
     for (int64_t q = 0; q < nq; q++)

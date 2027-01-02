@@ -9,6 +9,7 @@
 // (momwire#1187); the pair moments' shared headers are included verbatim, as
 // `_exact_kernel_point_core.cpp` includes them.
 #include "_razor_bend_core.h"
+#include "_omp_first_error.h"  // a kernel's throw leaves a parallel region as an exception (momwire#2565)
 
 #include "_exact_kernel_point_core.h"
 #include "_razor_core.h"

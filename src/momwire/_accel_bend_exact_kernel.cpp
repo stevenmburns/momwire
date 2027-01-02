@@ -1,4 +1,5 @@
 #include "_accel_common.h"
+#include "_omp_first_error.h"  // a kernel's throw leaves a parallel region as an exception (momwire#2565)
 #include "_plan_cache.h"  // the line plans' store (`_exact_kernel_line_plan_inline.h`)
 
 #include <algorithm>

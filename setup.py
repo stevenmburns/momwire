@@ -489,6 +489,9 @@ _ACCEL_HEADERS = [
     # shares with `_accel_bend_exact_kernel.cpp`.
     "src/momwire/_razor_bend_core.h",
     "src/momwire/_bend_exact_kernel_inline.h",
+    # A kernel's throw carried out of a parallel region (momwire#2565),
+    # included by every TU that compiles the exact-kernel texts above.
+    "src/momwire/_omp_first_error.h",
     # The frozen Gauss-Legendre rules, generated from `_leggauss_table.py`
     # (scripts/gen_leggauss_header.py), read by the front half.
     "src/momwire/_leggauss_table.h",
