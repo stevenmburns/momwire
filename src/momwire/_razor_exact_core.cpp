@@ -59,42 +59,63 @@ inline double norm3(const double *v) { return std::sqrt((v[0] * v[0] + v[1] * v[
 
 }  // namespace
 
-// `_bspline_kernels._ek_axis_groups_coaxial` (tol 1e-6), `_vec3.dot3` order.
-std::vector<int64_t> coaxial_labels(const std::vector<double> &l, const std::vector<double> &r,
-                                    const std::vector<double> &t, const std::vector<double> &a) {
+// `_bspline_kernels._ek_coaxial_line_labels` then `_ek_coaxial_group_labels`
+// (tol 1e-6, `_vec3.dot3` order), momwire#2565: the lines at any radius, each
+// pair's perpendicular tolerance against the larger of its two radii, then
+// each line split by radius. One segment at a time against the
+// representatives in creation order, which is the numpy passes' first match.
+CoaxialLabels coaxial_labels(const std::vector<double> &l, const std::vector<double> &r,
+                             const std::vector<double> &t, const std::vector<double> &a) {
     const double tol = 1e-6;
     const size_t n = a.size();
     std::vector<double> centers(3 * n);
     for (size_t i = 0; i < 3 * n; i++) centers[i] = 0.5 * (l[i] + r[i]);
-    std::vector<int64_t> labels(n, -1);
+    CoaxialLabels out;
+    out.line.assign(n, -1);
+    out.group.assign(n, -1);
     std::vector<double> rep_c, rep_t, rep_a;
     for (size_t i = 0; i < n; i++) {
         const double *ti = &t[3 * i];
         int64_t hit = -1;
         for (size_t g = 0; g < rep_a.size(); g++) {
             const bool collinear = std::fabs(dot3(&rep_t[3 * g], ti)) >= 1.0 - tol;
-            const bool same_a = std::fabs(a[i] / rep_a[g] - 1.0) <= tol;
             double dvec[3];
             for (int c = 0; c < 3; c++) dvec[c] = centers[3 * i + c] - rep_c[3 * g + c];
             const double axial = dot3(dvec, ti);
             double perp[3];
             for (int c = 0; c < 3; c++) perp[c] = dvec[c] - axial * ti[c];
-            const bool coaxial = norm3(perp) <= tol * rep_a[g];
-            if (collinear && same_a && coaxial) {
+            const bool coaxial = norm3(perp) <= tol * std::max(a[i], rep_a[g]);
+            if (collinear && coaxial) {
                 hit = static_cast<int64_t>(g);
                 break;
             }
         }
         if (hit >= 0) {
-            labels[i] = hit;
+            out.line[i] = hit;
             continue;
         }
-        labels[i] = static_cast<int64_t>(rep_a.size());
+        out.line[i] = static_cast<int64_t>(rep_a.size());
         rep_c.insert(rep_c.end(), &centers[3 * i], &centers[3 * i] + 3);
         rep_t.insert(rep_t.end(), ti, ti + 3);
         rep_a.push_back(a[i]);
     }
-    return labels;
+    std::vector<int64_t> grp_line;
+    std::vector<double> grp_a;
+    for (size_t i = 0; i < n; i++) {
+        int64_t hit = -1;
+        for (size_t g = 0; g < grp_a.size(); g++)
+            if (grp_line[g] == out.line[i] && std::fabs(a[i] / grp_a[g] - 1.0) <= tol) {
+                hit = static_cast<int64_t>(g);
+                break;
+            }
+        if (hit < 0) {
+            hit = static_cast<int64_t>(grp_a.size());
+            grp_line.push_back(out.line[i]);
+            grp_a.push_back(a[i]);
+        }
+        out.group[i] = hit;
+    }
+    return out;
 }
 
 // `_exact_kernel._point_rules()`: `_gl01(16)`, `_gl01(20)` and the log-split
@@ -144,11 +165,11 @@ std::string build_exact_plan(const Front &f, ExactPlan &plan) {
     std::vector<double> seg_r(static_cast<size_t>(3 * n_seg));
     for (int64_t s = 0; s < n_seg; s++)
         for (int c = 0; c < 3; c++) seg_r[3 * s + c] = f.seg_p0[3 * s + c] + f.seg_h[s] * f.seg_t[3 * s + c];
-    const std::vector<int64_t> labels = coaxial_labels(f.seg_p0, seg_r, f.seg_t, seg_a);
+    const CoaxialLabels coax = coaxial_labels(f.seg_p0, seg_r, f.seg_t, seg_a);
+    const std::vector<int64_t> &labels = coax.group;
     // The jobs: every one-radius group, then every coaxial LINE carrying
-    // more than one radius group (`coaxial_lines`: the one-radius rule with
-    // every radius the largest), whose cross-radius pairs take the
-    // two-radius moments (momwire#1438).
+    // more than one radius group (`coaxial_lines`), whose cross-radius pairs
+    // take the two-radius moments (momwire#1438).
     struct Job {
         std::vector<int64_t> S, lab;
     };
@@ -161,10 +182,7 @@ std::string build_exact_plan(const Front &f, ExactPlan &plan) {
         jobs.push_back(std::move(j));
     }
     {
-        double amax = seg_a.empty() ? 0.0 : seg_a[0];
-        for (double v : seg_a) amax = std::max(amax, v);
-        const std::vector<int64_t> line =
-            coaxial_labels(f.seg_p0, seg_r, f.seg_t, std::vector<double>(seg_a.size(), amax));
+        const std::vector<int64_t> &line = coax.line;
         const int64_t nl = line.empty() ? 0 : *std::max_element(line.begin(), line.end()) + 1;
         for (int64_t g = 0; g < nl; g++) {
             Job j;
